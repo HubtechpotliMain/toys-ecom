@@ -1,0 +1,39 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../../common/decorators/current-user.decorator';
+import { UsersService } from './users.service';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
+
+class UpdateProfileDto { @IsOptional() @IsString() firstName?: string; @IsOptional() @IsString() lastName?: string; @IsOptional() @IsString() phone?: string; @IsOptional() @IsString() avatarUrl?: string; }
+class AddressDto {
+  @IsString() fullName!: string; @IsString() phone!: string; @IsString() line1!: string;
+  @IsOptional() @IsString() line2?: string; @IsString() city!: string; @IsString() state!: string;
+  @IsString() postalCode!: string; @IsOptional() @IsString() country?: string; @IsOptional() @IsBoolean() isDefault?: boolean;
+}
+
+@ApiTags('users')
+@ApiBearerAuth()
+@Controller('users')
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Get('me')
+  me(@CurrentUser() user: JwtPayload) { return this.users.getProfile(user.sub); }
+
+  @Patch('me')
+  update(@CurrentUser() user: JwtPayload, @Body() dto: UpdateProfileDto) { return this.users.updateProfile(user.sub, dto); }
+
+  @Get('me/addresses')
+  addresses(@CurrentUser() user: JwtPayload) { return this.users.listAddresses(user.sub); }
+
+  @Post('me/addresses')
+  createAddress(@CurrentUser() user: JwtPayload, @Body() dto: AddressDto) { return this.users.createAddress(user.sub, dto); }
+
+  @Patch('me/addresses/:id')
+  updateAddress(@CurrentUser() user: JwtPayload, @Param('id') id: string, @Body() dto: AddressDto) { return this.users.updateAddress(user.sub, id, dto); }
+
+  @Delete('me/addresses/:id')
+  deleteAddress(@CurrentUser() user: JwtPayload, @Param('id') id: string) { return this.users.deleteAddress(user.sub, id); }
+}
+

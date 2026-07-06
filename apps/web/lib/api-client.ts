@@ -1,0 +1,85 @@
+import type { ApiResponse } from '@repo/types';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+
+export class ApiClientError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code?: string,
+    public details?: Array<{ field: string; message: string }>,
+  ) {
+    super(message);
+    this.name = 'ApiClientError';
+  }
+}
+
+export interface FetchOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown;
+  params?: Record<string, string | number | boolean | undefined | null>;
+  token?: string | null;
+  guestId?: string | null;
+}
+
+function buildUrl(path: string, params?: FetchOptions['params']): string {
+  const url = new URL(path.startsWith('http') ? path : `${API_URL}${path}`);
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== '') {
+        url.searchParams.set(key, String(value));
+      }
+    }
+  }
+  return url.toString();
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: FetchOptions = {},
+): Promise<ApiResponse<T>> {
+  const { body, params, token, guestId, headers: customHeaders, ...init } = options;
+
+  const headers = new Headers(customHeaders);
+  headers.set('Accept', 'application/json');
+
+  if (body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  if (guestId) {
+    headers.set('X-Guest-Id', guestId);
+  }
+
+  const response = await fetch(buildUrl(path, params), {
+    ...init,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    cache: init.cache ?? (init.method === 'GET' ? 'no-store' : undefined),
+  });
+
+  let json: ApiResponse<T>;
+  try {
+    json = (await response.json()) as ApiResponse<T>;
+  } catch {
+    throw new ApiClientError('Invalid API response', response.status);
+  }
+
+  if (!response.ok || !json.success) {
+    throw new ApiClientError(
+      json.error?.message ?? `Request failed with status ${response.status}`,
+      response.status,
+      json.error?.code,
+      json.error?.details,
+    );
+  }
+
+  return json;
+}
+
+export function getApiUrl(): string {
+  return API_URL;
+}

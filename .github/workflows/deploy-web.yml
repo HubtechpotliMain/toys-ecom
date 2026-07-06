@@ -1,0 +1,19 @@
+name: Deploy Web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'apps/admin/**'
+      - 'packages/**'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Vercel
+        run: echo "Configure Vercel deployment in project settings"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

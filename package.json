@@ -1,0 +1,33 @@
+{
+  "name": "toy-ecom",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=@toy-ecom/api --filter=@repo/web --filter=@toy-ecom/admin",
+    "dev:api": "pnpm --filter @toy-ecom/api dev",
+    "dev:web": "pnpm --filter @repo/web dev",
+    "dev:admin": "pnpm --filter @toy-ecom/admin dev",
+    "dev:all": "node scripts/dev.mjs",
+    "dev:api:only": "pnpm --filter @repo/types build && pnpm --filter @repo/utils build && pnpm --filter @repo/db build && pnpm --filter @toy-ecom/api build && pnpm --filter @toy-ecom/api dev",
+    "dev:kill": "powershell -Command \"Get-NetTCPConnection -LocalPort 3000,3001,3002 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }\"",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "db:generate": "pnpm --filter @repo/db generate",
+    "db:migrate": "pnpm --filter @repo/db migrate",
+    "db:seed": "pnpm --filter @repo/db seed",
+    "clean": "turbo run clean && rimraf node_modules"
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "prettier": "^3.4.2",
+    "rimraf": "^6.0.1",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}

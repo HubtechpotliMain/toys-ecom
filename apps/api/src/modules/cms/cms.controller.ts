@@ -1,0 +1,22 @@
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
+import { CmsService } from './cms.service';
+
+@ApiTags('cms')
+@Controller()
+export class CmsController {
+  constructor(private readonly cms: CmsService) {}
+
+  @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
+  @Public() @Get('blogs') blogs() { return this.cms.listBlogs(); }
+  @Public() @Get('blogs/:slug') blog(@Param('slug') slug: string) { return this.cms.getBlog(slug); }
+  @Public() @Get('faqs') faqs() { return this.cms.listFaqs(); }
+  @Public() @Post('contact') contact(@Body() body: Record<string, unknown>) { return this.cms.submitContact(body); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Post('admin/banners') createBanner(@Body() body: Record<string, unknown>) { return this.cms.createBanner(body); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Patch('admin/banners/:id') updateBanner(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.cms.updateBanner(id, body); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Post('admin/blogs') createBlog(@Body() body: Record<string, unknown>) { return this.cms.createBlog(body); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Patch('admin/blogs/:id') updateBlog(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.cms.updateBlog(id, body); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/contacts') contacts() { return this.cms.listContacts(); }
+}

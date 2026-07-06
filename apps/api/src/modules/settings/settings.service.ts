@@ -1,0 +1,35 @@
+import { Injectable } from '@nestjs/common';
+import { SettingsRepository } from './settings.repository';
+import { RedisService } from '../../redis/redis.module';
+import { CACHE_TTL } from '../../common/constants';
+
+@Injectable()
+export class SettingsService {
+  constructor(private readonly repo: SettingsRepository, private readonly redis: RedisService) {}
+
+  async getPublicSettings() {
+    const cached = await this.redis.getJson('settings:public');
+    if (cached) return cached;
+    const rows = await this.repo.listSettings(true);
+    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    await this.redis.setJson('settings:public', map, CACHE_TTL.LONG);
+    return map;
+  }
+
+  listSettings() { return this.repo.listSettings(); }
+  upsertSetting(data: Record<string, unknown>) {
+    return this.repo.upsertSetting(data as never);
+  }
+
+  async getFeatureFlags() {
+    const cached = await this.redis.getJson('feature-flags');
+    if (cached) return cached;
+    const flags = await this.repo.listFlags();
+    await this.redis.setJson('feature-flags', flags, CACHE_TTL.MEDIUM);
+    return flags;
+  }
+
+  upsertFlag(data: Record<string, unknown>) {
+    return this.repo.upsertFlag(data as never);
+  }
+}

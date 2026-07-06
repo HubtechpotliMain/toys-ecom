@@ -1,0 +1,54 @@
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import type { ApiResponse } from '@repo/types';
+
+@Catch()
+export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse<Response>();
+
+    let status = HttpStatus.INTERNAL_SERVER_ERROR;
+    let code = 'INTERNAL_ERROR';
+    let message = 'An unexpected error occurred';
+    let details: Array<{ field: string; message: string }> | undefined;
+
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      const body = exception.getResponse();
+      if (typeof body === 'string') {
+        message = body;
+        code = HttpStatus[status] ?? 'HTTP_ERROR';
+      } else if (typeof body === 'object' && body !== null) {
+        const obj = body as Record<string, unknown>;
+        message = (obj['message'] as string) ?? message;
+        code = (obj['error'] as string) ?? HttpStatus[status] ?? 'HTTP_ERROR';
+        if (Array.isArray(obj['message'])) {
+          details = (obj['message'] as string[]).map((m) => ({ field: 'general', message: m }));
+          message = 'Validation failed';
+          code = 'VALIDATION_ERROR';
+        }
+      }
+    } else if (exception instanceof Error) {
+      this.logger.error(exception.message, exception.stack);
+      message = exception.message;
+    }
+
+    const body: ApiResponse<null> = {
+      success: false,
+      data: null,
+      error: { code, message, details },
+    };
+
+    response.status(status).json(body);
+  }
+}
