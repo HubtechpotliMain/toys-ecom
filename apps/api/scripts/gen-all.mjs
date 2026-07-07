@@ -17,7 +17,7 @@ function w(rel, content) {
 w('admin-auth/admin-auth.repository.ts', `
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
-import { adminRoles, adminSessions, adminUsers, createDatabase } from '@repo/db';
+import { adminRoles, adminSessions, adminUsers, createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -177,7 +177,7 @@ export class AdminAuthModule {}
 w('users/users.repository.ts', `
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
-import { addresses, createDatabase, roles, users } from '@repo/db';
+import { addresses, createDatabase, roles, users } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

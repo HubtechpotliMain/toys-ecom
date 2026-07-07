@@ -1,10 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { slugify } from '@repo/utils';
+import { CatalogService } from '../catalog/catalog.service';
+import { ReviewsService } from '../reviews/reviews.service';
 import { CmsRepository } from './cms.repository';
+
+const DEFAULT_ANNOUNCEMENTS = [
+  'Free shipping on orders above ₹999',
+  'Cash on Delivery available',
+  'Easy 7-day returns',
+  'Same day dispatch on select items',
+];
 
 @Injectable()
 export class CmsService {
-  constructor(private readonly repo: CmsRepository) {}
+  constructor(
+    private readonly repo: CmsRepository,
+    private readonly catalog: CatalogService,
+    private readonly reviews: ReviewsService,
+  ) {}
 
   getHomepage() {
     return Promise.all([this.repo.listBanners(), this.repo.listHero(), this.repo.listHomepage()]);
@@ -12,7 +25,45 @@ export class CmsService {
 
   async getHomepageData() {
     const [banners, hero, sections] = await this.getHomepage();
-    return { banners, hero, sections };
+    const [
+      categories,
+      brands,
+      collections,
+      featuredProducts,
+      bestSellers,
+      newArrivals,
+      trendingProducts,
+      featuredReviews,
+    ] = await Promise.all([
+      this.catalog.listCategoriesWithCounts(8),
+      this.catalog.listBrands(),
+      this.catalog.listCollections(6),
+      this.catalog.getFeaturedProducts(12),
+      this.catalog.getBestSellers(12),
+      this.catalog.getNewArrivals(12),
+      this.catalog.getTrendingProducts(12),
+      this.reviews.listFeatured(6),
+    ]);
+
+    const announcements =
+      banners.length > 0
+        ? banners.map((b) => b.title)
+        : DEFAULT_ANNOUNCEMENTS;
+
+    return {
+      banners,
+      hero,
+      sections,
+      categories,
+      brands: brands.slice(0, 12),
+      collections,
+      featuredProducts,
+      bestSellers,
+      newArrivals,
+      trendingProducts,
+      featuredReviews,
+      announcements,
+    };
   }
 
   listBlogs() { return this.repo.listBlogs(); }

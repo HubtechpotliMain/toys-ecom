@@ -25,6 +25,9 @@ export class LoginDto {
 
   @IsString()
   password!: string;
+
+  @IsOptional()
+  rememberMe?: boolean;
 }
 
 export class RefreshDto {
@@ -66,9 +69,19 @@ export class ResetPasswordDto {
   password!: string;
 }
 
+export class ChangePasswordDto {
+  @IsString()
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(8)
+  newPassword!: string;
+}
+
 export type RegisterInput = RegisterDto;
 export type LoginInput = LoginDto;
 export type OtpSendInput = OtpSendDto;
 export type OtpVerifyInput = OtpVerifyDto;
 export type ForgotPasswordInput = ForgotPasswordDto;
 export type ResetPasswordInput = ResetPasswordDto;
+export type ChangePasswordInput = ChangePasswordDto;

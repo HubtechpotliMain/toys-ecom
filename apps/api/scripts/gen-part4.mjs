@@ -13,7 +13,7 @@ function w(rel, c) {
 // ORDERS
 w('orders/orders.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
-import { createDatabase, orderItems, orders, productVariants, products } from '@repo/db';
+import { createDatabase, orderItems, orders, productVariants, products } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

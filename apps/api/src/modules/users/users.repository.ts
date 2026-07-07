@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
-import { addresses, createDatabase, roles, users } from '@repo/db';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { addresses, createDatabase, customerPreferences, roles, users, userNotifications } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -38,6 +38,34 @@ export class UsersRepository {
 
   clearDefaultAddresses(userId: string) {
     return this.db.update(addresses).set({ isDefault: false }).where(eq(addresses.userId, userId));
+  }
+
+  findPreferences(userId: string) {
+    return this.db.select().from(customerPreferences).where(eq(customerPreferences.userId, userId)).limit(1);
+  }
+
+  createPreferences(data: typeof customerPreferences.$inferInsert) {
+    return this.db.insert(customerPreferences).values(data).returning();
+  }
+
+  updatePreferences(userId: string, data: Partial<typeof customerPreferences.$inferInsert>) {
+    return this.db.update(customerPreferences).set({ ...data, updatedAt: new Date() }).where(eq(customerPreferences.userId, userId)).returning();
+  }
+
+  countUnreadNotifications(userId: string) {
+    return this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(userNotifications)
+      .where(and(eq(userNotifications.userId, userId), eq(userNotifications.isRead, false)));
+  }
+
+  recentNotifications(userId: string, limit: number) {
+    return this.db
+      .select()
+      .from(userNotifications)
+      .where(eq(userNotifications.userId, userId))
+      .orderBy(desc(userNotifications.createdAt))
+      .limit(limit);
   }
 }
 

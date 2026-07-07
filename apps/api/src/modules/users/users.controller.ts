@@ -11,6 +11,13 @@ class AddressDto {
   @IsOptional() @IsString() line2?: string; @IsString() city!: string; @IsString() state!: string;
   @IsString() postalCode!: string; @IsOptional() @IsString() country?: string; @IsOptional() @IsBoolean() isDefault?: boolean;
 }
+class PreferencesDto {
+  @IsOptional() @IsBoolean() notificationEmail?: boolean;
+  @IsOptional() @IsBoolean() notificationSms?: boolean;
+  @IsOptional() @IsBoolean() notificationPush?: boolean;
+  @IsOptional() @IsString() language?: string;
+  @IsOptional() @IsBoolean() marketingEmail?: boolean;
+}
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -21,8 +28,25 @@ export class UsersController {
   @Get('me')
   me(@CurrentUser() user: JwtPayload) { return this.users.getProfile(user.sub); }
 
+  @Get('me/dashboard')
+  dashboard(@CurrentUser() user: JwtPayload) { return this.users.getDashboard(user.sub); }
+
   @Patch('me')
   update(@CurrentUser() user: JwtPayload, @Body() dto: UpdateProfileDto) { return this.users.updateProfile(user.sub, dto); }
+
+  @Get('me/preferences')
+  preferences(@CurrentUser() user: JwtPayload) { return this.users.getPreferences(user.sub); }
+
+  @Patch('me/preferences')
+  updatePreferences(@CurrentUser() user: JwtPayload, @Body() dto: PreferencesDto) {
+    return this.users.updatePreferences(user.sub, dto);
+  }
+
+  @Post('me/deactivate')
+  deactivate(@CurrentUser() user: JwtPayload) { return this.users.deactivate(user.sub); }
+
+  @Post('me/delete-request')
+  deleteRequest(@CurrentUser() user: JwtPayload) { return this.users.requestDelete(user.sub); }
 
   @Get('me/addresses')
   addresses(@CurrentUser() user: JwtPayload) { return this.users.listAddresses(user.sub); }
@@ -36,4 +60,3 @@ export class UsersController {
   @Delete('me/addresses/:id')
   deleteAddress(@CurrentUser() user: JwtPayload, @Param('id') id: string) { return this.users.deleteAddress(user.sub, id); }
 }
-

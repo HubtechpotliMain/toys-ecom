@@ -173,7 +173,7 @@ export class SearchModule {}`);
 // REVIEWS
 w('reviews/reviews.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { createDatabase, reviewImages, reviews } from '@repo/db';
+import { createDatabase, reviewImages, reviews } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

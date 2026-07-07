@@ -1,46 +1,317 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { parseMoney, roundMoney } from '@repo/utils';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Cart, CartItem, CartPreviewInput, CartTotals, SavedCartItem } from '@repo/types';
+import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
-import { InventoryService } from '../inventory/inventory.service';
+import { PricingService } from '../pricing/pricing.service';
+import { SettingsService } from '../settings/settings.service';
+import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+
+const GIFT_WRAP_FEE = 49;
+const MAX_QTY = 99;
 
 @Injectable()
 export class CartService {
-  constructor(private readonly repo: CartRepository, private readonly inventory: InventoryService) {}
+  constructor(
+    private readonly repo: CartRepository,
+    private readonly pricing: PricingService,
+    private readonly settings: SettingsService,
+    private readonly analytics: ProductAnalyticsService,
+  ) {}
 
   private async resolveCart(userId?: string, guestId?: string) {
-    if (userId) { const [c] = await this.repo.findByUser(userId); if (c) return c; const [n] = await this.repo.create({ userId }); return n!; }
-    if (guestId) { const [c] = await this.repo.findByGuest(guestId); if (c) return c; const [n] = await this.repo.create({ guestId }); return n!; }
+    if (userId) {
+      const [c] = await this.repo.findByUser(userId);
+      if (c) return c;
+      const [n] = await this.repo.create({ userId });
+      return n!;
+    }
+    if (guestId) {
+      const [c] = await this.repo.findByGuest(guestId);
+      if (c) return c;
+      const [n] = await this.repo.create({ guestId });
+      return n!;
+    }
     throw new NotFoundException('Cart not found');
   }
 
-  async getCart(userId?: string, guestId?: string) {
-    const cart = await this.resolveCart(userId, guestId);
-    const rows = await this.repo.getItems(cart.id);
+  private stockInfo(inv: { quantity: number; reservedQuantity: number; lowStockThreshold: number | null } | undefined) {
+    const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : 0;
+    const threshold = inv?.lowStockThreshold ?? 5;
+    return { available, lowStock: available > 0 && available <= threshold, inStock: available > 0 };
+  }
+
+  private async mapCartItem(
+    row: Awaited<ReturnType<CartRepository['getItems']>>[number],
+    inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
+    imageByProductId: Map<string, { url: string }>,
+  ): Promise<CartItem> {
+    const price = parseMoney(row.variant.price);
+    const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
+    const img = imageByProductId.get(row.product.id) ?? null;
+    const maxQuantity = Math.min(MAX_QTY, stock.available || MAX_QTY);
+    return {
+      id: row.item.id,
+      variantId: row.variant.id,
+      productId: row.product.id,
+      productName: row.product.name,
+      productSlug: row.product.slug,
+      variantAttributes: (row.variant.attributes ?? {}) as Record<string, string>,
+      price: row.variant.price,
+      compareAtPrice: row.variant.compareAtPrice ?? row.product.compareAtPrice,
+      quantity: row.item.quantity,
+      imageUrl: img?.url ?? null,
+      brandName: row.brand?.name ?? null,
+      inStock: stock.inStock,
+      stockQty: stock.available,
+      lowStock: stock.lowStock,
+      maxQuantity,
+      lineTotal: roundMoney(price * row.item.quantity).toFixed(2),
+    };
+  }
+
+  private async mapSavedItem(
+    row: Awaited<ReturnType<CartRepository['getSavedItems']>>[number],
+    inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
+    imageByProductId: Map<string, { url: string }>,
+  ): Promise<SavedCartItem> {
+    const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
+    const img = imageByProductId.get(row.product.id) ?? null;
+    return {
+      id: row.item.id,
+      variantId: row.variant.id,
+      productId: row.product.id,
+      productName: row.product.name,
+      productSlug: row.product.slug,
+      variantAttributes: (row.variant.attributes ?? {}) as Record<string, string>,
+      price: row.variant.price,
+      compareAtPrice: row.variant.compareAtPrice ?? row.product.compareAtPrice,
+      quantity: row.item.quantity,
+      imageUrl: img?.url ?? null,
+      inStock: stock.inStock,
+    };
+  }
+
+  private async buildTotals(
+    items: CartItem[],
+    cart: { couponCode?: string | null; giftWrap?: boolean },
+    userId?: string,
+    pincode?: string,
+  ): Promise<CartTotals> {
+    const publicSettings = await this.settings.getPublicSettings() as Record<string, string>;
+    const freeShippingThreshold = publicSettings?.free_shipping_threshold
+      ? Number(publicSettings.free_shipping_threshold)
+      : null;
+
+    let mrp = 0;
     let subtotal = 0;
-    const items = await Promise.all(rows.map(async (r) => {
-      const price = parseMoney(r.variant.price);
-      subtotal += price * r.item.quantity;
-      const [img] = await this.repo.getProductImage(r.product.id);
-      return { id: r.item.id, variantId: r.variant.id, productName: r.product.name, variantAttributes: r.variant.attributes as Record<string, string>, price: r.variant.price, quantity: r.item.quantity, imageUrl: img?.url ?? null };
-    }));
-    return { id: cart.id, items, subtotal: roundMoney(subtotal).toFixed(2), itemCount: items.reduce((s, i) => s + i.quantity, 0) };
+    for (const item of items) {
+      const linePrice = parseMoney(item.price) * item.quantity;
+      subtotal += linePrice;
+      const compare = item.compareAtPrice ? parseMoney(item.compareAtPrice) * item.quantity : linePrice;
+      mrp += compare;
+    }
+    mrp = roundMoney(mrp);
+    subtotal = roundMoney(subtotal);
+    const productDiscount = roundMoney(Math.max(0, mrp - subtotal));
+
+    let couponDiscount = 0;
+    let appliedCode: string | null = cart.couponCode ?? null;
+    if (appliedCode && userId) {
+      try {
+        const applied = await this.pricing.applyCoupon(appliedCode, subtotal, userId);
+        couponDiscount = parseMoney(applied.discount);
+      } catch {
+        appliedCode = null;
+      }
+    }
+
+    const giftWrapFee = cart.giftWrap ? GIFT_WRAP_FEE : 0;
+    const orderItems = items.map((i) => ({ price: parseMoney(i.price), quantity: i.quantity, gstRate: 18 }));
+    const totals = calculateOrderTotals(orderItems, couponDiscount, 0, false);
+    let shipping = 0;
+    if (freeShippingThreshold != null && subtotal - couponDiscount < freeShippingThreshold) {
+      shipping = pincode ? 49 : 0;
+    }
+    const grandTotal = roundMoney(totals.total + shipping + giftWrapFee);
+    const savings = roundMoney(productDiscount + couponDiscount);
+    const amountToFreeShipping = freeShippingThreshold != null
+      ? roundMoney(Math.max(0, freeShippingThreshold - (subtotal - couponDiscount)))
+      : null;
+
+    return {
+      mrp: mrp.toFixed(2),
+      subtotal: subtotal.toFixed(2),
+      productDiscount: productDiscount.toFixed(2),
+      couponDiscount: couponDiscount.toFixed(2),
+      shipping: shipping.toFixed(2),
+      tax: totals.totalTax.toFixed(2),
+      giftWrap: giftWrapFee.toFixed(2),
+      grandTotal: grandTotal.toFixed(2),
+      savings: savings.toFixed(2),
+      freeShippingThreshold,
+      amountToFreeShipping: amountToFreeShipping != null ? amountToFreeShipping : null,
+    };
+  }
+
+  private async assembleCart(userId: string | undefined, guestId: string | undefined, pincode?: string): Promise<Cart> {
+    const cartRow = await this.resolveCart(userId, guestId);
+    const rows = await this.repo.getItems(cartRow.id);
+    const savedRows = await this.repo.getSavedItems(cartRow.id);
+    const variantIds = Array.from(new Set([...rows.map((r) => r.variant.id), ...savedRows.map((r) => r.variant.id)]));
+    const productIds = Array.from(new Set([...rows.map((r) => r.product.id), ...savedRows.map((r) => r.product.id)]));
+
+    const [inventories, images] = await Promise.all([
+      this.repo.getInventories(variantIds),
+      this.repo.getProductImages(productIds),
+    ]);
+
+    const inventoryByVariantId = new Map(
+      inventories.map((i) => [i.variantId, { quantity: i.quantity, reservedQuantity: i.reservedQuantity, lowStockThreshold: i.lowStockThreshold ?? null }]),
+    );
+
+    const imageByProductId = new Map<string, { url: string }>();
+    for (const img of images) {
+      if (!imageByProductId.has(img.productId)) imageByProductId.set(img.productId, { url: img.url });
+    }
+
+    const items = await Promise.all(rows.map((r) => this.mapCartItem(r, inventoryByVariantId, imageByProductId)));
+    const savedItems = await Promise.all(savedRows.map((r) => this.mapSavedItem(r, inventoryByVariantId, imageByProductId)));
+    const subtotal = roundMoney(items.reduce((s, i) => s + parseMoney(i.lineTotal), 0)).toFixed(2);
+    const itemCount = items.reduce((s, i) => s + i.quantity, 0);
+    const totals = await this.buildTotals(items, cartRow, userId, pincode);
+
+    let appliedCoupon = null;
+    if (cartRow.couponCode && userId && parseMoney(totals.couponDiscount) > 0) {
+      appliedCoupon = { code: cartRow.couponCode, discount: totals.couponDiscount, type: 'coupon' };
+    }
+
+    return {
+      id: cartRow.id,
+      items,
+      savedItems,
+      subtotal,
+      itemCount,
+      appliedCoupon,
+      giftMessage: cartRow.giftMessage,
+      specialInstructions: cartRow.specialInstructions,
+      giftWrap: cartRow.giftWrap ?? false,
+      totals,
+    };
+  }
+
+  async getCart(userId?: string, guestId?: string) {
+    return this.assembleCart(userId, guestId);
+  }
+
+  async previewCart(userId: string | undefined, guestId: string | undefined, input: CartPreviewInput) {
+    if (input.couponCode) {
+      const cartRow = await this.resolveCart(userId, guestId);
+      await this.repo.updateCart(cartRow.id, { couponCode: input.couponCode.toUpperCase() });
+    }
+    return this.assembleCart(userId, guestId, input.pincode);
   }
 
   async addItem(variantId: string, quantity: number, userId?: string, guestId?: string) {
+    const [inv] = await this.repo.getInventory(variantId);
+    const stock = this.stockInfo(inv ? { quantity: inv.quantity, reservedQuantity: inv.reservedQuantity, lowStockThreshold: inv.lowStockThreshold ?? null } : undefined);
+    if (!stock.inStock) throw new ConflictException('Item is out of stock');
     const cart = await this.resolveCart(userId, guestId);
     const [existing] = await this.repo.findItem(cart.id, variantId);
-    if (existing) await this.repo.updateItem(existing.id, existing.quantity + quantity);
+    const newQty = (existing?.quantity ?? 0) + quantity;
+    if (newQty > stock.available) {
+      throw new ConflictException({ message: 'Insufficient stock', available: stock.available });
+    }
+    if (existing) await this.repo.updateItem(existing.id, newQty);
     else await this.repo.addItem({ cartId: cart.id, variantId, quantity });
+    void this.analytics.recordAddToCart(variantId);
     return this.getCart(userId, guestId);
   }
 
   async updateItem(itemId: string, quantity: number, userId?: string, guestId?: string) {
+    const [row] = await this.repo.findItemById(itemId);
+    if (!row) throw new NotFoundException('Cart item not found');
+    const [inv] = await this.repo.getInventory(row.variantId);
+    const stock = this.stockInfo(inv ? { quantity: inv.quantity, reservedQuantity: inv.reservedQuantity, lowStockThreshold: inv.lowStockThreshold ?? null } : undefined);
+    if (quantity > stock.available) {
+      throw new ConflictException({ message: 'Insufficient stock', available: stock.available });
+    }
     await this.repo.updateItem(itemId, quantity);
     return this.getCart(userId, guestId);
   }
 
   async removeItem(itemId: string, userId?: string, guestId?: string) {
     await this.repo.removeItem(itemId);
+    return this.getCart(userId, guestId);
+  }
+
+  async applyCoupon(code: string, userId?: string, guestId?: string) {
+    if (!userId) throw new BadRequestException('Sign in to apply coupons');
+    const cartRow = await this.resolveCart(userId, guestId);
+    const cart = await this.assembleCart(userId, guestId);
+    await this.pricing.validateCoupon(code, parseMoney(cart.subtotal), userId);
+    await this.repo.updateCart(cartRow.id, { couponCode: code.toUpperCase() });
+    return this.getCart(userId, guestId);
+  }
+
+  async removeCoupon(userId?: string, guestId?: string) {
+    const cartRow = await this.resolveCart(userId, guestId);
+    await this.repo.updateCart(cartRow.id, { couponCode: null });
+    return this.getCart(userId, guestId);
+  }
+
+  async updateMeta(
+    data: { giftMessage?: string; specialInstructions?: string; giftWrap?: boolean },
+    userId?: string,
+    guestId?: string,
+  ) {
+    const cartRow = await this.resolveCart(userId, guestId);
+    await this.repo.updateCart(cartRow.id, data);
+    return this.getCart(userId, guestId);
+  }
+
+  async saveForLater(itemId: string, userId?: string, guestId?: string) {
+    const [row] = await this.repo.findItemById(itemId);
+    if (!row) throw new NotFoundException('Cart item not found');
+    const cart = await this.resolveCart(userId, guestId);
+    const [existing] = await this.repo.findSavedItem(cart.id, row.variantId);
+    if (existing) {
+      await this.repo.updateSavedItem(existing.id, existing.quantity + row.quantity);
+    } else {
+      await this.repo.addSavedItem({ cartId: cart.id, variantId: row.variantId, quantity: row.quantity });
+    }
+    await this.repo.removeItem(itemId);
+    return this.getCart(userId, guestId);
+  }
+
+  async restoreSavedItem(savedId: string, userId?: string, guestId?: string) {
+    const [saved] = await this.repo.findSavedItemById(savedId);
+    if (!saved) throw new NotFoundException('Saved item not found');
+    const cart = await this.resolveCart(userId, guestId);
+    const [inv] = await this.repo.getInventory(saved.variantId);
+    const stock = this.stockInfo(inv ? { quantity: inv.quantity, reservedQuantity: inv.reservedQuantity, lowStockThreshold: inv.lowStockThreshold ?? null } : undefined);
+    if (!stock.inStock) throw new ConflictException('Item is out of stock');
+    const [existing] = await this.repo.findItem(cart.id, saved.variantId);
+    const qty = Math.min(saved.quantity, stock.available);
+    if (existing) await this.repo.updateItem(existing.id, existing.quantity + qty);
+    else await this.repo.addItem({ cartId: cart.id, variantId: saved.variantId, quantity: qty });
+    await this.repo.removeSavedItem(savedId);
+    return this.getCart(userId, guestId);
+  }
+
+  async removeSavedItem(savedId: string, userId?: string, guestId?: string) {
+    await this.repo.removeSavedItem(savedId);
+    return this.getCart(userId, guestId);
+  }
+
+  async clearCart(userId?: string, guestId?: string) {
+    const cart = await this.resolveCart(userId, guestId);
+    await this.repo.clearItems(cart.id);
+    await this.repo.updateCart(cart.id, {
+      couponCode: null,
+      giftMessage: null,
+      specialInstructions: null,
+      giftWrap: false,
+    });
     return this.getCart(userId, guestId);
   }
 
@@ -54,6 +325,17 @@ export class CartService {
       if (existing) await this.repo.updateItem(existing.id, existing.quantity + row.item.quantity);
       else await this.repo.addItem({ cartId: userCart.id, variantId: row.item.variantId, quantity: row.item.quantity });
     }
+    const guestSaved = await this.repo.getSavedItems(guestCart.id);
+    for (const row of guestSaved) {
+      const [existing] = await this.repo.findSavedItem(userCart.id, row.item.variantId);
+      if (!existing) {
+        await this.repo.addSavedItem({ cartId: userCart.id, variantId: row.item.variantId, quantity: row.item.quantity });
+      }
+    }
+    if (guestCart.couponCode && !userCart.couponCode) {
+      await this.repo.updateCart(userCart.id, { couponCode: guestCart.couponCode });
+    }
+    await this.repo.deleteCart(guestCart.id);
     return this.getCart(userId);
   }
 }

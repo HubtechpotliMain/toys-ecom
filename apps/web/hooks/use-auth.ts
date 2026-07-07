@@ -2,11 +2,11 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
+import { useAuthStore } from '@/lib/auth-store';
 import { queryKeys } from '@/lib/query-keys';
 
 export function useAuth() {
-  const token = clientAuth.getAccessToken();
+  const token = useAuthStore((state) => state.accessToken);
 
   const query = useQuery({
     queryKey: queryKeys.me,

@@ -38,16 +38,24 @@ export type ApiResponse<T> = {
   error?: ApiError | null;
 };
 
+export const addressTypeSchema = z.enum(['home', 'office', 'other']);
+
 export const addressSchema = z.object({
+  id: z.string().uuid().optional(),
   fullName: z.string().min(2).max(100),
   phone: z.string().min(10).max(15),
+  email: z.string().email().optional(),
   line1: z.string().min(5).max(255),
   line2: z.string().max(255).optional(),
+  landmark: z.string().max(255).optional(),
   city: z.string().min(2).max(100),
   state: z.string().min(2).max(100),
   postalCode: z.string().min(5).max(10),
   country: z.string().default('IN'),
+  type: addressTypeSchema.optional(),
   isDefault: z.boolean().optional(),
 });
+
+export type AddressType = z.infer<typeof addressTypeSchema>;
 
 export type Address = z.infer<typeof addressSchema>;

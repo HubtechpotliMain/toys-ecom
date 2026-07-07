@@ -11,8 +11,18 @@ export const QUEUE_NAMES = {
   EMAIL: 'email',
   SEARCH_SYNC: 'search-sync',
   WEBHOOKS: 'webhooks',
+  BULK_OPS: 'bulk-ops',
+  PUBLISH_SCHEDULER: 'publish-scheduler',
+  ANALYTICS_ROLLUP: 'analytics-rollup',
+  PRODUCT_IMPORT: 'product-import',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';
 export const OTP_EXPIRY_MINUTES = 10;
 export const MAX_OTP_ATTEMPTS = 5;
+
+export const MAX_LOGIN_ATTEMPTS = 5;
+export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+export const REFRESH_TTL_MS = 7 * 86400000;
+export const REFRESH_TTL_REMEMBER_MS = 30 * 86400000;
+export const ADMIN_SESSION_TTL_MS = 8 * 3600000;

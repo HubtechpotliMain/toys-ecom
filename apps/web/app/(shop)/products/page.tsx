@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import { catalogApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -49,7 +50,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const params = await searchParams;
 
   return (
-    <>
+    <ShopContainer>
       <PageHeader title="All Products" description="Discover our complete toy collection" />
       <div className="mb-6">
         <Suspense fallback={null}>
@@ -59,6 +60,6 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       <Suspense fallback={<ProductGridSkeleton />}>
         <ProductsList searchParams={params} />
       </Suspense>
-    </>
+    </ShopContainer>
   );
 }

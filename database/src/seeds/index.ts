@@ -1,0 +1,63 @@
+import { createDatabase } from '../index';
+import { getDatabaseUrl } from '../load-env';
+import { featureFlags, settings } from '../schema';
+import { seedAuth } from './01-auth';
+import { seedCatalog } from './02-catalog';
+import { seedCollections } from './03-collections';
+import { seedMarketing } from './04-marketing';
+import { seedCms } from './05-cms';
+import { seedCustomers } from './06-customers';
+import { seedOrders } from './07-orders';
+import { seedWarehouse } from './08-warehouse';
+import { seedDiscovery } from './09-discovery';
+import { seedPdpContent } from './10-pdp-content';
+
+async function seed() {
+  const connectionString = getDatabaseUrl();
+  const { db, client } = createDatabase(connectionString);
+  const ctx = { db };
+
+  console.log('Seeding database...');
+
+  await seedAuth(ctx);
+  await seedCatalog(ctx);
+  await seedCollections(ctx);
+  await seedDiscovery(ctx);
+  await seedMarketing(ctx);
+  await seedCms(ctx);
+  await seedCustomers(ctx);
+  await seedWarehouse(ctx);
+  await seedPdpContent(ctx);
+  await seedOrders(ctx);
+
+  await db
+    .insert(settings)
+    .values([
+      { key: 'store_name', value: 'Khilona Junction', type: 'string', isPublic: true },
+      { key: 'store_email', value: 'support@toyecom.com', type: 'string', isPublic: true },
+      { key: 'gstin', value: '29AAAAA0000A1Z5', type: 'string', isPublic: false },
+      { key: 'free_shipping_threshold', value: '999', type: 'number', isPublic: true },
+      { key: 'plm.publish.min_completeness', value: '90', type: 'number', isPublic: false },
+      { key: 'plm.quality.min_publish_score', value: '85', type: 'number', isPublic: false },
+      { key: 'plm.workflow.require_approval_before_publish', value: 'true', type: 'boolean', isPublic: false },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(featureFlags)
+    .values([
+      { key: 'google_login', name: 'Google Login', isEnabled: false },
+      { key: 'recommendations', name: 'Product Recommendations', isEnabled: true },
+    ])
+    .onConflictDoNothing();
+
+  console.log('Seed complete.');
+  console.log('Admin login: admin@toyecom.com / Admin@123456');
+  console.log('Demo customers: *@example.com / Customer@123');
+  await client.end();
+}
+
+seed().catch((err) => {
+  console.error('Seed failed:', err);
+  process.exit(1);
+});

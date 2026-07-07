@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { createDatabase } from '@repo/db';
+import { createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 import { RedisService } from '../../redis/redis.module';
 

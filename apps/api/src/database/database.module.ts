@@ -1,5 +1,5 @@
 import { Global, Inject, Module, OnModuleDestroy } from '@nestjs/common';
-import { createDatabase } from '@repo/db';
+import { createDatabase } from '@repo/database';
 import { AppConfigService } from '../config/config.service';
 import { DRIZZLE } from '../common/constants';
 

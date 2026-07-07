@@ -1,3 +1,4 @@
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -8,6 +9,7 @@ import { ProductGrid } from '@/components/products/ProductGrid';
 import { ProductFilters } from '@/components/products/ProductFilters';
 import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
 import { absoluteUrl } from '@/lib/format';
+import { collectionJsonLd } from '@/lib/json-ld';
 import type { ProductFilter } from '@repo/types';
 
 interface CollectionPageProps {
@@ -52,6 +54,20 @@ async function CollectionContent({
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(
+            collectionJsonLd({
+              name: collection.name,
+              slug: collection.slug,
+              description: collection.description,
+              products: collection.products,
+            }),
+          ),
+        }}
+      />
+      <ShopContainer>
       <Breadcrumbs items={[{ label: 'Collections', href: '/products' }, { label: collection.name }]} />
       <PageHeader title={collection.name} description={collection.description ?? undefined} />
       <div className="mb-6">
@@ -62,6 +78,7 @@ async function CollectionContent({
       ) : (
         <p className="py-12 text-center text-muted-foreground">No products in this collection.</p>
       )}
+      </ShopContainer>
     </>
   );
 }

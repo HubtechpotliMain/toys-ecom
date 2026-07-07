@@ -6,6 +6,8 @@ import { ChevronDown } from 'lucide-react';
 import { cmsApi } from '@/lib/api';
 import type { Faq } from '@/lib/api-types';
 import { PageHeader } from '@/components/common/PageHeader';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { faqJsonLd } from '@/lib/json-ld';
 import { cn } from '@/lib/utils';
 
 export default function FaqPage() {
@@ -25,6 +27,13 @@ export default function FaqPage() {
 
   return (
     <>
+      {faqs.length > 0 && (
+        <JsonLd
+          data={faqJsonLd(
+            faqs.slice(0, 40).map((f) => ({ question: f.question, answer: f.answer })),
+          )}
+        />
+      )}
       <PageHeader title="FAQ" description="Frequently asked questions" />
       {Object.entries(grouped).map(([category, items]) => (
         <div key={category} className="mb-8">

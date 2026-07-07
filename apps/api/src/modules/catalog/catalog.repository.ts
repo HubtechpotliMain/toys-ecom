@@ -1,6 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, ilike, isNull, lte, sql } from 'drizzle-orm';
-import { brands, categories, createDatabase, productImages, productVariants, products, subcategories } from '@repo/db';
+import { and, asc, desc, eq, gte, gt, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  brands,
+  categories,
+  collectionProducts,
+  collections,
+  createDatabase,
+  discoveryDimensionProducts,
+  discoveryDimensions,
+  inventory,
+  productDocuments,
+  productImages,
+  productRelations,
+  productSpecifications,
+  productVariants,
+  productVideos,
+  products,
+  recentlyViewed,
+  reviewImages,
+  reviews,
+  subcategories,
+  users,
+} from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -9,35 +30,264 @@ export class CatalogRepository {
   private get db() { return this.drizzle.db; }
 
   listCategories() { return this.db.select().from(categories).where(and(isNull(categories.deletedAt), eq(categories.isActive, true))).orderBy(asc(categories.sortOrder)); }
+
+  listCategoriesWithCounts(limit = 8) {
+    return this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        description: categories.description,
+        imageUrl: categories.imageUrl,
+        productCount: sql<number>`cast(count(${products.id}) as int)`,
+      })
+      .from(categories)
+      .leftJoin(
+        products,
+        and(eq(products.categoryId, categories.id), isNull(products.deletedAt), eq(products.isActive, true)),
+      )
+      .where(and(isNull(categories.deletedAt), eq(categories.isActive, true)))
+      .groupBy(categories.id)
+      .orderBy(asc(categories.sortOrder))
+      .limit(limit);
+  }
+
+  listCollections(limit = 12) {
+    return this.db
+      .select()
+      .from(collections)
+      .where(and(isNull(collections.deletedAt), eq(collections.isActive, true)))
+      .orderBy(asc(collections.sortOrder))
+      .limit(limit);
+  }
+
+  findCollectionBySlug(slug: string) {
+    return this.db
+      .select()
+      .from(collections)
+      .where(and(eq(collections.slug, slug), isNull(collections.deletedAt), eq(collections.isActive, true)))
+      .limit(1);
+  }
+
+  findCollectionById(id: string) {
+    return this.db.select().from(collections).where(and(eq(collections.id, id), isNull(collections.deletedAt))).limit(1);
+  }
+
+  listAllCollections(filters?: { q?: string; limit?: number }) {
+    const conds = [isNull(collections.deletedAt)];
+    if (filters?.q) conds.push(ilike(collections.name, `%${filters.q}%`));
+    return this.db
+      .select({
+        id: collections.id,
+        name: collections.name,
+        slug: collections.slug,
+        description: collections.description,
+        imageUrl: collections.imageUrl,
+        collectionType: collections.collectionType,
+        rules: collections.rules,
+        isActive: collections.isActive,
+        sortOrder: collections.sortOrder,
+        productCount: sql<number>`cast(count(${collectionProducts.id}) as int)`,
+      })
+      .from(collections)
+      .leftJoin(collectionProducts, eq(collectionProducts.collectionId, collections.id))
+      .where(and(...conds))
+      .groupBy(collections.id)
+      .orderBy(asc(collections.sortOrder))
+      .limit(filters?.limit ?? 50);
+  }
+
+  createCollection(data: typeof collections.$inferInsert) {
+    return this.db.insert(collections).values(data).returning();
+  }
+
+  updateCollection(id: string, data: Partial<typeof collections.$inferInsert>) {
+    return this.db.update(collections).set({ ...data, updatedAt: new Date() }).where(eq(collections.id, id)).returning();
+  }
+
+  softDeleteCollection(id: string) {
+    return this.db.update(collections).set({ deletedAt: new Date() }).where(eq(collections.id, id));
+  }
+
+  setCollectionProducts(collectionId: string, items: Array<{ productId: string; sortOrder: number }>) {
+    return this.db.transaction(async (tx) => {
+      await tx.delete(collectionProducts).where(eq(collectionProducts.collectionId, collectionId));
+      if (items.length) {
+        await tx.insert(collectionProducts).values(
+          items.map((item) => ({ collectionId, productId: item.productId, sortOrder: item.sortOrder })),
+        );
+      }
+    });
+  }
+
+  findAgeDimension(slug: string) {
+    return this.db
+      .select()
+      .from(discoveryDimensions)
+      .where(and(eq(discoveryDimensions.type, 'age'), eq(discoveryDimensions.slug, slug)))
+      .limit(1);
+  }
+
+  findExploreCanonicalForCategory(categorySlug: string) {
+    return this.db
+      .select({
+        canonicalPath: discoveryDimensions.canonicalPath,
+        type: discoveryDimensions.type,
+        slug: discoveryDimensions.slug,
+      })
+      .from(discoveryDimensions)
+      .where(
+        and(
+          eq(discoveryDimensions.isActive, true),
+          sql`(${discoveryDimensions.slug} = ${categorySlug} OR ${discoveryDimensions.metadata}->>'categorySlug' = ${categorySlug})`,
+        ),
+      )
+      .limit(1);
+  }
+
+  listProductIdsByDimension(type: string, slug: string) {
+    return this.db
+      .select({ productId: discoveryDimensionProducts.productId })
+      .from(discoveryDimensionProducts)
+      .innerJoin(discoveryDimensions, eq(discoveryDimensions.id, discoveryDimensionProducts.dimensionId))
+      .where(and(eq(discoveryDimensions.type, type), eq(discoveryDimensions.slug, slug)));
+  }
+
+  listCollectionProductIds(collectionId: string, limit = 12) {
+    return this.db
+      .select({ productId: collectionProducts.productId })
+      .from(collectionProducts)
+      .where(eq(collectionProducts.collectionId, collectionId))
+      .orderBy(asc(collectionProducts.sortOrder))
+      .limit(limit);
+  }
   findCategory(id: string) { return this.db.select().from(categories).where(and(eq(categories.id, id), isNull(categories.deletedAt))).limit(1); }
   findCategoryBySlug(slug: string) { return this.db.select().from(categories).where(and(eq(categories.slug, slug), isNull(categories.deletedAt))).limit(1); }
+  listSubcategories(categoryId: string) {
+    return this.db
+      .select()
+      .from(subcategories)
+      .where(and(eq(subcategories.categoryId, categoryId), isNull(subcategories.deletedAt), eq(subcategories.isActive, true)))
+      .orderBy(asc(subcategories.sortOrder));
+  }
   createCategory(d: typeof categories.$inferInsert) { return this.db.insert(categories).values(d).returning(); }
   updateCategory(id: string, d: Partial<typeof categories.$inferInsert>) { return this.db.update(categories).set({ ...d, updatedAt: new Date() }).where(eq(categories.id, id)).returning(); }
   softDeleteCategory(id: string) { return this.db.update(categories).set({ deletedAt: new Date() }).where(eq(categories.id, id)); }
 
   listBrands() { return this.db.select().from(brands).where(and(isNull(brands.deletedAt), eq(brands.isActive, true))); }
   findBrand(id: string) { return this.db.select().from(brands).where(and(eq(brands.id, id), isNull(brands.deletedAt))).limit(1); }
+  findBrandBySlug(slug: string) { return this.db.select().from(brands).where(and(eq(brands.slug, slug), isNull(brands.deletedAt), eq(brands.isActive, true))).limit(1); }
   createBrand(d: typeof brands.$inferInsert) { return this.db.insert(brands).values(d).returning(); }
   updateBrand(id: string, d: Partial<typeof brands.$inferInsert>) { return this.db.update(brands).set({ ...d, updatedAt: new Date() }).where(eq(brands.id, id)).returning(); }
   softDeleteBrand(id: string) { return this.db.update(brands).set({ deletedAt: new Date() }).where(eq(brands.id, id)); }
 
-  listProducts(filters: { categoryId?: string; brandId?: string; minPrice?: number; maxPrice?: number; q?: string; sort?: string; limit: number; offset: number }) {
+  private productOrder(sort?: string) {
+    if (sort === 'price_asc') return asc(products.basePrice);
+    if (sort === 'price_desc') return desc(products.basePrice);
+    if (sort === 'popular') return desc(products.viewCount);
+    return desc(products.createdAt);
+  }
+
+  listProducts(filters: {
+    categoryId?: string;
+    brandId?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    q?: string;
+    sort?: string;
+    featured?: boolean;
+    limit: number;
+    offset: number;
+    productIds?: string[];
+    ageMinMonths?: number;
+    ageMaxMonths?: number;
+  }) {
     const conds = [isNull(products.deletedAt), eq(products.isActive, true)];
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.minPrice !== undefined) conds.push(gte(products.basePrice, String(filters.minPrice)));
     if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));
     if (filters.q) conds.push(ilike(products.name, `%${filters.q}%`));
-    const order = filters.sort === 'price_asc' ? asc(products.basePrice) : filters.sort === 'price_desc' ? desc(products.basePrice) : desc(products.createdAt);
-    return this.db.select().from(products).where(and(...conds)).orderBy(order).limit(filters.limit).offset(filters.offset);
+    if (filters.featured) conds.push(eq(products.isFeatured, true));
+    if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
+    if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
+      conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
+      conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
+    }
+    return this.db
+      .select()
+      .from(products)
+      .where(and(...conds))
+      .orderBy(this.productOrder(filters.sort))
+      .limit(filters.limit)
+      .offset(filters.offset);
   }
 
-  countProducts(filters: { categoryId?: string; brandId?: string; q?: string }) {
+  countProducts(filters: {
+    categoryId?: string;
+    brandId?: string;
+    q?: string;
+    featured?: boolean;
+    minPrice?: number;
+    maxPrice?: number;
+    productIds?: string[];
+    ageMinMonths?: number;
+    ageMaxMonths?: number;
+  }) {
     const conds = [isNull(products.deletedAt), eq(products.isActive, true)];
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.q) conds.push(ilike(products.name, `%${filters.q}%`));
+    if (filters.featured) conds.push(eq(products.isFeatured, true));
+    if (filters.minPrice !== undefined) conds.push(gte(products.basePrice, String(filters.minPrice)));
+    if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));
+    if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
+    if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
+      conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
+      conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
+    }
     return this.db.select({ count: sql<number>`count(*)` }).from(products).where(and(...conds));
+  }
+
+  async mapToProductListItems(
+    rows: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      basePrice: string;
+      compareAtPrice: string | null;
+      isFeatured: boolean;
+      brandId: string | null;
+    }>,
+  ) {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const brandIds = [...new Set(rows.map((r) => r.brandId).filter(Boolean))] as string[];
+    const [images, brandRows] = await Promise.all([
+      this.db
+        .select({ productId: productImages.productId, url: productImages.url })
+        .from(productImages)
+        .where(inArray(productImages.productId, ids))
+        .orderBy(asc(productImages.sortOrder)),
+      brandIds.length
+        ? this.db.select({ id: brands.id, name: brands.name }).from(brands).where(inArray(brands.id, brandIds))
+        : Promise.resolve([]),
+    ]);
+    const imageByProduct = new Map<string, string>();
+    for (const img of images) {
+      if (!imageByProduct.has(img.productId)) imageByProduct.set(img.productId, img.url);
+    }
+    const brandById = new Map(brandRows.map((b) => [b.id, b.name]));
+    return rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      basePrice: p.basePrice,
+      compareAtPrice: p.compareAtPrice,
+      imageUrl: imageByProduct.get(p.id) ?? null,
+      brandName: p.brandId ? (brandById.get(p.brandId) ?? null) : null,
+      isFeatured: p.isFeatured,
+    }));
   }
 
   findProduct(id: string) { return this.db.select().from(products).where(and(eq(products.id, id), isNull(products.deletedAt))).limit(1); }
@@ -46,9 +296,147 @@ export class CatalogRepository {
   updateProduct(id: string, d: Partial<typeof products.$inferInsert>) { return this.db.update(products).set({ ...d, updatedAt: new Date() }).where(eq(products.id, id)).returning(); }
   softDeleteProduct(id: string) { return this.db.update(products).set({ deletedAt: new Date() }).where(eq(products.id, id)); }
 
-  getVariants(productId: string) { return this.db.select().from(productVariants).where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt))); }
+  getVariants(productId: string) {
+    return this.db
+      .select()
+      .from(productVariants)
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
+  }
   getImages(productId: string) { return this.db.select().from(productImages).where(eq(productImages.productId, productId)).orderBy(asc(productImages.sortOrder)); }
   createVariant(d: typeof productVariants.$inferInsert) { return this.db.insert(productVariants).values(d).returning(); }
   createImage(d: typeof productImages.$inferInsert) { return this.db.insert(productImages).values(d).returning(); }
   incrementViewCount(id: string) { return this.db.update(products).set({ viewCount: sql`${products.viewCount} + 1` }).where(eq(products.id, id)); }
+
+  getVideos(productId: string) {
+    return this.db.select().from(productVideos).where(eq(productVideos.productId, productId)).orderBy(asc(productVideos.sortOrder));
+  }
+
+  getSpecifications(productId: string) {
+    return this.db.select().from(productSpecifications).where(eq(productSpecifications.productId, productId)).orderBy(asc(productSpecifications.sortOrder));
+  }
+
+  getDocuments(productId: string) {
+    return this.db.select().from(productDocuments).where(and(eq(productDocuments.productId, productId), isNull(productDocuments.deletedAt))).orderBy(asc(productDocuments.sortOrder));
+  }
+
+  async getVariantInventory(variantIds: string[]) {
+    if (!variantIds.length) return new Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number }>();
+    const rows = await this.db.select().from(inventory).where(inArray(inventory.variantId, variantIds));
+    return new Map(rows.map((r) => [r.variantId, { quantity: r.quantity, reservedQuantity: r.reservedQuantity, lowStockThreshold: r.lowStockThreshold }]));
+  }
+
+  getRelatedProductIds(productId: string, type: string) {
+    return this.db
+      .select({ relatedProductId: productRelations.relatedProductId, sortOrder: productRelations.sortOrder })
+      .from(productRelations)
+      .where(and(eq(productRelations.productId, productId), eq(productRelations.type, type)))
+      .orderBy(asc(productRelations.sortOrder));
+  }
+
+  getCollectionsForProduct(productId: string) {
+    return this.db
+      .select({ id: collections.id, name: collections.name, slug: collections.slug })
+      .from(collectionProducts)
+      .innerJoin(collections, eq(collectionProducts.collectionId, collections.id))
+      .where(and(eq(collectionProducts.productId, productId), eq(collections.isActive, true), isNull(collections.deletedAt)));
+  }
+
+  async upsertRecentlyViewed(productId: string, userId?: string, guestId?: string) {
+    if (!userId && !guestId) return;
+    const conds = [eq(recentlyViewed.productId, productId)];
+    if (userId) conds.push(eq(recentlyViewed.userId, userId));
+    else if (guestId) conds.push(eq(recentlyViewed.guestId, guestId));
+    const existing = await this.db.select().from(recentlyViewed).where(and(...conds)).limit(1);
+    if (existing[0]) {
+      await this.db.update(recentlyViewed).set({ viewedAt: new Date() }).where(eq(recentlyViewed.id, existing[0].id));
+    } else {
+      await this.db.insert(recentlyViewed).values({ productId, userId: userId ?? null, guestId: guestId ?? null });
+    }
+  }
+
+  async listRecentlyViewed(excludeProductId: string, userId?: string, guestId?: string, limit = 8) {
+    if (!userId && !guestId) return [];
+    const conds = [sql`${recentlyViewed.productId} != ${excludeProductId}`];
+    if (userId) conds.push(eq(recentlyViewed.userId, userId));
+    else if (guestId) conds.push(eq(recentlyViewed.guestId, guestId));
+    const rows = await this.db
+      .select({ productId: recentlyViewed.productId })
+      .from(recentlyViewed)
+      .where(and(...conds))
+      .orderBy(desc(recentlyViewed.viewedAt))
+      .limit(limit);
+    if (!rows.length) return [];
+    const productRows = await this.db
+      .select()
+      .from(products)
+      .where(and(inArray(products.id, rows.map((r) => r.productId)), eq(products.isActive, true), isNull(products.deletedAt)));
+    return this.mapToProductListItems(productRows);
+  }
+
+  listReviewsByProduct(productId: string, limit = 10, offset = 0, sort: 'newest' | 'helpful' | 'rating_desc' | 'rating_asc' = 'newest') {
+    const order = sort === 'rating_desc' ? desc(reviews.rating)
+      : sort === 'rating_asc' ? asc(reviews.rating)
+      : desc(reviews.createdAt);
+    return this.db
+      .select({
+        id: reviews.id,
+        rating: reviews.rating,
+        title: reviews.title,
+        comment: reviews.comment,
+        isVerifiedPurchase: reviews.isVerifiedPurchase,
+        createdAt: reviews.createdAt,
+        authorName: users.firstName,
+      })
+      .from(reviews)
+      .leftJoin(users, eq(reviews.userId, users.id))
+      .where(and(eq(reviews.productId, productId), eq(reviews.status, 'approved'), isNull(reviews.deletedAt)))
+      .orderBy(order)
+      .limit(limit)
+      .offset(offset);
+  }
+
+  async getReviewImages(reviewIds: string[]) {
+    if (!reviewIds.length) return new Map<string, string[]>();
+    const rows = await this.db.select().from(reviewImages).where(inArray(reviewImages.reviewId, reviewIds)).orderBy(asc(reviewImages.sortOrder));
+    const map = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = map.get(row.reviewId) ?? [];
+      list.push(row.url);
+      map.set(row.reviewId, list);
+    }
+    return map;
+  }
+
+  getReviewBreakdown(productId: string) {
+    return this.db
+      .select({ rating: reviews.rating, count: sql<number>`count(*)` })
+      .from(reviews)
+      .where(and(eq(reviews.productId, productId), eq(reviews.status, 'approved'), isNull(reviews.deletedAt)))
+      .groupBy(reviews.rating);
+  }
+
+  findSimilarProducts(categoryId: string, excludeId: string, limit = 8) {
+    return this.db
+      .select()
+      .from(products)
+      .where(and(eq(products.categoryId, categoryId), sql`${products.id} != ${excludeId}`, eq(products.isActive, true), isNull(products.deletedAt)))
+      .orderBy(desc(products.viewCount))
+      .limit(limit);
+  }
+
+  findAgeProgressionProducts(ageMin: number | null, ageMax: number | null, excludeId: string, limit = 8) {
+    if (ageMax == null) return Promise.resolve([]);
+    const nextMin = ageMax + 1;
+    return this.db
+      .select()
+      .from(products)
+      .where(and(
+        gte(products.ageMin, nextMin),
+        eq(products.isActive, true),
+        isNull(products.deletedAt),
+        sql`${products.id} != ${excludeId}`,
+      ))
+      .orderBy(asc(products.ageMin))
+      .limit(limit);
+  }
 }

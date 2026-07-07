@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
@@ -23,9 +25,11 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
     const res = await catalogApi.getCategory(slug);
     const category = res.data;
     if (!category) return { title: 'Category Not Found' };
+    const canonical = category.exploreCanonicalPath ?? `/categories/${slug}`;
     return {
       title: category.name,
-      description: category.description ?? `Shop ${category.name} toys at Toy E-Com`,
+      description: category.description ?? `Shop ${category.name} toys at Khilona Junction`,
+      alternates: { canonical },
       openGraph: {
         title: category.name,
         description: category.description ?? undefined,
@@ -54,9 +58,17 @@ async function CategoryProducts({
   if (!category) notFound();
 
   return (
-    <>
+    <ShopContainer>
       <JsonLd data={categoryJsonLd(category)} />
       <Breadcrumbs items={[{ label: 'Categories', href: '/categories' }, { label: category.name }]} />
+      {category.exploreCanonicalPath && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Curated experience:{' '}
+          <Link href={category.exploreCanonicalPath} className="font-medium text-trust-700 hover:underline">
+            Explore {category.name} →
+          </Link>
+        </p>
+      )}
       <PageHeader title={category.name} description={category.description ?? undefined} />
       <div className="mb-6">
         <ProductFilters />
@@ -66,7 +78,7 @@ async function CategoryProducts({
       ) : (
         <p className="text-center text-muted-foreground py-12">No products in this category yet.</p>
       )}
-    </>
+    </ShopContainer>
   );
 }
 

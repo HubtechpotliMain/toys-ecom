@@ -1,12 +1,14 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
+import type { Response } from 'express';
+import { AdminOnly, Public, OptionalAuth, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { PaymentsService } from './payments.service';
-import { IsNumber, IsOptional, IsUUID } from 'class-validator';
+import { IsEmail, IsNumber, IsOptional } from 'class-validator';
 
 class RefundDto { @IsOptional() @IsNumber() amount?: number; }
+class SessionDto { @IsOptional() @IsEmail() guestEmail?: string; }
 
 @ApiTags('payments')
 @ApiBearerAuth()
@@ -14,16 +16,44 @@ class RefundDto { @IsOptional() @IsNumber() amount?: number; }
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
-  @Post('session/:orderId') createSession(@CurrentUser() user: JwtPayload, @Param('orderId') orderId: string) {
-    return this.payments.createPaymentSession(orderId, user.sub);
+  @Public()
+  @OptionalAuth()
+  @Post('session/:orderId')
+  createSession(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Param('orderId') orderId: string,
+    @Body() body: SessionDto,
+  ) {
+    return this.payments.createPaymentSession(orderId, user?.sub, body.guestEmail);
   }
 
-  @Public() @Get('callback') callback(@Query('order_id') orderId: string) {
-    return { orderId, status: 'processing' };
+  @Public()
+  @OptionalAuth()
+  @Get('verify/:orderId')
+  verify(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Param('orderId') orderId: string,
+    @Query('guestEmail') guestEmail?: string,
+  ) {
+    return this.payments.verifyPayment(orderId, user?.sub, guestEmail);
   }
 
-  @ApiBearerAuth() @AdminOnly() @RequirePermissions('payments:write')
-  @Post('admin/refund/:orderId') refund(@Param('orderId') orderId: string, @Body() dto: RefundDto) {
+  @Public()
+  @Get('callback')
+  async callback(@Query('order_id') cfOrderId: string, @Res() res: Response) {
+    const webUrl = process.env.CORS_ORIGINS?.split(',')[0]?.trim() ?? 'http://localhost:3000';
+    if (!cfOrderId) {
+      res.redirect(`${webUrl}/checkout/failure`);
+      return;
+    }
+    res.redirect(`${webUrl}/checkout/callback?order_id=${encodeURIComponent(cfOrderId)}`);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('payments:write')
+  @Post('admin/refund/:orderId')
+  refund(@Param('orderId') orderId: string, @Body() dto: RefundDto) {
     return this.payments.refund(orderId, dto.amount);
   }
 }

@@ -9,6 +9,8 @@ export const productFilterSchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().min(1).max(100).default(20),
   q: z.string().optional(),
+  age: z.string().optional(),
+  dimension: z.string().optional(),
 });
 
 export const createProductSchema = z.object({
@@ -50,12 +52,17 @@ export interface ProductDetail extends ProductListItem {
   images: ProductImage[];
   metaTitle: string | null;
   metaDescription: string | null;
+  isActive?: boolean;
+  status?: string;
 }
 
 export interface ProductVariant {
   id: string;
   sku: string;
   price: string;
+  compareAtPrice?: string | null;
+  mrp?: string | null;
+  costPrice?: string | null;
   attributes: Record<string, string>;
   inStock: boolean;
 }

@@ -1,43 +1,108 @@
+'use client';
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@repo/ui/button';
-import { Minus, Plus, Trash2 } from 'lucide-react';
+import { Badge } from '@repo/ui/badge';
+import { Minus, Plus, Trash2, Bookmark } from 'lucide-react';
 import type { CartItem } from '@repo/types';
-import { formatPrice, variantLabel } from '@/lib/format';
+import { formatPrice, variantLabel, calculateDiscount } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 interface CartItemRowProps {
   item: CartItem;
   onUpdate: (itemId: string, quantity: number) => void;
   onRemove: (itemId: string) => void;
+  onSaveForLater?: (itemId: string) => void;
+  compact?: boolean;
 }
 
-export function CartItemRow({ item, onUpdate, onRemove }: CartItemRowProps) {
+export function CartItemRow({ item, onUpdate, onRemove, onSaveForLater, compact = false }: CartItemRowProps) {
+  const discount = calculateDiscount(item.price, item.compareAtPrice);
+  const atMax = item.quantity >= item.maxQuantity;
+
   return (
-    <div className="flex gap-4 border-b py-4 last:border-0">
-      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-muted">
+    <div className={cn('flex gap-4 border-b py-4 last:border-0', compact && 'py-3')}>
+      <Link
+        href={`/products/${item.productSlug}`}
+        className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-muted"
+      >
         {item.imageUrl ? (
           <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="96px" />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No img</div>
         )}
-      </div>
-      <div className="flex flex-1 flex-col">
-        <Link href={`/products/${item.productName}`} className="font-medium hover:text-primary">
-          {item.productName}
-        </Link>
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <Link href={`/products/${item.productSlug}`} className="font-medium hover:text-primary">
+            {item.productName}
+          </Link>
+          {!item.inStock && (
+            <Badge variant="destructive" className="text-xs">
+              Out of stock
+            </Badge>
+          )}
+          {item.inStock && item.lowStock && (
+            <Badge variant="secondary" className="text-xs">
+              Only {item.stockQty} left
+            </Badge>
+          )}
+        </div>
         {Object.keys(item.variantAttributes).length > 0 && (
           <p className="text-sm text-muted-foreground">{variantLabel(item.variantAttributes)}</p>
         )}
-        <p className="mt-1 font-semibold">{formatPrice(item.price)}</p>
-        <div className="mt-auto flex items-center gap-2">
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onUpdate(item.id, Math.max(1, item.quantity - 1))}>
+        <div className="mt-1 flex flex-wrap items-baseline gap-2">
+          <span className="font-semibold">{formatPrice(item.lineTotal ?? item.price)}</span>
+          {item.compareAtPrice && discount && (
+            <>
+              <span className="text-sm text-muted-foreground line-through">{formatPrice(item.compareAtPrice)}</span>
+              <span className="text-xs font-medium text-joy-700">-{discount}%</span>
+            </>
+          )}
+        </div>
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 min-h-[44px] min-w-[44px] sm:h-8 sm:w-8 sm:min-h-0 sm:min-w-0"
+            onClick={() => onUpdate(item.id, Math.max(1, item.quantity - 1))}
+            aria-label="Decrease quantity"
+          >
             <Minus className="h-3 w-3" />
           </Button>
-          <span className="w-8 text-center text-sm">{item.quantity}</span>
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onUpdate(item.id, item.quantity + 1)}>
+          <span className="w-8 text-center text-sm" aria-live="polite">
+            {item.quantity}
+          </span>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 min-h-[44px] min-w-[44px] sm:h-8 sm:w-8 sm:min-h-0 sm:min-w-0"
+            disabled={atMax}
+            onClick={() => onUpdate(item.id, item.quantity + 1)}
+            aria-label="Increase quantity"
+          >
             <Plus className="h-3 w-3" />
           </Button>
-          <Button variant="ghost" size="icon" className="ml-auto text-destructive" onClick={() => onRemove(item.id)}>
+          {onSaveForLater && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1 text-xs"
+              onClick={() => onSaveForLater(item.id)}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              Save
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto h-9 w-9 text-destructive sm:h-8 sm:w-8"
+            onClick={() => onRemove(item.id)}
+            aria-label="Remove item"
+          >
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>

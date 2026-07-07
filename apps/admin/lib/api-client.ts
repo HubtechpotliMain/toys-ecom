@@ -1,4 +1,5 @@
 import type { ApiResponse } from '@repo/types';
+import { getAdminAccessToken, useAdminAuthStore } from './auth-store';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 const ADMIN_PREFIX = '/admin';
@@ -15,19 +16,14 @@ export class ApiError extends Error {
   }
 }
 
-function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('admin_token');
-}
-
 export function setAuthToken(token: string): void {
-  localStorage.setItem('admin_token', token);
-  document.cookie = `admin_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+  useAdminAuthStore.getState().setAccessToken(token);
+  document.cookie = `admin_session=1; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
 }
 
 export function clearAuthToken(): void {
-  localStorage.removeItem('admin_token');
-  document.cookie = 'admin_token=; path=/; max-age=0';
+  useAdminAuthStore.getState().clear();
+  document.cookie = 'admin_session=; path=/; max-age=0';
 }
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
@@ -47,7 +43,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     });
   }
 
-  const token = getToken();
+  const token = getAdminAccessToken();
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
     ...customHeaders,
@@ -57,9 +53,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
   }
 
+  if (typeof document !== 'undefined' && rest.method && rest.method !== 'GET') {
+    const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
+    if (csrf) {
+      (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
+      (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
+    }
+  }
+
   const response = await fetch(url.toString(), {
     ...rest,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 

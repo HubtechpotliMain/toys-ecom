@@ -9,6 +9,7 @@ import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminAuthModule } from './modules/admin-auth/admin-auth.module';
 import { RbacModule } from './modules/rbac/rbac.module';
+import { SessionModule } from './modules/session/session.module';
 import { UsersModule } from './modules/users/users.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
@@ -16,6 +17,7 @@ import { CartModule } from './modules/cart/cart.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { CheckoutModule } from './modules/checkout/checkout.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ShippingModule } from './modules/shipping/shipping.module';
 import { MediaModule } from './modules/media/media.module';
@@ -29,9 +31,18 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { DiscoveryModule } from './modules/discovery/discovery.module';
+import { ProductQaModule } from './modules/product-qa/product-qa.module';
+import { LoyaltyModule } from './modules/loyalty/loyalty.module';
+import { ReturnsModule } from './modules/returns/returns.module';
+import { RecommendationsModule } from './modules/recommendations/recommendations.module';
+import { PlmModule } from './modules/plm/plm.module';
+import { AiModule } from './modules/ai/ai.module';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AdminAuthGuard } from './common/guards/admin-auth.guard';
+import { CsrfGuard } from './common/guards/csrf.guard';
+import { CustomerPermissionsGuard } from './common/guards/customer-permissions.guard';
 
 @Module({
   imports: [
@@ -44,13 +55,17 @@ import { AdminAuthGuard } from './common/guards/admin-auth.guard';
     AuthModule,
     AdminAuthModule,
     RbacModule,
+    SessionModule,
     UsersModule,
     CatalogModule,
+    DiscoveryModule,
+    ProductQaModule,
     InventoryModule,
     CartModule,
     WishlistModule,
     PricingModule,
     OrdersModule,
+    CheckoutModule,
     PaymentsModule,
     ShippingModule,
     MediaModule,
@@ -64,12 +79,19 @@ import { AdminAuthGuard } from './common/guards/admin-auth.guard';
     AuditModule,
     SettingsModule,
     WebhooksModule,
+    LoyaltyModule,
+    ReturnsModule,
+    RecommendationsModule,
+    PlmModule,
+    AiModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: AdminAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: CustomerPermissionsGuard },
   ],
 })
 export class AppModule {}

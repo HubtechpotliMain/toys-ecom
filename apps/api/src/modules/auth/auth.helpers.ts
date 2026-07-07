@@ -90,7 +90,7 @@ export class EmailService {
       console.log(`[Email stub] ${name}:`, data);
       return;
     }
-    const { to, subject, code, resetUrl, verifyUrl } = data as Record<string, string>;
+    const { to, subject, code, resetUrl, verifyUrl, ipAddress } = data as Record<string, string>;
     let html = '';
     if (name === 'otp') {
       html = `<p>Your verification code is: <strong>${code}</strong></p>`;
@@ -98,6 +98,8 @@ export class EmailService {
       html = `<p>Reset your password: <a href="${resetUrl}">${resetUrl}</a></p>`;
     } else if (name === 'verify-email') {
       html = `<p>Verify your email: <a href="${verifyUrl}">${verifyUrl}</a></p>`;
+    } else if (name === 'suspicious-login') {
+      html = `<p>We detected a sign-in to your account from a new device or location${ipAddress ? ` (${ipAddress})` : ''}. If this wasn't you, change your password immediately.</p>`;
     }
     await this.resend.emails.send({
       from: this.config.resend.fromEmail,

@@ -2,13 +2,18 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import {
   createDatabase,
+  deviceHistory,
+  emailVerificationTokens,
   loginHistory,
   otpCodes,
+  passwordResetTokens,
+  permissions,
   refreshTokens,
+  rolePermissions,
   roles,
   sessions,
   users,
-} from '@repo/db';
+} from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -60,6 +65,10 @@ export class AuthRepository {
   }
 
   findRefreshTokenByHash(hash: string) {
+    return this.db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, hash)).limit(1);
+  }
+
+  findActiveRefreshTokenByHash(hash: string) {
     return this.db
       .select()
       .from(refreshTokens)
@@ -95,14 +104,28 @@ export class AuthRepository {
     return this.db
       .select()
       .from(sessions)
-      .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())))
+      .where(
+        and(
+          eq(sessions.userId, userId),
+          isNull(sessions.revokedAt),
+          gt(sessions.expiresAt, new Date()),
+        ),
+      )
       .orderBy(desc(sessions.lastActiveAt));
   }
 
   revokeSession(id: string, userId: string) {
     return this.db
-      .delete(sessions)
+      .update(sessions)
+      .set({ revokedAt: new Date() })
       .where(and(eq(sessions.id, id), eq(sessions.userId, userId)));
+  }
+
+  revokeAllSessions(userId: string) {
+    return this.db
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
   }
 
   createOtp(data: typeof otpCodes.$inferInsert) {
@@ -135,5 +158,77 @@ export class AuthRepository {
 
   logLogin(data: typeof loginHistory.$inferInsert) {
     return this.db.insert(loginHistory).values(data);
+  }
+
+  getRecentLogins(userId: string, limit = 5) {
+    return this.db
+      .select()
+      .from(loginHistory)
+      .where(and(eq(loginHistory.userId, userId), eq(loginHistory.success, true)))
+      .orderBy(desc(loginHistory.createdAt))
+      .limit(limit);
+  }
+
+  upsertDeviceHistory(data: typeof deviceHistory.$inferInsert) {
+    return this.db.insert(deviceHistory).values(data).returning();
+  }
+
+  createPasswordResetToken(data: typeof passwordResetTokens.$inferInsert) {
+    return this.db.insert(passwordResetTokens).values(data).returning();
+  }
+
+  findPasswordResetToken(hash: string) {
+    return this.db
+      .select()
+      .from(passwordResetTokens)
+      .where(
+        and(
+          eq(passwordResetTokens.tokenHash, hash),
+          isNull(passwordResetTokens.usedAt),
+          gt(passwordResetTokens.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+  }
+
+  markPasswordResetUsed(id: string) {
+    return this.db
+      .update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(eq(passwordResetTokens.id, id));
+  }
+
+  createEmailVerificationToken(data: typeof emailVerificationTokens.$inferInsert) {
+    return this.db.insert(emailVerificationTokens).values(data).returning();
+  }
+
+  findEmailVerificationToken(hash: string) {
+    return this.db
+      .select()
+      .from(emailVerificationTokens)
+      .where(
+        and(
+          eq(emailVerificationTokens.tokenHash, hash),
+          isNull(emailVerificationTokens.verifiedAt),
+          gt(emailVerificationTokens.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+  }
+
+  markEmailVerificationUsed(id: string) {
+    return this.db
+      .update(emailVerificationTokens)
+      .set({ verifiedAt: new Date() })
+      .where(eq(emailVerificationTokens.id, id));
+  }
+
+  getUserPermissions(userId: string) {
+    return this.db
+      .select({ name: permissions.name })
+      .from(users)
+      .innerJoin(rolePermissions, eq(users.roleId, rolePermissions.roleId))
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(eq(users.id, userId));
   }
 }

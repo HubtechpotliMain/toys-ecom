@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   OnModuleInit,
   UnauthorizedException,
@@ -8,6 +9,7 @@ import {
 import { hashSync, compareSync } from 'bcryptjs';
 import { hashToken } from '@repo/utils';
 import type {
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   OtpSendInput,
@@ -19,7 +21,16 @@ import { AuthRepository } from './auth.repository';
 import { EmailService, MAX_OTP_ATTEMPTS, TokenService, DEFAULT_CUSTOMER_ROLE } from './auth.helpers';
 import { RedisService } from '../../redis/redis.module';
 import { QueueService } from '../../queue/queue.module';
-import { QUEUE_NAMES } from '../../common/constants';
+import {
+  LOCKOUT_DURATION_MS,
+  MAX_LOGIN_ATTEMPTS,
+  QUEUE_NAMES,
+  REFRESH_TTL_MS,
+  REFRESH_TTL_REMEMBER_MS,
+} from '../../common/constants';
+import { LoyaltyService } from '../loyalty/loyalty.service';
+import { UsersRepository } from '../users/users.repository';
+import { OrderNotificationService } from '../notifications/order-notification.service';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -29,12 +40,70 @@ export class AuthService implements OnModuleInit {
     private readonly email: EmailService,
     private readonly redis: RedisService,
     private readonly queue: QueueService,
+    private readonly loyalty: LoyaltyService,
+    private readonly usersRepo: UsersRepository,
+    private readonly orderNotifications: OrderNotificationService,
   ) {}
 
   onModuleInit() {
     this.queue.registerWorker(QUEUE_NAMES.EMAIL, async (job) => {
       await this.email.processEmailJob(job.name, job.data as Record<string, string>);
     });
+  }
+
+  private isLocked(lockedUntil: Date | null | undefined) {
+    return lockedUntil != null && lockedUntil > new Date();
+  }
+
+  private getRefreshTtlMs(rememberMe?: boolean) {
+    return rememberMe ? REFRESH_TTL_REMEMBER_MS : REFRESH_TTL_MS;
+  }
+
+  private async issueSession(
+    user: { id: string; email: string; roleId: string },
+    meta: { ip?: string; userAgent?: string; deviceFingerprint?: string },
+    rememberMe?: boolean,
+  ) {
+    const [userRole] = await this.repo.findRoleById(user.roleId);
+    const roleName = userRole?.name ?? DEFAULT_CUSTOMER_ROLE;
+    const issued = await this.tokens.issueUserTokens({
+      id: user.id,
+      email: user.email,
+      role: roleName,
+    });
+    const refreshExpiry = new Date(Date.now() + this.getRefreshTtlMs(rememberMe));
+    const [rt] = await this.repo.createRefreshToken({
+      userId: user.id,
+      tokenHash: issued.refreshTokenHash,
+      expiresAt: refreshExpiry,
+    });
+    await this.repo.createSession({
+      userId: user.id,
+      refreshTokenId: rt!.id,
+      ipAddress: meta.ip,
+      userAgent: meta.userAgent,
+      deviceFingerprint: meta.deviceFingerprint,
+      expiresAt: refreshExpiry,
+    });
+    await this.repo.updateUser(user.id, { lastLoginAt: new Date() });
+    if (meta.userAgent || meta.ip) {
+      await this.repo.upsertDeviceHistory({
+        userId: user.id,
+        deviceName: meta.userAgent?.slice(0, 255),
+        ipAddress: meta.ip,
+        userAgent: meta.userAgent,
+        lastSeenAt: new Date(),
+      });
+    }
+    return {
+      roleName,
+      tokens: {
+        accessToken: issued.accessToken,
+        refreshToken: issued.refreshToken,
+        expiresIn: issued.expiresIn,
+      },
+      refreshTtlMs: this.getRefreshTtlMs(rememberMe),
+    };
   }
 
   async register(input: RegisterInput, meta: { ip?: string; userAgent?: string }) {
@@ -53,30 +122,27 @@ export class AuthService implements OnModuleInit {
       phone: input.phone,
       roleId: role.id,
       status: 'active',
+      passwordChangedAt: new Date(),
     });
 
-    const verifyToken = hashToken(crypto.randomUUID());
-    await this.redis.set(`email-verify:${verifyToken}`, user!.id, 86400);
-    await this.email.sendVerificationEmail(user!.email, verifyToken);
+    await this.loyalty.ensureAccount(user!.id);
+    await this.usersRepo.createPreferences({ userId: user!.id });
 
-    const issued = await this.tokens.issueUserTokens({
-      id: user!.id,
-      email: user!.email,
-      role: role.name,
-    });
-    const refreshExpiry = new Date(Date.now() + 7 * 86400000);
-    const [rt] = await this.repo.createRefreshToken({
+    const rawToken = crypto.randomUUID();
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + 86400000);
+    await this.repo.createEmailVerificationToken({
       userId: user!.id,
-      tokenHash: issued.refreshTokenHash,
-      expiresAt: refreshExpiry,
+      tokenHash,
+      expiresAt,
     });
-    await this.repo.createSession({
-      userId: user!.id,
-      refreshTokenId: rt!.id,
-      ipAddress: meta.ip,
-      userAgent: meta.userAgent,
-      expiresAt: refreshExpiry,
-    });
+    await this.redis.set(`email-verify:${rawToken}`, user!.id, 86400);
+    await this.email.sendVerificationEmail(user!.email, rawToken);
+
+    const session = await this.issueSession(
+      { id: user!.id, email: user!.email, roleId: role.id },
+      meta,
+    );
 
     return {
       user: {
@@ -84,17 +150,17 @@ export class AuthService implements OnModuleInit {
         email: user!.email,
         firstName: user!.firstName,
         lastName: user!.lastName,
-        role: role.name,
+        role: session.roleName,
       },
-      tokens: {
-        accessToken: issued.accessToken,
-        refreshToken: issued.refreshToken,
-        expiresIn: issued.expiresIn,
-      },
+      tokens: session.tokens,
+      refreshTtlMs: session.refreshTtlMs,
     };
   }
 
-  async login(input: LoginInput, meta: { ip?: string; userAgent?: string }) {
+  async login(
+    input: LoginInput,
+    meta: { ip?: string; userAgent?: string; deviceFingerprint?: string },
+  ) {
     const [user] = await this.repo.findUserByEmail(input.email);
     if (!user?.passwordHash) {
       await this.repo.logLogin({
@@ -107,8 +173,18 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    if (this.isLocked(user.lockedUntil)) {
+      throw new ForbiddenException('Account temporarily locked. Try again later.');
+    }
+
     const valid = compareSync(input.password, user.passwordHash);
     if (!valid) {
+      const attempts = (user.failedLoginAttempts ?? 0) + 1;
+      const updates: Partial<typeof user> = { failedLoginAttempts: attempts };
+      if (attempts >= MAX_LOGIN_ATTEMPTS) {
+        updates.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
+      }
+      await this.repo.updateUser(user.id, updates);
       await this.repo.logLogin({
         userId: user.id,
         email: user.email,
@@ -122,28 +198,19 @@ export class AuthService implements OnModuleInit {
 
     if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
 
-    const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
-    const userRole = user.roleId ? (await this.repo.findRoleById(user.roleId))?.[0] : role;
-    const roleName = userRole?.name ?? role?.name ?? DEFAULT_CUSTOMER_ROLE;
+    await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
 
-    const issued = await this.tokens.issueUserTokens({
-      id: user.id,
-      email: user.email,
-      role: roleName,
-    });
-    const refreshExpiry = new Date(Date.now() + 7 * 86400000);
-    const [rt] = await this.repo.createRefreshToken({
-      userId: user.id,
-      tokenHash: issued.refreshTokenHash,
-      expiresAt: refreshExpiry,
-    });
-    await this.repo.createSession({
-      userId: user.id,
-      refreshTokenId: rt!.id,
-      ipAddress: meta.ip,
-      userAgent: meta.userAgent,
-      expiresAt: refreshExpiry,
-    });
+    const recent = await this.repo.getRecentLogins(user.id, 5);
+    const knownIps = new Set(recent.map((r) => r.ipAddress).filter(Boolean));
+    if (meta.ip && knownIps.size > 0 && !knownIps.has(meta.ip)) {
+      await this.queue.addJob(QUEUE_NAMES.EMAIL, 'suspicious-login', {
+        to: user.email,
+        subject: 'New sign-in detected',
+        ip: meta.ip,
+      });
+    }
+
+    const session = await this.issueSession(user, meta, input.rememberMe);
     await this.repo.logLogin({
       userId: user.id,
       email: user.email,
@@ -158,13 +225,10 @@ export class AuthService implements OnModuleInit {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
-        role: roleName,
+        role: session.roleName,
       },
-      tokens: {
-        accessToken: issued.accessToken,
-        refreshToken: issued.refreshToken,
-        expiresIn: issued.expiresIn,
-      },
+      tokens: session.tokens,
+      refreshTtlMs: session.refreshTtlMs,
     };
   }
 
@@ -173,28 +237,25 @@ export class AuthService implements OnModuleInit {
     const [stored] = await this.repo.findRefreshTokenByHash(tokenHash);
     if (!stored) throw new UnauthorizedException('Invalid refresh token');
 
+    if (stored.revokedAt) {
+      await this.repo.revokeAllUserTokens(stored.userId);
+      await this.repo.revokeAllSessions(stored.userId);
+      throw new UnauthorizedException('Refresh token reuse detected');
+    }
+
+    if (stored.expiresAt <= new Date()) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
     const [user] = await this.repo.findUserById(stored.userId);
     if (!user) throw new UnauthorizedException('User not found');
 
     await this.repo.revokeRefreshToken(stored.id);
-    const [userRole] = await this.repo.findRoleById(user.roleId);
-    const roleName = userRole?.name ?? DEFAULT_CUSTOMER_ROLE;
-    const issued = await this.tokens.issueUserTokens({
-      id: user.id,
-      email: user.email,
-      role: roleName,
-    });
-    const refreshExpiry = new Date(Date.now() + 7 * 86400000);
-    await this.repo.createRefreshToken({
-      userId: user.id,
-      tokenHash: issued.refreshTokenHash,
-      expiresAt: refreshExpiry,
-    });
+    const session = await this.issueSession(user, {});
 
     return {
-      accessToken: issued.accessToken,
-      refreshToken: issued.refreshToken,
-      expiresIn: issued.expiresIn,
+      ...session.tokens,
+      refreshTtlMs: REFRESH_TTL_MS,
     };
   }
 
@@ -202,11 +263,33 @@ export class AuthService implements OnModuleInit {
     if (refreshToken) {
       const tokenHash = hashToken(refreshToken);
       const [stored] = await this.repo.findRefreshTokenByHash(tokenHash);
-      if (stored) await this.repo.revokeRefreshToken(stored.id);
+      if (stored) {
+        await this.repo.revokeRefreshToken(stored.id);
+        if (stored.id) {
+          await this.repo.revokeAllSessions(userId);
+        }
+      }
     } else {
       await this.repo.revokeAllUserTokens(userId);
+      await this.repo.revokeAllSessions(userId);
     }
     return { message: 'Logged out successfully' };
+  }
+
+  async changePassword(userId: string, input: ChangePasswordInput, revokeOthers = true) {
+    const [user] = await this.repo.findUserById(userId);
+    if (!user?.passwordHash) throw new UnauthorizedException('User not found');
+    if (!compareSync(input.currentPassword, user.passwordHash)) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+    const passwordHash = hashSync(input.newPassword, 12);
+    await this.repo.updateUser(userId, { passwordHash, passwordChangedAt: new Date() });
+    await this.orderNotifications.sendPasswordChanged(userId);
+    if (revokeOthers) {
+      await this.repo.revokeAllUserTokens(userId);
+      await this.repo.revokeAllSessions(userId);
+    }
+    return { message: 'Password changed successfully' };
   }
 
   async sendOtp(input: OtpSendInput) {
@@ -253,28 +336,40 @@ export class AuthService implements OnModuleInit {
     const [user] = await this.repo.findUserByEmail(input.email);
     if (!user) return { message: 'If the email exists, a reset link has been sent' };
 
-    const token = hashToken(crypto.randomUUID());
-    await this.redis.set(`password-reset:${token}`, user.id, 3600);
-    await this.email.sendPasswordResetEmail(user.email, token);
+    const rawToken = crypto.randomUUID();
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + 3600000);
+    await this.repo.createPasswordResetToken({ userId: user.id, tokenHash, expiresAt });
+    await this.redis.set(`password-reset:${rawToken}`, user.id, 3600);
+    await this.email.sendPasswordResetEmail(user.email, rawToken);
     return { message: 'If the email exists, a reset link has been sent' };
   }
 
   async resetPassword(input: ResetPasswordInput) {
-    const userId = await this.redis.get(`password-reset:${input.token}`);
+    const tokenHash = hashToken(input.token);
+    let userId = await this.redis.get(`password-reset:${input.token}`);
+    const [dbToken] = await this.repo.findPasswordResetToken(tokenHash);
+    if (!userId && dbToken) userId = dbToken.userId;
     if (!userId) throw new BadRequestException('Invalid or expired reset token');
 
     const passwordHash = hashSync(input.password, 12);
-    await this.repo.updateUser(userId, { passwordHash });
+    await this.repo.updateUser(userId, { passwordHash, passwordChangedAt: new Date() });
     await this.repo.revokeAllUserTokens(userId);
+    await this.repo.revokeAllSessions(userId);
+    if (dbToken) await this.repo.markPasswordResetUsed(dbToken.id);
     await this.redis.del(`password-reset:${input.token}`);
     return { message: 'Password reset successfully' };
   }
 
   async verifyEmail(token: string) {
-    const userId = await this.redis.get(`email-verify:${token}`);
+    const tokenHash = hashToken(token);
+    let userId = await this.redis.get(`email-verify:${token}`);
+    const [dbToken] = await this.repo.findEmailVerificationToken(tokenHash);
+    if (!userId && dbToken) userId = dbToken.userId;
     if (!userId) throw new BadRequestException('Invalid or expired verification token');
 
     await this.repo.updateUser(userId, { emailVerifiedAt: new Date() });
+    if (dbToken) await this.repo.markEmailVerificationUsed(dbToken.id);
     await this.redis.del(`email-verify:${token}`);
     return { message: 'Email verified successfully' };
   }
@@ -285,8 +380,10 @@ export class AuthService implements OnModuleInit {
       id: s.id,
       ipAddress: s.ipAddress,
       userAgent: s.userAgent,
+      deviceFingerprint: s.deviceFingerprint,
       lastActiveAt: s.lastActiveAt,
       expiresAt: s.expiresAt,
+      createdAt: s.createdAt,
     }));
   }
 

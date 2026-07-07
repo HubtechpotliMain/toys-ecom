@@ -12,6 +12,12 @@ export class ShippingController {
   constructor(private readonly shipping: ShippingService) {}
 
   @Public() @Get('rates') rates(@Query() q: RatesQueryDto) { return this.shipping.getRates(q.pickupPincode, q.deliveryPincode, q.weight); }
+
+  @Public() @Get('estimate')
+  estimate(@Query('pincode') pincode: string, @Query('weight') weight?: string) {
+    const weightGrams = weight ? Number(weight) : 500;
+    return this.shipping.estimateDelivery(pincode, weightGrams);
+  }
   @Public() @Get('track/:awb') track(@Param('awb') awb: string) { return this.shipping.track(awb); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('shipping:write')

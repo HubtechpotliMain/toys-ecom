@@ -1,29 +1,83 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import type { Request, Response } from 'express';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 import { AdminOnly, Public } from '../../common/decorators';
 import { ClientIp, CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { AdminAuthService } from './admin-auth.service';
-import { IsEmail, IsString } from 'class-validator';
+import { AuthCookieService } from '../auth/auth-cookie.service';
 
-class AdminLoginDto { @IsEmail() email!: string; @IsString() password!: string; }
+class AdminLoginDto {
+  @IsEmail()
+  email!: string;
+  @IsString()
+  password!: string;
+}
+
+class AdminChangePasswordDto {
+  @IsString()
+  currentPassword!: string;
+  @IsString()
+  @MinLength(8)
+  newPassword!: string;
+}
 
 @ApiTags('admin-auth')
 @Controller('admin/auth')
 export class AdminAuthController {
-  constructor(private readonly adminAuth: AdminAuthService) {}
+  constructor(
+    private readonly adminAuth: AdminAuthService,
+    private readonly cookies: AuthCookieService,
+  ) {}
 
   @Public()
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('login')
-  login(@Body() dto: AdminLoginDto, @ClientIp() ip: string) {
-    return this.adminAuth.login(dto.email, dto.password, { ip });
+  async login(
+    @Body() dto: AdminLoginDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.adminAuth.login(dto.email, dto.password, {
+      ip,
+      userAgent: req.headers['user-agent'],
+    });
+    this.cookies.setAdminRefreshCookie(res, result.tokens.sessionToken, result.sessionTtlMs);
+    return result;
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @Get('me')
+  me(@CurrentUser() user: JwtPayload) {
+    return this.adminAuth.me(user.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @Post('change-password')
+  changePassword(@CurrentUser() user: JwtPayload, @Body() dto: AdminChangePasswordDto) {
+    return this.adminAuth.changePassword(user.sub, dto.currentPassword, dto.newPassword);
   }
 
   @ApiBearerAuth()
   @AdminOnly()
   @Post('logout')
-  logout(@CurrentUser() user: JwtPayload, @Body() body: { sessionToken?: string }) {
-    return this.adminAuth.logout(user.sub, body.sessionToken);
+  async logout(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: { sessionToken?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token =
+      body.sessionToken ||
+      (req.cookies?.[AuthCookieService.ADMIN_REFRESH_COOKIE] as string | undefined);
+    const result = await this.adminAuth.logout(user.sub, token);
+    this.cookies.clearAdminCookies(res);
+    return result;
   }
 
   @ApiBearerAuth()
@@ -37,7 +91,6 @@ export class AdminAuthController {
   @AdminOnly()
   @Delete('sessions/:id')
   revoke(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
-    return this.adminAuth.logout(user.sub);
+    return this.adminAuth.revokeSession(user.sub, id);
   }
 }
-

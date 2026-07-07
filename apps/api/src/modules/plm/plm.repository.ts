@@ -1,0 +1,502 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  brands,
+  categories,
+  categoryAttributeDefinitions,
+  createDatabase,
+  discoveryDimensions,
+  inventory,
+  productClassifications,
+  productDrafts,
+  productImages,
+  productVariants,
+  productOptions,
+  productOptionValues,
+  variantOptionValues,
+  products,
+  attributes,
+} from '@repo/database';
+import { DRIZZLE } from '../../common/constants';
+
+@Injectable()
+export class PlmRepository {
+  constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
+  private get db() { return this.drizzle.db; }
+
+  async dashboardKpis() {
+    const [totals] = await this.db
+      .select({
+        total: sql<number>`count(*)::int`,
+        draft: sql<number>`sum(case when ${products.status} = 'draft' then 1 else 0 end)::int`,
+        pendingApproval: sql<number>`sum(case when ${products.status} = 'pending_approval' then 1 else 0 end)::int`,
+        approved: sql<number>`sum(case when ${products.status} = 'approved' then 1 else 0 end)::int`,
+        published: sql<number>`sum(case when ${products.status} = 'published' then 1 else 0 end)::int`,
+        archived: sql<number>`sum(case when ${products.status} = 'archived' then 1 else 0 end)::int`,
+      })
+      .from(products)
+      .where(isNull(products.deletedAt));
+
+    const [lowStock] = await this.db
+      .select({ count: sql<number>`count(distinct ${products.id})::int` })
+      .from(products)
+      .innerJoin(productVariants, eq(productVariants.productId, products.id))
+      .innerJoin(inventory, eq(inventory.variantId, productVariants.id))
+      .where(
+        and(
+          isNull(products.deletedAt),
+          isNull(productVariants.deletedAt),
+          sql`${inventory.quantity} - ${inventory.reservedQuantity} > 0`,
+          sql`${inventory.quantity} - ${inventory.reservedQuantity} <= coalesce(${inventory.lowStockThreshold}, 5)`,
+        ),
+      );
+
+    const [outOfStock] = await this.db
+      .select({ count: sql<number>`count(distinct ${products.id})::int` })
+      .from(products)
+      .innerJoin(productVariants, eq(productVariants.productId, products.id))
+      .innerJoin(inventory, eq(inventory.variantId, productVariants.id))
+      .where(
+        and(
+          isNull(products.deletedAt),
+          isNull(productVariants.deletedAt),
+          sql`${inventory.quantity} - ${inventory.reservedQuantity} <= 0`,
+        ),
+      );
+
+    // Missing SEO: metaTitle/metaDescription null or empty
+    const [missingSeo] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .where(
+        and(
+          isNull(products.deletedAt),
+          sql`(coalesce(${products.metaTitle}, '') = '' OR coalesce(${products.metaDescription}, '') = '')`,
+        ),
+      );
+
+    const [missingImages] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .leftJoin(productImages, eq(productImages.productId, products.id))
+      .where(and(isNull(products.deletedAt)))
+      .groupBy(products.id)
+      .having(sql`count(${productImages.id}) = 0`)
+      .then((rows) => [{ count: rows.length }]);
+
+    const [missingVariants] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .leftJoin(productVariants, and(eq(productVariants.productId, products.id), isNull(productVariants.deletedAt)))
+      .where(and(isNull(products.deletedAt)))
+      .groupBy(products.id)
+      .having(sql`count(${productVariants.id}) = 0`)
+      .then((rows) => [{ count: rows.length }]);
+
+    const [missingPricing] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .where(and(isNull(products.deletedAt), sql`${products.basePrice} <= 0`));
+
+    return {
+      totalProducts: totals?.total ?? 0,
+      draftProducts: totals?.draft ?? 0,
+      pendingApproval: totals?.pendingApproval ?? 0,
+      publishedProducts: totals?.published ?? 0,
+      archivedProducts: totals?.archived ?? 0,
+      lowStockProducts: lowStock?.count ?? 0,
+      outOfStockProducts: outOfStock?.count ?? 0,
+      missingSeo: missingSeo?.count ?? 0,
+      missingImages: missingImages?.count ?? 0,
+      missingVariants: missingVariants?.count ?? 0,
+      missingPricing: missingPricing?.count ?? 0,
+    };
+  }
+
+  createdPerMonth(months = 12) {
+    return this.db.execute(sql`
+      SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS key,
+             COUNT(*)::int AS value
+      FROM products
+      WHERE deleted_at IS NULL
+        AND created_at >= (CURRENT_DATE - INTERVAL '${months} months')
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `) as unknown as Promise<Array<{ key: string; value: number }>>;
+  }
+
+  statusDistribution() {
+    return this.db
+      .select({ key: products.status, value: sql<number>`count(*)::int` })
+      .from(products)
+      .where(isNull(products.deletedAt))
+      .groupBy(products.status)
+      .orderBy(desc(sql`count(*)`));
+  }
+
+  categoryDistribution(limit = 10) {
+    return this.db
+      .select({ key: categories.name, value: sql<number>`count(${products.id})::int` })
+      .from(products)
+      .innerJoin(categories, eq(products.categoryId, categories.id))
+      .where(isNull(products.deletedAt))
+      .groupBy(categories.name)
+      .orderBy(desc(sql`count(${products.id})`))
+      .limit(limit);
+  }
+
+  brandDistribution(limit = 10) {
+    return this.db
+      .select({ key: sql<string>`coalesce(${brands.name}, 'Unbranded')`, value: sql<number>`count(${products.id})::int` })
+      .from(products)
+      .leftJoin(brands, eq(products.brandId, brands.id))
+      .where(isNull(products.deletedAt))
+      .groupBy(sql`coalesce(${brands.name}, 'Unbranded')`)
+      .orderBy(desc(sql`count(${products.id})`))
+      .limit(limit);
+  }
+
+  recentlyEdited(limit = 10) {
+    return this.db
+      .select({ id: products.id, name: products.name, slug: products.slug, status: products.status, updatedAt: products.updatedAt })
+      .from(products)
+      .where(isNull(products.deletedAt))
+      .orderBy(desc(products.updatedAt))
+      .limit(limit);
+  }
+
+  upsertDraft(productId: string, step: string, data: Record<string, unknown>, updatedBy?: string) {
+    return this.db
+      .insert(productDrafts)
+      .values({ productId, step, data, updatedBy } as never)
+      .onConflictDoUpdate({
+        target: [productDrafts.productId, productDrafts.step],
+        set: { data, updatedBy: updatedBy ?? null, version: sql`${productDrafts.version} + 1`, updatedAt: new Date() },
+      })
+      .returning();
+  }
+
+  getDraft(productId: string, step: string) {
+    return this.db
+      .select()
+      .from(productDrafts)
+      .where(and(eq(productDrafts.productId, productId), eq(productDrafts.step, step)))
+      .limit(1);
+  }
+
+  setProductStatus(productId: string, status: string, approvedBy?: string) {
+    const patch: Record<string, unknown> = { status, updatedAt: new Date() };
+    if (status === 'approved') patch['approvedAt'] = new Date();
+    if (status === 'approved' && approvedBy) patch['approvedBy'] = approvedBy;
+    if (status === 'archived') patch['archivedAt'] = new Date();
+    if (status === 'published') patch['publishedAt'] = new Date();
+    return this.db.update(products).set(patch as never).where(eq(products.id, productId)).returning();
+  }
+
+  listForSearch(filters: {
+    q?: string;
+    status?: string;
+    categoryId?: string;
+    brandId?: string;
+    limit: number;
+    offset: number;
+  }) {
+    const conds = [isNull(products.deletedAt)];
+    if (filters.status) conds.push(eq(products.status, filters.status));
+    if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
+    if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
+    if (filters.q) {
+      conds.push(
+        sql`(${products.name} ILIKE ${'%' + filters.q + '%'} OR ${products.slug} ILIKE ${'%' + filters.q + '%'})`,
+      );
+    }
+    return this.db
+      .select({
+        id: products.id,
+        name: products.name,
+        slug: products.slug,
+        status: products.status,
+        isActive: products.isActive,
+        basePrice: products.basePrice,
+        brandName: brands.name,
+        updatedAt: products.updatedAt,
+      })
+      .from(products)
+      .leftJoin(brands, eq(products.brandId, brands.id))
+      .where(and(...conds))
+      .orderBy(desc(products.updatedAt))
+      .limit(filters.limit)
+      .offset(filters.offset);
+  }
+
+  countForSearch(filters: { q?: string; status?: string; categoryId?: string; brandId?: string }) {
+    const conds = [isNull(products.deletedAt)];
+    if (filters.status) conds.push(eq(products.status, filters.status));
+    if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
+    if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
+    if (filters.q) {
+      conds.push(
+        sql`(${products.name} ILIKE ${'%' + filters.q + '%'} OR ${products.slug} ILIKE ${'%' + filters.q + '%'})`,
+      );
+    }
+    return this.db.select({ count: sql<number>`count(*)::int` }).from(products).where(and(...conds));
+  }
+
+  primaryImages(productIds: string[]) {
+    if (!productIds.length) return Promise.resolve([]);
+    return this.db
+      .select({ productId: productImages.productId, url: productImages.url })
+      .from(productImages)
+      .where(inArray(productImages.productId, productIds))
+      .orderBy(asc(productImages.productId), asc(productImages.sortOrder));
+  }
+
+  getClassifications(productId: string) {
+    return this.db
+      .select({
+        id: productClassifications.id,
+        dimensionType: productClassifications.dimensionType,
+        dimensionId: productClassifications.dimensionId,
+        dimensionName: discoveryDimensions.name,
+        dimensionSlug: discoveryDimensions.slug,
+      })
+      .from(productClassifications)
+      .innerJoin(discoveryDimensions, eq(discoveryDimensions.id, productClassifications.dimensionId))
+      .where(eq(productClassifications.productId, productId))
+      .orderBy(sql`${productClassifications.dimensionType} asc`, sql`${discoveryDimensions.name} asc`);
+  }
+
+  setClassifications(productId: string, items: Array<{ dimensionType: string; dimensionId: string }>) {
+    return this.db.transaction(async (tx) => {
+      await tx.delete(productClassifications).where(eq(productClassifications.productId, productId));
+      if (items.length) {
+        await tx.insert(productClassifications).values(
+          items.map((i) => ({ productId, dimensionType: i.dimensionType, dimensionId: i.dimensionId })),
+        );
+      }
+      return tx
+        .select()
+        .from(productClassifications)
+        .where(eq(productClassifications.productId, productId));
+    });
+  }
+
+  listCategoryAttributeDefinitions(categoryId: string) {
+    return this.db
+      .select({
+        id: categoryAttributeDefinitions.id,
+        categoryId: categoryAttributeDefinitions.categoryId,
+        attributeId: categoryAttributeDefinitions.attributeId,
+        attributeName: attributes.name,
+        required: categoryAttributeDefinitions.required,
+        unit: categoryAttributeDefinitions.unit,
+        dataType: categoryAttributeDefinitions.dataType,
+        validation: categoryAttributeDefinitions.validation,
+        filterable: categoryAttributeDefinitions.filterable,
+        sortable: categoryAttributeDefinitions.sortable,
+        searchWeight: categoryAttributeDefinitions.searchWeight,
+        sortOrder: categoryAttributeDefinitions.sortOrder,
+        updatedAt: categoryAttributeDefinitions.updatedAt,
+      })
+      .from(categoryAttributeDefinitions)
+      .innerJoin(attributes, eq(attributes.id, categoryAttributeDefinitions.attributeId))
+      .where(eq(categoryAttributeDefinitions.categoryId, categoryId))
+      .orderBy(sql`${categoryAttributeDefinitions.sortOrder} asc`, sql`${attributes.name} asc`);
+  }
+
+  upsertCategoryAttributeDefinition(input: typeof categoryAttributeDefinitions.$inferInsert) {
+    return this.db
+      .insert(categoryAttributeDefinitions)
+      .values(input)
+      .onConflictDoUpdate({
+        target: [categoryAttributeDefinitions.categoryId, categoryAttributeDefinitions.attributeId],
+        set: { ...input, updatedAt: new Date() } as never,
+      })
+      .returning();
+  }
+
+  deleteCategoryAttributeDefinition(id: string) {
+    return this.db.delete(categoryAttributeDefinitions).where(eq(categoryAttributeDefinitions.id, id));
+  }
+
+  listProductOptions(productId: string) {
+    return this.db
+      .select()
+      .from(productOptions)
+      .where(eq(productOptions.productId, productId))
+      .orderBy(sql`${productOptions.sortOrder} asc`, sql`${productOptions.name} asc`);
+  }
+
+  upsertProductOption(productId: string, input: { code: string; name: string; sortOrder?: number }) {
+    return this.db
+      .insert(productOptions)
+      .values({ productId, code: input.code, name: input.name, sortOrder: input.sortOrder ?? 0 })
+      .onConflictDoUpdate({
+        target: [productOptions.productId, productOptions.code],
+        set: { name: input.name, sortOrder: input.sortOrder ?? 0, updatedAt: new Date() } as never,
+      })
+      .returning();
+  }
+
+  listOptionValues(optionId: string) {
+    return this.db
+      .select()
+      .from(productOptionValues)
+      .where(eq(productOptionValues.optionId, optionId))
+      .orderBy(sql`${productOptionValues.sortOrder} asc`, sql`${productOptionValues.value} asc`);
+  }
+
+  upsertOptionValue(optionId: string, input: { value: string; sortOrder?: number }) {
+    return this.db
+      .insert(productOptionValues)
+      .values({ optionId, value: input.value, sortOrder: input.sortOrder ?? 0 })
+      .onConflictDoUpdate({
+        target: [productOptionValues.optionId, productOptionValues.value],
+        set: { sortOrder: input.sortOrder ?? 0, updatedAt: new Date() } as never,
+      })
+      .returning();
+  }
+
+  async generateVariantsFromOptions(productId: string) {
+    const [product] = await this.db
+      .select({ id: products.id, slug: products.slug, basePrice: products.basePrice })
+      .from(products)
+      .where(and(eq(products.id, productId), isNull(products.deletedAt)))
+      .limit(1);
+    if (!product) return { created: 0 };
+
+    const options = await this.db
+      .select({ id: productOptions.id, code: productOptions.code, name: productOptions.name, sortOrder: productOptions.sortOrder })
+      .from(productOptions)
+      .where(eq(productOptions.productId, productId))
+      .orderBy(sql`${productOptions.sortOrder} asc`);
+    if (!options.length) return { created: 0 };
+
+    const values = await this.db
+      .select({ id: productOptionValues.id, optionId: productOptionValues.optionId, value: productOptionValues.value, sortOrder: productOptionValues.sortOrder })
+      .from(productOptionValues)
+      .where(inArray(productOptionValues.optionId, options.map((o) => o.id)))
+      .orderBy(sql`${productOptionValues.sortOrder} asc`);
+
+    const valuesByOption = new Map<string, Array<{ id: string; value: string }>>();
+    for (const v of values) {
+      const arr = valuesByOption.get(v.optionId) ?? [];
+      arr.push({ id: v.id, value: v.value });
+      valuesByOption.set(v.optionId, arr);
+    }
+    for (const o of options) {
+      if (!(valuesByOption.get(o.id)?.length)) return { created: 0 };
+    }
+
+    const existing = await this.db
+      .select({
+        variantId: variantOptionValues.variantId,
+        optionId: variantOptionValues.optionId,
+        optionValueId: variantOptionValues.optionValueId,
+      })
+      .from(variantOptionValues)
+      .innerJoin(productVariants, eq(productVariants.id, variantOptionValues.variantId))
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
+
+    const keyByVariant = new Map<string, string[]>();
+    for (const r of existing) {
+      const arr = keyByVariant.get(r.variantId) ?? [];
+      arr.push(`${r.optionId}:${r.optionValueId}`);
+      keyByVariant.set(r.variantId, arr);
+    }
+    const existingKeys = new Set<string>();
+    for (const arr of keyByVariant.values()) existingKeys.add(arr.sort().join('|'));
+
+    const combos: Array<Array<{ optionId: string; optionValueId: string; code: string; value: string }>> = [];
+    const optList = options.map((o) => ({ ...o, values: valuesByOption.get(o.id)! }));
+
+    const walk = (idx: number, acc: Array<{ optionId: string; optionValueId: string; code: string; value: string }>) => {
+      if (idx === optList.length) { combos.push(acc); return; }
+      const o = optList[idx]!;
+      for (const v of o.values) {
+        walk(idx + 1, [...acc, { optionId: o.id, optionValueId: v.id, code: o.code, value: v.value }]);
+      }
+    };
+    walk(0, []);
+
+    let created = 0;
+    await this.db.transaction(async (tx) => {
+      for (const combo of combos) {
+        const key = combo.map((c) => `${c.optionId}:${c.optionValueId}`).sort().join('|');
+        if (existingKeys.has(key)) continue;
+
+        const attr: Record<string, string> = {};
+        for (const c of combo) attr[c.code] = c.value;
+
+        const skuBase = `${product.slug}-${combo.map((c) => c.value).join('-')}`
+          .toUpperCase()
+          .replace(/[^A-Z0-9-]/g, '-')
+          .replace(/-+/g, '-')
+          .slice(0, 80);
+        const sku = `${skuBase}-${created + 1}`.slice(0, 100);
+
+        const [variant] = await tx
+          .insert(productVariants)
+          .values({ productId, sku, price: product.basePrice, attributes: attr, isDefault: false } as never)
+          .returning();
+        if (!variant) continue;
+
+        await tx.insert(variantOptionValues).values(
+          combo.map((c) => ({
+            variantId: variant.id,
+            optionId: c.optionId,
+            optionValueId: c.optionValueId,
+          })),
+        );
+
+        // Ensure inventory row exists (quantity 0 by default).
+        await tx
+          .insert(inventory)
+          .values({ variantId: variant.id, quantity: 0, reservedQuantity: 0 } as never)
+          .onConflictDoNothing();
+
+        created += 1;
+        existingKeys.add(key);
+      }
+    });
+
+    return { created };
+  }
+
+  async replaceProductImages(productId: string, items: Array<{ url: string; alt?: string | null; sortOrder: number; variantId?: string | null }>) {
+    return this.db.transaction(async (tx) => {
+      await tx.delete(productImages).where(eq(productImages.productId, productId));
+      if (items.length) {
+        await tx.insert(productImages).values(
+          items.map((i) => ({
+            productId,
+            url: i.url,
+            alt: i.alt ?? null,
+            sortOrder: i.sortOrder,
+            variantId: i.variantId ?? null,
+          })),
+        );
+      }
+      return tx.select().from(productImages).where(eq(productImages.productId, productId)).orderBy(sql`${productImages.sortOrder} asc`);
+    });
+  }
+
+  completenessSignals(productId: string) {
+    return this.db.execute(sql`
+      SELECT
+        (SELECT COUNT(*)::int FROM product_images WHERE product_id = ${productId}) AS image_count,
+        (SELECT COUNT(*)::int FROM product_variants WHERE product_id = ${productId} AND deleted_at IS NULL) AS variant_count,
+        (SELECT COUNT(*)::int FROM inventory i
+           JOIN product_variants v ON v.id = i.variant_id
+         WHERE v.product_id = ${productId}
+        ) AS inventory_rows,
+        (SELECT COUNT(*)::int FROM ai_generated_content
+         WHERE entity_type = 'product' AND entity_id = ${productId} AND status = 'approved' AND content_type IN ('description','short_description')
+        ) AS ai_desc_approved,
+        (SELECT COUNT(*)::int FROM ai_generated_content
+         WHERE entity_type = 'product' AND entity_id = ${productId} AND status = 'approved' AND content_type = 'product_tags'
+        ) AS ai_tags_approved
+    `) as unknown as Promise<Array<{ image_count: number; variant_count: number; inventory_rows: number; ai_desc_approved: number; ai_tags_approved: number }>>;
+  }
+}
+

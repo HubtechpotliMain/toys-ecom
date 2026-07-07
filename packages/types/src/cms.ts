@@ -29,14 +29,67 @@ export const newsletterSchema = z.object({
   email: z.string().email(),
 });
 
-export const createReviewSchema = z.object({
-  productId: z.string().uuid(),
-  rating: z.number().int().min(1).max(5),
-  title: z.string().max(255).optional(),
-  comment: z.string().min(10).max(2000),
-});
-
 export type CreateBannerInput = z.infer<typeof createBannerSchema>;
 export type CreateBlogInput = z.infer<typeof createBlogSchema>;
 export type ContactInput = z.infer<typeof contactSchema>;
-export type CreateReviewInput = z.infer<typeof createReviewSchema>;
+
+export interface HeroSection {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string | null;
+  videoUrl: string | null;
+  ctaText: string | null;
+  ctaLink: string | null;
+}
+
+export interface FeaturedReview {
+  id: string;
+  rating: number;
+  title: string | null;
+  comment: string;
+  createdAt: string;
+  authorName: string | null;
+  productName: string;
+  productSlug: string;
+}
+
+export interface HomepageData {
+  banners: Array<{
+    id: string;
+    title: string;
+    imageUrl: string;
+    mobileImageUrl: string | null;
+    linkUrl: string | null;
+  }>;
+  hero: HeroSection[];
+  sections: Array<{ id: string; type: string; title: string | null; config: string }>;
+  categories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    imageUrl: string | null;
+    productCount: number;
+  }>;
+  brands: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    logoUrl: string | null;
+  }>;
+  collections: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    imageUrl: string | null;
+  }>;
+  featuredProducts: import('./catalog').ProductListItem[];
+  bestSellers: import('./catalog').ProductListItem[];
+  newArrivals: import('./catalog').ProductListItem[];
+  trendingProducts: import('./catalog').ProductListItem[];
+  featuredReviews: FeaturedReview[];
+  announcements: string[];
+}

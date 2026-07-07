@@ -1,12 +1,14 @@
+import Link from 'next/link';
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { catalogApi } from '@/lib/api';
+import { catalogApi, discoveryApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
 import { SearchBar } from '@/components/search/SearchBar';
 import { EmptyState } from '@/components/common/EmptyState';
+import { AGE_BANDS } from '@/lib/navigation';
 
 export const metadata: Metadata = {
   title: 'Search',
@@ -68,7 +70,7 @@ async function SearchResults({ query }: { query: string }) {
         {results.products.length === 0 &&
           results.categories.length === 0 &&
           results.brands.length === 0 && (
-            <EmptyState title="No results found" description={`No matches for "${query}"`} />
+            <ZeroResultRecovery query={query} trending={results.trending} />
           )}
       </div>
     );
@@ -77,12 +79,65 @@ async function SearchResults({ query }: { query: string }) {
   }
 }
 
+async function ZeroResultRecovery({ query, trending }: { query: string; trending?: string[] }) {
+  const navRes = await discoveryApi.getNav();
+  const interests = navRes.data?.interest?.slice(0, 4) ?? [];
+
+  return (
+    <div className="space-y-8">
+      <EmptyState title="No results found" description={`No matches for "${query}"`} />
+      <section>
+        <h2 className="mb-4 text-lg font-semibold">Explore by age</h2>
+        <div className="flex flex-wrap gap-2">
+          {AGE_BANDS.map((age) => (
+            <Link key={age.href} href={age.href} className="rounded-full border px-4 py-2 text-sm hover:bg-muted">
+              {age.emoji} {age.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+      {interests.length > 0 && (
+        <section>
+          <h2 className="mb-4 text-lg font-semibold">Popular interests</h2>
+          <div className="flex flex-wrap gap-2">
+            {interests.map((item) => (
+              <Link
+                key={item.id}
+                href={`/explore/interest/${item.slug}`}
+                className="rounded-full border px-4 py-2 text-sm hover:bg-muted"
+              >
+                {item.emoji} {item.name}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      {(trending?.length ?? 0) > 0 && (
+        <section>
+          <h2 className="mb-4 text-lg font-semibold">Trending searches</h2>
+          <div className="flex flex-wrap gap-2">
+            {trending!.map((t) => (
+              <Link
+                key={t}
+                href={`/search?q=${encodeURIComponent(t)}`}
+                className="rounded-full border px-4 py-2 text-sm hover:bg-muted"
+              >
+                {t}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const { q } = await searchParams;
   const query = q?.trim() ?? '';
 
   return (
-    <>
+    <ShopContainer>
       <PageHeader title="Search" />
       <div className="mb-8 max-w-xl">
         <SearchBar />
@@ -94,6 +149,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       ) : (
         <p className="text-muted-foreground">Enter a search term to find toys.</p>
       )}
-    </>
+    </ShopContainer>
   );
 }

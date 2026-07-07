@@ -33,7 +33,74 @@ export class PricingService {
     return { ...result, couponId: coupon!.id };
   }
 
+  async getEffectiveVariantPrices(variantIds: string[], at = new Date()) {
+    const rows = await this.repo.listActiveScheduledVariantPrices(variantIds, at);
+    const byVariant = new Map<string, { price: string; compareAtPrice: string | null }>();
+    for (const r of rows) {
+      if (byVariant.has(r.variantId)) continue; // first row is highest priority due to ordering
+      byVariant.set(r.variantId, { price: r.price, compareAtPrice: r.compareAtPrice ?? null });
+    }
+    return byVariant;
+  }
+
+  async bulkUpdateVariantPricing(
+    items: Array<{
+      variantId: string;
+      price?: string;
+      compareAtPrice?: string | null;
+      mrp?: string | null;
+      costPrice?: string | null;
+      reason?: string;
+    }>,
+    adminUserId: string,
+  ) {
+    const updated: unknown[] = [];
+    for (const i of items) {
+      const [row] = await this.repo.updateVariantPricing(i.variantId, {
+        price: i.price as never,
+        compareAtPrice: i.compareAtPrice as never,
+        mrp: i.mrp as never,
+        costPrice: i.costPrice as never,
+      } as never);
+      if (row) {
+        await this.repo.insertHistory({
+          entityType: 'product_variant',
+          entityId: i.variantId,
+          field: 'pricing',
+          oldValue: null,
+          newValue: JSON.stringify({ price: i.price, compareAtPrice: i.compareAtPrice, mrp: i.mrp, costPrice: i.costPrice }),
+          reason: i.reason ?? null,
+          changedBy: adminUserId,
+        } as never);
+        updated.push(row);
+      }
+    }
+    return { updatedCount: updated.length };
+  }
+
+  listVariantSchedules(variantId: string) {
+    return this.repo.listScheduledPricesForVariant(variantId);
+  }
+
+  createVariantSchedule(
+    input: { variantId: string; name?: string; price: string; compareAtPrice?: string | null; startsAt: string; endsAt?: string | null; priority?: number },
+    adminUserId: string,
+  ) {
+    return this.repo.createScheduledPrice({
+      variantId: input.variantId,
+      name: input.name ?? null,
+      price: input.price,
+      compareAtPrice: input.compareAtPrice ?? null,
+      startsAt: new Date(input.startsAt),
+      endsAt: input.endsAt ? new Date(input.endsAt) : null,
+      priority: input.priority ?? 100,
+      createdBy: adminUserId,
+      updatedBy: adminUserId,
+    } as never);
+  }
+
   listCoupons() { return this.repo.list(); }
+  listActiveCoupons(limit?: number) { return this.repo.listActive(limit); }
   async createCoupon(data: Record<string, unknown>) {
     const [c] = await this.repo.create({ ...data, code: (data.code as string).toUpperCase() } as never);
     return c;

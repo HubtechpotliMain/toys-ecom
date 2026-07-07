@@ -1,11 +1,12 @@
 'use client';
 
+import { useCallback, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { cartApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useCartStore, useCartUI } from '@/stores/cart-store';
-import type { AddToCartInput } from '@repo/types';
+import type { AddToCartInput, Cart, CartItem } from '@repo/types';
 
 function getAuthContext() {
   return {
@@ -14,10 +15,17 @@ function getAuthContext() {
   };
 }
 
+interface UndoEntry {
+  item: CartItem;
+  timeoutId: ReturnType<typeof setTimeout>;
+}
+
 export function useCart() {
   const queryClient = useQueryClient();
-  const { cart, setCart, setLoading } = useCartStore();
+  const { cart, setCart, setLoading, optimisticUpdate } = useCartStore();
   const { openCart } = useCartUI();
+  const undoRef = useRef<UndoEntry | null>(null);
+  const [undoItem, setUndoItem] = useState<CartItem | null>(null);
 
   const query = useQuery({
     queryKey: queryKeys.cart,
@@ -29,13 +37,56 @@ export function useCart() {
     },
   });
 
+  const clearUndo = useCallback(() => {
+    if (undoRef.current) {
+      clearTimeout(undoRef.current.timeoutId);
+      undoRef.current = null;
+    }
+    setUndoItem(null);
+  }, []);
+
+  const scheduleUndo = useCallback((item: CartItem, restoredCart: Cart) => {
+    clearUndo();
+    setUndoItem(item);
+    const timeoutId = setTimeout(() => {
+      undoRef.current = null;
+      setUndoItem(null);
+    }, 5000);
+    undoRef.current = { item, timeoutId };
+    setCart(restoredCart);
+    queryClient.setQueryData(queryKeys.cart, restoredCart);
+  }, [clearUndo, queryClient, setCart]);
+
   const addMutation = useMutation({
     mutationFn: async (input: AddToCartInput) => {
       const { token, guestId } = getAuthContext();
       const res = await cartApi.addItem(input, token, guestId);
       return res.data;
     },
-    onMutate: () => setLoading(true),
+    onMutate: async (input) => {
+      setLoading(true);
+      const previous = cart ?? query.data ?? null;
+      if (previous) {
+        optimisticUpdate((items) => {
+          const existing = items.find((i) => i.variantId === input.variantId);
+          if (existing) {
+            return items.map((i) =>
+              i.variantId === input.variantId
+                ? { ...i, quantity: i.quantity + input.quantity }
+                : i,
+            );
+          }
+          return items;
+        });
+      }
+      return { previous };
+    },
+    onError: (_err, _input, ctx) => {
+      if (ctx?.previous) {
+        setCart(ctx.previous);
+        queryClient.setQueryData(queryKeys.cart, ctx.previous);
+      }
+    },
     onSuccess: (data) => {
       setCart(data);
       queryClient.setQueryData(queryKeys.cart, data);
@@ -50,6 +101,21 @@ export function useCart() {
       const res = await cartApi.updateItem(itemId, quantity, token, guestId);
       return res.data;
     },
+    onMutate: async ({ itemId, quantity }) => {
+      const previous = cart ?? query.data ?? null;
+      if (previous) {
+        optimisticUpdate((items) =>
+          items.map((i) => (i.id === itemId ? { ...i, quantity } : i)),
+        );
+      }
+      return { previous };
+    },
+    onError: (_err, _input, ctx) => {
+      if (ctx?.previous) {
+        setCart(ctx.previous);
+        queryClient.setQueryData(queryKeys.cart, ctx.previous);
+      }
+    },
     onSuccess: (data) => {
       setCart(data);
       queryClient.setQueryData(queryKeys.cart, data);
@@ -62,6 +128,90 @@ export function useCart() {
       const res = await cartApi.removeItem(itemId, token, guestId);
       return res.data;
     },
+    onMutate: async (itemId) => {
+      const previous = cart ?? query.data ?? null;
+      const removed = previous?.items.find((i) => i.id === itemId);
+      if (previous && removed) {
+        const next: Cart = {
+          ...previous,
+          items: previous.items.filter((i) => i.id !== itemId),
+          itemCount: previous.itemCount - removed.quantity,
+        };
+        setCart(next);
+        queryClient.setQueryData(queryKeys.cart, next);
+      }
+      return { previous, removed };
+    },
+    onSuccess: (data, _itemId, ctx) => {
+      if (ctx?.removed) scheduleUndo(ctx.removed, data!);
+      else {
+        setCart(data);
+        queryClient.setQueryData(queryKeys.cart, data);
+      }
+    },
+  });
+
+  const undoRemove = useCallback(async () => {
+    const entry = undoRef.current;
+    if (!entry) return;
+    clearUndo();
+    addMutation.mutate({ variantId: entry.item.variantId, quantity: entry.item.quantity });
+  }, [addMutation, clearUndo]);
+
+  const saveForLaterMutation = useMutation({
+    mutationFn: async (itemId: string) => {
+      const { token, guestId } = getAuthContext();
+      const res = await cartApi.saveForLater(itemId, token, guestId);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      setCart(data);
+      queryClient.setQueryData(queryKeys.cart, data);
+    },
+  });
+
+  const restoreSavedMutation = useMutation({
+    mutationFn: async (savedId: string) => {
+      const { token, guestId } = getAuthContext();
+      const res = await cartApi.restoreSaved(savedId, token, guestId);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      setCart(data);
+      queryClient.setQueryData(queryKeys.cart, data);
+    },
+  });
+
+  const removeSavedMutation = useMutation({
+    mutationFn: async (savedId: string) => {
+      const { token, guestId } = getAuthContext();
+      const res = await cartApi.removeSaved(savedId, token, guestId);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      setCart(data);
+      queryClient.setQueryData(queryKeys.cart, data);
+    },
+  });
+
+  const applyCouponMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const { token, guestId } = getAuthContext();
+      const res = await cartApi.applyCoupon(code, token, guestId);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      setCart(data);
+      queryClient.setQueryData(queryKeys.cart, data);
+    },
+  });
+
+  const removeCouponMutation = useMutation({
+    mutationFn: async () => {
+      const { token, guestId } = getAuthContext();
+      const res = await cartApi.removeCoupon(token, guestId);
+      return res.data;
+    },
     onSuccess: (data) => {
       setCart(data);
       queryClient.setQueryData(queryKeys.cart, data);
@@ -72,9 +222,17 @@ export function useCart() {
     cart: cart ?? query.data ?? null,
     isLoading: query.isLoading,
     isAdding: addMutation.isPending,
+    undoItem,
+    undoRemove,
     addItem: addMutation.mutate,
     updateItem: updateMutation.mutate,
     removeItem: removeMutation.mutate,
+    saveForLater: saveForLaterMutation.mutate,
+    restoreSaved: restoreSavedMutation.mutate,
+    removeSaved: removeSavedMutation.mutate,
+    applyCoupon: applyCouponMutation.mutate,
+    removeCoupon: removeCouponMutation.mutate,
+    isApplyingCoupon: applyCouponMutation.isPending,
     refetch: query.refetch,
   };
 }

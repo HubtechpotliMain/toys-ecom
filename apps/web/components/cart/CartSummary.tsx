@@ -3,32 +3,97 @@
 import Link from 'next/link';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent } from '@repo/ui/card';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, parseMoney } from '@/lib/format';
 import type { Cart } from '@repo/types';
+import { CartCouponField } from './CartCouponField';
+import { FreeShippingBar } from './FreeShippingBar';
+import { CartTrustStrip } from './CartTrustStrip';
+import { useAuth } from '@/hooks/use-auth';
 
 interface CartSummaryProps {
   cart: Cart;
   showCheckout?: boolean;
+  onApplyCoupon?: (code: string) => void;
+  onRemoveCoupon?: () => void;
+  isApplyingCoupon?: boolean;
+  compact?: boolean;
 }
 
-export function CartSummary({ cart, showCheckout = true }: CartSummaryProps) {
+export function CartSummary({
+  cart,
+  showCheckout = true,
+  onApplyCoupon,
+  onRemoveCoupon,
+  isApplyingCoupon,
+  compact = false,
+}: CartSummaryProps) {
+  const { isAuthenticated } = useAuth();
+  const totals = cart.totals;
+  const savings = totals?.savings ?? null;
+
   return (
     <Card>
       <CardContent className="space-y-4 p-6">
         <h2 className="text-lg font-semibold">Order Summary</h2>
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Subtotal ({cart.itemCount} items)</span>
-          <span className="font-medium">{formatPrice(cart.subtotal)}</span>
+
+        {!compact && (
+          <FreeShippingBar subtotal={cart.subtotal} totals={totals} />
+        )}
+
+        {onApplyCoupon && onRemoveCoupon && (
+          <CartCouponField
+            appliedCoupon={cart.appliedCoupon}
+            onApply={onApplyCoupon}
+            onRemove={onRemoveCoupon}
+            isApplying={isApplyingCoupon}
+            requiresAuth={!isAuthenticated}
+          />
+        )}
+
+        <div className="space-y-2 text-sm" aria-live="polite" aria-atomic="true">
+          {totals ? (
+            <>
+              <Row label="MRP" value={formatPrice(totals.mrp)} />
+              {parseMoney(totals.productDiscount) > 0 && (
+                <Row label="Product discount" value={`-${formatPrice(totals.productDiscount)}`} className="text-joy-700" />
+              )}
+              {parseMoney(totals.couponDiscount) > 0 && (
+                <Row label="Coupon" value={`-${formatPrice(totals.couponDiscount)}`} className="text-joy-700" />
+              )}
+              <Row label="Shipping" value={parseMoney(totals.shipping) === 0 ? 'FREE' : formatPrice(totals.shipping)} />
+              <Row label="Tax (GST)" value={formatPrice(totals.tax)} />
+              {parseMoney(totals.giftWrap) > 0 && <Row label="Gift wrap" value={formatPrice(totals.giftWrap)} />}
+              <div className="border-t pt-2">
+                <Row label="Total" value={formatPrice(totals.grandTotal)} bold />
+              </div>
+              {savings && parseMoney(savings) > 0 && (
+                <p className="text-center text-sm font-medium text-joy-700">
+                  You save {formatPrice(savings)} on this order
+                </p>
+              )}
+            </>
+          ) : (
+            <Row label={`Subtotal (${cart.itemCount} items)`} value={formatPrice(cart.subtotal)} />
+          )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Shipping and taxes calculated at checkout
-        </p>
+
+        {!compact && <CartTrustStrip />}
+
         {showCheckout && (
-          <Button asChild size="lg" className="w-full">
+          <Button asChild size="lg" className="w-full bg-joy-700 hover:bg-joy-600">
             <Link href="/checkout">Proceed to Checkout</Link>
           </Button>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function Row({ label, value, bold, className }: { label: string; value: string; bold?: boolean; className?: string }) {
+  return (
+    <div className={`flex justify-between gap-4 ${bold ? 'text-base font-semibold' : ''}`}>
+      <span className="text-muted-foreground">{label}</span>
+      <span className={className ?? (bold ? '' : 'font-medium')}>{value}</span>
+    </div>
   );
 }

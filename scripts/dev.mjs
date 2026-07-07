@@ -9,7 +9,7 @@ const apiDistMain = join(apiDir, 'dist/main.js');
 const apiTsBuildInfo = join(apiDir, 'tsconfig.build.tsbuildinfo');
 
 console.log('Building workspace packages...\n');
-execSync('pnpm --filter @repo/types build && pnpm --filter @repo/utils build && pnpm --filter @repo/db build', {
+execSync('pnpm --filter @repo/types build && pnpm --filter @repo/utils build && pnpm --filter @repo/database build', {
   cwd: root,
   stdio: 'inherit',
   shell: true,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PageHeader } from '@/components/page-header';
@@ -14,15 +14,15 @@ interface RoleRow {
   id: string;
   name: string;
   description: string | null;
-  permissionCount: number;
-  adminCount: number;
 }
 
 const columns: ColumnDef<RoleRow>[] = [
   { accessorKey: 'name', header: 'Role' },
-  { accessorKey: 'description', header: 'Description' },
-  { accessorKey: 'permissionCount', header: 'Permissions' },
-  { accessorKey: 'adminCount', header: 'Admins' },
+  {
+    accessorKey: 'description',
+    header: 'Description',
+    cell: ({ row }) => row.original.description ?? '—',
+  },
 ];
 
 export default function RolesPage() {
@@ -31,10 +31,21 @@ export default function RolesPage() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.roles.list({ q: search }),
     queryFn: async () => {
-      const res = await rolesApi.list({ q: search || undefined, limit: 50 });
+      const res = await rolesApi.list();
       return (res.data ?? []) as RoleRow[];
     },
   });
+
+  const filtered = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter(
+      (row) =>
+        row.name.toLowerCase().includes(q) ||
+        (row.description?.toLowerCase().includes(q) ?? false),
+    );
+  }, [data, search]);
 
   return (
     <>
@@ -45,7 +56,7 @@ export default function RolesPage() {
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : (
-        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
+        <DataTable columns={columns} data={filtered} loading={isLoading} />
       )}
     </>
   );

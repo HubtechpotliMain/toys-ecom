@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { count, eq, gte, sql } from 'drizzle-orm';
-import { createDatabase, orders, products, users } from '@repo/db';
+import { createDatabase, orders, products, users } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';

@@ -13,7 +13,7 @@ function w(rel, c) {
 // PAYMENTS
 w('payments/payments.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { cashfreeWebhooks, createDatabase, paymentLogs, transactions } from '@repo/db';
+import { cashfreeWebhooks, createDatabase, paymentLogs, transactions } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -168,7 +168,7 @@ export class PaymentsModule {}`);
 // SHIPPING
 w('shipping/shipping.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
-import { createDatabase, shiprocketOrders, shiprocketTracking } from '@repo/db';
+import { createDatabase, shiprocketOrders, shiprocketTracking } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

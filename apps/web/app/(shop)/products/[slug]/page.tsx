@@ -1,11 +1,16 @@
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
-import { ProductDetailView } from '@/components/products/ProductDetailView';
+import { ProductPageLayout } from '@/components/products/pdp';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { productJsonLd } from '@/lib/json-ld';
+import { productJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/json-ld';
 import { absoluteUrl } from '@/lib/format';
+import { getAccessToken, ensureGuestId } from '@/lib/auth-server';
+import type { ProductPagePayload } from '@repo/types';
+
+export const revalidate = 60;
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -14,17 +19,28 @@ interface ProductPageProps {
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
   try {
-    const res = await catalogApi.getProduct(slug);
+    const guestId = await ensureGuestId();
+    const token = await getAccessToken();
+    const res = await catalogApi.getProduct(slug, token, guestId);
     const product = res.data;
     if (!product) return { title: 'Product Not Found' };
+    const ogImage = product.ogImageUrl ?? product.imageUrl ?? product.images[0]?.url;
     return {
       title: product.metaTitle ?? product.name,
-      description: product.metaDescription ?? product.shortDescription ?? product.description,
+      description: product.metaDescription ?? product.shortDescription ?? product.description ?? undefined,
+      alternates: product.canonicalUrl ? { canonical: product.canonicalUrl } : { canonical: absoluteUrl(`/products/${slug}`) },
       openGraph: {
         title: product.metaTitle ?? product.name,
         description: product.metaDescription ?? product.shortDescription ?? undefined,
-        images: product.imageUrl ? [product.imageUrl] : undefined,
+        images: ogImage ? [ogImage] : undefined,
         url: absoluteUrl(`/products/${slug}`),
+        type: 'website',
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: product.metaTitle ?? product.name,
+        description: product.metaDescription ?? product.shortDescription ?? undefined,
+        images: ogImage ? [ogImage] : undefined,
       },
     };
   } catch {
@@ -34,22 +50,44 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
+  const guestId = await ensureGuestId();
+  const token = await getAccessToken();
 
-  let product;
+  let product: ProductPagePayload | undefined;
   try {
-    const res = await catalogApi.getProduct(slug);
-    product = res.data;
+    const res = await catalogApi.getProduct(slug, token, guestId);
+    product = res.data ?? undefined;
   } catch {
     notFound();
   }
 
   if (!product) notFound();
 
+  const breadcrumbItems = [
+    { label: 'Home', href: '/' },
+    { label: 'Explore', href: '/explore' },
+    { label: product.category.name, href: `/explore/categories/${product.category.slug}` },
+    { label: product.name },
+  ];
+
+  const breadcrumbLd = breadcrumbJsonLd([
+    { name: 'Home', href: '/' },
+    { name: 'Explore', href: '/explore' },
+    { name: product.category.name, href: `/explore/categories/${product.category.slug}` },
+    { name: product.name, href: `/products/${slug}` },
+  ]);
+
+  const faqs = product.pdpContent?.faqs;
+
   return (
-    <>
+    <div className="pb-8">
+    <ShopContainer>
       <JsonLd data={productJsonLd(product)} />
-      <Breadcrumbs items={[{ label: 'Products', href: '/products' }, { label: product.name }]} />
-      <ProductDetailView product={product} />
-    </>
+      <JsonLd data={breadcrumbLd} />
+      {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
+      <Breadcrumbs items={breadcrumbItems} />
+      <ProductPageLayout product={product} />
+    </ShopContainer>
+    </div>
   );
 }

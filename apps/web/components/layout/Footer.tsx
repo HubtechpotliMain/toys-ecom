@@ -5,27 +5,24 @@ import { useState } from 'react';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { cmsApi } from '@/lib/api';
+import { FOOTER_SHOP, FOOTER_HELP, FOOTER_COMPANY, SITE_NAME } from '@/lib/navigation';
 
-const SHOP_LINKS = [
-  { href: '/products', label: 'All Products' },
-  { href: '/categories', label: 'Categories' },
-  { href: '/brands', label: 'Brands' },
-  { href: '/search', label: 'Search' },
-];
-
-const HELP_LINKS = [
-  { href: '/faq', label: 'FAQ' },
-  { href: '/contact', label: 'Contact' },
-  { href: '/shipping-policy', label: 'Shipping' },
-  { href: '/refund', label: 'Returns' },
-];
-
-const COMPANY_LINKS = [
-  { href: '/about', label: 'About Us' },
-  { href: '/blog', label: 'Blog' },
-  { href: '/privacy', label: 'Privacy' },
-  { href: '/terms', label: 'Terms' },
-];
+function FooterLinkGroup({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
+  return (
+    <div>
+      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+      <ul className="space-y-2">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} className="text-sm text-muted-foreground hover:text-joy-700">
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Footer() {
   const [email, setEmail] = useState('');
@@ -45,88 +42,47 @@ export function Footer() {
   };
 
   return (
-    <footer className="border-t bg-muted/30">
+    <footer className="mt-auto border-t border-border/60 bg-surface-mist/50 shadow-soft">
       <div className="container mx-auto px-4 py-12">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <Link href="/" className="text-xl font-bold text-primary">
-              Toy<span className="text-foreground">Ecom</span>
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <Link href="/" className="text-xl font-bold">
+              <span className="text-joy-700">Khilona</span>
+              <span className="text-trust-700"> Junction</span>
             </Link>
-            <p className="mt-3 text-sm text-muted-foreground">
-              India&apos;s favourite toy store. Quality toys for every age, delivered to your door.
+            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
+              India&apos;s premium toy store. Quality, safety, and joy in every box — delivered to your door.
             </p>
-            <form onSubmit={handleSubscribe} className="mt-4 flex gap-2">
+            <form onSubmit={handleSubscribe} className="mt-4 flex max-w-sm gap-2">
               <Input
                 type="email"
-                placeholder="Your email"
+                placeholder="Email for offers"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                aria-label="Newsletter email"
+                className="h-10"
               />
-              <Button type="submit" disabled={status === 'loading'}>
+              <Button type="submit" disabled={status === 'loading'} className="bg-joy-700 hover:bg-joy-600">
                 Join
               </Button>
             </form>
-            {status === 'success' && (
-              <p className="mt-2 text-xs text-green-600">Subscribed successfully!</p>
-            )}
-            {status === 'error' && (
-              <p className="mt-2 text-xs text-destructive">Something went wrong. Try again.</p>
-            )}
+            {status === 'success' && <p className="mt-2 text-xs text-success">Subscribed!</p>}
           </div>
-
-          <div>
-            <h3 className="font-semibold">Shop</h3>
-            <ul className="mt-3 space-y-2">
-              {SHOP_LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-semibold">Help</h3>
-            <ul className="mt-3 space-y-2">
-              {HELP_LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-semibold">Company</h3>
-            <ul className="mt-3 space-y-2">
-              {COMPANY_LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <FooterLinkGroup title="Explore" links={FOOTER_SHOP} />
+          <FooterLinkGroup title="Help" links={FOOTER_HELP} />
+          <FooterLinkGroup title="Company" links={FOOTER_COMPANY} />
         </div>
 
-        <div className="mt-10 border-t pt-6 text-center text-sm text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} Toy E-Com. All rights reserved.</p>
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border/60 pt-8 sm:flex-row">
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
+            <span className="rounded border px-2 py-1">UPI</span>
+            <span className="rounded border px-2 py-1">Visa</span>
+            <span className="rounded border px-2 py-1">Mastercard</span>
+            <span className="rounded border px-2 py-1">COD</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            © {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
+          </p>
         </div>
       </div>
     </footer>

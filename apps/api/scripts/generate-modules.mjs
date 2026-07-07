@@ -20,7 +20,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import {
   createDatabase, loginHistory, otpCodes, refreshTokens, roles, sessions, users,
-} from '@repo/db';
+} from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

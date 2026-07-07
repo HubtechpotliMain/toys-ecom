@@ -14,10 +14,26 @@ export const applyCouponSchema = z.object({
   code: z.string().min(1).max(50),
 });
 
+export const cartMetaSchema = z.object({
+  giftMessage: z.string().max(500).optional(),
+  specialInstructions: z.string().max(500).optional(),
+  giftWrap: z.boolean().optional(),
+});
+
+export const cartPreviewSchema = z.object({
+  couponCode: z.string().optional(),
+  pincode: z.string().optional(),
+  giftWrap: z.boolean().optional(),
+});
+
+export const paymentMethodSchema = z.enum(['online', 'cod']);
+
 export const checkoutValidateSchema = z.object({
   shippingAddress: addressSchema,
   billingAddress: addressSchema.optional(),
   couponCode: z.string().optional(),
+  pincode: z.string().optional(),
+  giftWrap: z.boolean().optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -26,11 +42,43 @@ export const createOrderSchema = z.object({
   couponCode: z.string().optional(),
   idempotencyKey: z.string().uuid(),
   notes: z.string().max(500).optional(),
+  guestEmail: z.string().email().optional(),
+  paymentMethod: paymentMethodSchema.default('online'),
+  giftWrap: z.boolean().optional(),
+  giftMessage: z.string().max(500).optional(),
+  pincode: z.string().optional(),
 });
 
+export const checkoutStepSchema = z.enum(['address', 'delivery', 'payment', 'review']);
+
+export const checkoutSessionSchema = z.object({
+  step: checkoutStepSchema,
+  addressId: z.string().uuid().optional(),
+  shippingAddress: addressSchema.optional(),
+  billingAddress: addressSchema.optional(),
+  billingSameAsShipping: z.boolean().default(true),
+  pincode: z.string().optional(),
+  paymentMethod: paymentMethodSchema.default('online'),
+  couponCode: z.string().optional(),
+  giftWrap: z.boolean().default(false),
+  giftMessage: z.string().max(500).optional(),
+  notes: z.string().max(500).optional(),
+  idempotencyKey: z.string().uuid(),
+  orderId: z.string().uuid().optional(),
+});
+
+export const wishlistMergeSchema = z.object({
+  variantIds: z.array(z.string().uuid()),
+});
+
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+export type CheckoutStep = z.infer<typeof checkoutStepSchema>;
+export type CheckoutSession = z.infer<typeof checkoutSessionSchema>;
 export type AddToCartInput = z.infer<typeof addToCartSchema>;
 export type CheckoutValidateInput = z.infer<typeof checkoutValidateSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type CartPreviewInput = z.infer<typeof cartPreviewSchema>;
+export type CartMetaInput = z.infer<typeof cartMetaSchema>;
 
 export type OrderStatus =
   | 'pending'
@@ -43,21 +91,105 @@ export type OrderStatus =
 
 export type PaymentStatus = 'pending' | 'authorized' | 'captured' | 'failed' | 'refunded';
 
+export interface AppliedCoupon {
+  code: string;
+  discount: string;
+  type: string;
+}
+
+export interface CartTotals {
+  mrp: string;
+  subtotal: string;
+  productDiscount: string;
+  couponDiscount: string;
+  shipping: string;
+  tax: string;
+  giftWrap: string;
+  grandTotal: string;
+  savings: string;
+  freeShippingThreshold: number | null;
+  amountToFreeShipping: number | null;
+}
+
 export interface CartItem {
   id: string;
   variantId: string;
+  productId: string;
   productName: string;
+  productSlug: string;
   variantAttributes: Record<string, string>;
   price: string;
+  compareAtPrice: string | null;
   quantity: number;
   imageUrl: string | null;
+  brandName: string | null;
+  inStock: boolean;
+  stockQty: number;
+  lowStock: boolean;
+  maxQuantity: number;
+  lineTotal: string;
+}
+
+export interface SavedCartItem {
+  id: string;
+  variantId: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  variantAttributes: Record<string, string>;
+  price: string;
+  compareAtPrice: string | null;
+  quantity: number;
+  imageUrl: string | null;
+  inStock: boolean;
 }
 
 export interface Cart {
   id: string;
   items: CartItem[];
+  savedItems: SavedCartItem[];
   subtotal: string;
   itemCount: number;
+  appliedCoupon: AppliedCoupon | null;
+  giftMessage: string | null;
+  specialInstructions: string | null;
+  giftWrap: boolean;
+  totals: CartTotals | null;
+}
+
+export interface WishlistItem {
+  id: string;
+  variantId: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  price: string;
+  compareAtPrice: string | null;
+  variantAttributes: Record<string, string>;
+  imageUrl: string | null;
+  brandName: string | null;
+  inStock: boolean;
+  lowStock: boolean;
+  rating: number | null;
+  reviewCount: number;
+  addedAt: string;
+  priceAtAdd: string | null;
+  offerBadge: string | null;
+}
+
+export interface CompareItem {
+  productId: string;
+  slug: string;
+  name: string;
+  imageUrl: string | null;
+  basePrice: string;
+  compareAtPrice: string | null;
+  brandName: string | null;
+  averageRating: number | null;
+  reviewCount: number;
+  inStock: boolean;
+  ageMin: number | null;
+  ageMax: number | null;
 }
 
 export interface OrderSummary {
@@ -68,4 +200,52 @@ export interface OrderSummary {
   totalAmount: string;
   createdAt: string;
   itemCount: number;
+}
+
+export interface CheckoutValidation {
+  cart: Cart;
+  shippingAmount: string;
+  taxAmount: string;
+  discountAmount: string;
+  totalAmount: string;
+  estimatedDeliveryDays: number | null;
+  couponApplied: boolean;
+  couponCode: string | null;
+  valid: boolean;
+}
+
+export interface PaymentSessionResponse {
+  paymentSessionId: string;
+  cashfreeOrderId: string;
+  orderId: string;
+  transactionId: string;
+}
+
+export interface PaymentVerifyResponse {
+  status: PaymentStatus;
+  orderId: string;
+  orderNumber: string;
+  paymentStatus: PaymentStatus;
+}
+
+export interface OrderStatusEvent {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface ShipmentInfo {
+  awbCode: string | null;
+  courierName: string | null;
+  trackingUrl: string | null;
+  estimatedDelivery: string | null;
+}
+
+export interface PincodeLookup {
+  pincode: string;
+  city: string;
+  state: string;
+  district: string | null;
 }

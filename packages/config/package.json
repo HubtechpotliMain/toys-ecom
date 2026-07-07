@@ -9,9 +9,16 @@
     "./typescript/base.json": "./typescript/base.json",
     "./typescript/nextjs.json": "./typescript/nextjs.json",
     "./typescript/nestjs.json": "./typescript/nestjs.json",
-    "./tailwind": "./tailwind/tailwind.config.ts"
+    "./tailwind": "./tailwind/tailwind.config.ts",
+    "./tokens": "./tokens/index.ts"
   },
-  "devDependencies": {
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check-design-tokens": "node scripts/check-design-tokens.mjs"
+  },
+  "dependencies": {
+    "@eslint/eslintrc": "^3.3.5",
     "@typescript-eslint/eslint-plugin": "^8.18.1",
     "@typescript-eslint/parser": "^8.18.1",
     "eslint": "^9.17.0",
@@ -19,6 +26,7 @@
     "eslint-config-prettier": "^9.1.0",
     "tailwindcss": "^3.4.17",
     "tailwindcss-animate": "^1.0.7",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.9"
   }
 }

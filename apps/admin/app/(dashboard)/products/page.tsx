@@ -11,20 +11,26 @@ import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
-import { productsApi } from '@/lib/api';
+import { plmApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency } from '@/lib/utils';
-import type { ProductListItem } from '@repo/types';
 
-const columns: ColumnDef<ProductListItem>[] = [
+interface PlmProductRow {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  brandName: string | null;
+  basePrice: string;
+  health: { score: number };
+}
+
+const columns: ColumnDef<PlmProductRow>[] = [
   {
     accessorKey: 'name',
     header: 'Product',
     cell: ({ row }) => (
-      <Link
-        href={`/products/${row.original.id}`}
-        className="font-medium text-primary hover:underline"
-      >
+      <Link href={`/products/${row.original.id}`} className="font-medium text-primary hover:underline">
         {row.original.name}
       </Link>
     ),
@@ -36,14 +42,14 @@ const columns: ColumnDef<ProductListItem>[] = [
     cell: ({ row }) => formatCurrency(row.original.basePrice),
   },
   {
-    accessorKey: 'isFeatured',
-    header: 'Featured',
-    cell: ({ row }) =>
-      row.original.isFeatured ? (
-        <Badge>Featured</Badge>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      ),
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ row }) => <Badge variant="secondary">{row.original.status}</Badge>,
+  },
+  {
+    accessorKey: 'health.score',
+    header: 'Quality',
+    cell: ({ row }) => `${row.original.health.score}%`,
   },
 ];
 
@@ -51,10 +57,10 @@ export default function ProductsPage() {
   const [search, setSearch] = useState('');
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.products.list({ q: search }),
+    queryKey: queryKeys.plm.search({ q: search }),
     queryFn: async () => {
-      const res = await productsApi.list({ q: search || undefined, limit: 50 });
-      return (res.data ?? []) as ProductListItem[];
+      const res = await plmApi.search({ q: search || undefined, limit: 50 });
+      return (res.data as { data: PlmProductRow[] })?.data ?? [];
     },
   });
 
@@ -62,7 +68,7 @@ export default function ProductsPage() {
     <>
       <PageHeader
         title="Products"
-        description="Manage your product catalog"
+        description="Manage your product catalog with lifecycle status"
         actions={
           <Button asChild>
             <Link href="/products/new">
@@ -75,11 +81,7 @@ export default function ProductsPage() {
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search products..." />
       </div>
-      {isError ? (
-        <ErrorState onRetry={() => refetch()} />
-      ) : (
-        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
-      )}
+      {isError ? <ErrorState onRetry={() => refetch()} /> : <DataTable columns={columns} data={data ?? []} loading={isLoading} />}
     </>
   );
 }

@@ -29,6 +29,9 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Admin access required');
     }
 
+    // Super admins can access all admin routes.
+    if (user.role === 'super_admin') return true;
+
     const hasAll = await this.rbac.adminHasPermissions(user.sub, required);
     if (!hasAll) {
       throw new ForbiddenException('Insufficient permissions');

@@ -1,3 +1,7 @@
+export function parseMoney(amount: string | number): number {
+  return typeof amount === 'string' ? parseFloat(amount) || 0 : amount;
+}
+
 export function formatPrice(amount: string | number, currency = 'INR'): string {
   const value = typeof amount === 'string' ? parseFloat(amount) : amount;
   return new Intl.NumberFormat('en-IN', {

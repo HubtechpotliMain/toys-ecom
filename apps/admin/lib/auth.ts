@@ -48,3 +48,21 @@ export async function getCurrentAdmin(): Promise<AdminUser> {
   if (!response.data) throw new Error('Not authenticated');
   return response.data;
 }
+
+export async function changeAdminPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await apiClient.post('/auth/change-password', { currentPassword, newPassword });
+}
+
+export async function listAdminSessions() {
+  const response = await apiClient.get<
+    Array<{ id: string; ipAddress: string | null; userAgent: string | null; expiresAt: string }>
+  >('/auth/sessions');
+  return response.data ?? [];
+}
+
+export async function revokeAdminSession(sessionId: string) {
+  await apiClient.delete(`/auth/sessions/${sessionId}`);
+}

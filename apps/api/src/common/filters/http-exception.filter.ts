@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import type { ApiResponse } from '@repo/types';
+import { isCheckViolation, isForeignKeyViolation, isUniqueViolation } from '@repo/database';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -38,9 +39,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
           code = 'VALIDATION_ERROR';
         }
       }
+    } else if (isUniqueViolation(exception)) {
+      status = HttpStatus.CONFLICT;
+      code = 'CONFLICT';
+      message = 'A record with these details already exists';
+    } else if (isForeignKeyViolation(exception)) {
+      status = HttpStatus.BAD_REQUEST;
+      code = 'INVALID_REFERENCE';
+      message = 'A referenced record was not found';
+    } else if (isCheckViolation(exception)) {
+      status = HttpStatus.BAD_REQUEST;
+      code = 'CONSTRAINT_VIOLATION';
+      message = 'A request constraint was violated';
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
-      message = exception.message;
+      message = 'An unexpected error occurred';
     }
 
     const body: ApiResponse<null> = {

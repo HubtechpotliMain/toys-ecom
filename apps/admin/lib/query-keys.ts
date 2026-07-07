@@ -5,6 +5,20 @@ export const queryKeys = {
   dashboard: {
     stats: ['dashboard', 'stats'] as const,
   },
+  plm: {
+    dashboard: ['plm', 'dashboard'] as const,
+    search: (params?: Record<string, unknown>) => ['plm', 'search', params] as const,
+    draft: (id: string, step: string) => ['plm', 'draft', id, step] as const,
+    analytics: (params?: Record<string, unknown>) => ['plm', 'analytics', params] as const,
+    leaderboard: (type: string, params?: Record<string, unknown>) => ['plm', 'leaderboard', type, params] as const,
+    relationships: (id: string) => ['plm', 'relationships', id] as const,
+    relationshipRules: ['plm', 'relationship-rules'] as const,
+    importExportJobs: ['plm', 'import-export'] as const,
+    validation: (id?: string) => ['plm', 'validation', id] as const,
+  },
+  ai: {
+    pending: (params?: Record<string, unknown>) => ['ai', 'pending', params] as const,
+  },
   orders: {
     all: ['orders'] as const,
     list: (params?: Record<string, unknown>) => ['orders', 'list', params] as const,
@@ -46,6 +60,10 @@ export const queryKeys = {
   collections: {
     all: ['collections'] as const,
     list: (params?: Record<string, unknown>) => ['collections', 'list', params] as const,
+  },
+  discovery: {
+    all: ['discovery'] as const,
+    list: (params?: Record<string, unknown>) => ['discovery', 'list', params] as const,
   },
   homepage: {
     config: ['homepage', 'config'] as const,

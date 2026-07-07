@@ -10,6 +10,9 @@ import type { Request } from 'express';
 import { AppConfigService } from '../../config/config.service';
 import { IS_ADMIN_KEY, IS_PUBLIC_KEY } from '../decorators';
 import type { JwtPayload } from '../decorators/current-user.decorator';
+import { AdminAuthRepository } from '../../modules/admin-auth/admin-auth.repository';
+import { AuthCookieService } from '../../modules/auth/auth-cookie.service';
+import { hashToken } from '@repo/utils';
 
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
@@ -17,6 +20,7 @@ export class AdminAuthGuard implements CanActivate {
     private readonly jwtService: JwtService,
     private readonly config: AppConfigService,
     private readonly reflector: Reflector,
+    private readonly adminRepo: AdminAuthRepository,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -45,9 +49,21 @@ export class AdminAuthGuard implements CanActivate {
       if (payload.type !== 'admin') {
         throw new UnauthorizedException('Invalid admin token');
       }
+
+      const sessionToken = request.cookies?.[AuthCookieService.ADMIN_REFRESH_COOKIE] as
+        | string
+        | undefined;
+      if (sessionToken) {
+        const [session] = await this.adminRepo.findActiveSessionByHash(hashToken(sessionToken));
+        if (!session || session.adminUserId !== payload.sub) {
+          throw new UnauthorizedException('Admin session expired or revoked');
+        }
+      }
+
       request.user = payload;
       return true;
-    } catch {
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
       throw new UnauthorizedException('Invalid or expired admin token');
     }
   }

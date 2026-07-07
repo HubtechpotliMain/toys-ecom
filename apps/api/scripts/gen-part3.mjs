@@ -13,7 +13,7 @@ function w(rel, c) {
 // CART
 w('cart/cart.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { cartItems, carts, createDatabase, productImages, productVariants, products } from '@repo/db';
+import { cartItems, carts, createDatabase, productImages, productVariants, products } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -134,7 +134,7 @@ export class CartModule {}`);
 // WISHLIST
 w('wishlist/wishlist.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { createDatabase, productVariants, products, wishlistItems, wishlists } from '@repo/db';
+import { createDatabase, productVariants, products, wishlistItems, wishlists } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -216,7 +216,7 @@ export class WishlistModule {}`);
 // PRICING
 w('pricing/pricing.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
-import { couponUsage, coupons, createDatabase } from '@repo/db';
+import { couponUsage, coupons, createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

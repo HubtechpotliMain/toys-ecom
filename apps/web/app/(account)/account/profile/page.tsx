@@ -91,7 +91,7 @@ export default function ProfilePage() {
               <Input id="phone" {...register('phone')} />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {success && <p className="text-sm text-green-600">Profile updated successfully.</p>}
+            {success && <p className="text-sm text-success">Profile updated successfully.</p>}
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Saving...' : 'Save changes'}
             </Button>

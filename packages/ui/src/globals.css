@@ -4,48 +4,102 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    /* Brand color scales */
+    --color-joy-50: 6 78% 97%;
+    --color-joy-100: 6 75% 93%;
+    --color-joy-200: 6 72% 86%;
+    --color-joy-300: 6 70% 78%;
+    --color-joy-400: 6 75% 68%;
+    --color-joy-500: 6 78% 60%;
+    --color-joy-600: 6 68% 54%;
+    --color-joy-700: 6 58% 45%;
+    --color-joy-800: 6 50% 38%;
+    --color-joy-900: 6 45% 32%;
+
+    --color-trust-500: 211 63% 57%;
+    --color-trust-600: 211 50% 46%;
+    --color-trust-700: 211 50% 38%;
+
+    --color-forest-500: 152 51% 37%;
+    --color-forest-600: 152 48% 30%;
+    --color-sunrise-500: 40 78% 51%;
+    --color-ember-500: 0 65% 55%;
+    --color-sky-500: 211 84% 53%;
+    --color-spark-500: 40 78% 51%;
+    --color-wonder-500: 258 90% 66%;
+
+    /* Brand surfaces */
+    --surface-cloud: 60 14% 98%;
+    --surface-snow: 0 0% 100%;
+    --surface-mist: 60 7% 96%;
+    --surface-ink: 0 0% 10%;
+    --surface-ink-muted: 0 0% 42%;
+
+    --radius-friendly: 0.75rem;
+    --radius-button: 0.5rem;
+    --shadow-soft: 0 1px 2px 0 rgba(26, 26, 26, 0.04);
+    --shadow-lift: 0 4px 12px -2px rgba(26, 26, 26, 0.08);
+    --shadow-floating: 0 12px 24px -4px rgba(26, 26, 26, 0.12);
+
+    /* shadcn compatibility (deprecated — use brand names) */
+    --background: var(--surface-cloud);
+    --foreground: var(--surface-ink);
+    --card: var(--surface-snow);
+    --card-foreground: var(--surface-ink);
+    --popover: var(--surface-snow);
+    --popover-foreground: var(--surface-ink);
+    --primary: var(--color-joy-700);
+    --primary-foreground: 0 0% 100%;
+    --secondary: var(--surface-mist);
+    --secondary-foreground: var(--surface-ink);
+    --muted: var(--surface-mist);
+    --muted-foreground: var(--surface-ink-muted);
+    --accent: 211 63% 96%;
+    --accent-foreground: var(--color-trust-700);
+    --destructive: var(--color-ember-500);
+    --destructive-foreground: 0 0% 100%;
+    --success: var(--color-forest-500);
+    --success-foreground: 0 0% 100%;
+    --warning: var(--color-sunrise-500);
+    --warning-foreground: 0 0% 10%;
+    --info: var(--color-sky-500);
+    --info-foreground: 0 0% 100%;
+    --border: 60 7% 91%;
+    --input: 60 7% 91%;
+    --ring: var(--color-joy-500);
+    --radius: var(--radius-button);
+    --kj-radius-card: var(--radius-friendly);
+    --kj-radius-button: var(--radius-button);
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --surface-cloud: 0 0% 6%;
+    --surface-snow: 0 0% 10%;
+    --surface-mist: 0 0% 14%;
+    --surface-ink: 0 0% 96%;
+    --surface-ink-muted: 0 0% 61%;
+
+    --color-joy-500: 6 82% 65%;
+    --color-joy-700: 6 75% 58%;
+
+    --background: var(--surface-cloud);
+    --foreground: var(--surface-ink);
+    --card: var(--surface-snow);
+    --card-foreground: var(--surface-ink);
+    --popover: var(--surface-snow);
+    --popover-foreground: var(--surface-ink);
+    --primary: var(--color-joy-700);
+    --primary-foreground: 0 0% 10%;
+    --secondary: 0 0% 14%;
+    --secondary-foreground: var(--surface-ink);
+    --muted: 0 0% 14%;
+    --muted-foreground: var(--surface-ink-muted);
+    --accent: 0 0% 14%;
+    --accent-foreground: var(--surface-ink);
+    --destructive: 0 62% 45%;
+    --border: 0 0% 16%;
+    --input: 0 0% 16%;
+    --ring: var(--color-joy-500);
   }
 }
 
@@ -54,6 +108,85 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-surface-cloud font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
+@layer utilities {
+  .shadow-soft {
+    box-shadow: var(--shadow-soft);
+  }
+  .shadow-lift {
+    box-shadow: var(--shadow-lift);
+  }
+  .shadow-floating {
+    box-shadow: var(--shadow-floating);
+  }
+  .rounded-friendly {
+    border-radius: var(--radius-friendly);
+  }
+  .p-comfort {
+    padding: 1.5rem;
+  }
+  .gap-breathe {
+    gap: 2rem;
+  }
+  /* Commerce typography roles (values mirror packages/config/tokens/typography.ts) */
+  .text-product-name {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .text-price {
+    font-size: 1rem;
+    line-height: 1.2;
+    font-weight: 700;
+    @apply text-joy-700;
+  }
+  .text-price-compare {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    font-weight: 400;
+    @apply text-muted-foreground line-through;
+  }
+  .text-discount {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    font-weight: 600;
+    @apply text-spark-600;
+  }
+  .text-section-title {
+    font-size: 2.25rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    @apply font-display;
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  .animate-marquee {
+    animation: marquee 30s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -6,7 +6,11 @@ import { AuthController } from './auth.controller';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
 import { EmailService, TokenService } from './auth.helpers';
+import { AuthCookieService } from './auth-cookie.service';
 import { JwtStrategy } from './jwt.strategy';
+import { LoyaltyModule } from '../loyalty/loyalty.module';
+import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -18,9 +22,12 @@ import { JwtStrategy } from './jwt.strategy';
         signOptions: { expiresIn: config.jwtAccessExpiresIn },
       }),
     }),
+    LoyaltyModule,
+    UsersModule,
+    NotificationsModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthRepository, TokenService, EmailService, JwtStrategy],
-  exports: [JwtModule, TokenService, EmailService],
+  providers: [AuthService, AuthRepository, TokenService, EmailService, JwtStrategy, AuthCookieService],
+  exports: [JwtModule, TokenService, EmailService, AuthCookieService, AuthRepository],
 })
 export class AuthModule {}

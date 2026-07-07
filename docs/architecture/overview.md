@@ -1,5 +1,7 @@
 # Architecture Overview
 
+> **Full specification:** [Technical Architecture](technical-architecture.md)
+
 ## System Design
 
 The platform follows a **modular monolith** architecture with clear separation between presentation (Next.js apps) and business logic (NestJS API).

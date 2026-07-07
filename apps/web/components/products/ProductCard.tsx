@@ -2,70 +2,93 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
-import { Badge } from '@repo/ui/badge';
-import { Card, CardContent } from '@repo/ui/card';
+import { ProductCard as ProductCardBase } from '@repo/ui/patterns/product-card';
+import { Scale } from 'lucide-react';
+import { Button } from '@repo/ui/button';
 import type { ProductListItem } from '@repo/types';
 import { formatPrice, calculateDiscount } from '@/lib/format';
+import { useWishlist } from '@/hooks/use-wishlist';
+import { useCompare } from '@/hooks/use-compare';
+import { cn } from '@/lib/utils';
 
 interface ProductCardProps {
   product: ProductListItem;
   priority?: boolean;
+  onQuickView?: () => void;
+  onQuickAdd?: () => void;
+  defaultVariantId?: string;
 }
 
-export function ProductCard({ product, priority = false }: ProductCardProps) {
+export function ProductCard({ product, priority = false, onQuickView, onQuickAdd, defaultVariantId }: ProductCardProps) {
   const discount = calculateDiscount(product.basePrice, product.compareAtPrice);
+  const { isWishlisted, toggle: toggleWishlist } = useWishlist();
+  const { toggle: toggleCompare, hasItem } = useCompare();
+  const variantId = defaultVariantId ?? `listing-${product.id}`;
+  const wishlisted = isWishlisted(variantId);
+  const compared = hasItem(product.id);
 
   return (
-    <motion.div
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.2 }}
-      className="group"
-    >
-      <Card className="overflow-hidden border-0 shadow-sm transition-shadow group-hover:shadow-md">
-        <Link href={`/products/${product.slug}`} className="block">
-          <div className="relative aspect-square overflow-hidden bg-muted">
-            {product.imageUrl ? (
-              <Image
-                src={product.imageUrl}
-                alt={product.name}
-                fill
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-                priority={priority}
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                No image
-              </div>
-            )}
-            {discount && (
-              <Badge className="absolute left-2 top-2" variant="destructive">
-                -{discount}%
-              </Badge>
-            )}
-            {product.isFeatured && (
-              <Badge className="absolute right-2 top-2" variant="secondary">
-                Featured
-              </Badge>
-            )}
-          </div>
-          <CardContent className="p-3">
-            {product.brandName && (
-              <p className="mb-1 text-xs text-muted-foreground">{product.brandName}</p>
-            )}
-            <h3 className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</h3>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-semibold text-primary">{formatPrice(product.basePrice)}</span>
-              {product.compareAtPrice && (
-                <span className="text-xs text-muted-foreground line-through">
-                  {formatPrice(product.compareAtPrice)}
-                </span>
-              )}
-            </div>
-          </CardContent>
-        </Link>
-      </Card>
-    </motion.div>
+    <div className="group relative">
+      <ProductCardBase
+        href={`/products/${product.slug}`}
+        name={product.name}
+        price={formatPrice(product.basePrice)}
+        comparePrice={product.compareAtPrice ? formatPrice(product.compareAtPrice) : null}
+        discountLabel={discount ? `-${discount}%` : null}
+        brandName={product.brandName}
+        imageUrl={product.imageUrl}
+        featured={product.isFeatured}
+        onQuickView={onQuickView}
+        onQuickAdd={onQuickAdd}
+        onWishlist={() =>
+          toggleWishlist({
+            variantId,
+            productId: product.id,
+            productName: product.name,
+            productSlug: product.slug,
+            price: product.basePrice,
+            compareAtPrice: product.compareAtPrice,
+            imageUrl: product.imageUrl,
+            brandName: product.brandName,
+          })
+        }
+        showWishlist
+        className={wishlisted ? '[&_button]:text-red-500' : undefined}
+        renderLink={({ href, className, children }) => (
+          <Link href={href} className={className}>
+            {children}
+          </Link>
+        )}
+        renderImage={({ src, alt, className }) => (
+          <Image
+            src={src}
+            alt={alt}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className={className}
+            priority={priority}
+          />
+        )}
+      />
+      <Button
+        type="button"
+        size="icon"
+        variant={compared ? 'default' : 'secondary'}
+        className={cn('absolute right-2 top-12 z-10 h-8 w-8 opacity-0 shadow-sm transition-opacity group-hover:opacity-100', compared && 'opacity-100')}
+        aria-label={compared ? 'Remove from compare' : 'Add to compare'}
+        onClick={(e) => {
+          e.preventDefault();
+          toggleCompare({
+            productId: product.id,
+            slug: product.slug,
+            name: product.name,
+            imageUrl: product.imageUrl,
+            basePrice: product.basePrice,
+          });
+        }}
+      >
+        <Scale className="h-3.5 w-3.5" />
+      </Button>
+    </div>
   );
 }

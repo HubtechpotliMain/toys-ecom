@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PageHeader } from '@/components/page-header';
@@ -8,7 +8,7 @@ import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
-import { adminsApi } from '@/lib/api';
+import { adminsApi, rolesApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
 
@@ -17,6 +17,7 @@ interface AdminRow {
   email: string;
   firstName: string;
   lastName: string;
+  roleId: string;
   roleName: string;
   isActive: boolean;
   lastLoginAt: string | null;
@@ -51,10 +52,29 @@ export default function AdminsPage() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.admins.list({ q: search }),
     queryFn: async () => {
-      const res = await adminsApi.list({ q: search || undefined, limit: 50 });
-      return (res.data ?? []) as AdminRow[];
+      const [adminsRes, rolesRes] = await Promise.all([adminsApi.list(), rolesApi.list()]);
+      const roles = (rolesRes.data ?? []) as Array<{ id: string; name: string }>;
+      const admins = (adminsRes.data ?? []) as Array<Omit<AdminRow, 'roleName'>>;
+      const roleMap = Object.fromEntries(roles.map((r) => [r.id, r.name]));
+      return admins.map((admin) => ({
+        ...admin,
+        roleName: roleMap[admin.roleId] ?? 'Unknown',
+      })) as AdminRow[];
     },
   });
+
+  const filtered = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter(
+      (row) =>
+        row.email.toLowerCase().includes(q) ||
+        row.firstName.toLowerCase().includes(q) ||
+        row.lastName.toLowerCase().includes(q) ||
+        row.roleName.toLowerCase().includes(q),
+    );
+  }, [data, search]);
 
   return (
     <>
@@ -65,7 +85,7 @@ export default function AdminsPage() {
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : (
-        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
+        <DataTable columns={columns} data={filtered} loading={isLoading} />
       )}
     </>
   );

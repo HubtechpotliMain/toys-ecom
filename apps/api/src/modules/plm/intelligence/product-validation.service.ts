@@ -1,0 +1,120 @@
+import { Injectable } from '@nestjs/common';
+import type { ProductValidationResult, ValidationDashboard } from '@repo/types';
+import { ProductQualityService } from '../governance/product-quality.service';
+import { CatalogService } from '../../catalog/catalog.service';
+import { PlmGovernanceRepository } from '../governance/plm-governance.repository';
+
+@Injectable()
+export class ProductValidationService {
+  constructor(
+    private readonly quality: ProductQualityService,
+    private readonly catalog: CatalogService,
+    private readonly repo: PlmGovernanceRepository,
+  ) {}
+
+  async validate(productId: string, canOverride = false): Promise<ProductValidationResult> {
+    const readiness = await this.quality.evaluate(productId);
+    const product = await this.catalog.getProduct(productId);
+    const [sig] = await this.repo.qualitySignals(productId);
+
+    const extraChecks = [
+      { key: 'slug', label: 'URL slug', section: 'Product Information', severity: 'critical' as const, ok: Boolean(product.slug?.trim()) },
+      { key: 'collection', label: 'Collection', section: 'Product Information', severity: 'warning' as const, ok: (product.collections?.length ?? 0) > 0 },
+      { key: 'mrp', label: 'MRP', section: 'Pricing', severity: 'critical' as const, ok: product.variants.some((v) => Number((v as { mrp?: string }).mrp ?? 0) >= Number(v.price)) },
+      { key: 'primary_image', label: 'Primary image', section: 'Images', severity: 'critical' as const, ok: (sig?.image_count ?? 0) > 0 },
+      { key: 'gallery', label: 'Image gallery', section: 'Images', severity: 'critical' as const, ok: (sig?.image_count ?? 0) >= 1 },
+      { key: 'meta_keywords', label: 'Meta keywords', section: 'SEO', severity: 'warning' as const, ok: Boolean((product as { metaKeywords?: string }).metaKeywords?.trim()) },
+      { key: 'faqs', label: 'FAQs', section: 'AI Content', severity: 'warning' as const, ok: Boolean((product.pdpContent as { faqs?: unknown[] } | undefined)?.faqs?.length) },
+      { key: 'safety', label: 'Safety information', section: 'AI Content', severity: 'warning' as const, ok: Boolean(product.safetyCertifications) },
+      { key: 'learning_benefits', label: 'Learning benefits', section: 'AI Content', severity: 'warning' as const, ok: Boolean((product.pdpContent as { learningBenefits?: string } | undefined)?.learningBenefits) },
+      { key: 'return_policy', label: 'Return policy', section: 'Product Information', severity: 'warning' as const, ok: Boolean((product.pdpContent as { returnPolicy?: string } | undefined)?.returnPolicy) },
+      { key: 'gift_info', label: 'Gift information', section: 'Product Information', severity: 'warning' as const, ok: Boolean((product.pdpContent as { giftInfo?: string } | undefined)?.giftInfo) },
+      { key: 'safety_cert', label: 'Safety certificate', section: 'AI Content', severity: 'warning' as const, ok: (sig?.doc_count ?? 0) > 0 },
+    ];
+
+    const checklist = [
+      ...readiness.checklist.map((c) => ({
+        key: c.key,
+        label: c.label,
+        section: this.sectionFor(c.key),
+        severity: readiness.missingMandatory.includes(c.label) ? 'critical' as const : c.status === 'warn' ? 'warning' as const : 'ok' as const,
+        status: c.status,
+        suggestion: c.suggestion,
+      })),
+      ...extraChecks.map((c) => ({
+        key: c.key,
+        label: c.label,
+        section: c.section,
+        severity: c.severity,
+        status: c.ok ? 'ok' as const : c.severity === 'critical' ? 'missing' as const : 'warn' as const,
+      })),
+    ];
+
+    const criticalFailures = checklist.filter((c) => c.severity === 'critical' && c.status !== 'ok').map((c) => c.label);
+    const warnings = checklist.filter((c) => c.severity === 'warning' && c.status !== 'ok').map((c) => c.label);
+
+    const sections = [
+      { key: 'info', label: 'Product Information', complete: !criticalFailures.some((f) => ['Product name', 'URL slug', 'Category'].includes(f)), score: 0 },
+      { key: 'pricing', label: 'Pricing', complete: !criticalFailures.includes('Pricing') && !criticalFailures.includes('MRP'), score: 0 },
+      { key: 'inventory', label: 'Inventory', complete: !criticalFailures.includes('Inventory'), score: 0 },
+      { key: 'images', label: 'Images', complete: !criticalFailures.some((f) => f.includes('image')), score: 0 },
+      { key: 'shipping', label: 'Shipping', complete: true, score: 0 },
+      { key: 'seo', label: 'SEO', complete: !criticalFailures.includes('SEO metadata'), score: 0 },
+      { key: 'ai', label: 'AI Content', complete: warnings.length < 5, score: 0 },
+      { key: 'variants', label: 'Variants', complete: !criticalFailures.includes('Variants'), score: 0 },
+    ].map((s) => {
+      const items = checklist.filter((c) => c.section === s.label);
+      const score = items.length ? Math.round((items.filter((i) => i.status === 'ok').length / items.length) * 100) : 100;
+      return { ...s, score, complete: score >= 80 };
+    });
+
+    return {
+      readinessScore: readiness.overallScore,
+      publishBlocked: criticalFailures.length > 0 && !canOverride,
+      canOverride,
+      sections,
+      checklist,
+      criticalFailures,
+      warnings,
+    };
+  }
+
+  async validationDashboard(): Promise<ValidationDashboard> {
+    const rows = await this.repo.listProductsForReadiness(500);
+    let publishReady = 0;
+    let blocked = 0;
+    let needsAttention = 0;
+    const issueCounts = new Map<string, number>();
+
+    for (const row of rows) {
+      if (row.status === 'archived') continue;
+      const v = await this.validate(row.id);
+      if (v.criticalFailures.length === 0 && v.readinessScore >= 85) publishReady += 1;
+      else if (v.criticalFailures.length > 0) blocked += 1;
+      else needsAttention += 1;
+      for (const issue of [...v.criticalFailures, ...v.warnings]) {
+        issueCounts.set(issue, (issueCounts.get(issue) ?? 0) + 1);
+      }
+    }
+
+    return {
+      totalProducts: rows.length,
+      publishReady,
+      blocked,
+      needsAttention,
+      topIssues: [...issueCounts.entries()]
+        .map(([label, count]) => ({ key: label, label, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10),
+    };
+  }
+
+  private sectionFor(key: string): string {
+    const map: Record<string, string> = {
+      name: 'Product Information', description: 'Product Information', category: 'Product Information', brand: 'Product Information', age: 'Product Information',
+      pricing: 'Pricing', inventory: 'Inventory', images: 'Images', alt_text: 'Images', shipping: 'Shipping', seo: 'SEO',
+      variants: 'Variants', specifications: 'AI Content', video: 'AI Content',
+    };
+    return map[key] ?? 'Product Information';
+  }
+}

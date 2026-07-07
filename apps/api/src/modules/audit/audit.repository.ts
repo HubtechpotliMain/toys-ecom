@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { desc } from 'drizzle-orm';
-import { auditLogs, createDatabase } from '@repo/db';
+import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { adminUsers, auditLogs, createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -9,5 +9,53 @@ export class AuditRepository {
   private get db() { return this.drizzle.db; }
 
   create(d: typeof auditLogs.$inferInsert) { return this.db.insert(auditLogs).values(d).returning(); }
-  list(limit = 100, offset = 0) { return this.db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit).offset(offset); }
+
+  async list(opts: {
+    limit?: number;
+    offset?: number;
+    q?: string;
+    module?: string;
+    action?: string;
+    entityType?: string;
+    adminUserId?: string;
+    from?: string;
+    to?: string;
+  }) {
+    const limit = opts.limit ?? 100;
+    const offset = opts.offset ?? 0;
+    const conds = [];
+    if (opts.q) {
+      conds.push(sql`(${auditLogs.action} ILIKE ${'%' + opts.q + '%'} OR ${auditLogs.entityType} ILIKE ${'%' + opts.q + '%'} OR coalesce(${adminUsers.email}, '') ILIKE ${'%' + opts.q + '%'})`);
+    }
+    if (opts.module) conds.push(eq(auditLogs.module, opts.module));
+    if (opts.action) conds.push(eq(auditLogs.action, opts.action));
+    if (opts.entityType) conds.push(eq(auditLogs.entityType, opts.entityType));
+    if (opts.adminUserId) conds.push(eq(auditLogs.adminUserId, opts.adminUserId));
+    if (opts.from) conds.push(gte(auditLogs.createdAt, new Date(opts.from)));
+    if (opts.to) conds.push(lte(auditLogs.createdAt, new Date(opts.to)));
+
+    const rows = await this.db
+      .select({
+        id: auditLogs.id,
+        adminUserId: auditLogs.adminUserId,
+        adminName: sql<string>`coalesce(${adminUsers.firstName} || ' ' || ${adminUsers.lastName}, ${adminUsers.email}, 'System')`,
+        action: auditLogs.action,
+        entityType: auditLogs.entityType,
+        entityId: auditLogs.entityId,
+        oldValues: auditLogs.oldValues,
+        newValues: auditLogs.newValues,
+        ipAddress: auditLogs.ipAddress,
+        userAgent: auditLogs.userAgent,
+        module: auditLogs.module,
+        reason: auditLogs.reason,
+        createdAt: auditLogs.createdAt,
+      })
+      .from(auditLogs)
+      .leftJoin(adminUsers, eq(auditLogs.adminUserId, adminUsers.id))
+      .where(conds.length ? and(...conds) : undefined)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit)
+      .offset(offset);
+    return rows;
+  }
 }

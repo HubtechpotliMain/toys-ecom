@@ -70,6 +70,7 @@ export function CheckoutForm() {
           billingAddress: data.billingAddress,
           couponCode: data.couponCode,
           idempotencyKey: generateIdempotencyKey(),
+          paymentMethod: 'online',
         },
         token,
         guestId,
@@ -170,7 +171,7 @@ export function CheckoutForm() {
                   <span>{formatPrice(totals.taxAmount)}</span>
                 </div>
                 {parseFloat(totals.discountAmount) > 0 && (
-                  <div className="flex justify-between text-sm text-green-600">
+                  <div className="flex justify-between text-sm text-success">
                     <span>Discount</span>
                     <span>-{formatPrice(totals.discountAmount)}</span>
                   </div>

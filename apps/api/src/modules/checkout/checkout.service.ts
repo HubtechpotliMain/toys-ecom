@@ -1,0 +1,305 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { CheckoutValidation, CreateOrderInput } from '@repo/types';
+import { generateOrderNumber, lookupPincode, lookupPincodeRemote, parseMoney } from '@repo/utils';
+import { CartService } from '../cart/cart.service';
+import { InventoryLockService } from '../inventory/inventory-lock.service';
+import { OrdersRepository } from '../orders/orders.repository';
+import { PricingRepository } from '../pricing/pricing.repository';
+import { ShippingService } from '../shipping/shipping.service';
+import { SettingsService } from '../settings/settings.service';
+import { InvoiceService } from '../invoices/invoice.service';
+import { OrderNotificationService } from '../notifications/order-notification.service';
+import { LoyaltyService } from '../loyalty/loyalty.service';
+import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+
+@Injectable()
+export class CheckoutService {
+  constructor(
+    private readonly cart: CartService,
+    private readonly orders: OrdersRepository,
+    private readonly inventoryLock: InventoryLockService,
+    private readonly pricing: PricingRepository,
+    private readonly shipping: ShippingService,
+    private readonly settings: SettingsService,
+    private readonly invoices: InvoiceService,
+    private readonly notifications: OrderNotificationService,
+    private readonly loyalty: LoyaltyService,
+    private readonly analytics: ProductAnalyticsService,
+  ) {}
+
+  async lookupPincode(pin: string) {
+    const local = lookupPincode(pin);
+    if (local) {
+      return { pincode: local.pincode, city: local.city, state: local.state, district: local.district ?? null };
+    }
+    const remote = await lookupPincodeRemote(pin);
+    if (!remote) throw new NotFoundException('Pincode not found');
+    return { pincode: remote.pincode, city: remote.city, state: remote.state, district: remote.district ?? null };
+  }
+
+  async validate(
+    userId: string | undefined,
+    guestId: string | undefined,
+    input: {
+      shippingAddress: Record<string, unknown>;
+      couponCode?: string;
+      pincode?: string;
+      giftWrap?: boolean;
+    },
+  ): Promise<CheckoutValidation> {
+    const pincode = input.pincode ?? String((input.shippingAddress as { postalCode?: string }).postalCode ?? '');
+    const cart = await this.cart.previewCart(userId, guestId, {
+      couponCode: input.couponCode,
+      pincode,
+      giftWrap: input.giftWrap,
+    });
+    if (!cart.items.length) throw new BadRequestException('Cart is empty');
+
+    for (const item of cart.items) {
+      if (!item.inStock || item.quantity > item.stockQty) {
+        throw new BadRequestException(`Insufficient stock for ${item.productName}`);
+      }
+    }
+
+    const totals = cart.totals;
+    if (!totals) throw new BadRequestException('Unable to calculate totals');
+
+    let estimatedDeliveryDays: number | null = null;
+    if (pincode) {
+      try {
+        const est = await this.shipping.estimateDelivery(pincode);
+        estimatedDeliveryDays = est.estimatedDays ?? null;
+      } catch {
+        estimatedDeliveryDays = 5;
+      }
+    }
+
+    return {
+      cart,
+      shippingAmount: totals.shipping,
+      taxAmount: totals.tax,
+      discountAmount: totals.couponDiscount,
+      totalAmount: totals.grandTotal,
+      estimatedDeliveryDays,
+      couponApplied: parseMoney(totals.couponDiscount) > 0,
+      couponCode: cart.appliedCoupon?.code ?? input.couponCode ?? null,
+      valid: true,
+    };
+  }
+
+  async createPendingOrder(
+    userId: string | undefined,
+    guestId: string | undefined,
+    input: CreateOrderInput,
+  ) {
+    if (!userId && !input.guestEmail) {
+      throw new BadRequestException('Guest email is required for guest checkout');
+    }
+
+    const [existing] = await this.orders.findByIdempotency(input.idempotencyKey);
+    if (existing) return this.getOrderDetail(existing.id, userId, guestId, input.guestEmail);
+
+    const pincode = input.pincode ?? input.shippingAddress.postalCode;
+    const validation = await this.validate(userId, guestId, {
+      shippingAddress: input.shippingAddress,
+      couponCode: input.couponCode,
+      pincode,
+      giftWrap: input.giftWrap,
+    });
+
+    const cart = validation.cart;
+    const totals = cart.totals!;
+    let couponId: string | undefined;
+    if (input.couponCode && userId) {
+      const [coupon] = await this.pricing.findByCode(input.couponCode);
+      couponId = coupon?.id;
+    }
+
+    const [countRow] = await this.orders.countAll();
+    const orderNumber = generateOrderNumber((countRow?.count ?? 0) + 1);
+
+    const [order] = await this.orders.create({
+      orderNumber,
+      userId: userId ?? null,
+      guestId: guestId ?? null,
+      guestEmail: input.guestEmail ?? null,
+      status: 'pending',
+      paymentStatus: 'pending',
+      fulfillmentStatus: 'unfulfilled',
+      paymentMethod: input.paymentMethod ?? 'online',
+      subtotal: totals.subtotal,
+      discountAmount: totals.couponDiscount,
+      shippingAmount: totals.shipping,
+      taxAmount: totals.tax,
+      cgst: (parseMoney(totals.tax) / 2).toFixed(2),
+      sgst: (parseMoney(totals.tax) / 2).toFixed(2),
+      igst: '0',
+      totalAmount: totals.grandTotal,
+      shippingAddress: input.shippingAddress,
+      billingAddress: input.billingAddress ?? input.shippingAddress,
+      couponId,
+      idempotencyKey: input.idempotencyKey,
+      notes: input.notes ?? null,
+    } as never);
+
+    const items = cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity }));
+    const orderExpiresAt = await this.inventoryLock.reserveForOrder(order!.id, items);
+
+    const orderItemsData = [];
+    const variants = await this.orders.getVariants(cart.items.map((i) => i.variantId));
+    const variantMap = new Map(variants.map((v) => [v.variant.id, v]));
+    for (const item of cart.items) {
+      const v = variantMap.get(item.variantId);
+      if (!v) throw new BadRequestException('Invalid cart item');
+      orderItemsData.push({
+        orderId: order!.id,
+        variantId: item.variantId,
+        productName: v!.product.name,
+        variantSku: v!.variant.sku,
+        variantAttributes: v!.variant.attributes,
+        quantity: item.quantity,
+        unitPrice: item.price,
+        totalPrice: item.lineTotal,
+        gstRate: v!.product.gstRate ?? '18.00',
+        hsnCode: v!.product.hsnCode,
+      });
+    }
+    await this.orders.addItems(orderItemsData as never);
+    await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never);
+    await this.orders.addStatusHistory({
+      orderId: order!.id,
+      fromStatus: null,
+      toStatus: 'pending',
+      notes: 'Order created',
+    });
+
+    if (input.giftMessage || input.giftWrap) {
+      await this.cart.updateMeta(
+        { giftMessage: input.giftMessage, giftWrap: input.giftWrap },
+        userId,
+        guestId,
+      );
+    }
+
+    return this.getOrderDetail(order!.id, userId, guestId, input.guestEmail);
+  }
+
+  async confirmPaidOrder(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.paymentStatus === 'captured') return order;
+
+    await this.inventoryLock.commitForOrder(orderId);
+    await this.orders.update(orderId, { status: 'confirmed', paymentStatus: 'captured' } as never);
+    await this.orders.addStatusHistory({
+      orderId,
+      fromStatus: order.status,
+      toStatus: 'confirmed',
+      notes: 'Payment captured',
+    });
+
+    if (order.couponId && order.userId) {
+      await this.pricing.incrementUsage(order.couponId);
+      await this.pricing.recordUsage({
+        couponId: order.couponId,
+        userId: order.userId,
+        orderId,
+        discountAmount: order.discountAmount,
+      });
+    }
+
+    await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
+    await this.invoices.generate(orderId);
+    await this.notifications.sendOrderConfirmed(orderId);
+    if (order.userId) {
+      await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
+    }
+    void this.analytics.recordPurchaseForOrder(orderId);
+    return this.orders.findById(orderId);
+  }
+
+  async confirmCodOrder(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    this.assertOrderAccess(order, userId, guestId, guestEmail);
+
+    const flags = await this.settings.getFeatureFlags() as Array<{ key: string; isEnabled: boolean }>;
+    const codEnabled = flags.find((f) => f.key === 'cod_enabled')?.isEnabled ?? true;
+    if (!codEnabled) throw new BadRequestException('Cash on delivery is not available');
+
+    if (order.status === 'confirmed') return this.getOrderDetail(orderId, userId, guestId, guestEmail);
+
+    await this.inventoryLock.commitForOrder(orderId);
+    await this.orders.update(orderId, {
+      status: 'confirmed',
+      paymentStatus: 'pending',
+      paymentMethod: 'cod',
+    } as never);
+    await this.orders.addStatusHistory({
+      orderId,
+      fromStatus: order.status,
+      toStatus: 'confirmed',
+      notes: 'COD order confirmed',
+    });
+
+    if (order.couponId && order.userId) {
+      await this.pricing.incrementUsage(order.couponId);
+      await this.pricing.recordUsage({
+        couponId: order.couponId,
+        userId: order.userId,
+        orderId,
+        discountAmount: order.discountAmount,
+      });
+    }
+
+    await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
+    await this.invoices.generate(orderId);
+    await this.notifications.sendOrderConfirmed(orderId);
+    if (order.userId) {
+      await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
+    }
+    void this.analytics.recordPurchaseForOrder(orderId);
+    return this.getOrderDetail(orderId, userId, guestId, guestEmail);
+  }
+
+  async handlePaymentFailed(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) return;
+    if (order.paymentStatus === 'captured') return;
+    await this.inventoryLock.releaseForOrder(orderId);
+    await this.orders.update(orderId, { paymentStatus: 'failed' } as never);
+    await this.notifications.sendPaymentFailed(orderId);
+  }
+
+  async getOrderStatus(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
+    const detail = await this.getOrderDetail(orderId, userId, guestId, guestEmail);
+    return {
+      status: detail.status,
+      paymentStatus: detail.paymentStatus,
+      orderId: detail.id,
+      orderNumber: detail.orderNumber,
+    };
+  }
+
+  async getOrderDetail(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    this.assertOrderAccess(order, userId, guestId, guestEmail);
+    const items = await this.orders.getItems(orderId);
+    const history = await this.orders.getStatusHistory(orderId);
+    return { ...order, items, statusHistory: history };
+  }
+
+  private assertOrderAccess(
+    order: { userId: string | null; guestId?: string | null; guestEmail: string | null },
+    userId?: string,
+    guestId?: string,
+    guestEmail?: string,
+  ) {
+    if (userId && order.userId === userId) return;
+    if (guestId && order.guestId === guestId) return;
+    if (guestEmail && order.guestEmail === guestEmail) return;
+    if (!order.userId && !userId) return;
+    throw new NotFoundException('Order not found');
+  }
+}

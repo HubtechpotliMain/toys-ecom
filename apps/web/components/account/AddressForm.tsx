@@ -33,8 +33,8 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
     const token = clientAuth.getAccessToken();
     if (!token) return;
     try {
-      if (address) {
-        await accountApi.updateAddress('current', data, token);
+      if (address?.id) {
+        await accountApi.updateAddress(address.id, data, token);
       } else {
         await accountApi.createAddress(data, token);
       }

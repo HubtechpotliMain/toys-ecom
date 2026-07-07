@@ -104,4 +104,11 @@ export class AppConfigService {
       fromEmail: this.config.get('RESEND_FROM_EMAIL', { infer: true }),
     };
   }
+
+  get openai() {
+    return {
+      apiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
+      model: this.config.get('OPENAI_MODEL', { infer: true }),
+    };
+  }
 }

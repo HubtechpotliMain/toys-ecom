@@ -1,46 +1,114 @@
 'use client';
 
+import Link from 'next/link';
 import { PageHeader } from '@/components/common/PageHeader';
 import { CartItemRow } from '@/components/cart/CartItemRow';
 import { CartSummary } from '@/components/cart/CartSummary';
-import { EmptyState } from '@/components/common/EmptyState';
+import { SavedForLaterSection } from '@/components/cart/SavedForLaterSection';
+import { CartUndoToast } from '@/components/cart/CartUndoToast';
+import { CartRecommendations } from '@/components/cart/CartRecommendations';
+import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated';
+import { ShoppingBag } from 'lucide-react';
+import { Button } from '@repo/ui/button';
 import { useCart } from '@/hooks/use-cart';
+import { useAuth } from '@/hooks/use-auth';
 import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { formatPrice } from '@/lib/format';
 
 export default function CartPage() {
-  const { cart, isLoading, updateItem, removeItem } = useCart();
+  const {
+    cart,
+    isLoading,
+    updateItem,
+    removeItem,
+    saveForLater,
+    restoreSaved,
+    removeSaved,
+    applyCoupon,
+    removeCoupon,
+    isApplyingCoupon,
+    undoItem,
+    undoRemove,
+  } = useCart();
+  const { isAuthenticated } = useAuth();
 
   if (isLoading && !cart) {
     return <ProductGridSkeleton count={1} />;
   }
 
-  if (!cart?.items.length) {
+  const hasItems = (cart?.items.length ?? 0) > 0;
+  const hasSaved = (cart?.savedItems.length ?? 0) > 0;
+
+  if (!hasItems && !hasSaved) {
     return (
       <>
         <PageHeader title="Shopping Cart" />
-        <EmptyState title="Your cart is empty" description="Add some toys to get started!" />
+        <EmptyStateIllustrated
+          title="Your cart is empty"
+          description="Add some toys to get started!"
+          icon={ShoppingBag}
+          primaryAction={{ label: 'Browse products', href: '/products' }}
+        />
       </>
     );
   }
 
+  const total = cart?.totals?.grandTotal ?? cart?.subtotal ?? '0';
+
   return (
     <>
-      <PageHeader title="Shopping Cart" description={`${cart.itemCount} item${cart.itemCount !== 1 ? 's' : ''}`} />
-      <div className="grid gap-8 lg:grid-cols-3">
+      <PageHeader
+        title="Shopping Cart"
+        description={hasItems ? `${cart!.itemCount} item${cart!.itemCount !== 1 ? 's' : ''}` : undefined}
+      />
+      <div className="grid gap-8 pb-24 lg:grid-cols-3 lg:pb-8">
         <div className="lg:col-span-2">
-          {cart.items.map((item) => (
-            <CartItemRow
-              key={item.id}
-              item={item}
-              onUpdate={(itemId, quantity) => updateItem({ itemId, quantity })}
-              onRemove={removeItem}
+          {hasItems &&
+            cart!.items.map((item) => (
+              <CartItemRow
+                key={item.id}
+                item={item}
+                onUpdate={(itemId, quantity) => updateItem({ itemId, quantity })}
+                onRemove={removeItem}
+                onSaveForLater={saveForLater}
+              />
+            ))}
+          {cart && (
+            <SavedForLaterSection
+              items={cart.savedItems}
+              onRestore={restoreSaved}
+              onRemove={removeSaved}
             />
-          ))}
+          )}
+          <CartRecommendations />
         </div>
-        <div>
-          <CartSummary cart={cart} />
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          {cart && (
+            <CartSummary
+              cart={cart}
+              onApplyCoupon={(code) => isAuthenticated && applyCoupon(code)}
+              onRemoveCoupon={() => removeCoupon()}
+              isApplyingCoupon={isApplyingCoupon}
+            />
+          )}
         </div>
       </div>
+
+      {hasItems && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-4 backdrop-blur lg:hidden">
+          <div className="mb-2 flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Total</span>
+            <span className="text-lg font-semibold" aria-live="polite">
+              {formatPrice(total)}
+            </span>
+          </div>
+          <Button asChild size="lg" className="min-h-11 w-full bg-joy-700 hover:bg-joy-600">
+            <Link href="/checkout">Checkout</Link>
+          </Button>
+        </div>
+      )}
+
+      <CartUndoToast item={undoItem} onUndo={undoRemove} />
     </>
   );
 }

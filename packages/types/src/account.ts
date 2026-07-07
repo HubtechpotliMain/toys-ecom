@@ -1,0 +1,253 @@
+import { z } from 'zod';
+import type { OrderStatusEvent, ShipmentInfo } from './commerce';
+
+export type ReturnReason =
+  | 'damaged'
+  | 'wrong_product'
+  | 'missing_item'
+  | 'quality_issue'
+  | 'changed_mind'
+  | 'defective'
+  | 'other';
+
+export type ReturnStatus =
+  | 'requested'
+  | 'approved'
+  | 'picked_up'
+  | 'received'
+  | 'refunded'
+  | 'rejected'
+  | 'cancelled';
+
+export interface SavedAddress {
+  id: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  line1: string;
+  line2?: string | null;
+  landmark?: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  type?: string | null;
+  isDefault: boolean;
+}
+
+export interface CustomerPreferences {
+  notificationEmail: boolean;
+  notificationSms: boolean;
+  notificationPush: boolean;
+  language: string;
+  marketingEmail?: boolean;
+}
+
+export interface LoyaltyBalance {
+  balance: number;
+  lifetimeEarned: number;
+  tier: string;
+}
+
+export interface LoyaltyTransaction {
+  id: string;
+  points: number;
+  type: string;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface AccountDashboard {
+  profile: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+    avatarUrl: string | null;
+  };
+  stats: {
+    orderCount: number;
+    pendingOrders: number;
+    wishlistCount: number;
+    unreadNotifications: number;
+    loyaltyPoints: number;
+    loyaltyTier: string;
+    returnCount: number;
+  };
+  recentOrders: Array<{
+    id: string;
+    orderNumber: string;
+    status: string;
+    totalAmount: string;
+    createdAt: string;
+  }>;
+  recentNotifications: Array<{
+    id: string;
+    title: string;
+    message: string;
+    isRead: boolean;
+    createdAt: string;
+    linkUrl: string | null;
+  }>;
+  accountCompletion: number;
+}
+
+export interface ReturnItemInput {
+  orderItemId: string;
+  quantity: number;
+  reason?: string;
+}
+
+export interface CreateReturnInput {
+  orderId: string;
+  reason: ReturnReason;
+  notes?: string;
+  items: ReturnItemInput[];
+  imageUrls?: string[];
+}
+
+export interface ReturnSummary {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  status: ReturnStatus;
+  reason: string;
+  createdAt: string;
+  refundAmount?: string | null;
+}
+
+export interface ReturnDetail extends ReturnSummary {
+  notes: string | null;
+  items: Array<{
+    id: string;
+    orderItemId: string;
+    productName: string;
+    quantity: number;
+    reason: string | null;
+  }>;
+  refund: {
+    id: string;
+    amount: string;
+    status: string;
+    processedAt: string | null;
+  } | null;
+  statusHistory?: ReturnStatusEvent[];
+}
+
+export interface RefundSummary {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  amount: string;
+  status: string;
+  reason: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export interface RefundDetail extends RefundSummary {
+  timeline: Array<{
+    status: string;
+    at: string;
+    note?: string | null;
+  }>;
+}
+
+export interface ReturnStatusEvent {
+  status: ReturnStatus;
+  at: string;
+  note?: string | null;
+}
+
+export interface ReturnEligibility {
+  eligible: boolean;
+  orderId: string;
+  orderNumber: string;
+  returnWindowDays: number;
+  daysSinceDelivery: number | null;
+  reason?: string;
+  items: Array<{
+    orderItemId: string;
+    productName: string;
+    maxQuantity: number;
+    alreadyReturned: number;
+  }>;
+}
+
+export interface CancelOrderInput {
+  reason?: string;
+}
+
+export interface CustomerOrderDetail {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string | null;
+  totalAmount: string;
+  subtotal: string;
+  discountAmount: string;
+  shippingAmount: string;
+  taxAmount: string;
+  createdAt: string;
+  updatedAt: string;
+  items: Array<{
+    id: string;
+    productName: string;
+    variantSku: string;
+    variantAttributes: Record<string, string>;
+    quantity: number;
+    unitPrice: string;
+    totalPrice: string;
+    imageUrl?: string | null;
+  }>;
+  shippingAddress: Record<string, unknown>;
+  billingAddress: Record<string, unknown>;
+  statusHistory: OrderStatusEvent[];
+  shipment: ShipmentInfo | null;
+  canCancel: boolean;
+  canReturn: boolean;
+  invoiceUrl: string | null;
+}
+
+export { type OrderStatusEvent, type ShipmentInfo } from './commerce';
+
+const returnReasonValues = [
+  'damaged',
+  'wrong_product',
+  'missing_item',
+  'quality_issue',
+  'changed_mind',
+  'defective',
+  'other',
+] as const;
+
+export const returnItemInputSchema = z.object({
+  orderItemId: z.string().uuid(),
+  quantity: z.number().int().min(1),
+  reason: z.string().optional(),
+});
+
+export const createReturnSchema = z.object({
+  orderId: z.string().uuid(),
+  reason: z.enum(returnReasonValues),
+  notes: z.string().max(2000).optional(),
+  items: z.array(returnItemInputSchema).min(1),
+  imageUrls: z.array(z.string().url()).max(5).optional(),
+});
+
+export const cancelOrderSchema = z.object({
+  reason: z.string().max(500).optional(),
+});
+
+export const updatePreferencesSchema = z.object({
+  notificationEmail: z.boolean().optional(),
+  notificationSms: z.boolean().optional(),
+  notificationPush: z.boolean().optional(),
+  language: z.string().min(2).max(10).optional(),
+  marketingEmail: z.boolean().optional(),
+});
+
+export type CreateReturnSchema = z.infer<typeof createReturnSchema>;
+export type CancelOrderSchema = z.infer<typeof cancelOrderSchema>;
+export type UpdatePreferencesSchema = z.infer<typeof updatePreferencesSchema>;

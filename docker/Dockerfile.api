@@ -5,6 +5,7 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
+COPY database/package.json ./database/
 COPY packages/db/package.json ./packages/db/
 COPY packages/types/package.json ./packages/types/
 COPY packages/utils/package.json ./packages/utils/
@@ -16,6 +17,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm --filter @repo/types build
 RUN pnpm --filter @repo/utils build
+RUN pnpm --filter @repo/database build
 RUN pnpm --filter @repo/db build
 RUN pnpm --filter @toy-ecom/api build
 

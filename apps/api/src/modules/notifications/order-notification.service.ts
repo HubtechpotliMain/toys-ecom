@@ -1,0 +1,180 @@
+import { Injectable } from '@nestjs/common';
+import { Resend } from 'resend';
+import { AppConfigService } from '../../config/config.service';
+import { OrdersRepository } from '../orders/orders.repository';
+import { NotificationDispatchService } from './notification-dispatch.service';
+
+@Injectable()
+export class OrderNotificationService {
+  private resend: Resend | null = null;
+
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly orders: OrdersRepository,
+    private readonly dispatch: NotificationDispatchService,
+  ) {
+    if (config.resend.apiKey) {
+      this.resend = new Resend(config.resend.apiKey);
+    }
+  }
+
+  private webUrl() {
+    const origins = this.config.corsOrigins;
+    return origins[0] ?? 'http://localhost:3000';
+  }
+
+  private async sendResendDirect(email: string, subject: string, html: string) {
+    if (email && this.resend) {
+      await this.resend.emails.send({
+        from: this.config.resend.fromEmail,
+        to: email,
+        subject,
+        html,
+      });
+    }
+  }
+
+  async sendOrderConfirmed(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) return;
+    const email = order.guestEmail ?? (order.shippingAddress as { email?: string }).email;
+    const userId = order.userId;
+    const html = `<p>Thank you for your order!</p><p>Order <strong>#${order.orderNumber}</strong> is confirmed.</p><p><a href="${this.webUrl()}/account/orders/${order.id}">Track your order</a></p>`;
+
+    if (userId) {
+      await this.dispatch.dispatch({
+        userId,
+        title: 'Order confirmed',
+        message: `Your order #${order.orderNumber} has been confirmed.`,
+        type: 'order_confirmed',
+        linkUrl: `/account/orders/${order.id}`,
+        email: { subject: `Order confirmed — #${order.orderNumber}`, html },
+      });
+    } else if (email) {
+      await this.sendResendDirect(email, `Order confirmed — #${order.orderNumber}`, html);
+    }
+  }
+
+  async sendPaymentSuccess(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order?.userId) return;
+    await this.dispatch.dispatch({
+      userId: order.userId,
+      title: 'Payment successful',
+      message: `Payment for order #${order.orderNumber} was successful.`,
+      type: 'payment_success',
+      linkUrl: `/account/orders/${order.id}`,
+    });
+  }
+
+  async sendPaymentFailed(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) return;
+    const email = order.guestEmail ?? (order.shippingAddress as { email?: string }).email;
+    const html = `<p>Your payment for order <strong>#${order.orderNumber}</strong> could not be processed.</p><p><a href="${this.webUrl()}/checkout/failure?order=${order.orderNumber}">Retry payment</a></p>`;
+
+    if (order.userId) {
+      await this.dispatch.dispatch({
+        userId: order.userId,
+        title: 'Payment failed',
+        message: `Payment for order #${order.orderNumber} failed. You can retry checkout.`,
+        type: 'payment_failed',
+        linkUrl: `/checkout/failure?order=${order.orderNumber}`,
+        email: { subject: `Payment failed — #${order.orderNumber}`, html },
+      });
+    } else if (email) {
+      await this.sendResendDirect(email, `Payment failed — #${order.orderNumber}`, html);
+    }
+  }
+
+  async sendOrderCancelled(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order?.userId) return;
+    await this.dispatch.dispatch({
+      userId: order.userId,
+      title: 'Order cancelled',
+      message: `Your order #${order.orderNumber} has been cancelled.`,
+      type: 'order_confirmed',
+      linkUrl: `/account/orders/${order.id}`,
+    });
+  }
+
+  async sendShipmentUpdate(orderId: string, status: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order?.userId) return;
+    const typeMap: Record<string, string> = {
+      packed: 'order_packed',
+      shipped: 'order_shipped',
+      'out for delivery': 'out_for_delivery',
+      delivered: 'delivered',
+    };
+    const type = typeMap[status.toLowerCase()] ?? 'order_shipped';
+    await this.dispatch.dispatch({
+      userId: order.userId,
+      title: 'Order update',
+      message: `Your order #${order.orderNumber} is now ${status}.`,
+      type,
+      linkUrl: `/account/orders/${order.id}`,
+    });
+  }
+
+  async sendReturnSubmittedForOrder(userId: string, orderId: string, orderNumber: string) {
+    await this.dispatch.dispatch({
+      userId,
+      title: 'Return requested',
+      message: `Your return for order #${orderNumber} has been submitted.`,
+      type: 'return_approved',
+      linkUrl: `/account/returns?orderId=${orderId}`,
+    });
+  }
+
+  async sendReturnApproved(userId: string, orderNumber: string) {
+    await this.dispatch.dispatch({
+      userId,
+      title: 'Return approved',
+      message: `Your return for order #${orderNumber} has been approved.`,
+      type: 'return_approved',
+      linkUrl: '/account/returns',
+    });
+  }
+
+  async sendRefundProcessed(userId: string, orderNumber: string, amount: string) {
+    await this.dispatch.dispatch({
+      userId,
+      title: 'Refund processed',
+      message: `Refund of ₹${amount} for order #${orderNumber} has been processed.`,
+      type: 'refund_processed',
+      linkUrl: '/account/returns',
+    });
+  }
+
+  async sendPriceDrop(userId: string, productName: string, productSlug: string) {
+    await this.dispatch.dispatch({
+      userId,
+      title: 'Price drop alert',
+      message: `${productName} in your wishlist is now at a lower price.`,
+      type: 'price_drop',
+      linkUrl: `/products/${productSlug}`,
+    });
+  }
+
+  async sendBackInStock(userId: string, productName: string, productSlug: string) {
+    await this.dispatch.dispatch({
+      userId,
+      title: 'Back in stock',
+      message: `${productName} from your wishlist is back in stock.`,
+      type: 'back_in_stock',
+      linkUrl: `/products/${productSlug}`,
+    });
+  }
+
+  async sendPasswordChanged(userId: string) {
+    await this.dispatch.dispatch({
+      userId,
+      title: 'Password changed',
+      message: 'Your account password was changed successfully.',
+      type: 'password_changed',
+      linkUrl: '/account/security',
+    });
+  }
+}

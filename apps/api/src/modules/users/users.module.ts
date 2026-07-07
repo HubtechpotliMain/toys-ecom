@@ -1,8 +1,23 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { UsersController } from './users.controller';
 import { UsersRepository } from './users.repository';
 import { UsersService } from './users.service';
+import { OrdersModule } from '../orders/orders.module';
+import { WishlistModule } from '../wishlist/wishlist.module';
+import { LoyaltyModule } from '../loyalty/loyalty.module';
+import { ReturnsModule } from '../returns/returns.module';
+import { SupportModule } from '../support/support.module';
 
-@Module({ controllers: [UsersController], providers: [UsersService, UsersRepository], exports: [UsersService, UsersRepository] })
+@Module({
+  imports: [
+    forwardRef(() => OrdersModule),
+    WishlistModule,
+    LoyaltyModule,
+    forwardRef(() => ReturnsModule),
+    SupportModule,
+  ],
+  controllers: [UsersController],
+  providers: [UsersService, UsersRepository],
+  exports: [UsersService, UsersRepository],
+})
 export class UsersModule {}
-

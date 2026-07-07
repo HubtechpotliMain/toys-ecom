@@ -1,15 +1,43 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { PdpContent, ProductPagePayload } from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogRepository } from './catalog.repository';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL, QUEUE_NAMES } from '../../common/constants';
 import { QueueService } from '../../queue/queue.module';
+import { PricingService } from '../pricing/pricing.service';
+import { SettingsService } from '../settings/settings.service';
+import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+
+const TRUST_BULLETS = [
+  { icon: 'shield-check', title: '100% Genuine Products', description: 'Sourced from authorized brands and distributors' },
+  { icon: 'rotate-ccw', title: 'Easy Returns', description: '7-day hassle-free return policy on eligible items' },
+  { icon: 'lock', title: 'Secure Payments', description: 'UPI, cards, and wallets protected with encryption' },
+  { icon: 'truck', title: 'Fast Delivery', description: 'Pan-India shipping with real-time tracking' },
+];
+
+const LEGACY_AGE_SLUGS: Record<string, { ageMin: number; ageMax: number }> = {
+  '0-2': { ageMin: 0, ageMax: 24 },
+  '3-5': { ageMin: 36, ageMax: 60 },
+  '6-8': { ageMin: 72, ageMax: 96 },
+  '9-12': { ageMin: 108, ageMax: 144 },
+  teen: { ageMin: 156, ageMax: 216 },
+  adult: { ageMin: 216, ageMax: 999 },
+};
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly repo: CatalogRepository, private readonly redis: RedisService, private readonly queue: QueueService) {}
+  constructor(
+    private readonly repo: CatalogRepository,
+    private readonly redis: RedisService,
+    private readonly queue: QueueService,
+    private readonly pricing: PricingService,
+    private readonly settings: SettingsService,
+    private readonly analytics: ProductAnalyticsService,
+  ) {}
 
   listCategories() { return this.repo.listCategories(); }
+  listCategoriesWithCounts(limit?: number) { return this.repo.listCategoriesWithCounts(limit); }
   async createCategory(data: Record<string, unknown>) {
     const slug = (data.slug as string) || slugify(data.name as string);
     const [c] = await this.repo.createCategory({ ...data, slug } as never);
@@ -36,31 +64,413 @@ export class CatalogService {
   }
   async deleteBrand(id: string) { await this.repo.softDeleteBrand(id); return { message: 'Deleted' }; }
 
-  async listProducts(query: { category?: string; brand?: string; minPrice?: number; maxPrice?: number; q?: string; sort?: string; page?: number; limit?: number }) {
+  async listProducts(query: {
+    category?: string;
+    brand?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    q?: string;
+    sort?: string;
+    featured?: boolean | string;
+    age?: string;
+    dimension?: string;
+    page?: number;
+    limit?: number;
+  }) {
     const limit = query.limit ?? 20;
     const page = query.page ?? 1;
     const offset = (page - 1) * limit;
     let categoryId: string | undefined;
     let brandId: string | undefined;
+    let productIds: string[] | undefined;
+    let ageMinMonths: number | undefined;
+    let ageMaxMonths: number | undefined;
+
     if (query.category) { const [c] = await this.repo.findCategoryBySlug(query.category); categoryId = c?.id; }
     if (query.brand) {
-      const brands = await this.repo.listBrands();
-      brandId = brands.find((x) => x.slug === query.brand)?.id;
+      const [b] = await this.repo.findBrandBySlug(query.brand);
+      brandId = b?.id;
     }
-    const items = await this.repo.listProducts({ categoryId, brandId, minPrice: query.minPrice, maxPrice: query.maxPrice, q: query.q, sort: query.sort, limit, offset });
-    const countResult = await this.repo.countProducts({ categoryId, brandId, q: query.q });
+    if (query.age) {
+      const band = await this.resolveAgeBand(query.age);
+      if (band) {
+        ageMinMonths = band.ageMin;
+        ageMaxMonths = band.ageMax;
+      }
+    }
+    if (query.dimension) {
+      const [type, slug] = query.dimension.split(':');
+      if (type && slug) {
+        const links = await this.repo.listProductIdsByDimension(type, slug);
+        productIds = links.map((l) => l.productId);
+        if (!productIds.length) {
+          return { data: [], meta: { page, limit, total: 0 } };
+        }
+      }
+    }
+
+    const featured = query.featured === true || query.featured === 'true';
+    const rows = await this.repo.listProducts({
+      categoryId,
+      brandId,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      q: query.q,
+      sort: query.sort,
+      featured,
+      limit,
+      offset,
+      productIds,
+      ageMinMonths,
+      ageMaxMonths,
+    });
+    const data = await this.repo.mapToProductListItems(rows);
+    const countResult = await this.repo.countProducts({
+      categoryId,
+      brandId,
+      q: query.q,
+      featured,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      productIds,
+      ageMinMonths,
+      ageMaxMonths,
+    });
     const count = countResult[0]?.count ?? 0;
-    return { data: items, meta: { page, limit, total: Number(count) } };
+    return { data, meta: { page, limit, total: Number(count) } };
   }
 
-  async getProduct(slugOrId: string) {
+  async listProductListItems(opts: {
+    limit: number;
+    sort?: string;
+    featured?: boolean;
+    productIds?: string[];
+  }) {
+    const rows = await this.repo.listProducts({
+      limit: opts.limit,
+      offset: 0,
+      sort: opts.sort,
+      featured: opts.featured,
+      productIds: opts.productIds,
+    });
+    return this.repo.mapToProductListItems(rows);
+  }
+
+  listCollections(limit?: number) { return this.repo.listCollections(limit); }
+
+  async getCollection(slug: string, limit = 20) {
+    const [collection] = await this.repo.findCollectionBySlug(slug);
+    if (!collection) throw new NotFoundException('Collection not found');
+    const links = await this.repo.listCollectionProductIds(collection.id, limit);
+    const productIds = links.map((l) => l.productId);
+    const products = productIds.length
+      ? await this.listProductListItems({ limit: productIds.length, productIds })
+      : [];
+    return { ...collection, products };
+  }
+
+  getFeaturedProducts(limit = 12) {
+    return this.listProductListItems({ limit, featured: true, sort: 'newest' });
+  }
+
+  getNewArrivals(limit = 12) {
+    return this.listProductListItems({ limit, sort: 'newest' });
+  }
+
+  getTrendingProducts(limit = 12) {
+    return this.listProductListItems({ limit, sort: 'popular' });
+  }
+
+  async getBestSellers(limit = 12) {
+    const [collection] = await this.repo.findCollectionBySlug('best-sellers');
+    if (!collection) return this.getTrendingProducts(limit);
+    const links = await this.repo.listCollectionProductIds(collection.id, limit);
+    const productIds = links.map((l) => l.productId);
+    if (!productIds.length) return this.getTrendingProducts(limit);
+    return this.listProductListItems({ limit, productIds });
+  }
+
+  async getCategory(slug: string, query?: { page?: number; limit?: number }) {
+    const [category] = await this.repo.findCategoryBySlug(slug);
+    if (!category) throw new NotFoundException('Category not found');
+    const limit = query?.limit ?? 20;
+    const page = query?.page ?? 1;
+    const offset = (page - 1) * limit;
+    const subcats = await this.repo.listSubcategories(category.id);
+    const rows = await this.repo.listProducts({ categoryId: category.id, limit, offset });
+    const products = await this.repo.mapToProductListItems(rows);
+    const countResult = await this.repo.countProducts({ categoryId: category.id });
+    const [explore] = await this.repo.findExploreCanonicalForCategory(slug);
+    const exploreCanonicalPath =
+      explore?.canonicalPath ?? (explore ? `/explore/${explore.type}/${explore.slug}` : null);
+    return {
+      ...category,
+      exploreCanonicalPath,
+      subcategories: subcats.map((s) => ({
+        id: s.id,
+        name: s.name,
+        slug: s.slug,
+        imageUrl: s.imageUrl,
+      })),
+      products,
+      meta: { page, limit, total: Number(countResult[0]?.count ?? 0) },
+    };
+  }
+
+  async getBrand(slug: string, limit = 20) {
+    const [brand] = await this.repo.findBrandBySlug(slug);
+    if (!brand) throw new NotFoundException('Brand not found');
+    const rows = await this.repo.listProducts({ brandId: brand.id, limit, offset: 0 });
+    const products = await this.repo.mapToProductListItems(rows);
+    return { ...brand, products };
+  }
+
+  async resolveAgeBand(ageSlug: string) {
+    const [dim] = await this.repo.findAgeDimension(ageSlug);
+    if (dim?.metadata && typeof dim.metadata === 'object') {
+      const meta = dim.metadata as Record<string, unknown>;
+      if (meta.ageMin != null && meta.ageMax != null) {
+        return { ageMin: meta.ageMin as number, ageMax: meta.ageMax as number };
+      }
+    }
+    return LEGACY_AGE_SLUGS[ageSlug] ?? null;
+  }
+
+  listAllCollections(filters?: { q?: string; limit?: number }) {
+    return this.repo.listAllCollections(filters);
+  }
+
+  async createCollection(data: Record<string, unknown>) {
+    const slug = (data.slug as string) || slugify(data.name as string);
+    const [row] = await this.repo.createCollection({ ...data, slug } as never);
+    return row;
+  }
+
+  async updateCollection(id: string, data: Record<string, unknown>) {
+    const [row] = await this.repo.updateCollection(id, data as never);
+    if (!row) throw new NotFoundException('Collection not found');
+    return row;
+  }
+
+  async deleteCollection(id: string) {
+    await this.repo.softDeleteCollection(id);
+    return { message: 'Deleted' };
+  }
+
+  async setCollectionProducts(id: string, items: Array<{ productId: string; sortOrder: number }>) {
+    await this.repo.setCollectionProducts(id, items);
+    return { message: 'Updated' };
+  }
+
+  async getProduct(slugOrId: string, userId?: string, guestId?: string): Promise<ProductPagePayload> {
+    return this.buildProductPagePayload(slugOrId, userId, guestId);
+  }
+
+  private async buildProductPagePayload(slugOrId: string, userId?: string, guestId?: string): Promise<ProductPagePayload> {
     let [product] = await this.repo.findProductBySlug(slugOrId);
     if (!product) [product] = await this.repo.findProduct(slugOrId);
     if (!product) throw new NotFoundException('Product not found');
+
     await this.repo.incrementViewCount(product.id);
+    this.analytics.recordView(product.id);
+    await this.repo.upsertRecentlyViewed(product.id, userId, guestId);
+
     const variants = await this.repo.getVariants(product.id);
-    const images = await this.repo.getImages(product.id);
-    return { ...product, variants, images };
+    const variantIds = variants.map((v) => v.id);
+
+    const [
+      images,
+      videos,
+      specifications,
+      documents,
+      categoryRow,
+      brandRow,
+      collections,
+      invMap,
+      effectivePrices,
+      reviewRows,
+      reviewBreakdown,
+      recentlyViewed,
+      activeCoupons,
+      publicSettings,
+    ] = await Promise.all([
+      this.repo.getImages(product.id),
+      this.repo.getVideos(product.id),
+      this.repo.getSpecifications(product.id),
+      this.repo.getDocuments(product.id),
+      this.repo.findCategory(product.categoryId),
+      product.brandId ? this.repo.findBrand(product.brandId) : Promise.resolve([]),
+      this.repo.getCollectionsForProduct(product.id),
+      this.repo.getVariantInventory(variantIds),
+      this.pricing.getEffectiveVariantPrices(variantIds),
+      this.repo.listReviewsByProduct(product.id, 10, 0, 'newest'),
+      this.repo.getReviewBreakdown(product.id),
+      this.repo.listRecentlyViewed(product.id, userId, guestId),
+      this.pricing.listActiveCoupons(5),
+      this.settings.getPublicSettings(),
+    ]);
+
+    const enrichedVariants = variants.map((v) => {
+      const inv = invMap.get(v.id);
+      const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : 0;
+      const threshold = inv?.lowStockThreshold ?? 5;
+      const effective = effectivePrices.get(v.id);
+      return {
+        id: v.id,
+        sku: v.sku,
+        price: effective?.price ?? v.price,
+        compareAtPrice: effective?.compareAtPrice ?? v.compareAtPrice,
+        mrp: v.mrp,
+        costPrice: v.costPrice,
+        attributes: (v.attributes ?? {}) as Record<string, string>,
+        inStock: available > 0,
+        stockQty: available,
+        lowStock: available > 0 && available <= threshold,
+        weightGrams: v.weightGrams,
+        isDefault: v.isDefault,
+      };
+    });
+
+    const defaultVariant = enrichedVariants.find((v) => v.isDefault) ?? enrichedVariants[0];
+    const imageUrl = images[0]?.url ?? null;
+    const brand = brandRow[0] ?? null;
+    const category = categoryRow[0];
+    if (!category) throw new NotFoundException('Category not found');
+
+    const relationTypes = ['similar', 'also_bought', 'complete_the_set', 'age_progression'] as const;
+    const relationResults: Record<string, Awaited<ReturnType<CatalogRepository['mapToProductListItems']>>> = {};
+    for (const type of relationTypes) {
+      const relIds = await this.repo.getRelatedProductIds(product.id, type);
+      if (relIds.length) {
+        const relProducts = await this.repo.listProducts({ productIds: relIds.map((r) => r.relatedProductId), limit: 8, offset: 0 });
+        relationResults[type] = await this.repo.mapToProductListItems(relProducts);
+      } else {
+        relationResults[type] = [];
+      }
+    }
+
+    if (!relationResults.similar?.length) {
+      const similar = await this.repo.findSimilarProducts(product.categoryId, product.id, 8);
+      relationResults.similar = await this.repo.mapToProductListItems(similar);
+    }
+    if (!relationResults.age_progression?.length && product.ageMax != null) {
+      const ageProg = await this.repo.findAgeProgressionProducts(product.ageMin, product.ageMax, product.id, 8);
+      relationResults.age_progression = await this.repo.mapToProductListItems(ageProg);
+    }
+
+    const reviewImageMap = await this.repo.getReviewImages(reviewRows.map((r) => r.id));
+    const breakdown: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const row of reviewBreakdown) {
+      const rating = row.rating as 1 | 2 | 3 | 4 | 5;
+      if (rating >= 1 && rating <= 5) breakdown[rating] = Number(row.count);
+    }
+
+    const reviewCount = product.reviewCount ?? 0;
+    const avgRating = product.averageRating ? parseFloat(product.averageRating) : 0;
+    const pdpContent = (product.pdpContent ?? null) as PdpContent | null;
+    const freeShippingThreshold = publicSettings && typeof publicSettings === 'object' && 'free_shipping_threshold' in publicSettings
+      ? Number((publicSettings as Record<string, string>).free_shipping_threshold)
+      : null;
+
+    const inStock = enrichedVariants.some((v) => v.inStock);
+    const totalWeightGrams = defaultVariant?.weightGrams ?? null;
+
+    return {
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      basePrice: product.basePrice,
+      compareAtPrice: product.compareAtPrice,
+      imageUrl,
+      brandName: brand?.name ?? null,
+      isFeatured: product.isFeatured,
+      description: product.description,
+      shortDescription: product.shortDescription,
+      metaTitle: product.metaTitle,
+      metaDescription: product.metaDescription,
+      brand: brand ? { id: brand.id, name: brand.name, slug: brand.slug, logoUrl: brand.logoUrl } : null,
+      category: { id: category.id, name: category.name, slug: category.slug },
+      collections,
+      hsnCode: product.hsnCode,
+      gstRate: product.gstRate,
+      ageMin: product.ageMin,
+      ageMax: product.ageMax,
+      safetyCertifications: product.safetyCertifications,
+      averageRating: product.averageRating,
+      reviewCount,
+      canonicalUrl: product.canonicalUrl,
+      ogImageUrl: product.ogImageUrl,
+      variants: enrichedVariants,
+      images: images.map((img) => ({
+        id: img.id,
+        url: img.url,
+        alt: img.alt,
+        sortOrder: img.sortOrder,
+        blurHash: img.blurHash,
+        width: img.width,
+        height: img.height,
+        variantId: img.variantId,
+      })),
+      videos: videos.map((v) => ({
+        id: v.id,
+        url: v.url,
+        thumbnailUrl: v.thumbnailUrl,
+        title: v.title,
+        sortOrder: v.sortOrder,
+      })),
+      specifications: specifications.map((s) => ({
+        key: s.specKey,
+        value: s.specValue,
+        sortOrder: s.sortOrder,
+      })),
+      documents: documents.map((d) => ({
+        id: d.id,
+        title: d.title,
+        url: d.url,
+        documentType: d.documentType,
+      })),
+      pdpContent,
+      offers: {
+        freeShippingThreshold,
+        coupons: activeCoupons.map((c) => ({
+          code: c.code,
+          description: c.description ?? c.code,
+          discountType: c.type,
+          discountValue: c.value,
+        })),
+      },
+      trust: TRUST_BULLETS,
+      relations: {
+        similar: relationResults.similar ?? [],
+        alsoBought: relationResults.also_bought ?? [],
+        completeTheSet: relationResults.complete_the_set ?? [],
+        ageProgression: relationResults.age_progression ?? [],
+      },
+      recentlyViewed,
+      reviewSummary: {
+        averageRating: avgRating,
+        reviewCount,
+        breakdown,
+      },
+      reviews: reviewRows.map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        title: r.title,
+        comment: r.comment,
+        isVerifiedPurchase: r.isVerifiedPurchase,
+        createdAt: r.createdAt?.toISOString() ?? new Date().toISOString(),
+        authorName: r.authorName,
+        images: reviewImageMap.get(r.id) ?? [],
+      })),
+      defaultSku: defaultVariant?.sku ?? null,
+      totalWeightGrams,
+      inStock,
+    };
+  }
+
+  async slugExists(slug: string) {
+    const [p] = await this.repo.findProductBySlug(slug);
+    return Boolean(p);
   }
 
   async createProduct(data: Record<string, unknown>) {

@@ -14,7 +14,7 @@ function w(rel, c, base = modules) {
 // SEO
 w('seo/seo.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { createDatabase, redirects, seoMetadata } from '@repo/db';
+import { createDatabase, redirects, seoMetadata } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -91,7 +91,7 @@ export class SeoModule {}`);
 // ANALYTICS
 w('analytics/analytics.service.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { count, eq, gte, sql } from 'drizzle-orm';
-import { createDatabase, orders, products, users } from '@repo/db';
+import { createDatabase, orders, products, users } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';
@@ -149,7 +149,7 @@ export class AnalyticsModule {}`);
 // AUDIT
 w('audit/audit.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { desc } from 'drizzle-orm';
-import { auditLogs, createDatabase } from '@repo/db';
+import { auditLogs, createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -203,7 +203,7 @@ export class AuditModule {}`);
 // SETTINGS
 w('settings/settings.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { createDatabase, featureFlags, settings } from '@repo/db';
+import { createDatabase, featureFlags, settings } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

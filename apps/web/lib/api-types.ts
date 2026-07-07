@@ -1,7 +1,14 @@
 import type {
   ProductListItem,
   ProductDetail,
+  ProductPagePayload,
+  ProductReviewItem,
   Cart,
+  CartItem,
+  CartTotals,
+  SavedCartItem,
+  WishlistItem,
+  CompareItem,
   OrderSummary,
   AuthTokens,
   AuthUser,
@@ -11,9 +18,34 @@ import type {
   AddToCartInput,
   CreateOrderInput,
   CheckoutValidateInput,
+  PaymentSessionResponse,
+  PaymentVerifyResponse,
+  PincodeLookup,
+  CheckoutValidation,
   RegisterInput,
   LoginInput,
+  AccountDashboard,
+  CustomerPreferences,
+  ReturnSummary,
+  ReturnDetail,
+  ReturnEligibility,
+  CreateReturnInput,
+  RefundSummary,
+  LoyaltyBalance,
+  LoyaltyTransaction,
 } from '@repo/types';
+
+export type {
+  AccountDashboard,
+  CustomerPreferences,
+  ReturnSummary,
+  ReturnDetail,
+  ReturnEligibility,
+  CreateReturnInput,
+  RefundSummary,
+  LoyaltyBalance,
+  LoyaltyTransaction,
+};
 
 export interface Category {
   id: string;
@@ -25,6 +57,7 @@ export interface Category {
 }
 
 export interface CategoryDetail extends Category {
+  exploreCanonicalPath?: string | null;
   subcategories: Array<{
     id: string;
     name: string;
@@ -82,11 +115,39 @@ export interface Banner {
   linkUrl: string | null;
 }
 
+export interface HeroSection {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string | null;
+  ctaText: string | null;
+  ctaLink: string | null;
+}
+
+export interface FeaturedReview {
+  id: string;
+  rating: number;
+  title: string | null;
+  comment: string;
+  createdAt: string;
+  authorName: string | null;
+  productName: string;
+  productSlug: string;
+}
+
 export interface HomepageData {
   banners: Banner[];
-  featuredProducts: ProductListItem[];
+  hero: HeroSection[];
+  sections: Array<{ id: string; type: string; title: string | null; config: string }>;
   categories: Category[];
+  brands: Brand[];
   collections: Collection[];
+  featuredProducts: ProductListItem[];
+  bestSellers: ProductListItem[];
+  newArrivals: ProductListItem[];
+  trendingProducts: ProductListItem[];
+  featuredReviews: FeaturedReview[];
+  announcements: string[];
 }
 
 export interface CmsPage {
@@ -117,18 +178,28 @@ export interface OrderDetail extends OrderSummary {
   shippingAmount: string;
   taxAmount: string;
   updatedAt: string;
+  statusHistory?: Array<{
+    id: string;
+    fromStatus: string | null;
+    toStatus: string;
+    notes: string | null;
+    createdAt: string;
+  }>;
+  shipment?: {
+    awbCode: string | null;
+    courierName: string | null;
+    trackingUrl: string | null;
+    estimatedDelivery: string | null;
+  } | null;
+  paymentMethod?: string | null;
+  canCancel?: boolean;
+  canReturn?: boolean;
+  invoiceUrl?: string | null;
 }
 
-export interface WishlistItem {
-  id: string;
-  variantId: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  price: string;
-  imageUrl: string | null;
-  variantAttributes: Record<string, string>;
-  inStock: boolean;
+export interface PaginatedOrders {
+  data: OrderSummary[];
+  meta: { page: number; limit: number; total: number };
 }
 
 export interface UserProfile extends AuthUser {
@@ -137,28 +208,81 @@ export interface UserProfile extends AuthUser {
   createdAt: string;
 }
 
-export interface CheckoutValidation {
-  valid: boolean;
-  cart: Cart;
-  shippingAmount: string;
-  taxAmount: string;
-  discountAmount: string;
-  totalAmount: string;
-  couponApplied: boolean;
-  couponCode: string | null;
-}
+export type { CheckoutValidation } from '@repo/types';
 
 export interface SearchResult {
   products: ProductListItem[];
   categories: Category[];
   brands: Brand[];
+  suggestions: string[];
+  trending: string[];
   query: string;
+  total: number;
+}
+
+export interface DiscoveryDimensionNavItem {
+  id: string;
+  type: string;
+  slug: string;
+  name: string;
+  icon: string | null;
+  imageUrl: string | null;
+  emoji?: string;
+}
+
+export interface DiscoveryNavTree {
+  age: DiscoveryDimensionNavItem[];
+  interest: DiscoveryDimensionNavItem[];
+  occasion: DiscoveryDimensionNavItem[];
+  budget: DiscoveryDimensionNavItem[];
+  trending: DiscoveryDimensionNavItem[];
+}
+
+export interface DiscoveryFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface DiscoveryDimensionDetail {
+  id: string;
+  type: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  heroTitle: string | null;
+  heroSubtitle: string | null;
+  heroImageUrl: string | null;
+  buyingGuide: string | null;
+  faq: DiscoveryFaqItem[];
+  seoTitle: string | null;
+  seoDescription: string | null;
+  canonicalPath: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface DiscoveryLandingPayload {
+  dimension: DiscoveryDimensionDetail;
+  products: ProductListItem[];
+  meta: { page: number; limit: number; total: number };
+  relatedDimensions?: DiscoveryDimensionNavItem[];
+  trendingProducts?: ProductListItem[];
+}
+
+export interface BrandDetail extends Brand {
+  products: ProductListItem[];
 }
 
 export type {
   ProductListItem,
   ProductDetail,
+  ProductPagePayload,
+  ProductReviewItem,
   Cart,
+  CartItem,
+  CartTotals,
+  SavedCartItem,
+  WishlistItem,
+  CompareItem,
   OrderSummary,
   AuthTokens,
   AuthUser,
@@ -168,6 +292,9 @@ export type {
   AddToCartInput,
   CreateOrderInput,
   CheckoutValidateInput,
+  PaymentSessionResponse,
+  PaymentVerifyResponse,
+  PincodeLookup,
   RegisterInput,
   LoginInput,
 };

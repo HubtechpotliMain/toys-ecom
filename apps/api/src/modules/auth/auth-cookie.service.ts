@@ -1,0 +1,59 @@
+import { Injectable } from '@nestjs/common';
+import type { Response } from 'express';
+import { generateSecureToken } from '@repo/utils';
+import { AppConfigService } from '../../config/config.service';
+
+const REFRESH_COOKIE = 'refresh_token';
+const ADMIN_REFRESH_COOKIE = 'admin_refresh_token';
+const CSRF_COOKIE = 'csrf_token';
+
+@Injectable()
+export class AuthCookieService {
+  constructor(private readonly config: AppConfigService) {}
+
+  private baseCookieOptions(maxAge: number) {
+    return {
+      httpOnly: true,
+      secure: this.config.isProduction,
+      sameSite: 'lax' as const,
+      maxAge,
+      path: '/',
+    };
+  }
+
+  setCustomerRefreshCookie(res: Response, token: string, maxAgeMs: number) {
+    res.cookie(REFRESH_COOKIE, token, this.baseCookieOptions(maxAgeMs));
+    this.setCsrfCookie(res);
+  }
+
+  setAdminRefreshCookie(res: Response, token: string, maxAgeMs: number) {
+    res.cookie(ADMIN_REFRESH_COOKIE, token, this.baseCookieOptions(maxAgeMs));
+    this.setCsrfCookie(res);
+  }
+
+  setCsrfCookie(res: Response) {
+    const csrf = generateSecureToken(32);
+    res.cookie(CSRF_COOKIE, csrf, {
+      httpOnly: false,
+      secure: this.config.isProduction,
+      sameSite: 'lax',
+      maxAge: 7 * 86400000,
+      path: '/',
+    });
+    return csrf;
+  }
+
+  clearCustomerCookies(res: Response) {
+    res.clearCookie(REFRESH_COOKIE, { path: '/' });
+    res.clearCookie(CSRF_COOKIE, { path: '/' });
+  }
+
+  clearAdminCookies(res: Response) {
+    res.clearCookie(ADMIN_REFRESH_COOKIE, { path: '/' });
+    res.clearCookie(CSRF_COOKIE, { path: '/' });
+  }
+
+  static readonly REFRESH_COOKIE = REFRESH_COOKIE;
+  static readonly ADMIN_REFRESH_COOKIE = ADMIN_REFRESH_COOKIE;
+  static readonly CSRF_COOKIE = CSRF_COOKIE;
+}

@@ -1,0 +1,33 @@
+'use client';
+
+import { useState } from 'react';
+import type { ProductPagePayload } from '@repo/types';
+import { ProductGallery } from './ProductGallery';
+import { ProductBuyBox } from './ProductBuyBox';
+import { ProductStickyBar } from './ProductStickyBar';
+import { getDisplayPrice } from './utils';
+
+interface ProductHeroProps {
+  product: ProductPagePayload;
+  sidebar?: React.ReactNode;
+}
+
+export function ProductHero({ product, sidebar }: ProductHeroProps) {
+  const defaultVariant = product.variants.find((v) => v.isDefault) ?? product.variants[0];
+  const [selectedVariantId, setSelectedVariantId] = useState(defaultVariant?.id ?? '');
+  const variant = product.variants.find((v) => v.id === selectedVariantId);
+  const { discount } = getDisplayPrice(product, variant);
+
+  return (
+    <>
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+        <ProductGallery name={product.name} images={product.images} videos={product.videos} discount={discount} />
+        <div className="space-y-6">
+          <ProductBuyBox product={product} onVariantChange={setSelectedVariantId} />
+          {sidebar}
+        </div>
+      </div>
+      <ProductStickyBar product={product} selectedVariantId={selectedVariantId} />
+    </>
+  );
+}

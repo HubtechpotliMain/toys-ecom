@@ -39,7 +39,7 @@ export default function ContactPage() {
       <Card className="mx-auto max-w-lg">
         <CardContent className="p-6">
           {success ? (
-            <p className="text-center text-green-600">Thank you! We&apos;ll get back to you soon.</p>
+            <p className="text-center text-success">Thank you! We&apos;ll get back to you soon.</p>
           ) : (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-2">

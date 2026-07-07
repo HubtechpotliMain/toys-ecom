@@ -1,3 +1,4 @@
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -21,14 +22,14 @@ export default async function BrandsPage() {
   }
 
   return (
-    <>
+    <ShopContainer>
       <PageHeader title="Brands" description="Discover toys from top brands" />
       {brands.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {brands.map((brand) => (
             <Link
               key={brand.id}
-              href={`/products?brand=${brand.slug}`}
+              href={`/brands/${brand.slug}`}
               className="flex items-center gap-4 rounded-lg border p-4 transition-shadow hover:shadow-md"
             >
               {brand.logoUrl ? (
@@ -52,6 +53,6 @@ export default async function BrandsPage() {
       ) : (
         <EmptyState title="No brands available" />
       )}
-    </>
+    </ShopContainer>
   );
 }

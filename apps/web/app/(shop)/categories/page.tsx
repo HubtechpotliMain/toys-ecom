@@ -1,3 +1,4 @@
+import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import { catalogApi } from '@/lib/api';
 import type { Category } from '@/lib/api-types';
@@ -19,13 +20,13 @@ export default async function CategoriesPage() {
   }
 
   return (
-    <>
+    <ShopContainer>
       <PageHeader title="Categories" description="Find the perfect toy by category" />
       {categories.length > 0 ? (
         <CategoryGrid categories={categories} />
       ) : (
         <EmptyState title="No categories available" />
       )}
-    </>
+    </ShopContainer>
   );
 }

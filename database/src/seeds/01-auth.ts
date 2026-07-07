@@ -1,0 +1,277 @@
+import { eq } from 'drizzle-orm';
+import { hashSync } from 'bcryptjs';
+import {
+  adminPermissions,
+  adminRolePermissions,
+  adminRoles,
+  adminUsers,
+  permissions,
+  rolePermissions,
+  roles,
+} from '../schema';
+import type { SeedContext } from './types';
+
+const ADMIN_PERMISSIONS = [
+  { name: 'catalog:read', module: 'catalog' },
+  { name: 'catalog:write', module: 'catalog' },
+  { name: 'inventory:read', module: 'inventory' },
+  { name: 'inventory:write', module: 'inventory' },
+  { name: 'orders:read', module: 'orders' },
+  { name: 'orders:write', module: 'orders' },
+  { name: 'payments:write', module: 'payments' },
+  { name: 'shipping:write', module: 'shipping' },
+  { name: 'cms:read', module: 'cms' },
+  { name: 'cms:write', module: 'cms' },
+  { name: 'settings:read', module: 'settings' },
+  { name: 'settings:write', module: 'settings' },
+  { name: 'seo:read', module: 'seo' },
+  { name: 'seo:write', module: 'seo' },
+  { name: 'reviews:write', module: 'reviews' },
+  { name: 'support:read', module: 'support' },
+  { name: 'support:write', module: 'support' },
+  { name: 'analytics:read', module: 'analytics' },
+  { name: 'audit:read', module: 'audit' },
+  { name: 'media:write', module: 'media' },
+  { name: 'notifications:write', module: 'notifications' },
+  { name: 'search:write', module: 'search' },
+  { name: 'pricing:read', module: 'pricing' },
+  { name: 'pricing:write', module: 'pricing' },
+  { name: 'rbac:read', module: 'rbac' },
+  { name: 'rbac:write', module: 'rbac' },
+  { name: 'admins:read', module: 'admins' },
+  { name: 'admins:write', module: 'admins' },
+  { name: 'system:write', module: 'system' },
+  { name: 'plm:read', module: 'plm' },
+  { name: 'plm:write', module: 'plm' },
+  { name: 'plm:approve', module: 'plm' },
+  { name: 'plm:publish', module: 'plm' },
+  { name: 'plm:bulk', module: 'plm' },
+  { name: 'plm:override', module: 'plm' },
+  { name: 'variants:read', module: 'variants' },
+  { name: 'variants:write', module: 'variants' },
+  { name: 'attributes:read', module: 'attributes' },
+  { name: 'attributes:write', module: 'attributes' },
+  { name: 'ai:seo:write', module: 'ai' },
+  { name: 'ai:content:approve', module: 'ai' },
+  { name: 'media:read', module: 'media' },
+];
+
+const PRODUCT_MANAGER_PERMISSIONS = [
+  'plm:read',
+  'plm:write',
+  'plm:approve',
+  'plm:publish',
+  'plm:bulk',
+  'variants:read',
+  'variants:write',
+  'attributes:read',
+  'attributes:write',
+  'ai:seo:write',
+  'ai:content:approve',
+  'media:read',
+  'media:write',
+  'catalog:read',
+  'catalog:write',
+  'inventory:read',
+  'inventory:write',
+  'pricing:read',
+  'pricing:write',
+  'seo:read',
+  'seo:write',
+];
+
+const REVIEWER_PERMISSIONS = ['plm:read', 'plm:approve', 'audit:read'];
+
+const ADMIN_LIMITED_PERMISSIONS = [
+  'catalog:read',
+  'inventory:read',
+  'orders:read',
+  'orders:write',
+  'support:read',
+  'analytics:read',
+];
+
+export async function seedAuth({ db }: SeedContext) {
+  const [customerRole] = await db
+    .insert(roles)
+    .values({ name: 'customer', description: 'Default customer role' })
+    .onConflictDoNothing()
+    .returning();
+
+  let superAdminRole = (
+    await db
+      .insert(adminRoles)
+      .values({ name: 'super_admin', description: 'Full system access' })
+      .onConflictDoNothing()
+      .returning()
+  )[0];
+
+  if (!superAdminRole) {
+    [superAdminRole] = await db
+      .select()
+      .from(adminRoles)
+      .where(eq(adminRoles.name, 'super_admin'))
+      .limit(1);
+  }
+
+  let adminRole = (
+    await db
+      .insert(adminRoles)
+      .values({ name: 'admin', description: 'Limited admin access' })
+      .onConflictDoNothing()
+      .returning()
+  )[0];
+
+  if (!adminRole) {
+    [adminRole] = await db
+      .select()
+      .from(adminRoles)
+      .where(eq(adminRoles.name, 'admin'))
+      .limit(1);
+  }
+
+  let productManagerRole = (
+    await db
+      .insert(adminRoles)
+      .values({ name: 'product_manager', description: 'Product lifecycle management' })
+      .onConflictDoNothing()
+      .returning()
+  )[0];
+
+  if (!productManagerRole) {
+    [productManagerRole] = await db
+      .select()
+      .from(adminRoles)
+      .where(eq(adminRoles.name, 'product_manager'))
+      .limit(1);
+  }
+
+  let reviewerRole = (
+    await db
+      .insert(adminRoles)
+      .values({ name: 'reviewer', description: 'Product approval reviewer' })
+      .onConflictDoNothing()
+      .returning()
+  )[0];
+
+  if (!reviewerRole) {
+    [reviewerRole] = await db
+      .select()
+      .from(adminRoles)
+      .where(eq(adminRoles.name, 'reviewer'))
+      .limit(1);
+  }
+
+  const permissionMap = new Map<string, string>();
+  for (const perm of ADMIN_PERMISSIONS) {
+    const [p] = await db
+      .insert(adminPermissions)
+      .values({ name: perm.name, description: perm.name, module: perm.module })
+      .onConflictDoNothing()
+      .returning();
+
+    const record =
+      p ??
+      (
+        await db
+          .select()
+          .from(adminPermissions)
+          .where(eq(adminPermissions.name, perm.name))
+          .limit(1)
+      )[0];
+
+    if (record) permissionMap.set(perm.name, record.id);
+  }
+
+  if (superAdminRole) {
+    for (const perm of ADMIN_PERMISSIONS) {
+      const permId = permissionMap.get(perm.name);
+      if (permId) {
+        await db
+          .insert(adminRolePermissions)
+          .values({ roleId: superAdminRole.id, permissionId: permId })
+          .onConflictDoNothing();
+      }
+    }
+  }
+
+  if (adminRole) {
+    for (const permName of ADMIN_LIMITED_PERMISSIONS) {
+      const permId = permissionMap.get(permName);
+      if (permId) {
+        await db
+          .insert(adminRolePermissions)
+          .values({ roleId: adminRole.id, permissionId: permId })
+          .onConflictDoNothing();
+      }
+    }
+  }
+
+  if (productManagerRole) {
+    for (const permName of PRODUCT_MANAGER_PERMISSIONS) {
+      const permId = permissionMap.get(permName);
+      if (permId) {
+        await db
+          .insert(adminRolePermissions)
+          .values({ roleId: productManagerRole.id, permissionId: permId })
+          .onConflictDoNothing();
+      }
+    }
+  }
+
+  if (reviewerRole) {
+    for (const permName of REVIEWER_PERMISSIONS) {
+      const permId = permissionMap.get(permName);
+      if (permId) {
+        await db
+          .insert(adminRolePermissions)
+          .values({ roleId: reviewerRole.id, permissionId: permId })
+          .onConflictDoNothing();
+      }
+    }
+  }
+
+  const customerPerms = [
+    { name: 'profile:read', module: 'profile' },
+    { name: 'profile:write', module: 'profile' },
+    { name: 'orders:read', module: 'orders' },
+  ];
+  for (const perm of customerPerms) {
+    const [p] = await db
+      .insert(permissions)
+      .values({ name: perm.name, description: perm.name, module: perm.module })
+      .onConflictDoNothing()
+      .returning();
+    if (p && customerRole) {
+      await db
+        .insert(rolePermissions)
+        .values({ roleId: customerRole.id, permissionId: p.id })
+        .onConflictDoNothing();
+    }
+  }
+
+  const passwordHash = hashSync('Admin@123456', 12);
+  if (superAdminRole) {
+    await db
+      .insert(adminUsers)
+      .values({
+        email: 'admin@toyecom.com',
+        passwordHash,
+        firstName: 'Super',
+        lastName: 'Admin',
+        roleId: superAdminRole.id,
+        isActive: true,
+      })
+      .onConflictDoUpdate({
+        target: adminUsers.email,
+        set: {
+          passwordHash,
+          roleId: superAdminRole.id,
+          isActive: true,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  return { customerRole, superAdminRole, adminRole, productManagerRole, reviewerRole };
+}

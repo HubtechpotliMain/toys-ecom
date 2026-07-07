@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/common/PageHeader';
-import { CheckoutForm } from '@/components/checkout/CheckoutForm';
+import { CheckoutShell } from '@/components/checkout/CheckoutShell';
 
 export const metadata: Metadata = {
   title: 'Checkout',
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 export default function CheckoutPage() {
   return (
     <>
-      <PageHeader title="Checkout" description="Enter your shipping details to complete your order" />
-      <CheckoutForm />
+      <PageHeader title="Checkout" description="Secure checkout in a few simple steps" />
+      <CheckoutShell />
     </>
   );
 }

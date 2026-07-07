@@ -5,6 +5,8 @@ import { cmsApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { formatDate } from '@/lib/utils';
 import { absoluteUrl } from '@/lib/format';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { blogPostingJsonLd } from '@/lib/json-ld';
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -46,6 +48,15 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <article>
+      <JsonLd
+        data={blogPostingJsonLd({
+          title: post.title,
+          slug,
+          excerpt: post.excerpt ?? null,
+          imageUrl: post.coverImageUrl ?? null,
+          publishedAt: post.publishedAt ?? null,
+        })}
+      />
       <Breadcrumbs items={[{ label: 'Blog', href: '/blog' }, { label: post.title }]} />
       {post.coverImageUrl && (
         <div className="relative mb-8 aspect-[21/9] overflow-hidden rounded-lg bg-muted">

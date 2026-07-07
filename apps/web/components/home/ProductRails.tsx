@@ -1,0 +1,81 @@
+'use client';
+
+import Link from 'next/link';
+import { SectionHeader } from '@repo/ui/patterns/section-header';
+import { Button } from '@repo/ui/button';
+import { ArrowRight } from 'lucide-react';
+import { ProductCarousel } from '@/components/products/ProductCarousel';
+import type { ProductListItem } from '@repo/types';
+
+interface ProductRailProps {
+  title: string;
+  subtitle?: string;
+  products: ProductListItem[];
+  viewAllHref: string;
+}
+
+export function ProductRail({ title, subtitle, products, viewAllHref }: ProductRailProps) {
+  if (!products.length) return null;
+
+  return (
+    <section className="container mx-auto px-4 py-12">
+      <SectionHeader
+        title={title}
+        subtitle={subtitle}
+        action={
+          <Button asChild variant="ghost">
+            <Link href={viewAllHref}>
+              View all <ArrowRight className="ml-1 h-4 w-4" />
+            </Link>
+          </Button>
+        }
+      />
+      <ProductCarousel products={products} />
+    </section>
+  );
+}
+
+export function BestSellersCarousel({ products }: { products: ProductListItem[] }) {
+  return (
+    <ProductRail
+      title="Best Sellers"
+      subtitle="Loved by kids and parents alike"
+      products={products}
+      viewAllHref="/collections/best-sellers"
+    />
+  );
+}
+
+export function NewArrivals({ products }: { products: ProductListItem[] }) {
+  return (
+    <ProductRail
+      title="New Arrivals"
+      subtitle="Fresh picks just landed"
+      products={products}
+      viewAllHref="/collections/new-arrivals"
+    />
+  );
+}
+
+export function TrendingProducts({ products }: { products: ProductListItem[] }) {
+  if (!products.length) return null;
+
+  return (
+    <section className="bg-surface-mist/30 py-12">
+      <div className="container mx-auto px-4">
+        <SectionHeader
+          title="Trending Now"
+          subtitle="What everyone is playing with"
+          action={
+            <Button asChild variant="ghost">
+              <Link href="/products?sort=popular">
+                View all <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </Button>
+          }
+        />
+        <ProductCarousel products={products} />
+      </div>
+    </section>
+  );
+}

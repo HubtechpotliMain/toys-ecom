@@ -1,29 +1,29 @@
 import type { AuthTokens } from '@repo/types';
+import { getAccessToken, useAuthStore } from './auth-store';
 
-const ACCESS_TOKEN_KEY = 'access_token';
-const REFRESH_TOKEN_KEY = 'refresh_token';
 const GUEST_ID_KEY = 'guest_id';
 
 export function generateGuestId(): string {
   return `guest_${crypto.randomUUID()}`;
 }
 
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
 export const clientAuth = {
   getAccessToken(): string | null {
-    if (typeof document === 'undefined') return null;
-    const match = document.cookie.match(new RegExp(`(?:^|; )${ACCESS_TOKEN_KEY}=([^;]*)`));
-    return match?.[1] ? decodeURIComponent(match[1]) : null;
+    return getAccessToken();
+  },
+
+  getCsrfToken(): string | null {
+    return getCookie('csrf_token');
   },
 
   getGuestId(): string | null {
-    if (typeof document === 'undefined') return null;
-    const match = document.cookie.match(new RegExp(`(?:^|; )${GUEST_ID_KEY}=([^;]*)`));
-    return match?.[1] ? decodeURIComponent(match[1]) : null;
-  },
-
-  setAccessToken(token: string, expiresIn: number): void {
-    if (typeof document === 'undefined') return;
-    document.cookie = `${ACCESS_TOKEN_KEY}=${encodeURIComponent(token)}; path=/; max-age=${expiresIn}; samesite=lax${process.env.NODE_ENV === 'production' ? '; secure' : ''}`;
+    return getCookie(GUEST_ID_KEY);
   },
 
   setGuestId(guestId: string): void {
@@ -39,14 +39,12 @@ export const clientAuth = {
     return guestId;
   },
 
-  clearTokens(): void {
-    if (typeof document === 'undefined') return;
-    document.cookie = `${ACCESS_TOKEN_KEY}=; path=/; max-age=0`;
-    document.cookie = `${REFRESH_TOKEN_KEY}=; path=/; max-age=0`;
+  setTokens(tokens: AuthTokens): void {
+    useAuthStore.getState().setAccessToken(tokens.accessToken);
   },
 
-  setTokens(tokens: AuthTokens): void {
-    clientAuth.setAccessToken(tokens.accessToken, tokens.expiresIn);
+  clearTokens(): void {
+    useAuthStore.getState().clear();
   },
 };
 

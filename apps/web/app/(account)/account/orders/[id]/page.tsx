@@ -8,6 +8,14 @@ import { Badge } from '@repo/ui/badge';
 import { formatPrice } from '@/lib/format';
 import { formatDateTime } from '@/lib/utils';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
+import { OrderDetailActions } from '@/components/account/OrderDetailActions';
+import { OrderShipmentCard } from '@/components/account/OrderShipmentCard';
+
+const OrderTimelineAnimated = dynamic(
+  () => import('@/components/account/OrderTimelineAnimated').then((m) => m.OrderTimelineAnimated),
+  { loading: () => <p className="text-sm text-muted-foreground">Loading timeline...</p> },
+);
 
 interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
@@ -44,8 +52,12 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         ]}
       />
       <PageHeader title={`Order #${order.orderNumber}`}>
-        <Badge>{order.status}</Badge>
+        <Badge className="capitalize">{order.status}</Badge>
       </PageHeader>
+
+      <div className="mb-6">
+        <OrderDetailActions order={order} />
+      </div>
 
       <p className="mb-6 text-sm text-muted-foreground">
         Placed on {formatDateTime(order.createdAt)}
@@ -69,30 +81,42 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         ))}
       </div>
 
-      <div className="mt-8 rounded-lg border p-6">
-        <h2 className="mb-4 font-semibold">Order Summary</h2>
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
-            <span>{formatPrice(order.subtotal)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Shipping</span>
-            <span>{formatPrice(order.shippingAmount)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Tax</span>
-            <span>{formatPrice(order.taxAmount)}</span>
-          </div>
-          {parseFloat(order.discountAmount) > 0 && (
-            <div className="flex justify-between text-green-600">
-              <span>Discount</span>
-              <span>-{formatPrice(order.discountAmount)}</span>
+      <div className="mt-8 grid gap-6 md:grid-cols-2">
+        <div className="rounded-lg border p-6">
+          <h2 className="mb-4 font-semibold">Order timeline</h2>
+          <OrderTimelineAnimated
+            events={order.statusHistory ?? []}
+            currentStatus={order.status}
+          />
+        </div>
+        <div className="space-y-6">
+          {order.shipment && <OrderShipmentCard shipment={order.shipment} />}
+          <div className="rounded-lg border p-6">
+            <h2 className="mb-4 font-semibold">Order Summary</h2>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span>{formatPrice(order.subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Shipping</span>
+                <span>{formatPrice(order.shippingAmount)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Tax</span>
+                <span>{formatPrice(order.taxAmount)}</span>
+              </div>
+              {parseFloat(order.discountAmount) > 0 && (
+                <div className="flex justify-between text-success">
+                  <span>Discount</span>
+                  <span>-{formatPrice(order.discountAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t pt-2 font-semibold">
+                <span>Total</span>
+                <span>{formatPrice(order.totalAmount)}</span>
+              </div>
             </div>
-          )}
-          <div className="flex justify-between border-t pt-2 font-semibold">
-            <span>Total</span>
-            <span>{formatPrice(order.totalAmount)}</span>
           </div>
         </div>
       </div>

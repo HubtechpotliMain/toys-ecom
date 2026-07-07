@@ -13,7 +13,7 @@ function w(rel, c) {
 // CMS
 w('cms/cms.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
-import { banners, blogs, contacts, createDatabase, faqs, heroSections, homepageSections } from '@repo/db';
+import { banners, blogs, contacts, createDatabase, faqs, heroSections, homepageSections } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -126,7 +126,7 @@ export class CmsModule {}`);
 // NOTIFICATIONS
 w('notifications/notifications.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
-import { createDatabase, notifications, userNotifications } from '@repo/db';
+import { createDatabase, notifications, userNotifications } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -187,7 +187,7 @@ export class NotificationsModule {}`);
 // SUPPORT
 w('support/support.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
-import { createDatabase, supportTickets, ticketMessages } from '@repo/db';
+import { createDatabase, supportTickets, ticketMessages } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

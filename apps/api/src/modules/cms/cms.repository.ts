@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
-import { banners, blogs, contacts, createDatabase, faqs, heroSections, homepageSections } from '@repo/db';
+import { banners, blogs, contacts, createDatabase, faqs, heroSections, homepageSections } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

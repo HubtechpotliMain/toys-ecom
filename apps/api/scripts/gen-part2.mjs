@@ -14,7 +14,7 @@ function w(rel, c) {
 // CATALOG
 w('catalog/catalog.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, ilike, isNull, lte, sql } from 'drizzle-orm';
-import { brands, categories, createDatabase, productImages, productVariants, products, subcategories } from '@repo/db';
+import { brands, categories, createDatabase, productImages, productVariants, products, subcategories } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -197,7 +197,7 @@ export class CatalogModule {}`);
 // INVENTORY
 w('inventory/inventory.repository.ts', `import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
-import { createDatabase, inventory, stockHistory } from '@repo/db';
+import { createDatabase, inventory, stockHistory } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()

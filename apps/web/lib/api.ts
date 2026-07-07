@@ -10,6 +10,9 @@ import type {
   CreateOrderInput,
   CheckoutValidateInput,
   CheckoutValidation,
+  PaymentSessionResponse,
+  PaymentVerifyResponse,
+  PincodeLookup,
   RegisterInput,
   LoginInput,
   AuthTokens,
@@ -25,8 +28,27 @@ import type {
   Faq,
   CmsPage,
   WishlistItem,
+  CompareItem,
+  CartTotals,
+  SavedCartItem,
   UserProfile,
   SearchResult,
+  DiscoveryNavTree,
+  DiscoveryDimensionNavItem,
+  DiscoveryLandingPayload,
+  ProductPagePayload,
+  ProductReviewItem,
+  BrandDetail,
+  PaginatedOrders,
+  AccountDashboard,
+  CustomerPreferences,
+  ReturnSummary,
+  ReturnDetail,
+  ReturnEligibility,
+  CreateReturnInput,
+  RefundSummary,
+  LoyaltyBalance,
+  LoyaltyTransaction,
 } from './api-types';
 
 async function withAuth<T>(
@@ -38,12 +60,17 @@ async function withAuth<T>(
 }
 
 export const catalogApi = {
-  getHomepage: () => apiFetch<HomepageData>('/cms/homepage'),
+  getHomepage: () => apiFetch<HomepageData>('/homepage'),
 
-  getProducts: (filters?: ProductFilter, token?: string | null) =>
-    apiFetch<ProductListItem[]>('/products', { params: filters as Record<string, string | number | undefined>, token }),
+  getProducts: (filters?: ProductFilter & { featured?: boolean }, token?: string | null) =>
+    apiFetch<ProductListItem[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),
 
-  getProduct: (slug: string) => apiFetch<ProductDetail>(`/products/${slug}`),
+  getProduct: (slug: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<ProductPagePayload>(`/products/${slug}`, { token: t, guestId: g }),
+      token,
+      guestId,
+    ),
 
   getCategories: () => apiFetch<Category[]>('/categories'),
 
@@ -54,6 +81,8 @@ export const catalogApi = {
 
   getBrands: () => apiFetch<Brand[]>('/brands'),
 
+  getCollections: () => apiFetch<Collection[]>('/collections'),
+
   getCollection: (slug: string, filters?: ProductFilter) =>
     apiFetch<Collection>(`/collections/${slug}`, {
       params: filters as Record<string, string | number | undefined>,
@@ -61,12 +90,41 @@ export const catalogApi = {
 
   search: (q: string, limit = 20) =>
     apiFetch<SearchResult>('/search', { params: { q, limit } }),
+
+  getBrand: (slug: string) => apiFetch<BrandDetail>(`/brands/${slug}`),
+};
+
+export const discoveryApi = {
+  getNav: () => apiFetch<DiscoveryNavTree>('/discovery'),
+
+  getByType: (type: string) => apiFetch<DiscoveryDimensionNavItem[]>(`/discovery/${type}`),
+
+  getLanding: (type: string, slug: string, page = 1, filters?: ProductFilter & { brand?: string }) =>
+    apiFetch<DiscoveryLandingPayload>(`/discovery/${type}/${slug}`, {
+      params: { page, limit: 24, ...filters } as Record<string, string | number | undefined>,
+    }),
+
+  getProducts: (
+    type: string,
+    slug: string,
+    filters?: ProductFilter & { brand?: string; page?: number },
+  ) =>
+    apiFetch<ProductListItem[]>(`/discovery/${type}/${slug}/products`, {
+      params: filters as Record<string, string | number | undefined>,
+    }),
 };
 
 export const cartApi = {
   getCart: (token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) => apiFetch<Cart>('/cart', { token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  preview: (params?: { couponCode?: string; pincode?: string; giftWrap?: boolean }, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>('/cart/preview', { params, token: t, guestId: g }),
       token,
       guestId,
     ),
@@ -98,6 +156,51 @@ export const cartApi = {
       token,
       guestId,
     ),
+
+  saveForLater: (itemId: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>(`/cart/items/${itemId}/save`, { method: 'POST', token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  restoreSaved: (savedId: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>(`/cart/saved/${savedId}/restore`, { method: 'POST', token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  removeSaved: (savedId: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>(`/cart/saved/${savedId}`, { method: 'DELETE', token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  applyCoupon: (code: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>('/cart/coupon', { method: 'POST', body: { code }, token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  removeCoupon: (token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>('/cart/coupon', { method: 'DELETE', token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  updateMeta: (data: { giftMessage?: string; specialInstructions?: string; giftWrap?: boolean }, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<Cart>('/cart/meta', { method: 'PATCH', body: data, token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  merge: (guestId: string, token: string) =>
+    apiFetch<Cart>('/cart/merge', { method: 'POST', body: { guestId }, token }),
 };
 
 export const authApi = {
@@ -117,21 +220,121 @@ export const authApi = {
     apiFetch<null>('/auth/logout', { method: 'POST', token }),
 
   forgotPassword: (email: string) =>
-    apiFetch<null>('/auth/forgot-password', { method: 'POST', body: { email } }),
+    apiFetch<{ message: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
 
-  me: (token: string) => apiFetch<AuthUser>('/auth/me', { token }),
+  resetPassword: (token: string, password: string) =>
+    apiFetch<{ message: string }>('/auth/reset-password', { method: 'POST', body: { token, password } }),
 
-  refresh: (refreshToken: string) =>
+  verifyEmail: (token: string) =>
+    apiFetch<{ message: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`),
+
+  changePassword: (data: { currentPassword: string; newPassword: string }, token: string) =>
+    apiFetch<{ message: string }>('/auth/change-password', { method: 'POST', body: data, token }),
+
+  getSessions: (token: string) =>
+    apiFetch<
+      Array<{
+        id: string;
+        ipAddress: string | null;
+        userAgent: string | null;
+        lastActiveAt: string;
+        expiresAt: string;
+      }>
+    >('/auth/sessions', { token }),
+
+  revokeSession: (sessionId: string, token: string) =>
+    apiFetch<{ message: string }>(`/auth/sessions/${sessionId}`, { method: 'DELETE', token }),
+
+  me: (token: string) => apiFetch<AuthUser>('/users/me', { token }),
+
+  refresh: () =>
     apiFetch<AuthTokens>('/auth/refresh', {
       method: 'POST',
-      body: { refreshToken },
+      body: {},
     }),
 };
 
+export const checkoutApi = {
+  validate: (input: CheckoutValidateInput, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<CheckoutValidation>('/checkout/validate', { method: 'POST', body: input, token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  createOrder: (input: CreateOrderInput, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<OrderDetail>('/checkout/orders', { method: 'POST', body: input, token: t, guestId: g }),
+      token,
+      guestId,
+    ),
+
+  orderStatus: (orderId: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) => apiFetch<{ status: string; paymentStatus: string; orderId: string; orderNumber: string }>(
+        `/checkout/orders/${orderId}/status`,
+        { token: t, guestId: g },
+      ),
+      token,
+      guestId,
+    ),
+
+  confirmCod: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) =>
+        apiFetch<OrderDetail>(`/checkout/orders/${orderId}/confirm-cod`, {
+          method: 'POST',
+          body: { guestEmail },
+          token: t,
+          guestId: g,
+        }),
+      token,
+      guestId,
+    ),
+
+  pincodeLookup: (pin: string) => apiFetch<PincodeLookup>(`/checkout/pincode/${pin}`),
+};
+
+export const paymentApi = {
+  createSession: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) =>
+        apiFetch<PaymentSessionResponse>(`/payments/session/${orderId}`, {
+          method: 'POST',
+          body: { guestEmail },
+          token: t,
+          guestId: g,
+        }),
+      token,
+      guestId,
+    ),
+
+  verify: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+    withAuth(
+      (t, g) =>
+        apiFetch<PaymentVerifyResponse>(`/payments/verify/${orderId}`, {
+          params: guestEmail ? { guestEmail } : undefined,
+          token: t,
+          guestId: g,
+        }),
+      token,
+      guestId,
+    ),
+};
+
 export const orderApi = {
-  getOrders: (token: string) => apiFetch<OrderSummary[]>('/orders', { token }),
+  getOrders: (
+    token: string,
+    params?: { page?: number; limit?: number; status?: string; search?: string; sort?: 'newest' | 'oldest' },
+  ) => apiFetch<PaginatedOrders>('/orders', { token, params }),
 
   getOrder: (id: string, token: string) => apiFetch<OrderDetail>(`/orders/${id}`, { token }),
+
+  cancelOrder: (id: string, reason: string | undefined, token: string) =>
+    apiFetch<OrderDetail>(`/orders/${id}/cancel`, { method: 'POST', body: { reason }, token }),
+
+  reorder: (id: string, token: string) =>
+    apiFetch<{ message: string; itemCount: number }>(`/orders/${id}/reorder`, { method: 'POST', token }),
 
   createOrder: (input: CreateOrderInput, token?: string | null, guestId?: string | null) =>
     withAuth(
@@ -143,7 +346,7 @@ export const orderApi = {
   validateCheckout: (input: CheckoutValidateInput, token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) =>
-        apiFetch<CheckoutValidation>('/checkout/validate', {
+        apiFetch<CheckoutValidation>('/orders/checkout/validate', {
           method: 'POST',
           body: input,
           token: t,
@@ -155,21 +358,88 @@ export const orderApi = {
 };
 
 export const accountApi = {
-  getProfile: (token: string) => apiFetch<UserProfile>('/account/profile', { token }),
+  getProfile: (token: string) => apiFetch<UserProfile>('/users/me', { token }),
 
-  updateProfile: (data: Partial<Pick<UserProfile, 'firstName' | 'lastName' | 'phone'>>, token: string) =>
-    apiFetch<UserProfile>('/account/profile', { method: 'PATCH', body: data, token }),
+  getDashboard: (token: string) => apiFetch<AccountDashboard>('/users/me/dashboard', { token }),
 
-  getAddresses: (token: string) => apiFetch<Address[]>('/account/addresses', { token }),
+  getPreferences: (token: string) => apiFetch<CustomerPreferences>('/users/me/preferences', { token }),
+
+  updatePreferences: (data: Partial<CustomerPreferences>, token: string) =>
+    apiFetch<CustomerPreferences>('/users/me/preferences', { method: 'PATCH', body: data, token }),
+
+  deactivate: (token: string) =>
+    apiFetch<{ message: string }>('/users/me/deactivate', { method: 'POST', token }),
+
+  requestDelete: (token: string) =>
+    apiFetch<{ message: string }>('/users/me/delete-request', { method: 'POST', token }),
+
+  updateProfile: (data: Partial<Pick<UserProfile, 'firstName' | 'lastName' | 'phone' | 'avatarUrl'>>, token: string) =>
+    apiFetch<UserProfile>('/users/me', { method: 'PATCH', body: data, token }),
+
+  getAddresses: (token: string) => apiFetch<Address[]>('/users/me/addresses', { token }),
 
   createAddress: (address: Address, token: string) =>
-    apiFetch<Address>('/account/addresses', { method: 'POST', body: address, token }),
+    apiFetch<Address>('/users/me/addresses', { method: 'POST', body: address, token }),
 
   updateAddress: (id: string, address: Partial<Address>, token: string) =>
-    apiFetch<Address>(`/account/addresses/${id}`, { method: 'PATCH', body: address, token }),
+    apiFetch<Address>(`/users/me/addresses/${id}`, { method: 'PATCH', body: address, token }),
 
   deleteAddress: (id: string, token: string) =>
-    apiFetch<null>(`/account/addresses/${id}`, { method: 'DELETE', token }),
+    apiFetch<null>(`/users/me/addresses/${id}`, { method: 'DELETE', token }),
+};
+
+export const returnsApi = {
+  list: (token: string, params?: { page?: number; limit?: number }) =>
+    apiFetch<ReturnSummary[]>('/returns', { token, params }),
+
+  get: (id: string, token: string) => apiFetch<ReturnDetail>(`/returns/${id}`, { token }),
+
+  eligibility: (orderId: string, token: string) =>
+    apiFetch<ReturnEligibility>(`/returns/eligibility/${orderId}`, { token }),
+
+  create: (input: CreateReturnInput, token: string) =>
+    apiFetch<ReturnDetail>('/returns', { method: 'POST', body: input, token }),
+
+  cancel: (id: string, token: string) =>
+    apiFetch<{ message: string }>(`/returns/${id}/cancel`, { method: 'POST', token }),
+};
+
+export const refundsApi = {
+  list: (token: string, params?: { page?: number; limit?: number }) =>
+    apiFetch<RefundSummary[]>('/refunds', { token, params }),
+
+  get: (id: string, token: string) => apiFetch<RefundSummary>(`/refunds/${id}`, { token }),
+};
+
+export const loyaltyApi = {
+  balance: (token: string) => apiFetch<LoyaltyBalance>('/loyalty/balance', { token }),
+
+  transactions: (token: string, params?: { page?: number; limit?: number }) =>
+    apiFetch<LoyaltyTransaction[]>('/loyalty/transactions', { token, params }),
+};
+
+export interface SupportTicket {
+  id: string;
+  ticketNumber: string;
+  subject: string;
+  status: string;
+  createdAt: string;
+}
+
+export const supportApi = {
+  listTickets: (token: string) => apiFetch<SupportTicket[]>('/support/tickets', { token }),
+
+  getTicket: (id: string, token: string) =>
+    apiFetch<SupportTicket & { messages: Array<{ message: string; senderType: string; createdAt: string }> }>(
+      `/support/tickets/${id}`,
+      { token },
+    ),
+
+  createTicket: (data: { email: string; subject: string; message: string }, token?: string) =>
+    apiFetch<SupportTicket>('/support/tickets', { method: 'POST', body: data, token }),
+
+  reply: (id: string, message: string, token: string) =>
+    apiFetch<null>(`/support/tickets/${id}/messages`, { method: 'POST', body: { message }, token }),
 };
 
 export const wishlistApi = {
@@ -180,6 +450,110 @@ export const wishlistApi = {
 
   removeItem: (itemId: string, token: string) =>
     apiFetch<WishlistItem[]>(`/wishlist/items/${itemId}`, { method: 'DELETE', token }),
+
+  moveToCart: (itemId: string, token: string) =>
+    apiFetch<WishlistItem[]>(`/wishlist/items/${itemId}/move-to-cart`, { method: 'POST', token }),
+
+  clear: (token: string) => apiFetch<WishlistItem[]>('/wishlist/clear', { method: 'POST', token }),
+
+  merge: (variantIds: string[], token: string) =>
+    apiFetch<WishlistItem[]>('/wishlist/merge', { method: 'POST', body: { variantIds }, token }),
+};
+
+export const pricingApi = {
+  validateCoupon: (code: string, subtotal: number, token?: string) =>
+    apiFetch<{ code: string; discount: string; type: string }>('/coupons/validate', {
+      method: 'POST',
+      body: { code, subtotal },
+      token,
+    }),
+};
+
+export const reviewsApi = {
+  list: (
+    productId: string,
+    params?: { page?: number; limit?: number; sort?: string; rating?: number; verified?: boolean; withPhotos?: boolean; search?: string },
+    token?: string,
+  ) =>
+    apiFetch<{ data: ProductReviewItem[]; meta: { page: number; limit: number; total: number; hasMore: boolean } }>(
+      `/products/${productId}/reviews`,
+      { params: params as Record<string, string | number | boolean | undefined>, token },
+    ),
+
+  mine: (token: string) =>
+    apiFetch<Array<{ id: string; productId: string; productName: string; rating: number; status: string; createdAt: string }>>(
+      '/reviews/me',
+      { token },
+    ),
+
+  create: (
+    data: { productId: string; rating: number; title?: string; comment: string; imageUrls?: string[]; isAnonymous?: boolean },
+    token: string,
+  ) => apiFetch<ProductReviewItem>('/reviews', { method: 'POST', body: data, token }),
+
+  update: (id: string, data: { rating?: number; title?: string; comment?: string; imageUrls?: string[] }, token: string) =>
+    apiFetch<ProductReviewItem>(`/reviews/${id}`, { method: 'PATCH', body: data, token }),
+
+  remove: (id: string, token: string) =>
+    apiFetch<null>(`/reviews/${id}`, { method: 'DELETE', token }),
+
+  vote: (id: string, helpful: boolean, token: string) =>
+    apiFetch<null>(`/reviews/${id}/vote`, { method: 'POST', body: { helpful }, token }),
+
+  report: (id: string, reason: string, token: string) =>
+    apiFetch<null>(`/reviews/${id}/report`, { method: 'POST', body: { reason }, token }),
+
+  presignImage: (data: { filename: string; contentType: string; size: number }, token: string) =>
+    apiFetch<{ uploadUrl: string; publicUrl: string }>('/media/review-presign', { method: 'POST', body: data, token }),
+};
+
+export const recommendationsApi = {
+  getBlock: (block: string, params?: { productId?: string; limit?: number }, token?: string | null, guestId?: string | null) =>
+    apiFetch<{ block: string; products: ProductListItem[] }>(`/recommendations/${block}`, {
+      params,
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+};
+
+export interface ProductQuestionItem {
+  id: string;
+  question: string;
+  createdAt: string;
+  authorName: string | null;
+  answers: Array<{
+    answer: string;
+    isOfficial: boolean;
+    createdAt: string;
+    authorName: string | null;
+  }>;
+}
+
+export const productQaApi = {
+  list: (productId: string) => apiFetch<ProductQuestionItem[]>(`/products/${productId}/questions`),
+
+  ask: (productId: string, question: string, token: string) =>
+    apiFetch<{ id: string }>(`/products/${productId}/questions`, {
+      method: 'POST',
+      body: { question },
+      token,
+    }),
+};
+
+export const productAssistantApi = {
+  ask: (productId: string, question: string) =>
+    apiFetch<{ answer: string }>(`/products/${productId}/assistant`, {
+      method: 'POST',
+      body: { question },
+    }),
+};
+
+export const shippingApi = {
+  estimate: (pincode: string, weightGrams?: number) =>
+    apiFetch<{ pincode: string; serviceable: boolean; estimatedDays: number; etd: string | null; weightGrams: number }>(
+      '/shipping/estimate',
+      { params: { pincode, weight: weightGrams } },
+    ),
 };
 
 export const cmsApi = {
@@ -187,13 +561,49 @@ export const cmsApi = {
 
   getBlog: (slug: string) => apiFetch<BlogDetail>(`/blogs/${slug}`),
 
-  getFaqs: () => apiFetch<Faq[]>('/cms/faqs'),
+  getFaqs: () => apiFetch<Faq[]>('/faqs'),
 
   getPage: (slug: string) => apiFetch<CmsPage>(`/cms/pages/${slug}`),
 
   submitContact: (data: { name: string; email: string; subject: string; message: string }) =>
-    apiFetch<null>('/cms/contact', { method: 'POST', body: data }),
+    apiFetch<null>('/contact', { method: 'POST', body: data }),
 
   subscribeNewsletter: (email: string) =>
     apiFetch<null>('/cms/newsletter', { method: 'POST', body: { email } }),
+};
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  linkUrl: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationListResponse {
+  data: NotificationItem[];
+  meta: { page: number; limit: number; total: number; unreadCount: number; hasMore: boolean };
+}
+
+export const notificationsApi = {
+  list: (token: string, params?: { page?: number; limit?: number; type?: string; search?: string }) =>
+    apiFetch<NotificationListResponse>('/notifications', { token, params }),
+
+  unreadCount: (token: string) =>
+    apiFetch<{ unreadCount: number }>('/notifications/unread-count', { token }),
+
+  markRead: (id: string, token: string) =>
+    apiFetch<null>(`/notifications/${id}/read`, { method: 'PATCH', token }),
+
+  markAllRead: (token: string) =>
+    apiFetch<null>('/notifications/read-all', { method: 'PATCH', token }),
+
+  delete: (id: string, token: string) =>
+    apiFetch<null>(`/notifications/${id}`, { method: 'DELETE', token }),
+
+  deleteAll: (token: string) =>
+    apiFetch<null>('/notifications', { method: 'DELETE', token }),
 };

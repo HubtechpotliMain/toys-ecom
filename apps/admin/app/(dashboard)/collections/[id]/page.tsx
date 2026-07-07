@@ -1,0 +1,172 @@
+'use client';
+
+import { use } from 'react';
+import Link from 'next/link';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@repo/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
+import { PageHeader } from '@/components/page-header';
+import { FormInput, FormTextarea, FormSelect } from '@/components/forms';
+import { collectionsApi, productsApi } from '@/lib/api';
+import { queryKeys } from '@/lib/query-keys';
+import { getQueryClient } from '@/lib/query-client';
+import { useState } from 'react';
+
+interface CollectionForm {
+  name: string;
+  slug: string;
+  description: string;
+  imageUrl: string;
+  collectionType: string;
+  rulesJson: string;
+  isActive: boolean;
+}
+
+export default function EditCollectionPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const queryClient = getQueryClient();
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
+
+  const { data: collections, isLoading } = useQuery({
+    queryKey: queryKeys.collections.list({}),
+    queryFn: async () => {
+      const res = await collectionsApi.list({ limit: 100 });
+      return (res.data ?? []) as Array<
+        CollectionForm & { id: string; rules?: Record<string, unknown> | null }
+      >;
+    },
+  });
+
+  const collection = collections?.find((c) => c.id === id);
+
+  const { control, handleSubmit, register } = useForm<CollectionForm>({
+    values: collection
+      ? {
+          ...collection,
+          rulesJson: collection.rules ? JSON.stringify(collection.rules, null, 2) : '{}',
+        }
+      : {
+          name: '',
+          slug: '',
+          description: '',
+          imageUrl: '',
+          collectionType: 'manual',
+          rulesJson: '{}',
+          isActive: true,
+        },
+  });
+
+  const { data: products } = useQuery({
+    queryKey: queryKeys.products.list({ limit: 100 }),
+    queryFn: async () => {
+      const res = await productsApi.list({ limit: 100 });
+      return (res.data ?? []) as Array<{ id: string; name: string }>;
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: CollectionForm) => {
+      let rules: Record<string, unknown> | undefined;
+      try {
+        rules = data.rulesJson.trim() ? JSON.parse(data.rulesJson) : undefined;
+      } catch {
+        throw new Error('Invalid rules JSON');
+      }
+      const { rulesJson: _, ...rest } = data;
+      return collectionsApi.update(id, { ...rest, rules });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
+    },
+  });
+
+  const productsMutation = useMutation({
+    mutationFn: () =>
+      collectionsApi.setProducts(
+        id,
+        [...selectedProducts].map((productId, sortOrder) => ({ productId, sortOrder })),
+      ),
+  });
+
+  if (isLoading) return <p className="text-muted-foreground">Loading…</p>;
+  if (!collection) return <p>Collection not found.</p>;
+
+  return (
+    <>
+      <Button variant="ghost" asChild className="mb-4">
+        <Link href="/collections">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back
+        </Link>
+      </Button>
+      <PageHeader title={`Edit: ${collection.name}`} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit((d) => updateMutation.mutate(d))} className="space-y-4">
+              <FormInput control={control} name="name" label="Name" required />
+              <FormInput control={control} name="slug" label="Slug" />
+              <FormTextarea control={control} name="description" label="Description" />
+              <FormInput control={control} name="imageUrl" label="Image URL" />
+              <FormSelect
+                control={control}
+                name="collectionType"
+                label="Type"
+                options={[
+                  { value: 'manual', label: 'Manual' },
+                  { value: 'rule_based', label: 'Rule based' },
+                  { value: 'trending', label: 'Trending' },
+                ]}
+              />
+              <FormTextarea control={control} name="rulesJson" label="Rules (JSON)" />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" {...register('isActive')} />
+                Active
+              </label>
+              <Button type="submit" disabled={updateMutation.isPending}>
+                Save changes
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Product picker</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Select products for this collection.</p>
+            <div className="max-h-96 space-y-2 overflow-y-auto rounded-md border p-3">
+              {products?.map((p) => (
+                <label key={p.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedProducts.has(p.id)}
+                    onChange={(e) => {
+                      const next = new Set(selectedProducts);
+                      if (e.target.checked) next.add(p.id);
+                      else next.delete(p.id);
+                      setSelectedProducts(next);
+                    }}
+                  />
+                  <span className="truncate">{p.name}</span>
+                </label>
+              ))}
+            </div>
+            <Button
+              type="button"
+              onClick={() => productsMutation.mutate()}
+              disabled={productsMutation.isPending || selectedProducts.size === 0}
+            >
+              Assign {selectedProducts.size} products
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

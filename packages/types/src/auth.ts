@@ -11,6 +11,7 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+  rememberMe: z.boolean().optional(),
 });
 
 export const otpSendSchema = z.object({
@@ -33,6 +34,11 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
+});
+
 export const adminLoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
@@ -42,6 +48,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export interface AuthTokens {
   accessToken: string;
@@ -62,5 +69,6 @@ export interface AdminUser {
   email: string;
   firstName: string;
   lastName: string;
+  role?: string;
   permissions: string[];
 }

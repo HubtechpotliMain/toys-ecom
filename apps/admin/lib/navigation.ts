@@ -3,7 +3,11 @@ import {
   BarChart3,
   Bell,
   Boxes,
+  FileUp,
+  FileDown,
+  GitBranch,
   FileText,
+  Flag,
   FolderTree,
   Gift,
   HelpCircle,
@@ -11,6 +15,7 @@ import {
   Image,
   LayoutDashboard,
   LayoutTemplate,
+  Lock,
   MessageSquare,
   Package,
   Search,
@@ -21,6 +26,7 @@ import {
   Store,
   Tag,
   Ticket,
+  User,
   Users,
   Warehouse,
 } from 'lucide-react';
@@ -29,6 +35,8 @@ export interface NavItem {
   title: string;
   href: string;
   icon: LucideIcon;
+  /** Permission required (super_admin bypasses) */
+  permission?: string;
 }
 
 export interface NavGroup {
@@ -47,11 +55,21 @@ export const navigation: NavGroup[] = [
   {
     label: 'Commerce',
     items: [
+      { title: 'Product Dashboard', href: '/product-dashboard', icon: LayoutDashboard },
+      { title: 'Product Analytics', href: '/product-analytics', icon: BarChart3, permission: 'analytics:read' },
+      { title: 'Validation', href: '/validation-dashboard', icon: Shield, permission: 'plm:read' },
+      { title: 'Relationships', href: '/product-relationships', icon: GitBranch, permission: 'plm:write' },
+      { title: 'Import Products', href: '/import-products', icon: FileUp, permission: 'plm:bulk' },
+      { title: 'Export Products', href: '/export-products', icon: FileDown, permission: 'plm:bulk' },
+      { title: 'Approval Queue', href: '/approval-queue', icon: Shield, permission: 'plm:approve' },
+      { title: 'Publishing', href: '/publishing', icon: Package, permission: 'plm:publish' },
+      { title: 'Bulk Operations', href: '/bulk-operations', icon: Boxes, permission: 'plm:bulk' },
       { title: 'Orders', href: '/orders', icon: ShoppingCart },
       { title: 'Products', href: '/products', icon: Package },
       { title: 'Categories', href: '/categories', icon: FolderTree },
       { title: 'Brands', href: '/brands', icon: Store },
       { title: 'Collections', href: '/collections', icon: Boxes },
+      { title: 'Discovery', href: '/discovery', icon: Gift },
       { title: 'Coupons', href: '/coupons', icon: Ticket },
       { title: 'Inventory', href: '/inventory', icon: Warehouse },
     ],
@@ -87,9 +105,27 @@ export const navigation: NavGroup[] = [
     items: [
       { title: 'Media Library', href: '/media', icon: LayoutTemplate },
       { title: 'Settings', href: '/settings', icon: Settings },
-      { title: 'Roles', href: '/roles', icon: Shield },
-      { title: 'Admins', href: '/admins', icon: Users },
+      { title: 'Profile', href: '/settings/profile', icon: User },
+      { title: 'Security', href: '/settings/security', icon: Lock },
+      { title: 'Roles', href: '/roles', icon: Shield, permission: 'rbac:read' },
+      { title: 'Admins', href: '/admins', icon: Users, permission: 'admins:read' },
+      {
+        title: 'Feature Flags',
+        href: '/settings/feature-flags',
+        icon: Flag,
+        permission: 'system:write',
+      },
       { title: 'Audit Logs', href: '/audit-logs', icon: FileText },
     ],
   },
 ];
+
+export function canAccessNavItem(
+  item: NavItem,
+  permissions: string[],
+  role?: string,
+): boolean {
+  if (!item.permission) return true;
+  if (role === 'super_admin') return true;
+  return permissions.includes(item.permission);
+}

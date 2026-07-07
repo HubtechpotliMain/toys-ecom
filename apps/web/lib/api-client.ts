@@ -50,6 +50,14 @@ export async function apiFetch<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
+  if (typeof document !== 'undefined' && init.method && init.method !== 'GET') {
+    const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
+    if (csrf) {
+      headers.set('X-CSRF-Token', decodeURIComponent(csrf));
+      headers.set('X-Requested-With', 'XMLHttpRequest');
+    }
+  }
+
   if (guestId) {
     headers.set('X-Guest-Id', guestId);
   }
@@ -57,6 +65,7 @@ export async function apiFetch<T>(
   const response = await fetch(buildUrl(path, params), {
     ...init,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: init.cache ?? (init.method === 'GET' ? 'no-store' : undefined),
   });
