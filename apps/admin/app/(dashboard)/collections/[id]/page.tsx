@@ -9,7 +9,7 @@ import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { FormInput, FormTextarea, FormSelect } from '@/components/forms';
-import { collectionsApi, productsApi } from '@/lib/api';
+import { collectionsApi, mediaApi, productsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 import { useState } from 'react';
@@ -28,6 +28,7 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   const queryClient = getQueryClient();
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
+  const [imageAssetId, setImageAssetId] = useState<string | null>(null);
 
   const { data: collections, isLoading } = useQuery({
     queryKey: queryKeys.collections.list({}),
@@ -41,7 +42,7 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
 
   const collection = collections?.find((c) => c.id === id);
 
-  const { control, handleSubmit, register } = useForm<CollectionForm>({
+  const { control, handleSubmit, register, setValue } = useForm<CollectionForm>({
     values: collection
       ? {
           ...collection,
@@ -67,7 +68,7 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: CollectionForm) => {
+    mutationFn: async (data: CollectionForm) => {
       let rules: Record<string, unknown> | undefined;
       try {
         rules = data.rulesJson.trim() ? JSON.parse(data.rulesJson) : undefined;
@@ -75,7 +76,11 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
         throw new Error('Invalid rules JSON');
       }
       const { rulesJson: _, ...rest } = data;
-      return collectionsApi.update(id, { ...rest, rules });
+      const updated = await collectionsApi.update(id, { ...rest, rules });
+      if (imageAssetId) {
+        await mediaApi.registerUsage(imageAssetId, { entityType: 'collection', entityId: id, field: 'imageUrl' });
+      }
+      return updated;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
@@ -113,6 +118,29 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
               <FormInput control={control} name="slug" label="Slug" />
               <FormTextarea control={control} name="description" label="Description" />
               <FormInput control={control} name="imageUrl" label="Image URL" />
+              <div className="rounded-md border bg-muted/30 p-3">
+                <p className="mb-2 text-sm font-medium">Upload collection image (DAM)</p>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="text-sm"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const presign = await mediaApi.presign({ filename: file.name, contentType: file.type, size: file.size });
+                    const { uploadUrl, publicUrl, key } = presign.data as { uploadUrl: string; publicUrl: string; key: string };
+                    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+                    const committed = await mediaApi.commit({ key, publicUrl, filename: file.name, contentType: file.type, size: file.size });
+                    const assetId = (committed.data as { id?: string } | undefined)?.id ?? null;
+                    if (assetId) setImageAssetId(assetId);
+                    setValue('imageUrl', publicUrl, { shouldDirty: true, shouldTouch: true });
+                    e.target.value = '';
+                  }}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This links the image to this collection and prevents accidental deletion.
+                </p>
+              </div>
               <FormSelect
                 control={control}
                 name="collectionType"

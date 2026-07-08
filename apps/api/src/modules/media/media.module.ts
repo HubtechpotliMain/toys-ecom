@@ -3,5 +3,23 @@ import { MediaController } from './media.controller';
 import { CustomerMediaController } from './customer-media.controller';
 import { MediaService } from './media.service';
 import { MediaRepository } from './media.repository';
-@Module({ controllers: [MediaController, CustomerMediaController], providers: [MediaService, MediaRepository], exports: [MediaService] })
+import { MediaStorageService } from './media-storage.service';
+import { MediaProcessingService } from './media-processing.service';
+import { MediaDamService } from './media-dam.service';
+import { MediaAiService } from './media-ai.service';
+import { AuditModule } from '../audit/audit.module';
+
+@Module({
+  imports: [AuditModule],
+  controllers: [MediaController, CustomerMediaController],
+  providers: [
+    MediaService,
+    MediaRepository,
+    MediaStorageService,
+    MediaProcessingService,
+    MediaDamService,
+    MediaAiService,
+  ],
+  exports: [MediaService],
+})
 export class MediaModule {}

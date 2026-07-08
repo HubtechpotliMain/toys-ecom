@@ -12,3 +12,4 @@ export * from './reviews';
 export * from './recommendations';
 export * from './plm';
 export * from './plm-intelligence';
+export * from './dam';

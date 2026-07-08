@@ -106,6 +106,18 @@ export class NotificationsService {
     return { broadcast, fanOutCount: activeUsers.length };
   }
 
+  async listBroadcasts(opts: { q?: string; limit?: number } = {}) {
+    const rows = await this.repo.listBroadcasts(opts);
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      type: r.type,
+      recipientCount: Number(r.recipientCount ?? 0),
+      sentAt: r.sentAt.toISOString(),
+      status: r.status ?? 'sent',
+    }));
+  }
+
   async streamState(userId: string) {
     const [unread] = await this.repo.countUnread(userId);
     const [latest] = await this.repo.getLatestId(userId);

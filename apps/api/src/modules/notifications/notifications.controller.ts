@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Param, Patch, Post, Body, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
@@ -73,6 +73,29 @@ export class NotificationsController {
   @AdminOnly()
   @RequirePermissions('notifications:write')
   @Post('admin/broadcast')
+  broadcast(@Body() body: { title: string; message: string; type: string; linkUrl?: string }) {
+    return this.notifications.broadcast(body);
+  }
+}
+
+@ApiTags('admin-notifications')
+@ApiBearerAuth()
+@AdminOnly()
+@Controller('admin/notifications')
+export class AdminNotificationsController {
+  constructor(private readonly notifications: NotificationsService) {}
+
+  @RequirePermissions('notifications:write')
+  @Get()
+  list(@Query('q') q?: string, @Query('limit') limit?: string) {
+    return this.notifications.listBroadcasts({
+      q,
+      limit: limit ? Number(limit) : 50,
+    });
+  }
+
+  @RequirePermissions('notifications:write')
+  @Post('broadcast')
   broadcast(@Body() body: { title: string; message: string; type: string; linkUrl?: string }) {
     return this.notifications.broadcast(body);
   }

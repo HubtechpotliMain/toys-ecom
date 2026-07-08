@@ -1,4 +1,4 @@
-import type { OrderStatus, PaymentStatus } from '@repo/types';
+import type { MediaAssetItem, OrderStatus, PaymentStatus } from '@repo/types';
 import { apiClient } from '../api-client';
 
 export interface DashboardStats {
@@ -175,15 +175,15 @@ export const inventoryApi = {
 };
 
 export const reviewsApi = {
-  listPending: () => apiClient.get('/admin/reviews/pending'),
+  listPending: () => apiClient.get('/reviews/pending'),
   moderate: (id: string, status: 'approved' | 'rejected') =>
-    apiClient.patch(`/admin/reviews/${id}`, { status }),
+    apiClient.patch(`/reviews/${id}`, { status }),
 };
 
 export const bannersApi = {
   list: (params?: PaginatedParams) => apiClient.get('/banners', params),
   create: (data: unknown) => apiClient.post('/banners', data),
-  update: (id: string, data: unknown) => apiClient.put(`/banners/${id}`, data),
+  update: (id: string, data: unknown) => apiClient.patch(`/banners/${id}`, data),
   delete: (id: string) => apiClient.delete(`/banners/${id}`),
 };
 
@@ -211,13 +211,13 @@ export const homepageApi = {
 export const blogsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/blogs', params),
   create: (data: unknown) => apiClient.post('/blogs', data),
-  update: (id: string, data: unknown) => apiClient.put(`/blogs/${id}`, data),
+  update: (id: string, data: unknown) => apiClient.patch(`/blogs/${id}`, data),
   delete: (id: string) => apiClient.delete(`/blogs/${id}`),
 };
 
 export const notificationsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/notifications', params),
-  send: (data: unknown) => apiClient.post('/notifications', data),
+  send: (data: unknown) => apiClient.post('/notifications/broadcast', data),
 };
 
 export const supportApi = {
@@ -280,11 +280,79 @@ export const auditLogsApi = {
 import { getAdminAccessToken } from '../auth-store';
 
 export const mediaApi = {
-  list: (params?: PaginatedParams) => apiClient.get('/media', params),
-  presign: (input: { filename: string; contentType: string; size: number }) =>
+  list: (params?: Record<string, string | number | boolean | undefined>) =>
+    apiClient.get<{ items: MediaAssetItem[]; total: number; page: number; limit: number }>('/media', params),
+  get: (id: string) => apiClient.get<MediaAssetItem>(`/media/${id}`),
+  presign: (input: { filename: string; contentType: string; size: number; folderId?: string }) =>
     apiClient.post('/media/presign', input),
-  commit: (input: { key: string; publicUrl: string; filename: string; contentType: string; size: number }) =>
-    apiClient.post('/media/commit', input),
+  commit: (input: {
+    key: string;
+    publicUrl: string;
+    filename: string;
+    contentType: string;
+    size: number;
+    folderId?: string;
+    sha256?: string;
+  }) => apiClient.post('/media/commit', input),
+  /** Proxied upload via API (avoids browser→R2 CORS). */
+  upload: async (file: File, opts?: { folderId?: string; sha256?: string }) => {
+    const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+    const form = new FormData();
+    form.append('file', file);
+    if (opts?.folderId) form.append('folderId', opts.folderId);
+    if (opts?.sha256) form.append('sha256', opts.sha256);
+    const token = getAdminAccessToken();
+    const headers: HeadersInit = {};
+    if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+    if (typeof document !== 'undefined') {
+      const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
+      if (csrf) {
+        (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
+        (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
+      }
+    }
+    const res = await fetch(`${API_BASE}/admin/media/upload`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: form,
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json?.error?.message ?? `Upload failed (${res.status})`);
+    }
+    return json;
+  },
+  update: (id: string, patch: Record<string, unknown>) => apiClient.patch(`/media/${id}`, patch),
   rename: (id: string, filename: string) => apiClient.patch(`/media/${id}`, { filename }),
+  trash: (id: string) => apiClient.delete(`/media/${id}`),
+  permanentDelete: (id: string) => apiClient.delete(`/media/${id}/permanent`),
+  restore: (id: string) => apiClient.post(`/media/${id}/restore`),
+  copy: (id: string) => apiClient.post(`/media/${id}/copy`),
+  bulkTrash: (ids: string[]) => apiClient.post('/media/bulk/trash', { ids }),
+  bulkRestore: (ids: string[]) => apiClient.post('/media/bulk/restore', { ids }),
+  bulkMove: (ids: string[], folderId?: string | null) => apiClient.post('/media/bulk/move', { ids, folderId }),
+  bulkTag: (ids: string[], tags: string[]) => apiClient.post('/media/bulk/tag', { ids, tags }),
+  getVersions: (id: string) => apiClient.get(`/media/${id}/versions`),
+  restoreVersion: (id: string, versionId: string) => apiClient.post(`/media/${id}/versions/${versionId}/restore`),
+  getUsages: (id: string) => apiClient.get(`/media/${id}/usages`),
+  registerUsage: (id: string, input: { entityType: string; entityId: string; field: string }) =>
+    apiClient.post(`/media/${id}/usages`, input),
+  generateAi: (id: string, fields: string[]) => apiClient.post(`/media/${id}/ai/generate`, { fields }),
+  applyAi: (id: string, suggestion: Record<string, unknown>) => apiClient.post(`/media/${id}/ai/apply`, { suggestion }),
+  getDuplicates: (limit?: number) => apiClient.get('/media/duplicates', { limit }),
+  resolveDuplicates: (action: string, phash: string) => apiClient.post('/media/duplicates/resolve', { action, phash }),
+  getStorageAnalytics: () => apiClient.get('/media/analytics/storage'),
+  listFolders: (parentId?: string) => apiClient.get('/media/folders', parentId ? { parentId } : undefined),
+  createFolder: (input: Record<string, unknown>) => apiClient.post('/media/folders', input),
+  updateFolder: (id: string, patch: Record<string, unknown>) => apiClient.patch(`/media/folders/${id}`, patch),
+  deleteFolder: (id: string) => apiClient.delete(`/media/folders/${id}`),
+  listCollections: (q?: string) => apiClient.get('/media/collections', q ? { q } : undefined),
+  createCollection: (input: Record<string, unknown>) => apiClient.post('/media/collections', input),
+  updateCollection: (id: string, patch: Record<string, unknown>) => apiClient.patch(`/media/collections/${id}`, patch),
+  deleteCollection: (id: string) => apiClient.delete(`/media/collections/${id}`),
+  addToCollection: (collectionId: string, assetIds: string[]) =>
+    apiClient.post(`/media/collections/${collectionId}/assets`, { assetIds }),
+  listTags: (q?: string) => apiClient.get('/media/tags', q ? { q } : undefined),
   delete: (id: string) => apiClient.delete(`/media/${id}`),
 };

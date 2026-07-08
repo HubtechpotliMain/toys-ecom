@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
-import { discoveryApi, productsApi } from '@/lib/api';
+import { discoveryApi, mediaApi, productsApi } from '@/lib/api';
 import { getQueryClient } from '@/lib/query-client';
 
 interface FaqItem {
@@ -32,6 +32,7 @@ interface DimensionDetail {
 export default function DiscoveryEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const queryClient = getQueryClient();
+  const [heroAssetId, setHeroAssetId] = useState<string | null>(null);
 
   const { data: dimensions } = useQuery({
     queryKey: ['discovery', 'all'],
@@ -61,14 +62,14 @@ export default function DiscoveryEditPage({ params }: { params: Promise<{ id: st
   }, [dimension?.id, dimension?.faq]);
 
   const cmsMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       let faq: FaqItem[] | undefined;
       try {
         faq = faqText.trim() ? (JSON.parse(faqText) as FaqItem[]) : [];
       } catch {
         throw new Error('Invalid FAQ JSON');
       }
-      return discoveryApi.update(id, {
+      const updated = await discoveryApi.update(id, {
         heroTitle: merged.heroTitle,
         heroSubtitle: merged.heroSubtitle,
         heroImageUrl: merged.heroImageUrl,
@@ -77,6 +78,10 @@ export default function DiscoveryEditPage({ params }: { params: Promise<{ id: st
         seoDescription: merged.seoDescription,
         faq,
       });
+      if (heroAssetId) {
+        await mediaApi.registerUsage(heroAssetId, { entityType: 'discovery_dimension', entityId: id, field: 'heroImageUrl' });
+      }
+      return updated;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['discovery'] }),
   });
@@ -122,6 +127,31 @@ export default function DiscoveryEditPage({ params }: { params: Promise<{ id: st
                   value={(merged[key] as string) ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                 />
+                {key === 'heroImageUrl' ? (
+                  <div className="mt-2 rounded-md border bg-muted/30 p-3">
+                    <p className="mb-2 text-sm font-medium">Upload hero image (DAM)</p>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="text-sm"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const presign = await mediaApi.presign({ filename: file.name, contentType: file.type, size: file.size });
+                        const { uploadUrl, publicUrl, key } = presign.data as { uploadUrl: string; publicUrl: string; key: string };
+                        await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+                        const committed = await mediaApi.commit({ key, publicUrl, filename: file.name, contentType: file.type, size: file.size });
+                        const assetId = (committed.data as { id?: string } | undefined)?.id ?? null;
+                        if (assetId) setHeroAssetId(assetId);
+                        setForm((f) => ({ ...f, heroImageUrl: publicUrl }));
+                        e.target.value = '';
+                      }}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      This links the hero image to this discovery page and prevents accidental deletion.
+                    </p>
+                  </div>
+                ) : null}
               </div>
             ))}
             <div>

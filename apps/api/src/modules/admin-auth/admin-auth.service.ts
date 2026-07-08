@@ -121,6 +121,36 @@ export class AdminAuthService {
     };
   }
 
+  async refresh(sessionToken: string) {
+    const [session] = await this.repo.findActiveSessionByHash(hashToken(sessionToken));
+    if (!session) throw new UnauthorizedException('Admin session expired or revoked');
+
+    const [admin] = await this.repo.findById(session.adminUserId);
+    if (!admin?.isActive) throw new UnauthorizedException('Admin not found');
+
+    const [role] = await this.repo.findRole(admin.roleId);
+    const issued = await this.tokens.issueAdminToken({
+      id: admin.id,
+      email: admin.email,
+      role: role?.name ?? 'admin',
+    });
+
+    return {
+      tokens: {
+        accessToken: issued.accessToken,
+        expiresIn: issued.expiresIn,
+      },
+    };
+  }
+
+  async logoutBySessionToken(sessionToken: string) {
+    const [session] = await this.repo.findSessionByHash(hashToken(sessionToken));
+    if (!session) return { ok: true };
+    // Revoke regardless of expiry so cookie-based logout always works.
+    await this.repo.revokeSession(session.id);
+    return { ok: true };
+  }
+
   async changePassword(adminId: string, currentPassword: string, newPassword: string) {
     const [admin] = await this.repo.findById(adminId);
     if (!admin) throw new UnauthorizedException('Admin not found');

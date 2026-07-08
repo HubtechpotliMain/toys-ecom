@@ -102,6 +102,37 @@ export class NotificationsRepository {
     return this.db.insert(notifications).values(d).returning();
   }
 
+  listBroadcasts(opts: { q?: string; limit?: number } = {}) {
+    const limit = Math.min(opts.limit ?? 50, 100);
+    const conditions = [];
+    if (opts.q) {
+      conditions.push(
+        or(
+          ilike(notifications.title, `%${opts.q}%`),
+          ilike(notifications.message, `%${opts.q}%`),
+        )!,
+      );
+    }
+    const query = this.db
+      .select({
+        id: notifications.id,
+        title: notifications.title,
+        type: notifications.type,
+        message: notifications.message,
+        sentAt: notifications.createdAt,
+        recipientCount: sql<number>`(
+          SELECT count(*)::int FROM user_notifications un WHERE un.notification_id = ${notifications.id}
+        )`,
+        status: sql<string>`'sent'`,
+      })
+      .from(notifications)
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit);
+    return conditions.length
+      ? query.where(and(...conditions))
+      : query;
+  }
+
   getLatestId(userId: string) {
     return this.db
       .select({ id: userNotifications.id, createdAt: userNotifications.createdAt })

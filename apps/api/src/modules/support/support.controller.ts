@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -25,4 +25,24 @@ export class SupportController {
 
   @AdminOnly() @RequirePermissions('support:read') @Get('admin/tickets') listAll() { return this.support.listAll(); }
   @AdminOnly() @RequirePermissions('support:write') @Patch('admin/tickets/:id') update(@Param('id') id: string, @Body() body: { status: string }) { return this.support.updateStatus(id, body.status); }
+}
+
+@ApiTags('admin-support')
+@ApiBearerAuth()
+@AdminOnly()
+@Controller('admin/support')
+export class AdminSupportController {
+  constructor(private readonly support: SupportService) {}
+
+  @RequirePermissions('support:read')
+  @Get('tickets')
+  list(@Query('q') q?: string) {
+    return this.support.listAllAdmin(q);
+  }
+
+  @RequirePermissions('support:write')
+  @Patch('tickets/:id')
+  update(@Param('id') id: string, @Body() body: { status: string }) {
+    return this.support.updateStatus(id, body.status);
+  }
 }

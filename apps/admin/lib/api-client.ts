@@ -18,18 +18,48 @@ export class ApiError extends Error {
 
 export function setAuthToken(token: string): void {
   useAdminAuthStore.getState().setAccessToken(token);
+  if (typeof window !== 'undefined') window.localStorage.setItem('admin_access_token', token);
   document.cookie = `admin_session=1; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
 }
 
 export function clearAuthToken(): void {
   useAdminAuthStore.getState().clear();
+  if (typeof window !== 'undefined') window.localStorage.removeItem('admin_access_token');
   document.cookie = 'admin_session=; path=/; max-age=0';
+}
+
+export function hydrateAuthFromStorage(): void {
+  if (typeof window === 'undefined') return;
+  const token = window.localStorage.getItem('admin_access_token');
+  if (token) {
+    useAdminAuthStore.getState().setAccessToken(token);
+  }
 }
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined | null>;
 };
+
+async function refreshAdminToken(): Promise<string | null> {
+  try {
+    const url = new URL(`${API_BASE}${ADMIN_PREFIX}/auth/refresh`);
+    const res = await fetch(url.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'include',
+      body: JSON.stringify({}),
+    });
+    const json = (await res.json()) as ApiResponse<{ tokens: { accessToken: string } }>;
+    if (!res.ok || !json.success) return null;
+    const token = json.data?.tokens?.accessToken;
+    if (!token) return null;
+    setAuthToken(token);
+    return token;
+  } catch {
+    return null;
+  }
+}
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
   const { body, params, headers: customHeaders, ...rest } = options;
@@ -69,6 +99,30 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   });
 
   const json = (await response.json()) as ApiResponse<T>;
+
+  // If access token expired but refresh cookie exists, auto-refresh once and retry.
+  if (response.status === 401) {
+    const refreshed = await refreshAdminToken();
+    if (refreshed) {
+      const retryHeaders: HeadersInit = { ...headers, Authorization: `Bearer ${refreshed}` } as never;
+      const retryRes = await fetch(url.toString(), {
+        ...rest,
+        headers: retryHeaders,
+        credentials: 'include',
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      const retryJson = (await retryRes.json()) as ApiResponse<T>;
+      if (!retryRes.ok || !retryJson.success) {
+        throw new ApiError(
+          retryJson.error?.message ?? 'Request failed',
+          retryJson.error?.code ?? 'UNKNOWN_ERROR',
+          retryRes.status,
+          retryJson.error?.details,
+        );
+      }
+      return retryJson;
+    }
+  }
 
   if (!response.ok || !json.success) {
     throw new ApiError(

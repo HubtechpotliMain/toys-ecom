@@ -152,7 +152,7 @@ export class ProductAnalyticsRepository {
       ) t
     `);
     const stockRows = await this.db.execute(sql`
-      SELECT COALESCE(SUM(ABS(sh.change)), 0)::int AS stock_movement
+      SELECT COALESCE(SUM(ABS(sh.quantity_change)), 0)::int AS stock_movement
       FROM stock_history sh
       JOIN product_variants pv ON pv.id = sh.variant_id
       JOIN products p ON p.id = pv.product_id
@@ -202,7 +202,7 @@ export class ProductAnalyticsRepository {
 
   async getInventoryTrend(filters: ProductAnalyticsFilter) {
     const rows = await this.db.execute(sql`
-      SELECT DATE(sh.created_at)::text AS date, COALESCE(SUM(ABS(sh.change)), 0)::int AS value
+      SELECT DATE(sh.created_at)::text AS date, COALESCE(SUM(ABS(sh.quantity_change)), 0)::int AS value
       FROM stock_history sh
       JOIN product_variants pv ON pv.id = sh.variant_id
       JOIN products p ON p.id = pv.product_id

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+const ACCESS_TOKEN_STORAGE_KEY = 'admin_access_token';
+
 interface AdminAuthState {
   accessToken: string | null;
   setAccessToken: (token: string | null) => void;
@@ -13,5 +15,10 @@ export const useAdminAuthStore = create<AdminAuthState>((set) => ({
 }));
 
 export function getAdminAccessToken(): string | null {
-  return useAdminAuthStore.getState().accessToken;
+  const mem = useAdminAuthStore.getState().accessToken;
+  if (mem) return mem;
+  if (typeof window !== 'undefined') {
+    return window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  }
+  return null;
 }

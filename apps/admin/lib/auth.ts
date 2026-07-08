@@ -37,7 +37,8 @@ export async function loginAdmin(email: string, password: string): Promise<Login
 
 export async function logoutAdmin(): Promise<void> {
   try {
-    await apiClient.post('/auth/logout');
+    // Prefer cookie-based logout so it still works when access token expired/missing.
+    await apiClient.post('/auth/logout-cookie');
   } finally {
     clearAuthToken();
   }

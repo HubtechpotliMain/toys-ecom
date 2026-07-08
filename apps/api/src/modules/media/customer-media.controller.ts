@@ -22,6 +22,6 @@ export class CustomerMediaController {
     if (!dto.contentType.startsWith('image/')) {
       throw new BadRequestException('Only image uploads are allowed');
     }
-    return this.media.getPresignedUrl(`reviews/${dto.filename}`, dto.contentType, dto.size);
+    return this.media.getPresignedUrl(`reviews/${dto.filename}`, dto.contentType, dto.size, 'reviews');
   }
 }

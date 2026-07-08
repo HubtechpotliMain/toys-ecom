@@ -1,5 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { UsersController } from './users.controller';
+import { AdminCustomersController, UsersController } from './users.controller';
 import { UsersRepository } from './users.repository';
 import { UsersService } from './users.service';
 import { OrdersModule } from '../orders/orders.module';
@@ -16,7 +16,7 @@ import { SupportModule } from '../support/support.module';
     forwardRef(() => ReturnsModule),
     SupportModule,
   ],
-  controllers: [UsersController],
+  controllers: [UsersController, AdminCustomersController],
   providers: [UsersService, UsersRepository],
   exports: [UsersService, UsersRepository],
 })

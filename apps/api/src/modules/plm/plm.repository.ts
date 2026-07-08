@@ -114,12 +114,14 @@ export class PlmRepository {
   }
 
   createdPerMonth(months = 12) {
+    // Bound + inline as literal so Postgres does not need to infer a bound-param INTERVAL type
+    const safeMonths = Math.max(1, Math.min(60, Math.floor(Number(months) || 12)));
     return this.db.execute(sql`
       SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS key,
              COUNT(*)::int AS value
       FROM products
       WHERE deleted_at IS NULL
-        AND created_at >= (CURRENT_DATE - INTERVAL '${months} months')
+        AND created_at >= (CURRENT_DATE - (${sql.raw(String(safeMonths))} * INTERVAL '1 month'))
       GROUP BY 1
       ORDER BY 1 ASC
     `) as unknown as Promise<Array<{ key: string; value: number }>>;

@@ -166,17 +166,18 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [pendingImages, setPendingImages] = useState<Array<{ url: string; alt?: string | null }>>([]);
+  const [pendingImages, setPendingImages] = useState<Array<{ url: string; alt?: string | null; assetId?: string }>>([]);
 
   const uploadImages = useMutation({
     mutationFn: async (files: File[]) => {
-      const added: Array<{ url: string; alt?: string | null }> = [];
+      const added: Array<{ url: string; alt?: string | null; assetId?: string }> = [];
       for (const file of files) {
         const presign = await mediaApi.presign({ filename: file.name, contentType: file.type, size: file.size });
         const { uploadUrl, publicUrl, key } = presign.data as { uploadUrl: string; publicUrl: string; key: string };
         await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-        await mediaApi.commit({ key, publicUrl, filename: file.name, contentType: file.type, size: file.size });
-        added.push({ url: publicUrl, alt: file.name });
+        const committed = await mediaApi.commit({ key, publicUrl, filename: file.name, contentType: file.type, size: file.size });
+        const assetId = (committed.data as { id?: string } | undefined)?.id;
+        added.push({ url: publicUrl, alt: file.name, assetId });
       }
       return added;
     },
@@ -188,7 +189,12 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   const saveImages = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing productId');
-      return plmApi.setImages(productId, pendingImages.map((i) => ({ url: i.url, alt: i.alt ?? null })));
+      const res = await plmApi.setImages(productId, pendingImages.map((i) => ({ url: i.url, alt: i.alt ?? null })));
+      const assetIds = pendingImages.map((i) => i.assetId).filter((x): x is string => !!x);
+      for (const assetId of assetIds) {
+        await mediaApi.registerUsage(assetId, { entityType: 'product', entityId: productId, field: 'images' });
+      }
+      return res;
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });

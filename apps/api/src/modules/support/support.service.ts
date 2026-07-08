@@ -15,6 +15,26 @@ export class SupportService {
   listUserTickets(userId: string) { return this.repo.listByUser(userId); }
   listAll() { return this.repo.listAll(); }
 
+  async listAllAdmin(q?: string) {
+    const rows = await this.repo.listAll();
+    const filtered = q
+      ? rows.filter((t) =>
+          t.subject.toLowerCase().includes(q.toLowerCase()) ||
+          t.email.toLowerCase().includes(q.toLowerCase()) ||
+          t.ticketNumber.toLowerCase().includes(q.toLowerCase()),
+        )
+      : rows;
+    return filtered.map((t) => ({
+      id: t.id,
+      ticketNumber: t.ticketNumber,
+      subject: t.subject,
+      customerName: t.email,
+      status: t.status,
+      priority: t.priority,
+      createdAt: t.createdAt.toISOString(),
+    }));
+  }
+
   async getTicket(id: string) {
     const [t] = await this.repo.findTicket(id);
     if (!t) throw new NotFoundException('Ticket not found');

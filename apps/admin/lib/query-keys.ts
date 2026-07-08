@@ -101,6 +101,14 @@ export const queryKeys = {
     list: (params?: Record<string, unknown>) => ['audit-logs', 'list', params] as const,
   },
   media: {
+    all: ['media'] as const,
     list: (params?: Record<string, unknown>) => ['media', 'list', params] as const,
+    detail: (id: string) => ['media', 'detail', id] as const,
+    folders: (parentId?: string) => ['media', 'folders', parentId] as const,
+    collections: (q?: string) => ['media', 'collections', q] as const,
+    analytics: () => ['media', 'analytics'] as const,
+    duplicates: () => ['media', 'duplicates'] as const,
+    versions: (id: string) => ['media', 'versions', id] as const,
+    usages: (id: string) => ['media', 'usages', id] as const,
   },
 } as const;

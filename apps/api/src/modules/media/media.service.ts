@@ -1,45 +1,29 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { S3Client, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { AppConfigService } from '../../config/config.service';
-import { generateSecureToken } from '@repo/utils';
+import { mediaListFilterSchema } from '@repo/types';
 import { MediaRepository } from './media.repository';
-
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4'];
-const MAX_SIZE = 10 * 1024 * 1024;
+import { MediaStorageService } from './media-storage.service';
+import { MediaProcessingService } from './media-processing.service';
+import { MediaDamService } from './media-dam.service';
+import { MediaAiService } from './media-ai.service';
+import { EntityChangeService } from '../audit/entity-change.service';
 
 @Injectable()
 export class MediaService {
-  private client: S3Client | null = null;
-
   constructor(
-    private readonly config: AppConfigService,
     private readonly repo: MediaRepository,
-  ) {
-    const r2 = config.r2;
-    if (r2.accountId && r2.accessKeyId && r2.secretAccessKey) {
-      this.client = new S3Client({
-        region: 'auto',
-        endpoint: `https://${r2.accountId}.r2.cloudflarestorage.com`,
-        credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
-      });
-    }
-  }
+    private readonly storage: MediaStorageService,
+    private readonly processing: MediaProcessingService,
+    private readonly dam: MediaDamService,
+    private readonly ai: MediaAiService,
+    private readonly entityChange: EntityChangeService,
+  ) {}
 
   validateUpload(contentType: string, size: number) {
-    if (!ALLOWED_TYPES.includes(contentType)) throw new BadRequestException('Invalid file type');
-    if (size > MAX_SIZE) throw new BadRequestException('File too large');
-    return true;
+    return this.storage.validateUpload(contentType, size);
   }
 
-  async getPresignedUrl(filename: string, contentType: string, size: number) {
-    this.validateUpload(contentType, size);
-    if (!this.client) throw new BadRequestException('R2 not configured');
-    const key = `uploads/${Date.now()}-${generateSecureToken(8)}-${filename}`;
-    const command = new PutObjectCommand({ Bucket: this.config.r2.bucketName, Key: key, ContentType: contentType });
-    const uploadUrl = await getSignedUrl(this.client, command, { expiresIn: 3600 });
-    const publicUrl = this.config.r2.publicUrl ? `${this.config.r2.publicUrl}/${key}` : uploadUrl.split('?')[0];
-    return { uploadUrl, key, publicUrl, expiresIn: 3600 };
+  getPresignedUrl(filename: string, contentType: string, size: number, prefix?: string) {
+    return this.storage.getPresignedUploadUrl(filename, contentType, size, prefix);
   }
 
   async commitUpload(input: {
@@ -53,18 +37,16 @@ export class MediaService {
     folderId?: string | null;
     createdBy?: string;
   }) {
-    if (!this.client) throw new BadRequestException('R2 not configured');
-    this.validateUpload(input.contentType, input.size);
+    this.storage.validateUpload(input.contentType, input.size);
+    if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
 
-    const head = await this.client.send(new HeadObjectCommand({
-      Bucket: this.config.r2.bucketName,
-      Key: input.key,
-    })).catch(() => null);
+    const head = await this.storage.headObject(input.key).catch(() => null);
     if (!head) throw new NotFoundException('Uploaded object not found in storage');
 
     const sizeBytes = Number(head.ContentLength ?? input.size);
     const mimeType = String(head.ContentType ?? input.contentType);
     const etag = head.ETag ? String(head.ETag).replaceAll('"', '') : null;
+    const assetType = this.storage.resolveAssetType(mimeType);
 
     const [row] = await this.repo.createAsset({
       folderId: input.folderId ?? null,
@@ -76,39 +58,214 @@ export class MediaService {
       sizeBytes,
       etag,
       sha256: input.sha256 ?? null,
+      assetType,
       status: 'active',
       createdBy: input.createdBy ?? null,
       updatedBy: input.createdBy ?? null,
       metadata: {},
     } as never);
 
+    await this.repo.createVersion({
+      assetId: row!.id,
+      versionNumber: 1,
+      r2Key: input.key,
+      publicUrl: input.publicUrl,
+      filename: input.filename,
+      mimeType,
+      sizeBytes,
+      changeSummary: 'Initial upload',
+      createdBy: input.createdBy ?? null,
+    });
+
+    if (input.sha256) {
+      const dupes = await this.repo.findBySha256(input.sha256);
+      if (dupes.length > 1) {
+        await this.repo.update(row!.id, { metadata: { duplicateSha256: true } } as never);
+      }
+    }
+
+    if (assetType === 'image') {
+      await this.processing.enqueueProcessing(row!.id);
+    }
+
+    await this.entityChange.recordChange({
+      entityType: 'media_asset',
+      entityId: row!.id,
+      changeType: 'create',
+      after: row as unknown as Record<string, unknown>,
+      changedBy: input.createdBy,
+      action: 'media.asset.upload',
+      module: 'media',
+    });
+
     return row;
   }
 
-  list(q?: string, page = 1, limit = 50) {
-    const safeLimit = Math.max(1, Math.min(100, limit));
-    const safePage = Math.max(1, page);
-    const offset = (safePage - 1) * safeLimit;
-    return this.repo.list({ q, limit: safeLimit, offset });
+  /** Browser→R2 uploads often fail (CORS). Prefer API-proxied upload for Admin. */
+  async uploadViaApi(input: {
+    buffer: Buffer;
+    filename: string;
+    contentType: string;
+    folderId?: string | null;
+    sha256?: string;
+    createdBy?: string;
+  }) {
+    this.storage.validateUpload(input.contentType, input.buffer.length);
+    if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
+
+    const key = `uploads/${Date.now()}-${input.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const uploaded = await this.storage.uploadBuffer(key, input.buffer, input.contentType);
+    return this.commitUpload({
+      key: uploaded.key,
+      publicUrl: uploaded.publicUrl,
+      filename: input.filename,
+      originalFilename: input.filename,
+      contentType: input.contentType,
+      size: uploaded.sizeBytes,
+      folderId: input.folderId ?? null,
+      sha256: input.sha256,
+      createdBy: input.createdBy,
+    });
   }
 
-  async rename(id: string, filename: string, updatedBy?: string) {
-    const [row] = await this.repo.update(id, { filename, updatedBy: updatedBy ?? null } as never);
-    if (!row) throw new NotFoundException('Asset not found');
-    return row;
+  list(raw: Record<string, unknown>) {
+    const filter = mediaListFilterSchema.parse(raw);
+    return this.dam.list(filter);
+  }
+
+  getAsset(id: string) {
+    return this.dam.getAsset(id);
+  }
+
+  rename(id: string, filename: string, updatedBy?: string) {
+    return this.dam.updateAsset(id, { filename }, updatedBy);
+  }
+
+  updateAsset(id: string, patch: Parameters<MediaDamService['updateAsset']>[1], adminUserId?: string) {
+    return this.dam.updateAsset(id, patch, adminUserId);
+  }
+
+  trashAsset(id: string, adminUserId?: string) {
+    return this.dam.trashAsset(id, adminUserId);
+  }
+
+  bulkTrash(ids: string[], adminUserId?: string) {
+    return this.dam.bulkTrash(ids, adminUserId);
+  }
+
+  restoreAsset(id: string, adminUserId?: string) {
+    return this.dam.restoreAsset(id, adminUserId);
+  }
+
+  bulkRestore(ids: string[], adminUserId?: string) {
+    return this.dam.bulkRestore(ids, adminUserId);
+  }
+
+  permanentDelete(id: string, adminUserId?: string) {
+    return this.dam.permanentDelete(id, adminUserId);
+  }
+
+  moveAssets(ids: string[], folderId: string | null, adminUserId?: string) {
+    return this.dam.moveAssets(ids, folderId, adminUserId);
+  }
+
+  copyAsset(id: string, adminUserId?: string) {
+    return this.dam.copyAsset(id, adminUserId);
+  }
+
+  bulkTag(ids: string[], tags: string[], adminUserId?: string) {
+    return this.dam.bulkTag(ids, tags, adminUserId);
+  }
+
+  getVersions(assetId: string) {
+    return this.dam.getVersions(assetId);
+  }
+
+  restoreVersion(assetId: string, versionId: string, adminUserId?: string) {
+    return this.dam.restoreVersion(assetId, versionId, adminUserId);
+  }
+
+  getUsages(assetId: string) {
+    return this.dam.getUsages(assetId);
+  }
+
+  registerUsage(assetId: string, entityType: string, entityId: string, field: string) {
+    return this.dam.registerUsage(assetId, entityType, entityId, field);
+  }
+
+  getDuplicates(limit?: number) {
+    return this.dam.getDuplicates(limit);
+  }
+
+  resolveDuplicates(action: 'keep_latest' | 'delete_older', phash: string, adminUserId?: string) {
+    return this.dam.resolveDuplicates(action, phash, adminUserId);
+  }
+
+  getStorageAnalytics() {
+    return this.dam.getStorageAnalytics();
+  }
+
+  listFolders(parentId?: string | null) {
+    return this.dam.listFolders(parentId);
+  }
+
+  createFolder(input: Parameters<MediaDamService['createFolder']>[0], adminUserId?: string) {
+    return this.dam.createFolder(input, adminUserId);
+  }
+
+  updateFolder(id: string, patch: Parameters<MediaDamService['updateFolder']>[1], adminUserId?: string) {
+    return this.dam.updateFolder(id, patch, adminUserId);
+  }
+
+  deleteFolder(id: string) {
+    return this.dam.deleteFolder(id);
+  }
+
+  listCollections(q?: string) {
+    return this.dam.listCollections(q);
+  }
+
+  createCollection(input: Parameters<MediaDamService['createCollection']>[0], adminUserId?: string) {
+    return this.dam.createCollection(input, adminUserId);
+  }
+
+  updateCollection(id: string, patch: Parameters<MediaDamService['updateCollection']>[1], adminUserId?: string) {
+    return this.dam.updateCollection(id, patch, adminUserId);
+  }
+
+  deleteCollection(id: string) {
+    return this.dam.deleteCollection(id);
+  }
+
+  addToCollection(collectionId: string, assetIds: string[]) {
+    return this.dam.addToCollection(collectionId, assetIds);
+  }
+
+  removeFromCollection(collectionId: string, assetId: string) {
+    return this.dam.removeFromCollection(collectionId, assetId);
+  }
+
+  listTags(q?: string) {
+    return this.dam.listTags(q);
+  }
+
+  deleteTag(id: string) {
+    return this.dam.deleteTag(id);
+  }
+
+  generateAiSuggestions(assetId: string, fields: Array<'alt_text' | 'caption' | 'seo_filename' | 'tags' | 'accessibility_description'>) {
+    return this.ai.generateSuggestions(assetId, fields);
+  }
+
+  applyAiSuggestions(assetId: string, suggestion: Parameters<MediaAiService['applySuggestions']>[1], adminUserId: string) {
+    return this.ai.applySuggestions(assetId, suggestion, adminUserId);
   }
 
   async deleteAsset(id: string, deletedBy?: string) {
-    if (!this.client) throw new BadRequestException('R2 not configured');
-    const [asset] = await this.repo.findById(id);
-    if (!asset) throw new NotFoundException('Asset not found');
+    return this.trashAsset(id, deletedBy);
+  }
 
-    await this.client.send(new DeleteObjectCommand({
-      Bucket: this.config.r2.bucketName,
-      Key: asset.r2Key,
-    })).catch(() => null);
-
-    const [row] = await this.repo.softDelete(id, deletedBy);
-    return row;
+  getSignedUrl(key: string) {
+    return this.storage.getSignedDownloadUrl(key);
   }
 }

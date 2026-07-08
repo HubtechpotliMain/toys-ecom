@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -24,6 +24,11 @@ class AdminChangePasswordDto {
   newPassword!: string;
 }
 
+class AdminRefreshDto {
+  @IsString()
+  sessionToken!: string;
+}
+
 @ApiTags('admin-auth')
 @Controller('admin/auth')
 export class AdminAuthController {
@@ -46,6 +51,20 @@ export class AdminAuthController {
       userAgent: req.headers['user-agent'],
     });
     this.cookies.setAdminRefreshCookie(res, result.tokens.sessionToken, result.sessionTtlMs);
+    return result;
+  }
+
+  @Public()
+  @Post('refresh')
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = req.cookies?.[AuthCookieService.ADMIN_REFRESH_COOKIE] as string | undefined;
+    if (!token) throw new UnauthorizedException('Admin session token required');
+    const result = await this.adminAuth.refresh(token);
+    // keep admin_refresh_token cookie as-is, but ensure csrf is present/rotated
+    this.cookies.setCsrfCookie(res);
     return result;
   }
 
@@ -78,6 +97,21 @@ export class AdminAuthController {
     const result = await this.adminAuth.logout(user.sub, token);
     this.cookies.clearAdminCookies(res);
     return result;
+  }
+
+  // Logout that works even when access token is expired/missing.
+  @Public()
+  @Post('logout-cookie')
+  async logoutCookie(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = req.cookies?.[AuthCookieService.ADMIN_REFRESH_COOKIE] as string | undefined;
+    if (token) {
+      await this.adminAuth.logoutBySessionToken(token);
+    }
+    this.cookies.clearAdminCookies(res);
+    return { ok: true };
   }
 
   @ApiBearerAuth()

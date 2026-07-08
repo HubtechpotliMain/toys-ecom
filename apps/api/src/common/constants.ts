@@ -15,6 +15,7 @@ export const QUEUE_NAMES = {
   PUBLISH_SCHEDULER: 'publish-scheduler',
   ANALYTICS_ROLLUP: 'analytics-rollup',
   PRODUCT_IMPORT: 'product-import',
+  MEDIA_PROCESS: 'media-process',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';

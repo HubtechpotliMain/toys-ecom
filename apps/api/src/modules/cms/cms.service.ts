@@ -86,6 +86,36 @@ export class CmsService {
   listFaqs() { return this.repo.listFaqs(); }
   createBanner(d: Record<string, unknown>) { return this.repo.createBanner(d as never); }
   updateBanner(id: string, d: Record<string, unknown>) { return this.repo.updateBanner(id, d as never); }
+  async deleteBanner(id: string) {
+    const [b] = await this.repo.softDeleteBanner(id);
+    if (!b) throw new NotFoundException('Banner not found');
+    return b;
+  }
+  listAllBanners(q?: string) { return this.repo.listAllBanners(q); }
+  listAllBlogs(q?: string) { return this.repo.listAllBlogs(q); }
+  async deleteBlog(id: string) {
+    const [b] = await this.repo.softDeleteBlog(id);
+    if (!b) throw new NotFoundException('Blog not found');
+    return b;
+  }
+  async getAdminHomepage() {
+    const [banners, hero, sections] = await Promise.all([
+      this.repo.listAllBanners(),
+      this.repo.listAllHero(),
+      this.repo.listAllHomepage(),
+    ]);
+    return { banners, hero, sections };
+  }
+  async replaceHomepageSections(body: Record<string, unknown>) {
+    // Accept partial section updates keyed by id when provided
+    const sections = Array.isArray(body.sections) ? body.sections as Array<Record<string, unknown>> : [];
+    for (const section of sections) {
+      if (typeof section.id === 'string') {
+        await this.repo.updateHomepage(section.id, section as never);
+      }
+    }
+    return this.getAdminHomepage();
+  }
   createHero(d: Record<string, unknown>) { return this.repo.createHero(d as never); }
   createFaq(d: Record<string, unknown>) { return this.repo.createFaq(d as never); }
   submitContact(d: Record<string, unknown>) { return this.repo.createContact(d as never); }

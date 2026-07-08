@@ -25,6 +25,20 @@ export class UsersService {
     return { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, phone: user.phone, avatarUrl: user.avatarUrl, emailVerifiedAt: user.emailVerifiedAt, role: role?.name ?? 'customer' };
   }
 
+  async listCustomers(opts: { q?: string; limit?: number; offset?: number } = {}) {
+    const rows = await this.repo.listCustomers(opts);
+    return rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      firstName: r.firstName ?? '',
+      lastName: r.lastName ?? '',
+      phone: r.phone,
+      orderCount: Number(r.orderCount ?? 0),
+      totalSpent: String(r.totalSpent ?? '0'),
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
   async updateProfile(userId: string, data: { firstName?: string; lastName?: string; phone?: string; avatarUrl?: string }) {
     const [updated] = await this.repo.updateProfile(userId, data);
     return { id: updated!.id, firstName: updated!.firstName, lastName: updated!.lastName, phone: updated!.phone, avatarUrl: updated!.avatarUrl };

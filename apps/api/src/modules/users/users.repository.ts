@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { addresses, createDatabase, customerPreferences, roles, users, userNotifications } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -14,6 +14,43 @@ export class UsersRepository {
 
   findRole(id: string) {
     return this.db.select().from(roles).where(eq(roles.id, id)).limit(1);
+  }
+
+  listCustomers(opts: { q?: string; limit?: number; offset?: number } = {}) {
+    const limit = Math.min(opts.limit ?? 50, 100);
+    const offset = opts.offset ?? 0;
+    const conditions = [isNull(users.deletedAt)];
+    if (opts.q) {
+      const like = `%${opts.q}%`;
+      conditions.push(
+        or(
+          ilike(users.email, like),
+          ilike(users.firstName, like),
+          ilike(users.lastName, like),
+          ilike(users.phone, like),
+        )!,
+      );
+    }
+    return this.db
+      .select({
+        id: users.id,
+        email: users.email,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        phone: users.phone,
+        createdAt: users.createdAt,
+        orderCount: sql<number>`(
+          SELECT count(*)::int FROM orders o WHERE o.user_id = ${users.id}
+        )`,
+        totalSpent: sql<string>`(
+          SELECT coalesce(sum(o.total_amount), 0)::text FROM orders o WHERE o.user_id = ${users.id}
+        )`,
+      })
+      .from(users)
+      .where(and(...conditions))
+      .orderBy(desc(users.createdAt))
+      .limit(limit)
+      .offset(offset);
   }
 
   updateProfile(id: string, data: Partial<typeof users.$inferInsert>) {
@@ -68,4 +105,3 @@ export class UsersRepository {
       .limit(limit);
   }
 }
-

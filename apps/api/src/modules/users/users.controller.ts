@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
@@ -59,4 +60,20 @@ export class UsersController {
 
   @Delete('me/addresses/:id')
   deleteAddress(@CurrentUser() user: JwtPayload, @Param('id') id: string) { return this.users.deleteAddress(user.sub, id); }
+}
+
+@ApiTags('customers')
+@ApiBearerAuth()
+@AdminOnly()
+@Controller('admin/customers')
+export class AdminCustomersController {
+  constructor(private readonly users: UsersService) {}
+
+  @RequirePermissions('orders:read')
+  @Get()
+  list(@Query('q') q?: string, @Query('limit') limit?: string, @Query('page') page?: string) {
+    const lim = limit ? Number(limit) : 50;
+    const pg = page ? Number(page) : 1;
+    return this.users.listCustomers({ q, limit: lim, offset: (pg - 1) * lim });
+  }
 }
