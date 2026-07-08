@@ -51,6 +51,9 @@ export class AppConfigService {
   }
 
   get apiPort() {
+    // Railway (and most PaaS) inject PORT; prefer it over API_PORT.
+    const fromPlatform = Number(process.env.PORT);
+    if (Number.isFinite(fromPlatform) && fromPlatform > 0) return fromPlatform;
     return this.config.get('API_PORT', { infer: true });
   }
 

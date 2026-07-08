@@ -16,7 +16,9 @@ export class InventoryLockService implements OnModuleInit {
 
   onModuleInit() {
     this.interval = setInterval(() => {
-      void this.releaseExpired();
+      void this.releaseExpired().catch((err) => {
+        this.logger.warn(`Expired reservation cleanup failed: ${err}`);
+      });
     }, 60_000);
   }
 
@@ -55,7 +57,13 @@ export class InventoryLockService implements OnModuleInit {
   }
 
   async releaseExpired() {
-    const rows = await this.repo.findExpiredReservations(new Date());
+    let rows;
+    try {
+      rows = await this.repo.findExpiredReservations(new Date());
+    } catch (err) {
+      this.logger.warn(`Could not query expired reservations: ${err}`);
+      return;
+    }
     const byOrder = new Map<string, typeof rows>();
     for (const row of rows) {
       if (!row.orderId) continue;
