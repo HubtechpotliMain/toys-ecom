@@ -1,5 +1,6 @@
-import { catalogApi } from './api';
+import { catalogApi, discoveryApi } from './api';
 import type { HomepageData } from './api-types';
+import type { DiscoveryNavTree } from './api-types';
 
 const EMPTY_HOMEPAGE: HomepageData = {
   banners: [],
@@ -27,5 +28,14 @@ export async function getHomepageData(): Promise<HomepageData> {
     return res.data ?? EMPTY_HOMEPAGE;
   } catch {
     return EMPTY_HOMEPAGE;
+  }
+}
+
+export async function getDiscoveryNav(): Promise<DiscoveryNavTree | null> {
+  try {
+    const res = await discoveryApi.getNav();
+    return res.data ?? null;
+  } catch {
+    return null;
   }
 }

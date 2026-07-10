@@ -31,6 +31,20 @@
       "breakpoints": true
     },
     {
+      "idx": 4,
+      "version": "7",
+      "when": 1783364500000,
+      "tag": "0004_discovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1783365000000,
+      "tag": "0005_product_pdp_content",
+      "breakpoints": true
+    },
+    {
       "idx": 6,
       "version": "7",
       "when": 1783366000000,

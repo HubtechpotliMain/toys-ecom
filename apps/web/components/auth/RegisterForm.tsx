@@ -10,6 +10,7 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
+import { BrandLogo } from '@repo/ui/patterns/brand-logo';
 import { authApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 
@@ -41,9 +42,12 @@ export function RegisterForm() {
 
   return (
     <Card className="mx-auto w-full max-w-md">
-      <CardHeader>
+      <CardHeader className="space-y-3">
+        <div className="flex justify-center">
+          <BrandLogo className="h-12 w-auto" />
+        </div>
         <CardTitle>Create account</CardTitle>
-        <CardDescription>Join Toy E-Com to track orders and save favourites</CardDescription>
+        <CardDescription>Join Khilona Junction to track orders and save favourites</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

@@ -7,9 +7,10 @@ export interface SectionHeaderProps {
   action?: ReactNode;
   className?: string;
   align?: 'left' | 'center';
+  titleId?: string;
 }
 
-export function SectionHeader({ title, subtitle, action, className, align = 'left' }: SectionHeaderProps) {
+export function SectionHeader({ title, subtitle, action, className, align = 'left', titleId }: SectionHeaderProps) {
   return (
     <div
       className={cn(
@@ -19,7 +20,7 @@ export function SectionHeader({ title, subtitle, action, className, align = 'lef
       )}
     >
       <div>
-        <h2 className="text-section-title">{title}</h2>
+        <h2 id={titleId} className="text-section-title">{title}</h2>
         {subtitle && <p className="mt-2 max-w-2xl text-body-md text-muted-foreground">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}

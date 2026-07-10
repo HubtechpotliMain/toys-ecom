@@ -74,7 +74,7 @@ export function ProductCard({ product, priority = false, onQuickView, onQuickAdd
         type="button"
         size="icon"
         variant={compared ? 'default' : 'secondary'}
-        className={cn('absolute right-2 top-12 z-10 h-8 w-8 opacity-0 shadow-sm transition-opacity group-hover:opacity-100', compared && 'opacity-100')}
+        className={cn('absolute right-2 top-12 z-10 h-8 w-8 opacity-0 shadow-soft transition-opacity group-hover:opacity-100', compared && 'opacity-100')}
         aria-label={compared ? 'Remove from compare' : 'Add to compare'}
         onClick={(e) => {
           e.preventDefault();

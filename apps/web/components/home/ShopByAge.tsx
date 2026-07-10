@@ -4,7 +4,7 @@ import { AGE_BANDS } from '@/lib/navigation';
 
 export function ShopByAge() {
   return (
-    <section className="bg-surface-mist/40 py-12">
+    <section className="bg-surface-mist/40 py-16 md:py-24">
       <div className="container mx-auto px-4">
         <SectionHeader title="Explore by Age" subtitle="Find the perfect toy for every stage" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

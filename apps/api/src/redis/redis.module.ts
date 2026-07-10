@@ -40,7 +40,14 @@ export class RedisService implements OnModuleDestroy {
 
   async getJson<T>(key: string): Promise<T | null> {
     const raw = await this.get(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      // If cache is corrupted / non-JSON (e.g. old format), drop it and fall back to DB.
+      await this.del(key);
+      return null;
+    }
   }
 
   async setJson(key: string, value: unknown, ttlSeconds?: number): Promise<void> {

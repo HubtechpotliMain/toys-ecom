@@ -1,10 +1,10 @@
 import type { ColorScale } from './colors';
 import { primary, accent, success, warning, danger, info } from './colors';
 
-/** Warm coral — playful CTA (children love us) */
+/** Warm orange — energetic primary CTA (logo-aligned) */
 export const joy: ColorScale = primary;
 
-/** Trust blue — parent confidence */
+/** Navy trust blue — parent confidence, logo-aligned */
 export const trust: ColorScale = accent;
 
 /** Energetic highlights — promos, badges */

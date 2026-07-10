@@ -16,7 +16,7 @@ export function CheckoutOrderSummary({ cart, validation }: CheckoutOrderSummaryP
       <FreeShippingBar subtotal={displayCart.subtotal} totals={displayCart.totals} />
       <CartSummary cart={displayCart} showCheckout={false} />
       {validation && (
-        <div className="rounded-friendly border p-4 text-sm" aria-live="polite">
+        <div className="rounded-friendly border border-border/60 bg-surface-snow p-4 text-body-sm shadow-soft" aria-live="polite">
           <div className="flex justify-between font-semibold">
             <span>Total</span>
             <span>₹{validation.totalAmount}</span>

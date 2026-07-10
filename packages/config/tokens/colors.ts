@@ -14,29 +14,29 @@ export type ColorScale = {
 };
 
 export const primary: ColorScale = {
-  50: '#FEF3F1',
-  100: '#FDE4E0',
-  200: '#FAC9C2',
-  300: '#F5A399',
-  400: '#EF7A6B',
-  500: '#E85D4C',
-  600: '#D44E3E',
-  700: '#B33D30',
-  800: '#943328',
-  900: '#7A2D24',
+  50: '#FFF7ED',
+  100: '#FFEDD5',
+  200: '#FED7AA',
+  300: '#FDBA74',
+  400: '#FB923C',
+  500: '#F97316',
+  600: '#EA580C',
+  700: '#C2410C',
+  800: '#9A3412',
+  900: '#7C2D12',
 };
 
 export const accent: ColorScale = {
-  50: '#EFF6FC',
-  100: '#DBEAF8',
-  200: '#B8D5F1',
-  300: '#8BB8E6',
-  400: '#5E9AD9',
-  500: '#4A90D9',
-  600: '#3A73B0',
-  700: '#2F5C8F',
-  800: '#284B75',
-  900: '#233F62',
+  50: '#EFF6FF',
+  100: '#DBEAFE',
+  200: '#BFDBFE',
+  300: '#93C5FD',
+  400: '#60A5FA',
+  500: '#2563EB',
+  600: '#1D4ED8',
+  700: '#1E3A8A',
+  800: '#172554',
+  900: '#0F172A',
 };
 
 export const neutral: ColorScale = {
@@ -110,7 +110,7 @@ export const semanticLight = {
   text: neutral[900],
   textMuted: neutral[500],
   border: neutral[200],
-  ring: 'rgba(232, 93, 76, 0.2)',
+  ring: 'rgba(249, 115, 22, 0.2)',
   overlay: 'rgba(26, 26, 26, 0.5)',
   glass: 'rgba(255, 255, 255, 0.72)',
 };
@@ -121,7 +121,7 @@ export const semanticDark = {
   text: '#F5F5F5',
   textMuted: '#9B9B9B',
   border: '#2A2A2A',
-  ring: 'rgba(240, 112, 96, 0.3)',
+  ring: 'rgba(251, 146, 60, 0.3)',
   overlay: 'rgba(0, 0, 0, 0.6)',
   glass: 'rgba(26, 26, 26, 0.72)',
 };

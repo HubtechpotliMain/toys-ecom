@@ -112,7 +112,7 @@ export function organizationJsonLd() {
     '@type': 'Organization',
     name: 'Khilona Junction',
     url: absoluteUrl('/'),
-    logo: absoluteUrl('/logo.svg'),
+    logo: absoluteUrl('/logo.png'),
     sameAs: [],
   };
 }

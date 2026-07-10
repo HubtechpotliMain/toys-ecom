@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { Button } from '@repo/ui/button';
 import { ChevronDown } from 'lucide-react';
@@ -18,6 +17,7 @@ export function MegaMenu({ discovery, brands }: MegaMenuProps) {
   const occasions = discovery?.occasion ?? [];
 
   return (
+    <nav aria-label="Explore">
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="ghost" className="hidden gap-1 font-medium lg:flex">
@@ -34,8 +34,8 @@ export function MegaMenu({ discovery, brands }: MegaMenuProps) {
             <ul className="space-y-1">
               {AGE_BANDS.map((age) => (
                 <li key={age.href}>
-                  <Link href={age.href} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-mist">
-                    <span>{age.emoji}</span> {age.label}
+                  <Link href={age.href} className="flex items-center gap-2 rounded-button px-2 py-1.5 text-body-sm transition-colors hover:bg-surface-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span aria-hidden>{age.emoji}</span> {age.label}
                   </Link>
                 </li>
               ))}
@@ -109,5 +109,6 @@ export function MegaMenu({ discovery, brands }: MegaMenuProps) {
         </div>
       </PopoverContent>
     </Popover>
+    </nav>
   );
 }

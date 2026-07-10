@@ -6,9 +6,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { adminLoginSchema } from '@repo/types';
 import type { z } from 'zod';
-import { Package2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
+import { BrandLogo } from '@repo/ui/patterns/brand-logo';
 import { FormInput } from '@/components/forms';
 import { loginAdmin } from '@/lib/auth';
 import { ApiError } from '@/lib/api-client';
@@ -52,10 +53,10 @@ export default function LoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Package2 className="h-6 w-6 text-primary" />
+          <div className="mx-auto mb-4 flex justify-center">
+            <BrandLogo className="h-14 w-auto" />
           </div>
-          <CardTitle className="text-2xl">Toy Admin</CardTitle>
+          <CardTitle className="text-2xl">Admin</CardTitle>
           <p className="text-sm text-muted-foreground">Sign in to manage your store</p>
         </CardHeader>
         <CardContent>

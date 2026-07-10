@@ -51,6 +51,7 @@
     "./patterns/announcement-bar": "./src/patterns/announcement-bar.tsx",
     "./patterns/scroll-progress": "./src/patterns/scroll-progress.tsx",
     "./patterns/product-quick-view": "./src/patterns/product-quick-view.tsx",
+    "./patterns/brand-logo": "./src/patterns/brand-logo.tsx",
     "./utils": "./src/lib/utils.ts"
   },
   "scripts": {

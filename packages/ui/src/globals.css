@@ -5,20 +5,20 @@
 @layer base {
   :root {
     /* Brand color scales */
-    --color-joy-50: 6 78% 97%;
-    --color-joy-100: 6 75% 93%;
-    --color-joy-200: 6 72% 86%;
-    --color-joy-300: 6 70% 78%;
-    --color-joy-400: 6 75% 68%;
-    --color-joy-500: 6 78% 60%;
-    --color-joy-600: 6 68% 54%;
-    --color-joy-700: 6 58% 45%;
-    --color-joy-800: 6 50% 38%;
-    --color-joy-900: 6 45% 32%;
+    --color-joy-50: 33 100% 96%;
+    --color-joy-100: 34 100% 92%;
+    --color-joy-200: 32 98% 83%;
+    --color-joy-300: 31 97% 72%;
+    --color-joy-400: 27 96% 61%;
+    --color-joy-500: 25 95% 53%;
+    --color-joy-600: 21 90% 48%;
+    --color-joy-700: 17 88% 40%;
+    --color-joy-800: 15 79% 34%;
+    --color-joy-900: 13 74% 28%;
 
-    --color-trust-500: 211 63% 57%;
-    --color-trust-600: 211 50% 46%;
-    --color-trust-700: 211 50% 38%;
+    --color-trust-500: 221 83% 53%;
+    --color-trust-600: 224 76% 48%;
+    --color-trust-700: 224 64% 33%;
 
     --color-forest-500: 152 51% 37%;
     --color-forest-600: 152 48% 30%;
@@ -54,7 +54,7 @@
     --secondary-foreground: var(--surface-ink);
     --muted: var(--surface-mist);
     --muted-foreground: var(--surface-ink-muted);
-    --accent: 211 63% 96%;
+    --accent: 214 100% 97%;
     --accent-foreground: var(--color-trust-700);
     --destructive: var(--color-ember-500);
     --destructive-foreground: 0 0% 100%;
@@ -79,8 +79,8 @@
     --surface-ink: 0 0% 96%;
     --surface-ink-muted: 0 0% 61%;
 
-    --color-joy-500: 6 82% 65%;
-    --color-joy-700: 6 75% 58%;
+    --color-joy-500: 27 96% 61%;
+    --color-joy-700: 21 90% 48%;
 
     --background: var(--surface-cloud);
     --foreground: var(--surface-ink);

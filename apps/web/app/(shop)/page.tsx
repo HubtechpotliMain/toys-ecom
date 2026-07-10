@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
-import { getHomepageData } from '@/lib/homepage';
-import { HeroCarousel } from '@/components/home/HeroCarousel';
-import { FeaturedCategories } from '@/components/home/FeaturedCategories';
+import { getHomepageData, getDiscoveryNav } from '@/lib/homepage';
+import { ArrivalHero } from '@/components/home/ArrivalHero';
+import { ShopByPassion } from '@/components/home/ShopByPassion';
 import { ShopByAge } from '@/components/home/ShopByAge';
 import { BrandStrip } from '@/components/home/BrandStrip';
 import { FeaturedCollections } from '@/components/home/FeaturedCollections';
@@ -45,15 +45,15 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const data = await getHomepageData();
+  const [data, discovery] = await Promise.all([getHomepageData(), getDiscoveryNav()]);
 
   return (
     <>
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
 
-      <HeroCarousel banners={data.banners} hero={data.hero} />
-      <FeaturedCategories categories={data.categories} />
+      <ArrivalHero />
+      <ShopByPassion interests={discovery?.interest ?? []} />
       <ShopByAge />
       <BrandStrip brands={data.brands} />
       <FeaturedCollections collections={data.collections} />

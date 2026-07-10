@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Carousel, CarouselSlide } from '@repo/ui/carousel';
 import { fadeSlideIn } from '@repo/ui/motion';
+import { TrainAnimation } from '@/components/home/TrainAnimation';
 import type { Banner, HeroSection } from '@/lib/api-types';
 
 interface HeroCarouselProps {
@@ -100,14 +101,15 @@ export function HeroCarousel({ banners, hero }: HeroCarouselProps) {
   if (slides.length === 1) {
     const s = slides[0]!;
     return (
-      <section className="overflow-hidden">
+      <section className="relative overflow-hidden">
         <HeroSlide {...s} priority />
+        <TrainAnimation />
       </section>
     );
   }
 
   return (
-    <section className="overflow-hidden">
+    <section className="relative overflow-hidden">
       <Carousel showDots showProgress showArrows autoplayMs={6000} ariaLabel="Hero carousel">
         {slides.map((slide, i) => (
           <CarouselSlide key={i}>
@@ -115,6 +117,7 @@ export function HeroCarousel({ banners, hero }: HeroCarouselProps) {
           </CarouselSlide>
         ))}
       </Carousel>
+      <TrainAnimation />
     </section>
   );
 }

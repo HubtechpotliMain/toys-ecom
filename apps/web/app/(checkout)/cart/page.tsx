@@ -95,15 +95,15 @@ export default function CartPage() {
       </div>
 
       {hasItems && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-4 backdrop-blur lg:hidden">
-          <div className="mb-2 flex items-center justify-between text-sm">
+        <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-border/60 bg-surface-cloud/95 p-4 shadow-lift backdrop-blur-md lg:hidden">
+          <div className="mb-2 flex items-center justify-between text-body-sm">
             <span className="text-muted-foreground">Total</span>
-            <span className="text-lg font-semibold" aria-live="polite">
+            <span className="text-body-lg font-semibold text-joy-700" aria-live="polite">
               {formatPrice(total)}
             </span>
           </div>
-          <Button asChild size="lg" className="min-h-11 w-full bg-joy-700 hover:bg-joy-600">
-            <Link href="/checkout">Checkout</Link>
+          <Button asChild size="lg" className="min-h-11 w-full">
+            <Link href="/checkout">Proceed to checkout</Link>
           </Button>
         </div>
       )}

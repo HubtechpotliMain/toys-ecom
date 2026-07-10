@@ -45,7 +45,7 @@ export function ProductPageLayout({ product }: ProductPageLayoutProps) {
     <article className="pb-20 md:pb-0">
       <ProductHero product={product} sidebar={sidebar} />
 
-      <div className="mt-12 space-y-12">
+      <div className="container mx-auto mt-12 space-y-16 px-4 md:space-y-24">
         {pdp?.perfectFor && <ProductPerfectFor items={pdp.perfectFor} />}
         {pdp?.highlights && <ProductHighlights items={pdp.highlights} />}
         {pdp?.developmentBenefits && <ProductDevelopmentBenefits items={pdp.developmentBenefits} />}

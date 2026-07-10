@@ -19,17 +19,28 @@ async function seed() {
 
   console.log('Seeding database...');
 
+  console.log('[seed] auth');
   await seedAuth(ctx);
+  console.log('[seed] catalog');
   await seedCatalog(ctx);
+  console.log('[seed] collections');
   await seedCollections(ctx);
+  console.log('[seed] discovery');
   await seedDiscovery(ctx);
+  console.log('[seed] marketing');
   await seedMarketing(ctx);
+  console.log('[seed] cms');
   await seedCms(ctx);
+  console.log('[seed] customers');
   await seedCustomers(ctx);
+  console.log('[seed] warehouse');
   await seedWarehouse(ctx);
+  console.log('[seed] pdp-content');
   await seedPdpContent(ctx);
+  console.log('[seed] orders');
   await seedOrders(ctx);
 
+  console.log('[seed] settings/feature-flags');
   await db
     .insert(settings)
     .values([

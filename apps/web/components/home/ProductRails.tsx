@@ -18,7 +18,7 @@ export function ProductRail({ title, subtitle, products, viewAllHref }: ProductR
   if (!products.length) return null;
 
   return (
-    <section className="container mx-auto px-4 py-12">
+    <section className="container mx-auto px-4 py-16 md:py-24">
       <SectionHeader
         title={title}
         subtitle={subtitle}
@@ -50,7 +50,7 @@ export function NewArrivals({ products }: { products: ProductListItem[] }) {
   return (
     <ProductRail
       title="New Arrivals"
-      subtitle="Fresh picks just landed"
+      subtitle="Fresh from the arrival board — just landed at the station"
       products={products}
       viewAllHref="/collections/new-arrivals"
     />
@@ -61,7 +61,7 @@ export function TrendingProducts({ products }: { products: ProductListItem[] }) 
   if (!products.length) return null;
 
   return (
-    <section className="bg-surface-mist/30 py-12">
+    <section className="bg-surface-mist/30 py-16 md:py-24">
       <div className="container mx-auto px-4">
         <SectionHeader
           title="Trending Now"

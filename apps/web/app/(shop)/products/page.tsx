@@ -52,7 +52,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   return (
     <ShopContainer>
       <PageHeader title="All Products" description="Discover our complete toy collection" />
-      <div className="mb-6">
+      <div className="mb-8">
         <Suspense fallback={null}>
           <ProductFilters />
         </Suspense>

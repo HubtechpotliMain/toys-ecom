@@ -1,17 +1,21 @@
 import type { Metadata } from 'next';
-import { DM_Sans, Inter } from 'next/font/google';
+import { Inter, Manrope } from 'next/font/google';
 import '@repo/ui/globals.css';
 import { Providers } from './providers';
 
-const display = DM_Sans({ subsets: ['latin'], variable: '--font-display' });
+const display = Manrope({ subsets: ['latin'], variable: '--font-display' });
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
   title: {
-    default: 'Toy E-Commerce Admin',
-    template: '%s | Toy Admin',
+    default: 'Khilona Junction Admin',
+    template: '%s | Khilona Junction Admin',
   },
-  description: 'Admin panel for Toy E-Commerce platform',
+  description: 'Admin panel for Khilona Junction',
+  icons: {
+    icon: [{ url: '/favicon.png', type: 'image/png' }],
+    apple: [{ url: '/logo.png', type: 'image/png' }],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

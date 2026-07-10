@@ -6,6 +6,7 @@ import { spacing } from '../tokens/spacing';
 import { shadows } from '../tokens/shadows';
 import { brandShadows } from '../tokens/brand-shadows';
 import { brandSpacing } from '../tokens/brand-spacing';
+import { brandMotion, brandEasing } from '../tokens/brand-motion';
 import { zIndex } from '../tokens/z-index';
 import { screens, containers } from '../tokens/breakpoints';
 
@@ -47,12 +48,22 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
+        signature: ['var(--font-signature)', 'var(--font-signature-fallback)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
       fontSize: { ...fontSize },
       spacing: { ...spacing, ...brandSpacing },
       boxShadow: { ...shadows, ...brandShadows },
       zIndex,
+      transitionDuration: {
+        swift: `${brandMotion.swift}ms`,
+        delight: `${brandMotion.delight}ms`,
+        gentle: `${brandMotion.gentle}ms`,
+      },
+      transitionTimingFunction: {
+        delight: `cubic-bezier(${brandEasing.delight.join(', ')})`,
+        spring: `cubic-bezier(${brandEasing.spring.join(', ')})`,
+      },
       screens,
       colors: {
         border: 'hsl(var(--border))',

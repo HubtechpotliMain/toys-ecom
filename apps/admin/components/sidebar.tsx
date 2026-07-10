@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Package2, LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
+import { LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
+import { BrandLogo } from '@repo/ui/patterns/brand-logo';
 import { cn } from '@repo/ui/utils';
 import { navigation, canAccessNavItem } from '@/lib/navigation';
 import { getCurrentAdmin, logoutAdmin } from '@/lib/auth';
@@ -35,9 +36,8 @@ export function Sidebar() {
       )}
     >
       <div className="flex h-16 items-center justify-between border-b px-4">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-          <Package2 className="h-6 w-6 text-joy-700" />
-          {!collapsed && <span>Toy Admin</span>}
+        <Link href="/dashboard" className="flex items-center gap-2 overflow-hidden">
+          <BrandLogo variant={collapsed ? 'mark' : 'full'} className={collapsed ? 'h-8' : 'h-9'} />
         </Link>
         <Button
           variant="ghost"

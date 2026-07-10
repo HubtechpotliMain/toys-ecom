@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CategoryCard } from '@repo/ui/patterns/category-card';
+import { CategoryCard } from '@/components/cards/CategoryCard';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import { discoveryApi } from '@/lib/api';
@@ -23,16 +23,7 @@ export default async function ExplorePage() {
   }
 
   const cardLink = (href: string, name: string, imageUrl?: string | null) => (
-    <CategoryCard
-      href={href}
-      name={name}
-      imageUrl={imageUrl}
-      renderLink={({ href: h, className, children }) => (
-        <Link href={h} className={className}>
-          {children}
-        </Link>
-      )}
-    />
+    <CategoryCard href={href} name={name} imageUrl={imageUrl} />
   );
 
   return (

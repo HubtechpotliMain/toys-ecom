@@ -1,6 +1,7 @@
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { resolve } from 'path';
 import { getDatabaseUrl } from './load-env';
 
 async function main() {
@@ -10,7 +11,9 @@ async function main() {
   const db = drizzle(client);
 
   console.log('Running migrations...');
-  await migrate(db, { migrationsFolder: './drizzle' });
+  // Use an absolute path so migrations work regardless of process CWD (local, CI, Railway, etc.).
+  const migrationsFolder = resolve(__dirname, '../drizzle');
+  await migrate(db, { migrationsFolder });
   console.log('Migrations complete.');
   await client.end();
 }
