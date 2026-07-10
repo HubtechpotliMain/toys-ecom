@@ -10,7 +10,7 @@ export function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-sticky">
+      <header className="sticky top-0 z-sticky bg-surface-cloud/0">
         <HeaderDesktop />
         <HeaderMobile onOpenMenu={() => setMobileOpen(true)} />
       </header>

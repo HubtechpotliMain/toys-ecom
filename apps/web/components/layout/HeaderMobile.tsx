@@ -28,7 +28,7 @@ export const HeaderMobile = memo(function HeaderMobile({ onOpenMenu }: HeaderMob
         'transition-[background-color,box-shadow,border-color,backdrop-filter] duration-delight ease-delight',
         isTransparent
           ? 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none'
-          : 'border-b border-border/40 bg-surface-cloud/85 shadow-soft backdrop-blur-md supports-[backdrop-filter]:bg-surface-cloud/75',
+          : 'border-b border-border/40 bg-surface-cloud/80 shadow-soft backdrop-blur-md supports-[backdrop-filter]:bg-surface-cloud/72',
       )}
     >
       <div className="relative mx-auto flex h-16 max-w-[100vw] items-center px-3 sm:px-4">
