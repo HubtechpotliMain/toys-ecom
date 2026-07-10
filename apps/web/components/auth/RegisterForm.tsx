@@ -10,7 +10,7 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
-import { BrandLogo } from '@repo/ui/patterns/brand-logo';
+import { BrandLogoLink } from '@/components/common/BrandLogoLink';
 import { authApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 
@@ -44,7 +44,7 @@ export function RegisterForm() {
     <Card className="mx-auto w-full max-w-md">
       <CardHeader className="space-y-3">
         <div className="flex justify-center">
-          <BrandLogo className="h-12 w-auto" />
+          <BrandLogoLink height={48} />
         </div>
         <CardTitle>Create account</CardTitle>
         <CardDescription>Join Khilona Junction to track orders and save favourites</CardDescription>

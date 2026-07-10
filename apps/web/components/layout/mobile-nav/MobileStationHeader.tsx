@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { BrandLogo } from '@repo/ui/patterns/brand-logo';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { mobileNavHeader } from '@/components/layout/mobile-nav/MobileNavMotion';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +33,7 @@ export function MobileStationHeader({ onClose, closeButtonRef }: MobileStationHe
           <X className="h-5 w-5" strokeWidth={1.75} />
         </button>
         <div className="flex min-w-0 flex-1 flex-col items-center text-center">
-          <BrandLogo className="mx-auto h-9 w-auto max-h-9" />
+          <BrandLogo size="mobile" />
           <p className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-joy-600">
             The Station of Joy
           </p>

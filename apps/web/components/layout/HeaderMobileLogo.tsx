@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { BrandLogo } from '@repo/ui/patterns/brand-logo';
+import { BrandLogoLink } from '@/components/common/BrandLogoLink';
 import { HEADER_LOGO_ANIMATION_KEY } from '@/lib/header-constants';
 import { headerEaseDelight, headerMotion } from '@/lib/header-motion';
-import { SITE_NAME } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 interface HeaderMobileLogoProps {
@@ -30,15 +28,7 @@ export function HeaderMobileLogo({ className }: HeaderMobileLogoProps) {
   const shouldFade = mounted && playFade && !reducedMotion;
 
   return (
-    <Link
-      href="/"
-      className={cn(
-        'pointer-events-auto flex items-center justify-center',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2 rounded-button',
-        className,
-      )}
-      aria-label={SITE_NAME}
-    >
+    <div className={cn('pointer-events-auto flex items-center justify-center', className)}>
       {mounted ? (
         <motion.div
           initial={shouldFade ? { opacity: 0 } : false}
@@ -46,11 +36,11 @@ export function HeaderMobileLogo({ className }: HeaderMobileLogoProps) {
           transition={{ duration: reducedMotion ? 0 : headerMotion.gentle, ease: headerEaseDelight }}
           className="flex items-center justify-center"
         >
-          <BrandLogo className="h-10 w-auto max-h-10 sm:max-h-11" />
+          <BrandLogoLink size="mobile" priority />
         </motion.div>
       ) : (
-        <BrandLogo className="h-10 w-auto max-h-10 sm:max-h-11" />
+        <BrandLogoLink size="mobile" priority />
       )}
-    </Link>
+    </div>
   );
 }

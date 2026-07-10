@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
-import { BrandLogo } from '@repo/ui/patterns/brand-logo';
+import { BrandLogoLink } from '@/components/common/BrandLogoLink';
 import { cmsApi } from '@/lib/api';
 import { FOOTER_SHOP, FOOTER_HELP, FOOTER_COMPANY, SITE_NAME } from '@/lib/navigation';
 
@@ -47,9 +47,7 @@ export function Footer() {
       <div className="container mx-auto px-4 py-12">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
-            <Link href="/" className="inline-block" aria-label={SITE_NAME}>
-              <BrandLogo className="h-12 w-auto" />
-            </Link>
+            <BrandLogoLink height={48} className="inline-block" />
             <p className="mt-3 max-w-sm text-sm text-muted-foreground">
               India&apos;s premium toy store. Quality, safety, and joy in every box — delivered to your door.
             </p>

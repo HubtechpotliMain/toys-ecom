@@ -1,4 +1,5 @@
 import type { ProductListItem, ProductPagePayload } from '@repo/types';
+import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { absoluteUrl } from '@/lib/format';
 
 export function productJsonLd(product: ProductPagePayload | {
@@ -112,7 +113,7 @@ export function organizationJsonLd() {
     '@type': 'Organization',
     name: 'Khilona Junction',
     url: absoluteUrl('/'),
-    logo: absoluteUrl('/logo.png'),
+    logo: absoluteUrl(BRAND_LOGO_PATHS.png),
     sameAs: [],
   };
 }

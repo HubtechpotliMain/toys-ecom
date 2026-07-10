@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
-import { BrandLogo } from '@repo/ui/patterns/brand-logo';
-import { DESKTOP_HEADER_NAV, SITE_NAME } from '@/lib/navigation';
+import { BrandLogoLink } from '@/components/common/BrandLogoLink';
+import { DESKTOP_HEADER_NAV } from '@/lib/navigation';
 import { HeaderNavLink } from '@/components/layout/HeaderNavLink';
 import { DesktopMegaMenu } from '@/components/layout/mega-menu/DesktopMegaMenu';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
@@ -49,27 +48,18 @@ export function HeaderDesktop() {
       )}
     >
       <div className="container mx-auto flex h-16 items-center gap-comfort px-comfort">
-        <Link
-          href="/"
-          className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2"
-          aria-label={SITE_NAME}
-        >
-          {mounted ? (
-            <motion.div
-              initial={shouldAnimateLogo ? { opacity: 0 } : false}
-              animate={{ opacity: 1 }}
-              transition={{ duration: reducedMotion ? 0 : headerMotion.gentle, ease: headerEaseDelight }}
-              className={cn(
-                'origin-left transition-transform duration-delight ease-delight',
-                scrolled ? 'scale-[0.92]' : 'scale-100',
-              )}
-            >
-              <BrandLogo className={cn('h-auto w-auto transition-all duration-delight', scrolled ? 'max-h-9' : 'max-h-10')} />
-            </motion.div>
-          ) : (
-            <BrandLogo className="max-h-10" />
-          )}
-        </Link>
+        {mounted ? (
+          <motion.div
+            initial={shouldAnimateLogo ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : headerMotion.gentle, ease: headerEaseDelight }}
+            className="shrink-0"
+          >
+            <BrandLogoLink size="desktop" priority />
+          </motion.div>
+        ) : (
+          <BrandLogoLink size="desktop" priority className="shrink-0" />
+        )}
 
         <nav className="flex shrink-0 items-center gap-4 xl:gap-6" aria-label="Primary">
           <DesktopMegaMenu />

@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Inter, Manrope, Playfair_Display } from 'next/font/
 import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
 import { Providers } from './providers';
+import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 
 const display = Manrope({
   subsets: ['latin'],
@@ -35,11 +36,13 @@ export const metadata: Metadata = {
   description:
     "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+  manifest: BRAND_LOGO_PATHS.manifest,
   icons: {
     icon: [
-      { url: '/favicon.png', type: 'image/png' },
+      { url: BRAND_LOGO_PATHS.favicon, sizes: '32x32' },
+      { url: BRAND_LOGO_PATHS.png, type: 'image/png', sizes: '1774x887' },
     ],
-    apple: [{ url: '/logo.png', type: 'image/png' }],
+    apple: [{ url: BRAND_LOGO_PATHS.appleTouchIcon, sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
     type: 'website',
@@ -47,20 +50,23 @@ export const metadata: Metadata = {
     title: 'Khilona Junction | Premium Toys for Every Age',
     description:
       "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
-    images: [{ url: '/logo.png' }],
+    images: [{ url: BRAND_LOGO_PATHS.ogImage, width: 1774, height: 887, alt: 'Khilona Junction' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Khilona Junction',
     description:
       "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
-    images: ['/logo.png'],
+    images: [BRAND_LOGO_PATHS.ogImage],
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
+      </head>
       <body
         className={`${display.variable} ${inter.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
       >

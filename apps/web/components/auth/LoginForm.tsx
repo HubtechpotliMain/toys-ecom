@@ -11,7 +11,7 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
-import { BrandLogo } from '@repo/ui/patterns/brand-logo';
+import { BrandLogoLink } from '@/components/common/BrandLogoLink';
 import { authApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { mergeCommerceOnLogin } from '@/lib/commerce-merge';
@@ -61,7 +61,7 @@ export function LoginForm() {
       <Card className="border-0 shadow-lg">
         <CardHeader className="space-y-3">
           <div className="flex justify-center">
-            <BrandLogo className="h-12 w-auto" />
+            <BrandLogoLink height={48} />
           </div>
           <CardTitle className="text-2xl">Welcome back</CardTitle>
           <CardDescription>Sign in to your Khilona Junction account</CardDescription>
