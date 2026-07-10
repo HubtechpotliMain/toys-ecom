@@ -1,0 +1,59 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import type { ProductListItem } from '@repo/types';
+import { SearchSection } from '@/components/search/overlay/SearchSection';
+import { formatPrice } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+interface RecentlyViewedSectionProps {
+  products: ProductListItem[];
+  onNavigate: () => void;
+  activeId: string | null;
+  getItemId: (id: string) => string;
+}
+
+export function RecentlyViewedSection({
+  products,
+  onNavigate,
+  activeId,
+  getItemId,
+}: RecentlyViewedSectionProps) {
+  if (products.length === 0) return null;
+
+  return (
+    <SearchSection title="Recently Viewed">
+      <ul className="space-y-1">
+        {products.map((product) => {
+          const id = getItemId(product.id);
+          return (
+            <li key={product.id}>
+              <Link
+                href={`/products/${product.slug}`}
+                id={id}
+                onClick={onNavigate}
+                className={cn(
+                  'flex items-center gap-3 rounded-friendly px-2 py-2',
+                  'transition-[transform,background-color] duration-swift hover:-translate-y-0.5 hover:bg-surface-mist',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500',
+                  activeId === id && 'bg-joy-50',
+                )}
+              >
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
+                  {product.imageUrl ? (
+                    <Image src={product.imageUrl} alt="" fill className="object-cover" sizes="56px" loading="lazy" />
+                  ) : null}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-surface-ink">{product.name}</p>
+                  <p className="text-sm text-joy-700">{formatPrice(product.basePrice)}</p>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </SearchSection>
+  );
+}

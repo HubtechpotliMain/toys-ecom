@@ -1,0 +1,62 @@
+import type { ProductListItem } from '@repo/types';
+import type { SearchResult } from '@/lib/api-types';
+
+/** Unified navigable item for keyboard traversal */
+export type SearchItemType =
+  | 'product'
+  | 'collection'
+  | 'brand'
+  | 'platform'
+  | 'suggestion'
+  | 'trending'
+  | 'history'
+  | 'passion'
+  | 'age'
+  | 'recent-product';
+
+export interface SearchNavItem {
+  id: string;
+  type: SearchItemType;
+  label: string;
+  href: string;
+  subtitle?: string;
+  product?: ProductListItem;
+  badge?: 'new' | 'bestseller';
+}
+
+export interface SearchResultGroup {
+  id: string;
+  title: string;
+  items: SearchNavItem[];
+  viewAllHref?: string;
+}
+
+export interface SearchContext {
+  query: string;
+  results: SearchResult | null;
+  recentSearches: string[];
+}
+
+/**
+ * Extension points for future AI / voice / semantic search.
+ * Wire providers at app bootstrap — do not implement here.
+ */
+export interface SearchEnhancementProvider {
+  id: string;
+  /** Semantic / vector search replacement */
+  semanticSearch?: (query: string, limit?: number) => Promise<SearchResult | null>;
+  /** Voice input transcription */
+  voiceSearch?: () => Promise<string | null>;
+  /** Natural language query parsing */
+  naturalLanguageSearch?: (query: string) => Promise<SearchResult | null>;
+  /** Image-based product discovery */
+  imageSearch?: (file: File) => Promise<SearchResult | null>;
+  /** Contextual AI suggestions in empty / results state */
+  aiRecommendations?: (context: SearchContext) => Promise<SearchNavItem[]>;
+}
+
+export const searchEnhancementRegistry: SearchEnhancementProvider[] = [];
+
+export function registerSearchEnhancement(provider: SearchEnhancementProvider) {
+  searchEnhancementRegistry.push(provider);
+}

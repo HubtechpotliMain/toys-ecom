@@ -14,8 +14,13 @@ import { Button } from '@repo/ui/button';
 import { ThemeToggle } from '@repo/ui/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
 import { useAuthStore } from '@/lib/auth-store';
+import { cn } from '@/lib/utils';
 
-export function ProfileMenu() {
+interface ProfileMenuProps {
+  variant?: 'default' | 'header';
+}
+
+export function ProfileMenu({ variant = 'default' }: ProfileMenuProps) {
   const { isAuthenticated } = useAuth();
   const router = useRouter();
   const clearAuth = useAuthStore((s) => s.clear);
@@ -28,8 +33,22 @@ export function ProfileMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Account menu">
-          <User className="h-5 w-5" />
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Account menu"
+          className={cn(
+            variant === 'header' &&
+              'h-11 w-11 rounded-full p-0 transition-[box-shadow,transform] duration-swift hover:-translate-y-0.5 hover:ring-2 hover:ring-joy-500/25 focus-visible:ring-joy-500',
+          )}
+        >
+          {variant === 'header' ? (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-mist text-surface-ink-muted">
+              <User className="h-5 w-5" strokeWidth={1.75} />
+            </span>
+          ) : (
+            <User className="h-5 w-5" />
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">

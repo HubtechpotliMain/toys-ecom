@@ -10,20 +10,14 @@ export const AGE_BANDS = [
   { label: 'Adults & Collectibles', href: '/explore/age/adults', emoji: '✨' },
 ] as const;
 
-export const MAIN_NAV = [
-  { href: '/explore', label: 'Explore' },
+/** Premium desktop header navigation — sentence case, minimal IA */
+export const DESKTOP_HEADER_NAV = [
+  { href: '/products', label: 'Shop' },
   { href: '/brands', label: 'Brands' },
   { href: '/collections/best-sellers', label: 'Collections' },
-  { href: '/products?sort=popular', label: 'Offers' },
   { href: '/collections/new-arrivals', label: 'New Arrivals' },
-  { href: '/account/orders', label: 'Track Order' },
-] as const;
-
-export const MEGA_QUICK_LINKS = [
-  { href: '/explore/gift-finder', label: 'Gift Finder' },
-  { href: '/collections/gift-ideas', label: 'Gift Collections' },
-  { href: '/collections/outdoor-fun', label: 'Outdoor Toys' },
-  { href: '/products?featured=true', label: 'Trending Toys' },
+  { href: '/collections/gift-ideas', label: 'Gifts' },
+  { href: '/about', label: 'About' },
 ] as const;
 
 export const FOOTER_SHOP = [
@@ -46,11 +40,4 @@ export const FOOTER_COMPANY = [
   { href: '/blog', label: 'Blog' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/terms', label: 'Terms' },
-] as const;
-
-export const EXPLORE_SECTIONS = [
-  { type: 'age', label: 'Explore by Age', href: '/explore#age' },
-  { type: 'interest', label: 'Explore by Interest', href: '/explore#interest' },
-  { type: 'occasion', label: 'Explore by Occasion', href: '/explore#occasion' },
-  { type: 'budget', label: 'Shop by Budget', href: '/explore#budget' },
 ] as const;

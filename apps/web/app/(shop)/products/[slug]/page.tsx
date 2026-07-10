@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { ProductPageLayout } from '@/components/products/pdp';
+import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/json-ld';
 import { absoluteUrl } from '@/lib/format';
@@ -86,6 +87,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <JsonLd data={breadcrumbLd} />
       {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
       <Breadcrumbs items={breadcrumbItems} />
+      <RecentlyViewedTracker
+        product={{
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          basePrice: product.basePrice,
+          compareAtPrice: product.compareAtPrice,
+          imageUrl: product.imageUrl,
+          brandName: product.brand?.name ?? null,
+          isFeatured: product.isFeatured,
+        }}
+      />
       <ProductPageLayout product={product} />
     </ShopContainer>
     </div>
