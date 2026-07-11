@@ -16,6 +16,7 @@ export function HeaderMobileMenuButton({ onClick, className }: HeaderMobileMenuB
   return (
     <motion.button
       type="button"
+      tabIndex={0}
       onClick={onClick}
       aria-label="Open station directory"
       aria-haspopup="dialog"

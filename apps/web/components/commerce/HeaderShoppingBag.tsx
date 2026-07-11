@@ -26,6 +26,7 @@ export function HeaderShoppingBag({ className }: HeaderShoppingBagProps) {
   return (
     <motion.button
       type="button"
+      tabIndex={0}
       onClick={handleClick}
       whileTap={reducedMotion ? undefined : { scale: [1, 0.97, 1] }}
       transition={tapMotion}

@@ -17,6 +17,7 @@ export function HeaderMobileSearch({ className }: HeaderMobileSearchProps) {
   return (
     <motion.button
       type="button"
+      tabIndex={0}
       onClick={open}
       aria-label="Open journey finder search"
       aria-haspopup="dialog"

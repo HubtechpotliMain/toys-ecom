@@ -1,0 +1,65 @@
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mote {
+  position: absolute;
+  top: var(--dust-y);
+  left: var(--dust-x);
+  width: var(--dust-size);
+  height: var(--dust-size);
+  border-radius: 50%;
+  background: var(--dust-color);
+  opacity: var(--dust-o-min);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0.5px);
+  animation: dust-float var(--dust-dur) ease-in-out var(--dust-delay) infinite alternate;
+}
+
+/* Shown from tablet up */
+.fromTablet {
+  display: none;
+}
+
+/* Shown from desktop up */
+.fromDesktop {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .fromTablet {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .fromDesktop {
+    display: block;
+  }
+}
+
+@keyframes dust-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: var(--dust-o-min);
+  }
+  50% {
+    transform: translate3d(var(--dust-dx), var(--dust-dy), 0) scale(1.05);
+    opacity: var(--dust-o-max);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mote {
+    animation: none;
+    will-change: auto;
+    opacity: var(--dust-o-mid);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}

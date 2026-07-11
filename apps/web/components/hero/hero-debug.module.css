@@ -1,0 +1,54 @@
+/* Debug-only overrides — active when Hero section has debugRoot class */
+.debugRoot [data-hero-layer='background'] {
+  outline: 2px dashed rgba(234, 88, 12, 0.9);
+  outline-offset: -2px;
+}
+
+.debugRoot [data-hero-layer='ambientParticles'] {
+  outline: 2px dashed rgba(255, 255, 255, 0.85);
+  outline-offset: -2px;
+}
+
+.debugRoot [data-hero-layer='atmosphericHaze'] {
+  outline: 2px dashed rgba(251, 191, 36, 0.75);
+  outline-offset: -2px;
+}
+
+.debugRoot [data-hero-haze-platform] {
+  filter: blur(60px) !important;
+  background: radial-gradient(
+    ellipse 72% 58% at 48% 62%,
+    rgba(255, 250, 242, 0.25) 0%,
+    rgba(255, 245, 230, 0.12) 38%,
+    transparent 72%
+  ) !important;
+}
+
+.debugRoot [data-hero-layer='train'] {
+  outline: 2px dashed rgba(59, 130, 246, 0.9);
+  outline-offset: -2px;
+}
+
+.debugRoot [data-hero-train-stack] {
+  outline: 1px dashed rgba(59, 130, 246, 0.55);
+  outline-offset: 2px;
+}
+
+.debugRoot [data-hero-train-shadow] {
+  outline: 1px dotted rgba(59, 130, 246, 0.35);
+  outline-offset: 1px;
+}
+
+.debugRoot [data-hero-train] {
+  outline: 1px solid rgba(59, 130, 246, 0.55);
+  outline-offset: 2px;
+}
+
+.debugRoot [data-hero-layer='content'] {
+  outline: 2px dashed rgba(16, 185, 129, 0.9);
+  outline-offset: -2px;
+}
+
+.debugRoot [data-hero-dust] {
+  opacity: 0.35 !important;
+}

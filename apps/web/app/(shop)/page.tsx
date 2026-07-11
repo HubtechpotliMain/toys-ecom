@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { getHomepageData, getDiscoveryNav } from '@/lib/homepage';
-import { ArrivalHero } from '@/components/home/ArrivalHero';
+import { Hero } from '@/components/hero/Hero';
 import { ShopByPassion } from '@/components/home/ShopByPassion';
 import { ShopByAge } from '@/components/home/ShopByAge';
 import { BrandStrip } from '@/components/home/BrandStrip';
@@ -52,7 +52,7 @@ export default async function HomePage() {
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
 
-      <ArrivalHero />
+      <Hero />
       <ShopByPassion interests={discovery?.interest ?? []} />
       <ShopByAge />
       <BrandStrip brands={data.brands} />
