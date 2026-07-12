@@ -39,10 +39,13 @@ export const HERO_TRAIN = {
   mobileLeft: '85%',
   tabletLeft: '55%',
   /**
-   * Milestone 1 — start fully off-screen to the right (no arrival animation yet).
-   * Applied as translateX only; parked layout (bottom/width) stays unchanged.
+   * Milestone 1–2 — enter from fully off-screen right (translateX only).
+   * Delay 1s, then ease-out over 2.8s to the parked layout.
    */
   offscreenTranslateX: '110vw',
+  enterDelayMs: 1000,
+  enterDurationMs: 2800,
+  enterEasing: 'ease-out',
 } as const;
 
 /** @deprecated Prefer HERO_TRAIN — kept for any residual imports */

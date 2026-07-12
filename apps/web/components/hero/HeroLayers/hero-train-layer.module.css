@@ -1,9 +1,9 @@
 /**
- * Khilona Junction Express — cinematic placement (Milestone 4.2 + Milestone 1 hide).
+ * Khilona Junction Express — cinematic placement + Milestone 2 enter.
  *
- * Tokens come from HERO_TRAIN via CSS custom properties on .stack.
- * Milestone 1: --hero-train-x parks the train fully off-screen to the right
- * (translateX only — no opacity / visibility / display tricks).
+ * Milestone 1: start fully off-screen right (translateX only).
+ * Milestone 2: after 1s, ease-out translateX into parked position over 2.8s.
+ * No opacity / dust / blur / door / smoke — movement only.
  */
 
 .stack {
@@ -17,17 +17,20 @@
   --hero-train-tablet-left: 55%;
   --hero-train-desktop-right: -8%;
   --hero-train-tablet-right: -12%;
-  --hero-train-x: 110vw;
+  --hero-train-offscreen-x: 110vw;
+  --hero-train-enter-duration: 2.8s;
+  --hero-train-enter-delay: 1s;
 
   position: absolute;
   pointer-events: none;
   user-select: none;
-  /* Mobile centering + Milestone 1 off-screen offset (translateX only) */
-  transform: translateX(-50%) translateX(var(--hero-train-x));
   transform-origin: bottom center;
   width: clamp(120%, var(--hero-train-mobile-width), 140%);
   bottom: var(--hero-train-mobile-bottom);
   left: var(--hero-train-mobile-left);
+  /* fill-mode both: stay off-screen during delay, hold parked after */
+  animation: hero-train-arrive-mobile var(--hero-train-enter-duration)
+    ease-out var(--hero-train-enter-delay) both;
 }
 
 .body {
@@ -42,6 +45,24 @@
   height: auto;
   pointer-events: none;
   user-select: none;
+}
+
+@keyframes hero-train-arrive-mobile {
+  from {
+    transform: translateX(-50%) translateX(var(--hero-train-offscreen-x));
+  }
+  to {
+    transform: translateX(-50%) translateX(0);
+  }
+}
+
+@keyframes hero-train-arrive {
+  from {
+    transform: translateX(var(--hero-train-offscreen-x));
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 /* 360–389 */
@@ -71,26 +92,26 @@
 /* Tablet — cinematic crop; still mobile background until lg */
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    transform: translateX(var(--hero-train-x));
     transform-origin: bottom right;
     width: clamp(68%, var(--hero-train-tablet-width), 80%);
     bottom: var(--hero-train-tablet-bottom);
     left: auto;
     right: var(--hero-train-tablet-right);
+    animation-name: hero-train-arrive;
   }
 }
 
 /*
- * Desktop — parked layout unchanged; Milestone 1 shifts fully off-screen right.
+ * Desktop — parked layout; enter from off-screen right (translateX only).
  */
 @media (min-width: 1024px) {
   .stack {
-    transform: translateX(var(--hero-train-x));
     transform-origin: bottom right;
     width: clamp(50%, var(--hero-train-desktop-width), 56%);
     bottom: var(--hero-train-desktop-bottom);
     left: auto;
     right: var(--hero-train-desktop-right);
+    animation-name: hero-train-arrive;
   }
 }
 
@@ -130,5 +151,18 @@
     width: clamp(55%, var(--hero-train-desktop-width), 56%);
     bottom: 14%;
     right: -9%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack {
+    animation: none;
+    transform: translateX(-50%) translateX(0);
+  }
+
+  @media (min-width: 768px) {
+    .stack {
+      transform: translateX(0);
+    }
   }
 }

@@ -8,9 +8,8 @@ import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 
 /**
- * Static cinematic train on the platform (Milestone 4.2).
- * Milestone 1: starts fully off-screen to the right via translateX only.
- * Door swap / arrival animation deferred to later milestones.
+ * Cinematic train layer (Milestone 4.2 layout + Milestone 1–2 enter).
+ * Starts off-screen right; after 1s eases in via translateX only (2.8s ease-out).
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   /** Future milestone: flip to true to show open-door art without layout shift. */
@@ -35,7 +34,9 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-tablet-left': HERO_TRAIN.tabletLeft,
             '--hero-train-desktop-right': HERO_TRAIN.desktopRight,
             '--hero-train-tablet-right': HERO_TRAIN.tabletRight,
-            '--hero-train-x': HERO_TRAIN.offscreenTranslateX,
+            '--hero-train-offscreen-x': HERO_TRAIN.offscreenTranslateX,
+            '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
+            '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
           } as CSSProperties
         }
       >
