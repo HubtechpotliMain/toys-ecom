@@ -8,8 +8,8 @@ import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 
 /**
- * Cinematic train (full length) + Milestone 1–3 enter.
- * Off-screen → cubic-bezier decelerate to park. Movement only.
+ * Cinematic train + Milestone 1–4.
+ * Enter with cubic-bezier brake; soft under-wheel dust only while braking.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   /** Future milestone: flip to true to show open-door art without layout shift. */
@@ -33,9 +33,16 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
             '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
             '--hero-train-enter-easing': HERO_TRAIN.enterEasing,
+            '--hero-train-brake-dust-max': HERO_TRAIN.brakeDustMaxOpacity,
+            '--hero-train-brake-dust-duration': `${HERO_TRAIN.brakeDustDurationMs / 1000}s`,
           } as CSSProperties
         }
       >
+        <div
+          className={styles.brakeDust}
+          data-hero-train-brake-dust
+          aria-hidden="true"
+        />
         <div className={styles.body} data-hero-train>
           <Image
             src={asset.webp}
@@ -46,7 +53,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 88vw, (max-width: 1023px) 78vw, 68vw"
+            sizes="(max-width: 767px) 76vw, (max-width: 1023px) 68vw, 56vw"
             className={styles.image}
           />
         </div>
