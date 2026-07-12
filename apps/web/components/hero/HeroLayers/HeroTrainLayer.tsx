@@ -8,8 +8,8 @@ import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 
 /**
- * Cinematic train layer (Milestone 4.2 layout + Milestone 1–2 enter).
- * Starts off-screen right; after 1s eases in via translateX only (2.8s ease-out).
+ * Cinematic train (full length) + Milestone 1–3 enter.
+ * Off-screen → cubic-bezier decelerate to park. Movement only.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   /** Future milestone: flip to true to show open-door art without layout shift. */
@@ -30,13 +30,9 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-mobile-bottom': HERO_TRAIN.mobileBottom,
             '--hero-train-tablet-bottom': HERO_TRAIN.tabletBottom,
             '--hero-train-desktop-bottom': HERO_TRAIN.desktopBottom,
-            '--hero-train-mobile-left': HERO_TRAIN.mobileLeft,
-            '--hero-train-tablet-left': HERO_TRAIN.tabletLeft,
-            '--hero-train-desktop-right': HERO_TRAIN.desktopRight,
-            '--hero-train-tablet-right': HERO_TRAIN.tabletRight,
-            '--hero-train-offscreen-x': HERO_TRAIN.offscreenTranslateX,
             '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
             '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
+            '--hero-train-enter-easing': HERO_TRAIN.enterEasing,
           } as CSSProperties
         }
       >
@@ -50,7 +46,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 130vw, (max-width: 1023px) 74vw, 55vw"
+            sizes="(max-width: 767px) 88vw, (max-width: 1023px) 78vw, 68vw"
             className={styles.image}
           />
         </div>

@@ -1,36 +1,35 @@
 /**
- * Khilona Junction Express — cinematic placement + Milestone 2 enter.
+ * Khilona Junction Express — full-length train + Milestone 3 enter.
  *
- * Milestone 1: start fully off-screen right (translateX only).
- * Milestone 2: after 1s, ease-out translateX into parked position over 2.8s.
- * No opacity / dust / blur / door / smoke — movement only.
+ * Unified left:50% + translateX(-50%) so one keyframe works on all breakpoints
+ * (fixes desktop “pop-in” when var() transforms failed in keyframes).
+ * Full train length stays in-viewport — no intentional rear crop.
+ * Movement only: cubic-bezier deceleration, no dust / door / smoke.
  */
 
 .stack {
-  --hero-train-mobile-width: 130%;
-  --hero-train-tablet-width: 74%;
-  --hero-train-desktop-width: 55%;
+  --hero-train-mobile-width: 88%;
+  --hero-train-tablet-width: 78%;
+  --hero-train-desktop-width: 68%;
   --hero-train-mobile-bottom: 13%;
   --hero-train-tablet-bottom: 13%;
   --hero-train-desktop-bottom: 13.5%;
-  --hero-train-mobile-left: 85%;
-  --hero-train-tablet-left: 55%;
-  --hero-train-desktop-right: -8%;
-  --hero-train-tablet-right: -12%;
-  --hero-train-offscreen-x: 110vw;
   --hero-train-enter-duration: 2.8s;
   --hero-train-enter-delay: 1s;
+  --hero-train-enter-easing: cubic-bezier(0.08, 0.78, 0.12, 1);
 
   position: absolute;
   pointer-events: none;
   user-select: none;
   transform-origin: bottom center;
-  width: clamp(120%, var(--hero-train-mobile-width), 140%);
+  left: 50%;
+  right: auto;
+  width: clamp(84%, var(--hero-train-mobile-width), 92%);
   bottom: var(--hero-train-mobile-bottom);
-  left: var(--hero-train-mobile-left);
-  /* fill-mode both: stay off-screen during delay, hold parked after */
-  animation: hero-train-arrive-mobile var(--hero-train-enter-duration)
-    ease-out var(--hero-train-enter-delay) both;
+  /* both: hold off-screen during delay, hold parked after */
+  animation: hero-train-arrive var(--hero-train-enter-duration)
+    var(--hero-train-enter-easing) var(--hero-train-enter-delay) both;
+  will-change: transform;
 }
 
 .body {
@@ -47,110 +46,73 @@
   user-select: none;
 }
 
-@keyframes hero-train-arrive-mobile {
+/*
+ * Literal 120vw in keyframes — CSS variables inside @keyframes transform
+ * are unreliable and caused desktop to skip the enter (instant park).
+ */
+@keyframes hero-train-arrive {
   from {
-    transform: translateX(-50%) translateX(var(--hero-train-offscreen-x));
+    transform: translateX(-50%) translateX(120vw);
   }
   to {
     transform: translateX(-50%) translateX(0);
   }
 }
 
-@keyframes hero-train-arrive {
-  from {
-    transform: translateX(var(--hero-train-offscreen-x));
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 /* 360–389 */
 @media (min-width: 360px) {
   .stack {
-    width: clamp(122%, var(--hero-train-mobile-width), 140%);
-    left: 82%;
+    width: clamp(84%, var(--hero-train-mobile-width), 92%);
   }
 }
 
-/* 390–429 */
+/* 390+ */
 @media (min-width: 390px) {
   .stack {
-    width: clamp(125%, var(--hero-train-mobile-width), 140%);
-    left: 85%;
+    width: clamp(84%, var(--hero-train-mobile-width), 92%);
   }
 }
 
-/* 430+ phones */
-@media (min-width: 430px) {
-  .stack {
-    width: clamp(128%, var(--hero-train-mobile-width), 140%);
-    left: 85%;
-  }
-}
-
-/* Tablet — cinematic crop; still mobile background until lg */
+/* Tablet */
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    transform-origin: bottom right;
-    width: clamp(68%, var(--hero-train-tablet-width), 80%);
+    width: clamp(72%, var(--hero-train-tablet-width), 84%);
     bottom: var(--hero-train-tablet-bottom);
-    left: auto;
-    right: var(--hero-train-tablet-right);
-    animation-name: hero-train-arrive;
   }
 }
 
-/*
- * Desktop — parked layout; enter from off-screen right (translateX only).
- */
+/* Desktop — full train length in frame */
 @media (min-width: 1024px) {
   .stack {
-    transform-origin: bottom right;
-    width: clamp(50%, var(--hero-train-desktop-width), 56%);
+    width: clamp(60%, var(--hero-train-desktop-width), 74%);
     bottom: var(--hero-train-desktop-bottom);
-    left: auto;
-    right: var(--hero-train-desktop-right);
-    animation-name: hero-train-arrive;
   }
 }
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(52%, var(--hero-train-desktop-width), 56%);
-    right: -7%;
-  }
-}
-
-@media (min-width: 1366px) {
-  .stack {
-    width: clamp(53%, var(--hero-train-desktop-width), 56%);
-    bottom: 13.5%;
-    right: -8%;
+    width: clamp(62%, var(--hero-train-desktop-width), 74%);
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 56%);
+    width: clamp(64%, var(--hero-train-desktop-width), 74%);
     bottom: 13.5%;
-    right: -8%;
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 56%);
+    width: clamp(64%, var(--hero-train-desktop-width), 72%);
     bottom: 13.75%;
-    right: -9%;
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: clamp(55%, var(--hero-train-desktop-width), 56%);
+    width: clamp(64%, var(--hero-train-desktop-width), 72%);
     bottom: 14%;
-    right: -9%;
   }
 }
 
@@ -158,11 +120,5 @@
   .stack {
     animation: none;
     transform: translateX(-50%) translateX(0);
-  }
-
-  @media (min-width: 768px) {
-    .stack {
-      transform: translateX(0);
-    }
   }
 }

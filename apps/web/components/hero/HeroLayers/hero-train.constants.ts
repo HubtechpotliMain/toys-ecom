@@ -1,6 +1,6 @@
 /**
- * Khilona Junction Express — hero train config (Milestone 4.2).
- * Placement tokens drive CSS custom properties; door swap is static until 4.3+.
+ * Khilona Junction Express — hero train config.
+ * Placement tokens + Milestone 1–3 enter (translateX only, cubic-bezier brake).
  */
 
 export const HERO_TRAIN = {
@@ -16,36 +16,26 @@ export const HERO_TRAIN = {
   width: 1435,
   height: 254,
   /**
-   * Cinematic width — rear coaches intentionally crop off-screen.
-   * Mobile 130%: larger than pre-double 95%, small enough that wheels stay in-viewport.
+   * Full-length on screen (no intentional rear crop).
+   * Sized so nose + rear sit inside the viewport with clear margins.
+   * Centered via left: 50% + translateX(-50%).
    */
-  desktopWidth: '55%',
-  tabletWidth: '74%',
-  mobileWidth: '130%',
-  /**
-   * Wheel-to-rail alignment (nearest track only — never on platform).
-   * Mobile bottom lifted so the full silhouette clears the viewport fold.
-   */
+  desktopWidth: '68%',
+  tabletWidth: '78%',
+  mobileWidth: '88%',
+  /** Wheel-to-rail alignment (nearest track — never on platform) */
   desktopBottom: '13.5%',
   tabletBottom: '13%',
   mobileBottom: '13%',
-  /** Stronger negative right — more rear coaches past the viewport */
-  desktopRight: '-8%',
-  tabletRight: '-12%',
   /**
-   * Mobile left anchor with translateX(-50%):
-   * nose stays in frame; rear coaches exit right.
+   * Milestone 1–3 — enter from off-screen right.
+   * Start fast → decelerate → stop (cubic-bezier ease-out brake).
    */
-  mobileLeft: '85%',
-  tabletLeft: '55%',
-  /**
-   * Milestone 1–2 — enter from fully off-screen right (translateX only).
-   * Delay 1s, then ease-out over 2.8s to the parked layout.
-   */
-  offscreenTranslateX: '110vw',
+  offscreenTranslateX: '120vw',
   enterDelayMs: 1000,
   enterDurationMs: 2800,
-  enterEasing: 'ease-out',
+  /** Fast start, natural slowdown, soft settle on the rails */
+  enterEasing: 'cubic-bezier(0.08, 0.78, 0.12, 1)',
 } as const;
 
 /** @deprecated Prefer HERO_TRAIN — kept for any residual imports */
