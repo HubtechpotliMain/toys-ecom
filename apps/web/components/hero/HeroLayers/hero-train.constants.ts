@@ -17,26 +17,26 @@ export const HERO_TRAIN = {
   height: 254,
   /**
    * Cinematic width — rear coaches intentionally crop off-screen.
-   * Mobile is ~2× prior height (190% width vs 95%) while keeping aspect ratio.
+   * Mobile 130%: larger than pre-double 95%, small enough that wheels stay in-viewport.
    */
   desktopWidth: '55%',
   tabletWidth: '74%',
-  mobileWidth: '190%',
+  mobileWidth: '130%',
   /**
    * Wheel-to-rail alignment (nearest track only — never on platform).
-   * Retuned after scale-up so the taller silhouette stays on rails.
+   * Mobile bottom lifted so the full silhouette clears the viewport fold.
    */
   desktopBottom: '13.5%',
   tabletBottom: '13%',
-  mobileBottom: '8%',
+  mobileBottom: '13%',
   /** Stronger negative right — more rear coaches past the viewport */
   desktopRight: '-8%',
   tabletRight: '-12%',
   /**
    * Mobile left anchor with translateX(-50%):
-   * center near right half so the nose stays in frame and most coaches exit right.
+   * nose stays in frame; rear coaches exit right.
    */
-  mobileLeft: '98%',
+  mobileLeft: '85%',
   tabletLeft: '55%',
 } as const;
 
