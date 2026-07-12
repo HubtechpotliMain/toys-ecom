@@ -7,13 +7,13 @@
  */
 
 .stack {
-  --hero-train-mobile-width: 95%;
+  --hero-train-mobile-width: 190%;
   --hero-train-tablet-width: 74%;
   --hero-train-desktop-width: 55%;
-  --hero-train-mobile-bottom: 9.5%;
+  --hero-train-mobile-bottom: 8%;
   --hero-train-tablet-bottom: 13%;
   --hero-train-desktop-bottom: 13.5%;
-  --hero-train-mobile-left: 70%;
+  --hero-train-mobile-left: 98%;
   --hero-train-tablet-left: 55%;
   --hero-train-desktop-right: -8%;
   --hero-train-tablet-right: -12%;
@@ -23,8 +23,8 @@
   user-select: none;
   transform: translate3d(-50%, 0, 0);
   transform-origin: bottom center;
-  /* Mobile: ~+19% vs prior 80% — cinematic, rear exits right */
-  width: clamp(88%, var(--hero-train-mobile-width), 98%);
+  /* Mobile: ~2× prior height via width (aspect preserved); rear exits right */
+  width: clamp(170%, var(--hero-train-mobile-width), 200%);
   bottom: var(--hero-train-mobile-bottom);
   left: var(--hero-train-mobile-left);
 }
@@ -46,24 +46,24 @@
 /* 360–389 */
 @media (min-width: 360px) {
   .stack {
-    width: clamp(90%, var(--hero-train-mobile-width), 98%);
-    left: 68%;
+    width: clamp(175%, var(--hero-train-mobile-width), 200%);
+    left: 96%;
   }
 }
 
 /* 390–429 */
 @media (min-width: 390px) {
   .stack {
-    width: clamp(92%, var(--hero-train-mobile-width), 98%);
-    left: 70%;
+    width: clamp(180%, var(--hero-train-mobile-width), 200%);
+    left: 98%;
   }
 }
 
 /* 430+ phones */
 @media (min-width: 430px) {
   .stack {
-    width: clamp(93%, var(--hero-train-mobile-width), 98%);
-    left: 70%;
+    width: clamp(185%, var(--hero-train-mobile-width), 200%);
+    left: 98%;
   }
 }
 

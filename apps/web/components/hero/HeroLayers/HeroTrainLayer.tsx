@@ -47,7 +47,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 95vw, (max-width: 1023px) 74vw, 55vw"
+            sizes="(max-width: 767px) 190vw, (max-width: 1023px) 74vw, 55vw"
             className={styles.image}
           />
         </div>
