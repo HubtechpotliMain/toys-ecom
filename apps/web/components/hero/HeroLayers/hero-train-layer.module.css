@@ -1,21 +1,32 @@
 /**
- * Khilona Junction Express — static placement (Milestone 4.2).
- * No motion, shadows, or effects. Wheels sit on the visible railway.
+ * Khilona Junction Express — cinematic static placement (Milestone 4.2).
  *
- * Mobile / tablet (< lg): portrait station composition
- * Desktop (≥ 1024px): wide station — train parked on right-half tracks
+ * Tokens come from HERO_TRAIN via CSS custom properties on .stack.
+ * Rear coaches intentionally crop past the right edge — nose stays visible.
+ * No motion, shadows, or proportion-altering transforms.
  */
 
 .stack {
+  --hero-train-mobile-width: 80%;
+  --hero-train-tablet-width: 64%;
+  --hero-train-desktop-width: 48%;
+  --hero-train-mobile-bottom: 10%;
+  --hero-train-tablet-bottom: 14%;
+  --hero-train-desktop-bottom: 14%;
+  --hero-train-mobile-left: 62%;
+  --hero-train-tablet-left: 55%;
+  --hero-train-desktop-right: -4%;
+  --hero-train-tablet-right: -8%;
+
   position: absolute;
   pointer-events: none;
   user-select: none;
   transform: translate3d(-50%, 0, 0);
   transform-origin: bottom center;
-  /* Mobile: 45–55% viewport width, full train visible on tracks */
-  width: clamp(45%, 50vw, 55%);
-  bottom: clamp(7%, 9vh, 11%);
-  left: 52%;
+  /* Mobile: 70–80% viewport — cinematic, rear may exit right */
+  width: clamp(70%, var(--hero-train-mobile-width), 80%);
+  bottom: var(--hero-train-mobile-bottom);
+  left: var(--hero-train-mobile-left);
 }
 
 .body {
@@ -32,87 +43,92 @@
   user-select: none;
 }
 
-/* 360–390 */
+/* 360–389 */
 @media (min-width: 360px) {
   .stack {
-    width: clamp(46%, 51vw, 54%);
-    bottom: clamp(7.5%, 9.5vh, 11.5%);
-    left: 52%;
+    width: clamp(72%, var(--hero-train-mobile-width), 80%);
+    left: 60%;
   }
 }
 
-/* 390–430 */
+/* 390–429 */
 @media (min-width: 390px) {
   .stack {
-    width: clamp(47%, 52vw, 55%);
-    bottom: clamp(8%, 10vh, 12%);
-    left: 53%;
+    width: clamp(74%, var(--hero-train-mobile-width), 80%);
+    left: 62%;
   }
 }
 
 /* 430+ phones */
 @media (min-width: 430px) {
   .stack {
-    width: clamp(48%, 52vw, 55%);
-    bottom: clamp(8%, 10vh, 12%);
-    left: 54%;
+    width: clamp(76%, var(--hero-train-mobile-width), 80%);
+    left: 62%;
   }
 }
 
-/* Tablet — still mobile background until lg */
+/* Tablet — cinematic crop like desktop; still mobile background until lg */
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    width: clamp(46%, 48vw, 52%);
-    bottom: clamp(7%, 9vh, 11%);
-    left: 55%;
+    transform: translate3d(0, 0, 0);
+    transform-origin: bottom right;
+    width: clamp(58%, var(--hero-train-tablet-width), 68%);
+    bottom: var(--hero-train-tablet-bottom);
+    left: auto;
+    right: var(--hero-train-tablet-right);
   }
 }
 
 /*
- * Desktop — right half, parked in front of station wing.
- * Width 22–28% (hard cap 30%). Never covers left typography.
+ * Desktop — life-size on the nearest track.
+ * Width 42–48%. Negative right crops rear coaches off-screen.
  */
 @media (min-width: 1024px) {
   .stack {
     transform: translate3d(0, 0, 0);
     transform-origin: bottom right;
-    width: clamp(22%, 25vw, 28%);
-    max-width: 30%;
-    bottom: clamp(6%, 8vh, 10%);
+    width: clamp(42%, var(--hero-train-desktop-width), 48%);
+    bottom: var(--hero-train-desktop-bottom);
     left: auto;
-    right: clamp(6%, 8vw, 12%);
+    right: var(--hero-train-desktop-right);
   }
 }
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(23%, 25vw, 27%);
-    bottom: clamp(6.5%, 8.5vh, 10.5%);
-    right: clamp(7%, 9vw, 12%);
+    width: clamp(44%, var(--hero-train-desktop-width), 48%);
+    right: -3%;
+  }
+}
+
+@media (min-width: 1366px) {
+  .stack {
+    width: clamp(45%, var(--hero-train-desktop-width), 48%);
+    bottom: 14%;
+    right: -4%;
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(23%, 26vw, 28%);
-    bottom: clamp(7%, 9vh, 11%);
-    right: clamp(8%, 10vw, 13%);
+    width: clamp(46%, var(--hero-train-desktop-width), 48%);
+    bottom: 14%;
+    right: -4%;
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(24%, 26vw, 28%);
-    bottom: clamp(7.5%, 9.5vh, 11.5%);
-    right: clamp(9%, 11vw, 14%);
+    width: clamp(46%, var(--hero-train-desktop-width), 48%);
+    bottom: 14.5%;
+    right: -5%;
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: min(26vw, 28%);
-    max-width: 30%;
-    bottom: clamp(8%, 10vh, 12%);
-    right: clamp(10%, 12vw, 14%);
+    width: clamp(46%, var(--hero-train-desktop-width), 48%);
+    bottom: 15%;
+    right: -5%;
   }
 }

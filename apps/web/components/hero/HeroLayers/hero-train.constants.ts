@@ -1,25 +1,46 @@
-/** Official Khilona Junction Express — hero train layer assets (Milestone 4.2) */
+/**
+ * Khilona Junction Express — hero train config (Milestone 4.2).
+ * Placement tokens drive CSS custom properties; door swap is static until 4.3+.
+ */
 
-export const HERO_TRAIN_PATHS = {
-  default: {
-    /** Primary delivery format */
+export const HERO_TRAIN = {
+  closed: {
     webp: '/Train/train-default.webp',
-    /** Fallback for browsers without WebP */
     png: '/Train/train-default.png',
   },
-  /** Reserved for Milestone 4.3+ door animation — not used in static integration */
-  openDoor: {
+  open: {
     webp: '/Train/train-open-door.webp',
     png: '/Train/train-open-door.png',
   },
+  /** Intrinsic size of trimmed art (transparent padding removed) */
+  width: 1435,
+  height: 254,
+  /** Cinematic width — rear coaches intentionally crop off-screen */
+  desktopWidth: '48%',
+  tabletWidth: '64%',
+  mobileWidth: '80%',
+  /**
+   * Wheel-to-rail alignment (nearest visible track in first viewport).
+   * Tuned so the train clears sticky chrome and sits on rails under 100svh.
+   */
+  desktopBottom: '14%',
+  tabletBottom: '14%',
+  mobileBottom: '10%',
+  /** Slightly negative right — rear coaches crop; nose stays in frame */
+  desktopRight: '-4%',
+  tabletRight: '-8%',
+  /** Mobile left anchor; translateX(-50%) keeps the nose in frame while rear exits right */
+  mobileLeft: '62%',
+  tabletLeft: '55%',
 } as const;
 
-/** First passenger door center ≈ 26.5% from the locomotive nose (source art) */
+/** @deprecated Prefer HERO_TRAIN — kept for any residual imports */
+export const HERO_TRAIN_PATHS = {
+  default: HERO_TRAIN.closed,
+  openDoor: HERO_TRAIN.open,
+} as const;
+
 export const HERO_TRAIN_DOOR_RATIO = 0.265;
 
-/**
- * Trimmed source art dimensions (transparent padding removed) —
- * prevents layout shift and keeps wheels on the rail line.
- */
-export const HERO_TRAIN_WIDTH = 1435;
-export const HERO_TRAIN_HEIGHT = 254;
+export const HERO_TRAIN_WIDTH = HERO_TRAIN.width;
+export const HERO_TRAIN_HEIGHT = HERO_TRAIN.height;
