@@ -15,22 +15,25 @@ export const HERO_TRAIN = {
   /** Intrinsic size of trimmed art (transparent padding removed) */
   width: 1435,
   height: 254,
-  /** Cinematic width — rear coaches intentionally crop off-screen */
-  desktopWidth: '48%',
-  tabletWidth: '64%',
-  mobileWidth: '80%',
   /**
-   * Wheel-to-rail alignment (nearest visible track in first viewport).
-   * Tuned so the train clears sticky chrome and sits on rails under 100svh.
+   * Cinematic width — rear coaches intentionally crop off-screen.
+   * Desktop ~+14% vs prior 48%; mobile ~+19% vs prior 80%.
    */
-  desktopBottom: '14%',
-  tabletBottom: '14%',
-  mobileBottom: '10%',
-  /** Slightly negative right — rear coaches crop; nose stays in frame */
-  desktopRight: '-4%',
-  tabletRight: '-8%',
-  /** Mobile left anchor; translateX(-50%) keeps the nose in frame while rear exits right */
-  mobileLeft: '62%',
+  desktopWidth: '55%',
+  tabletWidth: '74%',
+  mobileWidth: '95%',
+  /**
+   * Wheel-to-rail alignment (nearest track only — never on platform).
+   * Retuned after scale-up so the taller silhouette stays on rails.
+   */
+  desktopBottom: '13.5%',
+  tabletBottom: '13%',
+  mobileBottom: '9.5%',
+  /** Stronger negative right — more rear coaches past the viewport */
+  desktopRight: '-8%',
+  tabletRight: '-12%',
+  /** Mobile left anchor; translateX(-50%) keeps the nose in frame */
+  mobileLeft: '70%',
   tabletLeft: '55%',
 } as const;
 

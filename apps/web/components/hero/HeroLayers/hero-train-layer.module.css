@@ -7,24 +7,24 @@
  */
 
 .stack {
-  --hero-train-mobile-width: 80%;
-  --hero-train-tablet-width: 64%;
-  --hero-train-desktop-width: 48%;
-  --hero-train-mobile-bottom: 10%;
-  --hero-train-tablet-bottom: 14%;
-  --hero-train-desktop-bottom: 14%;
-  --hero-train-mobile-left: 62%;
+  --hero-train-mobile-width: 95%;
+  --hero-train-tablet-width: 74%;
+  --hero-train-desktop-width: 55%;
+  --hero-train-mobile-bottom: 9.5%;
+  --hero-train-tablet-bottom: 13%;
+  --hero-train-desktop-bottom: 13.5%;
+  --hero-train-mobile-left: 70%;
   --hero-train-tablet-left: 55%;
-  --hero-train-desktop-right: -4%;
-  --hero-train-tablet-right: -8%;
+  --hero-train-desktop-right: -8%;
+  --hero-train-tablet-right: -12%;
 
   position: absolute;
   pointer-events: none;
   user-select: none;
   transform: translate3d(-50%, 0, 0);
   transform-origin: bottom center;
-  /* Mobile: 70–80% viewport — cinematic, rear may exit right */
-  width: clamp(70%, var(--hero-train-mobile-width), 80%);
+  /* Mobile: ~+19% vs prior 80% — cinematic, rear exits right */
+  width: clamp(88%, var(--hero-train-mobile-width), 98%);
   bottom: var(--hero-train-mobile-bottom);
   left: var(--hero-train-mobile-left);
 }
@@ -46,33 +46,33 @@
 /* 360–389 */
 @media (min-width: 360px) {
   .stack {
-    width: clamp(72%, var(--hero-train-mobile-width), 80%);
-    left: 60%;
+    width: clamp(90%, var(--hero-train-mobile-width), 98%);
+    left: 68%;
   }
 }
 
 /* 390–429 */
 @media (min-width: 390px) {
   .stack {
-    width: clamp(74%, var(--hero-train-mobile-width), 80%);
-    left: 62%;
+    width: clamp(92%, var(--hero-train-mobile-width), 98%);
+    left: 70%;
   }
 }
 
 /* 430+ phones */
 @media (min-width: 430px) {
   .stack {
-    width: clamp(76%, var(--hero-train-mobile-width), 80%);
-    left: 62%;
+    width: clamp(93%, var(--hero-train-mobile-width), 98%);
+    left: 70%;
   }
 }
 
-/* Tablet — cinematic crop like desktop; still mobile background until lg */
+/* Tablet — cinematic crop; still mobile background until lg */
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
     transform: translate3d(0, 0, 0);
     transform-origin: bottom right;
-    width: clamp(58%, var(--hero-train-tablet-width), 68%);
+    width: clamp(68%, var(--hero-train-tablet-width), 80%);
     bottom: var(--hero-train-tablet-bottom);
     left: auto;
     right: var(--hero-train-tablet-right);
@@ -80,14 +80,14 @@
 }
 
 /*
- * Desktop — life-size on the nearest track.
- * Width 42–48%. Negative right crops rear coaches off-screen.
+ * Desktop — ~+14% vs prior 48%.
+ * Negative right crops more rear coaches; nose stays visible.
  */
 @media (min-width: 1024px) {
   .stack {
     transform: translate3d(0, 0, 0);
     transform-origin: bottom right;
-    width: clamp(42%, var(--hero-train-desktop-width), 48%);
+    width: clamp(50%, var(--hero-train-desktop-width), 56%);
     bottom: var(--hero-train-desktop-bottom);
     left: auto;
     right: var(--hero-train-desktop-right);
@@ -96,39 +96,39 @@
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(44%, var(--hero-train-desktop-width), 48%);
-    right: -3%;
+    width: clamp(52%, var(--hero-train-desktop-width), 56%);
+    right: -7%;
   }
 }
 
 @media (min-width: 1366px) {
   .stack {
-    width: clamp(45%, var(--hero-train-desktop-width), 48%);
-    bottom: 14%;
-    right: -4%;
+    width: clamp(53%, var(--hero-train-desktop-width), 56%);
+    bottom: 13.5%;
+    right: -8%;
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(46%, var(--hero-train-desktop-width), 48%);
-    bottom: 14%;
-    right: -4%;
+    width: clamp(54%, var(--hero-train-desktop-width), 56%);
+    bottom: 13.5%;
+    right: -8%;
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(46%, var(--hero-train-desktop-width), 48%);
-    bottom: 14.5%;
-    right: -5%;
+    width: clamp(54%, var(--hero-train-desktop-width), 56%);
+    bottom: 13.75%;
+    right: -9%;
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: clamp(46%, var(--hero-train-desktop-width), 48%);
-    bottom: 15%;
-    right: -5%;
+    width: clamp(55%, var(--hero-train-desktop-width), 56%);
+    bottom: 14%;
+    right: -9%;
   }
 }
