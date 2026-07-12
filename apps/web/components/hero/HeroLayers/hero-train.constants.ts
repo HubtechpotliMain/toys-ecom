@@ -23,11 +23,13 @@ export const HERO_TRAIN = {
   tabletWidth: '85%',
   mobileWidth: '96%',
   /**
-   * Desktop sits on the platform (higher). Mobile/tablet near rail.
+   * Wheel-to-rail alignment (not on platform).
    */
   desktopBottom: '28%',
   tabletBottom: '18%',
   mobileBottom: '16%',
+  /** Lower train onto rails (~55px) without changing size */
+  desktopRailOffsetPx: 60,
   enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,

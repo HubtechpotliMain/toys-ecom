@@ -10,6 +10,7 @@
   --hero-train-mobile-bottom: 16%;
   --hero-train-tablet-bottom: 18%;
   --hero-train-desktop-bottom: 28%;
+  --hero-train-desktop-rail-offset: 60px;
   --hero-train-enter-duration: 2.5s;
   --hero-train-enter-delay: 2s;
   --hero-train-brake-dust-max: 0.16;
@@ -144,11 +145,11 @@
   }
 }
 
-/* Desktop — platform height, full train flush right */
+/* Desktop — flush right; lowered onto railway rails */
 @media (min-width: 1024px) {
   .stack {
     width: clamp(64%, var(--hero-train-desktop-width), 78%);
-    bottom: var(--hero-train-desktop-bottom);
+    bottom: calc(var(--hero-train-desktop-bottom) - var(--hero-train-desktop-rail-offset));
     left: auto;
     right: 0;
   }
@@ -162,28 +163,28 @@
 @media (min-width: 1280px) {
   .stack {
     width: clamp(66%, var(--hero-train-desktop-width), 76%);
-    bottom: 24.5%;
+    bottom: calc(28.5% - var(--hero-train-desktop-rail-offset));
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
     width: clamp(68%, var(--hero-train-desktop-width), 76%);
-    bottom: 25%;
+    bottom: calc(29% - var(--hero-train-desktop-rail-offset));
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
     width: clamp(68%, var(--hero-train-desktop-width), 74%);
-    bottom: 25.5%;
+    bottom: calc(29.5% - var(--hero-train-desktop-rail-offset));
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
     width: clamp(66%, var(--hero-train-desktop-width), 72%);
-    bottom: 26%;
+    bottom: calc(30% - var(--hero-train-desktop-rail-offset));
   }
 }
 

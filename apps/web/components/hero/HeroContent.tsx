@@ -10,6 +10,7 @@ import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { useHasMounted } from '@/components/hero/hooks/useHasMounted';
 import { useHeroTimeline } from '@/components/hero/hooks/useHeroTimeline';
 import { HERO_TIMELINE } from '@/components/hero/motion/HeroTimeline';
+import ctaStyles from '@/components/hero/hero-cta.module.css';
 import { cn } from '@/lib/utils';
 
 /** Warm ivory — luxury sunrise typography */
@@ -73,8 +74,8 @@ function HeroCtas({ visible, reducedMotion }: { visible: boolean; reducedMotion:
   return (
     <div
       className={cn(
-        'pointer-events-auto mt-8 flex flex-col items-center gap-3 sm:mt-10 sm:flex-row sm:gap-4 lg:mt-12 lg:items-start',
-        !visible && !reducedMotion && 'pointer-events-none',
+        ctaStyles.group,
+        !visible && !reducedMotion && ctaStyles.groupInactive,
       )}
       data-hero-cta-group
       data-hero-cta-visible={visible ? 'true' : 'false'}
@@ -94,10 +95,11 @@ function HeroCtas({ visible, reducedMotion }: { visible: boolean; reducedMotion:
                 ease: [0, 0, 0.2, 1],
               }
         }
+        className="flex w-full justify-center lg:w-auto lg:justify-start"
       >
         <Link
           href="/collections/best-sellers"
-          className="inline-flex min-h-11 items-center justify-center rounded-md bg-joy-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-joy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-400 focus-visible:ring-offset-2"
+          className={ctaStyles.primary}
         >
           Shop Now
         </Link>
@@ -118,10 +120,11 @@ function HeroCtas({ visible, reducedMotion }: { visible: boolean; reducedMotion:
                 delay: 0.06,
               }
         }
+        className="flex w-full justify-center lg:w-auto lg:justify-start"
       >
         <Link
           href="/collections/new-arrivals"
-          className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/50 bg-white/10 px-6 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+          className={ctaStyles.secondary}
         >
           Explore Collection
         </Link>
