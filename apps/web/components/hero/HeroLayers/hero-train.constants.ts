@@ -16,11 +16,12 @@ export const HERO_TRAIN = {
   width: 1435,
   height: 254,
   /**
-   * Shorter display of the asset; rear flush to the right edge (no trailing gap).
+   * Mobile: large presence for visitors. Desktop: shorter.
+   * Rear flush to the right edge (no trailing gap).
    */
   desktopWidth: '52%',
-  tabletWidth: '64%',
-  mobileWidth: '78%',
+  tabletWidth: '72%',
+  mobileWidth: '96%',
   /** Wheel-to-rail alignment (nearest track — never on platform) */
   desktopBottom: '13.5%',
   tabletBottom: '13%',

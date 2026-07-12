@@ -7,8 +7,8 @@
  */
 
 .stack {
-  --hero-train-mobile-width: 78%;
-  --hero-train-tablet-width: 64%;
+  --hero-train-mobile-width: 96%;
+  --hero-train-tablet-width: 72%;
   --hero-train-desktop-width: 52%;
   --hero-train-mobile-bottom: 13%;
   --hero-train-tablet-bottom: 13%;
@@ -26,7 +26,7 @@
   /* Flush rear to the right — no empty track after the train end */
   left: auto;
   right: 0;
-  width: clamp(72%, var(--hero-train-mobile-width), 82%);
+  width: clamp(90%, var(--hero-train-mobile-width), 98%);
   bottom: var(--hero-train-mobile-bottom);
   /* Held off-screen until `.enter` starts the animation after mount */
   transform: translateX(110%);
@@ -130,19 +130,19 @@
 
 @media (min-width: 360px) {
   .stack {
-    width: clamp(72%, var(--hero-train-mobile-width), 82%);
+    width: clamp(90%, var(--hero-train-mobile-width), 98%);
   }
 }
 
 @media (min-width: 390px) {
   .stack {
-    width: clamp(72%, var(--hero-train-mobile-width), 82%);
+    width: clamp(92%, var(--hero-train-mobile-width), 98%);
   }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    width: clamp(58%, var(--hero-train-tablet-width), 70%);
+    width: clamp(66%, var(--hero-train-tablet-width), 80%);
     bottom: var(--hero-train-tablet-bottom);
   }
 
