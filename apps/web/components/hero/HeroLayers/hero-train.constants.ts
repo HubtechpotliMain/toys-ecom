@@ -38,6 +38,11 @@ export const HERO_TRAIN = {
    */
   mobileLeft: '85%',
   tabletLeft: '55%',
+  /**
+   * Milestone 1 — start fully off-screen to the right (no arrival animation yet).
+   * Applied as translateX only; parked layout (bottom/width) stays unchanged.
+   */
+  offscreenTranslateX: '110vw',
 } as const;
 
 /** @deprecated Prefer HERO_TRAIN — kept for any residual imports */

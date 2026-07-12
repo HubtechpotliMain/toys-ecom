@@ -9,7 +9,8 @@ import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 
 /**
  * Static cinematic train on the platform (Milestone 4.2).
- * Door swap is ready via `isDoorOpen`; arrival animation deferred to later milestones.
+ * Milestone 1: starts fully off-screen to the right via translateX only.
+ * Door swap / arrival animation deferred to later milestones.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   /** Future milestone: flip to true to show open-door art without layout shift. */
@@ -34,6 +35,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-tablet-left': HERO_TRAIN.tabletLeft,
             '--hero-train-desktop-right': HERO_TRAIN.desktopRight,
             '--hero-train-tablet-right': HERO_TRAIN.tabletRight,
+            '--hero-train-x': HERO_TRAIN.offscreenTranslateX,
           } as CSSProperties
         }
       >

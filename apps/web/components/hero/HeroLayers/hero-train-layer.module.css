@@ -1,9 +1,9 @@
 /**
- * Khilona Junction Express — cinematic static placement (Milestone 4.2).
+ * Khilona Junction Express — cinematic placement (Milestone 4.2 + Milestone 1 hide).
  *
  * Tokens come from HERO_TRAIN via CSS custom properties on .stack.
- * Rear coaches intentionally crop past the right edge — nose stays visible.
- * No motion, shadows, or proportion-altering transforms.
+ * Milestone 1: --hero-train-x parks the train fully off-screen to the right
+ * (translateX only — no opacity / visibility / display tricks).
  */
 
 .stack {
@@ -17,13 +17,14 @@
   --hero-train-tablet-left: 55%;
   --hero-train-desktop-right: -8%;
   --hero-train-tablet-right: -12%;
+  --hero-train-x: 110vw;
 
   position: absolute;
   pointer-events: none;
   user-select: none;
-  transform: translate3d(-50%, 0, 0);
+  /* Mobile centering + Milestone 1 off-screen offset (translateX only) */
+  transform: translateX(-50%) translateX(var(--hero-train-x));
   transform-origin: bottom center;
-  /* Mobile: full train height in-viewport; rear still exits right */
   width: clamp(120%, var(--hero-train-mobile-width), 140%);
   bottom: var(--hero-train-mobile-bottom);
   left: var(--hero-train-mobile-left);
@@ -70,7 +71,7 @@
 /* Tablet — cinematic crop; still mobile background until lg */
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    transform: translate3d(0, 0, 0);
+    transform: translateX(var(--hero-train-x));
     transform-origin: bottom right;
     width: clamp(68%, var(--hero-train-tablet-width), 80%);
     bottom: var(--hero-train-tablet-bottom);
@@ -80,12 +81,11 @@
 }
 
 /*
- * Desktop — ~+14% vs prior 48%.
- * Negative right crops more rear coaches; nose stays visible.
+ * Desktop — parked layout unchanged; Milestone 1 shifts fully off-screen right.
  */
 @media (min-width: 1024px) {
   .stack {
-    transform: translate3d(0, 0, 0);
+    transform: translateX(var(--hero-train-x));
     transform-origin: bottom right;
     width: clamp(50%, var(--hero-train-desktop-width), 56%);
     bottom: var(--hero-train-desktop-bottom);
