@@ -1,46 +1,45 @@
 /**
- * Khilona Junction Express — enter + brake dust + open-door swap.
- *
- * Dust: soft under-wheel haze during braking only (opacity under 0.2),
- * continues fading after park (not killed by .parked). No smoke/sparks/particles.
- * Door: stacked images, instant visibility swap — same size/position.
+ * Cinematic train — timeline-driven enter, post-stop dust, open-door swap.
+ * GPU transforms only. Rear may crop past the right edge; nose stays visible.
  */
 
 .stack {
-  --hero-train-mobile-width: 96%;
+  --hero-train-mobile-width: 95%;
   --hero-train-tablet-width: 72%;
-  --hero-train-desktop-width: 58%;
+  --hero-train-desktop-width: 55%;
   --hero-train-mobile-bottom: 16%;
   --hero-train-tablet-bottom: 16%;
   --hero-train-desktop-bottom: 16.5%;
-  --hero-train-enter-duration: 2.8s;
-  --hero-train-enter-delay: 1s;
-  --hero-train-brake-dust-max: 0.195;
-  --hero-train-brake-dust-duration: 3.6s;
+  --hero-train-enter-duration: 2.5s;
+  --hero-train-enter-delay: 2s;
+  --hero-train-brake-dust-max: 0.16;
+  --hero-train-brake-dust-delay: 4.6s;
+  --hero-train-brake-dust-duration: 0.7s;
 
   position: absolute;
   pointer-events: none;
   user-select: none;
-  transform-origin: bottom right;
-  left: auto;
-  right: 0;
+  transform-origin: bottom left;
+  /* Nose in frame; rear may extend past the right edge */
+  left: 2%;
+  right: auto;
   width: clamp(90%, var(--hero-train-mobile-width), 98%);
   bottom: var(--hero-train-mobile-bottom);
-  transform: translateX(110%);
+  transform: translate3d(110%, 0, 0);
   will-change: transform;
 }
 
 .enter {
   animation-name: hero-train-arrive;
   animation-duration: var(--hero-train-enter-duration);
-  animation-timing-function: cubic-bezier(0.08, 0.78, 0.12, 1);
+  animation-timing-function: cubic-bezier(0.18, 0.82, 0.22, 1);
   animation-delay: var(--hero-train-enter-delay);
   animation-fill-mode: both;
 }
 
 .parked {
   animation: none;
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .body {
@@ -48,14 +47,6 @@
   z-index: 2;
   width: 100%;
   line-height: 0;
-}
-
-.image {
-  display: block;
-  width: 100%;
-  height: auto;
-  pointer-events: none;
-  user-select: none;
 }
 
 .imageLayer {
@@ -79,88 +70,59 @@
 }
 
 /**
- * Soft ballast dust at the wheel contact line.
- * z-index above undercarriage so haze reads on opaque train art (still under 0.2).
+ * Brake dust — only after stop (4.6s), ~700ms, behind rear wheels.
+ * Soft haze only; no smoke / sparks / particles.
  */
 .brakeDust {
   position: absolute;
-  z-index: 3;
-  left: 2%;
-  right: 1%;
-  bottom: -12%;
-  height: 36%;
+  z-index: 1;
+  left: auto;
+  right: 4%;
+  width: 38%;
+  bottom: -8%;
+  height: 32%;
   pointer-events: none;
   user-select: none;
   opacity: 0;
   transform: translate3d(0, 0, 0);
-  filter: blur(2.5px);
+  filter: blur(3px);
   background:
     radial-gradient(
-      ellipse 30% 100% at 14% 78%,
-      rgba(220, 200, 165, var(--hero-train-brake-dust-max)) 0%,
-      rgba(220, 200, 165, 0) 68%
+      ellipse 70% 80% at 55% 70%,
+      rgba(210, 190, 155, var(--hero-train-brake-dust-max)) 0%,
+      rgba(210, 190, 155, 0) 72%
     ),
     radial-gradient(
-      ellipse 34% 100% at 38% 82%,
-      rgba(212, 192, 158, calc(var(--hero-train-brake-dust-max) * 0.98)) 0%,
-      rgba(212, 192, 158, 0) 70%
-    ),
-    radial-gradient(
-      ellipse 32% 95% at 62% 80%,
-      rgba(205, 186, 152, calc(var(--hero-train-brake-dust-max) * 0.95)) 0%,
-      rgba(205, 186, 152, 0) 68%
-    ),
-    radial-gradient(
-      ellipse 28% 90% at 86% 76%,
-      rgba(198, 180, 148, calc(var(--hero-train-brake-dust-max) * 0.9)) 0%,
-      rgba(198, 180, 148, 0) 66%
-    ),
-    linear-gradient(
-      to top,
-      rgba(190, 172, 140, calc(var(--hero-train-brake-dust-max) * 0.75)) 0%,
-      rgba(190, 172, 140, calc(var(--hero-train-brake-dust-max) * 0.35)) 28%,
-      rgba(190, 172, 140, 0) 55%
+      ellipse 55% 70% at 75% 78%,
+      rgba(200, 180, 145, calc(var(--hero-train-brake-dust-max) * 0.85)) 0%,
+      rgba(200, 180, 145, 0) 70%
     );
 }
 
-/* Dust runs with enter; keep running after .parked so it can fade out */
-.enter .brakeDust {
+.enter .brakeDust,
+.parked .brakeDust {
   animation-name: hero-train-brake-dust;
   animation-duration: var(--hero-train-brake-dust-duration);
-  animation-timing-function: linear;
-  animation-delay: var(--hero-train-enter-delay);
+  animation-timing-function: ease-out;
+  animation-delay: var(--hero-train-brake-dust-delay);
   animation-fill-mode: both;
 }
 
 @keyframes hero-train-arrive {
   from {
-    transform: translateX(110%);
+    transform: translate3d(110%, 0, 0);
   }
   to {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-/*
- * Visible only while braking (mid→late), then fade after stop.
- * Train enter 2.8s; dust 3.6s so fade continues after park.
- */
 @keyframes hero-train-brake-dust {
-  0%,
-  28% {
+  0% {
     opacity: 0;
   }
-  42% {
-    opacity: 0.7;
-  }
-  55% {
+  25% {
     opacity: 1;
-  }
-  72% {
-    opacity: 0.85;
-  }
-  88% {
-    opacity: 0.35;
   }
   100% {
     opacity: 0;
@@ -176,58 +138,61 @@
 @media (min-width: 390px) {
   .stack {
     width: clamp(92%, var(--hero-train-mobile-width), 98%);
+    left: 0;
   }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    width: clamp(66%, var(--hero-train-tablet-width), 80%);
+    width: clamp(66%, var(--hero-train-tablet-width), 78%);
     bottom: var(--hero-train-tablet-bottom);
-  }
-
-  .brakeDust {
-    height: 40%;
-    filter: blur(3.5px);
+    left: 4%;
   }
 }
 
 @media (min-width: 1024px) {
   .stack {
-    width: clamp(50%, var(--hero-train-desktop-width), 64%);
+    width: clamp(48%, var(--hero-train-desktop-width), 60%);
     bottom: var(--hero-train-desktop-bottom);
+    /* Slight overflow so rear coaches can leave the frame */
+    left: 8%;
+    right: auto;
   }
 
   .brakeDust {
-    height: 38%;
-    filter: blur(4px);
-    bottom: -8%;
+    right: 2%;
+    width: 32%;
   }
 }
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(52%, var(--hero-train-desktop-width), 64%);
+    width: clamp(50%, var(--hero-train-desktop-width), 58%);
+    left: 10%;
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 62%);
+    width: clamp(50%, var(--hero-train-desktop-width), 58%);
     bottom: 16.5%;
+    left: 12%;
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 60%);
+    width: clamp(50%, var(--hero-train-desktop-width), 56%);
     bottom: 16.75%;
+    left: 14%;
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: clamp(52%, var(--hero-train-desktop-width), 58%);
+    width: clamp(48%, var(--hero-train-desktop-width), 55%);
     bottom: 17%;
+    left: 16%;
   }
 }
 
@@ -236,10 +201,12 @@
   .enter,
   .parked {
     animation: none;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 
-  .enter .brakeDust {
+  .brakeDust,
+  .enter .brakeDust,
+  .parked .brakeDust {
     animation: none;
     opacity: 0;
   }

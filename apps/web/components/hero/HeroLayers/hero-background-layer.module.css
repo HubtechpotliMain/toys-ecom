@@ -1,0 +1,52 @@
+/**
+ * Hero background — instant station + subtle cloud drift from 0.5s.
+ * Transform-only drift; no layout animation. Same image assets.
+ */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.drift {
+  position: absolute;
+  inset: -3% -4%;
+  width: 108%;
+  height: 106%;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.driftActive {
+  animation-name: hero-cloud-drift;
+  animation-duration: 90s;
+  animation-timing-function: ease-in-out;
+  animation-delay: 0.5s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
+}
+
+.image {
+  object-fit: cover;
+  object-position: center bottom;
+}
+
+@keyframes hero-cloud-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(-1.6%, 0.4%, 0) scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift,
+  .driftActive {
+    animation: none;
+    transform: translate3d(0, 0, 0);
+    will-change: auto;
+  }
+}

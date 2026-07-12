@@ -31,6 +31,8 @@
   will-change: transform;
   transform: translate3d(0, 0, 0);
   animation: haze-drift ease-in-out infinite alternate;
+  animation-delay: 0.5s;
+  animation-fill-mode: both;
 }
 
 /* Platform floor — wide low radial (mobile 3–4%) */
@@ -95,6 +97,18 @@
   );
   filter: blur(100px);
   pointer-events: none;
+  opacity: 0.85;
+  will-change: opacity, filter;
+}
+
+.sunBreath {
+  animation-name: hero-sun-breath;
+  animation-duration: 5.5s;
+  animation-timing-function: ease-in-out;
+  animation-delay: 1.2s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
 }
 
 @media (min-width: 768px) {
@@ -195,10 +209,26 @@
   }
 }
 
+@keyframes hero-sun-breath {
+  from {
+    opacity: 0.75;
+    filter: blur(100px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(108px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drift {
     animation: none;
     will-change: auto;
     transform: translate3d(0, 0, 0);
+  }
+
+  .sunBreath {
+    animation: none;
+    opacity: 0.9;
   }
 }
