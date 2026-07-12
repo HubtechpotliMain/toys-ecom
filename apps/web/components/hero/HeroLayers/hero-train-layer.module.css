@@ -1,107 +1,118 @@
-/**
- * Khilona Junction Express composition stack (Task 4.2.1).
- * Shadow → contact haze → train — grouped so future animation moves as one unit.
- *
- * Mobile bg until 1024px; desktop station photo from 1024px — align train to each.
- */
-
-.stack {
-  position: absolute;
-  pointer-events: none;
-  user-select: none;
-  transform: translate3d(-50%, 0, 0);
-  transform-origin: bottom center;
-  /* Mobile: centered on visible tracks, 40–48% hero width */
-  width: clamp(40%, 44vw, 48%);
-  bottom: clamp(5.5%, 7.5vh, 9.5%);
-  left: 50%;
-}
-
-.body {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-}
-
-.picture {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1536 / 1024;
-  line-height: 0;
-}
-
-.image {
-  display: block;
-  width: 100%;
-  height: auto;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* 320px — small phones */
-@media (min-width: 320px) {
-  .stack {
-    width: clamp(40%, 43vw, 47%);
-    bottom: clamp(5%, 7vh, 9%);
-  }
-}
-
-/* 375px */
-@media (min-width: 375px) {
-  .stack {
-    width: clamp(41%, 44vw, 47%);
-    bottom: clamp(5.5%, 7.5vh, 9.5%);
-  }
-}
-
-/* 430px */
-@media (min-width: 430px) {
-  .stack {
-    width: clamp(42%, 44vw, 46%);
-    bottom: clamp(6%, 8vh, 10%);
-  }
-}
-
-/* 768px — still mobile background until lg */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .stack {
-    width: clamp(40%, 42vw, 46%);
-    bottom: clamp(6.5%, 8vh, 10%);
-    left: 52%;
-  }
-}
-
-/* Desktop — tracks sit lower-left in the station photo */
-@media (min-width: 1024px) {
-  .stack {
-    transform: translate3d(0, 0, 0);
-    transform-origin: bottom left;
-    width: clamp(28%, 30vw, 32%);
-    bottom: clamp(1.25%, 2vh, 3.5%);
-    left: 24%;
-  }
-}
-
-@media (min-width: 1280px) {
-  .stack {
-    bottom: clamp(1.5%, 2.25vh, 3.75%);
-    left: 26%;
-  }
-}
-
-@media (min-width: 1440px) {
-  .stack {
-    width: clamp(28%, 30vw, 31%);
-    bottom: clamp(1.75%, 2.5vh, 4%);
-    left: 27%;
-  }
-}
-
-@media (min-width: 1920px) {
-  .stack {
-    width: min(30vw, 34rem);
-    bottom: clamp(2%, 3vh, 4.5%);
-    left: 28%;
-  }
-}
-
+/**
+ * Khilona Junction Express — static placement (Milestone 4.2).
+ * No motion, shadows, or effects. Wheels sit on the visible railway.
+ *
+ * Mobile / tablet (< lg): portrait station composition
+ * Desktop (≥ 1024px): wide station — train parked on right-half tracks
+ */
+
+.stack {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  transform: translate3d(-50%, 0, 0);
+  transform-origin: bottom center;
+  /* Mobile: 45–55% viewport width, full train visible on tracks */
+  width: clamp(45%, 50vw, 55%);
+  bottom: clamp(7%, 9vh, 11%);
+  left: 52%;
+}
+
+.body {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 360–390 */
+@media (min-width: 360px) {
+  .stack {
+    width: clamp(46%, 51vw, 54%);
+    bottom: clamp(7.5%, 9.5vh, 11.5%);
+    left: 52%;
+  }
+}
+
+/* 390–430 */
+@media (min-width: 390px) {
+  .stack {
+    width: clamp(47%, 52vw, 55%);
+    bottom: clamp(8%, 10vh, 12%);
+    left: 53%;
+  }
+}
+
+/* 430+ phones */
+@media (min-width: 430px) {
+  .stack {
+    width: clamp(48%, 52vw, 55%);
+    bottom: clamp(8%, 10vh, 12%);
+    left: 54%;
+  }
+}
+
+/* Tablet — still mobile background until lg */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .stack {
+    width: clamp(46%, 48vw, 52%);
+    bottom: clamp(7%, 9vh, 11%);
+    left: 55%;
+  }
+}
+
+/*
+ * Desktop — right half, parked in front of station wing.
+ * Width 22–28% (hard cap 30%). Never covers left typography.
+ */
+@media (min-width: 1024px) {
+  .stack {
+    transform: translate3d(0, 0, 0);
+    transform-origin: bottom right;
+    width: clamp(22%, 25vw, 28%);
+    max-width: 30%;
+    bottom: clamp(6%, 8vh, 10%);
+    left: auto;
+    right: clamp(6%, 8vw, 12%);
+  }
+}
+
+@media (min-width: 1280px) {
+  .stack {
+    width: clamp(23%, 25vw, 27%);
+    bottom: clamp(6.5%, 8.5vh, 10.5%);
+    right: clamp(7%, 9vw, 12%);
+  }
+}
+
+@media (min-width: 1440px) {
+  .stack {
+    width: clamp(23%, 26vw, 28%);
+    bottom: clamp(7%, 9vh, 11%);
+    right: clamp(8%, 10vw, 13%);
+  }
+}
+
+@media (min-width: 1600px) {
+  .stack {
+    width: clamp(24%, 26vw, 28%);
+    bottom: clamp(7.5%, 9.5vh, 11.5%);
+    right: clamp(9%, 11vw, 14%);
+  }
+}
+
+@media (min-width: 1920px) {
+  .stack {
+    width: min(26vw, 28%);
+    max-width: 30%;
+    bottom: clamp(8%, 10vh, 12%);
+    right: clamp(10%, 12vw, 14%);
+  }
+}

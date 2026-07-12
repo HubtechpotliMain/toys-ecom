@@ -1,8 +1,8 @@
 /**
  * Semantic stacking order for hero visual layers (low → high).
  *
- * Background → Details → Haze → Dust → Train (shadow + contact haze + body) → Clock → Content
- * Train sits on the platform beneath typography; haze is the ambient bed for future steam.
+ * Background → Details → Haze → Dust → Train → Clock → Content
+ * Train sits above haze / below typography (Milestone 4.2 static placement).
  */
 export const HERO_LAYER_Z_INDEX = {
   background: 1,

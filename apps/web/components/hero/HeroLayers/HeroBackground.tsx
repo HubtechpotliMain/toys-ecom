@@ -28,29 +28,31 @@ export const HeroBackground = memo(function HeroBackground() {
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.background} layer="background">
       <motion.div className="absolute inset-0" variants={fadeIn} {...motionProps} aria-hidden>
-        {/* Mobile: portrait station composition — WebP primary (~142KB) */}
+        {/* Mobile — full portrait station + tracks */}
         <div className="absolute inset-0 overflow-hidden lg:hidden">
-          <div className="absolute inset-x-0 bottom-0 h-[118%] min-h-full">
-            <Image
-              src={HERO_BACKGROUND_PATHS.mobile.webp}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-[center_bottom]"
-            />
-          </div>
+          <Image
+            src={HERO_BACKGROUND_PATHS.mobile.webp}
+            alt=""
+            fill
+            priority
+            quality={100}
+            unoptimized
+            sizes="100vw"
+            className="object-cover object-[center_bottom]"
+          />
         </div>
 
-        {/* Desktop: wide station composition — WebP primary (~174KB) */}
+        {/* Desktop — full wide station + railway (no right-crop zoom) */}
         <div className="absolute inset-0 hidden overflow-hidden lg:block">
           <Image
             src={HERO_BACKGROUND_PATHS.desktop.webp}
             alt=""
             fill
             priority
+            quality={100}
+            unoptimized
             sizes="100vw"
-            className="origin-right scale-[1.06] object-cover object-[84%_center]"
+            className="object-cover object-[center_bottom]"
           />
         </div>
       </motion.div>
