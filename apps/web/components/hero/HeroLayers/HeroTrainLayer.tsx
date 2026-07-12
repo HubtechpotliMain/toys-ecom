@@ -9,7 +9,6 @@ import {
   type CSSProperties,
 } from 'react';
 import Image from 'next/image';
-import { useReducedMotion } from 'framer-motion';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
 import { HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
@@ -18,22 +17,15 @@ import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 import { cn } from '@/lib/utils';
 
 /**
- * Cinematic train — timeline enter @ 2.0s, stop @ 4.5s, dust @ 4.6s, door @ 5.0s.
+ * Cinematic train — enter always runs (desktop was broken by reduced-motion).
+ * Right-flush park, platform height on desktop, instant open-door swap.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
-  const reducedMotion = useReducedMotion() === true;
   const [enter, setEnter] = useState(false);
   const [parked, setParked] = useState(false);
   const [doorOpen, setDoorOpen] = useState(false);
 
   useEffect(() => {
-    if (reducedMotion) {
-      setEnter(true);
-      setParked(true);
-      setDoorOpen(true);
-      return;
-    }
-
     let alive = true;
     let failsafeId: ReturnType<typeof setTimeout> | undefined;
     let doorId: ReturnType<typeof setTimeout> | undefined;
@@ -49,6 +41,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       }, HERO_TRAIN.doorOpenAtMs);
     };
 
+    // Start after paint so CSS animation always begins from frame 0
     const id = requestAnimationFrame(() => {
       requestAnimationFrame(start);
     });
@@ -59,7 +52,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       if (failsafeId !== undefined) clearTimeout(failsafeId);
       if (doorId !== undefined) clearTimeout(doorId);
     };
-  }, [reducedMotion]);
+  }, []);
 
   const onArriveEnd = useCallback((event: AnimationEvent<HTMLDivElement>) => {
     if (event.animationName.includes('hero-train-arrive')) {
@@ -85,8 +78,6 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-mobile-bottom': HERO_TRAIN.mobileBottom,
             '--hero-train-tablet-bottom': HERO_TRAIN.tabletBottom,
             '--hero-train-desktop-bottom': HERO_TRAIN.desktopBottom,
-            '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
-            '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
             '--hero-train-brake-dust-max': HERO_TRAIN.brakeDustMaxOpacity,
             '--hero-train-brake-dust-delay': `${HERO_TRAIN.brakeDustDelayMs / 1000}s`,
             '--hero-train-brake-dust-duration': `${HERO_TRAIN.brakeDustDurationMs / 1000}s`,
@@ -108,7 +99,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 95vw, (max-width: 1023px) 72vw, 55vw"
+            sizes="(max-width: 767px) 96vw, (max-width: 1023px) 85vw, 72vw"
             className={cn(styles.imageLayer, doorOpen && styles.imageHidden)}
             data-hero-train-asset="closed"
           />
@@ -121,7 +112,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 95vw, (max-width: 1023px) 72vw, 55vw"
+            sizes="(max-width: 767px) 96vw, (max-width: 1023px) 85vw, 72vw"
             className={cn(
               styles.imageLayer,
               styles.imageLayerAbs,
