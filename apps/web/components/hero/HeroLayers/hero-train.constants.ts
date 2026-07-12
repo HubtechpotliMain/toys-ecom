@@ -1,6 +1,6 @@
 /**
  * Khilona Junction Express — hero train config.
- * Placement + enter (cubic-bezier) + Milestone 4 brake dust.
+ * Right-flush park (no gap after rear) + mount-gated enter + brake dust.
  */
 
 export const HERO_TRAIN = {
@@ -16,29 +16,23 @@ export const HERO_TRAIN = {
   width: 1435,
   height: 254,
   /**
-   * Full length in frame with platform breathing room after the rear.
-   * Slightly left-biased park so right edge keeps clear track/platform.
+   * Shorter display of the asset; rear flush to the right edge (no trailing gap).
    */
-  desktopWidth: '56%',
-  tabletWidth: '68%',
-  mobileWidth: '76%',
+  desktopWidth: '52%',
+  tabletWidth: '64%',
+  mobileWidth: '78%',
   /** Wheel-to-rail alignment (nearest track — never on platform) */
   desktopBottom: '13.5%',
   tabletBottom: '13%',
   mobileBottom: '13%',
   /**
-   * Milestone 1–3 — enter from off-screen right.
-   * Start fast → decelerate → stop (cubic-bezier ease-out brake).
+   * Enter from off-screen right → decelerate → park flush right.
+   * Animation is applied after client mount so desktop never skips enter.
    */
-  offscreenTranslateX: '120vw',
   enterDelayMs: 1000,
   enterDurationMs: 2800,
-  /** Fast start, natural slowdown, soft settle on the rails */
   enterEasing: 'cubic-bezier(0.08, 0.78, 0.12, 1)',
-  /**
-   * Milestone 4 — brake dust under wheels.
-   * Peaks while decelerating, fades after stop. Max opacity under 0.2.
-   */
+  /** Milestone 4 — brake dust under wheels (max under 0.2) */
   brakeDustMaxOpacity: 0.18,
   brakeDustDurationMs: 3400,
 } as const;

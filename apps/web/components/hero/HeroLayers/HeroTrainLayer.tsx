@@ -1,26 +1,44 @@
 'use client';
 
-import { memo, type CSSProperties } from 'react';
+import { memo, useEffect, useState, type CSSProperties } from 'react';
 import Image from 'next/image';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
 import { HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
+import { cn } from '@/lib/utils';
 
 /**
- * Cinematic train + Milestone 1–4.
- * Enter with cubic-bezier brake; soft under-wheel dust only while braking.
+ * Cinematic train — right-flush park, mount-gated enter, brake dust.
+ * Enter starts only after client mount so desktop never skips the slide-in.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   /** Future milestone: flip to true to show open-door art without layout shift. */
   const isDoorOpen = false;
   const asset = isDoorOpen ? HERO_TRAIN.open : HERO_TRAIN.closed;
+  const [enter, setEnter] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const start = () => {
+      if (alive) setEnter(true);
+    };
+    // Double rAF: wait until after paint so CSS animation always begins from frame 0
+    const id = requestAnimationFrame(() => {
+      requestAnimationFrame(start);
+    });
+    return () => {
+      alive = false;
+      cancelAnimationFrame(id);
+    };
+  }, []);
 
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.train} layer="train">
       <div
-        className={styles.stack}
+        className={cn(styles.stack, enter && styles.enter)}
         data-hero-train-stack
+        data-hero-train-enter={enter ? 'true' : 'false'}
         aria-hidden="true"
         style={
           {
@@ -53,7 +71,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 76vw, (max-width: 1023px) 68vw, 56vw"
+            sizes="(max-width: 767px) 78vw, (max-width: 1023px) 64vw, 52vw"
             className={styles.image}
           />
         </div>
