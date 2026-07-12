@@ -24,12 +24,16 @@ export const HERO_TRAIN = {
   mobileWidth: '96%',
   /**
    * Wheel-to-rail alignment (not on platform).
+   * Extra drop onto rails: desktop ~6cm visual (~200px), mobile ~2.5cm (~55px).
    */
   desktopBottom: '28%',
   tabletBottom: '18%',
   mobileBottom: '16%',
-  /** Lower train onto rails (~55px) without changing size */
-  desktopRailOffsetPx: 60,
+  /** Total desktop drop from the platform token onto the rails (~5–7cm) */
+  desktopRailOffsetPx: 155,
+  /** Mobile / tablet extra drop onto the rails (~2–3cm) */
+  mobileExtraDropPx: 30,
+  tabletExtraDropPx: 40,
   enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,

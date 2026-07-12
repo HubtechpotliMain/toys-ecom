@@ -79,6 +79,8 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-tablet-bottom': HERO_TRAIN.tabletBottom,
             '--hero-train-desktop-bottom': HERO_TRAIN.desktopBottom,
             '--hero-train-desktop-rail-offset': `${HERO_TRAIN.desktopRailOffsetPx}px`,
+            '--hero-train-mobile-extra-drop': `${HERO_TRAIN.mobileExtraDropPx}px`,
+            '--hero-train-tablet-extra-drop': `${HERO_TRAIN.tabletExtraDropPx}px`,
             '--hero-train-brake-dust-max': HERO_TRAIN.brakeDustMaxOpacity,
             '--hero-train-brake-dust-delay': `${HERO_TRAIN.brakeDustDelayMs / 1000}s`,
             '--hero-train-brake-dust-duration': `${HERO_TRAIN.brakeDustDurationMs / 1000}s`,
