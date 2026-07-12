@@ -1,7 +1,6 @@
 'use client';
 
 import { memo } from 'react';
-import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { SmileOLetter } from '@/components/home/SmileOLetter';
 import { TaglineEngraved } from '@/components/home/TaglineEngraved';
@@ -9,8 +8,6 @@ import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { useHasMounted } from '@/components/hero/hooks/useHasMounted';
 import { useHeroTimeline } from '@/components/hero/hooks/useHeroTimeline';
-import { HERO_TIMELINE } from '@/components/hero/motion/HeroTimeline';
-import ctaStyles from '@/components/hero/hero-cta.module.css';
 import { cn } from '@/lib/utils';
 
 /** Warm ivory — luxury sunrise typography */
@@ -70,69 +67,6 @@ function HeadingLetters() {
   );
 }
 
-function HeroCtas({ visible, reducedMotion }: { visible: boolean; reducedMotion: boolean }) {
-  return (
-    <div
-      className={cn(
-        ctaStyles.group,
-        !visible && !reducedMotion && ctaStyles.groupInactive,
-      )}
-      data-hero-cta-group
-      data-hero-cta-visible={visible ? 'true' : 'false'}
-    >
-      <motion.div
-        initial={false}
-        animate={
-          visible
-            ? { opacity: 1, y: 0 }
-            : { opacity: 0, y: 12 }
-        }
-        transition={
-          reducedMotion
-            ? { duration: 0 }
-            : {
-                duration: HERO_TIMELINE.ctaDuration / 1000,
-                ease: [0, 0, 0.2, 1],
-              }
-        }
-        className="flex w-full justify-center lg:w-auto lg:justify-start"
-      >
-        <Link
-          href="/collections/best-sellers"
-          className={ctaStyles.primary}
-        >
-          Shop Now
-        </Link>
-      </motion.div>
-      <motion.div
-        initial={false}
-        animate={
-          visible
-            ? { opacity: 1, y: 0 }
-            : { opacity: 0, y: 12 }
-        }
-        transition={
-          reducedMotion
-            ? { duration: 0 }
-            : {
-                duration: HERO_TIMELINE.ctaDuration / 1000,
-                ease: [0, 0, 0.2, 1],
-                delay: 0.06,
-              }
-        }
-        className="flex w-full justify-center lg:w-auto lg:justify-start"
-      >
-        <Link
-          href="/collections/new-arrivals"
-          className={ctaStyles.secondary}
-        >
-          Explore Collection
-        </Link>
-      </motion.div>
-    </div>
-  );
-}
-
 function ScrollIndicator({ visible, reducedMotion }: { visible: boolean; reducedMotion: boolean }) {
   return (
     <div
@@ -170,8 +104,7 @@ function ScrollIndicator({ visible, reducedMotion }: { visible: boolean; reduced
 }
 
 /**
- * Hero copy — visible at 0.0s. CTAs @ 5.5s. Scroll cue @ 6.0s.
- * Layout / typography classes unchanged; only reveal timing wired to timeline.
+ * Hero copy — visible at 0.0s. Scroll cue @ 6.0s.
  */
 export const HeroContent = memo(function HeroContent() {
   const mounted = useHasMounted();
@@ -204,10 +137,6 @@ export const HeroContent = memo(function HeroContent() {
             <div className="relative mt-10 hidden lg:block">
               <TaglineEngraved animate={false} delay={0} />
             </div>
-
-            {mounted ? (
-              <HeroCtas visible={timeline.showCta} reducedMotion={reducedMotion} />
-            ) : null}
           </div>
         </div>
 
