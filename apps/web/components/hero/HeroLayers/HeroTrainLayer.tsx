@@ -16,15 +16,13 @@ import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 import { cn } from '@/lib/utils';
 
 /**
- * Cinematic train — right-flush park, mount-gated enter, brake dust.
- * Failsafe + onAnimationEnd force parked so desktop never stays off-screen.
+ * Cinematic train — enter, brake dust (M4), instant open-door swap (M5).
+ * Both door assets preloaded and stacked for zero layout shift on swap.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
-  /** Future milestone: flip to true to show open-door art without layout shift. */
-  const isDoorOpen = false;
-  const asset = isDoorOpen ? HERO_TRAIN.open : HERO_TRAIN.closed;
   const [enter, setEnter] = useState(false);
   const [parked, setParked] = useState(false);
+  const [doorOpen, setDoorOpen] = useState(false);
 
   const markParked = useCallback(() => {
     setParked(true);
@@ -45,7 +43,6 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       );
     };
 
-    // Double rAF: wait until after paint so CSS animation always begins from frame 0
     const id = requestAnimationFrame(() => {
       requestAnimationFrame(start);
     });
@@ -56,6 +53,13 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       if (failsafeId !== undefined) clearTimeout(failsafeId);
     };
   }, []);
+
+  /** Milestone 5 — 400ms after full stop, instant door art swap */
+  useEffect(() => {
+    if (!parked) return;
+    const id = setTimeout(() => setDoorOpen(true), HERO_TRAIN.doorOpenDelayMs);
+    return () => clearTimeout(id);
+  }, [parked]);
 
   const onArriveEnd = useCallback(
     (event: AnimationEvent<HTMLDivElement>) => {
@@ -73,6 +77,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
         data-hero-train-stack
         data-hero-train-enter={enter ? 'true' : 'false'}
         data-hero-train-parked={parked ? 'true' : 'false'}
+        data-hero-train-door={doorOpen ? 'open' : 'closed'}
         aria-hidden="true"
         onAnimationEnd={onArriveEnd}
         style={
@@ -97,7 +102,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
         />
         <div className={styles.body} data-hero-train>
           <Image
-            src={asset.webp}
+            src={HERO_TRAIN.closed.webp}
             alt=""
             width={HERO_TRAIN.width}
             height={HERO_TRAIN.height}
@@ -106,7 +111,25 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             unoptimized
             draggable={false}
             sizes="(max-width: 767px) 96vw, (max-width: 1023px) 72vw, 58vw"
-            className={styles.image}
+            className={cn(styles.imageLayer, doorOpen && styles.imageHidden)}
+            data-hero-train-asset="closed"
+          />
+          <Image
+            src={HERO_TRAIN.open.webp}
+            alt=""
+            width={HERO_TRAIN.width}
+            height={HERO_TRAIN.height}
+            priority
+            quality={100}
+            unoptimized
+            draggable={false}
+            sizes="(max-width: 767px) 96vw, (max-width: 1023px) 72vw, 58vw"
+            className={cn(
+              styles.imageLayer,
+              styles.imageLayerAbs,
+              !doorOpen && styles.imageHidden,
+            )}
+            data-hero-train-asset="open"
           />
         </div>
       </div>

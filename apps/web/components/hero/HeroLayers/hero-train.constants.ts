@@ -1,6 +1,6 @@
 /**
  * Khilona Junction Express — hero train config.
- * Right-flush park + mount-gated enter + brake dust + lifted rails.
+ * Right-flush park + enter + brake dust + open-door swap (M5).
  */
 
 export const HERO_TRAIN = {
@@ -33,9 +33,14 @@ export const HERO_TRAIN = {
   enterDelayMs: 1000,
   enterDurationMs: 2800,
   enterEasing: 'cubic-bezier(0.08, 0.78, 0.12, 1)',
-  /** Milestone 4 — brake dust under wheels (max under 0.2) */
-  brakeDustMaxOpacity: 0.18,
-  brakeDustDurationMs: 3400,
+  /**
+   * Milestone 4 — brake dust under wheels.
+   * Peak under 0.2; readable on ballast; fades after stop.
+   */
+  brakeDustMaxOpacity: 0.195,
+  brakeDustDurationMs: 3600,
+  /** Milestone 5 — wait after full stop, then instant door swap */
+  doorOpenDelayMs: 400,
 } as const;
 
 /** @deprecated Prefer HERO_TRAIN — kept for any residual imports */
