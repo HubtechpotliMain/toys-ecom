@@ -5,11 +5,9 @@ import Image from 'next/image';
 import { motion, useReducedMotion } from 'framer-motion';
 import { brandEasing } from '@repo/config/tokens';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
+import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-background.constants';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { useHasMounted } from '@/components/hero/hooks/useHasMounted';
-
-const DESKTOP_BG = '/hero/background-desktop.webp.webp';
-const MOBILE_BG = '/hero/background-mobile.webp.webp';
 
 const EASE = brandEasing.delight;
 
@@ -30,10 +28,11 @@ export const HeroBackground = memo(function HeroBackground() {
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.background} layer="background">
       <motion.div className="absolute inset-0" variants={fadeIn} {...motionProps} aria-hidden>
+        {/* Mobile: portrait station composition — WebP primary (~142KB) */}
         <div className="absolute inset-0 overflow-hidden lg:hidden">
           <div className="absolute inset-x-0 bottom-0 h-[118%] min-h-full">
             <Image
-              src={MOBILE_BG}
+              src={HERO_BACKGROUND_PATHS.mobile.webp}
               alt=""
               fill
               priority
@@ -43,9 +42,10 @@ export const HeroBackground = memo(function HeroBackground() {
           </div>
         </div>
 
+        {/* Desktop: wide station composition — WebP primary (~174KB) */}
         <div className="absolute inset-0 hidden overflow-hidden lg:block">
           <Image
-            src={DESKTOP_BG}
+            src={HERO_BACKGROUND_PATHS.desktop.webp}
             alt=""
             fill
             priority
