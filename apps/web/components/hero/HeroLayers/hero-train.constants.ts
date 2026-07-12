@@ -1,6 +1,6 @@
 /**
  * Khilona Junction Express — hero train config.
- * Right-flush park (no gap after rear) + mount-gated enter + brake dust.
+ * Right-flush park + mount-gated enter + brake dust + lifted rails.
  */
 
 export const HERO_TRAIN = {
@@ -16,19 +16,19 @@ export const HERO_TRAIN = {
   width: 1435,
   height: 254,
   /**
-   * Mobile: large presence for visitors. Desktop: shorter.
+   * Mobile: large presence. Desktop: clearer presence at 58%.
    * Rear flush to the right edge (no trailing gap).
    */
-  desktopWidth: '52%',
+  desktopWidth: '58%',
   tabletWidth: '72%',
   mobileWidth: '96%',
-  /** Wheel-to-rail alignment (nearest track — never on platform) */
-  desktopBottom: '13.5%',
-  tabletBottom: '13%',
-  mobileBottom: '13%',
+  /** Lifted slightly above the rail for clearer visitor visibility */
+  desktopBottom: '16.5%',
+  tabletBottom: '16%',
+  mobileBottom: '16%',
   /**
    * Enter from off-screen right → decelerate → park flush right.
-   * Animation is applied after client mount so desktop never skips enter.
+   * Animation is applied after client mount; failsafe forces parked.
    */
   enterDelayMs: 1000,
   enterDurationMs: 2800,

@@ -1,21 +1,20 @@
 /**
  * Khilona Junction Express — right-flush park + reliable enter + brake dust.
  *
- * Rear sits on the right edge (no trailing gap). Shorter asset width.
- * Enter only runs when `.enter` is applied after client mount (fixes desktop skip).
- * Brake dust: soft under-wheel haze, opacity under 0.2, fades after stop.
+ * Lifted above the rails for visibility. Enter uses longhand animation props
+ * (hardcoded cubic-bezier — no var() in shorthand). `.parked` failsafe ensures
+ * desktop never stays stuck off-screen.
  */
 
 .stack {
   --hero-train-mobile-width: 96%;
   --hero-train-tablet-width: 72%;
-  --hero-train-desktop-width: 52%;
-  --hero-train-mobile-bottom: 13%;
-  --hero-train-tablet-bottom: 13%;
-  --hero-train-desktop-bottom: 13.5%;
+  --hero-train-desktop-width: 58%;
+  --hero-train-mobile-bottom: 16%;
+  --hero-train-tablet-bottom: 16%;
+  --hero-train-desktop-bottom: 16.5%;
   --hero-train-enter-duration: 2.8s;
   --hero-train-enter-delay: 1s;
-  --hero-train-enter-easing: cubic-bezier(0.08, 0.78, 0.12, 1);
   --hero-train-brake-dust-max: 0.18;
   --hero-train-brake-dust-duration: 3.4s;
 
@@ -34,8 +33,16 @@
 }
 
 .enter {
-  animation: hero-train-arrive var(--hero-train-enter-duration)
-    var(--hero-train-enter-easing) var(--hero-train-enter-delay) both;
+  animation-name: hero-train-arrive;
+  animation-duration: var(--hero-train-enter-duration);
+  animation-timing-function: cubic-bezier(0.08, 0.78, 0.12, 1);
+  animation-delay: var(--hero-train-enter-delay);
+  animation-fill-mode: both;
+}
+
+.parked {
+  animation: none;
+  transform: translateX(0);
 }
 
 .body {
@@ -91,9 +98,17 @@
     );
 }
 
-.enter .brakeDust {
-  animation: hero-train-brake-dust var(--hero-train-brake-dust-duration)
-    linear var(--hero-train-enter-delay) both;
+.enter:not(.parked) .brakeDust {
+  animation-name: hero-train-brake-dust;
+  animation-duration: var(--hero-train-brake-dust-duration);
+  animation-timing-function: linear;
+  animation-delay: var(--hero-train-enter-delay);
+  animation-fill-mode: both;
+}
+
+.parked .brakeDust {
+  animation: none;
+  opacity: 0;
 }
 
 /*
@@ -154,7 +169,7 @@
 
 @media (min-width: 1024px) {
   .stack {
-    width: clamp(44%, var(--hero-train-desktop-width), 56%);
+    width: clamp(50%, var(--hero-train-desktop-width), 64%);
     bottom: var(--hero-train-desktop-bottom);
   }
 
@@ -167,39 +182,41 @@
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(46%, var(--hero-train-desktop-width), 56%);
+    width: clamp(52%, var(--hero-train-desktop-width), 64%);
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(48%, var(--hero-train-desktop-width), 54%);
-    bottom: 13.5%;
+    width: clamp(54%, var(--hero-train-desktop-width), 62%);
+    bottom: 16.5%;
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(46%, var(--hero-train-desktop-width), 52%);
-    bottom: 13.75%;
+    width: clamp(54%, var(--hero-train-desktop-width), 60%);
+    bottom: 16.75%;
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: clamp(44%, var(--hero-train-desktop-width), 50%);
-    bottom: 14%;
+    width: clamp(52%, var(--hero-train-desktop-width), 58%);
+    bottom: 17%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .stack,
-  .enter {
+  .enter,
+  .parked {
     animation: none;
     transform: translateX(0);
   }
 
-  .enter .brakeDust {
+  .enter .brakeDust,
+  .parked .brakeDust {
     animation: none;
     opacity: 0;
   }
