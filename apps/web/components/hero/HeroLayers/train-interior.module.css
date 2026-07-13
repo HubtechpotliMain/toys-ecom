@@ -1,0 +1,125 @@
+/**
+ * Khilona Junction — Premium Train Interior
+ * 
+ * Enhances the flat open-door asset with dynamic lighting, seat silhouettes,
+ * and a gently breathing LED ceiling array.
+ */
+
+.container {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Make sure it sits right above the train image */
+  z-index: 2;
+}
+
+.doorOpen {
+  opacity: 1;
+}
+
+/* 
+ * The exact coordinates of the doorway on the train asset.
+ * Values are percentages of the intrinsic 1435x254 image size.
+ */
+.doorway {
+  position: absolute;
+  /* Centered around 26.5% width */
+  left: 24%;
+  width: 5%;
+  bottom: 21%;
+  height: 57%;
+  /* Contain the interior elements so they don't bleed out of the door frame */
+  overflow: hidden;
+  /* Slight rounding on the door frame */
+  border-radius: 4px 4px 2px 2px;
+}
+
+/* 1. Warm Golden Cabin Glow */
+.cabinGlow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center 40%,
+    rgba(255, 210, 120, 0.6) 0%,
+    rgba(255, 180, 80, 0.2) 60%,
+    rgba(30, 20, 10, 0.9) 100%
+  );
+  mix-blend-mode: overlay;
+}
+
+/* 2. Seat Silhouettes */
+.seats {
+  position: absolute;
+  bottom: -5%;
+  left: -10%;
+  right: -10%;
+  height: 40%;
+  /* Two rounded shapes resembling luxury headrests */
+  background: 
+    radial-gradient(ellipse at 30% 0%, rgba(20, 15, 10, 0.95) 40%, transparent 45%),
+    radial-gradient(ellipse at 70% 0%, rgba(20, 15, 10, 0.95) 40%, transparent 45%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  /* Blend slightly with the ambient glow */
+  mix-blend-mode: multiply;
+}
+
+/* 3. Subtle LED Ceiling Lights */
+.ledArray {
+  position: absolute;
+  top: 5%;
+  left: 10%;
+  right: 10%;
+  height: 8%;
+  display: flex;
+  justify-content: space-evenly;
+  /* Tiny opacity breathing (no flickering, just high-end stability variation) */
+  animation: interior-led-breath 4s ease-in-out infinite alternate;
+}
+
+.ledLight {
+  width: 25%;
+  height: 100%;
+  background: #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.8), 0 0 15px rgba(255, 220, 150, 0.6);
+}
+
+@keyframes interior-led-breath {
+  from { opacity: 0.75; }
+  to { opacity: 1; }
+}
+
+/* 4. Soft Ground Light Spill (outside the doorway) */
+.lightSpill {
+  position: absolute;
+  left: 23%;
+  width: 7%;
+  bottom: 12%;
+  height: 15%;
+  background: radial-gradient(
+    ellipse at top center,
+    rgba(255, 200, 100, 0.35) 0%,
+    rgba(255, 200, 100, 0.1) 40%,
+    transparent 70%
+  );
+  /* Squish it perspective-wise onto the ground */
+  transform: perspective(100px) rotateX(60deg);
+  transform-origin: top center;
+  mix-blend-mode: color-dodge;
+  opacity: 0;
+  transition: opacity 1s ease-in-out 0.2s; /* Delays slightly after door opens */
+}
+
+.container.doorOpen .lightSpill {
+  opacity: 1;
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .ledArray {
+    animation: none !important;
+  }
+}

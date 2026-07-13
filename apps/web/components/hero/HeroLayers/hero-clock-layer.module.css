@@ -1,0 +1,201 @@
+/**
+ * Milestone — Animated Station Clock
+ *
+ * Replicates the .frame and .drift logic from hero-background-layer so the
+ * clock hands remain perfectly locked onto the background clock face, even
+ * during the train arrival parallax counter-shift and the continuous cloud drift.
+ */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drift {
+  position: absolute;
+  inset: -3% -4%;
+  width: 108%;
+  height: 106%;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.driftActive {
+  animation-name: hero-cloud-drift;
+  animation-duration: 90s;
+  animation-timing-function: ease-in-out;
+  animation-delay: 0.2s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
+}
+
+/* Base keyframes (must match hero-background-layer perfectly) */
+@keyframes hero-cloud-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(-1.6%, 0.4%, 0) scale(1.035);
+  }
+}
+
+@keyframes hero-bg-parallax {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(1.5px, 0, 0) scale(1.02);
+  }
+}
+
+:global([data-hero-root][data-hero-train-state='entering']) .driftActive,
+:global([data-hero-root][data-hero-train-state='entering']) .drift {
+  animation-name: hero-cloud-drift, hero-bg-parallax;
+  animation-duration: 90s, 3s;
+  animation-timing-function: ease-in-out, cubic-bezier(0.05, 0.72, 0.18, 1);
+  animation-delay: 0.2s, 0.5s;
+  animation-iteration-count: infinite, 1;
+  animation-direction: alternate, normal;
+  animation-fill-mode: both, both;
+}
+
+:global([data-hero-root][data-hero-train-state='parked']) .driftActive,
+:global([data-hero-root][data-hero-train-state='parked']) .drift {
+  animation-name: hero-cloud-drift;
+  animation-duration: 90s;
+  animation-timing-function: ease-in-out;
+  animation-delay: 0.2s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift,
+  .driftActive {
+    animation: none !important;
+    will-change: auto;
+    transform: translate3d(0, 0, 0) !important;
+  }
+}
+
+/* 
+ * Clock Face Container
+ * Matches the object-fit: cover math of the background image.
+ */
+.clockContainer {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  /* Matches image object-fit: cover intrinsic dimensions */
+  width: max(100cqi, calc(100cqb * var(--bg-aspect)));
+  height: max(calc(100cqi / var(--bg-aspect)), 100cqb);
+}
+
+.clockCenter {
+  position: absolute;
+  top: var(--clock-cy);
+  left: var(--clock-cx);
+  width: var(--clock-size);
+  height: var(--clock-size);
+  transform: translate(-50%, -50%);
+}
+
+/* 
+ * Hands
+ */
+.handsWrapper {
+  position: absolute;
+  inset: 0;
+  /* Custom properties controlled by JS requestAnimationFrame */
+  --s-rot: 0deg;
+  --m-rot: 0deg;
+  --h-rot: 0deg;
+}
+
+.hand {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  transform-origin: bottom center;
+  background-color: #1a1a1a;
+  border-radius: 4px;
+  will-change: transform;
+}
+
+.hourHand {
+  width: 4%;
+  height: 25%;
+  margin-left: -2%;
+  transform: rotate(var(--h-rot));
+}
+
+.minuteHand {
+  width: 2.5%;
+  height: 38%;
+  margin-left: -1.25%;
+  transform: rotate(var(--m-rot));
+}
+
+.secondHand {
+  width: 1.2%;
+  height: 42%;
+  margin-left: -0.6%;
+  background-color: #8b2b2b; /* Station clock red second hand */
+  transform: rotate(var(--s-rot));
+  /* Small tail past the center */
+  transform-origin: 50% 85%;
+  bottom: 50%;
+  margin-bottom: -6.3%; /* 15% of 42% height */
+}
+
+.centerPin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6%;
+  height: 6%;
+  transform: translate(-50%, -50%);
+  background-color: #1a1a1a;
+  border-radius: 50%;
+  z-index: 2;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+.centerPinInner {
+  position: absolute;
+  inset: 20%;
+  background-color: #8b2b2b;
+  border-radius: 50%;
+}
+
+/* 
+ * Shadow layer — duplicated structure with blur and opacity
+ */
+.shadowWrapper {
+  position: absolute;
+  inset: 0;
+  /* Tiny moving shadow offset */
+  transform: translate3d(2%, 3%, 0);
+  filter: blur(1.5px);
+  opacity: 0.15;
+  z-index: -1;
+  --s-rot: 0deg;
+  --m-rot: 0deg;
+  --h-rot: 0deg;
+}
+
+.shadowWrapper .hand {
+  background-color: #000;
+}
+.shadowWrapper .centerPin {
+  background-color: #000;
+  box-shadow: none;
+}
+.shadowWrapper .centerPinInner {
+  display: none;
+}

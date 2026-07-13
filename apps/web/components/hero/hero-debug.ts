@@ -3,12 +3,16 @@ export const DEBUG_HERO_LAYERS = process.env.NEXT_PUBLIC_DEBUG_HERO_LAYERS === '
 
 export const HERO_LAYER_NAMES = [
   'background',
+  'ambientBirds',
+  'morningLight',
   'stationDetails',
   'ambientParticles',
   'atmosphericHaze',
   'train',
+  'trainEffects',
   'clock',
   'content',
 ] as const;
 
 export type HeroLayerName = (typeof HERO_LAYER_NAMES)[number];
+

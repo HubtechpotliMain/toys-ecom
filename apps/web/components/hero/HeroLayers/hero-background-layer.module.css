@@ -1,37 +1,36 @@
 /**
- * Hero background — instant station + subtle cloud drift from 0.5s.
- * Transform-only drift; no layout animation. Same image assets.
+ * Hero background — Layered Atmosphere.
+ * Transform-only drift; no layout animation.
  *
- * Parallax: when [data-hero-root][data-hero-train-state="entering"] is set
- * by HeroTrainLayer.tsx, the background shifts 1.5px in the opposite
- * direction of train travel. This is almost imperceptible but gives the
- * scene a sense of depth and cinematic weight — like the world reacts to
- * the train's arrival. Movement stops the instant the train parks.
+ * Uses CSS masks and mix-blend-mode to create three independent layers 
+ * from the exact same background artwork without ghosting the station.
  */
 
 .frame {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  background-color: #8ec0e8; /* Base sky color behind everything */
 }
 
-.drift {
+/* Static base layer for the station facade and rails to guarantee perfect alignment */
+.staticLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+/* Base setup for all drifting cloud layers */
+.driftLayer {
   position: absolute;
   inset: -3% -4%;
   width: 108%;
   height: 106%;
-  will-change: transform;
+  will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
-}
-
-.driftActive {
-  animation-name: hero-cloud-drift;
-  animation-duration: 90s;
-  animation-timing-function: ease-in-out;
-  animation-delay: 0.2s;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-  animation-fill-mode: both;
+  pointer-events: none;
 }
 
 .image {
@@ -39,50 +38,22 @@
   object-position: center bottom;
 }
 
-@keyframes hero-cloud-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1.02);
-  }
-  to {
-    transform: translate3d(-1.6%, 0.4%, 0) scale(1.035);
-  }
+/* 
+ * Layer 1 (Closest clouds):
+ * Slow movement, most visible, soft opacity. Screen blend mode.
+ * Masked to upper sky area.
+ */
+.layer1 {
+  mix-blend-mode: screen;
+  opacity: 0.62;
+  /* Mask out the bottom 55% so the station architecture is perfectly crisp */
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 28%, transparent 45%);
+  mask-image: linear-gradient(to bottom, black 0%, black 28%, transparent 45%);
 }
 
-/*
- * Background parallax during train arrival.
- *
- * The train moves RIGHT → LEFT (entering from right).
- * Background counter-shifts LEFT by ~1.5px — opposite direction —
- * adding a sense of depth and cinematic weight.
- *
- * Timing matches train exactly: 3.5s duration, 2s delay, same easing.
- * When the train parks (data-hero-train-state="parked"), the parallax
- * animation ends and transform holds at its "from" value via fill-mode.
- *
- * Important: we animate the .drift wrapper (not .frame) so the overflow:hidden
- * clip on .frame contains any edge bleed. The 108% width / -4% inset
- * already provides ample bleed buffer.
- */
-:global([data-hero-root][data-hero-train-state='entering']) .driftActive,
-:global([data-hero-root][data-hero-train-state='entering']) .drift {
-  animation-name: hero-cloud-drift, hero-bg-parallax;
-  animation-duration: 90s, 3s;
-  animation-timing-function: ease-in-out, cubic-bezier(0.05, 0.72, 0.18, 1);
-  animation-delay: 0.2s, 0.5s;
-  animation-iteration-count: infinite, 1;
-  animation-direction: alternate, normal;
-  animation-fill-mode: both, both;
-}
-
-/*
- * When parked: freeze the parallax at its resting state.
- * We don't reverse it — the counter-shift was tiny (1.5px) and
- * reversing would look odd. Instead we just hold where it landed.
- */
-:global([data-hero-root][data-hero-train-state='parked']) .driftActive,
-:global([data-hero-root][data-hero-train-state='parked']) .drift {
-  animation-name: hero-cloud-drift;
-  animation-duration: 90s;
+.layer1Active {
+  animation-name: hero-cloud-drift-1;
+  animation-duration: 109s; /* Prime number */
   animation-timing-function: ease-in-out;
   animation-delay: 0.2s;
   animation-iteration-count: infinite;
@@ -90,33 +61,186 @@
   animation-fill-mode: both;
 }
 
-/*
- * Parallax keyframe: 1.5px opposite to train travel direction.
- * Kept intentionally tiny — it should be FELT, not SEEN.
+/* 
+ * Layer 2 (Mid clouds):
+ * Slightly slower. Small vertical drift. Screen blend mode.
  */
-@keyframes hero-bg-parallax {
-  from {
+.layer2 {
+  mix-blend-mode: screen;
+  opacity: 0.48;
+  /* Mask out the bottom 60% so the station architecture is perfectly crisp */
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 24%, transparent 38%);
+  mask-image: linear-gradient(to bottom, black 0%, black 24%, transparent 38%);
+}
+
+.layer2Active {
+  animation-name: hero-cloud-drift-2;
+  animation-duration: 83s; /* Prime number */
+  animation-timing-function: ease-in-out;
+  animation-delay: 1.5s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
+}
+
+/* 
+ * Layer 3 (High, far clouds):
+ * Extremely slow, almost atmospheric. Breathing opacity. Overlay blend mode.
+ */
+.layer3 {
+  mix-blend-mode: overlay;
+  opacity: 0.32;
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 18%, transparent 30%);
+  mask-image: linear-gradient(to bottom, black 0%, black 18%, transparent 30%);
+}
+
+.layer3Active {
+  /* Combine drift and opacity breathing */
+  animation-name: hero-cloud-drift-3, hero-cloud-breath;
+  animation-duration: 61s, 23s; /* Prime numbers */
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-delay: 3s, 0s;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, alternate;
+  animation-fill-mode: both, both;
+}
+
+/* --- Drift Keyframes (Organic, Multi-stage paths) --- */
+
+@keyframes hero-cloud-drift-1 {
+  0% {
     transform: translate3d(0, 0, 0) scale(1.02);
   }
-  to {
-    transform: translate3d(1.5px, 0, 0) scale(1.02);
+  33% {
+    transform: translate3d(-1%, 0.3%, 0) scale(1.035);
+  }
+  66% {
+    transform: translate3d(-0.4%, -0.2%, 0) scale(1.025);
+  }
+  100% {
+    transform: translate3d(-1.8%, 0.1%, 0) scale(1.045);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drift,
-  .driftActive {
-    animation: none;
-    will-change: auto;
-    transform: translate3d(0, 0, 0);
+@keyframes hero-cloud-drift-2 {
+  0% {
+    transform: translate3d(0, 0.4%, 0) scale(1.03);
   }
+  50% {
+    transform: translate3d(-1.5%, -0.3%, 0) scale(1.045);
+  }
+  100% {
+    transform: translate3d(-2.8%, 0.5%, 0) scale(1.06);
+  }
+}
 
-  /* No parallax for reduced-motion */
-  :global([data-hero-root][data-hero-train-state='entering']) .driftActive,
-  :global([data-hero-root][data-hero-train-state='entering']) .drift,
-  :global([data-hero-root][data-hero-train-state='parked']) .driftActive,
-  :global([data-hero-root][data-hero-train-state='parked']) .drift {
-    animation: none;
-    transform: translate3d(0, 0, 0);
+@keyframes hero-cloud-drift-3 {
+  0% {
+    transform: translate3d(0.8%, -0.4%, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-1.2%, 0.6%, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(-2.2%, -0.2%, 0) scale(1.06);
+  }
+}
+
+@keyframes hero-cloud-breath {
+  0% {
+    opacity: 0.18;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+
+/* --- Parallax on Train Arrival (Orchestrated relative to viewport state) --- */
+@keyframes hero-bg-parallax-1 {
+  from { transform: translate3d(0, 0, 0) scale(1.02); }
+  to { transform: translate3d(1.5px, 0, 0) scale(1.02); }
+}
+@keyframes hero-bg-parallax-2 {
+  from { transform: translate3d(0, 0, 0) scale(1.03); }
+  to { transform: translate3d(3px, 0, 0) scale(1.03); }
+}
+@keyframes hero-bg-parallax-3 {
+  from { transform: translate3d(0, 0, 0) scale(1.04); }
+  to { transform: translate3d(4.5px, 0, 0) scale(1.04); }
+}
+
+/* Layer 1 Parallax */
+:global([data-hero-root][data-hero-train-state='entering']) .layer1Active {
+  animation-name: hero-cloud-drift-1, hero-bg-parallax-1;
+  animation-duration: 109s, 3.5s;
+  animation-timing-function: ease-in-out, cubic-bezier(0.05, 0.72, 0.18, 1);
+  animation-delay: 0.2s, 0.5s;
+  animation-iteration-count: infinite, 1;
+  animation-direction: alternate, normal;
+  animation-fill-mode: both, both;
+}
+
+/* Layer 2 Parallax */
+:global([data-hero-root][data-hero-train-state='entering']) .layer2Active {
+  animation-name: hero-cloud-drift-2, hero-bg-parallax-2;
+  animation-duration: 83s, 3.5s;
+  animation-timing-function: ease-in-out, cubic-bezier(0.05, 0.72, 0.18, 1);
+  animation-delay: 1.5s, 0.5s;
+  animation-iteration-count: infinite, 1;
+  animation-direction: alternate, normal;
+  animation-fill-mode: both, both;
+}
+
+/* Layer 3 Parallax */
+:global([data-hero-root][data-hero-train-state='entering']) .layer3Active {
+  animation-name: hero-cloud-drift-3, hero-bg-parallax-3, hero-cloud-breath;
+  animation-duration: 61s, 3.5s, 23s;
+  animation-timing-function: ease-in-out, cubic-bezier(0.05, 0.72, 0.18, 1), ease-in-out;
+  animation-delay: 3s, 0.5s, 0s;
+  animation-iteration-count: infinite, 1, infinite;
+  animation-direction: alternate, normal, alternate;
+  animation-fill-mode: both, both, both;
+}
+
+/* Parked states - revert back to simple drift animations */
+:global([data-hero-root][data-hero-train-state='parked']) .layer1Active {
+  animation-name: hero-cloud-drift-1;
+  animation-duration: 109s;
+  animation-timing-function: ease-in-out;
+  animation-delay: 0.2s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
+}
+
+:global([data-hero-root][data-hero-train-state='parked']) .layer2Active {
+  animation-name: hero-cloud-drift-2;
+  animation-duration: 83s;
+  animation-timing-function: ease-in-out;
+  animation-delay: 1.5s;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-fill-mode: both;
+}
+
+:global([data-hero-root][data-hero-train-state='parked']) .layer3Active {
+  animation-name: hero-cloud-drift-3, hero-cloud-breath;
+  animation-duration: 61s, 23s;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-delay: 3s, 0s;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, alternate;
+  animation-fill-mode: both, both;
+}
+
+/* Reduced Motion compatibility */
+@media (prefers-reduced-motion: reduce) {
+  .driftLayer,
+  .layer1Active,
+  .layer2Active,
+  .layer3Active {
+    animation: none !important;
+    will-change: auto;
+    transform: translate3d(0, 0, 0) !important;
   }
 }

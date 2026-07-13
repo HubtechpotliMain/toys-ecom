@@ -10,7 +10,12 @@ import { useHasMounted } from '@/components/hero/hooks/useHasMounted';
 import styles from '@/components/hero/HeroLayers/hero-background-layer.module.css';
 import { cn } from '@/lib/utils';
 
-/** Station backdrop — immediately visible; subtle cloud drift from 0.5s. */
+/** 
+ * Station backdrop — Layered Atmosphere.
+ * Renders a static station base layer to ensure perfect train alignment,
+ * and 3 independent drifting cloud layers with CSS masks and mix-blend-modes
+ * to simulate volumetric depth and natural morning wind.
+ */
 export const HeroBackground = memo(function HeroBackground() {
   const mounted = useHasMounted();
   const reducedMotion = useReducedMotion() === true;
@@ -21,33 +26,41 @@ export const HeroBackground = memo(function HeroBackground() {
       <div className="absolute inset-0" aria-hidden>
         {/* Mobile */}
         <div className={cn(styles.frame, 'lg:hidden')}>
-          <div className={cn(styles.drift, drift && styles.driftActive)}>
-            <Image
-              src={HERO_BACKGROUND_PATHS.mobile.webp}
-              alt=""
-              fill
-              priority
-              quality={100}
-              unoptimized
-              sizes="100vw"
-              className={styles.image}
-            />
+          {/* Static Station Base */}
+          <div className={styles.staticLayer}>
+            <Image src={HERO_BACKGROUND_PATHS.mobile.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
+          </div>
+          {/* Cloud Layer 1 (Closest) */}
+          <div className={cn(styles.driftLayer, styles.layer1, drift && styles.layer1Active)}>
+            <Image src={HERO_BACKGROUND_PATHS.mobile.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
+          </div>
+          {/* Cloud Layer 2 (Medium) */}
+          <div className={cn(styles.driftLayer, styles.layer2, drift && styles.layer2Active)}>
+            <Image src={HERO_BACKGROUND_PATHS.mobile.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
+          </div>
+          {/* Cloud Layer 3 (Far) */}
+          <div className={cn(styles.driftLayer, styles.layer3, drift && styles.layer3Active)}>
+            <Image src={HERO_BACKGROUND_PATHS.mobile.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
           </div>
         </div>
 
         {/* Desktop */}
         <div className={cn(styles.frame, 'hidden lg:block')}>
-          <div className={cn(styles.drift, drift && styles.driftActive)}>
-            <Image
-              src={HERO_BACKGROUND_PATHS.desktop.webp}
-              alt=""
-              fill
-              priority
-              quality={100}
-              unoptimized
-              sizes="100vw"
-              className={styles.image}
-            />
+          {/* Static Station Base */}
+          <div className={styles.staticLayer}>
+            <Image src={HERO_BACKGROUND_PATHS.desktop.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
+          </div>
+          {/* Cloud Layer 1 (Closest) */}
+          <div className={cn(styles.driftLayer, styles.layer1, drift && styles.layer1Active)}>
+            <Image src={HERO_BACKGROUND_PATHS.desktop.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
+          </div>
+          {/* Cloud Layer 2 (Medium) */}
+          <div className={cn(styles.driftLayer, styles.layer2, drift && styles.layer2Active)}>
+            <Image src={HERO_BACKGROUND_PATHS.desktop.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
+          </div>
+          {/* Cloud Layer 3 (Far) */}
+          <div className={cn(styles.driftLayer, styles.layer3, drift && styles.layer3Active)}>
+            <Image src={HERO_BACKGROUND_PATHS.desktop.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
           </div>
         </div>
       </div>
