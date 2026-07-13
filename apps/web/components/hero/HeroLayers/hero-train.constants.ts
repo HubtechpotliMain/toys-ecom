@@ -24,16 +24,16 @@ export const HERO_TRAIN = {
   mobileWidth: '96%',
   /**
    * Wheel-to-rail alignment.
-   * Mobile sits on the railway tracks (not the platform).
+   * Mobile: first railway track just below the platform edge.
    */
   desktopBottom: '28%',
   tabletBottom: '18%',
-  mobileBottom: '12%',
+  mobileBottom: '15%',
   /** Desktop drop onto rails (lower = higher on screen) */
   desktopRailOffsetPx: 135,
-  /** Mobile: extra drop onto the track bed */
-  mobileExtraDropPx: 20,
-  tabletExtraDropPx: 30,
+  /** Mobile: light drop so wheels sit on the first track under the platform */
+  mobileExtraDropPx: 8,
+  tabletExtraDropPx: 25,
   enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,
