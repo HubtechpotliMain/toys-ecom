@@ -62,7 +62,7 @@
   width: var(--toy-w-mobile);
   max-width: none;
   /* Mobile: grow past the narrow flex slot so toys stay eye-catching */
-  transform: scale(1.35);
+  transform: scale(1.55);
   transform-origin: bottom center;
 }
 
@@ -70,7 +70,7 @@
   .toyInner {
     width: var(--toy-w-tablet);
     max-width: 100%;
-    transform: scale(1.12);
+    transform: scale(1.22);
   }
 }
 
@@ -78,7 +78,7 @@
   .toyInner {
     width: var(--toy-w-desktop);
     max-width: 100%;
-    transform: scale(1.08);
+    transform: scale(1.15);
   }
 }
 

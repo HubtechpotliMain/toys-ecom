@@ -28,14 +28,14 @@ export const HERO_TRAIN = {
    */
   desktopWidth: '58%',
   tabletWidth: '68%',
-  /** Slightly wider on mobile for clearer presence */
-  mobileWidth: '90%',
+  /** Wider on mobile for clearer presence */
+  mobileWidth: '94%',
   /**
    * Mobile / tablet: percentage bottoms (portrait BG).
    * Mobile is LIFTED so the consist sits on the rail, not sunk at the bottom.
    */
   tabletBottom: '18%',
-  mobileBottom: '24%',
+  mobileBottom: '28%',
   mobileExtraDropPx: 0,
   tabletExtraDropPx: 25,
   /**
