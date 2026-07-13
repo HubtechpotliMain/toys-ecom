@@ -11,12 +11,12 @@
  */
 
 .stack {
-  --hero-train-mobile-width: 82%;
+  --hero-train-mobile-width: 90%;
   --hero-train-tablet-width: 68%;
   --hero-train-desktop-width: 58%;
-  --hero-train-mobile-bottom: 15%;
+  --hero-train-mobile-bottom: 24%;
   --hero-train-tablet-bottom: 18%;
-  --hero-train-mobile-extra-drop: 8px;
+  --hero-train-mobile-extra-drop: 0px;
   --hero-train-tablet-extra-drop: 25px;
   --hero-bg-aspect: 1.777;
   --hero-first-rail: 0.137;
@@ -36,8 +36,8 @@
   left: auto;
   /* Rear (ending) flush to the viewport right edge when parked */
   right: 0;
-  width: clamp(78%, var(--hero-train-mobile-width), 88%);
-  /* Mobile: first railway track just under the platform */
+  width: clamp(84%, var(--hero-train-mobile-width), 94%);
+  /* Mobile: lifted onto the rail / platform line */
   bottom: max(4.5%, calc(var(--hero-train-mobile-bottom) - var(--hero-train-mobile-extra-drop)));
   transform: translate3d(105%, 0, 0);
   will-change: transform;

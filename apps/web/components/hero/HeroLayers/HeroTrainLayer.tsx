@@ -187,7 +187,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 82vw, (max-width: 1023px) 68vw, 58vw"
+            sizes="(max-width: 767px) 90vw, (max-width: 1023px) 68vw, 58vw"
             className={cn(styles.imageLayer, isDoorVisiblyOpen && styles.imageHidden)}
             data-hero-train-asset="closed"
           />
@@ -205,7 +205,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             quality={100}
             unoptimized
             draggable={false}
-            sizes="(max-width: 767px) 82vw, (max-width: 1023px) 68vw, 58vw"
+            sizes="(max-width: 767px) 90vw, (max-width: 1023px) 68vw, 58vw"
             className={cn(
               styles.imageLayer,
               styles.imageLayerAbs,

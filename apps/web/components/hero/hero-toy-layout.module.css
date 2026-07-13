@@ -1,12 +1,12 @@
 /**
- * Toys at 2% from hero bottom.
- * Mobile hide must live in this module — Tailwind `hidden` loses to `.toySlot { display:flex }`.
+ * Toys at 2% from hero bottom — large eye-level presence.
+ * Mobile: only 4 slots visible; sizes boost past flex-slot shrink.
  */
 
 .row {
   --toy-platform-bottom: 2%;
-  --toy-platform-inset: 3%;
-  --toy-platform-gap: 0.45rem;
+  --toy-platform-inset: 1.5%;
+  --toy-platform-gap: 0.2rem;
 
   position: absolute;
   left: var(--toy-platform-inset);
@@ -24,15 +24,15 @@
 
 @media (min-width: 768px) {
   .row {
-    --toy-platform-inset: 4%;
-    --toy-platform-gap: 0.7rem;
+    --toy-platform-inset: 3%;
+    --toy-platform-gap: 0.55rem;
   }
 }
 
 @media (min-width: 1024px) {
   .row {
-    --toy-platform-inset: 5%;
-    --toy-platform-gap: 0.85rem;
+    --toy-platform-inset: 4%;
+    --toy-platform-gap: 0.7rem;
   }
 }
 
@@ -42,7 +42,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  max-width: var(--toy-w-desktop, 280px);
+  max-width: var(--toy-w-desktop, 340px);
   min-width: 0;
   pointer-events: auto;
 }
@@ -60,18 +60,25 @@
 
 .toyInner {
   width: var(--toy-w-mobile);
-  max-width: 100%;
+  max-width: none;
+  /* Mobile: grow past the narrow flex slot so toys stay eye-catching */
+  transform: scale(1.35);
+  transform-origin: bottom center;
 }
 
 @media (min-width: 768px) {
   .toyInner {
     width: var(--toy-w-tablet);
+    max-width: 100%;
+    transform: scale(1.12);
   }
 }
 
 @media (min-width: 1024px) {
   .toyInner {
     width: var(--toy-w-desktop);
+    max-width: 100%;
+    transform: scale(1.08);
   }
 }
 

@@ -28,13 +28,15 @@ export const HERO_TRAIN = {
    */
   desktopWidth: '58%',
   tabletWidth: '68%',
-  mobileWidth: '82%',
+  /** Slightly wider on mobile for clearer presence */
+  mobileWidth: '90%',
   /**
    * Mobile / tablet: percentage bottoms (portrait BG).
+   * Mobile is LIFTED so the consist sits on the rail, not sunk at the bottom.
    */
   tabletBottom: '18%',
-  mobileBottom: '15%',
-  mobileExtraDropPx: 8,
+  mobileBottom: '24%',
+  mobileExtraDropPx: 0,
   tabletExtraDropPx: 25,
   /**
    * Desktop: fraction of the BACKGROUND IMAGE height from its bottom edge
@@ -51,7 +53,8 @@ export const HERO_TRAIN = {
   /** Exit just past the left edge */
   departureExitPercent: '-105%',
   /** Disable scroll-triggered departure until product wants it (park sticky) */
-  departureEnabled: false,  enterDelayMs: HERO_TIMELINE.trainEnter,
+  departureEnabled: false,
+  enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,
   brakeDustDelayMs: HERO_TIMELINE.dust,
