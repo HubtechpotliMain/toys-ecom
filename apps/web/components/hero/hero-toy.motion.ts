@@ -23,32 +23,16 @@ export const HERO_TOY_ENTER: Record<HeroToyAnimationType, HeroToyEnterVariant> =
     animate: { opacity: 1, scale: 1, y: 0 },
   },
   car: {
-    initial: { opacity: 0, x: -36, rotate: -6 },
+    initial: { opacity: 0, x: -28, rotate: -5 },
     animate: { opacity: 1, x: 0, rotate: 0 },
   },
   teddy: {
-    initial: { opacity: 0, y: 28 },
+    initial: { opacity: 0, y: 22 },
     animate: { opacity: 1, y: 0 },
   },
   robot: {
     initial: { opacity: 0, y: 12, scale: 0.94 },
     animate: { opacity: 1, y: 0, scale: 1 },
-  },
-  blocks: {
-    initial: { opacity: 0, y: 32 },
-    animate: { opacity: 1, y: 0 },
-  },
-  football: {
-    initial: { opacity: 0, x: -16, rotate: -40 },
-    animate: { opacity: 1, x: 0, rotate: 0 },
-  },
-  airplane: {
-    initial: { opacity: 0, x: 40, y: -18, rotate: -8 },
-    animate: { opacity: 1, x: 0, y: 0, rotate: 0 },
-  },
-  dinosaur: {
-    initial: { opacity: 0, y: 24 },
-    animate: { opacity: 1, y: 0 },
   },
 };
 
@@ -74,22 +58,6 @@ export const HERO_TOY_HOVER: Record<HeroToyAnimationType, HeroToyHoverVariant> =
     rest: { rotate: 0, y: 0 },
     hover: { rotate: 4, y: -3 },
   },
-  blocks: {
-    rest: { y: 0 },
-    hover: { y: -6 },
-  },
-  football: {
-    rest: { rotate: 0 },
-    hover: { rotate: 14 },
-  },
-  airplane: {
-    rest: { rotate: 0, y: 0 },
-    hover: { rotate: -8, y: -4 },
-  },
-  dinosaur: {
-    rest: { rotate: 0, x: 0 },
-    hover: { rotate: -4, x: 2 },
-  },
 };
 
 /** One-shot idle personality pulses (only one toy at a time). */
@@ -112,21 +80,5 @@ export const HERO_TOY_IDLE: Record<
   robot: {
     keyframes: { filter: ['brightness(1)', 'brightness(1.18)', 'brightness(1)'], y: [0, -2, 0] },
     duration: 1.1,
-  },
-  blocks: {
-    keyframes: { y: [0, -5, 0] },
-    duration: 0.9,
-  },
-  football: {
-    keyframes: { rotate: [0, 18, 0] },
-    duration: 1.0,
-  },
-  airplane: {
-    keyframes: { y: [0, -5, 0], rotate: [0, -3, 0] },
-    duration: 1.3,
-  },
-  dinosaur: {
-    keyframes: { rotate: [0, -5, 2, 0] },
-    duration: 1.2,
   },
 };

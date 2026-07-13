@@ -1,12 +1,11 @@
 /**
- * Toys parked on the passenger waiting platform.
- * Above the rails (~12–14%), below floating mid-hero air.
+ * Four toys only — parked LOW at the bottom of the hero (neeche).
  */
 
 .row {
-  --toy-platform-bottom: 17.5%;
-  --toy-platform-inset: 5%;
-  --toy-platform-gap: 0.4rem;
+  --toy-platform-bottom: 5.5%;
+  --toy-platform-inset: 4%;
+  --toy-platform-gap: 0.5rem;
 
   position: absolute;
   left: var(--toy-platform-inset);
@@ -24,17 +23,17 @@
 
 @media (min-width: 768px) {
   .row {
-    --toy-platform-bottom: 18%;
-    --toy-platform-inset: 6%;
-    --toy-platform-gap: 0.65rem;
+    --toy-platform-bottom: 6%;
+    --toy-platform-inset: 8%;
+    --toy-platform-gap: 1rem;
   }
 }
 
 @media (min-width: 1024px) {
   .row {
-    --toy-platform-bottom: 18.5%;
-    --toy-platform-inset: 7%;
-    --toy-platform-gap: 0.85rem;
+    --toy-platform-bottom: 6.5%;
+    --toy-platform-inset: 12%;
+    --toy-platform-gap: 1.25rem;
   }
 }
 
@@ -44,7 +43,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  max-width: var(--toy-w-desktop, 188px);
+  max-width: var(--toy-w-desktop, 236px);
   min-width: 0;
   pointer-events: auto;
 }
@@ -66,18 +65,17 @@
   }
 }
 
-/* Soft contact shadow — planted on the waiting floor */
 .groundShadow {
   position: absolute;
-  left: 18%;
-  right: 18%;
-  bottom: -1%;
-  height: 9%;
+  left: 16%;
+  right: 16%;
+  bottom: -2%;
+  height: 10%;
   border-radius: 999px;
   background: radial-gradient(
     ellipse at center,
-    rgba(26, 26, 26, 0.2) 0%,
-    rgba(26, 26, 26, 0.07) 48%,
+    rgba(26, 26, 26, 0.22) 0%,
+    rgba(26, 26, 26, 0.08) 48%,
     transparent 74%
   );
   filter: blur(3px);

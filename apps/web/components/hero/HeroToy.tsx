@@ -57,11 +57,7 @@ export const HeroToy = memo(function HeroToy({
   } as CSSProperties;
 
   return (
-    <div
-      role="listitem"
-      className={cn(layout.toySlot, !toy.mobileVisible && 'hidden md:flex')}
-      style={sizeStyle}
-    >
+    <div role="listitem" className={layout.toySlot} style={sizeStyle}>
       <motion.div
         className="relative w-full"
         initial={reducedMotion ? false : enterVariant.initial}
@@ -127,8 +123,8 @@ export const HeroToy = memo(function HeroToy({
                   src={toy.image}
                   alt={toy.title}
                   fill
-                  sizes="(max-width: 768px) 128px, (max-width: 1024px) 164px, 188px"
-                  className="object-contain object-bottom drop-shadow-[0_7px_16px_rgba(26,26,26,0.2)]"
+                  sizes="(max-width: 768px) 160px, (max-width: 1024px) 200px, 236px"
+                  className="object-contain object-bottom drop-shadow-[0_8px_18px_rgba(26,26,26,0.22)]"
                   priority={toy.order <= 4}
                 />
 
