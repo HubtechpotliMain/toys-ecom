@@ -9,27 +9,33 @@ export const HERO_TIMELINE = {
   clouds: 500,
   /** 1.2s — soft sunlight breathing glow */
   sunGlow: 1200,
-  /** 2.0s — train begins enter */
+  /** 2.0s — train begins enter from off-screen right */
   trainEnter: 2000,
   /**
-   * Train travel duration so stop lands at 4.5s (2.0 + 2.5).
-   * Slow cubic-bezier brake — not a UI slide.
+   * Train travel duration: 3.5 s → stop lands at 5.5 s (2.0 + 3.5).
+   * Premium cubic-bezier — gentle ramp-up, comfortable cruise, long
+   * elegant deceleration. Feels like a Shinkansen entering a station.
    */
-  trainDuration: 2500,
-  /** 4.5s — train fully stopped */
-  trainStop: 4500,
-  /** 4.6s — brake dust behind rear wheels */
-  dust: 4600,
+  trainDuration: 3500,
+  /** 5.5s — train fully stopped */
+  trainStop: 5500,
+  /** 5.6s — brake dust behind rear wheels */
+  dust: 5600,
   dustDuration: 700,
-  /** 5.0s — instant open-door swap */
-  doorOpen: 5000,
-  /** 5.5s — CTA reveal */
-  ctaReveal: 5500,
+  /** 6.1s — instant open-door swap (500 ms pause after stop) */
+  doorOpen: 6100,
+  /** 6.6s — CTA reveal */
+  ctaReveal: 6600,
   ctaDuration: 500,
-  /** 6.0s — scroll indicator float */
-  scrollIndicator: 6000,
-  /** Train enter easing — realistic braking */
-  trainEasing: 'cubic-bezier(0.18, 0.82, 0.22, 1)',
+  /** 7.1s — scroll indicator float */
+  scrollIndicator: 7100,
+  /**
+   * Premium train easing — models real rail inertia:
+   *   P1 (0.05, 0.72): very gentle initial push (heavy train overcoming inertia)
+   *   P2 (0.18, 1.00): lands exactly at 1 — zero overshoot, dead stop
+   * Result: slow warm-up → comfortable cruise → long, smooth braking.
+   */
+  trainEasing: 'cubic-bezier(0.05, 0.72, 0.18, 1)',
 } as const;
 
 export type HeroTimelineKey = keyof typeof HERO_TIMELINE;

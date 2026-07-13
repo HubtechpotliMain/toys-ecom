@@ -2,6 +2,12 @@
  * Cinematic train — right-flush park.
  * Desktop bottom uses object-cover math so the first rail stays consistent
  * across different screen sizes / aspect ratios.
+ *
+ * Motion: premium Shinkansen-class arrival.
+ *   • Duration / delay / easing injected via CSS custom properties from JS
+ *     so a single source of truth (HeroTimeline.ts) governs everything.
+ *   • Motion blur (filter:blur) applied during travel, cleared on park.
+ *   • Parallax handled in hero-background-layer.module.css via data attribute.
  */
 
 .stack {
@@ -15,10 +21,12 @@
   --hero-bg-aspect: 1.777;
   --hero-first-rail: 0.137;
   --hero-wheel-nudge: 0.010;
-  --hero-train-enter-duration: 2.5s;
+  /* Duration / delay / easing overridden by inline style from HeroTrainLayer.tsx */
+  --hero-train-enter-duration: 3.5s;
   --hero-train-enter-delay: 2s;
+  --hero-train-easing: cubic-bezier(0.05, 0.72, 0.18, 1);
   --hero-train-brake-dust-max: 0.16;
-  --hero-train-brake-dust-delay: 4.6s;
+  --hero-train-brake-dust-delay: 5.6s;
   --hero-train-brake-dust-duration: 0.7s;
 
   position: absolute;
@@ -30,21 +38,32 @@
   width: clamp(90%, var(--hero-train-mobile-width), 98%);
   /* Mobile: first railway track just under the platform */
   bottom: max(4.5%, calc(var(--hero-train-mobile-bottom) - var(--hero-train-mobile-extra-drop)));
-  transform: translate3d(110%, 0, 0);
+  transform: translate3d(115%, 0, 0);
   will-change: transform;
 }
 
 .enter {
   animation-name: hero-train-arrive;
-  animation-duration: 2.5s;
-  animation-timing-function: cubic-bezier(0.18, 0.82, 0.22, 1);
-  animation-delay: 2s;
+  animation-duration: var(--hero-train-enter-duration);
+  animation-timing-function: var(--hero-train-easing);
+  animation-delay: var(--hero-train-enter-delay);
   animation-fill-mode: both;
+  /*
+   * Motion blur during travel — gives the sensation of real speed without
+   * being distracting. Values are intentionally tiny; the effect is felt
+   * subconsciously rather than seen.
+   * Cleared to zero in .parked so the stopped train is pixel-sharp.
+   */
+  filter: blur(0.6px);
+  transition: filter 0.6s ease-out;
 }
 
 .parked {
   animation: none !important;
   transform: translate3d(0, 0, 0) !important;
+  /* Snap to sharp once stopped — no residual blur */
+  filter: blur(0) !important;
+  transition: filter 0.4s ease-out !important;
 }
 
 .body {
@@ -109,12 +128,31 @@
   animation-fill-mode: both;
 }
 
+/*
+ * Keyframe: starts from 115% so there is zero flash-of-train on
+ * ultra-wide (2560px+) viewports. Lands at exactly (0,0,0) — the
+ * final parked position set by CSS layout (.stack right: 0).
+ *
+ * The premium cubic-bezier (0.05, 0.72, 0.18, 1) applied via
+ * --hero-train-easing does all the heavy lifting:
+ *   0–15%  of progress: gentle acceleration (train leaving depot)
+ *   15–70% of progress: comfortable cruise speed
+ *   70–100%: long, smooth deceleration → dead stop at exactly t=1
+ */
 @keyframes hero-train-arrive {
   from {
-    transform: translate3d(110%, 0, 0);
+    transform: translate3d(115%, 0, 0);
+    filter: blur(0.8px);
+  }
+  15% {
+    filter: blur(0.6px);
+  }
+  70% {
+    filter: blur(0.5px);
   }
   to {
     transform: translate3d(0, 0, 0);
+    filter: blur(0);
   }
 }
 
@@ -206,5 +244,11 @@
   .parked .brakeDust {
     animation: none;
     opacity: 0;
+  }
+
+  /* No motion blur for reduced-motion */
+  .enter {
+    filter: blur(0);
+    transition: none;
   }
 }
