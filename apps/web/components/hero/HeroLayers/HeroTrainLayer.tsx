@@ -218,7 +218,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
             '--hero-train-easing': HERO_TRAIN.enterEasing,
             x: (reducedMotion || !hasStartedDeparting) ? '0%' : trainTransformX,
-          } as CSSProperties & { x: any }
+          } as CSSProperties & { x: unknown }
         }
       >
         <TrainDepartureEffects 

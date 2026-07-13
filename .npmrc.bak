@@ -1,0 +1,3 @@
+shamefully-hoist=true
+# Avoid Windows cmd.exe dropping into interactive prompt when repo path has spaces
+shell-emulator=true
