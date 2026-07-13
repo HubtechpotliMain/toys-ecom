@@ -7,12 +7,12 @@
   --hero-train-mobile-width: 96%;
   --hero-train-tablet-width: 85%;
   --hero-train-desktop-width: 72%;
-  --hero-train-mobile-bottom: 20%;
+  --hero-train-mobile-bottom: 12%;
   --hero-train-tablet-bottom: 18%;
   --hero-train-desktop-bottom: 28%;
   --hero-train-desktop-rail-offset: 135px;
-  --hero-train-mobile-extra-drop: 0px;
-  --hero-train-tablet-extra-drop: 20px;
+  --hero-train-mobile-extra-drop: 20px;
+  --hero-train-tablet-extra-drop: 30px;
   --hero-train-enter-duration: 2.5s;
   --hero-train-enter-delay: 2s;
   --hero-train-brake-dust-max: 0.16;
@@ -27,8 +27,8 @@
   left: auto;
   right: 0;
   width: clamp(90%, var(--hero-train-mobile-width), 98%);
-  /* Mobile: lower ~2–3cm onto the rails */
-  bottom: max(5.5%, calc(var(--hero-train-mobile-bottom) - var(--hero-train-mobile-extra-drop)));
+  /* Mobile: sit on the railway tracks, not the platform */
+  bottom: max(3.5%, calc(var(--hero-train-mobile-bottom) - var(--hero-train-mobile-extra-drop)));
   transform: translate3d(110%, 0, 0);
   will-change: transform;
 }
