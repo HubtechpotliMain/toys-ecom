@@ -28,7 +28,7 @@
   animation-name: hero-cloud-drift;
   animation-duration: 90s;
   animation-timing-function: ease-in-out;
-  animation-delay: 0.5s;
+  animation-delay: 0.2s;
   animation-iteration-count: infinite;
   animation-direction: alternate;
   animation-fill-mode: both;
@@ -66,9 +66,9 @@
 :global([data-hero-root][data-hero-train-state='entering']) .driftActive,
 :global([data-hero-root][data-hero-train-state='entering']) .drift {
   animation-name: hero-cloud-drift, hero-bg-parallax;
-  animation-duration: 90s, 3.5s;
+  animation-duration: 90s, 3s;
   animation-timing-function: ease-in-out, cubic-bezier(0.05, 0.72, 0.18, 1);
-  animation-delay: 0.5s, 2s;
+  animation-delay: 0.2s, 0.5s;
   animation-iteration-count: infinite, 1;
   animation-direction: alternate, normal;
   animation-fill-mode: both, both;
@@ -84,7 +84,7 @@
   animation-name: hero-cloud-drift;
   animation-duration: 90s;
   animation-timing-function: ease-in-out;
-  animation-delay: 0.5s;
+  animation-delay: 0.2s;
   animation-iteration-count: infinite;
   animation-direction: alternate;
   animation-fill-mode: both;
