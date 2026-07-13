@@ -10,7 +10,7 @@ import {
 } from 'react';
 import Image from 'next/image';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
-import { HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
+import { HERO_DESKTOP_BG_ASPECT, HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { HERO_TIMELINE } from '@/components/hero/motion/HeroTimeline';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
@@ -77,10 +77,11 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-desktop-width': HERO_TRAIN.desktopWidth,
             '--hero-train-mobile-bottom': HERO_TRAIN.mobileBottom,
             '--hero-train-tablet-bottom': HERO_TRAIN.tabletBottom,
-            '--hero-train-desktop-bottom': HERO_TRAIN.desktopBottom,
-            '--hero-train-desktop-rail-offset': `${HERO_TRAIN.desktopRailOffsetPx}px`,
             '--hero-train-mobile-extra-drop': `${HERO_TRAIN.mobileExtraDropPx}px`,
             '--hero-train-tablet-extra-drop': `${HERO_TRAIN.tabletExtraDropPx}px`,
+            '--hero-bg-aspect': String(HERO_DESKTOP_BG_ASPECT),
+            '--hero-first-rail': String(HERO_TRAIN.desktopFirstRailFromBottom),
+            '--hero-wheel-nudge': String(HERO_TRAIN.desktopWheelNudge),
             '--hero-train-brake-dust-max': HERO_TRAIN.brakeDustMaxOpacity,
             '--hero-train-brake-dust-delay': `${HERO_TRAIN.brakeDustDelayMs / 1000}s`,
             '--hero-train-brake-dust-duration': `${HERO_TRAIN.brakeDustDurationMs / 1000}s`,
