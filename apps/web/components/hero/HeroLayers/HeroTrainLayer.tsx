@@ -2,104 +2,68 @@
 
 import {
   memo,
-  useCallback,
   useEffect,
   useRef,
   useState,
-  type AnimationEvent,
   type CSSProperties,
 } from 'react';
 import Image from 'next/image';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
+import { TrainInterior } from '@/components/hero/HeroLayers/TrainInterior';
 import { HERO_DESKTOP_BG_ASPECT, HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { HERO_TIMELINE } from '@/components/hero/motion/HeroTimeline';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 import { cn } from '@/lib/utils';
+import { motion, useTransform } from 'framer-motion';
+import { useTrainDeparture } from '@/components/hero/hooks/useTrainDeparture';
+import { TrainDepartureEffects } from '@/components/hero/HeroLayers/TrainDepartureEffects';
+import { useHeroTimeline } from '@/components/hero/hooks/useHeroTimeline';
+
+type TrainState =
+  | 'loading'       // SSR / pre-hydration
+  | 'ready'         // background loaded, train off-screen
+  | 'entering'      // train entering (sliding in)
+  | 'stopped'       // train stopped at station, doors closed
+  | 'idle'          // train parked, doors open
+  | 'departing';    // train departing on scroll
 
 /**
  * Cinematic train — premium Shinkansen-class arrival.
- *
- * Timer arithmetic:
- *   start() fires ~2 rAF frames after mount (≈ t=0 for our purposes).
- *   All setTimeout values therefore equal absolute HERO_TIMELINE values.
- *   (e.g. failsafe = trainStop + 200, door = doorOpen)
- *
- * Door swap:
- *   The open-door image is preloaded AND decoded via image.decode() on mount
- *   so the swap is instantaneous — zero blink, zero layout shift, zero
- *   position jump. The JS timer only triggers the swap once BOTH conditions
- *   are met: (1) correct time has elapsed AND (2) image is fully decoded.
- *
- * Parallax:
- *   Sets data-hero-train-state on [data-hero-root] so the background CSS
- *   can counter-shift 1–2px for cinematic depth during train travel.
+ * 
+ * Synchronized with useHeroTimeline to provide a single source of truth.
+ * Fixes hydration flashes and ensures consistency across all device sizes.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
-  const [enter, setEnter] = useState(false);
-  const [parked, setParked] = useState(false);
-  const [doorOpen, setDoorOpen] = useState(false);
-
-  // --- Refs for cross-effect communication (no stale closure, no extra renders) ---
-
-  /** DOM reference to [data-hero-root] for parallax data-attribute writes */
+  const { elapsed, active, reducedMotion } = useHeroTimeline();
+  const [openDecoded, setOpenDecoded] = useState(false);
   const heroRootRef = useRef<Element | null>(null);
-
-  /**
-   * Set true once the open-door image has been fetched AND decoded by GPU.
-   * Written by the preload effect; read by the door timer closure.
-   */
-  const openDoorReadyRef = useRef(false);
-
-  /**
-   * Set true once the door timer fires.
-   * Written by the animation effect; read by the preload onReady callback.
-   * Ensures we swap even if image decodes after the timer fires.
-   */
-  const doorTimerFiredRef = useRef(false);
 
   // Capture [data-hero-root] once on mount
   useEffect(() => {
     heroRootRef.current = document.querySelector('[data-hero-root]');
   }, []);
 
-  /**
-   * Preload + decode the open-door image on mount.
-   *
-   * Using the native Image API (not next/image) so we can call .decode(),
-   * which forces the browser to complete GPU texture upload before we swap.
-   * The src is the same URL that Next.js Image renders, so it hits the HTTP
-   * cache — no extra network request.
-   *
-   * Race-condition safe: if the timer fires before decode completes,
-   * doorTimerFiredRef is already true and onReady swaps immediately.
-   * If decode completes before the timer fires, we just set the ref and
-   * the timer closure reads it when it fires.
-   */
+  // Preload and decode the open-door image on mount
   useEffect(() => {
     let alive = true;
-
     const img = new window.Image();
     img.src = HERO_TRAIN.open.webp;
 
     const onReady = () => {
-      openDoorReadyRef.current = true;
-      // Timer already fired while we were decoding → swap now
-      if (doorTimerFiredRef.current && alive) {
-        setDoorOpen(true);
+      if (alive) {
+        setOpenDecoded(true);
       }
     };
 
     if (typeof img.decode === 'function') {
-      // decode() resolves instantly if image is already in decoded cache
-      img.decode().then(onReady).catch(onReady); // catch = still swap on error
+      img.decode().then(onReady).catch(onReady);
     } else {
-      // Older browser fallback
       if (img.complete) {
         onReady();
       } else {
         img.onload = onReady;
-        img.onerror = onReady; // don't block swap on network error
+        img.onerror = onReady;
       }
     }
 
@@ -108,81 +72,66 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
     };
   }, []);
 
-  /**
-   * Main animation effect.
-   *
-   * start() is called after a double-rAF so the CSS animation begins from
-   * frame 0 regardless of how long mount + hydration took.
-   *
-   * setTimeout values = absolute HERO_TIMELINE values because start()
-   * fires approximately at t=0 (mount + ~33 ms ≈ negligible).
-   */
-  useEffect(() => {
-    let alive = true;
-    let failsafeId: ReturnType<typeof setTimeout> | undefined;
-    let doorId: ReturnType<typeof setTimeout> | undefined;
-
-    const start = () => {
-      if (!alive) return;
-
-      setEnter(true);
-      // Signal background to begin parallax counter-shift
-      heroRootRef.current?.setAttribute('data-hero-train-state', 'entering');
-
-      // Failsafe park: fires 200 ms after the CSS animation should have ended.
-      // Primary mechanism is onArriveEnd (animationend event).
-      // Value = trainStop + 200 = (trainEnter + trainDuration) + 200.
-      failsafeId = setTimeout(() => {
-        if (!alive) return;
-        setParked(true);
-        heroRootRef.current?.setAttribute('data-hero-train-state', 'parked');
-      }, HERO_TIMELINE.trainStop + 200);
-
-      // Door swap: fires at doorOpen ms from mount (= trainStop + 400 ms pause).
-      // Only performs the visual swap once the image is decoded.
-      doorId = setTimeout(() => {
-        if (!alive) return;
-        doorTimerFiredRef.current = true;
-        if (openDoorReadyRef.current) {
-          // Image already decoded — swap is instantaneous
-          setDoorOpen(true);
-        }
-        // else: preload effect's onReady will call setDoorOpen when ready
-      }, HERO_TIMELINE.doorOpen);
-    };
-
-    // Double-rAF guarantees CSS animation starts from frame 0
-    const id = requestAnimationFrame(() => {
-      requestAnimationFrame(start);
-    });
-
-    return () => {
-      alive = false;
-      cancelAnimationFrame(id);
-      if (failsafeId !== undefined) clearTimeout(failsafeId);
-      if (doorId !== undefined) clearTimeout(doorId);
-      heroRootRef.current?.removeAttribute('data-hero-train-state');
-    };
-  }, []);
-
-  // Primary park trigger: CSS animationend (more precise than failsafe timer)
-  const onArriveEnd = useCallback((event: AnimationEvent<HTMLDivElement>) => {
-    if (event.animationName.includes('hero-train-arrive')) {
-      setParked(true);
-      heroRootRef.current?.setAttribute('data-hero-train-state', 'parked');
+  // Determine the train state machine value
+  let state: TrainState = 'loading';
+  if (!active) {
+    state = 'loading';
+  } else if (reducedMotion) {
+    state = 'idle';
+  } else {
+    // If not reduced motion, we check timeline timers
+    if (elapsed < HERO_TIMELINE.trainEnter) {
+      state = 'ready';
+    } else if (elapsed < HERO_TIMELINE.trainStop) {
+      state = 'entering';
+    } else if (elapsed < HERO_TIMELINE.doorOpen) {
+      state = 'stopped';
+    } else {
+      state = openDecoded ? 'idle' : 'stopped';
     }
-  }, []);
+  }
+
+  // Driven by scroll progress once parked
+  const isParkedState = state === 'stopped' || state === 'idle';
+  const { departureProgress, hasStartedDeparting } = useTrainDeparture(isParkedState);
+
+  // If the user has started scrolling down, transition immediately to departing state
+  if (active && hasStartedDeparting) {
+    state = 'departing';
+  }
+
+  // Framer Motion scroll departure transform
+  const trainTransformX = useTransform(
+    departureProgress,
+    [100, 500],
+    ['0%', '-115%']
+  );
+
+  // Sync state changes with the root dataset attribute for background parallax
+  useEffect(() => {
+    if (!heroRootRef.current) return;
+    if (state === 'entering') {
+      heroRootRef.current.setAttribute('data-hero-train-state', 'entering');
+    } else if (state === 'stopped' || state === 'idle') {
+      heroRootRef.current.setAttribute('data-hero-train-state', 'parked');
+    } else {
+      heroRootRef.current.removeAttribute('data-hero-train-state');
+    }
+  }, [state]);
+
+  const enter = state === 'entering';
+  const parked = state === 'stopped' || state === 'idle';
+  const isDoorVisiblyOpen = state === 'idle';
 
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.train} layer="train">
-      <div
+      <motion.div
         className={cn(styles.stack, enter && styles.enter, parked && styles.parked)}
         data-hero-train-stack
         data-hero-train-enter={enter ? 'true' : 'false'}
         data-hero-train-parked={parked ? 'true' : 'false'}
-        data-hero-train-door={doorOpen ? 'open' : 'closed'}
+        data-hero-train-door={isDoorVisiblyOpen ? 'open' : 'closed'}
         aria-hidden="true"
-        onAnimationEnd={onArriveEnd}
         style={
           {
             '--hero-train-mobile-width': HERO_TRAIN.mobileWidth,
@@ -201,9 +150,17 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
             '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
             '--hero-train-easing': HERO_TRAIN.enterEasing,
-          } as CSSProperties
+            // CRITICAL: We ONLY apply the inline transform value when the train is departing.
+            // In all other states, we let the CSS styles (.stack, .enter, .parked) rule the position,
+            // which prevents layout flash of wrong state and ensures smooth arrival sequence across all screen widths.
+            x: state === 'departing' ? trainTransformX : undefined,
+          } as CSSProperties & { x: unknown }
         }
       >
+        <TrainDepartureEffects 
+          departureProgress={departureProgress} 
+          hasStartedDeparting={hasStartedDeparting} 
+        />
         <div
           className={styles.brakeDust}
           data-hero-train-brake-dust
@@ -225,7 +182,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             unoptimized
             draggable={false}
             sizes="(max-width: 767px) 96vw, (max-width: 1023px) 85vw, 72vw"
-            className={cn(styles.imageLayer, doorOpen && styles.imageHidden)}
+            className={cn(styles.imageLayer, isDoorVisiblyOpen && styles.imageHidden)}
             data-hero-train-asset="closed"
           />
           {/*
@@ -246,12 +203,13 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             className={cn(
               styles.imageLayer,
               styles.imageLayerAbs,
-              !doorOpen && styles.imageHidden,
+              !isDoorVisiblyOpen && styles.imageHidden,
             )}
             data-hero-train-asset="open"
           />
+          <TrainInterior doorOpen={isDoorVisiblyOpen} />
         </div>
-      </div>
+      </motion.div>
     </HeroLayerShell>
   );
 });

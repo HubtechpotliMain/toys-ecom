@@ -128,6 +128,52 @@
   animation-fill-mode: both;
 }
 
+.departureBrakeLight {
+  position: absolute;
+  z-index: 10;
+  right: 15%; /* rear of the train, visually on the right */
+  bottom: 25%;
+  width: 10%;
+  height: 20%;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 60, 20, 0.9) 0%,
+    rgba(255, 30, 0, 0.4) 40%,
+    rgba(255, 0, 0, 0) 70%
+  );
+  filter: blur(8px);
+  mix-blend-mode: screen;
+  transform: translate3d(0, 0, 0);
+  will-change: opacity;
+}
+
+.departureDust {
+  position: absolute;
+  z-index: 1;
+  left: auto;
+  right: 2%; /* slightly behind the rear wheels */
+  width: 45%;
+  bottom: -10%;
+  height: 38%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 60% 70% at 50% 65%,
+      rgba(200, 180, 145, 0.4) 0%,
+      rgba(200, 180, 145, 0) 70%
+    ),
+    radial-gradient(
+      ellipse 80% 60% at 70% 80%,
+      rgba(190, 170, 130, 0.3) 0%,
+      rgba(190, 170, 130, 0) 65%
+    );
+  filter: blur(4px);
+  transform-origin: bottom right;
+  will-change: opacity, transform;
+}
+
 /*
  * Keyframe: starts from 115% so there is zero flash-of-train on
  * ultra-wide (2560px+) viewports. Lands at exactly (0,0,0) — the
