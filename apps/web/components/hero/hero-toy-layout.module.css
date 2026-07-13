@@ -1,12 +1,12 @@
 /**
- * Toys park on the passenger waiting platform at the bottom of the hero —
- * above the rails, not floating mid-air.
+ * Toys parked on the passenger waiting platform.
+ * Above the rails (~12–14%), below floating mid-hero air.
  */
 
 .row {
-  --toy-platform-bottom: 11%;
-  --toy-platform-inset: 4%;
-  --toy-platform-gap: 0.35rem;
+  --toy-platform-bottom: 17.5%;
+  --toy-platform-inset: 5%;
+  --toy-platform-gap: 0.4rem;
 
   position: absolute;
   left: var(--toy-platform-inset);
@@ -24,18 +24,17 @@
 
 @media (min-width: 768px) {
   .row {
-    --toy-platform-bottom: 12%;
-    --toy-platform-inset: 5%;
-    --toy-platform-gap: 0.6rem;
+    --toy-platform-bottom: 18%;
+    --toy-platform-inset: 6%;
+    --toy-platform-gap: 0.65rem;
   }
 }
 
 @media (min-width: 1024px) {
   .row {
-    /* Align with the waiting-floor / boarding platform — just above rail height */
-    --toy-platform-bottom: 13%;
-    --toy-platform-inset: 6%;
-    --toy-platform-gap: 0.75rem;
+    --toy-platform-bottom: 18.5%;
+    --toy-platform-inset: 7%;
+    --toy-platform-gap: 0.85rem;
   }
 }
 
@@ -45,7 +44,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  max-width: var(--toy-w-desktop, 148px);
+  max-width: var(--toy-w-desktop, 188px);
   min-width: 0;
   pointer-events: auto;
 }
@@ -67,18 +66,18 @@
   }
 }
 
-/* Soft contact shadow — feet planted on the waiting platform */
+/* Soft contact shadow — planted on the waiting floor */
 .groundShadow {
   position: absolute;
-  left: 16%;
-  right: 16%;
-  bottom: -2%;
-  height: 10%;
+  left: 18%;
+  right: 18%;
+  bottom: -1%;
+  height: 9%;
   border-radius: 999px;
   background: radial-gradient(
     ellipse at center,
-    rgba(26, 26, 26, 0.22) 0%,
-    rgba(26, 26, 26, 0.08) 50%,
+    rgba(26, 26, 26, 0.2) 0%,
+    rgba(26, 26, 26, 0.07) 48%,
     transparent 74%
   );
   filter: blur(3px);

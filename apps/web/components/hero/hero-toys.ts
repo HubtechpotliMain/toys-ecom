@@ -30,35 +30,36 @@ export interface HeroToyConfig {
   order: number;
   /** Mobile shows exactly four arrivals */
   mobileVisible: boolean;
-  /** Modest platform-presence sizes — not oversized */
   width: { desktop: number; tablet: number; mobile: number };
 }
 
 /**
- * Passenger waiting platform — bottom of the hero, ABOVE the rails, not floating.
- * Rails sit near ~12–14% from the hero bottom; waiting floor is just above that.
+ * Passenger waiting floor (NOT rails, NOT mid-air).
+ *
+ * Rails sit ~12–14% from the hero bottom.
+ * Waiting platform where passengers stand is ABOVE the rails — raise the row.
  */
 export const HERO_TOY_PLATFORM = {
   bottom: {
-    mobile: '11%',
-    tablet: '12%',
-    desktop: '13%',
+    mobile: '17.5%',
+    tablet: '18%',
+    desktop: '18.5%',
   },
   insetX: {
-    mobile: '4%',
-    tablet: '5%',
-    desktop: '6%',
+    mobile: '5%',
+    tablet: '6%',
+    desktop: '7%',
   },
   gap: {
-    mobile: '0.35rem',
-    tablet: '0.6rem',
-    desktop: '0.75rem',
+    mobile: '0.4rem',
+    tablet: '0.65rem',
+    desktop: '0.85rem',
   },
 } as const;
 
 /**
- * One calm line parked on the waiting platform.
- * Mobile: car · teddy · train · robot
+ * Clear platform line — larger presence, train slightly biggest.
+ * Mobile-only: car · teddy · train · robot
  */
 const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
@@ -72,7 +73,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 1,
     mobileVisible: true,
-    width: { desktop: 132, tablet: 112, mobile: 92 },
+    width: { desktop: 168, tablet: 148, mobile: 118 },
   },
   {
     id: 'teddy',
@@ -85,7 +86,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 2,
     mobileVisible: true,
-    width: { desktop: 124, tablet: 104, mobile: 86 },
+    width: { desktop: 158, tablet: 138, mobile: 112 },
   },
   {
     id: 'train',
@@ -94,11 +95,11 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     href: '/collections/trains',
     category: 'Vehicles',
     animationType: 'train',
-    desktopScale: 1.06,
-    mobileScale: 1.04,
+    desktopScale: 1.08,
+    mobileScale: 1.06,
     order: 3,
     mobileVisible: true,
-    width: { desktop: 148, tablet: 124, mobile: 100 },
+    width: { desktop: 188, tablet: 164, mobile: 128 },
   },
   {
     id: 'robot',
@@ -111,7 +112,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 4,
     mobileVisible: true,
-    width: { desktop: 128, tablet: 108, mobile: 90 },
+    width: { desktop: 164, tablet: 144, mobile: 116 },
   },
   {
     id: 'blocks',
@@ -124,7 +125,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.95,
     order: 5,
     mobileVisible: false,
-    width: { desktop: 120, tablet: 100, mobile: 82 },
+    width: { desktop: 152, tablet: 132, mobile: 104 },
   },
   {
     id: 'football',
@@ -137,7 +138,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.9,
     order: 6,
     mobileVisible: false,
-    width: { desktop: 88, tablet: 76, mobile: 64 },
+    width: { desktop: 108, tablet: 94, mobile: 78 },
   },
   {
     id: 'airplane',
@@ -150,7 +151,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.95,
     order: 7,
     mobileVisible: false,
-    width: { desktop: 132, tablet: 112, mobile: 88 },
+    width: { desktop: 168, tablet: 146, mobile: 112 },
   },
   {
     id: 'dinosaur',
@@ -163,7 +164,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 8,
     mobileVisible: false,
-    width: { desktop: 140, tablet: 118, mobile: 96 },
+    width: { desktop: 176, tablet: 152, mobile: 120 },
   },
 ] as const;
 
