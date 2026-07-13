@@ -1,0 +1,15 @@
+.toyInner {
+  width: var(--toy-w-mobile);
+}
+
+@media (min-width: 768px) {
+  .toyInner {
+    width: var(--toy-w-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .toyInner {
+    width: var(--toy-w-desktop);
+  }
+}

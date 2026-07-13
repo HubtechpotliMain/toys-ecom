@@ -10,6 +10,7 @@ export const HERO_LAYER_NAMES = [
   'atmosphericHaze',
   'train',
   'trainEffects',
+  'toyShowcase',
   'clock',
   'content',
 ] as const;

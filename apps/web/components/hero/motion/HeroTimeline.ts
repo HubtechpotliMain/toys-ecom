@@ -33,6 +33,11 @@ export const HERO_TIMELINE = {
    * the door opening feels intentional rather than mechanical.
    */
   doorOpen: 3900,
+  /**
+   * 4.4s — World of Toys showcase begins.
+   * Sequence: doors open → warm cabin light → 500 ms breath → toys emerge.
+   */
+  toyShowcase: 4400,
   /** 4.4s — CTA reveal */
   ctaReveal: 4400,
   ctaDuration: 500,
