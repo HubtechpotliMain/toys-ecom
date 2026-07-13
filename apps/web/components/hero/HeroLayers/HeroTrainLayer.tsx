@@ -11,11 +11,15 @@ import {
 } from 'react';
 import Image from 'next/image';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
+import { TrainInterior } from '@/components/hero/HeroLayers/TrainInterior';
 import { HERO_DESKTOP_BG_ASPECT, HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { HERO_TIMELINE } from '@/components/hero/motion/HeroTimeline';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 import { cn } from '@/lib/utils';
+import { motion, useTransform, useReducedMotion } from 'framer-motion';
+import { useTrainDeparture } from '@/components/hero/hooks/useTrainDeparture';
+import { TrainDepartureEffects } from '@/components/hero/HeroLayers/TrainDepartureEffects';
 
 /**
  * Cinematic train — premium Shinkansen-class arrival.
@@ -39,6 +43,18 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
   const [enter, setEnter] = useState(false);
   const [parked, setParked] = useState(false);
   const [doorOpen, setDoorOpen] = useState(false);
+  
+  const { departureProgress, hasStartedDeparting } = useTrainDeparture(parked);
+  const reducedMotion = useReducedMotion();
+
+  // The train exits the screen by moving left (from 0% to -115%) between 100px and 500px of forward scroll.
+  const trainTransformX = useTransform(
+    departureProgress,
+    [100, 500],
+    ['0%', '-115%']
+  );
+
+  const isDoorVisiblyOpen = doorOpen && !hasStartedDeparting;
 
   // --- Refs for cross-effect communication (no stale closure, no extra renders) ---
 
@@ -175,12 +191,12 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
 
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.train} layer="train">
-      <div
+      <motion.div
         className={cn(styles.stack, enter && styles.enter, parked && styles.parked)}
         data-hero-train-stack
         data-hero-train-enter={enter ? 'true' : 'false'}
         data-hero-train-parked={parked ? 'true' : 'false'}
-        data-hero-train-door={doorOpen ? 'open' : 'closed'}
+        data-hero-train-door={isDoorVisiblyOpen ? 'open' : 'closed'}
         aria-hidden="true"
         onAnimationEnd={onArriveEnd}
         style={
@@ -201,9 +217,14 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
             '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
             '--hero-train-easing': HERO_TRAIN.enterEasing,
-          } as CSSProperties
+            x: (reducedMotion || !hasStartedDeparting) ? '0%' : trainTransformX,
+          } as CSSProperties & { x: any }
         }
       >
+        <TrainDepartureEffects 
+          departureProgress={departureProgress} 
+          hasStartedDeparting={hasStartedDeparting} 
+        />
         <div
           className={styles.brakeDust}
           data-hero-train-brake-dust
@@ -225,7 +246,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             unoptimized
             draggable={false}
             sizes="(max-width: 767px) 96vw, (max-width: 1023px) 85vw, 72vw"
-            className={cn(styles.imageLayer, doorOpen && styles.imageHidden)}
+            className={cn(styles.imageLayer, isDoorVisiblyOpen && styles.imageHidden)}
             data-hero-train-asset="closed"
           />
           {/*
@@ -246,12 +267,13 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             className={cn(
               styles.imageLayer,
               styles.imageLayerAbs,
-              !doorOpen && styles.imageHidden,
+              !isDoorVisiblyOpen && styles.imageHidden,
             )}
             data-hero-train-asset="open"
           />
+          <TrainInterior doorOpen={isDoorVisiblyOpen} />
         </div>
-      </div>
+      </motion.div>
     </HeroLayerShell>
   );
 });

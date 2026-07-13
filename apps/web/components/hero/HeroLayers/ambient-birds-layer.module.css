@@ -1,0 +1,49 @@
+/**
+ * Khilona Junction — Ambient Birds CSS
+ */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.birdContainer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+  opacity: 0; /* Hidden by default until JS spawns it */
+  /* Move anchor to center of bird */
+  margin-left: -24px;
+  margin-top: -24px;
+}
+
+.birdSvg {
+  width: 48px;
+  height: 48px;
+  fill: #1a1a24; /* Very dark blue/black, blends into the sky as a silhouette */
+  /* Each bird gets a slightly randomized flap speed via inline CSS variable if needed, 
+     but standard is fine for tiny silhouettes */
+  animation: bird-flap calc(var(--flap-speed, 0.4s)) ease-in-out infinite alternate;
+}
+
+/* 
+ * Classic trick for distant birds: scaling the Y-axis gives a convincing 
+ * illusion of wings flapping up and down.
+ */
+@keyframes bird-flap {
+  0% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .birdSvg {
+    animation: none !important;
+  }
+}

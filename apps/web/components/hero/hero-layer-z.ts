@@ -7,8 +7,10 @@
  */
 export const HERO_LAYER_Z_INDEX = {
   background: 1,
-  stationDetails: 2,
-  ambientParticles: 3,
+  ambientBirds: 1,
+  morningLight: 2,
+  stationDetails: 3,
+  ambientParticles: 4,
   atmosphericHaze: 4,
   clock: 5,
   train: 6,

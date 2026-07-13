@@ -2,6 +2,8 @@
 
 import { memo } from 'react';
 import { HeroBackground } from '@/components/hero/HeroLayers/HeroBackground';
+import { AmbientBirdsLayer } from '@/components/hero/HeroLayers/AmbientBirdsLayer';
+import { MorningLightLayer } from '@/components/hero/HeroLayers/MorningLightLayer';
 import { StationDetailsLayer } from '@/components/hero/HeroLayers/StationDetailsLayer';
 import { AtmosphericDustLayer } from '@/components/hero/HeroLayers/AtmosphericDustLayer';
 import { AtmosphericHazeLayer } from '@/components/hero/HeroLayers/AtmosphericHazeLayer';
@@ -27,6 +29,8 @@ export const Hero = memo(function Hero() {
       )}
     >
       <HeroBackground />
+      <AmbientBirdsLayer />
+      <MorningLightLayer />
       <StationDetailsLayer />
       <AtmosphericHazeLayer />
       <AtmosphericDustLayer />
