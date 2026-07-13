@@ -20,6 +20,7 @@ export const Hero = memo(function Hero() {
       aria-labelledby="arrival-hero-heading"
       className={cn(
         'relative -mt-px min-h-[100svh] w-full overflow-hidden bg-[#8ec0e8] lg:bg-transparent',
+        '[container-type:size]',
         DEBUG_HERO_LAYERS && debugStyles.debugRoot,
       )}
     >
