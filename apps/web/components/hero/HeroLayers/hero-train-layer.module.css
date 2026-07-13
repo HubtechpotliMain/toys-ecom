@@ -223,13 +223,13 @@
 
 @media (min-width: 360px) {
   .stack {
-    width: clamp(78%, var(--hero-train-mobile-width), 88%);
+    width: clamp(86%, var(--hero-train-mobile-width), 94%);
   }
 }
 
 @media (min-width: 390px) {
   .stack {
-    width: clamp(80%, var(--hero-train-mobile-width), 88%);
+    width: clamp(88%, var(--hero-train-mobile-width), 96%);
   }
 }
 
