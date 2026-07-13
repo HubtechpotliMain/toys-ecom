@@ -1,6 +1,6 @@
 /**
  * Hero World of Toys — Version 1.0
- * Mobile: 4 toys · Desktop/tablet: all 8
+ * Mobile (<768px): 4 toys · Tablet/Desktop: all 8
  * Paths must match `apps/web/public/Toys` (case-sensitive on Vercel).
  */
 export const HERO_TOY_ASSET_BASE = '/Toys';
@@ -25,27 +25,27 @@ export interface HeroToyConfig {
   desktopScale: number;
   mobileScale: number;
   order: number;
-  /** Mobile shows exactly four */
+  /** Only these render below the md breakpoint */
   mobileVisible: boolean;
   width: { desktop: number; tablet: number; mobile: number };
 }
 
-/** Low at the hero bottom — neeche, no lift. */
+/** Parked at 2% from the hero bottom. */
 export const HERO_TOY_PLATFORM = {
   bottom: {
-    mobile: '5.5%',
-    tablet: '6%',
-    desktop: '6.5%',
+    mobile: '2%',
+    tablet: '2%',
+    desktop: '2%',
   },
   insetX: {
-    mobile: '4%',
-    tablet: '5%',
-    desktop: '6%',
+    mobile: '3%',
+    tablet: '4%',
+    desktop: '5%',
   },
   gap: {
-    mobile: '0.5rem',
-    tablet: '0.75rem',
-    desktop: '0.9rem',
+    mobile: '0.45rem',
+    tablet: '0.7rem',
+    desktop: '0.85rem',
   },
 } as const;
 
@@ -61,7 +61,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 1,
     mobileVisible: true,
-    width: { desktop: 168, tablet: 148, mobile: 148 },
+    width: { desktop: 200, tablet: 176, mobile: 156 },
   },
   {
     id: 'teddy',
@@ -74,7 +74,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 2,
     mobileVisible: true,
-    width: { desktop: 158, tablet: 140, mobile: 140 },
+    width: { desktop: 188, tablet: 166, mobile: 148 },
   },
   {
     id: 'train',
@@ -83,11 +83,11 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     href: '/collections/trains',
     category: 'Vehicles',
     animationType: 'train',
-    desktopScale: 1.06,
+    desktopScale: 1.08,
     mobileScale: 1.06,
     order: 3,
     mobileVisible: true,
-    width: { desktop: 188, tablet: 164, mobile: 160 },
+    width: { desktop: 228, tablet: 196, mobile: 168 },
   },
   {
     id: 'robot',
@@ -100,7 +100,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 4,
     mobileVisible: true,
-    width: { desktop: 164, tablet: 144, mobile: 144 },
+    width: { desktop: 196, tablet: 172, mobile: 152 },
   },
   {
     id: 'blocks',
@@ -113,7 +113,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.95,
     order: 5,
     mobileVisible: false,
-    width: { desktop: 152, tablet: 132, mobile: 104 },
+    width: { desktop: 180, tablet: 158, mobile: 120 },
   },
   {
     id: 'football',
@@ -122,11 +122,11 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     href: '/collections/sports-toys',
     category: 'Sports Toys',
     animationType: 'football',
-    desktopScale: 0.92,
+    desktopScale: 0.94,
     mobileScale: 0.9,
     order: 6,
     mobileVisible: false,
-    width: { desktop: 112, tablet: 96, mobile: 78 },
+    width: { desktop: 128, tablet: 112, mobile: 88 },
   },
   {
     id: 'airplane',
@@ -139,7 +139,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.95,
     order: 7,
     mobileVisible: false,
-    width: { desktop: 168, tablet: 146, mobile: 112 },
+    width: { desktop: 200, tablet: 172, mobile: 128 },
   },
   {
     id: 'dinosaur',
@@ -148,11 +148,11 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     href: '/collections/little-explorers',
     category: 'Explorers',
     animationType: 'dinosaur',
-    desktopScale: 1.02,
+    desktopScale: 1.04,
     mobileScale: 1,
     order: 8,
     mobileVisible: false,
-    width: { desktop: 176, tablet: 152, mobile: 120 },
+    width: { desktop: 210, tablet: 180, mobile: 136 },
   },
 ] as const;
 

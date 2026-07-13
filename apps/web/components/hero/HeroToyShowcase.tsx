@@ -16,8 +16,8 @@ function randomIdleDelay() {
 }
 
 /**
- * World of Toys — one professional line seated on the platform surface
- * (above the railway tracks). Consumes `getHeroToys()` only.
+ * World of Toys — 4 on mobile (CSS hide), all 8 from md up.
+ * Parked at 2% from the hero bottom.
  */
 export const HeroToyShowcase = memo(function HeroToyShowcase() {
   const timeline = useHeroTimeline();
@@ -53,9 +53,14 @@ export const HeroToyShowcase = memo(function HeroToyShowcase() {
     if (!settled || reducedMotion) return;
     if (idleId !== null) return;
 
+    const pool =
+      window.matchMedia('(max-width: 767px)').matches
+        ? toys.filter((t) => t.mobileVisible)
+        : toys;
+
     const timeout = window.setTimeout(() => {
-      if (toys.length === 0) return;
-      const pick = toys[Math.floor(Math.random() * toys.length)]!;
+      if (pool.length === 0) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)]!;
       setIdleId(pick.id);
     }, randomIdleDelay());
 

@@ -1,11 +1,12 @@
 /**
- * Four toys only — parked LOW at the bottom of the hero (neeche).
+ * Toys at 2% from hero bottom.
+ * Mobile hide must live in this module — Tailwind `hidden` loses to `.toySlot { display:flex }`.
  */
 
 .row {
-  --toy-platform-bottom: 5.5%;
-  --toy-platform-inset: 4%;
-  --toy-platform-gap: 0.5rem;
+  --toy-platform-bottom: 2%;
+  --toy-platform-inset: 3%;
+  --toy-platform-gap: 0.45rem;
 
   position: absolute;
   left: var(--toy-platform-inset);
@@ -23,17 +24,15 @@
 
 @media (min-width: 768px) {
   .row {
-    --toy-platform-bottom: 6%;
-    --toy-platform-inset: 5%;
-    --toy-platform-gap: 0.75rem;
+    --toy-platform-inset: 4%;
+    --toy-platform-gap: 0.7rem;
   }
 }
 
 @media (min-width: 1024px) {
   .row {
-    --toy-platform-bottom: 6.5%;
-    --toy-platform-inset: 6%;
-    --toy-platform-gap: 0.9rem;
+    --toy-platform-inset: 5%;
+    --toy-platform-gap: 0.85rem;
   }
 }
 
@@ -43,9 +42,20 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  max-width: var(--toy-w-desktop, 188px);
+  max-width: var(--toy-w-desktop, 228px);
   min-width: 0;
   pointer-events: auto;
+}
+
+/** Desktop/tablet only — force-hide on mobile */
+.hideOnMobile {
+  display: none !important;
+}
+
+@media (min-width: 768px) {
+  .hideOnMobile {
+    display: flex !important;
+  }
 }
 
 .toyInner {

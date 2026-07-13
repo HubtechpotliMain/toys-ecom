@@ -59,7 +59,7 @@ export const HeroToy = memo(function HeroToy({
   return (
     <div
       role="listitem"
-      className={cn(layout.toySlot, !toy.mobileVisible && 'hidden md:flex')}
+      className={cn(layout.toySlot, !toy.mobileVisible && layout.hideOnMobile)}
       style={sizeStyle}
     >
       <motion.div
@@ -127,7 +127,7 @@ export const HeroToy = memo(function HeroToy({
                   src={toy.image}
                   alt={toy.title}
                   fill
-                  sizes="(max-width: 768px) 160px, (max-width: 1024px) 200px, 236px"
+                  sizes="(max-width: 768px) 168px, (max-width: 1024px) 196px, 228px"
                   className="object-contain object-bottom drop-shadow-[0_8px_18px_rgba(26,26,26,0.22)]"
                   priority={toy.order <= 4}
                 />
