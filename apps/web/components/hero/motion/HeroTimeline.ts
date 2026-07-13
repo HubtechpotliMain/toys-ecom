@@ -1,34 +1,43 @@
 /**
  * Khilona Junction hero choreography — absolute clock from mount (ms).
- * Matches the cinematic animation timeline.
+ * All values are "elapsed ms since component mount".
+ *
+ * Timer arithmetic in HeroTrainLayer.tsx:
+ *   start() fires ~2 rAF frames after mount (≈ 33 ms ≈ 0 for our purposes).
+ *   setTimeout durations are therefore equal to these absolute values.
  */
 export const HERO_TIMELINE = {
-  /** 0.0s — station / nav / hero text visible; train off-screen; CTA hidden */
+  /** 0.0s — station, nav, hero text all visible immediately */
   heroLoad: 0,
-  /** 0.5s — subtle infinite cloud drift */
-  clouds: 500,
-  /** 1.2s — soft sunlight breathing glow */
-  sunGlow: 1200,
-  /** 2.0s — train begins enter from off-screen right */
-  trainEnter: 2000,
+  /** 0.2s — clouds already drifting (CSS animation-delay in background CSS) */
+  clouds: 200,
+  /** 0.3s — sun glow breathing starts (CSS animation-delay in haze CSS) */
+  sunGlow: 300,
+  /** 0.5s — train begins entering from off-screen right */
+  trainEnter: 500,
   /**
-   * Train travel duration: 3.5 s → stop lands at 5.5 s (2.0 + 3.5).
+   * Train travel duration: 3.0 s → stop lands at 3.5 s (0.5 + 3.0).
    * Premium cubic-bezier — gentle ramp-up, comfortable cruise, long
    * elegant deceleration. Feels like a Shinkansen entering a station.
+   * Not dramatically fast; smooth and premium.
    */
-  trainDuration: 3500,
-  /** 5.5s — train fully stopped */
-  trainStop: 5500,
-  /** 5.6s — brake dust behind rear wheels */
-  dust: 5600,
+  trainDuration: 3000,
+  /** 3.5s — train fully stopped */
+  trainStop: 3500,
+  /** 3.55s — brake dust puff behind rear wheels */
+  dust: 3550,
   dustDuration: 700,
-  /** 6.1s — instant open-door swap (500 ms pause after stop) */
-  doorOpen: 6100,
-  /** 6.6s — CTA reveal */
-  ctaReveal: 6600,
+  /**
+   * 3.9s — open-door swap (400 ms intentional pause after stop).
+   * The pause makes it feel like passengers are about to board —
+   * the door opening feels intentional rather than mechanical.
+   */
+  doorOpen: 3900,
+  /** 4.4s — CTA reveal */
+  ctaReveal: 4400,
   ctaDuration: 500,
-  /** 7.1s — scroll indicator float */
-  scrollIndicator: 7100,
+  /** 4.9s — scroll indicator float */
+  scrollIndicator: 4900,
   /**
    * Premium train easing — models real rail inertia:
    *   P1 (0.05, 0.72): very gentle initial push (heavy train overcoming inertia)

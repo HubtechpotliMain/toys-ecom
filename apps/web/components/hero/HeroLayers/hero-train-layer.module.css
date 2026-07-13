@@ -22,11 +22,11 @@
   --hero-first-rail: 0.137;
   --hero-wheel-nudge: 0.010;
   /* Duration / delay / easing overridden by inline style from HeroTrainLayer.tsx */
-  --hero-train-enter-duration: 3.5s;
-  --hero-train-enter-delay: 2s;
+  --hero-train-enter-duration: 3s;
+  --hero-train-enter-delay: 0.5s;
   --hero-train-easing: cubic-bezier(0.05, 0.72, 0.18, 1);
   --hero-train-brake-dust-max: 0.16;
-  --hero-train-brake-dust-delay: 5.6s;
+  --hero-train-brake-dust-delay: 3.55s;
   --hero-train-brake-dust-duration: 0.7s;
 
   position: absolute;
