@@ -3,6 +3,11 @@
  */
 
 import { HERO_TIMELINE } from '@/components/hero/motion/HeroTimeline';
+import { HERO_BACKGROUND_DESKTOP } from '@/components/hero/HeroLayers/hero-background.constants';
+
+/** Desktop BG aspect — used to match object-cover rail alignment across screens */
+export const HERO_DESKTOP_BG_ASPECT =
+  HERO_BACKGROUND_DESKTOP.width / HERO_BACKGROUND_DESKTOP.height;
 
 export const HERO_TRAIN = {
   closed: {
@@ -23,17 +28,20 @@ export const HERO_TRAIN = {
   tabletWidth: '85%',
   mobileWidth: '96%',
   /**
-   * Wheel-to-rail alignment.
-   * Mobile: first railway track just below the platform edge.
+   * Mobile / tablet: percentage bottoms (portrait BG).
    */
-  desktopBottom: '28%',
   tabletBottom: '18%',
   mobileBottom: '15%',
-  /** Desktop drop onto rails (lower = higher on screen) */
-  desktopRailOffsetPx: 135,
-  /** Mobile: light drop so wheels sit on the first track under the platform */
   mobileExtraDropPx: 8,
   tabletExtraDropPx: 25,
+  /**
+   * Desktop: fraction of the BACKGROUND IMAGE height from its bottom edge
+   * to the first railway track (under the platform). Used with object-cover
+   * math so every desktop size lands on the same rail.
+   */
+  desktopFirstRailFromBottom: 0.137,
+  /** Tiny optical lift so wheels sit on the rail (not through it) */
+  desktopWheelNudge: 0.010,
   enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,
