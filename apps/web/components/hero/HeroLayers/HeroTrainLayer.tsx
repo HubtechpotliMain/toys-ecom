@@ -4,6 +4,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type AnimationEvent,
   type CSSProperties,
@@ -17,13 +18,22 @@ import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 import { cn } from '@/lib/utils';
 
 /**
- * Cinematic train — enter always runs (desktop was broken by reduced-motion).
- * Right-flush park, platform height on desktop, instant open-door swap.
+ * Cinematic train — premium Shinkansen-class arrival.
+ * • enter always runs (desktop was broken by reduced-motion)
+ * • Parallax: sets data-hero-train-state on [data-hero-root] so the
+ *   background can counter-shift 1–2px for cinematic depth.
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   const [enter, setEnter] = useState(false);
   const [parked, setParked] = useState(false);
   const [doorOpen, setDoorOpen] = useState(false);
+
+  // Ref to hero root — set once on mount to avoid repeated querySelector calls
+  const heroRootRef = useRef<Element | null>(null);
+
+  useEffect(() => {
+    heroRootRef.current = document.querySelector('[data-hero-root]');
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -32,13 +42,22 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
 
     const start = () => {
       if (!alive) return;
+
       setEnter(true);
+
+      // Tell the background layer the train is moving (parallax trigger)
+      heroRootRef.current?.setAttribute('data-hero-train-state', 'entering');
+
       failsafeId = setTimeout(() => {
-        if (alive) setParked(true);
-      }, HERO_TIMELINE.trainStop + 200);
+        if (!alive) return;
+        setParked(true);
+        // Parallax ends — train has stopped
+        heroRootRef.current?.setAttribute('data-hero-train-state', 'parked');
+      }, HERO_TIMELINE.trainStop - HERO_TIMELINE.trainEnter + 200);
+
       doorId = setTimeout(() => {
         if (alive) setDoorOpen(true);
-      }, HERO_TRAIN.doorOpenAtMs);
+      }, HERO_TIMELINE.doorOpen - HERO_TIMELINE.trainEnter);
     };
 
     // Start after paint so CSS animation always begins from frame 0
@@ -51,12 +70,14 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       cancelAnimationFrame(id);
       if (failsafeId !== undefined) clearTimeout(failsafeId);
       if (doorId !== undefined) clearTimeout(doorId);
+      heroRootRef.current?.removeAttribute('data-hero-train-state');
     };
   }, []);
 
   const onArriveEnd = useCallback((event: AnimationEvent<HTMLDivElement>) => {
     if (event.animationName.includes('hero-train-arrive')) {
       setParked(true);
+      heroRootRef.current?.setAttribute('data-hero-train-state', 'parked');
     }
   }, []);
 
@@ -85,6 +106,9 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-brake-dust-max': HERO_TRAIN.brakeDustMaxOpacity,
             '--hero-train-brake-dust-delay': `${HERO_TRAIN.brakeDustDelayMs / 1000}s`,
             '--hero-train-brake-dust-duration': `${HERO_TRAIN.brakeDustDurationMs / 1000}s`,
+            '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
+            '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
+            '--hero-train-easing': HERO_TRAIN.enterEasing,
           } as CSSProperties
         }
       >
