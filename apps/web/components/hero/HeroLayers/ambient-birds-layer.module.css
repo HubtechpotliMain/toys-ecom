@@ -19,8 +19,8 @@
 
 .birdSvg {
   /* Responsive size: 2-3x larger visual scale that auto-scales from mobile to large screens */
-  width: clamp(28px, 3vw, 84px);
-  height: clamp(28px, 3vw, 84px);
+  width: clamp(36px, 4.5vw, 110px);
+  height: clamp(36px, 4.5vw, 110px);
   fill: #13141f; /* Soft morning silhouette tone */
   /* Distant soft edges as requested */
   filter: blur(0.5px);

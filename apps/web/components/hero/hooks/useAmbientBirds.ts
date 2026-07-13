@@ -77,8 +77,8 @@ export function useAmbientBirds(birdsRef: RefObject<(HTMLDivElement | null)[]>) 
       const baseDuration = random(flightDurationMin, flightDurationMax);
       const baseY = random(skyZoneTop * 100, skyZoneBottom * 100);
       
-      // Increased base scale (0.55 to 1.15) to make them 2-3x larger visually
-      const baseScale = random(0.55, 1.15);
+      // Increased base scale (0.65 to 1.25) to make them even larger and more visible
+      const baseScale = random(0.65, 1.25);
 
       let spawned = 0;
 

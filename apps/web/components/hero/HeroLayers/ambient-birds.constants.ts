@@ -16,8 +16,8 @@ export const AMBIENT_BIRDS_CONFIG = {
   flightDurationMax: 26000,
 
   /** Restrict spawning to the upper sky (fraction of viewport height) to avoid logo/train/CTAs */
-  skyZoneTop: 0.02,
-  skyZoneBottom: 0.22,
+  skyZoneTop: 0.10,
+  skyZoneBottom: 0.28,
 
   /** 
    * Maximum vertical drift during flight (fraction of viewport height).
