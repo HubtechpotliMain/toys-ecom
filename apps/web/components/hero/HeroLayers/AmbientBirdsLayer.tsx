@@ -14,14 +14,12 @@ const BirdSvg = () => (
 );
 
 export const AmbientBirdsLayer = memo(function AmbientBirdsLayer() {
-  // Pool of 5 birds to handle overlapping flocks (2-3 birds per flock)
-  const bird1 = useRef<HTMLDivElement>(null);
-  const bird2 = useRef<HTMLDivElement>(null);
-  const bird3 = useRef<HTMLDivElement>(null);
-  const bird4 = useRef<HTMLDivElement>(null);
-  const bird5 = useRef<HTMLDivElement>(null);
+  // Pool of 20 birds to handle overlapping groups (3-6 birds visible at same time)
+  const birdRefs = useRef<(HTMLDivElement | null)[]>([]);
   
-  const birdRefs = [bird1, bird2, bird3, bird4, bird5];
+  if (birdRefs.current.length === 0) {
+    birdRefs.current = Array.from({ length: 20 }, () => null);
+  }
 
   // Starts the RAF engine to manage lifecycles and animations
   useAmbientBirds(birdRefs);
@@ -29,14 +27,16 @@ export const AmbientBirdsLayer = memo(function AmbientBirdsLayer() {
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.ambientBirds} layer="ambientBirds">
       <div className={styles.frame}>
-        {birdRefs.map((ref, i) => (
+        {birdRefs.current.map((_, i) => (
           <div 
             key={i} 
-            ref={ref} 
+            ref={(el) => {
+              birdRefs.current[i] = el;
+            }} 
             className={styles.birdContainer}
             style={{ 
               // Randomize flap speed slightly per bird so they don't flap in unison
-              '--flap-speed': `${0.3 + (i * 0.05)}s` 
+              '--flap-speed': `${0.25 + ((i % 6) * 0.05)}s` 
             } as React.CSSProperties}
           >
             <BirdSvg />
