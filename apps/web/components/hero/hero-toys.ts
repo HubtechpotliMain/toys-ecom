@@ -1,11 +1,19 @@
 /**
  * Hero World of Toys — Version 1.0
- * Exactly 4 toys, seated low at the bottom of the hero (passenger platform area).
+ * Mobile: 4 toys · Desktop/tablet: all 8
  * Paths must match `apps/web/public/Toys` (case-sensitive on Vercel).
  */
 export const HERO_TOY_ASSET_BASE = '/Toys';
 
-export type HeroToyAnimationType = 'train' | 'car' | 'teddy' | 'robot';
+export type HeroToyAnimationType =
+  | 'train'
+  | 'car'
+  | 'teddy'
+  | 'robot'
+  | 'blocks'
+  | 'football'
+  | 'airplane'
+  | 'dinosaur';
 
 export interface HeroToyConfig {
   id: string;
@@ -17,12 +25,12 @@ export interface HeroToyConfig {
   desktopScale: number;
   mobileScale: number;
   order: number;
+  /** Mobile shows exactly four */
+  mobileVisible: boolean;
   width: { desktop: number; tablet: number; mobile: number };
 }
 
-/**
- * Low at the hero bottom — move DOWN (neeche), never lift.
- */
+/** Low at the hero bottom — neeche, no lift. */
 export const HERO_TOY_PLATFORM = {
   bottom: {
     mobile: '5.5%',
@@ -31,17 +39,16 @@ export const HERO_TOY_PLATFORM = {
   },
   insetX: {
     mobile: '4%',
-    tablet: '8%',
-    desktop: '12%',
+    tablet: '5%',
+    desktop: '6%',
   },
   gap: {
     mobile: '0.5rem',
-    tablet: '1rem',
-    desktop: '1.25rem',
+    tablet: '0.75rem',
+    desktop: '0.9rem',
   },
 } as const;
 
-/** Exactly four toys — mobile + desktop. */
 const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'car',
@@ -53,7 +60,8 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     desktopScale: 1,
     mobileScale: 1,
     order: 1,
-    width: { desktop: 210, tablet: 180, mobile: 148 },
+    mobileVisible: true,
+    width: { desktop: 168, tablet: 148, mobile: 148 },
   },
   {
     id: 'teddy',
@@ -65,7 +73,8 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     desktopScale: 1,
     mobileScale: 1,
     order: 2,
-    width: { desktop: 198, tablet: 170, mobile: 140 },
+    mobileVisible: true,
+    width: { desktop: 158, tablet: 140, mobile: 140 },
   },
   {
     id: 'train',
@@ -74,10 +83,11 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     href: '/collections/trains',
     category: 'Vehicles',
     animationType: 'train',
-    desktopScale: 1.08,
+    desktopScale: 1.06,
     mobileScale: 1.06,
     order: 3,
-    width: { desktop: 236, tablet: 200, mobile: 160 },
+    mobileVisible: true,
+    width: { desktop: 188, tablet: 164, mobile: 160 },
   },
   {
     id: 'robot',
@@ -89,7 +99,60 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     desktopScale: 1,
     mobileScale: 1,
     order: 4,
-    width: { desktop: 204, tablet: 176, mobile: 144 },
+    mobileVisible: true,
+    width: { desktop: 164, tablet: 144, mobile: 144 },
+  },
+  {
+    id: 'blocks',
+    title: 'Building Blocks',
+    image: `${HERO_TOY_ASSET_BASE}/blocks.webp`,
+    href: '/collections/creative-builders',
+    category: 'Builders',
+    animationType: 'blocks',
+    desktopScale: 1,
+    mobileScale: 0.95,
+    order: 5,
+    mobileVisible: false,
+    width: { desktop: 152, tablet: 132, mobile: 104 },
+  },
+  {
+    id: 'football',
+    title: 'Match Football',
+    image: `${HERO_TOY_ASSET_BASE}/football.webp`,
+    href: '/collections/sports-toys',
+    category: 'Sports Toys',
+    animationType: 'football',
+    desktopScale: 0.92,
+    mobileScale: 0.9,
+    order: 6,
+    mobileVisible: false,
+    width: { desktop: 112, tablet: 96, mobile: 78 },
+  },
+  {
+    id: 'airplane',
+    title: 'Sky Flyer',
+    image: `${HERO_TOY_ASSET_BASE}/airplane.webp`,
+    href: '/collections/vehicles',
+    category: 'Vehicles',
+    animationType: 'airplane',
+    desktopScale: 1,
+    mobileScale: 0.95,
+    order: 7,
+    mobileVisible: false,
+    width: { desktop: 168, tablet: 146, mobile: 112 },
+  },
+  {
+    id: 'dinosaur',
+    title: 'Mighty Dinosaur',
+    image: `${HERO_TOY_ASSET_BASE}/dinosaur.webp`,
+    href: '/collections/little-explorers',
+    category: 'Explorers',
+    animationType: 'dinosaur',
+    desktopScale: 1.02,
+    mobileScale: 1,
+    order: 8,
+    mobileVisible: false,
+    width: { desktop: 176, tablet: 152, mobile: 120 },
   },
 ] as const;
 

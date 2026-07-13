@@ -24,16 +24,16 @@
 @media (min-width: 768px) {
   .row {
     --toy-platform-bottom: 6%;
-    --toy-platform-inset: 8%;
-    --toy-platform-gap: 1rem;
+    --toy-platform-inset: 5%;
+    --toy-platform-gap: 0.75rem;
   }
 }
 
 @media (min-width: 1024px) {
   .row {
     --toy-platform-bottom: 6.5%;
-    --toy-platform-inset: 12%;
-    --toy-platform-gap: 1.25rem;
+    --toy-platform-inset: 6%;
+    --toy-platform-gap: 0.9rem;
   }
 }
 
@@ -43,7 +43,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  max-width: var(--toy-w-desktop, 236px);
+  max-width: var(--toy-w-desktop, 188px);
   min-width: 0;
   pointer-events: auto;
 }

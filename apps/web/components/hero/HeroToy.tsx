@@ -57,7 +57,11 @@ export const HeroToy = memo(function HeroToy({
   } as CSSProperties;
 
   return (
-    <div role="listitem" className={layout.toySlot} style={sizeStyle}>
+    <div
+      role="listitem"
+      className={cn(layout.toySlot, !toy.mobileVisible && 'hidden md:flex')}
+      style={sizeStyle}
+    >
       <motion.div
         className="relative w-full"
         initial={reducedMotion ? false : enterVariant.initial}

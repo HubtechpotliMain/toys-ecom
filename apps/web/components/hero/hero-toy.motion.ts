@@ -1,7 +1,5 @@
 import type { HeroToyAnimationType } from '@/components/hero/hero-toys';
 
-/** Centralized motion tokens for the Hero toy showcase — no inline magic numbers. */
-
 export const HERO_TOY_MOTION = {
   enterDuration: 0.55,
   enterStagger: 0.09,
@@ -34,6 +32,22 @@ export const HERO_TOY_ENTER: Record<HeroToyAnimationType, HeroToyEnterVariant> =
     initial: { opacity: 0, y: 12, scale: 0.94 },
     animate: { opacity: 1, y: 0, scale: 1 },
   },
+  blocks: {
+    initial: { opacity: 0, y: 28 },
+    animate: { opacity: 1, y: 0 },
+  },
+  football: {
+    initial: { opacity: 0, x: -14, rotate: -36 },
+    animate: { opacity: 1, x: 0, rotate: 0 },
+  },
+  airplane: {
+    initial: { opacity: 0, x: 36, y: -14, rotate: -8 },
+    animate: { opacity: 1, x: 0, y: 0, rotate: 0 },
+  },
+  dinosaur: {
+    initial: { opacity: 0, y: 22 },
+    animate: { opacity: 1, y: 0 },
+  },
 };
 
 export type HeroToyHoverVariant = {
@@ -58,9 +72,24 @@ export const HERO_TOY_HOVER: Record<HeroToyAnimationType, HeroToyHoverVariant> =
     rest: { rotate: 0, y: 0 },
     hover: { rotate: 4, y: -3 },
   },
+  blocks: {
+    rest: { y: 0 },
+    hover: { y: -6 },
+  },
+  football: {
+    rest: { rotate: 0 },
+    hover: { rotate: 14 },
+  },
+  airplane: {
+    rest: { rotate: 0, y: 0 },
+    hover: { rotate: -8, y: -4 },
+  },
+  dinosaur: {
+    rest: { rotate: 0, x: 0 },
+    hover: { rotate: -4, x: 2 },
+  },
 };
 
-/** One-shot idle personality pulses (only one toy at a time). */
 export const HERO_TOY_IDLE: Record<
   HeroToyAnimationType,
   { keyframes: Record<string, string | number | Array<string | number>>; duration: number }
@@ -80,5 +109,21 @@ export const HERO_TOY_IDLE: Record<
   robot: {
     keyframes: { filter: ['brightness(1)', 'brightness(1.18)', 'brightness(1)'], y: [0, -2, 0] },
     duration: 1.1,
+  },
+  blocks: {
+    keyframes: { y: [0, -5, 0] },
+    duration: 0.9,
+  },
+  football: {
+    keyframes: { rotate: [0, 18, 0] },
+    duration: 1.0,
+  },
+  airplane: {
+    keyframes: { y: [0, -5, 0], rotate: [0, -3, 0] },
+    duration: 1.3,
+  },
+  dinosaur: {
+    keyframes: { rotate: [0, -5, 2, 0] },
+    duration: 1.2,
   },
 };
