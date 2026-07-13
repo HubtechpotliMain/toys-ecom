@@ -9,7 +9,6 @@ export function useTrainDeparture(isParked: boolean) {
   const forwardScroll = useMotionValue(0);
   const [hasStartedDeparting, setHasStartedDeparting] = useState(false);
 
-  // Heavier spring — small touch scrolls must not rocket the consist
   const departureProgress = useSpring(forwardScroll, {
     damping: 48,
     stiffness: 55,
@@ -17,7 +16,8 @@ export function useTrainDeparture(isParked: boolean) {
   });
 
   useEffect(() => {
-    if (!isParked) return;
+    // Keep the consist locked at the platform until product re-enables departure.
+    if (!HERO_TRAIN.departureEnabled || !isParked) return;
 
     return scrollY.on('change', (currentScroll) => {
       const maxScroll = forwardScroll.get();
@@ -33,6 +33,6 @@ export function useTrainDeparture(isParked: boolean) {
 
   return {
     departureProgress,
-    hasStartedDeparting,
+    hasStartedDeparting: HERO_TRAIN.departureEnabled ? hasStartedDeparting : false,
   };
 }

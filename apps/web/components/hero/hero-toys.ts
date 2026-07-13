@@ -1,9 +1,8 @@
 /**
- * Hero World of Toys — Version 1.0 local asset config.
- *
- * Future: replace `getHeroToys()` body with an Admin API / R2 fetch.
- * Hero components only consume `HeroToyConfig` — never hardcode paths.
+ * Local asset root — must match `apps/web/public/Toys` exactly.
+ * Linux/Vercel is case-sensitive; `/toys/` will 404.
  */
+export const HERO_TOY_ASSET_BASE = '/Toys';
 
 export type HeroToyAnimationType =
   | 'train'
@@ -53,7 +52,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'train',
     title: 'Premium Train',
-    image: '/toys/train.webp',
+    image: `${HERO_TOY_ASSET_BASE}/train.webp`,
     href: '/collections/trains',
     category: 'Vehicles',
     animationType: 'train',
@@ -71,7 +70,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'car',
     title: 'Sports Car',
-    image: '/toys/car.webp',
+    image: `${HERO_TOY_ASSET_BASE}/car.webp`,
     href: '/collections/speed-garage',
     category: 'Vehicles',
     animationType: 'car',
@@ -89,7 +88,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'teddy',
     title: 'Classic Teddy',
-    image: '/toys/teddy.webp',
+    image: `${HERO_TOY_ASSET_BASE}/teddy.webp`,
     href: '/collections/soft-toys',
     category: 'Soft Toys',
     animationType: 'teddy',
@@ -107,7 +106,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'robot',
     title: 'Explorer Robot',
-    image: '/toys/robot.webp',
+    image: `${HERO_TOY_ASSET_BASE}/robot.webp`,
     href: '/collections/stem-toys',
     category: 'STEM Toys',
     animationType: 'robot',
@@ -125,7 +124,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'blocks',
     title: 'Building Blocks',
-    image: '/toys/blocks.webp',
+    image: `${HERO_TOY_ASSET_BASE}/blocks.webp`,
     href: '/collections/creative-builders',
     category: 'Builders',
     animationType: 'blocks',
@@ -143,7 +142,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'football',
     title: 'Match Football',
-    image: '/toys/football.webp',
+    image: `${HERO_TOY_ASSET_BASE}/football.webp`,
     href: '/collections/sports-toys',
     category: 'Sports Toys',
     animationType: 'football',
@@ -161,7 +160,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'airplane',
     title: 'Sky Flyer',
-    image: '/toys/airplane.webp',
+    image: `${HERO_TOY_ASSET_BASE}/airplane.webp`,
     href: '/collections/vehicles',
     category: 'Vehicles',
     animationType: 'airplane',
@@ -179,7 +178,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
   {
     id: 'dinosaur',
     title: 'Mighty Dinosaur',
-    image: '/toys/dinosaur.webp',
+    image: `${HERO_TOY_ASSET_BASE}/dinosaur.webp`,
     href: '/collections/little-explorers',
     category: 'Explorers',
     animationType: 'dinosaur',
