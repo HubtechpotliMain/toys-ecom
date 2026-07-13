@@ -127,7 +127,7 @@ export const HeroToy = memo(function HeroToy({
                   src={toy.image}
                   alt={toy.title}
                   fill
-                  sizes="(max-width: 768px) 168px, (max-width: 1024px) 196px, 228px"
+                  sizes="(max-width: 768px) 204px, (max-width: 1024px) 240px, 280px"
                   className="object-contain object-bottom drop-shadow-[0_8px_18px_rgba(26,26,26,0.22)]"
                   priority={toy.order <= 4}
                 />

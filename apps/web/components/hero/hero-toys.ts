@@ -61,7 +61,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 1,
     mobileVisible: true,
-    width: { desktop: 200, tablet: 176, mobile: 156 },
+    width: { desktop: 248, tablet: 216, mobile: 188 },
   },
   {
     id: 'teddy',
@@ -74,7 +74,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 2,
     mobileVisible: true,
-    width: { desktop: 188, tablet: 166, mobile: 148 },
+    width: { desktop: 232, tablet: 204, mobile: 176 },
   },
   {
     id: 'train',
@@ -87,7 +87,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1.06,
     order: 3,
     mobileVisible: true,
-    width: { desktop: 228, tablet: 196, mobile: 168 },
+    width: { desktop: 280, tablet: 240, mobile: 204 },
   },
   {
     id: 'robot',
@@ -100,7 +100,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 4,
     mobileVisible: true,
-    width: { desktop: 196, tablet: 172, mobile: 152 },
+    width: { desktop: 240, tablet: 208, mobile: 182 },
   },
   {
     id: 'blocks',
@@ -113,7 +113,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.95,
     order: 5,
     mobileVisible: false,
-    width: { desktop: 180, tablet: 158, mobile: 120 },
+    width: { desktop: 220, tablet: 192, mobile: 148 },
   },
   {
     id: 'football',
@@ -126,7 +126,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.9,
     order: 6,
     mobileVisible: false,
-    width: { desktop: 128, tablet: 112, mobile: 88 },
+    width: { desktop: 158, tablet: 136, mobile: 108 },
   },
   {
     id: 'airplane',
@@ -139,7 +139,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 0.95,
     order: 7,
     mobileVisible: false,
-    width: { desktop: 200, tablet: 172, mobile: 128 },
+    width: { desktop: 248, tablet: 212, mobile: 160 },
   },
   {
     id: 'dinosaur',
@@ -152,7 +152,7 @@ const HERO_TOYS_V1: readonly HeroToyConfig[] = [
     mobileScale: 1,
     order: 8,
     mobileVisible: false,
-    width: { desktop: 210, tablet: 180, mobile: 136 },
+    width: { desktop: 260, tablet: 224, mobile: 168 },
   },
 ] as const;
 
