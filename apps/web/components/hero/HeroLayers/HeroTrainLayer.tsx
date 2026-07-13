@@ -100,11 +100,11 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
     state = 'departing';
   }
 
-  // Framer Motion scroll departure transform
+  // Soft departure — long scroll range so touch / small scrolls don't rocket the train
   const trainTransformX = useTransform(
     departureProgress,
-    [100, 500],
-    ['0%', '-115%']
+    [HERO_TRAIN.departureStartPx, HERO_TRAIN.departureStartPx + HERO_TRAIN.departureDistancePx],
+    ['0%', HERO_TRAIN.departureExitPercent],
   );
 
   // Sync state changes with the root dataset attribute for background parallax
@@ -114,6 +114,8 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       heroRootRef.current.setAttribute('data-hero-train-state', 'entering');
     } else if (state === 'stopped' || state === 'idle') {
       heroRootRef.current.setAttribute('data-hero-train-state', 'parked');
+    } else if (state === 'departing') {
+      heroRootRef.current.setAttribute('data-hero-train-state', 'departing');
     } else {
       heroRootRef.current.removeAttribute('data-hero-train-state');
     }
@@ -121,12 +123,18 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
 
   const enter = state === 'entering';
   const parked = state === 'stopped' || state === 'idle';
+  const departing = state === 'departing';
   const isDoorVisiblyOpen = state === 'idle';
 
   return (
     <HeroLayerShell zIndex={HERO_LAYER_Z_INDEX.train} layer="train">
       <motion.div
-        className={cn(styles.stack, enter && styles.enter, parked && styles.parked)}
+        className={cn(
+          styles.stack,
+          enter && styles.enter,
+          parked && styles.parked,
+          departing && styles.departing,
+        )}
         data-hero-train-stack
         data-hero-train-enter={enter ? 'true' : 'false'}
         data-hero-train-parked={parked ? 'true' : 'false'}
@@ -150,10 +158,8 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
             '--hero-train-enter-duration': `${HERO_TRAIN.enterDurationMs / 1000}s`,
             '--hero-train-enter-delay': `${HERO_TRAIN.enterDelayMs / 1000}s`,
             '--hero-train-easing': HERO_TRAIN.enterEasing,
-            // CRITICAL: We ONLY apply the inline transform value when the train is departing.
-            // In all other states, we let the CSS styles (.stack, .enter, .parked) rule the position,
-            // which prevents layout flash of wrong state and ensures smooth arrival sequence across all screen widths.
-            x: state === 'departing' ? trainTransformX : undefined,
+            // Arrive/park stay CSS-owned; Framer only drives X while departing.
+            x: departing ? trainTransformX : undefined,
           } as CSSProperties & { x: unknown }
         }
       >

@@ -44,12 +44,10 @@ export const HERO_TIMELINE = {
   /** 4.9s — scroll indicator float */
   scrollIndicator: 4900,
   /**
-   * Premium train easing — models real rail inertia:
-   *   P1 (0.05, 0.72): very gentle initial push (heavy train overcoming inertia)
-   *   P2 (0.18, 1.00): lands exactly at 1 — zero overshoot, dead stop
-   * Result: slow warm-up → comfortable cruise → long, smooth braking.
+   * Premium train easing — heavy inertia, no overshoot past the platform stop:
+   *   gentle leave → long cruise → soft brake that lands exactly at 1.
    */
-  trainEasing: 'cubic-bezier(0.05, 0.72, 0.18, 1)',
+  trainEasing: 'cubic-bezier(0.33, 0.12, 0.18, 1)',
 } as const;
 
 export type HeroTimelineKey = keyof typeof HERO_TIMELINE;

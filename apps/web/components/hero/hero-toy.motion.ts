@@ -95,7 +95,7 @@ export const HERO_TOY_HOVER: Record<HeroToyAnimationType, HeroToyHoverVariant> =
 /** One-shot idle personality pulses (only one toy at a time). */
 export const HERO_TOY_IDLE: Record<
   HeroToyAnimationType,
-  { keyframes: Record<string, number | number[]>; duration: number }
+  { keyframes: Record<string, string | number | Array<string | number>>; duration: number }
 > = {
   train: {
     keyframes: { filter: ['brightness(1)', 'brightness(1.12)', 'brightness(1)'] },

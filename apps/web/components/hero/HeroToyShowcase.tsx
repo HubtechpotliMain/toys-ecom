@@ -53,7 +53,8 @@ export const HeroToyShowcase = memo(function HeroToyShowcase() {
     if (idleId !== null) return;
 
     const timeout = window.setTimeout(() => {
-      const pick = toys[Math.floor(Math.random() * toys.length)];
+      if (toys.length === 0) return;
+      const pick = toys[Math.floor(Math.random() * toys.length)]!;
       setIdleId(pick.id);
     }, randomIdleDelay());
 

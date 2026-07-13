@@ -22,11 +22,11 @@ export const HERO_TRAIN = {
   width: 1435,
   height: 254,
   /**
-   * Full train, rear flush to the right (zero trailing gap).
+   * Full train — rear flush to the right edge when parked.
    */
-  desktopWidth: '72%',
-  tabletWidth: '85%',
-  mobileWidth: '96%',
+  desktopWidth: '78%',
+  tabletWidth: '90%',
+  mobileWidth: '98%',
   /**
    * Mobile / tablet: percentage bottoms (portrait BG).
    */
@@ -42,6 +42,12 @@ export const HERO_TRAIN = {
   desktopFirstRailFromBottom: 0.137,
   /** Tiny optical lift so wheels sit on the rail (not through it) */
   desktopWheelNudge: 0.010,
+  /** Scroll px before departure begins (avoids touch/jitter overshoot) */
+  departureStartPx: 48,
+  /** Scroll span for a full departure — long so small scrolls don't rocket the train */
+  departureDistancePx: 1100,
+  /** Exit travel — just enough to clear the viewport, not a hard snap */
+  departureExitPercent: '-102%',
   enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,

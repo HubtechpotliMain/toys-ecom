@@ -155,18 +155,36 @@
   }
 }
 
-/* --- Parallax on Train Arrival (Orchestrated relative to viewport state) --- */
+/* Desktop: keep station facade fully crisp — no blended ghost/shadow from cloud layers */
+@media (min-width: 1024px) {
+  .layer1 {
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 22%, transparent 36%);
+    mask-image: linear-gradient(to bottom, black 0%, black 22%, transparent 36%);
+  }
+
+  .layer2 {
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 18%, transparent 30%);
+    mask-image: linear-gradient(to bottom, black 0%, black 18%, transparent 30%);
+  }
+
+  .layer3 {
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 14%, transparent 24%);
+    mask-image: linear-gradient(to bottom, black 0%, black 14%, transparent 24%);
+  }
+}
+
+/* --- Parallax on Train Arrival (sky drift only — no scale to avoid station double-image) --- */
 @keyframes hero-bg-parallax-1 {
-  from { transform: translate3d(0, 0, 0) scale(1.02); }
-  to { transform: translate3d(1.5px, 0, 0) scale(1.02); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(1.5px, 0, 0); }
 }
 @keyframes hero-bg-parallax-2 {
-  from { transform: translate3d(0, 0, 0) scale(1.03); }
-  to { transform: translate3d(3px, 0, 0) scale(1.03); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(2.5px, 0, 0); }
 }
 @keyframes hero-bg-parallax-3 {
-  from { transform: translate3d(0, 0, 0) scale(1.04); }
-  to { transform: translate3d(4.5px, 0, 0) scale(1.04); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(3.5px, 0, 0); }
 }
 
 /* Layer 1 Parallax */
