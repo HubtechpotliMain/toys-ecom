@@ -8,6 +8,7 @@ import { useHeroTimeline } from '@/components/hero/hooks/useHeroTimeline';
 import { HeroToy } from '@/components/hero/HeroToy';
 import { getHeroToys } from '@/components/hero/hero-toys';
 import { HERO_TOY_MOTION } from '@/components/hero/hero-toy.motion';
+import layout from '@/components/hero/hero-toy-layout.module.css';
 
 function randomIdleDelay() {
   const { idleMinMs, idleMaxMs } = HERO_TOY_MOTION;
@@ -15,8 +16,8 @@ function randomIdleDelay() {
 }
 
 /**
- * World of Toys — platform arrivals after the train doors open.
- * Consumes `getHeroToys()` only — ready for Admin API / R2 swap later.
+ * World of Toys — one professional line seated on the platform surface
+ * (above the railway tracks). Consumes `getHeroToys()` only.
  */
 export const HeroToyShowcase = memo(function HeroToyShowcase() {
   const timeline = useHeroTimeline();
@@ -74,11 +75,7 @@ export const HeroToyShowcase = memo(function HeroToyShowcase() {
       decorative={false}
       className="pointer-events-none"
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] sm:h-[38%] lg:h-[34%]"
-        aria-label="World of Toys on the platform"
-        role="list"
-      >
+      <div className={layout.row} aria-label="World of Toys on the platform" role="list">
         {toys.map((toy, index) => (
           <HeroToy
             key={toy.id}

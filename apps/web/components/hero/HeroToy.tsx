@@ -50,14 +50,7 @@ export const HeroToy = memo(function HeroToy({
   const wTablet = Math.round(toy.width.tablet * toy.desktopScale);
   const wDesktop = Math.round(toy.width.desktop * toy.desktopScale);
 
-  const positionStyle = {
-    zIndex: toy.position.desktop.z ?? toy.order,
-    '--toy-left-mobile': toy.position.mobile.left,
-    '--toy-bottom-mobile': toy.position.mobile.bottom,
-    '--toy-left-tablet': toy.position.tablet.left,
-    '--toy-bottom-tablet': toy.position.tablet.bottom,
-    '--toy-left-desktop': toy.position.desktop.left,
-    '--toy-bottom-desktop': toy.position.desktop.bottom,
+  const sizeStyle = {
     '--toy-w-mobile': `${wMobile}px`,
     '--toy-w-tablet': `${wTablet}px`,
     '--toy-w-desktop': `${wDesktop}px`,
@@ -66,17 +59,11 @@ export const HeroToy = memo(function HeroToy({
   return (
     <div
       role="listitem"
-      className={cn(
-        'pointer-events-auto absolute',
-        'left-[var(--toy-left-mobile)] bottom-[var(--toy-bottom-mobile)]',
-        'md:left-[var(--toy-left-tablet)] md:bottom-[var(--toy-bottom-tablet)]',
-        'lg:left-[var(--toy-left-desktop)] lg:bottom-[var(--toy-bottom-desktop)]',
-        !toy.mobileVisible && 'hidden md:block',
-      )}
-      style={positionStyle}
+      className={cn(layout.toySlot, !toy.mobileVisible && 'hidden md:flex')}
+      style={sizeStyle}
     >
-      {/* Entrance */}
       <motion.div
+        className="relative w-full"
         initial={reducedMotion ? false : enterVariant.initial}
         animate={enter || reducedMotion ? enterVariant.animate : enterVariant.initial}
         transition={
@@ -89,7 +76,6 @@ export const HeroToy = memo(function HeroToy({
               }
         }
       >
-        {/* Idle personality pulse */}
         <motion.div
           animate={idleActive && !reducedMotion && !hovered ? idle.keyframes : {}}
           transition={
@@ -101,9 +87,8 @@ export const HeroToy = memo(function HeroToy({
             if (idleActive) onIdleComplete();
           }}
         >
-          {/* Hover personality */}
           <motion.div
-            className={cn('relative', layout.toyInner)}
+            className={cn('relative mx-auto', layout.toyInner)}
             initial="rest"
             whileHover={reducedMotion ? undefined : 'hover'}
             variants={
@@ -127,11 +112,13 @@ export const HeroToy = memo(function HeroToy({
             }}
             onHoverEnd={() => setHovered(false)}
           >
+            <span className={layout.groundShadow} aria-hidden />
+
             <Link
               href={toy.href}
               aria-label={`${toy.title} — ${toy.category}. Explore collection`}
               className={cn(
-                'group relative block cursor-pointer rounded-md outline-none',
+                'group relative z-[1] block cursor-pointer rounded-md outline-none',
                 'focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent',
               )}
             >
@@ -140,8 +127,8 @@ export const HeroToy = memo(function HeroToy({
                   src={toy.image}
                   alt={toy.title}
                   fill
-                  sizes="(max-width: 768px) 112px, (max-width: 1024px) 140px, 168px"
-                  className="object-contain drop-shadow-[0_8px_16px_rgba(26,26,26,0.18)]"
+                  sizes="(max-width: 768px) 148px, (max-width: 1024px) 190px, 230px"
+                  className="object-contain object-bottom drop-shadow-[0_10px_22px_rgba(26,26,26,0.22)]"
                   priority={toy.order <= 4}
                 />
 
@@ -152,10 +139,7 @@ export const HeroToy = memo(function HeroToy({
                   />
                 )}
                 {type === 'train' && (
-                  <span
-                    className={cn(styles.shine, shine && styles.shineActive)}
-                    aria-hidden
-                  />
+                  <span className={cn(styles.shine, shine && styles.shineActive)} aria-hidden />
                 )}
               </span>
 
