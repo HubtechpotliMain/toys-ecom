@@ -7,8 +7,10 @@ export const HERO_LAYER_NAMES = [
   'ambientParticles',
   'atmosphericHaze',
   'train',
+  'trainEffects',
   'clock',
   'content',
 ] as const;
 
 export type HeroLayerName = (typeof HERO_LAYER_NAMES)[number];
+
