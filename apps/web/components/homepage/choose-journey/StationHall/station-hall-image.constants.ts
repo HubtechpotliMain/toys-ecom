@@ -15,12 +15,12 @@
 
 export const STATION_HALL_PATHS = {
   desktop: {
-    webp: '/Choose Your Journey Background/choose-journey-desktop.webp',
-    png: '/Choose Your Journey Background/choose-journey-desktop.png',
+    webp: '/Choose%20Your%20Journey%20Background/choose-journey-desktop.webp',
+    png: '/Choose%20Your%20Journey%20Background/choose-journey-desktop.png',
   },
   mobile: {
-    webp: '/Choose Your Journey Background/choose-journey-mobile.webp',
-    png: '/Choose Your Journey Background/choose-journey-mobile.png',
+    webp: '/Choose%20Your%20Journey%20Background/choose-journey-mobile.webp',
+    png: '/Choose%20Your%20Journey%20Background/choose-journey-mobile.png',
   },
 } as const;
 
