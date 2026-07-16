@@ -1,0 +1,32 @@
+/**
+ * Public API for the Choose Your Journey section.
+ *
+ * Import paths:
+ *   import { ChooseJourneySection } from '@/components/homepage/choose-journey';
+ *   import type { JourneyPlatform } from '@/components/homepage/choose-journey';
+ */
+
+export { ChooseJourneySection } from './ChooseJourneySection';
+export { PlatformCard } from './PlatformCard';
+
+export type {
+  JourneyPlatform,
+  ChooseJourneySectionData,
+  ChooseJourneySectionProps,
+  PlatformCardProps,
+  BackgroundStyle,
+} from './types';
+
+export { CHOOSE_JOURNEY_MOCK_DATA } from './constants';
+
+export {
+  sectionVariants,
+  headingVariants,
+  subtitleVariants,
+  gridVariants,
+  cardVariants,
+  platformNumberVariants,
+  reducedMotionCardVariants,
+  reducedMotionHeadingVariants,
+  CARD_HOVER_MOTION,
+} from './animations';
