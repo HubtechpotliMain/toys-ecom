@@ -15,14 +15,12 @@
 
 export const STATION_HALL_PATHS = {
   desktop: {
-    /** Primary: AVIF (best compression, modern browsers) */
-    avif: '/station-hall/hall-desktop.avif',
-    /** Fallback: WebP (broad browser support) */
-    webp: '/station-hall/hall-desktop.webp',
+    webp: '/Choose Your Journey Background/choose-journey-desktop.webp',
+    png: '/Choose Your Journey Background/choose-journey-desktop.png',
   },
   mobile: {
-    avif: '/station-hall/hall-mobile.avif',
-    webp: '/station-hall/hall-mobile.webp',
+    webp: '/Choose Your Journey Background/choose-journey-mobile.webp',
+    png: '/Choose Your Journey Background/choose-journey-mobile.png',
   },
 } as const;
 
@@ -43,4 +41,4 @@ export const STATION_HALL_MOBILE_SIZE  = { width: 1080, height: 1920 } as const;
  * While `false`, the image layer is skipped — the pure-CSS layers still render
  * a fully atmospheric environment.
  */
-export const STATION_HALL_ASSETS_READY = false;
+export const STATION_HALL_ASSETS_READY = true;

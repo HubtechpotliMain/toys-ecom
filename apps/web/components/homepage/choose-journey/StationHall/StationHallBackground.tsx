@@ -4,6 +4,7 @@ import { memo } from 'react';
 
 import { StationHallBaseLayer }           from './StationHallBaseLayer';
 import { StationHallImageLayer }          from './StationHallImageLayer';
+import { StationHallWarmOverlay }         from './StationHallWarmOverlay';
 import { StationHallSunGlowLayer }        from './StationHallSunGlowLayer';
 import { StationHallHazeLayer }           from './StationHallHazeLayer';
 import { StationHallDustLayer, StationHallVignetteLayer } from './StationHallDustVignetteLayers';
@@ -17,14 +18,15 @@ import { StationHallDustLayer, StationHallVignetteLayer } from './StationHallDus
  * Layer stack (bottom → top):
  *
  *   1. StationHallBaseLayer     — CSS cream-to-gold gradient (always visible)
- *   2. StationHallImageLayer    — AVIF/WebP hall image (skipped until assets ready)
- *   3. StationHallSunGlowLayer  — CSS sun shaft + floor + ceiling + flare
- *   4. StationHallHazeLayer     — Atmospheric haze (ceiling, pillars, floor)
- *   5. StationHallDustLayer     — Sunlit dust motes (edge-biased)
- *   6. StationHallVignetteLayer — Edge vignette + top/bottom section fades
+ *   2. StationHallImageLayer    — WebP/PNG responsive hall image
+ *   3. StationHallWarmOverlay   — Warm luxury overlay gradient for contrast
+ *   4. StationHallSunGlowLayer  — CSS sun shaft + floor + ceiling + flare
+ *   5. StationHallHazeLayer     — Atmospheric haze (ceiling, pillars, floor)
+ *   6. StationHallDustLayer     — Sunlit dust motes (edge-biased)
+ *   7. StationHallVignetteLayer — Edge vignette + top/bottom section fades
  *
  * The section's content (heading, platform cards) is rendered ABOVE all layers
- * at z-index 10 by ChooseJourneySection — this component only manages z 1–6.
+ * at z-index 10 by ChooseJourneySection — this component only manages z 1–7.
  *
  * Environment principles:
  *   • Center zone kept clear — no decorative objects between 25%–75% width
@@ -39,19 +41,22 @@ export const StationHallBackground = memo(function StationHallBackground() {
       {/* Layer 1 */}
       <StationHallBaseLayer />
 
-      {/* Layer 2 — no-op until STATION_HALL_ASSETS_READY = true */}
+      {/* Layer 2 */}
       <StationHallImageLayer />
 
       {/* Layer 3 */}
-      <StationHallSunGlowLayer />
+      <StationHallWarmOverlay />
 
       {/* Layer 4 */}
-      <StationHallHazeLayer />
+      <StationHallSunGlowLayer />
 
       {/* Layer 5 */}
-      <StationHallDustLayer />
+      <StationHallHazeLayer />
 
       {/* Layer 6 */}
+      <StationHallDustLayer />
+
+      {/* Layer 7 */}
       <StationHallVignetteLayer />
     </>
   );

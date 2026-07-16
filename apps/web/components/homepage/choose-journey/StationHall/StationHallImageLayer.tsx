@@ -35,50 +35,47 @@ import styles from './station-hall-image.module.css';
 export const StationHallImageLayer = memo(function StationHallImageLayer() {
   const [loaded, setLoaded] = useState(false);
 
-  // Until real assets exist, skip this layer entirely —
-  // the CSS base gradient + sun glow + haze already read as a premium environment.
+  // Until real assets exist, skip this layer entirely
   if (!STATION_HALL_ASSETS_READY) return null;
 
   return (
     <StationHallLayerShell z={STATION_HALL_Z.hallImage} label="hallImage">
       <div className={styles.frame}>
-        {/* Desktop composition */}
-        <div className="absolute inset-0 hidden lg:block">
-          <picture>
-            <source srcSet={STATION_HALL_PATHS.desktop.avif} type="image/avif" />
-            <Image
-              src={STATION_HALL_PATHS.desktop.webp}
-              alt="" /* Decorative — screen readers skip */
-              fill
-              loading="lazy"
-              quality={90}
-              sizes="100vw"
-              className={styles.image}
-              data-loaded={loaded ? 'true' : 'false'}
-              onLoad={() => setLoaded(true)}
-              {...STATION_HALL_DESKTOP_SIZE}
-            />
-          </picture>
-        </div>
-
-        {/* Mobile composition */}
-        <div className="absolute inset-0 lg:hidden">
-          <picture>
-            <source srcSet={STATION_HALL_PATHS.mobile.avif} type="image/avif" />
-            <Image
-              src={STATION_HALL_PATHS.mobile.webp}
-              alt=""
-              fill
-              loading="lazy"
-              quality={88}
-              sizes="100vw"
-              className={styles.image}
-              data-loaded={loaded ? 'true' : 'false'}
-              onLoad={() => setLoaded(true)}
-              {...STATION_HALL_MOBILE_SIZE}
-            />
-          </picture>
-        </div>
+        <picture className="absolute inset-0 block w-full h-full">
+          {/* Desktop WebP (Primary) */}
+          <source
+            media="(min-width: 1024px)"
+            srcSet={STATION_HALL_PATHS.desktop.webp}
+            type="image/webp"
+          />
+          {/* Desktop PNG (Fallback) */}
+          <source
+            media="(min-width: 1024px)"
+            srcSet={STATION_HALL_PATHS.desktop.png}
+            type="image/png"
+          />
+          {/* Mobile WebP (Primary) */}
+          <source
+            media="(max-width: 1023px)"
+            srcSet={STATION_HALL_PATHS.mobile.webp}
+            type="image/webp"
+          />
+          {/* Mobile PNG (Fallback) */}
+          <source
+            media="(max-width: 1023px)"
+            srcSet={STATION_HALL_PATHS.mobile.png}
+            type="image/png"
+          />
+          {/* Default fallback img */}
+          <img
+            src={STATION_HALL_PATHS.desktop.webp}
+            alt=""
+            loading="lazy"
+            className={styles.image}
+            onLoad={() => setLoaded(true)}
+            data-loaded={loaded ? 'true' : 'false'}
+          />
+        </picture>
       </div>
     </StationHallLayerShell>
   );

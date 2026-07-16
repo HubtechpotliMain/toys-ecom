@@ -11,6 +11,7 @@ export { StationHallBackground }              from './StationHallBackground';
 export { StationHallLayerShell }              from './StationHallLayerShell';
 export { StationHallBaseLayer }               from './StationHallBaseLayer';
 export { StationHallImageLayer }              from './StationHallImageLayer';
+export { StationHallWarmOverlay }             from './StationHallWarmOverlay';
 export { StationHallSunGlowLayer }            from './StationHallSunGlowLayer';
 export { StationHallHazeLayer }               from './StationHallHazeLayer';
 export { StationHallDustLayer, StationHallVignetteLayer } from './StationHallDustVignetteLayers';
