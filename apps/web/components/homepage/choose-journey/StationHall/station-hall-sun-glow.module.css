@@ -1,0 +1,275 @@
+/**
+ * Layer 3 — Station Hall Sun Glow
+ *
+ * Pure CSS radial gradient overlays that simulate:
+ *
+ *   sunShaft      — Angled beam from top-left window bank (primary source).
+ *                   Desktop: 30% from left.  Mobile: 20% from left.
+ *   sunShaftRight — Softer secondary beam from top-right.
+ *   floorReflect  — Warm golden pool on the marble floor (bottom center).
+ *   ceilingBloom  — Diffuse warm bloom on the vaulted ceiling (top center).
+ *   glassFlare    — Ultra-subtle specular catch from the window glass.
+ *
+ * Animations:
+ *   All glows breathe on a slow cycle (18–26 s) with prime-number durations
+ *   to avoid synchronised pulsing — identical to the Hero's morning-light approach.
+ *   All use opacity + will-change: opacity  (GPU composited, 60 fps).
+ *   Transforms are used only on glassFlare (translateX sweep).
+ */
+
+/* ── Shared shell ─────────────────────────────────────────────────────────── */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ── Primary sun shaft — angled from top-left ─────────────────────────────── */
+
+.sunShaft {
+  position: absolute;
+  /* Origin: upper-left, outside the viewport edge */
+  top: -20%;
+  left: -10%;
+  width: 72%;
+  height: 80%;
+
+  background: conic-gradient(
+    from 125deg at 18% 8%,
+    rgba(255, 215, 130, 0.00) 0deg,
+    rgba(255, 230, 160, 0.14) 8deg,
+    rgba(255, 240, 180, 0.10) 14deg,
+    rgba(255, 235, 170, 0.06) 20deg,
+    rgba(255, 215, 130, 0.00) 28deg
+  );
+
+  /* Feather edges softly */
+  filter: blur(28px);
+  mix-blend-mode: overlay;
+  will-change: opacity;
+  animation: sg-shaft-breathe 19s ease-in-out infinite alternate;
+  animation-delay: 0.3s;
+}
+
+@keyframes sg-shaft-breathe {
+  from { opacity: 0.65; }
+  to   { opacity: 1.00; }
+}
+
+/* ── Secondary sun shaft — softer, from top-right ────────────────────────── */
+
+.sunShaftRight {
+  position: absolute;
+  top: -15%;
+  right: -8%;
+  width: 55%;
+  height: 70%;
+
+  background: conic-gradient(
+    from -60deg at 85% 5%,
+    rgba(255, 210, 120, 0.00) 0deg,
+    rgba(255, 225, 150, 0.09) 7deg,
+    rgba(255, 235, 165, 0.06) 12deg,
+    rgba(255, 210, 120, 0.00) 20deg
+  );
+
+  filter: blur(32px);
+  mix-blend-mode: overlay;
+  will-change: opacity;
+  animation: sg-shaft-right-breathe 23s ease-in-out infinite alternate;
+  animation-delay: 2.1s;
+}
+
+@keyframes sg-shaft-right-breathe {
+  from { opacity: 0.55; }
+  to   { opacity: 0.95; }
+}
+
+/* ── Marble floor reflection pool ────────────────────────────────────────── */
+
+.floorReflect {
+  position: absolute;
+  bottom: -5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(80vw, 900px);
+  height: min(38vh, 340px);
+
+  background: radial-gradient(
+    ellipse 68% 55% at 50% 85%,
+    rgba(255, 225, 140, 0.12) 0%,
+    rgba(255, 215, 120, 0.07) 35%,
+    rgba(255, 200, 100, 0.03) 60%,
+    transparent 80%
+  );
+
+  filter: blur(40px);
+  mix-blend-mode: soft-light;
+  will-change: opacity;
+  animation: sg-floor-breathe 17s ease-in-out infinite alternate;
+  animation-delay: 1.2s;
+}
+
+@keyframes sg-floor-breathe {
+  from { opacity: 0.7; }
+  to   { opacity: 1.0; }
+}
+
+/* ── Vaulted ceiling bloom ────────────────────────────────────────────────── */
+
+.ceilingBloom {
+  position: absolute;
+  top: -8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(70vw, 820px);
+  height: min(45vh, 420px);
+
+  background: radial-gradient(
+    ellipse 75% 60% at 50% 10%,
+    rgba(255, 240, 190, 0.16) 0%,
+    rgba(255, 230, 160, 0.10) 30%,
+    rgba(255, 220, 140, 0.05) 55%,
+    transparent 75%
+  );
+
+  filter: blur(50px);
+  mix-blend-mode: soft-light;
+  will-change: opacity;
+  animation: sg-ceiling-breathe 29s ease-in-out infinite alternate;
+  animation-delay: 4.5s;
+}
+
+@keyframes sg-ceiling-breathe {
+  from { opacity: 0.60; }
+  to   { opacity: 1.00; }
+}
+
+/* ── Glass window flare — ultra-subtle specular catch ───────────────────── */
+
+.glassFlare {
+  position: absolute;
+  top: 5%;
+  left: 15%;
+  width: 28%;
+  height: 24%;
+
+  background: linear-gradient(
+    135deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.00) 42%,
+    rgba(255, 248, 225, 0.12) 50%,
+    rgba(255, 255, 255, 0.00) 58%,
+    transparent 100%
+  );
+
+  filter: blur(8px);
+  mix-blend-mode: color-dodge;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation:
+    sg-flare-sweep  13s cubic-bezier(0.4, 0, 0.2, 1) infinite,
+    sg-flare-breathe 13s ease-in-out infinite;
+  animation-delay: 3s, 3s;
+}
+
+@keyframes sg-flare-sweep {
+  0%, 20%   { transform: translateX(-60%) rotate(20deg); opacity: 0;    }
+  22%        { opacity: 1; }
+  35%        { transform: translateX( 40%) rotate(20deg); opacity: 0.85; }
+  37%, 100%  { transform: translateX( 40%) rotate(20deg); opacity: 0;    }
+}
+
+@keyframes sg-flare-breathe {
+  0%, 20%, 37%, 100% { opacity: 0; }
+  25%  { opacity: 0.90; }
+  31%  { opacity: 0.75; }
+}
+
+/* ── Responsive: Desktop ─────────────────────────────────────────────────── */
+
+@media (min-width: 1024px) {
+  .sunShaft {
+    width: 60%;
+    height: 75%;
+    filter: blur(36px);
+  }
+
+  .sunShaftRight {
+    width: 48%;
+    height: 65%;
+  }
+
+  .floorReflect {
+    height: min(32vh, 300px);
+    filter: blur(50px);
+  }
+
+  .ceilingBloom {
+    height: min(40vh, 380px);
+    filter: blur(60px);
+  }
+
+  /* On very wide screens, reduce shaft intensity so center stays neutral */
+  @media (min-width: 1440px) {
+    .sunShaft     { opacity: 0.85; }
+    .sunShaftRight { opacity: 0.70; }
+  }
+}
+
+/* ── Responsive: Mobile ──────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  /* Shaft is narrower and steeper on portrait layout */
+  .sunShaft {
+    width: 55%;
+    height: 65%;
+    top: -10%;
+    left: -5%;
+    filter: blur(22px);
+  }
+
+  .sunShaftRight {
+    width: 48%;
+    right: -5%;
+  }
+
+  .floorReflect {
+    width: 90vw;
+    height: min(30vh, 260px);
+    filter: blur(30px);
+  }
+
+  .ceilingBloom {
+    width: 85vw;
+    height: min(38vh, 320px);
+    filter: blur(40px);
+  }
+
+  /* Glass flare is less prominent on mobile */
+  .glassFlare {
+    width: 35%;
+    left: 8%;
+  }
+}
+
+/* ── Accessibility: reduced motion ───────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .sunShaft,
+  .sunShaftRight,
+  .floorReflect,
+  .ceilingBloom {
+    animation: none !important;
+    opacity: 0.8;
+    will-change: auto;
+  }
+
+  .glassFlare {
+    animation: none !important;
+    opacity: 0 !important;
+    will-change: auto;
+  }
+}

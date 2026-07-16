@@ -1,0 +1,70 @@
+/**
+ * Layer 2 — Station Hall Image
+ *
+ * The architectural station hall artwork sits here.
+ * When STATION_HALL_ASSETS_READY = false, this layer is skipped.
+ *
+ * object-position kept at "center bottom" on desktop (floor visible)
+ * and "center top" on mobile (ceiling / grand arch visible).
+ *
+ * A very soft luminosity mask vignettes the image edges so it
+ * blends seamlessly into the CSS gradient layers beneath and above it.
+ */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.image {
+  object-fit: cover;
+  object-position: center bottom;
+
+  /* Blend into the cream base gradient rather than sitting on top of it */
+  mix-blend-mode: multiply;
+  opacity: 0.88;
+}
+
+/* Soft edge vignette — masks the hard borders of the image out */
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(
+    ellipse 90% 85% at 50% 50%,
+    black 35%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 90% 85% at 50% 50%,
+    black 35%,
+    transparent 100%
+  );
+}
+
+/* Mobile: show ceiling / upper architecture more prominently */
+@media (max-width: 767px) {
+  .image {
+    object-position: center top;
+  }
+}
+
+/* Desktop: ensure floor stays fully visible for marble reflection layer */
+@media (min-width: 1024px) {
+  .image {
+    object-position: center 60%;
+  }
+}
+
+/* Reduce blend opacity when image is freshly loaded to avoid a flash */
+.image[data-loaded='false'] {
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+.image[data-loaded='true'] {
+  opacity: 0.88;
+  transition: opacity 0.6s ease-out;
+}

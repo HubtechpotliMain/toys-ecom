@@ -1,0 +1,225 @@
+/**
+ * Layer 4 — Station Hall Atmospheric Haze
+ *
+ * A soft volumetric haze that hangs in the upper and mid station hall,
+ * simulating dust-laden morning air filtering through high windows.
+ *
+ * Design intent:
+ *   • Very subtle — never obscures the hall architecture
+ *   • Concentrated near the ceiling and pillar edges
+ *   • Center zone kept clear (content lives there)
+ *   • Warm ivory-gold tones, never grey or blue
+ *
+ * Animation:
+ *   A slow 3D drift (translate3d only, 160 s cycle) — GPU composited.
+ *   Mirrors the Hero's haze-drift pattern.
+ */
+
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  /*
+   * Mask: show haze at top (ceiling), fade at center (content zone),
+   * return gently at bottom (floor zone).
+   * Mobile cuts off slightly higher.
+   */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 20%,
+    rgba(0,0,0,0.6) 40%,
+    rgba(0,0,0,0.2) 58%,
+    rgba(0,0,0,0.3) 78%,
+    black 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 20%,
+    rgba(0,0,0,0.6) 40%,
+    rgba(0,0,0,0.2) 58%,
+    rgba(0,0,0,0.3) 78%,
+    black 100%
+  );
+}
+
+@media (max-width: 767px) {
+  .field {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      black 0%,
+      black 16%,
+      rgba(0,0,0,0.5) 36%,
+      rgba(0,0,0,0.15) 54%,
+      rgba(0,0,0,0.25) 74%,
+      black 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      black 0%,
+      black 16%,
+      rgba(0,0,0,0.5) 36%,
+      rgba(0,0,0,0.15) 54%,
+      rgba(0,0,0,0.25) 74%,
+      black 100%
+    );
+  }
+}
+
+/* ── Drift container ─────────────────────────────────────────────────────── */
+
+.drift {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  animation: sh-haze-drift 160s ease-in-out infinite alternate;
+  animation-delay: 0.5s;
+}
+
+@keyframes sh-haze-drift {
+  from { transform: translate3d(0,      0,    0); }
+  33%  { transform: translate3d(0.8%,  -0.5%, 0); }
+  66%  { transform: translate3d(-0.6%,  0.3%, 0); }
+  to   { transform: translate3d(1.2%,  -0.8%, 0); }
+}
+
+/* ── Upper ceiling haze — wide soft wash ─────────────────────────────────── */
+
+.ceilingHaze {
+  position: absolute;
+  top: -5%;
+  left: 5%;
+  width: 90%;
+  height: min(45vh, 380px);
+
+  background: radial-gradient(
+    ellipse 82% 60% at 50% 5%,
+    rgba(255, 248, 230, 0.038) 0%,
+    rgba(255, 242, 215, 0.022) 42%,
+    transparent 70%
+  );
+
+  filter: blur(90px);
+  pointer-events: none;
+}
+
+/* ── Left pillar haze — edge-hugging warm cloud ──────────────────────────── */
+
+.pillarHazeLeft {
+  position: absolute;
+  top: 0;
+  left: -6%;
+  width: min(32vw, 360px);
+  height: 100%;
+
+  background: radial-gradient(
+    ellipse 70% 80% at 10% 38%,
+    rgba(255, 238, 200, 0.042) 0%,
+    rgba(255, 228, 180, 0.024) 45%,
+    transparent 72%
+  );
+
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+/* ── Right pillar haze ────────────────────────────────────────────────────── */
+
+.pillarHazeRight {
+  position: absolute;
+  top: 0;
+  right: -6%;
+  width: min(32vw, 360px);
+  height: 100%;
+
+  background: radial-gradient(
+    ellipse 70% 80% at 90% 38%,
+    rgba(255, 238, 200, 0.042) 0%,
+    rgba(255, 228, 180, 0.024) 45%,
+    transparent 72%
+  );
+
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+/* ── Floor mist — low-lying warm vapor from the warm marble ──────────────── */
+
+.floorMist {
+  position: absolute;
+  bottom: -4%;
+  left: 0;
+  width: 100%;
+  height: min(30vh, 280px);
+
+  background: linear-gradient(
+    to top,
+    rgba(255, 242, 215, 0.032) 0%,
+    rgba(255, 248, 230, 0.018) 40%,
+    transparent 72%
+  );
+
+  filter: blur(60px);
+  pointer-events: none;
+}
+
+/* ── Responsive: Desktop ─────────────────────────────────────────────────── */
+
+@media (min-width: 1024px) {
+  .ceilingHaze {
+    filter: blur(110px);
+    background: radial-gradient(
+      ellipse 82% 60% at 50% 5%,
+      rgba(255, 248, 230, 0.028) 0%,
+      rgba(255, 242, 215, 0.016) 42%,
+      transparent 70%
+    );
+  }
+
+  .pillarHazeLeft,
+  .pillarHazeRight {
+    width: min(28vw, 320px);
+    filter: blur(85px);
+  }
+
+  .floorMist {
+    height: min(25vh, 240px);
+    filter: blur(75px);
+  }
+}
+
+/* ── Responsive: Mobile ──────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  .pillarHazeLeft,
+  .pillarHazeRight {
+    width: min(40vw, 200px);
+    filter: blur(55px);
+  }
+
+  .ceilingHaze {
+    height: min(40vh, 320px);
+    filter: blur(70px);
+  }
+
+  .floorMist {
+    height: min(25vh, 220px);
+    filter: blur(45px);
+  }
+}
+
+/* ── Accessibility ───────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    animation: none;
+    will-change: auto;
+    transform: translate3d(0, 0, 0);
+  }
+}

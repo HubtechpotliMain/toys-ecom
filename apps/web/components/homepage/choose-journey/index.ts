@@ -9,6 +9,10 @@
 export { ChooseJourneySection } from './ChooseJourneySection';
 export { PlatformCard } from './PlatformCard';
 
+// Station Hall environment — full layer system
+export { StationHallBackground } from './StationHall';
+export { STATION_HALL_Z, STATION_HALL_ASSETS_READY } from './StationHall';
+
 export type {
   JourneyPlatform,
   ChooseJourneySectionData,
