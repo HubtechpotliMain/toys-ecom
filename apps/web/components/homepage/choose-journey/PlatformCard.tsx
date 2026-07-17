@@ -39,22 +39,29 @@ export const PlatformCard = memo(function PlatformCard({
           />
         </picture>
 
-        <div className="absolute inset-x-[21%] bottom-[10%] top-[16%] flex flex-col items-center text-center">
-          <div className="relative z-10 h-6 w-full shrink-0" aria-hidden="true">
-            <picture className="absolute left-1/2 top-0 block w-[80%] max-w-[145px] -translate-x-1/2 -translate-y-[68%] md:w-[76%] lg:w-[92%] lg:max-w-[165px]">
-              <source srcSet={platform.badgeImage.webp} type="image/webp" />
-              <Image
-                src={platform.badgeImage.png}
-                alt=""
-                width={800}
-                height={800}
-                unoptimized
-                loading="lazy"
-                className="h-auto w-full object-contain"
-                sizes="(min-width: 1024px) 165px, 145px"
-              />
-            </picture>
-          </div>
+        {/* Anchored to the frame crest: body outside, only the tip inside. */}
+        <div
+          className="pointer-events-none absolute left-1/2 top-[3.5%] z-20 w-[46%] max-w-[148px] -translate-x-1/2 -translate-y-[96%] md:w-[44%] lg:w-[48%] lg:max-w-[168px]"
+          aria-hidden="true"
+        >
+          <picture className="block w-full">
+            <source srcSet={platform.badgeImage.webp} type="image/webp" />
+            <Image
+              src={platform.badgeImage.png}
+              alt=""
+              width={800}
+              height={800}
+              unoptimized
+              loading="lazy"
+              className="h-auto w-full object-contain"
+              sizes="(min-width: 1024px) 168px, 148px"
+            />
+          </picture>
+        </div>
+
+        <div className="absolute inset-x-[21%] bottom-[10%] top-[16%] z-10 flex flex-col items-center text-center">
+          {/* Reserved crest clearance so content does not collide with the badge tip. */}
+          <div className="h-6 w-full shrink-0" aria-hidden="true" />
 
           <div
             className="relative z-20 mt-[6%] flex aspect-square w-[54%] shrink-0 items-center justify-center border border-dashed border-joy-700/25 bg-white/10 px-2 text-[10px] font-medium text-joy-900/50"
