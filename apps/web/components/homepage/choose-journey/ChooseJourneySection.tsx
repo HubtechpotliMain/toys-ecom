@@ -10,7 +10,6 @@ import {
   sectionVariants,
   headingVariants,
   subtitleVariants,
-  gridVariants,
   reducedMotionHeadingVariants,
 } from './animations';
 import { StationHallBackground } from './StationHall';
@@ -110,26 +109,20 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
         </header>
 
         {/* Platform card grid */}
-        <motion.ul
+        <ul
           role="list"
-          variants={gridVariants}
           className={[
             'mt-12 list-none p-0',
-            'grid grid-cols-1 gap-5',
-            'sm:gap-6',
-            'md:mt-14 md:grid-cols-2 md:gap-6',
-            'lg:mt-16 lg:grid-cols-4 lg:gap-5',
-            'xl:gap-7',
+            'grid grid-cols-1 gap-8',
+            'md:mt-14 md:grid-cols-2',
+            'lg:mt-16 lg:grid-cols-4 lg:gap-8',
+            'xl:gap-10',
           ].join(' ')}
         >
-          {activePlatforms.map((platform, index) => (
-            <PlatformCard
-              key={platform.id}
-              platform={platform}
-              index={index}
-            />
+          {activePlatforms.map((platform) => (
+            <PlatformCard key={platform.id} platform={platform} />
           ))}
-        </motion.ul>
+        </ul>
       </motion.div>
     </section>
   );

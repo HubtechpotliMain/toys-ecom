@@ -31,7 +31,7 @@ export interface JourneyPlatform {
    * Accepts any public-folder path or remote URL (must be in
    * next.config remotePatterns if remote).
    */
-  illustration: string;
+  illustration?: string;
   /** CTA button label, e.g. "Board Journey" */
   buttonText: string;
   /**
@@ -80,6 +80,10 @@ export interface ChooseJourneySectionProps {
 
 export interface PlatformCardProps {
   platform: JourneyPlatform;
-  /** Framer Motion stagger index (0-based) */
-  index: number;
+}
+
+export interface BoardJourneyButtonProps {
+  href: string;
+  label?: string;
+  ariaLabel: string;
 }
