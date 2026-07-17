@@ -4,6 +4,7 @@ import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
 import { Providers } from './providers';
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
+import { getSiteUrl } from '@/lib/format';
 
 const display = Manrope({
   subsets: ['latin'],
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
   },
   description:
     "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(getSiteUrl()),
   manifest: BRAND_LOGO_PATHS.manifest,
   icons: {
     icon: [

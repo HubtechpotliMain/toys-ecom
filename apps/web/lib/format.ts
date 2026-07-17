@@ -24,7 +24,19 @@ export function calculateDiscount(
 }
 
 export function getSiteUrl(): string {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+  const configuredUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ??
+    'http://localhost:3000';
+  const candidate = /^https?:\/\//i.test(configuredUrl)
+    ? configuredUrl
+    : `https://${configuredUrl}`;
+
+  try {
+    return new URL(candidate).origin;
+  } catch {
+    return 'http://localhost:3000';
+  }
 }
 
 export function absoluteUrl(path: string): string {
