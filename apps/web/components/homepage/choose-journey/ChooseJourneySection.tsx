@@ -47,7 +47,7 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
   return (
     <section
       aria-labelledby="choose-your-journey-heading"
-      className="relative overflow-hidden pt-20 pb-16 md:pt-28 md:pb-[88px] lg:pt-[120px] lg:pb-24"
+      className="relative isolate overflow-hidden bg-[#eee5d7] pt-36 pb-16 md:pt-44 md:pb-[88px] lg:pt-52 lg:pb-24"
     >
       {/* ── Station Hall layered environment (Milestone 1) ─────────── */}
       <StationHallBackground />

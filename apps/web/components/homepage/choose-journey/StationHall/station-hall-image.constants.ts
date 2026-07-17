@@ -1,7 +1,8 @@
 /**
  * Station Hall — image asset paths and source dimensions.
  *
- * Layer 2: The station hall artwork lives in /public/choose-journey-bg/.
+ * Layer 1: Production station hall artwork lives in
+ * /public/Choose Your Journey Background/.
  *
  * Architecture (from user spec):
  *   Layer 1: CSS cream-to-gold gradient          ← StationHallBaseLayer
@@ -13,12 +14,10 @@
 
 export const STATION_HALL_PATHS = {
   desktop: {
-    webp: '/choose-journey-bg/choose-journey-desktop.webp',
-    png: '/choose-journey-bg/choose-journey-desktop.png',
+    webp: '/Choose%20Your%20Journey%20Background/choose-journey-desktop.webp',
   },
   mobile: {
-    webp: '/choose-journey-bg/choose-journey-mobile.webp',
-    png: '/choose-journey-bg/choose-journey-mobile.png',
+    webp: '/Choose%20Your%20Journey%20Background/choose-journey-mobile.webp',
   },
 } as const;
 
@@ -34,7 +33,8 @@ export const STATION_HALL_MOBILE_SIZE = { width: 1080, height: 1920 } as const;
 /**
  * Flag that controls whether the real image layer is rendered.
  *
- * Set to `true` once production station hall assets land in /public/choose-journey-bg/.
+ * Set to `true` once production station hall assets land in
+ * /public/Choose Your Journey Background/.
  * While `false`, the image layer is skipped — the pure-CSS layers still render
  * a fully atmospheric environment.
  */

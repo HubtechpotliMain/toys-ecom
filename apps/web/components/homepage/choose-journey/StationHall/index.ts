@@ -14,7 +14,8 @@ export { StationHallImageLayer }              from './StationHallImageLayer';
 export { StationHallWarmOverlay }             from './StationHallWarmOverlay';
 export { StationHallSunGlowLayer }            from './StationHallSunGlowLayer';
 export { StationHallHazeLayer }               from './StationHallHazeLayer';
-export { StationHallDustLayer, StationHallVignetteLayer } from './StationHallDustVignetteLayers';
+export { StationHallDustLayer }                from './StationHallDustVignetteLayers';
+export { StationHallVignetteLayer }            from './StationHallVignetteLayer';
 
 export { STATION_HALL_Z }                     from './station-hall-z';
 export { STATION_HALL_PATHS, STATION_HALL_ASSETS_READY } from './station-hall-image.constants';
