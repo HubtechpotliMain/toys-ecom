@@ -32,6 +32,11 @@ export interface JourneyPlatform {
    * next.config remotePatterns if remote).
    */
   illustration?: string;
+  /** Responsive production badge assets, kept replaceable for the Admin Panel. */
+  badgeImage: {
+    webp: string;
+    png: string;
+  };
   /** CTA button label, e.g. "Board Journey" */
   buttonText: string;
   /**

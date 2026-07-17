@@ -20,6 +20,10 @@ export const CHOOSE_JOURNEY_MOCK_DATA: ChooseJourneySectionData = {
       platformNumber: '01',
       title: 'Little Explorers',
       description: 'Learning toys...',
+      badgeImage: {
+        webp: '/choose-journey-bg/platform%20badge/platform%201%20webp.webp',
+        png: '/choose-journey-bg/platform%20badge/platform%201%20png.png',
+      },
       buttonText: 'Board Journey',
       href: '/collections/little-explorers',
       isActive: true,
@@ -30,6 +34,10 @@ export const CHOOSE_JOURNEY_MOCK_DATA: ChooseJourneySectionData = {
       platformNumber: '02',
       title: 'Speed Track',
       description: 'Cars and racing...',
+      badgeImage: {
+        webp: '/choose-journey-bg/platform%20badge/platform%202%20webp.webp',
+        png: '/choose-journey-bg/platform%20badge/platform%202%20png.png',
+      },
       buttonText: 'Board Journey',
       href: '/collections/speed-track',
       isActive: true,
@@ -40,6 +48,10 @@ export const CHOOSE_JOURNEY_MOCK_DATA: ChooseJourneySectionData = {
       platformNumber: '03',
       title: 'Fantasy Kingdom',
       description: 'Magical adventures...',
+      badgeImage: {
+        webp: '/choose-journey-bg/platform%20badge/platform%203%20webp.webp',
+        png: '/choose-journey-bg/platform%20badge/platform%203%20png.png',
+      },
       buttonText: 'Board Journey',
       href: '/collections/fantasy-kingdom',
       isActive: true,
@@ -50,6 +62,10 @@ export const CHOOSE_JOURNEY_MOCK_DATA: ChooseJourneySectionData = {
       platformNumber: '04',
       title: 'Master Builders',
       description: 'Construction toys...',
+      badgeImage: {
+        webp: '/choose-journey-bg/platform%20badge/platform%204%20webp.webp',
+        png: '/choose-journey-bg/platform%20badge/platform%204%20png.png',
+      },
       buttonText: 'Board Journey',
       href: '/collections/master-builders',
       isActive: true,
