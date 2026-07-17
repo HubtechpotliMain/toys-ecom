@@ -6,70 +6,52 @@
  * `ChooseJourneySectionData` exactly.
  */
 
-import type { ChooseJourneySectionData } from './types';
+import type { ChooseJourneySectionData, JourneyPlatform } from './types';
+
+export const JOURNEY_PLATFORMS: JourneyPlatform[] = [
+  {
+    id: 'little-explorers',
+    title: 'Little Explorers',
+    alt: 'Platform 01 — Little Explorers toy collection',
+    image: '/Platforms/Desktop%20platform%201%20webp.webp',
+    href: '/collections/little-explorers',
+    isActive: true,
+    displayOrder: 1,
+  },
+  {
+    id: 'speed-track',
+    title: 'Speed Track',
+    alt: 'Platform 02 — Speed Track toy collection',
+    image: '/Platforms/desktop%20webp%20platform%202.webp',
+    href: '/collections/speed-track',
+    isActive: true,
+    displayOrder: 2,
+  },
+  {
+    id: 'fantasy-kingdom',
+    title: 'Fantasy Kingdom',
+    alt: 'Platform 03 — Fantasy Kingdom toy collection',
+    image: '/Platforms/Desktop%20webp%203.webp',
+    href: '/collections/fantasy-kingdom',
+    isActive: true,
+    displayOrder: 3,
+  },
+  {
+    id: 'master-builders',
+    title: 'Master Builders',
+    alt: 'Platform 04 — Master Builders toy collection',
+    image: '/Platforms/Desktop%20webp%20platform%204.webp',
+    href: '/collections/master-builders',
+    isActive: true,
+    displayOrder: 4,
+  },
+];
 
 export const CHOOSE_JOURNEY_MOCK_DATA: ChooseJourneySectionData = {
-  id: 'choose-journey-section-v1',
+  id: 'choose-journey-section-v2',
   enabled: true,
   heading: 'Choose Your Journey',
   subtitle: 'Every platform leads to a different world of imagination.',
   backgroundStyle: 'warm-cream',
-  platforms: [
-    {
-      id: 'little-explorers',
-      platformNumber: '01',
-      title: 'Little Explorers',
-      description: 'Learning toys...',
-      badgeImage: {
-        webp: '/choose-journey-bg/platform%20badge/platform%201%20webp.webp',
-        png: '/choose-journey-bg/platform%20badge/platform%201%20png.png',
-      },
-      buttonText: 'Board Journey',
-      href: '/collections/little-explorers',
-      isActive: true,
-      displayOrder: 1,
-    },
-    {
-      id: 'speed-track',
-      platformNumber: '02',
-      title: 'Speed Track',
-      description: 'Cars and racing...',
-      badgeImage: {
-        webp: '/choose-journey-bg/platform%20badge/platform%202%20webp.webp',
-        png: '/choose-journey-bg/platform%20badge/platform%202%20png.png',
-      },
-      buttonText: 'Board Journey',
-      href: '/collections/speed-track',
-      isActive: true,
-      displayOrder: 2,
-    },
-    {
-      id: 'fantasy-kingdom',
-      platformNumber: '03',
-      title: 'Fantasy Kingdom',
-      description: 'Magical adventures...',
-      badgeImage: {
-        webp: '/choose-journey-bg/platform%20badge/platform%203%20webp.webp',
-        png: '/choose-journey-bg/platform%20badge/platform%203%20png.png',
-      },
-      buttonText: 'Board Journey',
-      href: '/collections/fantasy-kingdom',
-      isActive: true,
-      displayOrder: 3,
-    },
-    {
-      id: 'master-builders',
-      platformNumber: '04',
-      title: 'Master Builders',
-      description: 'Construction toys...',
-      badgeImage: {
-        webp: '/choose-journey-bg/platform%20badge/platform%204%20webp.webp',
-        png: '/choose-journey-bg/platform%20badge/platform%204%20png.png',
-      },
-      buttonText: 'Board Journey',
-      href: '/collections/master-builders',
-      isActive: true,
-      displayOrder: 4,
-    },
-  ],
+  platforms: JOURNEY_PLATFORMS,
 };

@@ -8,7 +8,6 @@
 
 export { ChooseJourneySection } from './ChooseJourneySection';
 export { PlatformCard } from './PlatformCard';
-export { BoardJourneyButton } from './BoardJourneyButton';
 
 // Station Hall environment — full layer system
 export { StationHallBackground } from './StationHall';
@@ -19,11 +18,10 @@ export type {
   ChooseJourneySectionData,
   ChooseJourneySectionProps,
   PlatformCardProps,
-  BoardJourneyButtonProps,
   BackgroundStyle,
 } from './types';
 
-export { CHOOSE_JOURNEY_MOCK_DATA } from './constants';
+export { CHOOSE_JOURNEY_MOCK_DATA, JOURNEY_PLATFORMS } from './constants';
 
 export {
   sectionVariants,

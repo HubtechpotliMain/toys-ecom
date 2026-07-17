@@ -11,46 +11,22 @@
 // ---------------------------------------------------------------------------
 
 /**
- * A single "platform" card on the Choose Your Journey section.
- *
- * `href` is intentionally generic so marketing can point it at
- * /collections/*, /brands/*, /gift-finder, /experience-zone, etc.
- * without touching code.
+ * A complete production artwork and its collection destination.
  */
 export interface JourneyPlatform {
-  /** Stable unique identifier — used as React key + API reference */
+  /** Stable unique identifier used as the React key. */
   id: string;
-  /** Zero-padded display number, e.g. "01", "02" */
-  platformNumber: string;
-  /** Primary card heading */
+  /** Accessible platform title. */
   title: string;
-  /** One-sentence supporting description */
-  description: string;
-  /**
-   * Path to the platform illustration.
-   * Accepts any public-folder path or remote URL (must be in
-   * next.config remotePatterns if remote).
-   */
-  illustration?: string;
-  /** Responsive production badge assets, kept replaceable for the Admin Panel. */
-  badgeImage: {
-    webp: string;
-    png: string;
-  };
-  /** CTA button label, e.g. "Board Journey" */
-  buttonText: string;
-  /**
-   * Fully generic destination URL.
-   * Admin panel stores any internal or external path here.
-   *
-   * @example "/collections/little-explorers"
-   * @example "/brands/lego"
-   * @example "/gift-finder"
-   */
+  /** Descriptive image text for search engines and assistive technology. */
+  alt: string;
+  /** Public-folder path to the complete WebP artwork. */
+  image: string;
+  /** Collection destination for the complete clickable card. */
   href: string;
-  /** Hidden from the section when false */
+  /** Hidden from the section when false. */
   isActive: boolean;
-  /** Lower numbers rendered first */
+  /** Lower numbers render first. */
   displayOrder: number;
 }
 
@@ -85,10 +61,4 @@ export interface ChooseJourneySectionProps {
 
 export interface PlatformCardProps {
   platform: JourneyPlatform;
-}
-
-export interface BoardJourneyButtonProps {
-  href: string;
-  label?: string;
-  ariaLabel: string;
 }
