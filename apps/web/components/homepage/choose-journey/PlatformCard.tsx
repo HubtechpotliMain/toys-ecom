@@ -25,7 +25,7 @@ export const PlatformCard = memo(function PlatformCard({
     <li className="min-w-0 list-none" aria-label={ariaLabel}>
       <article className="relative mx-auto aspect-[2/3] w-full max-w-[22rem]">
         <picture
-          className="absolute inset-0 block scale-[1.08]"
+          className="absolute inset-0 block scale-[1.16]"
           aria-hidden="true"
         >
           <source srcSet={PLATFORM_FRAME.webp} type="image/webp" />
