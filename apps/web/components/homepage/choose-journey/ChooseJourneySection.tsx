@@ -46,7 +46,7 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
   return (
     <section
       aria-labelledby="choose-your-journey-heading"
-      className="relative isolate overflow-hidden bg-[#eee5d7] pt-36 pb-16 md:pt-44 md:pb-[88px] lg:pt-52 lg:pb-24"
+      className="relative isolate overflow-hidden bg-[#eee5d7] pt-24 pb-16 md:pt-28 md:pb-[88px] lg:pt-32 lg:pb-24"
     >
       {/* ── Station Hall layered environment (Milestone 1) ─────────── */}
       <StationHallBackground />
@@ -59,50 +59,56 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
         whileInView="visible"
         viewport={{ once: true, amount: 0.15 }}
       >
-        {/* Header */}
+        {/* Header — premium station-sign treatment */}
         <header className="mx-auto flex max-w-2xl flex-col items-center text-center">
-          {/* Eyebrow label — station board motif */}
+          {/* Eyebrow — framed station board */}
           <motion.p
             variants={headingMotion}
-            className="mb-4 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.32em] text-joy-700/60"
+            className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-joy-500/25 bg-gradient-to-b from-white/70 to-joy-50/55 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-joy-800/80 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset,0_8px_20px_-12px_rgba(120,70,20,0.35)] backdrop-blur-[2px]"
           >
-            <span aria-hidden className="h-px w-5 rounded-full bg-joy-400/50" />
+            <span
+              aria-hidden
+              className="h-1.5 w-1.5 rounded-full bg-joy-500/80 shadow-[0_0_0_3px_rgba(234,140,40,0.18)]"
+            />
             Khilona Junction Station
-            <span aria-hidden className="h-px w-5 rounded-full bg-joy-400/50" />
+            <span
+              aria-hidden
+              className="h-1.5 w-1.5 rounded-full bg-joy-500/80 shadow-[0_0_0_3px_rgba(234,140,40,0.18)]"
+            />
           </motion.p>
 
           {/* Main heading */}
           <motion.h2
             id="choose-your-journey-heading"
             variants={headingMotion}
-            className="font-display text-[clamp(1.875rem,4.8vw,2.875rem)] font-bold leading-[1.12] tracking-[-0.022em] text-surface-ink"
+            className="font-display text-[clamp(1.95rem,5vw,3.05rem)] font-bold leading-[1.08] tracking-[-0.028em] text-transparent bg-clip-text bg-gradient-to-br from-[#2a1a0e] via-[#5c3318] to-joy-700 drop-shadow-[0_1px_0_rgba(255,255,255,0.35)]"
           >
             {section.heading}
           </motion.h2>
 
-          {/* Decorative rule */}
+          {/* Decorative ticket-rule */}
           <motion.div
             variants={headingMotion}
-            className="mt-5 flex items-center gap-3"
+            className="mt-5 flex items-center gap-2.5"
           >
             <span
               aria-hidden
-              className="h-px w-12 rounded-full bg-gradient-to-r from-transparent to-joy-400/50"
+              className="h-px w-10 rounded-full bg-gradient-to-r from-transparent via-joy-400/55 to-joy-500/70 sm:w-14"
             />
             <span
               aria-hidden
-              className="h-1.5 w-1.5 rounded-full bg-joy-400/70"
+              className="h-2 w-2 rotate-45 rounded-[2px] border border-joy-500/55 bg-gradient-to-br from-joy-300/90 to-joy-600/80 shadow-[0_0_0_3px_rgba(234,140,40,0.12)]"
             />
             <span
               aria-hidden
-              className="h-px w-12 rounded-full bg-gradient-to-l from-transparent to-joy-400/50"
+              className="h-px w-10 rounded-full bg-gradient-to-l from-transparent via-joy-400/55 to-joy-500/70 sm:w-14"
             />
           </motion.div>
 
           {/* Subtitle */}
           <motion.p
             variants={subtitleMotion}
-            className="mt-5 max-w-[38rem] text-pretty text-[1.0625rem] leading-relaxed text-surface-ink-muted"
+            className="mt-5 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-surface-ink/75 sm:text-[1.125rem]"
           >
             {section.subtitle}
           </motion.p>
@@ -112,11 +118,12 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
         <ul
           role="list"
           className={[
-            'mt-12 list-none p-0',
+            /* Clearance for half-seated badges under the subtitle. */
+            'mt-20 list-none p-0',
             'grid grid-cols-1 gap-8',
-            'md:mt-14 md:grid-cols-2',
-            'lg:mt-16 lg:grid-cols-4 lg:gap-2',
-            'xl:gap-4',
+            'md:mt-24 md:grid-cols-2',
+            'lg:mt-28 lg:grid-cols-4 lg:gap-2',
+            'xl:mt-32 xl:gap-4',
           ].join(' ')}
         >
           {activePlatforms.map((platform) => (

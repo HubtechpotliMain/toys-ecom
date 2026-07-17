@@ -39,9 +39,9 @@ export const PlatformCard = memo(function PlatformCard({
           />
         </picture>
 
-        {/* Anchored to the frame crest: body outside, only the tip inside. */}
+        {/* Anchored to the frame crest: ~50% above the arch, ~50% inside. */}
         <div
-          className="pointer-events-none absolute left-1/2 top-[3.5%] z-20 w-[46%] max-w-[148px] -translate-x-1/2 -translate-y-[96%] md:w-[44%] lg:w-[48%] lg:max-w-[168px]"
+          className="pointer-events-none absolute left-1/2 top-[3.5%] z-20 w-[46%] max-w-[148px] -translate-x-1/2 -translate-y-[65%] md:w-[44%] lg:w-[48%] lg:max-w-[168px]"
           aria-hidden="true"
         >
           <picture className="block w-full">
@@ -60,8 +60,8 @@ export const PlatformCard = memo(function PlatformCard({
         </div>
 
         <div className="absolute inset-x-[21%] bottom-[10%] top-[16%] z-10 flex flex-col items-center text-center">
-          {/* Reserved crest clearance so content does not collide with the badge tip. */}
-          <div className="h-6 w-full shrink-0" aria-hidden="true" />
+          {/* Reserved crest clearance so content does not collide with the badge. */}
+          <div className="h-10 w-full shrink-0" aria-hidden="true" />
 
           <div
             className="relative z-20 mt-[6%] flex aspect-square w-[54%] shrink-0 items-center justify-center border border-dashed border-joy-700/25 bg-white/10 px-2 text-[10px] font-medium text-joy-900/50"
