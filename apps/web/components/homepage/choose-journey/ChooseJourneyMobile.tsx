@@ -91,7 +91,7 @@ export const ChooseJourneyMobile = memo(function ChooseJourneyMobile({
         </motion.p>
       </header>
 
-      <ul role="list" className="mt-6 flex list-none flex-col gap-4 p-0">
+      <ul role="list" className="mt-4 flex list-none flex-col gap-0 p-0 [&>li+li]:-mt-16">
         {mobilePlatforms.map((platform) => (
           <li key={platform.href} className="w-full list-none">
             <Link
