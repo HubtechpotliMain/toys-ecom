@@ -35,7 +35,7 @@ export const HERO_TRAIN = {
    * Lifted so wheels sit on the rail and clear after-plate toys.
    */
   tabletBottom: '28%',
-  mobileBottom: '24%',
+  mobileBottom: '32%',
   mobileExtraDropPx: 0,
   tabletExtraDropPx: 16,
   /**
