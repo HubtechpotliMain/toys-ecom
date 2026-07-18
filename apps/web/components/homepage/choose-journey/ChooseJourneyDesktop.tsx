@@ -35,7 +35,7 @@ export const ChooseJourneyDesktop = memo(function ChooseJourneyDesktop({
 
   return (
     <motion.div
-      className="container relative z-10 mx-auto px-4 pt-32 pb-24"
+      className="container relative z-10 mx-auto px-4 pt-20 pb-20"
       variants={sectionVariants}
       initial="hidden"
       whileInView="visible"
@@ -44,7 +44,7 @@ export const ChooseJourneyDesktop = memo(function ChooseJourneyDesktop({
       <header className="mx-auto flex max-w-2xl flex-col items-center text-center">
         <motion.p
           variants={headingMotion}
-          className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-joy-500/25 bg-gradient-to-b from-white/70 to-joy-50/55 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-joy-800/80 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset,0_8px_20px_-12px_rgba(120,70,20,0.35)] backdrop-blur-[2px]"
+          className="mb-3 inline-flex items-center gap-2.5 rounded-full border border-joy-500/25 bg-gradient-to-b from-white/70 to-joy-50/55 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-joy-800/80 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset,0_8px_20px_-12px_rgba(120,70,20,0.35)] backdrop-blur-[2px]"
         >
           <span
             aria-hidden
@@ -67,7 +67,7 @@ export const ChooseJourneyDesktop = memo(function ChooseJourneyDesktop({
 
         <motion.div
           variants={headingMotion}
-          className="mt-5 flex items-center gap-2.5"
+          className="mt-3 flex items-center gap-2.5"
         >
           <span
             aria-hidden
@@ -85,7 +85,7 @@ export const ChooseJourneyDesktop = memo(function ChooseJourneyDesktop({
 
         <motion.p
           variants={subtitleMotion}
-          className="mt-5 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-surface-ink/75 sm:text-[1.125rem]"
+          className="mt-3 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-surface-ink/75 sm:text-[1.125rem]"
         >
           {section.subtitle}
         </motion.p>
@@ -94,9 +94,9 @@ export const ChooseJourneyDesktop = memo(function ChooseJourneyDesktop({
       <ul
         role="list"
         className={[
-          'mt-28 list-none p-0',
+          'mt-10 list-none p-0',
           'grid grid-cols-4 gap-1',
-          'xl:mt-32 xl:gap-2',
+          'xl:mt-12 xl:gap-2',
         ].join(' ')}
       >
         {platforms.map((platform) => (

@@ -35,7 +35,7 @@ export const ChooseJourneyMobile = memo(function ChooseJourneyMobile({
 
   return (
     <motion.div
-      className="relative z-10 mx-auto px-5 pt-12 pb-16"
+      className="relative z-10 mx-auto px-5 pt-8 pb-12"
       variants={sectionVariants}
       initial="hidden"
       whileInView="visible"
@@ -44,7 +44,7 @@ export const ChooseJourneyMobile = memo(function ChooseJourneyMobile({
       <header className="mx-auto flex max-w-2xl flex-col items-center text-center">
         <motion.p
           variants={headingMotion}
-          className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-joy-500/25 bg-gradient-to-b from-white/70 to-joy-50/55 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-joy-800/80 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset,0_8px_20px_-12px_rgba(120,70,20,0.35)] backdrop-blur-[2px]"
+          className="mb-3 inline-flex items-center gap-2.5 rounded-full border border-joy-500/25 bg-gradient-to-b from-white/70 to-joy-50/55 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-joy-800/80 shadow-[0_1px_0_rgba(255,255,255,0.65)_inset,0_8px_20px_-12px_rgba(120,70,20,0.35)] backdrop-blur-[2px]"
         >
           <span
             aria-hidden
@@ -67,7 +67,7 @@ export const ChooseJourneyMobile = memo(function ChooseJourneyMobile({
 
         <motion.div
           variants={headingMotion}
-          className="mt-5 flex items-center gap-2.5"
+          className="mt-3 flex items-center gap-2.5"
         >
           <span
             aria-hidden
@@ -85,13 +85,13 @@ export const ChooseJourneyMobile = memo(function ChooseJourneyMobile({
 
         <motion.p
           variants={subtitleMotion}
-          className="mt-5 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-surface-ink/75"
+          className="mt-3 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-surface-ink/75"
         >
           {section.subtitle}
         </motion.p>
       </header>
 
-      <ul role="list" className="mt-12 flex list-none flex-col gap-6 p-0">
+      <ul role="list" className="mt-6 flex list-none flex-col gap-4 p-0">
         {mobilePlatforms.map((platform) => (
           <li key={platform.href} className="w-full list-none">
             <Link
