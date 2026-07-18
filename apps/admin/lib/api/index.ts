@@ -1,5 +1,11 @@
-import type { MediaAssetItem, OrderStatus, PaymentStatus } from '@repo/types';
-import { apiClient } from '../api-client';
+import type {
+  AdminCategoryDetail,
+  AdminCategoryListItem,
+  MediaAssetItem,
+  OrderStatus,
+  PaymentStatus,
+} from '@repo/types';
+import { ApiError, apiClient } from '../api-client';
 
 export interface DashboardStats {
   totalRevenue: string;
@@ -137,7 +143,53 @@ export const productsApi = {
 export const categoriesApi = {
   list: (params?: PaginatedParams & { parentId?: string }) =>
     apiClient.get('/categories', params),
-  get: (id: string) => apiClient.get(`/categories/${id}`),
+  /**
+   * Prefer GET /admin/categories/:id. If the API build is older and that route
+   * is missing (Express "Cannot GET …"), hydrate from the list endpoint so Edit still works.
+   */
+  get: async (id: string) => {
+    try {
+      return await apiClient.get<AdminCategoryDetail>(`/categories/${id}`);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 404) throw err;
+      const list = await apiClient.get<AdminCategoryListItem[]>('/categories', {
+        limit: 200,
+      });
+      const items = list.data ?? [];
+      const item = items.find((c) => c.id === id);
+      if (!item) throw err;
+      const detail: AdminCategoryDetail = {
+        id: item.id,
+        name: item.name,
+        slug: item.slug,
+        description: null,
+        imageUrl: item.imageUrl,
+        sortOrder: item.sortOrder,
+        isActive: item.isActive,
+        isFeatured: item.isFeatured ?? false,
+        parentId: item.parentId,
+        parentName: item.parentName,
+        metaTitle: null,
+        metaDescription: null,
+        productCount: item.productCount ?? 0,
+        createdAt: item.updatedAt,
+        updatedAt: item.updatedAt,
+        subcategories: items
+          .filter((c) => c.parentId === id)
+          .map((c) => ({
+            id: c.id,
+            categoryId: id,
+            name: c.name,
+            slug: c.slug,
+            description: null,
+            imageUrl: c.imageUrl,
+            sortOrder: c.sortOrder,
+            isActive: c.isActive,
+          })),
+      };
+      return { ...list, data: detail };
+    }
+  },
   create: (data: unknown) => apiClient.post('/categories', data),
   update: (id: string, data: unknown) => apiClient.put(`/categories/${id}`, data),
   delete: (id: string) => apiClient.delete(`/categories/${id}`),
