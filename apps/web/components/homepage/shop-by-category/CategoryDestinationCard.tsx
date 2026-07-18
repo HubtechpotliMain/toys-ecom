@@ -28,9 +28,10 @@ export function CategoryDestinationCard({
     <Link
       href={href}
       className={cn(
-        'group flex h-full flex-col overflow-hidden rounded-card border border-border bg-surface-snow shadow-soft',
+        'group flex h-full flex-col overflow-hidden rounded-card',
+        'border border-border/70 bg-surface-snow/92 shadow-soft backdrop-blur-[2px]',
         'transform-gpu transition-[transform,box-shadow] duration-[250ms] ease-out',
-        'hover:-translate-y-1 hover:shadow-lift',
+        'lg:hover:-translate-y-1 lg:hover:shadow-lift',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
       )}
     >
