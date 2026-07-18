@@ -85,7 +85,7 @@ export const ChooseJourneyDesktop = memo(function ChooseJourneyDesktop({
 
         <motion.p
           variants={subtitleMotion}
-          className="mt-3 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-surface-ink/75 sm:text-[1.125rem]"
+          className="mt-3 max-w-[36rem] text-pretty text-[1.0625rem] font-medium leading-relaxed tracking-[0.01em] text-[#4a2c16] drop-shadow-[0_1px_0_rgba(255,248,235,0.55)] sm:text-[1.125rem]"
         >
           {section.subtitle}
         </motion.p>
