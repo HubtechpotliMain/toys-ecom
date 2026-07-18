@@ -7,6 +7,8 @@
  */
 
 export { ChooseJourneySection } from './ChooseJourneySection';
+export { ChooseJourneyDesktop } from './ChooseJourneyDesktop';
+export { ChooseJourneyMobile } from './ChooseJourneyMobile';
 export { PlatformCard } from './PlatformCard';
 
 // Station Hall environment — full layer system
@@ -21,7 +23,11 @@ export type {
   BackgroundStyle,
 } from './types';
 
-export { CHOOSE_JOURNEY_MOCK_DATA, JOURNEY_PLATFORMS } from './constants';
+export {
+  CHOOSE_JOURNEY_MOCK_DATA,
+  JOURNEY_PLATFORMS,
+  MOBILE_JOURNEY_PLATFORMS,
+} from './constants';
 
 export {
   sectionVariants,
