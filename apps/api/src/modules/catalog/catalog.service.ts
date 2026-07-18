@@ -51,12 +51,44 @@ export class CatalogService {
   }
 
   async getAdminCategory(id: string) {
-    const detail = await this.repo.findAdminCategoryDetail(id);
-    if (!detail) throw new NotFoundException('Category not found');
-    return {
-      ...detail,
-      productCount: Number(detail.productCount ?? 0),
-    };
+    try {
+      const detail = await this.repo.findAdminCategoryDetail(id);
+      if (!detail) throw new NotFoundException('Category not found');
+      return {
+        ...detail,
+        productCount: Number(detail.productCount ?? 0),
+        subcategories: detail.subcategories ?? [],
+      };
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      // Fallback: basic row without joins if detail query fails
+      const [row] = await this.repo.findCategory(id);
+      if (!row) throw new NotFoundException('Category not found');
+      let subcategories: Awaited<ReturnType<CatalogRepository['listAdminSubcategories']>> = [];
+      try {
+        subcategories = await this.repo.listAdminSubcategories(id);
+      } catch {
+        subcategories = [];
+      }
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        description: row.description,
+        imageUrl: row.imageUrl,
+        sortOrder: row.sortOrder,
+        isActive: row.isActive,
+        isFeatured: row.isFeatured ?? false,
+        parentId: row.parentId,
+        parentName: null,
+        metaTitle: row.metaTitle,
+        metaDescription: row.metaDescription,
+        productCount: 0,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        subcategories,
+      };
+    }
   }
 
   private normalizeCategoryPayload(data: Record<string, unknown>) {

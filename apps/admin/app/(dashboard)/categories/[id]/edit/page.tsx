@@ -40,6 +40,7 @@ export default function EditCategoryPage({
     data: category,
     isLoading,
     isError,
+    error,
     refetch,
   } = useQuery({
     queryKey: queryKeys.categories.detail(id),
@@ -148,8 +149,17 @@ export default function EditCategoryPage({
   if (isError) {
     return (
       <>
+        <Button variant="ghost" asChild className="mb-4">
+          <Link href="/categories">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
+          </Link>
+        </Button>
         <PageHeader title="Edit category" />
-        <ErrorState onRetry={() => refetch()} />
+        <ErrorState
+          message={error instanceof Error ? error.message : 'Something went wrong.'}
+          onRetry={() => refetch()}
+        />
       </>
     );
   }

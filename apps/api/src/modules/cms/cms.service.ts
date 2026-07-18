@@ -45,9 +45,27 @@ export class CmsService {
   }
 
   async getShopByCategory(): Promise<ShopByCategoryPayload> {
-    const [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
-    if (!section) {
+    try {
+      return await this.loadShopByCategory();
+    } catch (err) {
+      // Missing table / migrate not run — never take down the homepage
+      console.error('[cms] getShopByCategory failed', err);
       return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG, enabled: false, categories: [] };
+    }
+  }
+
+  private async loadShopByCategory(): Promise<ShopByCategoryPayload> {
+    let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: SHOP_BY_CATEGORY_TYPE,
+        title: DEFAULT_SHOP_BY_CATEGORY_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_SHOP_BY_CATEGORY_CONFIG),
+        sortOrder: 30,
+        isActive: true,
+      });
+      section = created!;
     }
 
     const config = parseShopByCategoryConfig(section.config);
@@ -57,7 +75,17 @@ export class CmsService {
       return { ...config, enabled: false, categories: [] };
     }
 
-    const rows = await this.repo.listShopByCategoryItems(section.id, config.maxCategories);
+    let rows = await this.repo.listShopByCategoryItems(section.id, config.maxCategories);
+
+    // Bootstrap: no mappings yet — attach top active categories once
+    if (rows.length === 0) {
+      const activeIds = await this.repo.listActiveCategoryIds(config.maxCategories);
+      if (activeIds.length > 0) {
+        await this.repo.replaceHomepageCategoryItems(section.id, activeIds);
+        rows = await this.repo.listShopByCategoryItems(section.id, config.maxCategories);
+      }
+    }
+
     return {
       ...config,
       enabled: true,
@@ -69,6 +97,58 @@ export class CmsService {
         productCount: Number(row.productCount ?? 0),
         sortOrder: row.sortOrder,
       })),
+    };
+  }
+
+  async getHomepageData() {
+    const [banners, hero, sections] = await Promise.all([
+      this.repo.listBanners(),
+      this.repo.listHero(),
+      this.repo.listHomepage(),
+    ]);
+
+    // Isolated so CMS/mapping failures never blank the whole homepage
+    const shopByCategory = await this.getShopByCategory();
+
+    const [
+      categories,
+      brands,
+      collections,
+      featuredProducts,
+      bestSellers,
+      newArrivals,
+      trendingProducts,
+      featuredReviews,
+    ] = await Promise.all([
+      this.catalog.listCategoriesWithCounts(8),
+      this.catalog.listBrands(),
+      this.catalog.listCollections(6),
+      this.catalog.getFeaturedProducts(12),
+      this.catalog.getBestSellers(12),
+      this.catalog.getNewArrivals(12),
+      this.catalog.getTrendingProducts(12),
+      this.reviews.listFeatured(6),
+    ]);
+
+    const announcements =
+      banners.length > 0
+        ? banners.map((b) => b.title)
+        : DEFAULT_ANNOUNCEMENTS;
+
+    return {
+      banners,
+      hero,
+      sections,
+      categories,
+      brands: brands.slice(0, 12),
+      collections,
+      featuredProducts,
+      bestSellers,
+      newArrivals,
+      trendingProducts,
+      featuredReviews,
+      announcements,
+      shopByCategory,
     };
   }
 
@@ -137,55 +217,6 @@ export class CmsService {
     const limitedIds = input.categoryIds.slice(0, input.config.maxCategories);
     await this.repo.replaceHomepageCategoryItems(section.id, limitedIds);
     return this.getAdminShopByCategory();
-  }
-
-  async getHomepageData() {
-    const [banners, hero, sections, shopByCategory] = await Promise.all([
-      this.repo.listBanners(),
-      this.repo.listHero(),
-      this.repo.listHomepage(),
-      this.getShopByCategory(),
-    ]);
-    const [
-      categories,
-      brands,
-      collections,
-      featuredProducts,
-      bestSellers,
-      newArrivals,
-      trendingProducts,
-      featuredReviews,
-    ] = await Promise.all([
-      this.catalog.listCategoriesWithCounts(8),
-      this.catalog.listBrands(),
-      this.catalog.listCollections(6),
-      this.catalog.getFeaturedProducts(12),
-      this.catalog.getBestSellers(12),
-      this.catalog.getNewArrivals(12),
-      this.catalog.getTrendingProducts(12),
-      this.reviews.listFeatured(6),
-    ]);
-
-    const announcements =
-      banners.length > 0
-        ? banners.map((b) => b.title)
-        : DEFAULT_ANNOUNCEMENTS;
-
-    return {
-      banners,
-      hero,
-      sections,
-      categories,
-      brands: brands.slice(0, 12),
-      collections,
-      featuredProducts,
-      bestSellers,
-      newArrivals,
-      trendingProducts,
-      featuredReviews,
-      announcements,
-      shopByCategory,
-    };
   }
 
   listBlogs() { return this.repo.listBlogs(); }

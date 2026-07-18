@@ -49,6 +49,16 @@ export class CmsRepository {
       .limit(1);
   }
 
+  async listActiveCategoryIds(limit: number) {
+    const rows = await this.db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(isNull(categories.deletedAt), eq(categories.isActive, true)))
+      .orderBy(asc(categories.sortOrder), asc(categories.name))
+      .limit(limit);
+    return rows.map((r) => r.id);
+  }
+
   listShopByCategoryItems(sectionId: string, limit: number) {
     return this.db
       .select({

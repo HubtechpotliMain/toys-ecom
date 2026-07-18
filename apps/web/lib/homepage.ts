@@ -26,7 +26,13 @@ const EMPTY_HOMEPAGE: HomepageData = {
 export async function getHomepageData(): Promise<HomepageData> {
   try {
     const res = await catalogApi.getHomepage();
-    return res.data ?? EMPTY_HOMEPAGE;
+    const data = res.data;
+    if (!data) return EMPTY_HOMEPAGE;
+    return {
+      ...EMPTY_HOMEPAGE,
+      ...data,
+      shopByCategory: data.shopByCategory ?? null,
+    };
   } catch {
     return EMPTY_HOMEPAGE;
   }
