@@ -63,8 +63,19 @@ export default async function HomePage() {
         href={HERO_BACKGROUND_PATHS.desktop.after.webp}
         type="image/webp"
       />
-      <JsonLd data={organizationJsonLd()} />
-      <JsonLd data={websiteJsonLd()} />
+      <link
+        rel="preload"
+        as="image"
+        href={HERO_BACKGROUND_PATHS.mobile.before.webp}
+        type="image/webp"
+      />
+      <link
+        rel="preload"
+        as="image"
+        href={HERO_BACKGROUND_PATHS.mobile.after.webp}
+        type="image/webp"
+      />
+      <JsonLd data={organizationJsonLd()} />      <JsonLd data={websiteJsonLd()} />
 
       <Hero />
       <ChooseJourneySection />

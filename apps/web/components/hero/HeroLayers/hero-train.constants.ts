@@ -29,15 +29,15 @@ export const HERO_TRAIN = {
   desktopWidth: '72%',
   tabletWidth: '74%',
   /** Wider on mobile for clearer presence */
-  mobileWidth: '96%',
+  mobileWidth: '98%',
   /**
    * Mobile / tablet: percentage bottoms (portrait BG).
-   * Mobile is LIFTED so the consist sits on the rail, not sunk at the bottom.
+   * Lifted so wheels sit on the rail and clear after-plate toys.
    */
-  tabletBottom: '26%',
-  mobileBottom: '34%',
+  tabletBottom: '28%',
+  mobileBottom: '38%',
   mobileExtraDropPx: 0,
-  tabletExtraDropPx: 20,
+  tabletExtraDropPx: 16,
   /**
    * Desktop: base rail line on the plate; CSS adds +7cm lift so the
    * consist clears foreground toys without sitting on the facade.

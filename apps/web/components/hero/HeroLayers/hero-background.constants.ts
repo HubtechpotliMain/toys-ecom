@@ -20,8 +20,22 @@ export const HERO_BACKGROUND_PATHS = {
     png: '/hero/background-desktop-before.png',
   },
   mobile: {
-    webp: '/hero/background-mobile.webp',
-    png: '/hero/background-mobile.png',
+    /** Empty portrait station — shown until the train parks */
+    before: {
+      webp: '/hero/background-mobile-before.webp',
+      png: '/hero/background-mobile-before.png',
+    },
+    /**
+     * Toys on the platform — crossfaded in after train stop.
+     * Source files are misnamed "Mobile version before train" on disk.
+     */
+    after: {
+      webp: '/hero/background-mobile-after.webp',
+      png: '/hero/background-mobile-after.png',
+    },
+    /** @deprecated Prefer mobile.before — aliases the before plate */
+    webp: '/hero/background-mobile-before.webp',
+    png: '/hero/background-mobile-before.png',
   },
 } as const;
 

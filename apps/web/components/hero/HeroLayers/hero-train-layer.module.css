@@ -11,13 +11,13 @@
  */
 
 .stack {
-  --hero-train-mobile-width: 90%;
-  --hero-train-tablet-width: 68%;
-  --hero-train-desktop-width: 58%;
-  --hero-train-mobile-bottom: 24%;
-  --hero-train-tablet-bottom: 18%;
+  --hero-train-mobile-width: 98%;
+  --hero-train-tablet-width: 74%;
+  --hero-train-desktop-width: 72%;
+  --hero-train-mobile-bottom: 38%;
+  --hero-train-tablet-bottom: 28%;
   --hero-train-mobile-extra-drop: 0px;
-  --hero-train-tablet-extra-drop: 25px;
+  --hero-train-tablet-extra-drop: 16px;
   --hero-bg-aspect: 1.777;
   --hero-first-rail: 0.18;
   --hero-wheel-nudge: 0.004;
