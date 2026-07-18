@@ -20,14 +20,17 @@ export const HERO_BACKGROUND_PATHS = {
     png: '/hero/background-desktop-before.png',
   },
   mobile: {
-    /** Empty portrait station — shown until the train parks */
+    /**
+     * Portrait station before the train parks.
+     * Source: `Mobile version before train` webp/png.
+     */
     before: {
       webp: '/hero/background-mobile-before.webp',
       png: '/hero/background-mobile-before.png',
     },
     /**
-     * Toys on the platform — crossfaded in after train stop.
-     * Source files are misnamed "Mobile version before train" on disk.
+     * After train stop — same after-arrival plate as desktop
+     * (`after arrival train`), object-cover on portrait viewport.
      */
     after: {
       webp: '/hero/background-mobile-after.webp',
