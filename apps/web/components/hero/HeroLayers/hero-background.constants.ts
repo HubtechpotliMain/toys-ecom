@@ -29,8 +29,8 @@ export const HERO_BACKGROUND_PATHS = {
       png: '/hero/background-mobile-before.png',
     },
     /**
-     * After train stop — same after-arrival plate as desktop
-     * (`after arrival train`), object-cover on portrait viewport.
+     * After train stop — portrait after-arrive plate
+     * (`Mobile version … after train arrive`).
      */
     after: {
       webp: '/hero/background-mobile-after.webp',
