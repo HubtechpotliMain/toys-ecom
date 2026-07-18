@@ -19,8 +19,8 @@
   --hero-train-mobile-extra-drop: 0px;
   --hero-train-tablet-extra-drop: 25px;
   --hero-bg-aspect: 1.777;
-  --hero-first-rail: 0.36;
-  --hero-wheel-nudge: 0.008;
+  --hero-first-rail: 0.20;
+  --hero-wheel-nudge: 0.006;
   --hero-train-enter-duration: 3s;
   --hero-train-enter-delay: 0.5s;
   --hero-train-easing: cubic-bezier(0.22, 1, 0.36, 1);
@@ -224,12 +224,12 @@
     left: auto;
     right: 0;
     bottom: clamp(
-      8%,
+      5%,
       calc(
         (var(--hero-first-rail) - var(--hero-wheel-nudge)) *
           max(100cqi / var(--hero-bg-aspect), 100cqb)
       ),
-      38%
+      24%
     );
   }
 
