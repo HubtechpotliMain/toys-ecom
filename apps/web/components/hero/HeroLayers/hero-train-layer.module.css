@@ -223,14 +223,14 @@
     width: clamp(62%, var(--hero-train-desktop-width), 78%);
     left: auto;
     right: 0;
-    /* +7cm lifts the consist clear of after-arrival platform toys */
+    /* Modest lift so the consist clears toys without floating on the facade */
     bottom: clamp(
-      8%,
+      6%,
       calc(
         (var(--hero-first-rail) - var(--hero-wheel-nudge)) *
-          max(100cqi / var(--hero-bg-aspect), 100cqb) + 7cm
+          max(100cqi / var(--hero-bg-aspect), 100cqb) + 3.5cm
       ),
-      42%
+      32%
     );
   }
 
