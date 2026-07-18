@@ -30,7 +30,7 @@ export const HERO_BACKGROUND_PATHS = {
     },
     /**
      * After train stop — portrait after-arrive plate
-     * (`Mobile version … after train arrive`).
+     * (`Mobile version after train` webp/png).
      */
     after: {
       webp: '/hero/background-mobile-after.webp',
