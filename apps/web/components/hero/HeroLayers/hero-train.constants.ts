@@ -39,13 +39,12 @@ export const HERO_TRAIN = {
   mobileExtraDropPx: 0,
   tabletExtraDropPx: 20,
   /**
-   * Desktop: fraction of the BACKGROUND IMAGE height from its bottom edge
-   * to the first railway track. Tuned so wheels sit on the rails / platform
-   * (not floating over the station facade).
+   * Desktop: base rail line on the plate; CSS adds +7cm lift so the
+   * consist clears foreground toys without sitting on the facade.
    */
-  desktopFirstRailFromBottom: 0.20,
+  desktopFirstRailFromBottom: 0.18,
   /** Tiny optical lift so wheels sit on the rail (not through it) */
-  desktopWheelNudge: 0.006,
+  desktopWheelNudge: 0.004,
   /** Ignore tiny touch scrolls — only leave after a clear intent */
   departureStartPx: 160,
   /** Long scroll span for a calm departure */

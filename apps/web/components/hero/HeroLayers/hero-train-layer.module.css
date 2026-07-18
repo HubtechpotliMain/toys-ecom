@@ -19,8 +19,8 @@
   --hero-train-mobile-extra-drop: 0px;
   --hero-train-tablet-extra-drop: 25px;
   --hero-bg-aspect: 1.777;
-  --hero-first-rail: 0.20;
-  --hero-wheel-nudge: 0.006;
+  --hero-first-rail: 0.18;
+  --hero-wheel-nudge: 0.004;
   --hero-train-enter-duration: 3s;
   --hero-train-enter-delay: 0.5s;
   --hero-train-easing: cubic-bezier(0.22, 1, 0.36, 1);
@@ -223,13 +223,14 @@
     width: clamp(62%, var(--hero-train-desktop-width), 78%);
     left: auto;
     right: 0;
+    /* +7cm lifts the consist clear of after-arrival platform toys */
     bottom: clamp(
-      5%,
+      8%,
       calc(
         (var(--hero-first-rail) - var(--hero-wheel-nudge)) *
-          max(100cqi / var(--hero-bg-aspect), 100cqb)
+          max(100cqi / var(--hero-bg-aspect), 100cqb) + 7cm
       ),
-      24%
+      42%
     );
   }
 
