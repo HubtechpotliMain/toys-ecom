@@ -122,8 +122,8 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
             'mt-20 list-none p-0',
             'grid grid-cols-1 gap-8',
             'md:mt-24 md:grid-cols-2',
-            'lg:mt-28 lg:grid-cols-4 lg:gap-2',
-            'xl:mt-32 xl:gap-4',
+            'lg:mt-28 lg:grid-cols-4 lg:gap-1',
+            'xl:mt-32 xl:gap-2',
           ].join(' ')}
         >
           {activePlatforms.map((platform) => (
