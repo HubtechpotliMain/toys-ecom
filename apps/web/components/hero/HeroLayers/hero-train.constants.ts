@@ -34,8 +34,8 @@ export const HERO_TRAIN = {
    * Mobile / tablet: percentage bottoms (portrait BG).
    * Mobile is LIFTED so the consist sits on the rail, not sunk at the bottom.
    */
-  tabletBottom: '18%',
-  mobileBottom: '28%',
+  tabletBottom: '22%',
+  mobileBottom: '32%',
   mobileExtraDropPx: 0,
   tabletExtraDropPx: 25,
   /**
@@ -43,7 +43,7 @@ export const HERO_TRAIN = {
    * to the first railway track (under the platform). Used with object-cover
    * math so every desktop size lands on the same rail.
    */
-  desktopFirstRailFromBottom: 0.137,
+  desktopFirstRailFromBottom: 0.26,
   /** Tiny optical lift so wheels sit on the rail (not through it) */
   desktopWheelNudge: 0.010,
   /** Ignore tiny touch scrolls — only leave after a clear intent */

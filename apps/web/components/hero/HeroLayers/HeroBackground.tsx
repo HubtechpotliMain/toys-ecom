@@ -42,6 +42,7 @@ export const HeroBackground = memo(function HeroBackground() {
           <div className={cn(styles.driftLayer, styles.layer3, drift && styles.layer3Active)}>
             <Image src={HERO_BACKGROUND_PATHS.mobile.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
           </div>
+          <div className={styles.platformWash} />
         </div>
 
         {/* Desktop */}
@@ -62,6 +63,8 @@ export const HeroBackground = memo(function HeroBackground() {
           <div className={cn(styles.driftLayer, styles.layer3, drift && styles.layer3Active)}>
             <Image src={HERO_BACKGROUND_PATHS.desktop.webp} alt="" fill priority quality={100} unoptimized sizes="100vw" className={styles.image} />
           </div>
+          {/* Soft platform lift — eases heavy cast shadows in the plate */}
+          <div className={styles.platformWash} />
         </div>
       </div>
     </HeroLayerShell>

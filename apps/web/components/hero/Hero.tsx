@@ -11,7 +11,6 @@ import { ClockLayer } from '@/components/hero/HeroLayers/ClockLayer';
 import { HeroTrainLayer } from '@/components/hero/HeroLayers/HeroTrainLayer';
 import { TrainEffectsLayer } from '@/components/hero/HeroLayers/TrainEffectsLayer';
 import { HeroHeatDistortion } from '@/components/hero/HeroLayers/HeroHeatDistortion';
-import { HeroToyShowcase } from '@/components/hero/HeroToyShowcase';
 import { HeroContent } from '@/components/hero/HeroContent';
 import { DEBUG_HERO_LAYERS } from '@/components/hero/hero-debug';
 import debugStyles from '@/components/hero/hero-debug.module.css';
@@ -41,8 +40,6 @@ export const Hero = memo(function Hero() {
       {/* Milestone 7 — heat distortion shimmer (SVG feTurbulence) */}
       <HeroHeatDistortion />
       <ClockLayer />
-      {/* World of Toys — arrives after doors open + warm light */}
-      <HeroToyShowcase />
       <HeroContent />
     </section>
   );

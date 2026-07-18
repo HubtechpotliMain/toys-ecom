@@ -38,6 +38,27 @@
   object-position: center bottom;
 }
 
+/* Warm lift across the lower platform — softens baked cast shadows */
+.platformWash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(
+      ellipse 78% 48% at 50% 88%,
+      rgba(255, 244, 220, 0.42) 0%,
+      rgba(255, 236, 200, 0.16) 42%,
+      rgba(255, 236, 200, 0) 72%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 248, 235, 0) 48%,
+      rgba(255, 242, 220, 0.18) 72%,
+      rgba(255, 236, 210, 0.28) 100%
+    );
+}
+
 /* 
  * Layer 1 (Closest clouds):
  * Slow movement, most visible, soft opacity. Screen blend mode.

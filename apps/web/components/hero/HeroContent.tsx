@@ -2,70 +2,14 @@
 
 import { memo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { SmileOLetter } from '@/components/home/SmileOLetter';
-import { TaglineEngraved } from '@/components/home/TaglineEngraved';
 import { HeroLayerShell } from '@/components/hero/HeroLayers/HeroLayerShell';
 import { HERO_LAYER_Z_INDEX } from '@/components/hero/hero-layer-z';
 import { useHasMounted } from '@/components/hero/hooks/useHasMounted';
 import { useHeroTimeline } from '@/components/hero/hooks/useHeroTimeline';
 import { cn } from '@/lib/utils';
 
-/** Warm ivory — luxury sunrise typography */
+/** Warm ivory — kept for shared hero typography consumers */
 export const HERO_IVORY = '#FFF8EE';
-
-const KHILONA = ['K', 'H', 'I', 'L', 'O', 'N', 'A'] as const;
-const JUNCTION = ['J', 'U', 'N', 'C', 'T', 'I', 'O', 'N'] as const;
-
-const headingClass =
-  'font-display text-[clamp(2.25rem,11vw,3.25rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.025em] sm:text-[clamp(2.75rem,9vw,3.5rem)] lg:text-[92px]';
-
-function WelcomeInvitation() {
-  return (
-    <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-      <span className="h-px w-16 bg-joy-500/80 sm:w-20 lg:w-24" aria-hidden />
-      <p className="my-2.5 text-[10px] font-semibold uppercase tracking-[0.38em] text-joy-500 sm:text-[11px] lg:my-3 lg:text-xs">
-        Welcome to
-      </p>
-      <span className="h-px w-16 bg-joy-500/80 sm:w-20 lg:w-24" aria-hidden />
-    </div>
-  );
-}
-
-function HeadingLetters() {
-  return (
-    <h1
-      id="arrival-hero-heading"
-      className={`mx-auto max-w-[18ch] text-center lg:mx-0 lg:text-left ${headingClass}`}
-      style={{
-        color: HERO_IVORY,
-        textShadow: '0 2px 20px rgba(15,23,42,0.28)',
-      }}
-      aria-label="Khilona Junction"
-    >
-      <span className="block lg:inline" aria-hidden>
-        {KHILONA.map((char, index) =>
-          char === 'O' ? (
-            <SmileOLetter key={`khilona-o-${index}`} landDelay={0} signature animate={false} />
-          ) : (
-            <span key={`khilona-${char}-${index}`}>{char}</span>
-          ),
-        )}
-      </span>
-      <span className="hidden lg:inline" aria-hidden>
-        {' '}
-      </span>
-      <span className="block lg:inline" aria-hidden>
-        {JUNCTION.map((char, index) =>
-          char === 'O' ? (
-            <SmileOLetter key={`junction-o-${index}`} landDelay={0} animate={false} />
-          ) : (
-            <span key={`junction-${char}-${index}`}>{char}</span>
-          ),
-        )}
-      </span>
-    </h1>
-  );
-}
 
 function ScrollIndicator({ visible, reducedMotion }: { visible: boolean; reducedMotion: boolean }) {
   return (
@@ -104,7 +48,8 @@ function ScrollIndicator({ visible, reducedMotion }: { visible: boolean; reduced
 }
 
 /**
- * Hero copy — visible at 0.0s. Scroll cue @ 6.0s.
+ * Hero content — accessibility heading + scroll cue only.
+ * Brand typography and taglines are intentionally omitted for a clean station plate.
  */
 export const HeroContent = memo(function HeroContent() {
   const mounted = useHasMounted();
@@ -119,37 +64,9 @@ export const HeroContent = memo(function HeroContent() {
       className="pointer-events-none"
     >
       <div className="pointer-events-none absolute inset-0">
-        <div
-          className={[
-            'absolute left-1/2 w-full max-w-[min(100%,40rem)] -translate-x-1/2 px-4 sm:px-6',
-            'top-[clamp(4.25rem,11vw,5.5rem)]',
-            'md:top-[clamp(4.5rem,10vw,6rem)]',
-            'lg:left-[5%] lg:top-[4%] lg:max-w-[36rem] lg:-translate-y-14 lg:translate-x-0 lg:px-6',
-          ].join(' ')}
-        >
-          <div className="relative flex flex-col items-center text-center lg:items-start lg:text-left">
-            <WelcomeInvitation />
-
-            <div className="relative mt-8 sm:mt-10 lg:mt-12">
-              <HeadingLetters />
-            </div>
-
-            <div className="relative mt-10 hidden lg:block">
-              <TaglineEngraved animate={false} delay={0} />
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={[
-            'absolute w-full px-4 sm:px-6 lg:hidden',
-            'left-1/2 top-[clamp(42%,44vw,48%)] -translate-x-1/2',
-          ].join(' ')}
-        >
-          <div className="flex justify-center">
-            <TaglineEngraved animate={false} delay={0} architectural />
-          </div>
-        </div>
+        <h1 id="arrival-hero-heading" className="sr-only">
+          Khilona Junction
+        </h1>
 
         {mounted ? (
           <ScrollIndicator visible={timeline.showScroll} reducedMotion={reducedMotion} />

@@ -19,9 +19,8 @@
   --hero-train-mobile-extra-drop: 0px;
   --hero-train-tablet-extra-drop: 25px;
   --hero-bg-aspect: 1.777;
-  --hero-first-rail: 0.137;
+  --hero-first-rail: 0.26;
   --hero-wheel-nudge: 0.010;
-  /* Duration / delay / easing overridden by inline style from HeroTrainLayer.tsx */
   --hero-train-enter-duration: 3s;
   --hero-train-enter-delay: 0.5s;
   --hero-train-easing: cubic-bezier(0.33, 0.12, 0.18, 1);
@@ -39,30 +38,16 @@
   width: clamp(84%, var(--hero-train-mobile-width), 94%);
   /* Mobile: lifted onto the rail / platform line */
   bottom: max(4.5%, calc(var(--hero-train-mobile-bottom) - var(--hero-train-mobile-extra-drop)));
-  transform: translate3d(105%, 0, 0);
+  /* Translate X is owned by Framer Motion (arrival + departure). */
   will-change: transform;
 }
 
 .enter {
-  animation-name: hero-train-arrive;
-  animation-duration: var(--hero-train-enter-duration);
-  animation-timing-function: var(--hero-train-easing);
-  animation-delay: var(--hero-train-enter-delay);
-  animation-fill-mode: both;
-  /*
-   * Motion blur during travel — gives the sensation of real speed without
-   * being distracting. Values are intentionally tiny; the effect is felt
-   * subconsciously rather than seen.
-   * Cleared to zero in .parked so the stopped train is pixel-sharp.
-   */
-  filter: blur(0.6px);
+  /* Motion blur only — arrival X is Framer-driven */
   transition: filter 0.6s ease-out;
 }
 
 .parked {
-  animation: none !important;
-  /* Dead stop — rear remains flush to right: 0 (no overshoot past platform) */
-  transform: translate3d(0, 0, 0) !important;
   filter: blur(0) !important;
   transition: filter 0.4s ease-out !important;
   right: 0;
@@ -71,12 +56,9 @@
 
 /* Keep layout anchors while Framer drives departure X — never snap back to off-screen */
 .departing {
-  animation: none !important;
   filter: blur(0) !important;
   right: 0;
   left: auto;
-  /* Base transform is overridden by Framer Motion inline x */
-  transform: translate3d(0, 0, 0);
   will-change: transform;
 }
 
@@ -189,23 +171,15 @@
 }
 
 /*
- * Keyframe: starts from just off-screen right, lands at exactly (0,0,0).
- * Parked layout uses right: 0 so the consist rear touches the viewport edge.
+ * Arrival X is Framer-driven in HeroTrainLayer — keep keyframes unused
+ * so CSS cannot fight motion transforms on desktop.
  */
 @keyframes hero-train-arrive {
   from {
     transform: translate3d(105%, 0, 0);
-    filter: blur(0.55px);
-  }
-  20% {
-    filter: blur(0.45px);
-  }
-  75% {
-    filter: blur(0.25px);
   }
   to {
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
