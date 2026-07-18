@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { id, timestamps, softDelete } from './_shared';
+import { categories, tags } from './catalog';
 
 export const banners = pgTable(
   'banners',
@@ -54,6 +55,44 @@ export const homepageSections = pgTable('homepage_sections', {
   ...timestamps,
   ...softDelete,
 });
+
+/** Selected categories for a homepage section (e.g. shop_by_category) — no duplicated category data */
+export const homepageCategoryItems = pgTable(
+  'homepage_category_items',
+  {
+    id: id(),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => homepageSections.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_homepage_category_items_section_category').on(
+      table.sectionId,
+      table.categoryId,
+    ),
+    index('idx_homepage_category_items_section_order').on(table.sectionId, table.sortOrder),
+  ],
+);
+
+export const homepageSectionsRelations = relations(homepageSections, ({ many }) => ({
+  categoryItems: many(homepageCategoryItems),
+}));
+
+export const homepageCategoryItemsRelations = relations(homepageCategoryItems, ({ one }) => ({
+  section: one(homepageSections, {
+    fields: [homepageCategoryItems.sectionId],
+    references: [homepageSections.id],
+  }),
+  category: one(categories, {
+    fields: [homepageCategoryItems.categoryId],
+    references: [categories.id],
+  }),
+}));
 
 export const blogs = pgTable(
   'blogs',
@@ -269,8 +308,6 @@ export const contacts = pgTable('contacts', {
   status: varchar('status', { length: 20 }).notNull().default('new'),
   ...timestamps,
 });
-
-import { tags } from './catalog';
 
 export const blogsRelations = relations(blogs, ({ many }) => ({
   tags: many(blogTags),

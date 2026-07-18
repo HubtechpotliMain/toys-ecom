@@ -32,6 +32,7 @@ export const queryKeys = {
   categories: {
     all: ['categories'] as const,
     list: (params?: Record<string, unknown>) => ['categories', 'list', params] as const,
+    detail: (id: string) => ['categories', 'detail', id] as const,
   },
   brands: {
     all: ['brands'] as const,
@@ -67,6 +68,7 @@ export const queryKeys = {
   },
   homepage: {
     config: ['homepage', 'config'] as const,
+    shopByCategory: ['homepage', 'shop-by-category'] as const,
   },
   blogs: {
     all: ['blogs'] as const,

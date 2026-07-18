@@ -148,6 +148,29 @@ export interface HomepageData {
   trendingProducts: ProductListItem[];
   featuredReviews: FeaturedReview[];
   announcements: string[];
+  shopByCategory: ShopByCategoryPayload | null;
+}
+
+export interface HomepageCategoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  image: string | null;
+  productCount: number;
+  sortOrder: number;
+}
+
+export interface ShopByCategoryPayload {
+  enabled: boolean;
+  heading: string;
+  subtitle: string;
+  maxCategories: number;
+  desktopColumns: number;
+  tabletColumns: number;
+  mobileColumns: number;
+  padding: string;
+  background: string;
+  categories: HomepageCategoryItem[];
 }
 
 export interface CmsPage {

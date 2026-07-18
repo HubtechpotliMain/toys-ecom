@@ -135,10 +135,19 @@ export const productsApi = {
 };
 
 export const categoriesApi = {
-  list: (params?: PaginatedParams) => apiClient.get('/categories', params),
+  list: (params?: PaginatedParams & { parentId?: string }) =>
+    apiClient.get('/categories', params),
+  get: (id: string) => apiClient.get(`/categories/${id}`),
   create: (data: unknown) => apiClient.post('/categories', data),
   update: (id: string, data: unknown) => apiClient.put(`/categories/${id}`, data),
   delete: (id: string) => apiClient.delete(`/categories/${id}`),
+  reorder: (items: Array<{ id: string; sortOrder: number }>) =>
+    apiClient.put('/categories/reorder', { items }),
+  createSubcategory: (categoryId: string, data: unknown) =>
+    apiClient.post(`/categories/${categoryId}/subcategories`, data),
+  updateSubcategory: (id: string, data: unknown) =>
+    apiClient.patch(`/subcategories/${id}`, data),
+  deleteSubcategory: (id: string) => apiClient.delete(`/subcategories/${id}`),
 };
 
 export const brandsApi = {
@@ -206,6 +215,8 @@ export const discoveryApi = {
 export const homepageApi = {
   get: () => apiClient.get('/homepage'),
   update: (data: unknown) => apiClient.put('/homepage', data),
+  getShopByCategory: () => apiClient.get('/homepage/categories'),
+  updateShopByCategory: (data: unknown) => apiClient.put('/homepage/categories', data),
 };
 
 export const blogsApi = {

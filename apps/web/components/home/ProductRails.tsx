@@ -35,6 +35,17 @@ export function ProductRail({ title, subtitle, products, viewAllHref }: ProductR
   );
 }
 
+export function FeaturedProducts({ products }: { products: ProductListItem[] }) {
+  return (
+    <ProductRail
+      title="Featured Products"
+      subtitle="Handpicked arrivals waiting on the platform"
+      products={products}
+      viewAllHref="/products?featured=true"
+    />
+  );
+}
+
 export function BestSellersCarousel({ products }: { products: ProductListItem[] }) {
   return (
     <ProductRail

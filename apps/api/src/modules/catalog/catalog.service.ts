@@ -1,5 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { PdpContent, ProductPagePayload } from '@repo/types';
+import {
+  createCategorySchema,
+  createSubcategorySchema,
+  reorderCategoriesSchema,
+  updateCategorySchema,
+  updateSubcategorySchema,
+} from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogRepository } from './catalog.repository';
 import { RedisService } from '../../redis/redis.module';
@@ -38,19 +45,179 @@ export class CatalogService {
 
   listCategories() { return this.repo.listCategories(); }
   listCategoriesWithCounts(limit?: number) { return this.repo.listCategoriesWithCounts(limit); }
+
+  listAdminCategories(filters?: { q?: string; limit?: number; parentId?: string }) {
+    return this.repo.listAdminCategories(filters);
+  }
+
+  async getAdminCategory(id: string) {
+    const detail = await this.repo.findAdminCategoryDetail(id);
+    if (!detail) throw new NotFoundException('Category not found');
+    return {
+      ...detail,
+      productCount: Number(detail.productCount ?? 0),
+    };
+  }
+
+  private normalizeCategoryPayload(data: Record<string, unknown>) {
+    const parsed = createCategorySchema.parse(data);
+    const slug = (parsed.slug && String(parsed.slug).trim()) || slugify(parsed.name);
+    const parentId =
+      parsed.parentId && String(parsed.parentId).trim() ? String(parsed.parentId) : null;
+    const imageUrl =
+      parsed.imageUrl && String(parsed.imageUrl).trim() ? String(parsed.imageUrl) : null;
+    return {
+      name: parsed.name,
+      slug,
+      description: parsed.description ?? null,
+      imageUrl,
+      sortOrder: parsed.sortOrder ?? 0,
+      isActive: parsed.isActive ?? true,
+      isFeatured: parsed.isFeatured ?? false,
+      parentId,
+      metaTitle: parsed.metaTitle ?? null,
+      metaDescription: parsed.metaDescription ?? null,
+    };
+  }
+
   async createCategory(data: Record<string, unknown>) {
-    const slug = (data.slug as string) || slugify(data.name as string);
-    const [c] = await this.repo.createCategory({ ...data, slug } as never);
+    const payload = this.normalizeCategoryPayload(data);
+    const [existing] = await this.repo.findCategoryBySlugExcluding(payload.slug);
+    if (existing) throw new ConflictException('A category with this slug already exists');
+    if (payload.parentId) {
+      const [parent] = await this.repo.findCategory(payload.parentId);
+      if (!parent) throw new BadRequestException('Parent category not found');
+    }
+    const [c] = await this.repo.createCategory(payload);
     await this.redis.del('catalog:categories');
     return c;
   }
+
   async updateCategory(id: string, data: Record<string, unknown>) {
-    const [c] = await this.repo.updateCategory(id, data as never);
+    const [current] = await this.repo.findCategory(id);
+    if (!current) throw new NotFoundException('Category not found');
+
+    const parsed = updateCategorySchema.parse(data);
+    const name = parsed.name ?? current.name;
+    const slug =
+      parsed.slug !== undefined && String(parsed.slug).trim()
+        ? String(parsed.slug).trim()
+        : parsed.name
+          ? slugify(parsed.name)
+          : current.slug;
+
+    const [slugConflict] = await this.repo.findCategoryBySlugExcluding(slug, id);
+    if (slugConflict) throw new ConflictException('A category with this slug already exists');
+
+    let parentId = current.parentId;
+    if (parsed.parentId !== undefined) {
+      parentId =
+        parsed.parentId && String(parsed.parentId).trim() ? String(parsed.parentId) : null;
+    }
+    if (parentId === id) throw new BadRequestException('A category cannot be its own parent');
+    if (parentId) {
+      const [parent] = await this.repo.findCategory(parentId);
+      if (!parent) throw new BadRequestException('Parent category not found');
+    }
+
+    const imageUrl =
+      parsed.imageUrl !== undefined
+        ? parsed.imageUrl && String(parsed.imageUrl).trim()
+          ? String(parsed.imageUrl)
+          : null
+        : undefined;
+
+    const patch: Record<string, unknown> = {
+      name,
+      slug,
+      parentId,
+    };
+    if (parsed.description !== undefined) patch.description = parsed.description;
+    if (imageUrl !== undefined) patch.imageUrl = imageUrl;
+    if (parsed.sortOrder !== undefined) patch.sortOrder = parsed.sortOrder;
+    if (parsed.isActive !== undefined) patch.isActive = parsed.isActive;
+    if (parsed.isFeatured !== undefined) patch.isFeatured = parsed.isFeatured;
+    if (parsed.metaTitle !== undefined) patch.metaTitle = parsed.metaTitle;
+    if (parsed.metaDescription !== undefined) patch.metaDescription = parsed.metaDescription;
+
+    const [c] = await this.repo.updateCategory(id, patch as never);
     if (!c) throw new NotFoundException('Category not found');
     await this.redis.del('catalog:categories');
     return c;
   }
-  async deleteCategory(id: string) { await this.repo.softDeleteCategory(id); return { message: 'Deleted' }; }
+
+  async deleteCategory(id: string) {
+    const [current] = await this.repo.findCategory(id);
+    if (!current) throw new NotFoundException('Category not found');
+    await this.repo.softDeleteCategory(id);
+    await this.redis.del('catalog:categories');
+    return { message: 'Deleted' };
+  }
+
+  async reorderCategories(body: unknown) {
+    const { items } = reorderCategoriesSchema.parse(body);
+    await this.repo.reorderCategories(items);
+    await this.redis.del('catalog:categories');
+    return { message: 'Reordered' };
+  }
+
+  async createSubcategory(categoryId: string, data: Record<string, unknown>) {
+    const [category] = await this.repo.findCategory(categoryId);
+    if (!category) throw new NotFoundException('Category not found');
+    const parsed = createSubcategorySchema.parse(data);
+    const slug = (parsed.slug && String(parsed.slug).trim()) || slugify(parsed.name);
+    const [existing] = await this.repo.findSubcategoryBySlug(categoryId, slug);
+    if (existing) throw new ConflictException('A subcategory with this slug already exists');
+    const [row] = await this.repo.createSubcategory({
+      categoryId,
+      name: parsed.name,
+      slug,
+      description: parsed.description ?? null,
+      imageUrl: parsed.imageUrl && String(parsed.imageUrl).trim() ? String(parsed.imageUrl) : null,
+      sortOrder: parsed.sortOrder ?? 0,
+      isActive: parsed.isActive ?? true,
+    });
+    await this.redis.del('catalog:categories');
+    return row;
+  }
+
+  async updateSubcategory(id: string, data: Record<string, unknown>) {
+    const [current] = await this.repo.findSubcategory(id);
+    if (!current) throw new NotFoundException('Subcategory not found');
+    const parsed = updateSubcategorySchema.parse(data);
+    const name = parsed.name ?? current.name;
+    const slug =
+      parsed.slug !== undefined && String(parsed.slug).trim()
+        ? String(parsed.slug).trim()
+        : parsed.name
+          ? slugify(parsed.name)
+          : current.slug;
+    const [conflict] = await this.repo.findSubcategoryBySlug(current.categoryId, slug, id);
+    if (conflict) throw new ConflictException('A subcategory with this slug already exists');
+    const [row] = await this.repo.updateSubcategory(id, {
+      name,
+      slug,
+      description: parsed.description !== undefined ? parsed.description : undefined,
+      imageUrl:
+        parsed.imageUrl !== undefined
+          ? parsed.imageUrl && String(parsed.imageUrl).trim()
+            ? String(parsed.imageUrl)
+            : null
+          : undefined,
+      sortOrder: parsed.sortOrder,
+      isActive: parsed.isActive,
+    });
+    await this.redis.del('catalog:categories');
+    return row;
+  }
+
+  async deleteSubcategory(id: string) {
+    const [current] = await this.repo.findSubcategory(id);
+    if (!current) throw new NotFoundException('Subcategory not found');
+    await this.repo.softDeleteSubcategory(id);
+    await this.redis.del('catalog:categories');
+    return { message: 'Deleted' };
+  }
 
   listBrands() { return this.repo.listBrands(); }
   async createBrand(data: Record<string, unknown>) {

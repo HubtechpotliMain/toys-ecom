@@ -20,6 +20,7 @@ const EMPTY_HOMEPAGE: HomepageData = {
     'Easy 7-day returns',
     'Same day dispatch on select items',
   ],
+  shopByCategory: null,
 };
 
 export async function getHomepageData(): Promise<HomepageData> {

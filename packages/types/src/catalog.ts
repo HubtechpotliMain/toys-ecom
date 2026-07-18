@@ -34,6 +34,134 @@ export const createProductSchema = z.object({
 export type ProductFilter = z.infer<typeof productFilterSchema>;
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
+const optionalImageUrl = z
+  .union([z.string().max(2000), z.literal(''), z.null()])
+  .optional()
+  .transform((v) => (v === '' || v === undefined ? null : v));
+
+export const createCategorySchema = z.object({
+  name: z.string().min(1).max(100),
+  slug: z
+    .union([z.string().min(1).max(255), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? undefined : v)),
+  description: z.string().max(5000).optional().nullable(),
+  imageUrl: optionalImageUrl,
+  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+  isFeatured: z.boolean().default(false),
+  parentId: z
+    .union([z.string().uuid(), z.literal(''), z.null()])
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? null : v)),
+  metaTitle: z.string().max(255).optional().nullable(),
+  metaDescription: z.string().max(500).optional().nullable(),
+});
+
+export const updateCategorySchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  slug: z
+    .union([z.string().min(1).max(255), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  description: z.string().max(5000).optional().nullable(),
+  imageUrl: optionalImageUrl,
+  sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+  isActive: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
+  parentId: z
+    .union([z.string().uuid(), z.literal(''), z.null()])
+    .optional()
+    .transform((v) => (v === '' ? null : v)),
+  metaTitle: z.string().max(255).optional().nullable(),
+  metaDescription: z.string().max(500).optional().nullable(),
+});
+
+export const createSubcategorySchema = z.object({
+  name: z.string().min(1).max(100),
+  slug: z
+    .union([z.string().min(1).max(255), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? undefined : v)),
+  description: z.string().max(5000).optional().nullable(),
+  imageUrl: optionalImageUrl,
+  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const updateSubcategorySchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  slug: z
+    .union([z.string().min(1).max(255), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  description: z.string().max(5000).optional().nullable(),
+  imageUrl: optionalImageUrl,
+  sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const reorderCategoriesSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        sortOrder: z.coerce.number().int().min(0),
+      }),
+    )
+    .min(1),
+});
+
+export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+export type CreateSubcategoryInput = z.infer<typeof createSubcategorySchema>;
+export type UpdateSubcategoryInput = z.infer<typeof updateSubcategorySchema>;
+export type ReorderCategoriesInput = z.infer<typeof reorderCategoriesSchema>;
+
+export interface AdminCategoryListItem {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  isFeatured: boolean;
+  parentId: string | null;
+  parentName: string | null;
+  productCount: number;
+  updatedAt: string | Date;
+}
+
+export interface AdminSubcategoryItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface AdminCategoryDetail {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  isFeatured: boolean;
+  parentId: string | null;
+  parentName: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  productCount: number;
+  subcategories: AdminSubcategoryItem[];
+  createdAt: string | Date;
+  updatedAt: string | Date;
+}
+
 export interface ProductListItem {
   id: string;
   name: string;

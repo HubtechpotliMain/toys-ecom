@@ -1,6 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, ilike, isNull } from 'drizzle-orm';
-import { banners, blogs, contacts, createDatabase, faqs, heroSections, homepageSections } from '@repo/database';
+import { and, asc, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
+import {
+  banners,
+  blogs,
+  categories,
+  contacts,
+  createDatabase,
+  faqs,
+  heroSections,
+  homepageCategoryItems,
+  homepageSections,
+  products,
+} from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
@@ -29,6 +40,102 @@ export class CmsRepository {
   listAllHomepage() { return this.db.select().from(homepageSections).where(isNull(homepageSections.deletedAt)).orderBy(asc(homepageSections.sortOrder)); }
   createHomepage(d: typeof homepageSections.$inferInsert) { return this.db.insert(homepageSections).values(d).returning(); }
   updateHomepage(id: string, d: Partial<typeof homepageSections.$inferInsert>) { return this.db.update(homepageSections).set({ ...d, updatedAt: new Date() }).where(eq(homepageSections.id, id)).returning(); }
+
+  findHomepageSectionByType(type: string) {
+    return this.db
+      .select()
+      .from(homepageSections)
+      .where(and(eq(homepageSections.type, type), isNull(homepageSections.deletedAt)))
+      .limit(1);
+  }
+
+  listShopByCategoryItems(sectionId: string, limit: number) {
+    return this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        image: categories.imageUrl,
+        sortOrder: homepageCategoryItems.sortOrder,
+        productCount: sql<number>`cast(count(${products.id}) as int)`,
+      })
+      .from(homepageCategoryItems)
+      .innerJoin(categories, eq(categories.id, homepageCategoryItems.categoryId))
+      .leftJoin(
+        products,
+        and(
+          eq(products.categoryId, categories.id),
+          isNull(products.deletedAt),
+          eq(products.isActive, true),
+          eq(products.status, 'published'),
+        ),
+      )
+      .where(
+        and(
+          eq(homepageCategoryItems.sectionId, sectionId),
+          isNull(categories.deletedAt),
+          eq(categories.isActive, true),
+        ),
+      )
+      .groupBy(
+        categories.id,
+        categories.name,
+        categories.slug,
+        categories.imageUrl,
+        homepageCategoryItems.sortOrder,
+      )
+      .orderBy(asc(homepageCategoryItems.sortOrder))
+      .limit(limit);
+  }
+
+  listAllCategoriesWithSelection(sectionId: string | null) {
+    return this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        imageUrl: categories.imageUrl,
+        productCount: sql<number>`cast(count(${products.id}) as int)`,
+        selected: sql<boolean>`bool_or(${homepageCategoryItems.id} is not null)`,
+        sortOrder: sql<number | null>`min(${homepageCategoryItems.sortOrder})`,
+      })
+      .from(categories)
+      .leftJoin(
+        homepageCategoryItems,
+        sectionId
+          ? and(
+              eq(homepageCategoryItems.categoryId, categories.id),
+              eq(homepageCategoryItems.sectionId, sectionId),
+            )
+          : sql`false`,
+      )
+      .leftJoin(
+        products,
+        and(
+          eq(products.categoryId, categories.id),
+          isNull(products.deletedAt),
+          eq(products.isActive, true),
+          eq(products.status, 'published'),
+        ),
+      )
+      .where(and(isNull(categories.deletedAt), eq(categories.isActive, true)))
+      .groupBy(categories.id, categories.name, categories.slug, categories.imageUrl)
+      .orderBy(asc(categories.sortOrder), asc(categories.name));
+  }
+
+  async replaceHomepageCategoryItems(sectionId: string, categoryIds: string[]) {
+    await this.db.delete(homepageCategoryItems).where(eq(homepageCategoryItems.sectionId, sectionId));
+
+    if (categoryIds.length === 0) return;
+
+    await this.db.insert(homepageCategoryItems).values(
+      categoryIds.map((categoryId, sortOrder) => ({
+        sectionId,
+        categoryId,
+        sortOrder,
+      })),
+    );
+  }
 
   listBlogs(publishedOnly = true) {
     const conds = [isNull(blogs.deletedAt)];

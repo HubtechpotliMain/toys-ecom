@@ -26,6 +26,7 @@ export const categories = pgTable(
     imageUrl: text('image_url'),
     sortOrder: integer('sort_order').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
+    isFeatured: boolean('is_featured').notNull().default(false),
     metaTitle: varchar('meta_title', { length: 255 }),
     metaDescription: text('meta_description'),
     parentId: uuid('parent_id'),
@@ -36,6 +37,7 @@ export const categories = pgTable(
   (table) => [
     uniqueIndex('uq_categories_slug').on(table.slug).where(sql`deleted_at IS NULL`),
     index('idx_categories_active').on(table.isActive),
+    index('idx_categories_featured').on(table.isFeatured),
     index('idx_categories_parent').on(table.parentId),
   ],
 );

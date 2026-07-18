@@ -29,7 +29,23 @@ export class CatalogController {
   ) { return this.catalog.getProduct(slugOrId, user?.sub, guestId); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/categories') adminListCategories() { return this.catalog.listCategories(); }
+  @Get('admin/categories') adminListCategories(
+    @Query() q: { q?: string; limit?: string; parentId?: string },
+  ) {
+    return this.catalog.listAdminCategories({
+      q: q.q,
+      limit: q.limit ? Number(q.limit) : 100,
+      parentId: q.parentId,
+    });
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Put('admin/categories/reorder') reorderCategories(@Body() body: unknown) {
+    return this.catalog.reorderCategories(body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
+  @Get('admin/categories/:id') adminGetCategory(@Param('id') id: string) {
+    return this.catalog.getAdminCategory(id);
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Post('admin/categories') createCategory(@Body() body: Record<string, unknown>) { return this.catalog.createCategory(body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
@@ -38,6 +54,25 @@ export class CatalogController {
   @Put('admin/categories/:id') putCategory(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.catalog.updateCategory(id, body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Delete('admin/categories/:id') deleteCategory(@Param('id') id: string) { return this.catalog.deleteCategory(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Post('admin/categories/:id/subcategories') createSubcategory(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.catalog.createSubcategory(id, body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Patch('admin/subcategories/:id') updateSubcategory(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.catalog.updateSubcategory(id, body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Delete('admin/subcategories/:id') deleteSubcategory(@Param('id') id: string) {
+    return this.catalog.deleteSubcategory(id);
+  }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/brands') adminListBrands() { return this.catalog.listBrands(); }

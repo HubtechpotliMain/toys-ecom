@@ -61,6 +61,7 @@ async function withAuth<T>(
 
 export const catalogApi = {
   getHomepage: () => apiFetch<HomepageData>('/homepage'),
+  getHomepageCategories: () => apiFetch<import('./api-types').ShopByCategoryPayload>('/homepage/categories'),
 
   getProducts: (filters?: ProductFilter & { featured?: boolean }, token?: string | null) =>
     apiFetch<ProductListItem[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),

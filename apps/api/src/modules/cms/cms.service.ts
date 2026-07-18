@@ -1,4 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  DEFAULT_SHOP_BY_CATEGORY_CONFIG,
+  replaceShopByCategorySchema,
+  shopByCategoryConfigSchema,
+  type ShopByCategoryConfig,
+  type ShopByCategoryPayload,
+} from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogService } from '../catalog/catalog.service';
 import { ReviewsService } from '../reviews/reviews.service';
@@ -10,6 +17,20 @@ const DEFAULT_ANNOUNCEMENTS = [
   'Easy 7-day returns',
   'Same day dispatch on select items',
 ];
+
+const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
+
+function parseShopByCategoryConfig(raw: string | null | undefined): ShopByCategoryConfig {
+  try {
+    const parsed = raw ? JSON.parse(raw) : {};
+    return shopByCategoryConfigSchema.parse({
+      ...DEFAULT_SHOP_BY_CATEGORY_CONFIG,
+      ...parsed,
+    });
+  } catch {
+    return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG };
+  }
+}
 
 @Injectable()
 export class CmsService {
@@ -23,8 +44,108 @@ export class CmsService {
     return Promise.all([this.repo.listBanners(), this.repo.listHero(), this.repo.listHomepage()]);
   }
 
+  async getShopByCategory(): Promise<ShopByCategoryPayload> {
+    const [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+    if (!section) {
+      return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG, enabled: false, categories: [] };
+    }
+
+    const config = parseShopByCategoryConfig(section.config);
+    const enabled = config.enabled && section.isActive;
+
+    if (!enabled) {
+      return { ...config, enabled: false, categories: [] };
+    }
+
+    const rows = await this.repo.listShopByCategoryItems(section.id, config.maxCategories);
+    return {
+      ...config,
+      enabled: true,
+      categories: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        image: row.image,
+        productCount: Number(row.productCount ?? 0),
+        sortOrder: row.sortOrder,
+      })),
+    };
+  }
+
+  async getAdminShopByCategory() {
+    let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: SHOP_BY_CATEGORY_TYPE,
+        title: DEFAULT_SHOP_BY_CATEGORY_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_SHOP_BY_CATEGORY_CONFIG),
+        sortOrder: 30,
+        isActive: true,
+      });
+      section = created!;
+    }
+
+    const config = parseShopByCategoryConfig(section.config);
+    const categories = await this.repo.listAllCategoriesWithSelection(section.id);
+
+    const sorted = [...categories].sort((a, b) => {
+      if (a.selected && b.selected) {
+        return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      }
+      if (a.selected) return -1;
+      if (b.selected) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return {
+      sectionId: section.id,
+      config,
+      categories: sorted.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        imageUrl: c.imageUrl,
+        productCount: Number(c.productCount ?? 0),
+        selected: Boolean(c.selected),
+        sortOrder: c.sortOrder == null ? null : Number(c.sortOrder),
+      })),
+    };
+  }
+
+  async replaceShopByCategory(body: unknown) {
+    const input = replaceShopByCategorySchema.parse(body);
+    let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: SHOP_BY_CATEGORY_TYPE,
+        title: input.config.heading,
+        config: JSON.stringify(input.config),
+        sortOrder: 30,
+        isActive: input.config.enabled,
+      });
+      section = created!;
+    } else {
+      await this.repo.updateHomepage(section.id, {
+        title: input.config.heading,
+        config: JSON.stringify(input.config),
+        isActive: input.config.enabled,
+      });
+    }
+
+    const limitedIds = input.categoryIds.slice(0, input.config.maxCategories);
+    await this.repo.replaceHomepageCategoryItems(section.id, limitedIds);
+    return this.getAdminShopByCategory();
+  }
+
   async getHomepageData() {
-    const [banners, hero, sections] = await this.getHomepage();
+    const [banners, hero, sections, shopByCategory] = await Promise.all([
+      this.repo.listBanners(),
+      this.repo.listHero(),
+      this.repo.listHomepage(),
+      this.getShopByCategory(),
+    ]);
     const [
       categories,
       brands,
@@ -63,6 +184,7 @@ export class CmsService {
       trendingProducts,
       featuredReviews,
       announcements,
+      shopByCategory,
     };
   }
 
@@ -107,7 +229,6 @@ export class CmsService {
     return { banners, hero, sections };
   }
   async replaceHomepageSections(body: Record<string, unknown>) {
-    // Accept partial section updates keyed by id when provided
     const sections = Array.isArray(body.sections) ? body.sections as Array<Record<string, unknown>> : [];
     for (const section of sections) {
       if (typeof section.id === 'string') {

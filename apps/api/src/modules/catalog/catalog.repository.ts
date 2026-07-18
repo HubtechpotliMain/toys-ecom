@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, gt, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   brands,
   categories,
@@ -30,6 +31,149 @@ export class CatalogRepository {
   private get db() { return this.drizzle.db; }
 
   listCategories() { return this.db.select().from(categories).where(and(isNull(categories.deletedAt), eq(categories.isActive, true))).orderBy(asc(categories.sortOrder)); }
+
+  listAdminCategories(filters?: { q?: string; limit?: number; parentId?: string }) {
+    const parent = alias(categories, 'parent_category');
+    const conds = [isNull(categories.deletedAt)];
+    if (filters?.q) {
+      const term = `%${filters.q}%`;
+      conds.push(or(ilike(categories.name, term), ilike(categories.slug, term))!);
+    }
+    if (filters?.parentId) conds.push(eq(categories.parentId, filters.parentId));
+
+    return this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        imageUrl: categories.imageUrl,
+        sortOrder: categories.sortOrder,
+        isActive: categories.isActive,
+        isFeatured: categories.isFeatured,
+        parentId: categories.parentId,
+        parentName: parent.name,
+        productCount: sql<number>`cast((
+          select count(*)::int from products p
+          where p.category_id = ${categories.id}
+            and p.deleted_at is null
+            and p.is_active = true
+            and p.status = 'published'
+        ) as int)`,
+        updatedAt: categories.updatedAt,
+      })
+      .from(categories)
+      .leftJoin(parent, eq(parent.id, categories.parentId))
+      .where(and(...conds))
+      .orderBy(asc(categories.sortOrder), asc(categories.name))
+      .limit(filters?.limit ?? 100);
+  }
+
+  async findAdminCategoryDetail(id: string) {
+    const parent = alias(categories, 'parent_category');
+    const [row] = await this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        description: categories.description,
+        imageUrl: categories.imageUrl,
+        sortOrder: categories.sortOrder,
+        isActive: categories.isActive,
+        isFeatured: categories.isFeatured,
+        parentId: categories.parentId,
+        parentName: parent.name,
+        metaTitle: categories.metaTitle,
+        metaDescription: categories.metaDescription,
+        productCount: sql<number>`cast((
+          select count(*)::int from products p
+          where p.category_id = ${categories.id}
+            and p.deleted_at is null
+            and p.is_active = true
+            and p.status = 'published'
+        ) as int)`,
+        createdAt: categories.createdAt,
+        updatedAt: categories.updatedAt,
+      })
+      .from(categories)
+      .leftJoin(parent, eq(parent.id, categories.parentId))
+      .where(and(eq(categories.id, id), isNull(categories.deletedAt)))
+      .limit(1);
+
+    if (!row) return null;
+
+    const subs = await this.listAdminSubcategories(id);
+    return { ...row, subcategories: subs };
+  }
+
+  listAdminSubcategories(categoryId: string) {
+    return this.db
+      .select({
+        id: subcategories.id,
+        categoryId: subcategories.categoryId,
+        name: subcategories.name,
+        slug: subcategories.slug,
+        description: subcategories.description,
+        imageUrl: subcategories.imageUrl,
+        sortOrder: subcategories.sortOrder,
+        isActive: subcategories.isActive,
+      })
+      .from(subcategories)
+      .where(and(eq(subcategories.categoryId, categoryId), isNull(subcategories.deletedAt)))
+      .orderBy(asc(subcategories.sortOrder), asc(subcategories.name));
+  }
+
+  findSubcategory(id: string) {
+    return this.db
+      .select()
+      .from(subcategories)
+      .where(and(eq(subcategories.id, id), isNull(subcategories.deletedAt)))
+      .limit(1);
+  }
+
+  findSubcategoryBySlug(categoryId: string, slug: string, excludeId?: string) {
+    const conds = [
+      eq(subcategories.categoryId, categoryId),
+      eq(subcategories.slug, slug),
+      isNull(subcategories.deletedAt),
+    ];
+    if (excludeId) conds.push(sql`${subcategories.id} != ${excludeId}`);
+    return this.db.select().from(subcategories).where(and(...conds)).limit(1);
+  }
+
+  createSubcategory(d: typeof subcategories.$inferInsert) {
+    return this.db.insert(subcategories).values(d).returning();
+  }
+
+  updateSubcategory(id: string, d: Partial<typeof subcategories.$inferInsert>) {
+    return this.db
+      .update(subcategories)
+      .set({ ...d, updatedAt: new Date() })
+      .where(eq(subcategories.id, id))
+      .returning();
+  }
+
+  softDeleteSubcategory(id: string) {
+    return this.db
+      .update(subcategories)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(subcategories.id, id))
+      .returning();
+  }
+
+  findCategoryBySlugExcluding(slug: string, excludeId?: string) {
+    const conds = [eq(categories.slug, slug), isNull(categories.deletedAt)];
+    if (excludeId) conds.push(sql`${categories.id} != ${excludeId}`);
+    return this.db.select().from(categories).where(and(...conds)).limit(1);
+  }
+
+  async reorderCategories(items: Array<{ id: string; sortOrder: number }>) {
+    for (const item of items) {
+      await this.db
+        .update(categories)
+        .set({ sortOrder: item.sortOrder, updatedAt: new Date() })
+        .where(and(eq(categories.id, item.id), isNull(categories.deletedAt)));
+    }
+  }
 
   listCategoriesWithCounts(limit = 8) {
     return this.db

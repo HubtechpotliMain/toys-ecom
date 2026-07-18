@@ -9,6 +9,7 @@ export class CmsController {
   constructor(private readonly cms: CmsService) {}
 
   @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
+  @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
   @Public() @Get('blogs') blogs() { return this.cms.listBlogs(); }
   @Public() @Get('blogs/:slug') blog(@Param('slug') slug: string) { return this.cms.getBlog(slug); }
   @Public() @Get('faqs') faqs() { return this.cms.listFaqs(); }
@@ -19,6 +20,12 @@ export class CmsController {
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage') updateHomepage(@Body() body: Record<string, unknown>) {
     return this.cms.replaceHomepageSections(body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/homepage/categories') adminHomepageCategories() {
+    return this.cms.getAdminShopByCategory();
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/categories') updateHomepageCategories(@Body() body: unknown) {
+    return this.cms.replaceShopByCategory(body);
   }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/banners') adminBanners(@Query('q') q?: string) {

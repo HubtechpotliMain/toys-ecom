@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { getHomepageData, getDiscoveryNav } from '@/lib/homepage';
 import { Hero } from '@/components/hero/Hero';
 import { ChooseJourneySection } from '@/components/homepage/choose-journey';
+import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
 import { ShopByPassion } from '@/components/home/ShopByPassion';
 import { ShopByAge } from '@/components/home/ShopByAge';
 import { BrandStrip } from '@/components/home/BrandStrip';
@@ -12,6 +13,9 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/json-ld';
 import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-background.constants';
 
+const FeaturedProducts = dynamic(() =>
+  import('@/components/home/ProductRails').then((m) => m.FeaturedProducts),
+);
 const BestSellersCarousel = dynamic(() =>
   import('@/components/home/ProductRails').then((m) => m.BestSellersCarousel),
 );
@@ -75,10 +79,13 @@ export default async function HomePage() {
         href={HERO_BACKGROUND_PATHS.mobile.after.webp}
         type="image/webp"
       />
-      <JsonLd data={organizationJsonLd()} />      <JsonLd data={websiteJsonLd()} />
+      <JsonLd data={organizationJsonLd()} />
+      <JsonLd data={websiteJsonLd()} />
 
       <Hero />
       <ChooseJourneySection />
+      <ShopByCategorySection data={data.shopByCategory} />
+      <FeaturedProducts products={data.featuredProducts} />
       <ShopByPassion interests={discovery?.interest ?? []} />
       <ShopByAge />
       <BrandStrip brands={data.brands} />
