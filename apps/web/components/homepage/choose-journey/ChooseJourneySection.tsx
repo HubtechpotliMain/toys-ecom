@@ -29,7 +29,7 @@ export const ChooseJourneySection = memo(function ChooseJourneySection({
   return (
     <section
       aria-labelledby="choose-your-journey-heading"
-      className="relative isolate overflow-hidden bg-[#eee5d7]"
+      className="relative isolate overflow-hidden bg-[#eee5d7] max-lg:-mt-px"
     >
       <StationHallBackground />
 

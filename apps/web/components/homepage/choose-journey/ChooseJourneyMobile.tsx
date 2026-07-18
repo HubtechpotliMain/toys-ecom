@@ -35,7 +35,7 @@ export const ChooseJourneyMobile = memo(function ChooseJourneyMobile({
 
   return (
     <motion.div
-      className="relative z-10 mx-auto px-5 pt-8 pb-12"
+      className="relative z-10 mx-auto px-5 pt-0 pb-12"
       variants={sectionVariants}
       initial="hidden"
       whileInView="visible"
