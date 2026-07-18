@@ -23,29 +23,29 @@ export const HERO_TRAIN = {
   height: 254,
   /**
    * Parked composition — rear flush to right edge.
-   * Keep width moderate so the consist stops on the right of the station
-   * and does not surge deep across the viewport ("aage" overshoot).
+   * Larger consist so it reads as life-size on the new station plate,
+   * sitting on the rails above the foreground toys.
    */
-  desktopWidth: '58%',
-  tabletWidth: '68%',
+  desktopWidth: '72%',
+  tabletWidth: '74%',
   /** Wider on mobile for clearer presence */
-  mobileWidth: '94%',
+  mobileWidth: '96%',
   /**
    * Mobile / tablet: percentage bottoms (portrait BG).
    * Mobile is LIFTED so the consist sits on the rail, not sunk at the bottom.
    */
-  tabletBottom: '22%',
-  mobileBottom: '32%',
+  tabletBottom: '26%',
+  mobileBottom: '34%',
   mobileExtraDropPx: 0,
-  tabletExtraDropPx: 25,
+  tabletExtraDropPx: 20,
   /**
    * Desktop: fraction of the BACKGROUND IMAGE height from its bottom edge
-   * to the first railway track (under the platform). Used with object-cover
-   * math so every desktop size lands on the same rail.
+   * to the first railway track (under the platform). Raised so wheels clear
+   * the after-arrival toys painted on the foreground platform.
    */
-  desktopFirstRailFromBottom: 0.26,
+  desktopFirstRailFromBottom: 0.36,
   /** Tiny optical lift so wheels sit on the rail (not through it) */
-  desktopWheelNudge: 0.010,
+  desktopWheelNudge: 0.008,
   /** Ignore tiny touch scrolls — only leave after a clear intent */
   departureStartPx: 160,
   /** Long scroll span for a calm departure */

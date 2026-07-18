@@ -19,8 +19,8 @@
   --hero-train-mobile-extra-drop: 0px;
   --hero-train-tablet-extra-drop: 25px;
   --hero-bg-aspect: 1.777;
-  --hero-first-rail: 0.26;
-  --hero-wheel-nudge: 0.010;
+  --hero-first-rail: 0.36;
+  --hero-wheel-nudge: 0.008;
   --hero-train-enter-duration: 3s;
   --hero-train-enter-delay: 0.5s;
   --hero-train-easing: cubic-bezier(0.22, 1, 0.36, 1);
@@ -220,16 +220,16 @@
  */
 @media (min-width: 1024px) {
   .stack {
-    width: clamp(52%, var(--hero-train-desktop-width), 64%);
+    width: clamp(62%, var(--hero-train-desktop-width), 78%);
     left: auto;
     right: 0;
     bottom: clamp(
-      4%,
+      8%,
       calc(
         (var(--hero-first-rail) - var(--hero-wheel-nudge)) *
           max(100cqi / var(--hero-bg-aspect), 100cqb)
       ),
-      22%
+      38%
     );
   }
 
@@ -241,25 +241,25 @@
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 62%);
+    width: clamp(64%, var(--hero-train-desktop-width), 76%);
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 62%);
+    width: clamp(64%, var(--hero-train-desktop-width), 76%);
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(54%, var(--hero-train-desktop-width), 60%);
+    width: clamp(64%, var(--hero-train-desktop-width), 74%);
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: clamp(52%, var(--hero-train-desktop-width), 58%);
+    width: clamp(62%, var(--hero-train-desktop-width), 72%);
   }
 }
 
