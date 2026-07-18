@@ -10,6 +10,7 @@ import { FeaturedCollections } from '@/components/home/FeaturedCollections';
 import { WhyKhilona } from '@/components/home/WhyKhilona';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/json-ld';
+import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-background.constants';
 
 const BestSellersCarousel = dynamic(() =>
   import('@/components/home/ProductRails').then((m) => m.BestSellersCarousel),
@@ -50,6 +51,18 @@ export default async function HomePage() {
 
   return (
     <>
+      <link
+        rel="preload"
+        as="image"
+        href={HERO_BACKGROUND_PATHS.desktop.before.webp}
+        type="image/webp"
+      />
+      <link
+        rel="preload"
+        as="image"
+        href={HERO_BACKGROUND_PATHS.desktop.after.webp}
+        type="image/webp"
+      />
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
 

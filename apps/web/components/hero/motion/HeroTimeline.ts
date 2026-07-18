@@ -1,53 +1,55 @@
 /**
  * Khilona Junction hero choreography — absolute clock from mount (ms).
- * All values are "elapsed ms since component mount".
  *
- * Timer arithmetic in HeroTrainLayer.tsx:
- *   start() fires ~2 rAF frames after mount (≈ 33 ms ≈ 0 for our purposes).
- *   setTimeout durations are therefore equal to these absolute values.
+ * Beat:
+ *   0s      — before plate visible, train off-screen right
+ *   0.2–4.2s — train enters (heavy cinematic ease)
+ *   4.2s    — train stops
+ *   4.2–5.0s — before→after background crossfade (800ms) under the train
  */
+
 export const HERO_TIMELINE = {
-  /** 0.0s — station, nav, hero text all visible immediately */
+  /** 0.0s — station plate visible immediately */
   heroLoad: 0,
-  /** 0.2s — clouds already drifting (CSS animation-delay in background CSS) */
+  /** 0.2s — clouds already drifting */
   clouds: 200,
-  /** 0.3s — sun glow breathing starts (CSS animation-delay in haze CSS) */
+  /** 0.3s — sun glow breathing */
   sunGlow: 300,
-  /** 0.5s — train begins entering from off-screen right */
-  trainEnter: 500,
+  /** 0.2s — train begins entering from off-screen right */
+  trainEnter: 200,
   /**
-   * Train travel duration: 3.0 s → stop lands at 3.5 s (0.5 + 3.0).
-   * Premium cubic-bezier — gentle ramp-up, comfortable cruise, long
-   * elegant deceleration. Feels like a Shinkansen entering a station.
-   * Not dramatically fast; smooth and premium.
+   * Travel duration: 4.0 s → stop lands at 4.2 s (0.2 + 4.0).
    */
-  trainDuration: 3000,
-  /** 3.5s — train fully stopped */
-  trainStop: 3500,
-  /** 3.55s — brake dust puff behind rear wheels */
-  dust: 3550,
+  trainDuration: 4000,
+  /** 4.2s — train fully stopped */
+  trainStop: 4200,
+  /** 4.3s — brake dust puff */
+  dust: 4300,
   dustDuration: 700,
   /**
-   * 3.9s — open-door swap (400 ms intentional pause after stop).
-   * The pause makes it feel like passengers are about to board —
-   * the door opening feels intentional rather than mechanical.
+   * 4.2s — begin before→after plate crossfade (hidden by parked train).
    */
-  doorOpen: 3900,
+  bgCrossfadeStart: 4200,
+  /** Crossfade length — ease-in-out opacity only */
+  bgCrossfadeDuration: 800,
   /**
-   * 4.4s — World of Toys showcase begins.
-   * Sequence: doors open → warm cabin light → 500 ms breath → toys emerge.
+   * 4.6s — open-door swap (short pause after stop).
    */
-  toyShowcase: 4400,
-  /** 4.4s — CTA reveal */
-  ctaReveal: 4400,
+  doorOpen: 4600,
+  /**
+   * 5.0s — after plate fully visible (toys “arrived” with the train).
+   */
+  toyShowcase: 5000,
+  /** 5.0s — CTA / scroll cues */
+  ctaReveal: 5000,
   ctaDuration: 500,
-  /** 4.9s — scroll indicator float */
-  scrollIndicator: 4900,
+  /** 5.5s — scroll indicator */
+  scrollIndicator: 5500,
   /**
-   * Premium train easing — heavy inertia, no overshoot past the platform stop:
-   *   gentle leave → long cruise → soft brake that lands exactly at 1.
+   * Heavy cinematic ease — gentle leave, long cruise, soft settle.
+   * cubic-bezier(0.22, 1, 0.36, 1)
    */
-  trainEasing: 'cubic-bezier(0.33, 0.12, 0.18, 1)',
+  trainEasing: 'cubic-bezier(0.22, 1, 0.36, 1)',
 } as const;
 
 export type HeroTimelineKey = keyof typeof HERO_TIMELINE;

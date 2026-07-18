@@ -27,10 +27,15 @@ export interface HeroTimelineState {
   active: boolean;
   showCta: boolean;
   showScroll: boolean;
-  /** World of Toys — after doors + warm light + 500ms */
+  /** After-plate toys visible (painted into after background) */
   showToys: boolean;
   sunActive: boolean;
   cloudsActive: boolean;
+  /**
+   * After-arrival plate opacity target (0 or 1).
+   * CSS transitions the actual fade over bgCrossfadeDuration.
+   */
+  showAfterArrival: boolean;
 }
 
 function phaseFor(elapsed: number): HeroPhase {
@@ -92,5 +97,7 @@ export function useHeroTimeline(): HeroTimelineState {
     showToys: showAll || elapsed >= HERO_TIMELINE.toyShowcase,
     sunActive: showAll || elapsed >= HERO_TIMELINE.sunGlow,
     cloudsActive: showAll || elapsed >= HERO_TIMELINE.clouds,
+    showAfterArrival:
+      showAll || elapsed >= HERO_TIMELINE.bgCrossfadeStart,
   };
 }

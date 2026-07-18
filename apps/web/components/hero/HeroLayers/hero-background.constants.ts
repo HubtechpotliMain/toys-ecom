@@ -2,10 +2,22 @@
 
 export const HERO_BACKGROUND_PATHS = {
   desktop: {
-    /** Primary delivery format (LCP) */
-    webp: '/hero/background-desktop.webp',
-    /** Fallback for browsers without WebP */
-    png: '/hero/background-desktop.png',
+    /**
+     * Empty station — shown until the train parks.
+     * Kept as `webp`/`png` aliases for any legacy single-plate callers.
+     */
+    before: {
+      webp: '/hero/background-desktop-before.webp',
+      png: '/hero/background-desktop-before.png',
+    },
+    /** Toys on the platform — crossfaded in after train stop */
+    after: {
+      webp: '/hero/background-desktop-after.webp',
+      png: '/hero/background-desktop-after.png',
+    },
+    /** @deprecated Prefer desktop.before — aliases the before plate */
+    webp: '/hero/background-desktop-before.webp',
+    png: '/hero/background-desktop-before.png',
   },
   mobile: {
     webp: '/hero/background-mobile.webp',
@@ -13,6 +25,6 @@ export const HERO_BACKGROUND_PATHS = {
   },
 } as const;
 
-/** Source art dimensions — prevents layout shift */
+/** Source art dimensions — prevents layout shift (before + after matched) */
 export const HERO_BACKGROUND_DESKTOP = { width: 1672, height: 941 } as const;
 export const HERO_BACKGROUND_MOBILE = { width: 941, height: 1672 } as const;

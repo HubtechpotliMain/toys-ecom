@@ -13,6 +13,20 @@
   background-color: #8ec0e8; /* Base sky color behind everything */
 }
 
+/* Dual-plate stacks — identical geometry, opacity-only crossfade */
+.plateStack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.plateAfter {
+  z-index: 1;
+}
+
 /* Static base layer for the station facade and rails to guarantee perfect alignment */
 .staticLayer {
   position: absolute;

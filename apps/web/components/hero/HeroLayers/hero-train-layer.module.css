@@ -23,7 +23,7 @@
   --hero-wheel-nudge: 0.010;
   --hero-train-enter-duration: 3s;
   --hero-train-enter-delay: 0.5s;
-  --hero-train-easing: cubic-bezier(0.33, 0.12, 0.18, 1);
+  --hero-train-easing: cubic-bezier(0.22, 1, 0.36, 1);
   --hero-train-brake-dust-max: 0.16;
   --hero-train-brake-dust-delay: 3.55s;
   --hero-train-brake-dust-duration: 0.7s;

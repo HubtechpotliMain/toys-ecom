@@ -151,7 +151,7 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
               ? {
                   x: {
                     duration: enterDurationSec,
-                    ease: [0.33, 0.12, 0.18, 1],
+                    ease: [0.22, 1, 0.36, 1],
                   },
                   filter: { duration: 0.6, ease: 'easeOut' },
                 }
