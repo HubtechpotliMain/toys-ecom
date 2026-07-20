@@ -28,7 +28,7 @@ export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
           titleId="shop-by-category-heading"
           title={data.heading}
           subtitle={data.subtitle}
-          className="[&_h2]:text-surface-ink [&_p]:text-surface-ink/75"
+          className="mb-0 [&_h2]:font-extrabold [&_h2]:tracking-[-0.03em] [&_h2]:text-surface-ink [&_p]:mt-4 [&_p]:max-w-[650px] [&_p]:text-muted-foreground"
         />
         <ShopByCategoryGrid
           categories={data.categories}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { cn } from '@/lib/utils';
 
+import styles from './category-destination-card.module.css';
 import type { HomepageCategoryItem } from './types';
 
 interface CategoryDestinationCardProps {
@@ -19,30 +20,28 @@ export function CategoryDestinationCard({
   priority = false,
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
+  const showCount = category.productCount > 0;
   const countLabel =
     category.productCount === 1
-      ? '1 product'
-      : `${category.productCount} products`;
+      ? '1 Product'
+      : `${category.productCount} Products`;
 
   return (
     <Link
       href={href}
       className={cn(
-        'group flex h-full flex-col overflow-hidden rounded-card',
-        'border border-border/70 bg-surface-snow/92 shadow-soft backdrop-blur-[2px]',
-        'transform-gpu transition-[transform,box-shadow] duration-[250ms] ease-out',
-        'lg:hover:-translate-y-1 lg:hover:shadow-lift',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        styles.card,
+        'group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
       )}
     >
-      <div className="relative aspect-square w-full overflow-hidden bg-surface-mist/40">
+      <div className={styles.imageWell}>
         {category.image ? (
           <Image
             src={category.image}
             alt={category.name}
             fill
-            sizes="(max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
-            className="object-contain p-3 transition-transform duration-[250ms] ease-out group-hover:scale-105"
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            className={styles.image}
             loading={priority ? 'eager' : 'lazy'}
             priority={priority}
             placeholder="blur"
@@ -55,11 +54,17 @@ export function CategoryDestinationCard({
           />
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-comfort">
-        <h3 className="text-heading-md text-surface-ink group-hover:text-joy-700">
+      <div className={styles.body}>
+        <h3
+          className={cn(
+            'text-heading-md text-surface-ink transition-colors duration-300 ease-out lg:group-hover:text-joy-700 lg:group-focus-visible:text-joy-700',
+          )}
+        >
           {category.name}
         </h3>
-        <p className="text-body-sm text-muted-foreground">{countLabel}</p>
+        {showCount ? (
+          <p className="text-body-sm text-muted-foreground">{countLabel}</p>
+        ) : null}
       </div>
     </Link>
   );

@@ -1,0 +1,78 @@
+/**
+ * Premium glass category card — CSS-only hover/focus (no client JS).
+ */
+
+.card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transform: translateZ(0);
+  transition:
+    transform 300ms ease,
+    box-shadow 300ms ease,
+    border-color 300ms ease;
+}
+
+@media (min-width: 1024px) {
+  .card:hover,
+  .card:focus-visible {
+    transform: translateY(-8px) translateZ(0);
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.12);
+  }
+}
+
+.imageWell {
+  position: relative;
+  margin: 12px 12px 0;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.image {
+  object-fit: contain;
+  padding: 1rem;
+  transition: transform 300ms ease;
+}
+
+@media (min-width: 1024px) {
+  .card:hover .image,
+  .card:focus-visible .image {
+    transform: scale(1.03);
+  }
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .image {
+    transition: none;
+  }
+
+  .card:hover,
+  .card:focus-visible {
+    transform: none;
+  }
+
+  .card:hover .image,
+  .card:focus-visible .image {
+    transform: none;
+  }
+}
