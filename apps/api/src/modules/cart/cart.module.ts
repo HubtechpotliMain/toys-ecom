@@ -1,13 +1,21 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { CartController } from './cart.controller';
 import { CartRepository } from './cart.repository';
 import { CartService } from './cart.service';
 import { PricingModule } from '../pricing/pricing.module';
 import { SettingsModule } from '../settings/settings.module';
 import { ProductAnalyticsModule } from '../plm/intelligence/product-analytics.module';
+import { MarketingModule } from '../marketing/marketing.module';
+import { CxModule } from '../cx/cx.module';
 
 @Module({
-  imports: [PricingModule, SettingsModule, ProductAnalyticsModule],
+  imports: [
+    forwardRef(() => PricingModule),
+    SettingsModule,
+    forwardRef(() => ProductAnalyticsModule),
+    forwardRef(() => MarketingModule),
+    forwardRef(() => CxModule),
+  ],
   controllers: [CartController],
   providers: [CartService, CartRepository],
   exports: [CartService],

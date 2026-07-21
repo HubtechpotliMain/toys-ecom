@@ -11,11 +11,30 @@ services:
       MEILISEARCH_HOST: http://meilisearch:7700
       MEILISEARCH_API_KEY: masterKey
       NODE_ENV: production
+      OPS_ENVIRONMENT: production
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO- http://127.0.0.1:3001/v1/ops/health || wget -qO- http://127.0.0.1:3001/v1/health || exit 1',
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1536M
 
   postgres:
     image: postgres:16-alpine
@@ -30,9 +49,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
+    command: ['redis-server', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru']
     volumes:
       - redis_data:/data
     healthcheck:
@@ -40,6 +61,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   meilisearch:
     image: getmeili/meilisearch:v1.11
@@ -47,6 +69,12 @@ services:
       MEILI_MASTER_KEY: masterKey
     volumes:
       - meilisearch_data:/meili_data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:7700/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
 
 volumes:
   postgres_data:

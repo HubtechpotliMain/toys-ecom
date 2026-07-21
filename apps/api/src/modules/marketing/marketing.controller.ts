@@ -1,0 +1,265 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../../common/decorators/current-user.decorator';
+import { MarketingService } from './marketing.service';
+import { IsArray, IsNumber, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+
+class LineItemDto {
+  @IsString() productId!: string;
+  @IsOptional() @IsString() categoryId?: string;
+  @IsOptional() @IsString() brandId?: string;
+  @IsString() price!: string;
+  @IsNumber() quantity!: number;
+}
+
+class ValidateCouponDto {
+  @IsString() code!: string;
+  @IsNumber() subtotal!: number;
+  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => LineItemDto)
+  lineItems?: LineItemDto[];
+}
+
+@ApiTags('marketing')
+@Controller()
+export class MarketingController {
+  constructor(private readonly marketing: MarketingService) {}
+
+  // ─── Public ────────────────────────────────────────────────────────────────
+
+  @Public()
+  @Post('marketing/coupons/validate')
+  @ApiOperation({ summary: 'Validate a coupon against cart context' })
+  validateCoupon(@Body() dto: ValidateCouponDto, @CurrentUser() user?: JwtPayload) {
+    return this.marketing.validateCoupon(
+      dto.code,
+      dto.subtotal,
+      user?.sub,
+      dto.lineItems ?? [],
+    );
+  }
+
+  @Public()
+  @Get('marketing/promotions/active')
+  @ApiOperation({ summary: 'List active promotions' })
+  activePromotions(@Query('type') type?: string, @Query('limit') limit?: string) {
+    return this.marketing.listActivePromotions(type, limit ? Number(limit) : undefined);
+  }
+
+  @Public()
+  @Get('marketing/promotions/:slug')
+  @ApiOperation({ summary: 'Get promotion by slug' })
+  promotionBySlug(@Param('slug') slug: string) {
+    return this.marketing.getPromotionBySlug(slug);
+  }
+
+  // ─── Admin Overview ────────────────────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/overview')
+  @ApiOperation({ summary: 'Marketing platform overview stats' })
+  overview() {
+    return this.marketing.getOverview();
+  }
+
+  // ─── Admin Coupons ─────────────────────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/coupons')
+  listCoupons(@Query('q') q?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.marketing.listCoupons({ q, page: page ? Number(page) : 1, limit: limit ? Number(limit) : 50 });
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/coupons/:id')
+  getCoupon(@Param('id') id: string) {
+    return this.marketing.getCoupon(id);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/coupons')
+  createCoupon(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.createCoupon(body, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Patch('admin/marketing/coupons/:id')
+  updateCoupon(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.updateCoupon(id, body, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Delete('admin/marketing/coupons/:id')
+  deleteCoupon(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.deleteCoupon(id, admin.sub);
+  }
+
+  // ─── Admin Promotions ──────────────────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/promotions')
+  listPromotions(@Query('q') q?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.marketing.listPromotions({ q, page: page ? Number(page) : 1, limit: limit ? Number(limit) : 50 });
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/promotions/:id')
+  getPromotion(@Param('id') id: string) {
+    return this.marketing.getPromotion(id);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/promotions')
+  createPromotion(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.createPromotion(body, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Patch('admin/marketing/promotions/:id')
+  updatePromotion(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.updatePromotion(id, body, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Delete('admin/marketing/promotions/:id')
+  deletePromotion(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.deletePromotion(id, admin.sub);
+  }
+
+  // ─── Admin Analytics ───────────────────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/analytics/dashboard')
+  analyticsDashboard(@Query('days') days?: string) {
+    return this.marketing.getAnalyticsDashboard(days ? Number(days) : 30);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/analytics/roi')
+  roiReport(@Query('days') days?: string) {
+    return this.marketing.getRoiReport(days ? Number(days) : 30);
+  }
+
+  // ─── Admin Segments & Automations ──────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/segments')
+  listSegments() {
+    return this.marketing.listSegments();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/automation')
+  listAutomations() {
+    return this.marketing.listAutomations();
+  }
+
+  // ─── Admin A/B Tests ───────────────────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/ab-tests')
+  listAbTests() {
+    return this.marketing.listAbTests();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/ab-tests/:slug')
+  getAbTest(@Param('slug') slug: string) {
+    return this.marketing.getAbTest(slug);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:read')
+  @Get('admin/marketing/ab-tests/:slug/winner')
+  abTestWinner(@Param('slug') slug: string) {
+    return this.marketing.getAbTestWinner(slug);
+  }
+
+  // ─── Admin AI Marketing ────────────────────────────────────────────────────
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/ai/campaign')
+  aiCampaign(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.generateCampaignPackage(body as never, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/ai/segments')
+  aiSegments(@Body() body: { goal: string; existingSegments?: string }, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.suggestSegments(body.goal, admin.sub, body.existingSegments);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/ai/offers')
+  aiOffers(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.suggestOffers(body as never, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/ai/copy')
+  aiCopy(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.generateCampaignCopy(body as never, admin.sub);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('marketing:write')
+  @Post('admin/marketing/ai/email')
+  aiEmail(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.generateEmailCopy(body as never, admin.sub);
+  }
+}

@@ -1,39 +1,73 @@
-import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
-import { Breadcrumbs } from '@/components/common/Breadcrumbs';
-import { PageHeader } from '@/components/common/PageHeader';
+import { CollectionLayout } from '@/components/collections/CollectionLayout';
+import { CollectionLandingSkeleton } from '@/components/collections/CollectionLandingSkeleton';
+import {
+  resolveCollectionLanding,
+} from '@/components/collections/collection-landing-data';
 import { ProductGrid } from '@/components/products/ProductGrid';
-import { ProductFilters } from '@/components/products/ProductFilters';
 import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { absoluteUrl } from '@/lib/format';
-import { collectionJsonLd } from '@/lib/json-ld';
+import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/json-ld';
 import type { ProductFilter } from '@repo/types';
+import type { Collection } from '@/lib/api-types';
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+async function fetchCollection(
+  slug: string,
+  filters: ProductFilter,
+): Promise<Collection | null> {
+  try {
+    const res = await catalogApi.getCollection(slug, filters);
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
   const { slug } = await params;
-  try {
-    const res = await catalogApi.getCollection(slug);
-    const collection = res.data;
-    if (!collection) return { title: 'Collection Not Found' };
-    return {
-      title: collection.name,
-      description: collection.description ?? `Shop the ${collection.name} collection`,
-      openGraph: {
-        title: collection.name,
-        url: absoluteUrl(`/collections/${slug}`),
-      },
-    };
-  } catch {
-    return { title: 'Collection Not Found' };
-  }
+  const api = await fetchCollection(slug, { limit: 1 });
+  const landing = resolveCollectionLanding(slug, api);
+
+  if (!landing) return { title: 'Collection Not Found' };
+
+  return {
+    title: landing.title,
+    description: landing.description,
+    openGraph: {
+      title: landing.title,
+      description: landing.description,
+      url: absoluteUrl(`/collections/${slug}`),
+    },
+    alternates: { canonical: `/collections/${slug}` },
+  };
+}
+
+function ProductGridPlaceholder() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="aspect-square rounded-friendly border border-dashed border-border/50 bg-surface-mist/40"
+            aria-hidden
+          />
+        ))}
+      </div>
+      <p className="text-center text-sm text-surface-ink-muted">
+        Products for this journey will appear here.
+      </p>
+    </div>
+  );
 }
 
 async function CollectionContent({
@@ -48,37 +82,39 @@ async function CollectionContent({
     limit: 24,
   };
 
-  const res = await catalogApi.getCollection(slug, filters);
-  const collection = res.data;
-  if (!collection) notFound();
+  const api = await fetchCollection(slug, filters);
+  const landing = resolveCollectionLanding(slug, api);
+
+  if (!landing) notFound();
+
+  const products = api?.products ?? [];
+  const breadcrumbLd = breadcrumbJsonLd([
+    { name: 'Home', href: '/' },
+    { name: 'Collections', href: '/products' },
+    { name: landing.title, href: `/collections/${slug}` },
+  ]);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
-            collectionJsonLd({
-              name: collection.name,
-              slug: collection.slug,
-              description: collection.description,
-              products: collection.products,
-            }),
-          ),
-        }}
+      <JsonLd data={breadcrumbLd} />
+      <JsonLd
+        data={collectionJsonLd({
+          name: landing.title,
+          slug: landing.slug,
+          description: landing.description,
+          products: api?.products,
+        })}
       />
-      <ShopContainer>
-      <Breadcrumbs items={[{ label: 'Collections', href: '/products' }, { label: collection.name }]} />
-      <PageHeader title={collection.name} description={collection.description ?? undefined} />
-      <div className="mb-6">
-        <ProductFilters />
-      </div>
-      {collection.products && collection.products.length > 0 ? (
-        <ProductGrid products={collection.products} />
-      ) : (
-        <p className="py-12 text-center text-muted-foreground">No products in this collection.</p>
-      )}
-      </ShopContainer>
+
+      <CollectionLayout content={landing}>
+        {products.length > 0 ? (
+          <Suspense fallback={<ProductGridSkeleton />}>
+            <ProductGrid products={products} />
+          </Suspense>
+        ) : (
+          <ProductGridPlaceholder />
+        )}
+      </CollectionLayout>
     </>
   );
 }
@@ -88,7 +124,7 @@ export default async function CollectionPage({ params, searchParams }: Collectio
   const sp = await searchParams;
 
   return (
-    <Suspense fallback={<ProductGridSkeleton />}>
+    <Suspense fallback={<CollectionLandingSkeleton />}>
       <CollectionContent slug={slug} searchParams={sp} />
     </Suspense>
   );

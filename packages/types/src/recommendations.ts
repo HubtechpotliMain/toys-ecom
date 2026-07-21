@@ -18,6 +18,17 @@ export const RECOMMENDATION_BLOCKS = [
   'featured',
   'discounted',
   'festival_picks',
+  'you_may_also_like',
+  'based_on_wishlist',
+  'based_on_cart',
+  'based_on_search',
+  'ai_recommendations',
+  'seasonal',
+  'budget_picks',
+  'premium_picks',
+  'learning_toys',
+  'stem',
+  'age_based',
 ] as const;
 
 export type RecommendationBlock = (typeof RECOMMENDATION_BLOCKS)[number];

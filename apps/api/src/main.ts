@@ -5,14 +5,22 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { ApiResponseInterceptor } from './common/interceptors/api-response.interceptor';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AppConfigService } from './config/config.service';
+import { compressionMiddleware } from './common/middleware/compression.middleware';
+import { requestIdMiddleware } from './common/middleware/request-id.middleware';
+import { createSecurityHeadersMiddleware } from './common/middleware/security-headers.middleware';
 
 async function bootstrap() {
+  const { initObservability } = await import('./common/observability/init-observability');
+  await initObservability();
+
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(AppConfigService);
 
   app.use(helmet());
+  app.use(createSecurityHeadersMiddleware(app));
+  app.use(requestIdMiddleware);
+  app.use(compressionMiddleware);
   app.use(cookieParser());
   app.enableCors({ origin: config.corsOrigins, credentials: true });
   app.setGlobalPrefix('v1');
@@ -20,7 +28,6 @@ async function bootstrap() {
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
   app.useGlobalInterceptors(new ApiResponseInterceptor());
-  app.useGlobalFilters(new HttpExceptionFilter());
 
   const swagger = new DocumentBuilder()
     .setTitle('Toy E-Commerce API')
@@ -34,4 +41,3 @@ async function bootstrap() {
   console.log(`API running on ${config.apiUrl}/v1`);
 }
 bootstrap();
-

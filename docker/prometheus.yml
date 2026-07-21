@@ -1,0 +1,14 @@
+# Example Prometheus scrape for Ops metrics (Document 020)
+# Point Grafana at this Prometheus instance.
+
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: toy-ecom-ops
+    metrics_path: /v1/ops/metrics
+    static_configs:
+      - targets: ['host.docker.internal:3001']
+        labels:
+          service: api
+          env: local

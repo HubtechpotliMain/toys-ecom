@@ -1,0 +1,96 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { SeoService } from '../../seo/seo.service';
+import { CmsAnalyticsService } from './cms-analytics.service';
+import { CacheEngineService } from '../../performance/engines/cache-engine.service';
+
+@Injectable()
+export class CmsCacheInvalidationService {
+  private readonly logger = new Logger(CmsCacheInvalidationService.name);
+
+  constructor(
+    private readonly seo: SeoService,
+    private readonly analytics: CmsAnalyticsService,
+    private readonly cacheEngine: CacheEngineService,
+  ) {}
+
+  /** Invalidate CMS + search caches after content mutations */
+  async invalidateContent(triggeredBy: string, actorId?: string) {
+    await Promise.all([
+      this.cacheEngine.invalidateCmsContent(triggeredBy, actorId),
+      this.cacheEngine.invalidateSearchCache(triggeredBy, actorId),
+    ]);
+  }
+
+  /** Side effects after CMS publish / unpublish */
+  async onPagePublished(page: {
+    id: string;
+    slug: string;
+    locale?: string | null;
+    metaTitle?: string | null;
+    metaDescription?: string | null;
+    title?: string;
+    isPublished?: boolean;
+  }, actorId?: string) {
+    const path = page.locale && page.locale !== 'en'
+      ? `/${page.locale}/${page.slug}`
+      : `/${page.slug}`;
+
+    try {
+      await this.seo.upsertMetadata({
+        entityType: 'cms_page',
+        entityId: page.id,
+        path: page.slug === 'home' || page.slug === 'homepage' ? '/' : path,
+        metaTitle: page.metaTitle ?? page.title ?? null,
+        metaDescription: page.metaDescription ?? null,
+      } as never);
+    } catch (err) {
+      this.logger.warn(`SEO upsert failed for page ${page.id}: ${err}`);
+    }
+
+    try {
+      await this.seo.enqueueSitemap('cms_page', page.id);
+    } catch (err) {
+      this.logger.warn(`Sitemap enqueue failed: ${err}`);
+    }
+
+    await this.analytics.track({
+      entityType: 'page',
+      entityId: page.id,
+      eventType: page.isPublished === false ? 'unpublish' : 'publish',
+      locale: page.locale ?? 'en',
+      path,
+      userId: actorId,
+    });
+
+    await this.revalidateStorefront([
+      'cms',
+      `cms-page-${page.slug}`,
+      page.slug === 'home' || page.slug === 'homepage' ? 'homepage' : '',
+    ].filter(Boolean));
+
+    await this.invalidateContent('cms_page_published', actorId);
+  }
+
+  async revalidateStorefront(tags: string[]) {
+    const webUrl = process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? 'http://localhost:3000';
+    const secret = process.env.REVALIDATE_SECRET ?? process.env.JWT_ACCESS_SECRET ?? '';
+    if (!secret) {
+      this.logger.debug('Skipping ISR revalidate — no REVALIDATE_SECRET');
+      return { skipped: true };
+    }
+
+    const results: Array<{ tag: string; ok: boolean }> = [];
+    for (const tag of tags) {
+      try {
+        const url = `${webUrl.replace(/\/$/, '')}/api/revalidate?tag=${encodeURIComponent(tag)}&secret=${encodeURIComponent(secret)}`;
+        const res = await fetch(url, { method: 'POST' });
+        results.push({ tag, ok: res.ok });
+        if (!res.ok) this.logger.warn(`Revalidate ${tag} → ${res.status}`);
+      } catch (err) {
+        this.logger.warn(`Revalidate ${tag} failed: ${err}`);
+        results.push({ tag, ok: false });
+      }
+    }
+    return { results };
+  }
+}

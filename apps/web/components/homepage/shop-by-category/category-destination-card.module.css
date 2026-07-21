@@ -1,0 +1,127 @@
+/**
+ * Shop by Category — Premium Gallery Card
+ *
+ * Image-hero layout: image ~75% of card height.
+ * Glass card with subtle parallax tilt on mouse move (driven by CSS vars set in JS).
+ * CSS-only reduced-motion fallback.
+ */
+
+/* ─── Card shell ─────────────────────────────────────────────────── */
+.card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+    translateY(var(--ty, 0px)) translateZ(0);
+  transition:
+    transform 350ms ease,
+    box-shadow 350ms ease,
+    border-color 350ms ease;
+}
+
+@media (min-width: 1024px) {
+  .card:hover,
+  .card:focus-visible {
+    --ty: -10px;
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 32px 72px rgba(0, 0, 0, 0.13);
+  }
+
+  .card:focus-visible {
+    outline: 2px solid var(--color-joy-500, #f97316);
+    outline-offset: 3px;
+  }
+}
+
+/* ─── Image area (~75% of card) ──────────────────────────────────── */
+.imageWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  /* No inner margin — image is flush hero */
+  border-radius: 20px 20px 0 0;
+  background: #f9f5f0;
+  flex-shrink: 0;
+}
+
+.image {
+  object-fit: cover;
+  object-position: center;
+  transition: transform 700ms ease;
+}
+
+/* Placeholder when no image supplied */
+.imagePlaceholder {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #f3ede4 0%, #e8ddd2 100%);
+}
+
+@media (min-width: 1024px) {
+  .card:hover .image {
+    transform: scale(1.08);
+  }
+
+  .card:focus-visible .image {
+    transform: scale(1.05);
+  }
+}
+
+/* ─── Text area ───────────────────────────────────────────────────── */
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+}
+
+.title {
+  font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
+  font-weight: 700;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: #1f2937;
+  transition: color 300ms ease;
+}
+
+.count {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+@media (min-width: 1024px) {
+  .card:hover .title,
+  .card:focus-visible .title {
+    color: #ff7a00;
+  }
+}
+
+/* ─── Reduced motion ─────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .image {
+    transition: none;
+  }
+
+  .card:hover,
+  .card:focus-visible {
+    --ty: 0;
+  }
+
+  .card:hover .image,
+  .card:focus-visible .image {
+    transform: none;
+  }
+}

@@ -11,8 +11,8 @@ import { ProductFilters } from '@/components/products/ProductFilters';
 import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd } from '@/lib/json-ld';
-import { absoluteUrl } from '@/lib/format';
 import type { ProductFilter } from '@repo/types';
+import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -24,20 +24,18 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   try {
     const res = await catalogApi.getCategory(slug);
     const category = res.data;
-    if (!category) return { title: 'Category Not Found' };
-    const canonical = category.exploreCanonicalPath ?? `/categories/${slug}`;
-    return {
-      title: category.name,
-      description: category.description ?? `Shop ${category.name} toys at Khilona Junction`,
-      alternates: { canonical },
-      openGraph: {
-        title: category.name,
-        description: category.description ?? undefined,
-        url: absoluteUrl(`/categories/${slug}`),
-      },
-    };
+    if (!category) return fallbackMeta('Category Not Found');
+    return categoryMeta({
+      name: category.name,
+      slug: category.slug,
+      metaTitle: category.metaTitle ?? null,
+      metaDescription: category.metaDescription ?? null,
+      description: category.description ?? null,
+      imageUrl: category.imageUrl ?? null,
+      exploreCanonicalPath: category.exploreCanonicalPath ?? null,
+    });
   } catch {
-    return { title: 'Category Not Found' };
+    return fallbackMeta('Category Not Found');
   }
 }
 

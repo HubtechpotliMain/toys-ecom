@@ -1,14 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { createReadStream, existsSync } from 'fs';
 import { join } from 'path';
-import { AdminOnly, Public, OptionalAuth, RequirePermissions } from '../../common/decorators';
+import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { OrdersService } from './orders.service';
 import { InvoiceService } from '../invoices/invoice.service';
-import { IsObject, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsInt, IsObject, IsOptional, IsString, IsUUID, ArrayMaxSize, ArrayMinSize } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 class CheckoutValidateDto { @IsObject() shippingAddress!: Record<string, unknown>; @IsOptional() @IsString() couponCode?: string; }
 class CreateOrderDto extends CheckoutValidateDto {
@@ -16,6 +17,50 @@ class CreateOrderDto extends CheckoutValidateDto {
   @IsUUID() idempotencyKey!: string; @IsOptional() @IsString() notes?: string;
 }
 class CancelOrderDto { @IsOptional() @IsString() reason?: string; }
+class UpdateStatusDto {
+  @IsString() status!: string;
+  @IsOptional() @IsString() notes?: string;
+}
+
+class AdminOrderListQuery {
+  @IsOptional() @IsString() q?: string;
+  @IsOptional() @IsString() status?: string;
+  @IsOptional() @IsString() paymentStatus?: string;
+  @IsOptional() @IsString() paymentMethod?: string;
+  @IsOptional() @IsString() fulfillmentStatus?: string;
+  @IsOptional() @IsString() warehouseId?: string;
+  @IsOptional() @IsString() channel?: string;
+  @IsOptional() @IsString() fromDate?: string;
+  @IsOptional() @IsString() toDate?: string;
+  @IsOptional() @IsString() sort?: 'newest' | 'oldest' | 'total_asc' | 'total_desc';
+  @IsOptional() @Transform(({ value }) => parseInt(value, 10)) @IsInt() page?: number;
+  @IsOptional() @Transform(({ value }) => parseInt(value, 10)) @IsInt() limit?: number;
+}
+
+class BulkStatusDto {
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsUUID('4', { each: true })
+  orderIds!: string[];
+  @IsString() status!: string;
+  @IsOptional() @IsString() notes?: string;
+}
+
+class BulkCancelDto {
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsUUID('4', { each: true })
+  orderIds!: string[];
+  @IsOptional() @IsString() reason?: string;
+}
+
+class ExportOrdersDto {
+  @IsOptional()
+  @ArrayMaxSize(2000)
+  @IsUUID('4', { each: true })
+  orderIds?: string[];
+  @IsOptional() @IsObject() filters?: Record<string, string | undefined>;
+}
 
 @ApiTags('orders')
 @ApiBearerAuth()
@@ -79,6 +124,105 @@ export class OrdersController {
 @Controller('admin/orders')
 export class OrdersAdminController {
   constructor(private readonly orders: OrdersService) {}
-  @RequirePermissions('orders:read') @Get() list(@Query('page') page?: number) { return this.orders.listAllOrders(page); }
-  @RequirePermissions('orders:read') @Get(':id') detail(@Param('id') id: string) { return this.orders.getOrderDetail(id); }
+
+  @RequirePermissions('orders:read')
+  @Get('dashboard/summary')
+  dashboardSummary() {
+    return this.orders.getDashboardSummary();
+  }
+
+  @RequirePermissions('orders:read')
+  @Get('analytics/kpis')
+  omsKpis(@Query('range') range?: string) {
+    return this.orders.getOmsKpis(range);
+  }
+
+  @RequirePermissions('orders:read')
+  @Get('analytics/sla')
+  omsSla() {
+    return this.orders.getOmsSla();
+  }
+
+  @RequirePermissions('orders:read')
+  @Get('analytics/reports')
+  omsReports(@Query('range') range?: string) {
+    return this.orders.getOmsReports(range);
+  }
+
+  @RequirePermissions('orders:read')
+  @Get()
+  list(@Query() query: AdminOrderListQuery) {
+    return this.orders.listAllOrders({
+      search: query.q,
+      status: query.status,
+      paymentStatus: query.paymentStatus,
+      paymentMethod: query.paymentMethod,
+      fulfillmentStatus: query.fulfillmentStatus,
+      warehouseId: query.warehouseId,
+      channel: query.channel,
+      fromDate: query.fromDate,
+      toDate: query.toDate,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    });
+  }
+
+  @RequirePermissions('orders:update')
+  @Post('bulk/status')
+  bulkStatus(@Body() dto: BulkStatusDto, @CurrentUser() user: JwtPayload) {
+    return this.orders.bulkTransition(dto.orderIds, dto.status, user.sub, dto.notes);
+  }
+
+  @RequirePermissions('orders:cancel')
+  @Post('bulk/cancel')
+  bulkCancel(@Body() dto: BulkCancelDto, @CurrentUser() user: JwtPayload) {
+    return this.orders.bulkCancel(dto.orderIds, user.sub, dto.reason);
+  }
+
+  @RequirePermissions('orders:read')
+  @Post('export')
+  exportCsv(@Body() dto: ExportOrdersDto) {
+    const f = dto.filters ?? {};
+    return this.orders.exportOrdersCsv({
+      orderIds: dto.orderIds,
+      query: {
+        search: f.q,
+        status: f.status,
+        paymentStatus: f.paymentStatus,
+        paymentMethod: f.paymentMethod,
+        fulfillmentStatus: f.fulfillmentStatus,
+        warehouseId: f.warehouseId,
+        channel: f.channel,
+        fromDate: f.fromDate,
+        toDate: f.toDate,
+      },
+    });
+  }
+
+  @RequirePermissions('orders:read')
+  @Get(':id')
+  detail(@Param('id') id: string) {
+    return this.orders.getOrderDetail(id);
+  }
+
+  @RequirePermissions('orders:update')
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateStatusDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.orders.adminTransition(id, dto.status, user.sub, dto.notes);
+  }
+
+  @RequirePermissions('orders:cancel')
+  @Post(':id/cancel')
+  cancel(
+    @Param('id') id: string,
+    @Body() dto: CancelOrderDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.orders.adminCancel(id, user.sub, dto.reason);
+  }
 }

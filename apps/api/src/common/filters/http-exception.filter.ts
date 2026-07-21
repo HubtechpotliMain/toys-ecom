@@ -4,15 +4,21 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { ApiResponse } from '@repo/types';
 import { isCheckViolation, isForeignKeyViolation, isUniqueViolation } from '@repo/database';
+import { ErrorTrackerService } from '../../modules/performance/engines/error-tracker.service';
 
 @Catch()
+@Injectable()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  constructor(@Optional() private readonly errors?: ErrorTrackerService) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -23,6 +29,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let code = 'INTERNAL_ERROR';
     let message = 'An unexpected error occurred';
     let details: Array<{ field: string; message: string }> | undefined;
+    let stack: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -55,7 +62,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
       message = 'An unexpected error occurred';
+      stack = exception.stack;
     }
+
+    this.errors?.track({
+      status,
+      code,
+      message,
+      path: request.originalUrl ?? request.url,
+      method: request.method,
+      stack: status >= 500 ? stack : undefined,
+    });
 
     const body: ApiResponse<null> = {
       success: false,

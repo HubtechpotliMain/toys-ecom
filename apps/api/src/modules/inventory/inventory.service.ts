@@ -1,9 +1,18 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InventoryRepository } from './inventory.repository';
+import { withTransaction } from '@repo/database';
+import { InventoryRepository, InventoryListParams } from './inventory.repository';
+import { StockMovementService } from '../wms/stock-movement/stock-movement.service';
+import { DRIZZLE } from '../../common/constants';
+import { Inject } from '@nestjs/common';
+import { createDatabase } from '@repo/database';
 
 @Injectable()
 export class InventoryService {
-  constructor(private readonly repo: InventoryRepository) {}
+  constructor(
+    private readonly repo: InventoryRepository,
+    private readonly movement: StockMovementService,
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
+  ) {}
 
   async getStock(variantId: string) {
     const [row] = await this.repo.findByVariant(variantId);
@@ -27,26 +36,34 @@ export class InventoryService {
   }
 
   async adjustStock(variantId: string, change: number, changeType: string, notes?: string, createdBy?: string) {
-    const [row] = await this.repo.findByVariant(variantId);
-    if (!row) throw new NotFoundException('Inventory not found');
-    const before = row.quantity;
-    const after = before + change;
-    if (after < 0) throw new BadRequestException('Insufficient stock');
-    await this.repo.update(row.id, { quantity: after, version: row.version + 1, updatedAt: new Date() });
-    await this.repo.addHistory({ variantId, changeType, quantityChange: change, quantityBefore: before, quantityAfter: after, notes, createdBy });
-    return { variantId, quantity: after, available: after - row.reservedQuantity };
+    const warehouseId = await this.movement.getDefaultWarehouseId();
+    await this.movement.execute({
+      variantId,
+      warehouseId,
+      movementType: changeType === 'manual_adjustment' ? 'manual_adjustment' : 'adjustment',
+      bucket: 'available',
+      quantity: change,
+      notes,
+      createdBy,
+      reason: changeType,
+    });
+    return this.getStock(variantId);
   }
 
-  async reserveStock(variantId: string, qty: number) {
-    const [row] = await this.repo.findByVariant(variantId);
-    if (!row) throw new NotFoundException('Inventory not found');
-    const available = row.quantity - row.reservedQuantity;
-    if (available < qty) throw new BadRequestException('Insufficient stock');
-    await this.repo.update(row.id, { reservedQuantity: row.reservedQuantity + qty, version: row.version + 1, updatedAt: new Date() });
+  async reserveStock(variantId: string, qty: number, warehouseId?: string) {
+    const whId = warehouseId ?? (await this.movement.getDefaultWarehouseId());
+    await this.movement.execute({
+      variantId,
+      warehouseId: whId,
+      movementType: 'reserve',
+      bucket: 'reserved',
+      quantity: qty,
+    });
     return true;
   }
 
   async reserveStockBatch(items: Array<{ variantId: string; quantity: number }>) {
+    const warehouseId = await this.movement.getDefaultWarehouseId();
     const variantIds = items.map((i) => i.variantId);
     const stock = await this.getStockBatch(variantIds);
     for (const item of items) {
@@ -54,33 +71,93 @@ export class InventoryService {
       if (!row) throw new NotFoundException('Inventory not found');
       if (row.available < item.quantity) throw new BadRequestException('Insufficient stock');
     }
-    for (const item of items) {
-      const [row] = await this.repo.findByVariant(item.variantId);
-      if (!row) throw new NotFoundException('Inventory not found');
-      await this.repo.update(row.id, {
-        reservedQuantity: row.reservedQuantity + item.quantity,
-        version: row.version + 1,
-        updatedAt: new Date(),
+
+    return withTransaction(this.drizzle.db, async (tx) => {
+      for (const item of items) {
+        await this.movement.execute(
+          {
+            variantId: item.variantId,
+            warehouseId,
+            movementType: 'reserve',
+            bucket: 'reserved',
+            quantity: item.quantity,
+          },
+          tx,
+        );
+      }
+      return true;
+    });
+  }
+
+  async releaseStock(variantId: string, qty: number, warehouseId?: string) {
+    const whId = warehouseId ?? (await this.movement.getDefaultWarehouseId());
+    try {
+      await this.movement.execute({
+        variantId,
+        warehouseId: whId,
+        movementType: 'release',
+        bucket: 'reserved',
+        quantity: qty,
       });
+    } catch {
+      // Tolerate over-release during cleanup
     }
-    return true;
   }
 
-  async releaseStock(variantId: string, qty: number) {
-    const [row] = await this.repo.findByVariant(variantId);
-    if (!row) return;
-    await this.repo.update(row.id, { reservedQuantity: Math.max(0, row.reservedQuantity - qty), version: row.version + 1, updatedAt: new Date() });
+  async commitStock(variantId: string, qty: number, referenceId?: string, warehouseId?: string) {
+    const whId = warehouseId ?? (await this.movement.getDefaultWarehouseId());
+    await this.movement.executeBatch([
+      {
+        variantId,
+        warehouseId: whId,
+        movementType: 'sale',
+        bucket: 'available',
+        quantity: qty,
+        referenceType: 'order',
+        referenceId,
+      },
+      {
+        variantId,
+        warehouseId: whId,
+        movementType: 'sale',
+        bucket: 'reserved',
+        quantity: qty,
+        referenceType: 'order',
+        referenceId,
+      },
+    ]);
   }
 
-  async commitStock(variantId: string, qty: number, referenceId?: string) {
-    const [row] = await this.repo.findByVariant(variantId);
-    if (!row) throw new NotFoundException('Inventory not found');
-    const before = row.quantity;
-    const after = before - qty;
-    await this.repo.update(row.id, { quantity: after, reservedQuantity: Math.max(0, row.reservedQuantity - qty), version: row.version + 1, updatedAt: new Date() });
-    await this.repo.addHistory({ variantId, changeType: 'sale', quantityChange: -qty, quantityBefore: before, quantityAfter: after, referenceType: 'order', referenceId });
+  async list(params: InventoryListParams = {}) {
+    const [rows, countResult] = await this.repo.listEnriched(params);
+    const total = countResult[0]?.count ?? 0;
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 50;
+    return {
+      items: rows.map((row) => ({
+        ...row,
+        status: row.available <= 0 ? 'out_of_stock' : row.available <= row.lowStockThreshold ? 'low_stock' : 'in_stock',
+      })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 
-  listAll() { return this.repo.listAll(); }
-  getHistory(variantId: string) { return this.repo.getHistory(variantId); }
+  listAll() {
+    return this.repo.listAll();
+  }
+
+  getHistory(variantId: string) {
+    return this.repo.getHistory(variantId);
+  }
+
+  async getDashboardSummary() {
+    const [summary] = await this.repo.getDashboardSummary();
+    return summary ?? {
+      totalSkus: 0,
+      totalAvailable: 0,
+      totalReserved: 0,
+      lowStockCount: 0,
+      outOfStockCount: 0,
+    };
+  }
 }

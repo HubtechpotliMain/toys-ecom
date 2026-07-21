@@ -2,6 +2,7 @@
 
 import { memo } from 'react';
 import { motion, type MotionValue, useTransform, useReducedMotion } from 'framer-motion';
+import { HERO_TRAIN } from '@/components/hero/HeroLayers/hero-train.constants';
 import styles from '@/components/hero/HeroLayers/hero-train-layer.module.css';
 
 interface TrainDepartureEffectsProps {
@@ -14,29 +15,23 @@ export const TrainDepartureEffects = memo(function TrainDepartureEffects({
   hasStartedDeparting,
 }: TrainDepartureEffectsProps) {
   const reducedMotion = useReducedMotion();
+  const start = HERO_TRAIN.departureStartPx;
+  const end = start + HERO_TRAIN.departureDistancePx;
 
-  // Brake light: fades in quickly when scroll starts (10px - 50px), then fades out (50px - 150px)
   const brakeLightOpacity = useTransform(
     departureProgress,
-    [0, 10, 50, 150, 200],
-    [0, 0, 1, 0, 0]
+    [0, start, start + 40, start + 160, start + 220],
+    [0, 0, 1, 0, 0],
   );
 
-  // Dust effect: fades in as train accelerates (100px - 250px), fades out as it exits (350px - 500px)
   const dustOpacity = useTransform(
     departureProgress,
-    [0, 100, 250, 350, 500],
-    [0, 0, 0.8, 0.8, 0]
-  );
-  
-  // Slightly scale up the dust as the train moves
-  const dustScale = useTransform(
-    departureProgress,
-    [100, 500],
-    [0.9, 1.2]
+    [0, start + 80, start + 320, end - 200, end],
+    [0, 0, 0.65, 0.65, 0],
   );
 
-  // If reduced motion is enabled, simply disable the visual effects
+  const dustScale = useTransform(departureProgress, [start + 80, end], [0.92, 1.12]);
+
   if (reducedMotion || !hasStartedDeparting) return null;
 
   return (

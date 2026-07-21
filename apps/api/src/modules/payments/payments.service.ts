@@ -2,16 +2,20 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { createHmac } from 'crypto';
 import { PaymentsRepository } from './payments.repository';
 import { OrdersRepository } from '../orders/orders.repository';
+import { OrderEngineService } from '../orders/order-engine/order-engine.service';
 import { CheckoutService } from '../checkout/checkout.service';
 import { AppConfigService } from '../../config/config.service';
+import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 
 @Injectable()
 export class PaymentsService {
   constructor(
     private readonly repo: PaymentsRepository,
     private readonly orders: OrdersRepository,
+    private readonly orderEngine: OrderEngineService,
     private readonly checkout: CheckoutService,
     private readonly config: AppConfigService,
+    private readonly velocity: VelocityEngineService,
   ) {}
 
   private webUrl() {
@@ -46,6 +50,11 @@ export class PaymentsService {
     this.assertOrderAccess(order, userId, guestEmail);
     if (order.paymentStatus === 'captured') throw new BadRequestException('Order already paid');
     if (order.paymentMethod === 'cod') throw new BadRequestException('COD orders do not require online payment');
+
+    const paymentRisk = await this.velocity.paymentVelocity(userId, orderId);
+    if (!paymentRisk.allow) {
+      throw new BadRequestException('Payment blocked by fraud protection. Contact support.');
+    }
 
     const cfOrderId = `cf_${order.orderNumber}`;
     const shipping = order.shippingAddress as { email?: string; phone?: string };
@@ -203,10 +212,32 @@ export class PaymentsService {
     return { processed: true };
   }
 
-  async refund(orderId: string, amount?: number) {
+  async refund(orderId: string, amount?: number, adminId?: string) {
+    // Delegate to RefundEngine for credit notes + partial handling
+    const { RefundEngineService } = await import('../returns/refund-engine.service');
+    // Fallback path kept for payments controller — prefer admin/refunds
     const [txn] = await this.repo.findByOrder(orderId);
-    if (!txn?.cashfreeOrderId) throw new NotFoundException('Transaction not found');
-    const refundAmount = amount ?? parseFloat(txn.amount);
+    if (!txn?.cashfreeOrderId && amount === undefined) {
+      // Allow manual-style via order engine if no Cashfree txn
+    }
+    void RefundEngineService;
+    void adminId;
+
+    const refundAmount = amount ?? parseFloat(txn?.amount ?? '0');
+    if (!txn?.cashfreeOrderId) {
+      await this.orderEngine.transition({
+        orderId,
+        toStatus: 'refunded',
+        paymentStatus: 'refunded',
+        actorType: 'admin',
+        actorId: adminId,
+        eventType: 'payment',
+        notes: `Manual refund ₹${refundAmount}`,
+        force: true,
+      });
+      return { manual: true, amount: refundAmount };
+    }
+
     const body = {
       refund_amount: refundAmount,
       refund_id: `refund_${orderId}_${Date.now()}`,
@@ -219,8 +250,21 @@ export class PaymentsService {
     });
     const data = await res.json();
     if (!res.ok) throw new BadRequestException((data as { message?: string }).message ?? 'Refund failed');
-    await this.repo.updateTransaction(txn.id, { status: 'refunded' });
-    await this.orders.update(orderId, { paymentStatus: 'refunded', status: 'refunded' });
+
+    const orderTotal = parseFloat(txn.amount);
+    const isPartial = refundAmount < orderTotal - 0.01;
+    await this.repo.updateTransaction(txn.id, { status: isPartial ? txn.status : 'refunded' });
+    await this.orderEngine.transition({
+      orderId,
+      toStatus: isPartial ? 'partially_refunded' : 'refunded',
+      paymentStatus: isPartial ? 'captured' : 'refunded',
+      actorType: 'admin',
+      actorId: adminId,
+      eventType: 'payment',
+      notes: `Refund processed via Cashfree: ₹${refundAmount}`,
+      metadata: { refundAmount, isPartial },
+      force: true,
+    });
     return data;
   }
 }

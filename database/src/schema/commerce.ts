@@ -76,15 +76,18 @@ export const wishlists = pgTable(
   'wishlists',
   {
     id: id(),
-    userId: uuid('user_id')
-      .notNull()
-      .unique()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    guestId: varchar('guest_id', { length: 255 }),
     shareToken: varchar('share_token', { length: 64 }),
     isPublic: boolean('is_public').notNull().default(false),
     ...timestamps,
   },
-  (table) => [index('idx_wishlists_user').on(table.userId)],
+  (table) => [
+    uniqueIndex('uq_wishlists_user').on(table.userId),
+    uniqueIndex('uq_wishlists_guest').on(table.guestId),
+    index('idx_wishlists_user').on(table.userId),
+    index('idx_wishlists_guest').on(table.guestId),
+  ],
 );
 
 export const wishlistItems = pgTable(
@@ -113,22 +116,51 @@ export const coupons = pgTable(
   {
     id: id(),
     code: varchar('code', { length: 50 }).notNull().unique(),
+    name: varchar('name', { length: 255 }),
     description: text('description'),
-    type: varchar('type', { length: 20 }).notNull(),
+    type: varchar('type', { length: 30 }).notNull(),
+    category: varchar('category', { length: 30 }).notNull().default('standard'),
     value: numeric('value', { precision: 12, scale: 2 }).notNull(),
     minOrderAmount: numeric('min_order_amount', { precision: 12, scale: 2 }),
     maxDiscount: numeric('max_discount', { precision: 12, scale: 2 }),
     usageLimit: integer('usage_limit'),
     usageCount: integer('usage_count').notNull().default(0),
     perUserLimit: integer('per_user_limit').default(1),
+    isStackable: boolean('is_stackable').notNull().default(false),
+    stackGroup: varchar('stack_group', { length: 50 }),
+    buyX: integer('buy_x'),
+    getY: integer('get_y'),
     startsAt: timestamp('starts_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     isActive: boolean('is_active').notNull().default(true),
+    ...metadataColumn,
     ...auditColumns,
     ...timestamps,
     ...softDelete,
   },
-  (table) => [index('idx_coupons_code').on(table.code)],
+  (table) => [
+    index('idx_coupons_code').on(table.code),
+    index('idx_coupons_category').on(table.category, table.isActive),
+  ],
+);
+
+/** Product/category/brand/collection/customer-group scoping for coupons */
+export const couponApplicability = pgTable(
+  'coupon_applicability',
+  {
+    id: id(),
+    couponId: uuid('coupon_id')
+      .notNull()
+      .references(() => coupons.id, { onDelete: 'cascade' }),
+    entityType: varchar('entity_type', { length: 30 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_coupon_applicability').on(table.couponId, table.entityType, table.entityId),
+    index('idx_coupon_applicability_coupon').on(table.couponId),
+    index('idx_coupon_applicability_entity').on(table.entityType, table.entityId),
+  ],
 );
 
 export const couponUsage = pgTable(
@@ -162,6 +194,9 @@ export const orders = pgTable(
     fulfillmentStatus: varchar('fulfillment_status', { length: 30 })
       .notNull()
       .default('unfulfilled'),
+    warehouseId: uuid('warehouse_id'),
+    channel: varchar('channel', { length: 30 }).notNull().default('web'),
+    tags: jsonb('tags').notNull().default([]),
     subtotal: numeric('subtotal', { precision: 12, scale: 2 }).notNull(),
     discountAmount: numeric('discount_amount', { precision: 12, scale: 2 })
       .notNull()
@@ -183,6 +218,8 @@ export const orders = pgTable(
     guestId: varchar('guest_id', { length: 255 }),
     paymentMethod: varchar('payment_method', { length: 20 }).notNull().default('online'),
     reservationExpiresAt: timestamp('reservation_expires_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     notes: text('notes'),
     ...metadataColumn,
     ...timestamps,
@@ -190,7 +227,17 @@ export const orders = pgTable(
   (table) => [
     index('idx_orders_user_created').on(table.userId, table.createdAt),
     index('idx_orders_status').on(table.status, table.createdAt),
+    index('idx_orders_payment_status').on(table.paymentStatus),
     index('idx_orders_number').on(table.orderNumber),
+    index('idx_orders_warehouse').on(table.warehouseId),
+    index('idx_orders_channel').on(table.channel),
+    index('idx_orders_created_at').on(table.createdAt),
+    index('idx_orders_payment_method_created').on(table.paymentMethod, table.createdAt),
+    index('idx_orders_fulfillment_created').on(table.fulfillmentStatus, table.createdAt),
+    index('idx_orders_payment_status_created').on(table.paymentStatus, table.createdAt),
+    index('idx_orders_warehouse_status_created').on(table.warehouseId, table.status, table.createdAt),
+    index('idx_orders_guest_email').on(table.guestEmail),
+    index('idx_orders_updated_at').on(table.updatedAt),
   ],
 );
 
@@ -210,11 +257,20 @@ export const orderItems = pgTable(
     quantity: integer('quantity').notNull(),
     unitPrice: numeric('unit_price', { precision: 12, scale: 2 }).notNull(),
     totalPrice: numeric('total_price', { precision: 12, scale: 2 }).notNull(),
+    discountAmount: numeric('discount_amount', { precision: 12, scale: 2 }).notNull().default('0'),
     gstRate: numeric('gst_rate', { precision: 5, scale: 2 }).notNull(),
     hsnCode: varchar('hsn_code', { length: 20 }),
+    warehouseId: uuid('warehouse_id'),
+    reservedQuantity: integer('reserved_quantity').notNull().default(0),
+    shippedQuantity: integer('shipped_quantity').notNull().default(0),
+    returnedQuantity: integer('returned_quantity').notNull().default(0),
+    refundedQuantity: integer('refunded_quantity').notNull().default(0),
     ...timestamps,
   },
-  (table) => [index('idx_order_items_order').on(table.orderId)],
+  (table) => [
+    index('idx_order_items_order').on(table.orderId),
+    index('idx_order_items_warehouse').on(table.warehouseId),
+  ],
 );
 
 export const cartsRelations = relations(carts, ({ one, many }) => ({

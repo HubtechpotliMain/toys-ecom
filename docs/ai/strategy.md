@@ -1,8 +1,11 @@
 # Khilona Junction — AI Strategy
 
 **Document:** AI Strategy (Deliverable 6)  
-**Version:** 1.0  
-**Last updated:** July 6, 2026
+**Version:** 1.1  
+**Last updated:** July 20, 2026
+
+> **Superseded for architecture by Document 010:** see [`01-architecture.md`](./01-architecture.md), [`02-implementation-plan.md`](./02-implementation-plan.md), [`03-api-contracts.md`](./03-api-contracts.md).  
+> Phase **10.1 AI Foundation** is implemented (Gateway, providers, prompts schema, logging).
 
 All AI capabilities for Khilona Junction with human-in-the-loop rules, architecture, and future roadmap.
 

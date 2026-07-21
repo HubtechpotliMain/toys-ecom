@@ -1,0 +1,118 @@
+/**
+ * Journey platform card interactions — Milestone 5.4
+ * GPU-friendly transforms only; hover gated to fine pointers.
+ */
+
+.card {
+  --journey-lift: -7px;
+  --journey-scale: 1.02;
+  --journey-press: 0.99;
+  --journey-arrow: 6px;
+  --journey-duration: 280ms;
+  --journey-press-duration: 100ms;
+
+  cursor: pointer;
+  transform: translateZ(0);
+  transition:
+    transform var(--journey-duration) ease-out,
+    border-color var(--journey-duration) ease-out,
+    background-color var(--journey-duration) ease-out,
+    box-shadow var(--journey-duration) ease-out;
+}
+
+.label,
+.title,
+.description,
+.cta {
+  transition: color var(--journey-duration) ease-out;
+}
+
+.arrow {
+  transform: translateX(0);
+  transition:
+    color var(--journey-duration) ease-out,
+    transform var(--journey-duration) ease-out;
+}
+
+/* Soft accessible focus — visible ring + gentle joy glow */
+.card:focus-visible {
+  outline: 2px solid hsl(var(--color-joy-500));
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 4px hsl(var(--color-joy-500) / 0.18),
+    var(--shadow-soft);
+}
+
+/*
+ * Hover — only when the device supports true hover.
+ * Touch devices rely on :active feedback instead.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translate3d(0, var(--journey-lift), 0) scale(var(--journey-scale));
+    border-color: hsl(var(--color-joy-400));
+    background-color: color-mix(
+      in srgb,
+      hsl(var(--surface-snow)) 92%,
+      hsl(var(--color-joy-50)) 8%
+    );
+    box-shadow: var(--shadow-lift);
+  }
+
+  .card:hover .label {
+    color: hsl(var(--color-joy-700));
+  }
+
+  .card:hover .title {
+    color: color-mix(in srgb, hsl(var(--surface-ink)) 88%, hsl(var(--color-joy-800)) 12%);
+  }
+
+  .card:hover .description {
+    color: color-mix(in srgb, hsl(var(--surface-ink-muted)) 70%, hsl(var(--surface-ink)) 30%);
+  }
+
+  .card:hover .cta,
+  .card:hover .arrow {
+    color: hsl(var(--color-joy-600));
+  }
+
+  .card:hover .arrow {
+    transform: translateX(var(--journey-arrow));
+  }
+}
+
+/* Pressed feedback — desktop click + mobile touch */
+.card:active {
+  transform: scale(var(--journey-press));
+  transition-duration: var(--journey-press-duration);
+  box-shadow: var(--shadow-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition:
+      border-color var(--journey-duration) ease-out,
+      background-color var(--journey-duration) ease-out,
+      box-shadow var(--journey-duration) ease-out;
+  }
+
+  .label,
+  .title,
+  .description,
+  .cta {
+    transition: color var(--journey-duration) ease-out;
+  }
+
+  .arrow {
+    transition: color var(--journey-duration) ease-out;
+  }
+
+  .card:hover,
+  .card:active {
+    transform: none;
+  }
+
+  .card:hover .arrow {
+    transform: none;
+  }
+}

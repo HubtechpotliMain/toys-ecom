@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CmsService } from './cms.service';
 
 @ApiTags('cms')
@@ -8,17 +10,107 @@ import { CmsService } from './cms.service';
 export class CmsController {
   constructor(private readonly cms: CmsService) {}
 
+  // ─── Public (legacy + experience) ──────────────────────────────────────────
+
   @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
+  @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
   @Public() @Get('blogs') blogs() { return this.cms.listBlogs(); }
   @Public() @Get('blogs/:slug') blog(@Param('slug') slug: string) { return this.cms.getBlog(slug); }
   @Public() @Get('faqs') faqs() { return this.cms.listFaqs(); }
   @Public() @Post('contact') contact(@Body() body: Record<string, unknown>) { return this.cms.submitContact(body); }
+
+  @Public()
+  @Get('cms/pages')
+  @ApiOperation({ summary: 'List published CMS pages' })
+  publicPages(@Query('type') type?: string) {
+    return this.cms.listCmsPages({ pageType: type, status: 'published', limit: 100 });
+  }
+
+  @Public()
+  @Get('cms/pages/:slug')
+  @ApiOperation({ summary: 'Get published page by slug' })
+  publicPage(
+    @Param('slug') slug: string,
+    @Query('locale') locale?: string,
+    @Query('segments') segments?: string,
+    @Query('device') device?: 'desktop' | 'tablet' | 'mobile',
+  ) {
+    return this.cms.getPublishedPage(slug, {
+      locale,
+      segments: segments ? segments.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+      device,
+    });
+  }
+
+  @Public()
+  @Get('cms/homepage')
+  @ApiOperation({ summary: 'CMS-driven homepage blocks when published' })
+  cmsHomepage(
+    @Query('segments') segments?: string,
+    @Query('device') device?: 'desktop' | 'tablet' | 'mobile',
+  ) {
+    return this.cms.getCmsHomepage({
+      segmentSlugs: segments ? segments.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+      device,
+    });
+  }
+
+  @Public()
+  @Get('cms/preview/:token')
+  previewByToken(
+    @Param('token') token: string,
+    @Query('segments') segments?: string,
+    @Query('device') device?: 'desktop' | 'tablet' | 'mobile',
+  ) {
+    return this.cms.resolvePreview(token, {
+      segmentSlugs: segments ? segments.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+      device,
+    });
+  }
+
+  @Public()
+  @Post('cms/events')
+  trackEvent(@Body() body: Record<string, unknown>) {
+    return this.cms.trackContentEvent(body);
+  }
+
+  @Public()
+  @Get('cms/navigation/:location')
+  navigation(@Param('location') location: string) {
+    return this.cms.getNavigation(location);
+  }
+
+  @Public()
+  @Get('cms/widgets/active')
+  activeWidgets() {
+    return this.cms.listActiveWidgets();
+  }
+
+  @Public()
+  @Get('cms/components')
+  publicComponents() {
+    return this.cms.listComponents();
+  }
+
+  @Public()
+  @Post('cms/newsletter')
+  newsletter(@Body() body: { email: string }) {
+    return this.cms.subscribeNewsletter(body.email);
+  }
+
+  // ─── Admin legacy ──────────────────────────────────────────────────────────
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/homepage') adminHomepage() {
     return this.cms.getAdminHomepage();
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage') updateHomepage(@Body() body: Record<string, unknown>) {
     return this.cms.replaceHomepageSections(body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/homepage/categories') adminHomepageCategories() {
+    return this.cms.getAdminShopByCategory();
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/categories') updateHomepageCategories(@Body() body: unknown) {
+    return this.cms.replaceShopByCategory(body);
   }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/banners') adminBanners(@Query('q') q?: string) {
@@ -36,4 +128,340 @@ export class CmsController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Delete('admin/blogs/:id') deleteBlog(@Param('id') id: string) { return this.cms.deleteBlog(id); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/contacts') contacts() { return this.cms.listContacts(); }
+
+  // ─── Admin Experience Platform ─────────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/overview')
+  cmsOverview() { return this.cms.getCmsOverview(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages')
+  listPages(
+    @Query('q') q?: string,
+    @Query('type') pageType?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.cms.listCmsPages({
+      q, pageType, status,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 50,
+    });
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages/:id')
+  getPage(@Param('id') id: string) { return this.cms.getCmsPage(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages')
+  createPage(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.cms.createCmsPage(body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/cms/pages/:id')
+  updatePage(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.cms.updateCmsPage(id, body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/cms/pages/:id')
+  deletePage(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.deleteCmsPage(id, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/publish')
+  publishPage(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.publishCmsPage(id, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/unpublish')
+  unpublishPage(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.unpublishCmsPage(id, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/submit-review')
+  submitReview(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.submitCmsPageReview(id, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages/:id/versions')
+  pageVersions(@Param('id') id: string) { return this.cms.listCmsPageVersions(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/versions/:version/restore')
+  restoreVersion(
+    @Param('id') id: string,
+    @Param('version') version: string,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.cms.restoreCmsPageVersion(id, Number(version), admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/components')
+  adminComponents() { return this.cms.listComponents(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/templates')
+  templates(@Query('type') type?: string) { return this.cms.listTemplates(type); }
+
+  // Preview + blocks (14.2)
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages/:id/preview')
+  previewPage(@Param('id') id: string) { return this.cms.previewPage(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Put('admin/cms/pages/:id/blocks')
+  saveBlocks(@Param('id') id: string, @Body() body: { blocks: unknown[] }, @CurrentUser() admin: JwtPayload) {
+    return this.cms.saveBlocks(id, body.blocks ?? [], admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/blocks')
+  addBlock(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.cms.addBlock(id, body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/cms/pages/:id/blocks/:blockId')
+  removeBlock(@Param('id') id: string, @Param('blockId') blockId: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.removeBlock(id, blockId, admin.sub);
+  }
+
+  // Menus (14.3)
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/menus')
+  menus() { return this.cms.listMenus(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/menus/:id')
+  getMenu(@Param('id') id: string) { return this.cms.getMenu(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/menus')
+  createMenu(@Body() body: Record<string, unknown>) { return this.cms.createMenu(body); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/cms/menus/:id')
+  updateMenu(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.cms.updateMenu(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/cms/menus/:id')
+  deleteMenu(@Param('id') id: string) { return this.cms.deleteMenu(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Put('admin/cms/menus/:id/items')
+  replaceMenuItems(@Param('id') id: string, @Body() body: { items: Array<Record<string, unknown>> }) {
+    return this.cms.replaceMenuItems(id, body.items ?? []);
+  }
+
+  // Widgets
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/widgets')
+  widgets() { return this.cms.listWidgets(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/widgets')
+  createWidget(@Body() body: Record<string, unknown>) { return this.cms.createWidget(body); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/cms/widgets/:id')
+  updateWidget(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.cms.updateWidget(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/cms/widgets/:id')
+  deleteWidget(@Param('id') id: string) { return this.cms.deleteWidget(id); }
+
+  // FAQs (14.3)
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/faqs')
+  adminFaqs(@Query('q') q?: string) { return this.cms.listAllFaqs(q); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/faqs')
+  createFaq(@Body() body: Record<string, unknown>) { return this.cms.createFaqAdmin(body); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/cms/faqs/:id')
+  updateFaq(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.cms.updateFaqAdmin(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/cms/faqs/:id')
+  deleteFaq(@Param('id') id: string) { return this.cms.deleteFaqAdmin(id); }
+
+  // Policies (14.3)
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/policies')
+  adminPolicies(@Query('q') q?: string, @Query('type') type?: string) {
+    return this.cms.listPolicies({ q, type });
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/policies/:id')
+  getPolicy(@Param('id') id: string) { return this.cms.getPolicy(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/policies')
+  createPolicy(@Body() body: Record<string, unknown>) { return this.cms.createPolicy(body); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/cms/policies/:id')
+  updatePolicy(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.cms.updatePolicy(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/cms/policies/:id')
+  deletePolicy(@Param('id') id: string) { return this.cms.deletePolicy(id); }
+
+  // Blog detail for editor
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/blogs/:id')
+  getBlogAdmin(@Param('id') id: string) { return this.cms.getBlogById(id); }
+
+  // ─── 14.4 Templates & personalization ──────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/templates')
+  createTemplate(@Body() body: Record<string, unknown>) {
+    return this.cms.createTemplate(body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/templates/:id/create-page')
+  createFromTemplate(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.cms.createPageFromTemplate(id, body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/segments')
+  segmentOptions() { return this.cms.listSegmentOptions(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/schedule')
+  schedulePage(
+    @Param('id') id: string,
+    @Body() body: { scheduledAt: string },
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.cms.scheduleCmsPage(id, body.scheduledAt, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/process-scheduled')
+  processScheduled(@CurrentUser() admin: JwtPayload) {
+    return this.cms.processScheduledPublishes(admin.sub);
+  }
+
+  // ─── 14.5 AI & localization ────────────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/ai/landing')
+  aiLanding(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.cms.generateLandingAi(body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/ai/blog')
+  aiBlog(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.cms.generateBlogAi(body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/ai/faqs')
+  aiFaqs(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.cms.generateFaqsAi(body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/locales')
+  locales() { return this.cms.listLocales(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages/:id/translations')
+  translations(@Param('id') id: string) { return this.cms.listTranslations(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Put('admin/cms/pages/:id/translations/:locale')
+  upsertTranslation(
+    @Param('id') id: string,
+    @Param('locale') locale: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.cms.upsertTranslation(id, locale, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/translations/:locale/publish')
+  publishTranslation(@Param('id') id: string, @Param('locale') locale: string) {
+    return this.cms.publishTranslation(id, locale);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/translations/:locale/ai')
+  aiTranslate(
+    @Param('id') id: string,
+    @Param('locale') locale: string,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.cms.aiTranslatePage(id, locale, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages/:id/hreflang')
+  hreflang(@Param('id') id: string) { return this.cms.buildHreflang(id); }
+
+  // ─── 14.6 Preview, analytics, audit ────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/pages/:id/preview-token')
+  createPreviewToken(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.cms.createPreviewToken(id, body, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/pages/:id/preview-tokens')
+  listPreviewTokens(@Param('id') id: string) { return this.cms.listPreviewTokens(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/analytics')
+  analytics(@Query('days') days?: string) {
+    return this.cms.contentAnalytics(days ? Number(days) : 30);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/audit')
+  audit(
+    @Query('entityType') entityType?: string,
+    @Query('entityId') entityId?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.cms.auditLog({
+      entityType,
+      entityId,
+      limit: limit ? Number(limit) : 50,
+    });
+  }
 }

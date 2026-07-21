@@ -1,0 +1,33 @@
+/**
+ * Layer 2 — Station Hall Image
+ *
+ * The architectural station hall artwork sits here.
+ * When STATION_HALL_ASSETS_READY = false, this layer is skipped.
+ *
+ * The purpose-built crops stay centered so the pillars frame an empty center.
+ * A slightly raised desktop focal point preserves more of the ceiling while
+ * the taller section keeps the marble floor in view.
+ */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 44%;
+  opacity: 1;
+}
+
+@media (max-width: 1023px) {
+  .image {
+    object-position: 50% 40%;
+  }
+}

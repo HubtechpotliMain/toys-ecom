@@ -21,8 +21,43 @@ export class InMemoryStore {
     this.data.set(key, { value, expiresAt });
   }
 
+  async incr(key: string, ttlSeconds?: number): Promise<number> {
+    this.purgeExpired(key);
+    const current = Number(this.data.get(key)?.value ?? 0) + 1;
+    const existing = this.data.get(key);
+    const expiresAt =
+      existing?.expiresAt ?? (ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined);
+    this.data.set(key, { value: String(current), expiresAt });
+    return current;
+  }
+
+  async expire(key: string, ttlSeconds: number): Promise<void> {
+    this.purgeExpired(key);
+    const entry = this.data.get(key);
+    if (!entry) return;
+    this.data.set(key, { ...entry, expiresAt: Date.now() + ttlSeconds * 1000 });
+  }
+
+  async ttl(key: string): Promise<number> {
+    this.purgeExpired(key);
+    const entry = this.data.get(key);
+    if (!entry) return -2;
+    if (!entry.expiresAt) return -1;
+    return Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 1000));
+  }
+
   async del(key: string): Promise<void> {
     this.data.delete(key);
+  }
+
+  scanKeys(pattern: string): string[] {
+    const prefix = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern;
+    const keys: string[] = [];
+    for (const key of this.data.keys()) {
+      this.purgeExpired(key);
+      if (this.data.has(key) && key.startsWith(prefix)) keys.push(key);
+    }
+    return keys;
   }
 
   async ping(): Promise<string> {

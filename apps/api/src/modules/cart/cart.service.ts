@@ -1,13 +1,16 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Inject, forwardRef } from '@nestjs/common';
 import type { Cart, CartItem, CartPreviewInput, CartTotals, SavedCartItem } from '@repo/types';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+import { MarketingEventBusService } from '../marketing/events/marketing-event-bus.service';
+import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
+const CART_ABANDON_DELAY_MS = 3600000; // 1 hour
 
 @Injectable()
 export class CartService {
@@ -16,6 +19,9 @@ export class CartService {
     private readonly pricing: PricingService,
     private readonly settings: SettingsService,
     private readonly analytics: ProductAnalyticsService,
+    private readonly marketingBus: MarketingEventBusService,
+    @Optional() @Inject(forwardRef(() => CxEventPublisher))
+    private readonly cxEvents?: CxEventPublisher,
   ) {}
 
   private async resolveCart(userId?: string, guestId?: string) {
@@ -224,6 +230,20 @@ export class CartService {
     if (existing) await this.repo.updateItem(existing.id, newQty);
     else await this.repo.addItem({ cartId: cart.id, variantId, quantity });
     void this.analytics.recordAddToCart(variantId);
+    this.marketingBus.scheduleCartAbandonmentCheck(cart.id, userId, CART_ABANDON_DELAY_MS);
+    if (userId) {
+      this.marketingBus.emit({
+        eventType: 'cart.updated',
+        userId,
+        payload: { cartId: cart.id, action: 'add_item', variantId, quantity },
+      });
+    }
+    this.cxEvents?.emit({
+      eventType: 'cart.item_added',
+      userId,
+      guestId,
+      payload: { cartId: cart.id, variantId, quantity },
+    });
     return this.getCart(userId, guestId);
   }
 
@@ -241,6 +261,12 @@ export class CartService {
 
   async removeItem(itemId: string, userId?: string, guestId?: string) {
     await this.repo.removeItem(itemId);
+    this.cxEvents?.emit({
+      eventType: 'cart.item_removed',
+      userId,
+      guestId,
+      payload: { itemId },
+    });
     return this.getCart(userId, guestId);
   }
 

@@ -1,0 +1,146 @@
+/**
+ * Layer 5 (dust) & 6 (vignette) CSS — Station Hall Dust and Vignette
+ *
+ * Dust motes:
+ *   Mirrors the Hero's atmospheric-dust-layer.module.css exactly.
+ *   Uses the same CSS custom property pattern:
+ *   --sh-dust-x, --sh-dust-y, --sh-dust-size, --sh-dust-color,
+ *   --sh-dust-dur, --sh-dust-delay, --sh-dust-dx, --sh-dust-dy,
+ *   --sh-dust-o-min, --sh-dust-o-max, --sh-dust-o-mid
+ *
+ * Vignette:
+ *   A soft radial vignette that darkens the four edges very subtly,
+ *   plus top/bottom directional fades for seamless section transitions.
+ */
+
+/* ─── Dust mote field ────────────────────────────────────────────────────── */
+
+.dustField {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mote {
+  position: absolute;
+  top: var(--sh-dust-y);
+  left: var(--sh-dust-x);
+  width: var(--sh-dust-size);
+  height: var(--sh-dust-size);
+  border-radius: 50%;
+  background: var(--sh-dust-color);
+  opacity: var(--sh-dust-o-min);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0.6px);
+  animation: sh-dust-float var(--sh-dust-dur) ease-in-out var(--sh-dust-delay) infinite alternate;
+}
+
+/* Progressive disclosure — tablet & desktop get more motes */
+.fromTablet {
+  display: none;
+}
+.fromDesktop {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .fromTablet {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .fromDesktop {
+    display: block;
+  }
+}
+
+@keyframes sh-dust-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: var(--sh-dust-o-min);
+  }
+  50% {
+    transform: translate3d(var(--sh-dust-dx), var(--sh-dust-dy), 0) scale(1.04);
+    opacity: var(--sh-dust-o-max);
+  }
+}
+
+/* ─── Vignette frame ─────────────────────────────────────────────────────── */
+
+.vignetteFrame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 
+ * Outer edge vignette — very soft, warm-tinted dark
+ * NOT pure black — matches the amber warmth of the room.
+ */
+.vignetteEdge {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 105% 100% at 50% 50%,
+    transparent 42%,
+    rgba(72, 48, 18, 0.06) 68%,
+    rgba(58, 38, 12, 0.11) 88%,
+    rgba(45, 28, 8,  0.14) 100%
+  );
+}
+
+/*
+ * Top transition fade — blends smoothly from Hero section above.
+ * Matches the hero background's amber/cream base colour (#f2ebe0 area).
+ */
+.vignetteTop {
+  position: absolute;
+  inset-x: 0;
+  top: 0;
+  height: 10rem;
+  background: linear-gradient(
+    180deg,
+    rgba(242, 235, 224, 0.55) 0%,
+    rgba(245, 240, 232, 0.28) 40%,
+    transparent 100%
+  );
+}
+
+/* Mobile: shallower top fade (hero exits higher on small screens) */
+@media (max-width: 767px) {
+  .vignetteTop {
+    height: 7rem;
+  }
+}
+
+/*
+ * Bottom transition fade — flows into the next section (e.g., ShopByPassion).
+ */
+.vignetteBottom {
+  position: absolute;
+  inset-x: 0;
+  bottom: 0;
+  height: 8rem;
+  background: linear-gradient(
+    0deg,
+    rgba(245, 240, 232, 0.5) 0%,
+    rgba(248, 244, 236, 0.25) 45%,
+    transparent 100%
+  );
+}
+
+/* ─── Accessibility ──────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .mote {
+    animation: none;
+    will-change: auto;
+    opacity: var(--sh-dust-o-mid);
+    transform: translate3d(0, 0, 0);
+  }
+}

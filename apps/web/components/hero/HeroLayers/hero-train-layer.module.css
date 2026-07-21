@@ -11,20 +11,19 @@
  */
 
 .stack {
-  --hero-train-mobile-width: 96%;
-  --hero-train-tablet-width: 85%;
+  --hero-train-mobile-width: 98%;
+  --hero-train-tablet-width: 74%;
   --hero-train-desktop-width: 72%;
-  --hero-train-mobile-bottom: 15%;
-  --hero-train-tablet-bottom: 18%;
-  --hero-train-mobile-extra-drop: 8px;
-  --hero-train-tablet-extra-drop: 25px;
+  --hero-train-mobile-bottom: 32%;
+  --hero-train-tablet-bottom: 28%;
+  --hero-train-mobile-extra-drop: 0px;
+  --hero-train-tablet-extra-drop: 16px;
   --hero-bg-aspect: 1.777;
-  --hero-first-rail: 0.137;
-  --hero-wheel-nudge: 0.010;
-  /* Duration / delay / easing overridden by inline style from HeroTrainLayer.tsx */
+  --hero-first-rail: 0.18;
+  --hero-wheel-nudge: 0.004;
   --hero-train-enter-duration: 3s;
   --hero-train-enter-delay: 0.5s;
-  --hero-train-easing: cubic-bezier(0.05, 0.72, 0.18, 1);
+  --hero-train-easing: cubic-bezier(0.22, 1, 0.36, 1);
   --hero-train-brake-dust-max: 0.16;
   --hero-train-brake-dust-delay: 3.55s;
   --hero-train-brake-dust-duration: 0.7s;
@@ -34,36 +33,33 @@
   user-select: none;
   transform-origin: bottom right;
   left: auto;
+  /* Rear (ending) flush to the viewport right edge when parked */
   right: 0;
-  width: clamp(90%, var(--hero-train-mobile-width), 98%);
-  /* Mobile: first railway track just under the platform */
+  width: clamp(84%, var(--hero-train-mobile-width), 94%);
+  /* Mobile: lifted onto the rail / platform line */
   bottom: max(4.5%, calc(var(--hero-train-mobile-bottom) - var(--hero-train-mobile-extra-drop)));
-  transform: translate3d(115%, 0, 0);
+  /* Translate X is owned by Framer Motion (arrival + departure). */
   will-change: transform;
 }
 
 .enter {
-  animation-name: hero-train-arrive;
-  animation-duration: var(--hero-train-enter-duration);
-  animation-timing-function: var(--hero-train-easing);
-  animation-delay: var(--hero-train-enter-delay);
-  animation-fill-mode: both;
-  /*
-   * Motion blur during travel — gives the sensation of real speed without
-   * being distracting. Values are intentionally tiny; the effect is felt
-   * subconsciously rather than seen.
-   * Cleared to zero in .parked so the stopped train is pixel-sharp.
-   */
-  filter: blur(0.6px);
+  /* Motion blur only — arrival X is Framer-driven */
   transition: filter 0.6s ease-out;
 }
 
 .parked {
-  animation: none !important;
-  transform: translate3d(0, 0, 0) !important;
-  /* Snap to sharp once stopped — no residual blur */
   filter: blur(0) !important;
   transition: filter 0.4s ease-out !important;
+  right: 0;
+  left: auto;
+}
+
+/* Keep layout anchors while Framer drives departure X — never snap back to off-screen */
+.departing {
+  filter: blur(0) !important;
+  right: 0;
+  left: auto;
+  will-change: transform;
 }
 
 .body {
@@ -175,30 +171,15 @@
 }
 
 /*
- * Keyframe: starts from 115% so there is zero flash-of-train on
- * ultra-wide (2560px+) viewports. Lands at exactly (0,0,0) — the
- * final parked position set by CSS layout (.stack right: 0).
- *
- * The premium cubic-bezier (0.05, 0.72, 0.18, 1) applied via
- * --hero-train-easing does all the heavy lifting:
- *   0–15%  of progress: gentle acceleration (train leaving depot)
- *   15–70% of progress: comfortable cruise speed
- *   70–100%: long, smooth deceleration → dead stop at exactly t=1
+ * Arrival X is Framer-driven in HeroTrainLayer — keep keyframes unused
+ * so CSS cannot fight motion transforms on desktop.
  */
 @keyframes hero-train-arrive {
   from {
-    transform: translate3d(115%, 0, 0);
-    filter: blur(0.8px);
-  }
-  15% {
-    filter: blur(0.6px);
-  }
-  70% {
-    filter: blur(0.5px);
+    transform: translate3d(105%, 0, 0);
   }
   to {
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
@@ -216,41 +197,40 @@
 
 @media (min-width: 360px) {
   .stack {
-    width: clamp(90%, var(--hero-train-mobile-width), 98%);
+    width: clamp(86%, var(--hero-train-mobile-width), 94%);
   }
 }
 
 @media (min-width: 390px) {
   .stack {
-    width: clamp(92%, var(--hero-train-mobile-width), 98%);
+    width: clamp(88%, var(--hero-train-mobile-width), 96%);
   }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
   .stack {
-    width: clamp(78%, var(--hero-train-tablet-width), 90%);
+    width: clamp(62%, var(--hero-train-tablet-width), 74%);
     bottom: max(4%, calc(var(--hero-train-tablet-bottom) - var(--hero-train-tablet-extra-drop)));
   }
 }
 
 /*
  * Desktop — first rail under platform, stable across aspect ratios.
- * Background is object-cover + object-bottom. Rail distance from the
- * container bottom = (fraction of BG height) * coverScale:
- *   coverScale * ih = max(cqi / aspect, cqb)
+ * Rear stays at right: 0; width keeps the nose from rushing across the station.
  */
 @media (min-width: 1024px) {
   .stack {
-    width: clamp(64%, var(--hero-train-desktop-width), 78%);
+    width: clamp(62%, var(--hero-train-desktop-width), 78%);
     left: auto;
     right: 0;
+    /* Modest lift so the consist clears toys without floating on the facade */
     bottom: clamp(
-      4%,
+      6%,
       calc(
         (var(--hero-first-rail) - var(--hero-wheel-nudge)) *
-          max(100cqi / var(--hero-bg-aspect), 100cqb)
+          max(100cqi / var(--hero-bg-aspect), 100cqb) + 3.5cm
       ),
-      22%
+      32%
     );
   }
 
@@ -262,25 +242,25 @@
 
 @media (min-width: 1280px) {
   .stack {
-    width: clamp(66%, var(--hero-train-desktop-width), 76%);
+    width: clamp(64%, var(--hero-train-desktop-width), 76%);
   }
 }
 
 @media (min-width: 1440px) {
   .stack {
-    width: clamp(68%, var(--hero-train-desktop-width), 76%);
+    width: clamp(64%, var(--hero-train-desktop-width), 76%);
   }
 }
 
 @media (min-width: 1600px) {
   .stack {
-    width: clamp(68%, var(--hero-train-desktop-width), 74%);
+    width: clamp(64%, var(--hero-train-desktop-width), 74%);
   }
 }
 
 @media (min-width: 1920px) {
   .stack {
-    width: clamp(66%, var(--hero-train-desktop-width), 72%);
+    width: clamp(62%, var(--hero-train-desktop-width), 72%);
   }
 }
 

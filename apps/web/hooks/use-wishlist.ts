@@ -10,68 +10,74 @@ import { useAuth } from '@/hooks/use-auth';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Server-side wishlist for auth + guest (X-Guest-Id); local store is fallback only */
 export function useWishlist() {
   const queryClient = useQueryClient();
   const { token, isAuthenticated } = useAuth();
   const guestStore = useWishlistStore();
+  const guestId = clientAuth.getGuestId();
 
   const query = useQuery({
-    queryKey: queryKeys.wishlist,
+    queryKey: [...queryKeys.wishlist, token ?? guestId],
     queryFn: async () => {
-      if (!token) return guestStore.toWishlistItems();
-      const res = await wishlistApi.getWishlist(token);
-      return res.data ?? [];
+      try {
+        const res = await wishlistApi.getWishlist(token, guestId);
+        return res.data ?? [];
+      } catch {
+        return isAuthenticated ? [] : guestStore.toWishlistItems();
+      }
     },
-    enabled: isAuthenticated ? !!token : true,
+    enabled: Boolean(token || guestId),
   });
 
   const toggleMutation = useMutation({
     mutationFn: async (input: GuestWishlistItem & { wishlistItemId?: string }) => {
-      const canUseApi = token && UUID_RE.test(input.variantId);
-      if (canUseApi) {
-        const items = query.data ?? [];
-        const existing = items.find((w) => w.variantId === input.variantId);
-        if (existing) {
-          const res = await wishlistApi.removeItem(existing.id, token);
-          return res.data ?? [];
+      if (!UUID_RE.test(input.variantId)) {
+        if (guestStore.isGuestWishlisted(input.variantId)) {
+          guestStore.removeGuestItem(input.variantId);
+          return guestStore.toWishlistItems();
         }
-        const res = await wishlistApi.addItem(input.variantId, token);
-        return res.data ?? [];
-      }
-      if (guestStore.isGuestWishlisted(input.variantId)) {
-        guestStore.removeGuestItem(input.variantId);
+        guestStore.addGuestItem(input);
         return guestStore.toWishlistItems();
       }
-      guestStore.addGuestItem(input);
-      return guestStore.toWishlistItems();
+
+      const items = query.data ?? [];
+      const existing = items.find((w) => w.variantId === input.variantId);
+      if (existing) {
+        const res = await wishlistApi.removeItem(existing.id, token, guestId);
+        return res.data ?? [];
+      }
+      const res = await wishlistApi.addItem(input.variantId, token, guestId);
+      return res.data ?? [];
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.wishlist, data);
+      queryClient.setQueryData([...queryKeys.wishlist, token ?? guestId], data);
     },
   });
 
   const removeMutation = useMutation({
     mutationFn: async (item: WishlistItem) => {
-      if (token && !item.id.startsWith('guest-')) {
-        const res = await wishlistApi.removeItem(item.id, token);
-        return res.data ?? [];
+      if (item.id.startsWith('guest-')) {
+        guestStore.removeGuestItem(item.variantId);
+        return guestStore.toWishlistItems();
       }
-      guestStore.removeGuestItem(item.variantId);
-      return guestStore.toWishlistItems();
+      const res = await wishlistApi.removeItem(item.id, token, guestId);
+      return res.data ?? [];
     },
-    onSuccess: (data) => queryClient.setQueryData(queryKeys.wishlist, data),
+    onSuccess: (data) =>
+      queryClient.setQueryData([...queryKeys.wishlist, token ?? guestId], data),
   });
 
   const moveToCartMutation = useMutation({
     mutationFn: async (itemId: string) => {
-      if (!token) throw new Error('Sign in to move to cart');
-      const res = await wishlistApi.moveToCart(itemId, token);
+      const res = await wishlistApi.moveToCart(itemId, token, guestId);
       return res.data ?? [];
     },
-    onSuccess: (data) => queryClient.setQueryData(queryKeys.wishlist, data),
+    onSuccess: (data) =>
+      queryClient.setQueryData([...queryKeys.wishlist, token ?? guestId], data),
   });
 
-  const items = query.data ?? (isAuthenticated ? [] : guestStore.toWishlistItems());
+  const items = query.data ?? [];
 
   return {
     items,
@@ -79,9 +85,9 @@ export function useWishlist() {
     isLoading: query.isLoading,
     isWishlisted: (variantId: string) =>
       items.some((w) => w.variantId === variantId) || guestStore.isGuestWishlisted(variantId),
-    toggle: toggleMutation.mutate,
-    remove: removeMutation.mutate,
-    moveToCart: moveToCartMutation.mutate,
-    refetch: query.refetch,
+    toggle: toggleMutation.mutateAsync,
+    remove: removeMutation.mutateAsync,
+    moveToCart: moveToCartMutation.mutateAsync,
+    isToggling: toggleMutation.isPending,
   };
 }

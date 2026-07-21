@@ -1,0 +1,14 @@
+/**
+ * Station entrance — soft continuation of the Hero morning atmosphere.
+ * Extremely subtle vertical wash only; no textures, radials, or hard edges.
+ */
+
+.section {
+  background: linear-gradient(
+    180deg,
+    #f3efe8 0%,
+    #f8f6f2 22%,
+    #fafaf8 48%,
+    #fafaf8 100%
+  );
+}

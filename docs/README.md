@@ -41,6 +41,7 @@ This hub is the single entry point for all engineering, product, and operational
 |----------|-------------|
 | [Architecture Overview](architecture/overview.md) | Quick-reference system summary |
 | [Product Discovery Engine](discovery/README.md) | Explore navigation, taxonomy, landing pages (005.2A) |
+| [Analytics & BI Platform](analytics/01-architecture.md) | Document 015 — Event Gateway, dashboards, reports, forecasts |
 | [Database Schema](database/schema.md) | 69-table PostgreSQL schema reference |
 | [API Reference](api/README.md) | REST API documentation |
 | [Deployment](deployment/README.md) | Deployment runbooks and procedures |

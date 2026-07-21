@@ -1,8 +1,26 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  DEFAULT_SHOP_BY_CATEGORY_CONFIG,
+  replaceShopByCategorySchema,
+  shopByCategoryConfigSchema,
+  type ShopByCategoryConfig,
+  type ShopByCategoryPayload,
+} from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogService } from '../catalog/catalog.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { CmsRepository } from './cms.repository';
+import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher.service';
+import { PageEngineService } from './engines/page-engine.service';
+import { ComponentRegistryService } from './engines/component-registry.service';
+import { TemplateEngineService } from './engines/template-engine.service';
+import { PersonalizationEngineService, type PersonalizationContext } from './engines/personalization-engine.service';
+import { CmsAiEngineService } from './engines/cms-ai-engine.service';
+import { LocalizationEngineService } from './engines/localization-engine.service';
+import { PreviewTokenService } from './engines/preview-token.service';
+import { CmsAnalyticsService } from './engines/cms-analytics.service';
+import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.service';
+import type { CmsPageBlock } from './cms.constants';
 
 const DEFAULT_ANNOUNCEMENTS = [
   'Free shipping on orders above ₹999',
@@ -11,20 +29,113 @@ const DEFAULT_ANNOUNCEMENTS = [
   'Same day dispatch on select items',
 ];
 
+const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
+
+function parseShopByCategoryConfig(raw: string | null | undefined): ShopByCategoryConfig {
+  try {
+    const parsed = raw ? JSON.parse(raw) : {};
+    return shopByCategoryConfigSchema.parse({
+      ...DEFAULT_SHOP_BY_CATEGORY_CONFIG,
+      ...parsed,
+    });
+  } catch {
+    return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG };
+  }
+}
+
 @Injectable()
 export class CmsService {
   constructor(
     private readonly repo: CmsRepository,
     private readonly catalog: CatalogService,
     private readonly reviews: ReviewsService,
+    @Inject(forwardRef(() => SearchSyncPublisherService))
+    private readonly searchSync: SearchSyncPublisherService,
+    private readonly pages: PageEngineService,
+    private readonly components: ComponentRegistryService,
+    private readonly templates: TemplateEngineService,
+    private readonly personalization: PersonalizationEngineService,
+    private readonly cmsAi: CmsAiEngineService,
+    private readonly localization: LocalizationEngineService,
+    private readonly previewTokens: PreviewTokenService,
+    private readonly analytics: CmsAnalyticsService,
+    private readonly cacheInvalidation: CmsCacheInvalidationService,
   ) {}
+
+  private bumpCache(source: string, actorId?: string) {
+    void this.cacheInvalidation.invalidateContent(source, actorId);
+  }
 
   getHomepage() {
     return Promise.all([this.repo.listBanners(), this.repo.listHero(), this.repo.listHomepage()]);
   }
 
+  async getShopByCategory(): Promise<ShopByCategoryPayload> {
+    try {
+      return await this.loadShopByCategory();
+    } catch (err) {
+      // Missing table / migrate not run — never take down the homepage
+      console.error('[cms] getShopByCategory failed', err);
+      return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG, enabled: false, categories: [] };
+    }
+  }
+
+  private async loadShopByCategory(): Promise<ShopByCategoryPayload> {
+    let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: SHOP_BY_CATEGORY_TYPE,
+        title: DEFAULT_SHOP_BY_CATEGORY_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_SHOP_BY_CATEGORY_CONFIG),
+        sortOrder: 30,
+        isActive: true,
+      });
+      section = created!;
+    }
+
+    const config = parseShopByCategoryConfig(section.config);
+    const enabled = config.enabled && section.isActive;
+
+    if (!enabled) {
+      return { ...config, enabled: false, categories: [] };
+    }
+
+    let rows = await this.repo.listShopByCategoryItems(section.id, config.maxCategories);
+
+    // Bootstrap: no mappings yet — attach top active categories once
+    if (rows.length === 0) {
+      const activeIds = await this.repo.listActiveCategoryIds(config.maxCategories);
+      if (activeIds.length > 0) {
+        await this.repo.replaceHomepageCategoryItems(section.id, activeIds);
+        rows = await this.repo.listShopByCategoryItems(section.id, config.maxCategories);
+      }
+    }
+
+    return {
+      ...config,
+      enabled: true,
+      categories: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        image: row.image,
+        productCount: Number(row.productCount ?? 0),
+        sortOrder: row.sortOrder,
+      })),
+    };
+  }
+
   async getHomepageData() {
-    const [banners, hero, sections] = await this.getHomepage();
+    const [banners, hero, sections] = await Promise.all([
+      this.repo.listBanners(),
+      this.repo.listHero(),
+      this.repo.listHomepage(),
+    ]);
+
+    // Isolated so CMS/mapping failures never blank the whole homepage
+    const shopByCategory = await this.getShopByCategory();
+
     const [
       categories,
       brands,
@@ -63,32 +174,120 @@ export class CmsService {
       trendingProducts,
       featuredReviews,
       announcements,
+      shopByCategory,
     };
+  }
+
+  async getAdminShopByCategory() {
+    let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: SHOP_BY_CATEGORY_TYPE,
+        title: DEFAULT_SHOP_BY_CATEGORY_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_SHOP_BY_CATEGORY_CONFIG),
+        sortOrder: 30,
+        isActive: true,
+      });
+      section = created!;
+    }
+
+    const config = parseShopByCategoryConfig(section.config);
+    const categories = await this.repo.listAllCategoriesWithSelection(section.id);
+
+    const sorted = [...categories].sort((a, b) => {
+      if (a.selected && b.selected) {
+        return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      }
+      if (a.selected) return -1;
+      if (b.selected) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return {
+      sectionId: section.id,
+      config,
+      categories: sorted.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        imageUrl: c.imageUrl,
+        productCount: Number(c.productCount ?? 0),
+        selected: Boolean(c.selected),
+        sortOrder: c.sortOrder == null ? null : Number(c.sortOrder),
+      })),
+    };
+  }
+
+  async replaceShopByCategory(body: unknown) {
+    const input = replaceShopByCategorySchema.parse(body);
+    let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: SHOP_BY_CATEGORY_TYPE,
+        title: input.config.heading,
+        config: JSON.stringify(input.config),
+        sortOrder: 30,
+        isActive: input.config.enabled,
+      });
+      section = created!;
+    } else {
+      await this.repo.updateHomepage(section.id, {
+        title: input.config.heading,
+        config: JSON.stringify(input.config),
+        isActive: input.config.enabled,
+      });
+    }
+
+    const limitedIds = input.categoryIds.slice(0, input.config.maxCategories);
+    await this.repo.replaceHomepageCategoryItems(section.id, limitedIds);
+    this.bumpCache('homepage_categories');
+    return this.getAdminShopByCategory();
   }
 
   listBlogs() { return this.repo.listBlogs(); }
   async getBlog(slug: string) {
     const [b] = await this.repo.findBlog(slug);
     if (!b) throw new NotFoundException('Blog not found');
+    void this.analytics.track({
+      entityType: 'blog',
+      entityId: String(b.id),
+      eventType: 'blog_view',
+      path: `/blog/${slug}`,
+    });
     return b;
   }
   async createBlog(data: Record<string, unknown>) {
     const slug = (data.slug as string) || slugify(data.title as string);
     const [b] = await this.repo.createBlog({ ...data, slug, publishedAt: data.isPublished ? new Date() : null } as never);
+    this.bumpCache('create_blog');
+    void this.searchSync.publishUpsert('blog', b!.id, 'cms');
     return b;
   }
   async updateBlog(id: string, data: Record<string, unknown>) {
     const [b] = await this.repo.updateBlog(id, { ...data, publishedAt: data.isPublished ? new Date() : undefined } as never);
     if (!b) throw new NotFoundException('Blog not found');
+    this.bumpCache('update_blog');
+    void this.searchSync.publishUpsert('blog', id, 'cms');
     return b;
   }
 
   listFaqs() { return this.repo.listFaqs(); }
-  createBanner(d: Record<string, unknown>) { return this.repo.createBanner(d as never); }
-  updateBanner(id: string, d: Record<string, unknown>) { return this.repo.updateBanner(id, d as never); }
+  async createBanner(d: Record<string, unknown>) {
+    const row = await this.repo.createBanner(d as never);
+    this.bumpCache('create_banner');
+    return row;
+  }
+  async updateBanner(id: string, d: Record<string, unknown>) {
+    const row = await this.repo.updateBanner(id, d as never);
+    this.bumpCache('update_banner');
+    return row;
+  }
   async deleteBanner(id: string) {
     const [b] = await this.repo.softDeleteBanner(id);
     if (!b) throw new NotFoundException('Banner not found');
+    this.bumpCache('delete_banner');
     return b;
   }
   listAllBanners(q?: string) { return this.repo.listAllBanners(q); }
@@ -96,6 +295,8 @@ export class CmsService {
   async deleteBlog(id: string) {
     const [b] = await this.repo.softDeleteBlog(id);
     if (!b) throw new NotFoundException('Blog not found');
+    this.bumpCache('delete_blog');
+    void this.searchSync.publishDelete('blog', id, 'cms');
     return b;
   }
   async getAdminHomepage() {
@@ -107,17 +308,322 @@ export class CmsService {
     return { banners, hero, sections };
   }
   async replaceHomepageSections(body: Record<string, unknown>) {
-    // Accept partial section updates keyed by id when provided
     const sections = Array.isArray(body.sections) ? body.sections as Array<Record<string, unknown>> : [];
     for (const section of sections) {
       if (typeof section.id === 'string') {
         await this.repo.updateHomepage(section.id, section as never);
       }
     }
+    this.bumpCache('replace_homepage_sections');
     return this.getAdminHomepage();
   }
   createHero(d: Record<string, unknown>) { return this.repo.createHero(d as never); }
   createFaq(d: Record<string, unknown>) { return this.repo.createFaq(d as never); }
   submitContact(d: Record<string, unknown>) { return this.repo.createContact(d as never); }
   listContacts() { return this.repo.listContacts(); }
+
+  // ─── Experience Platform (Phase 14.1) ───────────────────────────────────────
+
+  getCmsOverview() { return this.repo.getCmsOverview(); }
+
+  listCmsPages(opts?: { q?: string; pageType?: string; status?: string; page?: number; limit?: number }) {
+    const limit = opts?.limit ?? 50;
+    const offset = ((opts?.page ?? 1) - 1) * limit;
+    return this.pages.list({ q: opts?.q, pageType: opts?.pageType, status: opts?.status, limit, offset });
+  }
+
+  getCmsPage(id: string) { return this.pages.getById(id); }
+  async getPublishedPage(slug: string, opts?: { locale?: string; segments?: string[]; device?: PersonalizationContext['device'] }) {
+    const locale = opts?.locale ?? 'en';
+    let page: Awaited<ReturnType<typeof this.localization.resolvePublished>> | Awaited<
+      ReturnType<typeof this.pages.getPublishedBySlug>
+    > | null = await this.localization.resolvePublished(slug, locale);
+    if (!page) {
+      try {
+        page = await this.pages.getPublishedBySlug(slug);
+      } catch {
+        throw new NotFoundException('Page not found');
+      }
+    }
+    if (!page) throw new NotFoundException('Page not found');
+
+    const blocks = this.personalization.filterBlocks(
+      ((page as { blocks?: CmsPageBlock[] }).blocks as CmsPageBlock[]) ?? [],
+      { segmentSlugs: opts?.segments, device: opts?.device },
+    );
+
+    void this.analytics.track({
+      entityType: 'page',
+      entityId: String((page as { id: string }).id),
+      eventType: 'page_view',
+      locale,
+      path: `/${slug}`,
+    });
+
+    return { ...page, blocks };
+  }
+
+  createCmsPage(data: Record<string, unknown>, actorId?: string) {
+    this.bumpCache('create_cms_page', actorId);
+    return this.pages.create(data, actorId);
+  }
+  updateCmsPage(id: string, data: Record<string, unknown>, actorId?: string) {
+    this.bumpCache('update_cms_page', actorId);
+    return this.pages.update(id, data, actorId);
+  }
+  deleteCmsPage(id: string, actorId?: string) {
+    this.bumpCache('delete_cms_page', actorId);
+    return this.pages.delete(id, actorId);
+  }
+
+  async publishCmsPage(id: string, actorId?: string) {
+    const page = await this.pages.publish(id, actorId);
+    if (page) await this.cacheInvalidation.onPagePublished(page as never, actorId);
+    return page;
+  }
+
+  async unpublishCmsPage(id: string, actorId?: string) {
+    const page = await this.pages.unpublish(id, actorId);
+    if (page) {
+      await this.cacheInvalidation.onPagePublished(
+        { ...(page as object), isPublished: false } as never,
+        actorId,
+      );
+    }
+    return page;
+  }
+
+  submitCmsPageReview(id: string, actorId?: string) { return this.pages.submitReview(id, actorId); }
+  listCmsPageVersions(id: string) { return this.pages.listVersions(id); }
+  restoreCmsPageVersion(id: string, version: number, actorId?: string) {
+    return this.pages.restoreVersion(id, version, actorId);
+  }
+
+  async scheduleCmsPage(id: string, scheduledAt: string, actorId?: string) {
+    const when = new Date(scheduledAt);
+    if (Number.isNaN(when.getTime())) throw new BadRequestException('Invalid scheduledAt');
+    // Allow scheduling from draft/approved — snapshot schedule fields then mark scheduled
+    const [page] = await this.repo.findPageById(id);
+    if (!page) throw new NotFoundException('Page not found');
+    const [updated] = await this.repo.updatePage(id, {
+      scheduledAt: when,
+      status: 'scheduled',
+      updatedBy: actorId,
+    } as never);
+    await this.repo.insertPublishEvent({
+      entityType: 'page',
+      entityId: id,
+      fromStatus: page.status,
+      toStatus: 'scheduled',
+      actorId: actorId ?? null,
+      notes: `Scheduled for ${scheduledAt}`,
+    });
+    return updated;
+  }
+
+  async processScheduledPublishes(actorId?: string) {
+    const due = await this.repo.listScheduledPages();
+    const results = [];
+    for (const page of due) {
+      results.push(await this.publishCmsPage(page.id, actorId));
+    }
+    return { published: results.length, pages: results };
+  }
+
+  listComponents() { return this.components.list(); }
+  listTemplates(pageType?: string) { return this.templates.list(pageType); }
+  createTemplate(data: Record<string, unknown>) { return this.templates.createTemplate(data); }
+  createPageFromTemplate(templateId: string, overrides: Record<string, unknown>, actorId?: string) {
+    return this.templates.createPageFromTemplate(templateId, overrides as never, actorId);
+  }
+  listSegmentOptions() { return this.personalization.listSegmentOptions(); }
+
+  // Homepage CMS resolve (14.4)
+  async getCmsHomepage(ctx?: PersonalizationContext) {
+    const [page] = await this.repo.findHomepagePage();
+    if (!page) return null;
+    return {
+      ...page,
+      blocks: this.personalization.filterBlocks((page.blocks as CmsPageBlock[]) ?? [], ctx),
+      source: 'cms' as const,
+    };
+  }
+
+  // AI (14.5)
+  generateLandingAi(input: Record<string, unknown>, adminId: string) {
+    return this.cmsAi.generateLanding(input as never, adminId);
+  }
+  generateBlogAi(input: Record<string, unknown>, adminId: string) {
+    return this.cmsAi.generateBlogDraft(input as never, adminId);
+  }
+  generateFaqsAi(input: Record<string, unknown>, adminId: string) {
+    return this.cmsAi.generateFaqs(input as never, adminId);
+  }
+
+  // Localization (14.5)
+  listLocales() { return this.localization.listLocales(); }
+  listTranslations(pageId: string) { return this.localization.listTranslations(pageId); }
+  upsertTranslation(pageId: string, locale: string, data: Record<string, unknown>) {
+    return this.localization.upsertTranslation(pageId, locale, data);
+  }
+  publishTranslation(pageId: string, locale: string) {
+    return this.localization.publishTranslation(pageId, locale);
+  }
+  aiTranslatePage(pageId: string, locale: string, adminId: string) {
+    return this.localization.aiTranslatePage(pageId, locale, adminId);
+  }
+  buildHreflang(pageId: string) { return this.localization.buildHreflang(pageId); }
+
+  // Preview / analytics / audit (14.6)
+  createPreviewToken(pageId: string, opts: Record<string, unknown>, actorId?: string) {
+    return this.previewTokens.create(pageId, { ...opts, actorId } as never);
+  }
+  listPreviewTokens(pageId: string) { return this.previewTokens.list(pageId); }
+  resolvePreview(token: string, ctx?: PersonalizationContext) {
+    return this.previewTokens.resolve(token, ctx);
+  }
+  trackContentEvent(data: Record<string, unknown>) {
+    return this.analytics.track(data as never);
+  }
+  contentAnalytics(days?: number) { return this.analytics.dashboard(days); }
+  auditLog(opts?: { entityType?: string; entityId?: string; limit?: number }) {
+    return this.analytics.auditLog(opts);
+  }
+
+  listMenus() { return this.repo.listMenus(); }
+  listWidgets() { return this.repo.listWidgets(); }
+  listActiveWidgets() { return this.repo.listActiveWidgets(); }
+
+  async getNavigation(location: string) {
+    const [menu] = await this.repo.findMenuByLocation(location);
+    if (!menu) return { location, items: [] };
+    const items = await this.repo.listMenuItems(menu.id);
+    return { ...menu, items: items.filter((i) => i.isActive) };
+  }
+
+  async createMenu(data: Record<string, unknown>) {
+    const [row] = await this.repo.createMenu(data as never);
+    this.bumpCache('create_menu');
+    return row;
+  }
+
+  async getMenu(id: string) {
+    const [menu] = await this.repo.findMenuById(id);
+    if (!menu) throw new NotFoundException('Menu not found');
+    const items = await this.repo.listMenuItems(id);
+    return { ...menu, items };
+  }
+
+  async updateMenu(id: string, data: Record<string, unknown>) {
+    const [row] = await this.repo.updateMenu(id, data as never);
+    if (!row) throw new NotFoundException('Menu not found');
+    this.bumpCache('update_menu');
+    return row;
+  }
+
+  async deleteMenu(id: string) {
+    const [row] = await this.repo.softDeleteMenu(id);
+    if (!row) throw new NotFoundException('Menu not found');
+    this.bumpCache('delete_menu');
+    return row;
+  }
+
+  replaceMenuItems(menuId: string, items: Array<Record<string, unknown>>) {
+    this.bumpCache('replace_menu_items');
+    return this.repo.replaceMenuItems(menuId, items as never);
+  }
+
+  async createWidget(data: Record<string, unknown>) {
+    const [row] = await this.repo.createWidget(data as never);
+    this.bumpCache('create_widget');
+    return row;
+  }
+
+  async updateWidget(id: string, data: Record<string, unknown>) {
+    const [row] = await this.repo.updateWidget(id, data as never);
+    if (!row) throw new NotFoundException('Widget not found');
+    this.bumpCache('update_widget');
+    return row;
+  }
+
+  async deleteWidget(id: string) {
+    const [row] = await this.repo.softDeleteWidget(id);
+    if (!row) throw new NotFoundException('Widget not found');
+    this.bumpCache('delete_widget');
+    return row;
+  }
+
+  // Blocks / preview (14.2)
+  saveBlocks(id: string, blocks: unknown[], actorId?: string) {
+    return this.pages.saveBlocks(id, blocks as never, actorId);
+  }
+
+  addBlock(id: string, block: Record<string, unknown>, actorId?: string) {
+    return this.pages.addBlock(id, block as never, actorId);
+  }
+
+  removeBlock(id: string, blockId: string, actorId?: string) {
+    return this.pages.removeBlock(id, blockId, actorId);
+  }
+
+  previewPage(id: string) {
+    return this.pages.getPreview(id);
+  }
+
+  // FAQs (14.3)
+  listAllFaqs(q?: string) { return this.repo.listAllFaqs(q); }
+  async createFaqAdmin(data: Record<string, unknown>) {
+    const [row] = await this.repo.createFaq(data as never);
+    this.bumpCache('create_faq');
+    return row;
+  }
+  async updateFaqAdmin(id: string, data: Record<string, unknown>) {
+    const [row] = await this.repo.updateFaq(id, data as never);
+    if (!row) throw new NotFoundException('FAQ not found');
+    this.bumpCache('update_faq');
+    return row;
+  }
+  async deleteFaqAdmin(id: string) {
+    const [row] = await this.repo.softDeleteFaq(id);
+    if (!row) throw new NotFoundException('FAQ not found');
+    this.bumpCache('delete_faq');
+    return row;
+  }
+
+  // Policies (14.3)
+  listPolicies(opts?: { q?: string; type?: string }) { return this.repo.listPolicies(opts); }
+  async getPolicy(id: string) {
+    const [row] = await this.repo.findPolicyById(id);
+    if (!row) throw new NotFoundException('Policy not found');
+    return row;
+  }
+  async createPolicy(data: Record<string, unknown>) {
+    const slug = (data.slug as string) || slugify(data.title as string);
+    const [row] = await this.repo.createPolicy({ ...data, slug } as never);
+    this.bumpCache('create_policy');
+    return row;
+  }
+  async updatePolicy(id: string, data: Record<string, unknown>) {
+    const [row] = await this.repo.updatePolicy(id, data as never);
+    if (!row) throw new NotFoundException('Policy not found');
+    this.bumpCache('update_policy');
+    return row;
+  }
+  async deletePolicy(id: string) {
+    const [row] = await this.repo.softDeletePolicy(id);
+    if (!row) throw new NotFoundException('Policy not found');
+    this.bumpCache('delete_policy');
+    return row;
+  }
+
+  // Blogs detail for admin
+  async getBlogById(id: string) {
+    const [b] = await this.repo.findBlogById(id);
+    if (!b) throw new NotFoundException('Blog not found');
+    return b;
+  }
+
+  subscribeNewsletter(email: string) {
+    return this.repo.subscribeNewsletter(email);
+  }
 }

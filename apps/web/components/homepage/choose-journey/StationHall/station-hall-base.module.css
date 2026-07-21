@@ -1,0 +1,64 @@
+/**
+ * Layer 1 — Station Hall Base Gradient
+ *
+ * A warm cream-to-gold gradient that forms the foundation of the
+ * station hall atmosphere. This layer is always visible — it reads
+ * through even when the hall image (Layer 2) is present.
+ *
+ * Desktop: slightly warmer at edges (pillars catch more gold),
+ *          cooler, almost ivory in the center (open hall space).
+ * Mobile:  top-heavy warmth (ceiling catches morning light),
+ *          floor zone slightly richer amber.
+ */
+
+.base {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  /* Warm cream foundation — never pure white */
+  background: linear-gradient(
+    180deg,
+    #f2ebe0 0%,      /* Very top — warm ceiling blush */
+    #f5f0e8 12%,     /* Upper hall */
+    #f8f5ee 28%,     /* Mid-upper */
+    #faf8f3 48%,     /* Center — coolest (ivory) */
+    #f8f4ec 68%,     /* Mid-lower */
+    #f4ede0 84%,     /* Floor zone */
+    #f0e6d5 100%     /* Base — richest amber */
+  );
+}
+
+/* Desktop: inject lateral edge warmth via a side gradient overlay */
+@media (min-width: 1024px) {
+  .base::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        90deg,
+        rgba(220, 178, 100, 0.08) 0%,   /* Left pillar warmth */
+        transparent 22%,
+        transparent 78%,
+        rgba(220, 178, 100, 0.08) 100%  /* Right pillar warmth */
+      );
+    pointer-events: none;
+  }
+}
+
+/* Mobile: extra ceiling warmth */
+@media (max-width: 767px) {
+  .base {
+    background: linear-gradient(
+      180deg,
+      #f0e8d8 0%,
+      #f4ede0 14%,
+      #f8f4ec 34%,
+      #faf8f3 52%,
+      #f8f4ec 72%,
+      #f3ebe0 90%,
+      #ede4d2 100%
+    );
+  }
+}

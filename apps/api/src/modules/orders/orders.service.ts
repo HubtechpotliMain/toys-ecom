@@ -3,6 +3,7 @@ import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { generateOrderNumber } from '@repo/utils';
 import type { CancelOrderInput } from '@repo/types';
 import { OrdersRepository, type OrderListQuery } from './orders.repository';
+import { OrderEngineService } from './order-engine/order-engine.service';
 import { CartService } from '../cart/cart.service';
 import { PricingService } from '../pricing/pricing.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -10,11 +11,15 @@ import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { ShippingRepository } from '../shipping/shipping.repository';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { ReturnsRepository } from '../returns/returns.repository';
+import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
+
+const BULK_MAX = 100;
 
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly repo: OrdersRepository,
+    private readonly engine: OrderEngineService,
     private readonly cart: CartService,
     private readonly pricing: PricingService,
     private readonly inventory: InventoryService,
@@ -22,6 +27,7 @@ export class OrdersService {
     private readonly shipping: ShippingRepository,
     private readonly notifications: OrderNotificationService,
     private readonly returns: ReturnsRepository,
+    private readonly analytics: OmsAnalyticsService,
   ) {}
 
   async validateCheckout(userId: string | undefined, guestId: string | undefined, input: { shippingAddress: Record<string, unknown>; couponCode?: string }) {
@@ -60,6 +66,7 @@ export class OrdersService {
 
     const [order] = await this.repo.create({
       orderNumber, userId, status: 'pending', paymentStatus: 'pending', fulfillmentStatus: 'unfulfilled',
+      channel: 'web',
       subtotal: validation.totals.subtotal.toFixed(2), discountAmount: validation.discount,
       shippingAmount: '0', taxAmount: validation.totals.totalTax.toFixed(2),
       cgst: validation.totals.cgst.toFixed(2), sgst: validation.totals.sgst.toFixed(2), igst: validation.totals.igst.toFixed(2),
@@ -79,9 +86,11 @@ export class OrdersService {
         variantSku: v!.variant.sku, variantAttributes: v!.variant.attributes,
         quantity: item.quantity, unitPrice: item.price, totalPrice: roundMoney(parseMoney(item.price) * item.quantity).toFixed(2),
         gstRate: v!.product.gstRate ?? '18.00', hsnCode: v!.product.hsnCode,
+        reservedQuantity: item.quantity,
       });
     }
     await this.repo.addItems(orderItemsData as never);
+    await this.engine.recordCreated(order!.id, 'Order created (legacy path)', 'customer');
     return this.getOrderDetail(order!.id, userId);
   }
 
@@ -106,14 +115,30 @@ export class OrdersService {
   }
 
   private canCancel(order: { status: string; fulfillmentStatus: string }) {
-    return ['pending', 'confirmed'].includes(order.status) && order.fulfillmentStatus === 'unfulfilled';
+    return ['pending', 'confirmed', 'processing', 'packed', 'ready_to_ship'].includes(order.status)
+      && ['unfulfilled', 'packed'].includes(order.fulfillmentStatus);
   }
 
   private async canReturn(orderId: string, userId: string, order: { status: string; userId: string | null }) {
     if (!userId || order.userId !== userId) return false;
-    if (!['delivered', 'shipped'].includes(order.status)) return false;
+    if (!['delivered', 'shipped', 'out_for_delivery', 'completed'].includes(order.status)) return false;
     const open = await this.returns.findOpenByOrder(orderId);
     return open.length === 0;
+  }
+
+  private customerName(row: {
+    guestEmail: string | null;
+    customerFirstName?: string | null;
+    customerLastName?: string | null;
+    customerEmail?: string | null;
+    shippingAddress?: unknown;
+  }) {
+    const first = row.customerFirstName?.trim();
+    const last = row.customerLastName?.trim();
+    if (first || last) return [first, last].filter(Boolean).join(' ');
+    const addr = row.shippingAddress as { fullName?: string } | undefined;
+    if (addr?.fullName) return addr.fullName;
+    return row.guestEmail ?? row.customerEmail ?? 'Guest';
   }
 
   async getOrderDetail(id: string, userId?: string) {
@@ -124,25 +149,58 @@ export class OrdersService {
     const history = await this.repo.getStatusHistory(id);
     const [shipment] = await this.shipping.findByOrder(id);
 
+    let customerName = 'Guest';
+    let customerEmail = order.guestEmail ?? '';
+    let customerPhone: string | null = null;
+    if (order.userId) {
+      const [customer] = await this.repo.findCustomer(order.userId);
+      if (customer) {
+        customerName = [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.email;
+        customerEmail = customer.email;
+        customerPhone = customer.phone;
+      }
+    }
+    if (customerName === 'Guest') {
+      const addr = order.shippingAddress as { fullName?: string };
+      if (addr?.fullName) customerName = addr.fullName;
+    }
+
     const statusHistory = history.map((h) => ({
       id: h.id,
+      eventType: h.eventType,
       fromStatus: h.fromStatus,
       toStatus: h.toStatus,
+      paymentStatusFrom: h.paymentStatusFrom,
+      paymentStatusTo: h.paymentStatusTo,
+      fulfillmentStatusFrom: h.fulfillmentStatusFrom,
+      fulfillmentStatusTo: h.fulfillmentStatusTo,
+      actorType: h.actorType,
       notes: h.notes,
       createdAt: h.createdAt.toISOString(),
     }));
 
     const shipmentInfo = shipment
       ? {
+          id: shipment.id,
           awbCode: shipment.awbCode,
           courierName: shipment.courierName,
-          trackingUrl: shipment.awbCode ? `https://shiprocket.co/tracking/${shipment.awbCode}` : null,
+          courierId: shipment.courierId,
+          labelUrl: shipment.labelUrl,
+          status: shipment.status,
+          trackingUrl:
+            shipment.trackingUrl ??
+            (shipment.awbCode ? `https://shiprocket.co/tracking/${shipment.awbCode}` : null),
           estimatedDelivery: null,
+          shiprocketShipmentId: shipment.shiprocketShipmentId,
+          warehouseId: shipment.warehouseId,
         }
       : null;
 
     return {
       ...order,
+      customerName,
+      customerEmail,
+      customerPhone,
       createdAt: order.createdAt.toISOString(),
       updatedAt: order.updatedAt.toISOString(),
       items,
@@ -151,6 +209,8 @@ export class OrdersService {
       paymentMethod: order.paymentMethod ?? null,
       canCancel: this.canCancel(order),
       canReturn: userId ? await this.canReturn(id, userId, order) : false,
+      allowedTransitions: this.engine.getAllowedTransitions(order.status),
+      warehouseId: order.warehouseId,
       invoiceUrl: `/orders/${id}/invoice`,
     };
   }
@@ -162,15 +222,46 @@ export class OrdersService {
       throw new BadRequestException('This order cannot be cancelled');
     }
     await this.inventoryLock.releaseForOrder(id);
-    await this.repo.update(id, { status: 'cancelled' } as never);
-    await this.repo.addStatusHistory({
+    await this.repo.clearItemsReserved(id);
+    await this.engine.transition({
       orderId: id,
-      fromStatus: order.status,
       toStatus: 'cancelled',
+      actorType: 'customer',
+      actorId: userId,
       notes: input.reason ?? 'Cancelled by customer',
     });
     await this.notifications.sendOrderCancelled(id);
     return this.getOrderDetail(id, userId);
+  }
+
+  async adminCancel(id: string, adminId: string, reason?: string) {
+    const [order] = await this.repo.findById(id);
+    if (!order) throw new NotFoundException('Order not found');
+    if (!this.canCancel(order)) {
+      throw new BadRequestException('This order cannot be cancelled');
+    }
+    await this.inventoryLock.releaseForOrder(id);
+    await this.repo.clearItemsReserved(id);
+    await this.engine.transition({
+      orderId: id,
+      toStatus: 'cancelled',
+      actorType: 'admin',
+      actorId: adminId,
+      notes: reason ?? 'Cancelled by admin',
+    });
+    await this.notifications.sendOrderCancelled(id);
+    return this.getOrderDetail(id);
+  }
+
+  async adminTransition(id: string, status: string, adminId: string, notes?: string) {
+    await this.engine.transition({
+      orderId: id,
+      toStatus: status,
+      actorType: 'admin',
+      actorId: adminId,
+      notes: notes ?? `Status updated to ${status}`,
+    });
+    return this.getOrderDetail(id);
   }
 
   async reorder(id: string, userId: string) {
@@ -183,8 +274,140 @@ export class OrdersService {
     return { message: 'Items added to cart', itemCount: items.length };
   }
 
-  async listAllOrders(page = 1, limit = 20) {
-    const offset = (page - 1) * limit;
-    return this.repo.listAll(limit, offset);
+  async listAllOrders(query: OrderListQuery = {}) {
+    const { rows, total, page, limit } = await this.repo.listAdmin(query);
+    return {
+      items: rows.map((o) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        customerName: this.customerName(o),
+        customerEmail: o.customerEmail ?? o.guestEmail ?? '',
+        customerPhone: o.customerPhone,
+        status: o.status,
+        paymentStatus: o.paymentStatus,
+        fulfillmentStatus: o.fulfillmentStatus,
+        paymentMethod: o.paymentMethod,
+        totalAmount: o.totalAmount,
+        itemCount: o.itemCount,
+        warehouseId: o.warehouseId,
+        channel: o.channel,
+        createdAt: o.createdAt.toISOString(),
+      })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getDashboardSummary() {
+    const [summary] = await this.repo.getDashboardSummary();
+    return summary ?? {
+      totalOrders: 0,
+      todayOrders: 0,
+      pendingOrders: 0,
+      confirmedOrders: 0,
+      processingOrders: 0,
+      shippedOrders: 0,
+      failedPayments: 0,
+      codOrders: 0,
+      todayRevenue: '0',
+    };
+  }
+
+  getOmsKpis(range?: string) {
+    return this.analytics.getKpis(range);
+  }
+
+  getOmsSla() {
+    return this.analytics.getSlaDashboard();
+  }
+
+  getOmsReports(range?: string) {
+    return this.analytics.getReports(range);
+  }
+
+  async bulkTransition(orderIds: string[], status: string, adminId: string, notes?: string) {
+    const ids = [...new Set(orderIds)].slice(0, BULK_MAX);
+    if (!ids.length) throw new BadRequestException('No orders selected');
+    const results: Array<{ id: string; ok: boolean; error?: string }> = [];
+    for (const id of ids) {
+      try {
+        await this.adminTransition(id, status, adminId, notes ?? `Bulk status → ${status}`);
+        results.push({ id, ok: true });
+      } catch (err) {
+        results.push({ id, ok: false, error: err instanceof Error ? err.message : 'Failed' });
+      }
+    }
+    return {
+      total: ids.length,
+      succeeded: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      results,
+    };
+  }
+
+  async bulkCancel(orderIds: string[], adminId: string, reason?: string) {
+    const ids = [...new Set(orderIds)].slice(0, BULK_MAX);
+    if (!ids.length) throw new BadRequestException('No orders selected');
+    const results: Array<{ id: string; ok: boolean; error?: string }> = [];
+    for (const id of ids) {
+      try {
+        await this.adminCancel(id, adminId, reason ?? 'Bulk cancelled by admin');
+        results.push({ id, ok: true });
+      } catch (err) {
+        results.push({ id, ok: false, error: err instanceof Error ? err.message : 'Failed' });
+      }
+    }
+    return {
+      total: ids.length,
+      succeeded: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      results,
+    };
+  }
+
+  async exportOrdersCsv(input: { orderIds?: string[]; query?: OrderListQuery }) {
+    const rows = input.orderIds?.length
+      ? await this.repo.findByIds(input.orderIds.slice(0, 2000))
+      : await this.repo.listForExport(input.query ?? {}, 2000);
+
+    const header = [
+      'orderNumber',
+      'status',
+      'paymentStatus',
+      'fulfillmentStatus',
+      'paymentMethod',
+      'channel',
+      'warehouseId',
+      'customerName',
+      'customerEmail',
+      'customerPhone',
+      'totalAmount',
+      'createdAt',
+    ];
+    const escape = (v: unknown) => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [
+      header.join(','),
+      ...rows.map((o) =>
+        [
+          o.orderNumber,
+          o.status,
+          o.paymentStatus,
+          o.fulfillmentStatus,
+          o.paymentMethod,
+          o.channel,
+          o.warehouseId,
+          this.customerName(o),
+          o.customerEmail ?? o.guestEmail ?? '',
+          o.customerPhone ?? '',
+          o.totalAmount,
+          o.createdAt.toISOString(),
+        ]
+          .map(escape)
+          .join(','),
+      ),
+    ];
+    return { csv: lines.join('\n'), count: rows.length };
   }
 }

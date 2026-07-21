@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { PlmController } from './plm.controller';
 import { PlmService } from './plm.service';
 import { PlmRepository } from './plm.repository';
@@ -24,7 +24,14 @@ import { ImportExportService } from './intelligence/import-export.service';
 import { ProductValidationService } from './intelligence/product-validation.service';
 
 @Module({
-  imports: [CatalogModule, InventoryModule, SettingsModule, PricingModule, RecommendationsModule, ProductAnalyticsModule],
+  imports: [
+    forwardRef(() => CatalogModule),
+    InventoryModule,
+    SettingsModule,
+    forwardRef(() => PricingModule),
+    forwardRef(() => RecommendationsModule),
+    forwardRef(() => ProductAnalyticsModule),
+  ],
   controllers: [PlmController],
   providers: [
     PlmService,

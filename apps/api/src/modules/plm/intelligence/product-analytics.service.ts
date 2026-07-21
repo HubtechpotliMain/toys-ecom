@@ -19,8 +19,10 @@ export class ProductAnalyticsService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.queue.registerWorker(QUEUE_NAMES.ANALYTICS_ROLLUP, async () => {
-      await this.runRollup();
+    this.queue.registerWorker(QUEUE_NAMES.ANALYTICS_ROLLUP, async (job) => {
+      if (job.name === 'rollup' || !job.name) {
+        await this.runRollup();
+      }
     });
     if (this.queue.enabled) {
       void this.queue.addJob(QUEUE_NAMES.ANALYTICS_ROLLUP, 'rollup', {}, { repeat: { every: 24 * 3600 * 1000 } });

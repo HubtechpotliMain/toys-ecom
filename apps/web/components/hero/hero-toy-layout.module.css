@@ -1,0 +1,101 @@
+/**
+ * Toys at 2% from hero bottom — large eye-level presence.
+ * Mobile: only 4 slots visible; sizes boost past flex-slot shrink.
+ */
+
+.row {
+  --toy-platform-bottom: 2%;
+  --toy-platform-inset: 1.5%;
+  --toy-platform-gap: 0.2rem;
+
+  position: absolute;
+  left: var(--toy-platform-inset);
+  right: var(--toy-platform-inset);
+  bottom: var(--toy-platform-bottom);
+  z-index: 1;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  gap: var(--toy-platform-gap);
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .row {
+    --toy-platform-inset: 3%;
+    --toy-platform-gap: 0.55rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .row {
+    --toy-platform-inset: 4%;
+    --toy-platform-gap: 0.7rem;
+  }
+}
+
+.toySlot {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  max-width: var(--toy-w-desktop, 340px);
+  min-width: 0;
+  pointer-events: auto;
+}
+
+/** Desktop/tablet only — force-hide on mobile */
+.hideOnMobile {
+  display: none !important;
+}
+
+@media (min-width: 768px) {
+  .hideOnMobile {
+    display: flex !important;
+  }
+}
+
+.toyInner {
+  width: var(--toy-w-mobile);
+  max-width: none;
+  /* Mobile: grow past the narrow flex slot so toys stay eye-catching */
+  transform: scale(1.55);
+  transform-origin: bottom center;
+}
+
+@media (min-width: 768px) {
+  .toyInner {
+    width: var(--toy-w-tablet);
+    max-width: 100%;
+    transform: scale(1.22);
+  }
+}
+
+@media (min-width: 1024px) {
+  .toyInner {
+    width: var(--toy-w-desktop);
+    max-width: 100%;
+    transform: scale(1.15);
+  }
+}
+
+.groundShadow {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -2%;
+  height: 10%;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(26, 26, 26, 0.22) 0%,
+    rgba(26, 26, 26, 0.08) 48%,
+    transparent 74%
+  );
+  filter: blur(3px);
+  pointer-events: none;
+  z-index: 0;
+}

@@ -28,6 +28,34 @@ import {
 } from './auth.dto';
 import { AuthService } from './auth.service';
 import { AuthCookieService } from './auth-cookie.service';
+import { OauthEngineService, OAUTH_PROVIDERS, type OAuthProvider } from '../security/engines/oauth-engine.service';
+import { MagicLinkEngineService } from '../security/engines/magic-link-engine.service';
+import { IsEmail, IsObject, IsOptional, IsString } from 'class-validator';
+import { generateSecureToken } from '@repo/utils';
+
+class MagicLinkRequestDto {
+  @IsEmail()
+  email!: string;
+}
+
+class MagicLinkVerifyDto {
+  @IsEmail()
+  email!: string;
+  @IsString()
+  token!: string;
+}
+
+class OAuthCompleteDto {
+  @IsOptional() @IsString() code?: string;
+  @IsOptional() @IsObject() profile?: {
+    providerUserId: string;
+    email: string;
+    displayName?: string;
+    avatarUrl?: string;
+    accessToken?: string;
+    raw?: Record<string, unknown>;
+  };
+}
 
 @ApiTags('auth')
 @Controller('auth')
@@ -35,6 +63,8 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookies: AuthCookieService,
+    private readonly oauth: OauthEngineService,
+    private readonly magicLink: MagicLinkEngineService,
   ) {}
 
   @Public()
@@ -143,5 +173,76 @@ export class AuthController {
   @Delete('sessions/:id')
   revokeSession(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.auth.revokeSession(user.sub, id);
+  }
+
+  // ── OAuth (Google / Apple / Facebook / GitHub) ─────────────
+
+  @Public()
+  @Get('oauth/providers')
+  oauthProviders() {
+    return this.oauth.listProviders();
+  }
+
+  @Public()
+  @Get('oauth/:provider/start')
+  oauthStart(@Param('provider') provider: string) {
+    if (!(OAUTH_PROVIDERS as readonly string[]).includes(provider)) {
+      throw new UnauthorizedException('Unsupported OAuth provider');
+    }
+    const state = generateSecureToken(16);
+    const url = this.oauth.getAuthorizationUrl(provider as OAuthProvider, state);
+    return { url, state, provider };
+  }
+
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 20 } })
+  @Post('oauth/:provider/callback')
+  async oauthCallback(
+    @Param('provider') provider: string,
+    @Body() dto: OAuthCompleteDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!(OAUTH_PROVIDERS as readonly string[]).includes(provider)) {
+      throw new UnauthorizedException('Unsupported OAuth provider');
+    }
+    const result = await this.oauth.completeOAuth(provider as OAuthProvider, {
+      code: dto.code,
+      profile: dto.profile,
+      meta: { ip, userAgent: req.headers['user-agent'] },
+    });
+    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    return result;
+  }
+
+  // ── Magic link ────────────────────────────────────────────
+
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Post('magic-link/request')
+  requestMagicLink(
+    @Body() dto: MagicLinkRequestDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+  ) {
+    return this.magicLink.requestLink(dto.email, { ip, userAgent: req.headers['user-agent'] });
+  }
+
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
+  @Post('magic-link/verify')
+  async verifyMagicLink(
+    @Body() dto: MagicLinkVerifyDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.magicLink.verifyLink(dto.email, dto.token, {
+      ip,
+      userAgent: req.headers['user-agent'],
+    });
+    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    return result;
   }
 }

@@ -148,14 +148,49 @@ export interface HomepageData {
   trendingProducts: ProductListItem[];
   featuredReviews: FeaturedReview[];
   announcements: string[];
+  shopByCategory: ShopByCategoryPayload | null;
+}
+
+export interface HomepageCategoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  image: string | null;
+  productCount: number;
+  sortOrder: number;
+}
+
+export interface ShopByCategoryPayload {
+  enabled: boolean;
+  heading: string;
+  subtitle: string;
+  maxCategories: number;
+  desktopColumns: number;
+  tabletColumns: number;
+  mobileColumns: number;
+  padding: string;
+  background: string;
+  categories: HomepageCategoryItem[];
 }
 
 export interface CmsPage {
+  id?: string;
   title: string;
   slug: string;
   content: string;
+  blocks?: Array<{
+    id: string;
+    componentKey: string;
+    props: Record<string, unknown>;
+    sortOrder: number;
+  }>;
+  pageType?: string;
+  status?: string;
+  locale?: string;
   metaTitle: string | null;
   metaDescription: string | null;
+  isPublished?: boolean;
+  publishedAt?: string | null;
 }
 
 export interface OrderItem {
@@ -214,10 +249,35 @@ export interface SearchResult {
   products: ProductListItem[];
   categories: Category[];
   brands: Brand[];
+  collections?: Array<{ id: string; name: string; slug: string; description: string | null }>;
+  blogs?: Array<{ id: string; title: string; slug: string; excerpt: string | null; coverImageUrl?: string | null }>;
   suggestions: string[];
   trending: string[];
   query: string;
   total: number;
+  latencyMs?: number;
+  processingTimeMs?: number;
+}
+
+export interface SearchSuggestion {
+  type: 'product' | 'category' | 'brand';
+  id: string;
+  label: string;
+  slug?: string;
+}
+
+export interface SearchFilters {
+  categoryId?: string;
+  brandId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  ageMin?: number;
+  ageMax?: number;
+  minRating?: number;
+  inStock?: boolean;
+  sort?: 'relevance' | 'popularity' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'trending' | 'discount';
+  limit?: number;
+  offset?: number;
 }
 
 export interface DiscoveryDimensionNavItem {

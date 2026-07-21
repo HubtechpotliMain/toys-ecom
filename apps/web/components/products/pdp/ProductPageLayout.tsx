@@ -5,14 +5,18 @@ import { ProductTrustStrip } from './ProductTrustStrip';
 import { ProductOffers } from './ProductOffers';
 import { ProductShippingPincode } from './ProductShippingPincode';
 import { ProductReturnPolicy } from './ProductReturnPolicy';
-import { ProductPerfectFor } from './ProductPerfectFor';
-import { ProductDevelopmentBenefits } from './ProductDevelopmentBenefits';
-import { ProductSizeComparison } from './ProductSizeComparison';
-import { ProductWhatsInBox } from './ProductWhatsInBox';
-import { ProductHighlights } from './ProductHighlights';
-import { ProductWhyParentsLove } from './ProductWhyParentsLove';
-import { ProductTabs } from './ProductTabs';
-import { ProductRecommendations } from './ProductRecommendations';
+import { LazySection } from '@/components/performance/LazySection';
+
+const ProductPerfectFor = dynamic(() => import('./ProductPerfectFor').then((m) => m.ProductPerfectFor));
+const ProductDevelopmentBenefits = dynamic(() =>
+  import('./ProductDevelopmentBenefits').then((m) => m.ProductDevelopmentBenefits),
+);
+const ProductSizeComparison = dynamic(() => import('./ProductSizeComparison').then((m) => m.ProductSizeComparison));
+const ProductWhatsInBox = dynamic(() => import('./ProductWhatsInBox').then((m) => m.ProductWhatsInBox));
+const ProductHighlights = dynamic(() => import('./ProductHighlights').then((m) => m.ProductHighlights));
+const ProductWhyParentsLove = dynamic(() => import('./ProductWhyParentsLove').then((m) => m.ProductWhyParentsLove));
+const ProductTabs = dynamic(() => import('./ProductTabs').then((m) => m.ProductTabs));
+const ProductRecommendations = dynamic(() => import('./ProductRecommendations').then((m) => m.ProductRecommendations));
 
 const ProductReviews = dynamic(() => import('./ProductReviews').then((m) => m.ProductReviews), {
   loading: () => <div className="h-48 animate-pulse rounded-xl bg-muted" />,
@@ -46,19 +50,41 @@ export function ProductPageLayout({ product }: ProductPageLayoutProps) {
       <ProductHero product={product} sidebar={sidebar} />
 
       <div className="container mx-auto mt-12 space-y-16 px-4 md:space-y-24">
-        {pdp?.perfectFor && <ProductPerfectFor items={pdp.perfectFor} />}
-        {pdp?.highlights && <ProductHighlights items={pdp.highlights} />}
-        {pdp?.developmentBenefits && <ProductDevelopmentBenefits items={pdp.developmentBenefits} />}
-        {pdp?.parentHighlights && (
-          <ProductWhyParentsLove highlights={pdp.parentHighlights} reviewCount={product.reviewCount} />
-        )}
-        {pdp?.sizeComparison && <ProductSizeComparison data={pdp.sizeComparison} />}
-        {pdp?.boxContents && <ProductWhatsInBox items={pdp.boxContents} />}
-        <ProductTabs product={product} />
-        <ProductReviews product={product} />
-        <ProductQA productId={product.id} />
-        <ProductToyAssistant productId={product.id} productName={product.name} />
-        <ProductRecommendations product={product} />
+        <LazySection minHeight="8rem">
+          {pdp?.perfectFor && <ProductPerfectFor items={pdp.perfectFor} />}
+        </LazySection>
+        <LazySection minHeight="8rem">
+          {pdp?.highlights && <ProductHighlights items={pdp.highlights} />}
+        </LazySection>
+        <LazySection minHeight="8rem">
+          {pdp?.developmentBenefits && <ProductDevelopmentBenefits items={pdp.developmentBenefits} />}
+        </LazySection>
+        <LazySection minHeight="8rem">
+          {pdp?.parentHighlights && (
+            <ProductWhyParentsLove highlights={pdp.parentHighlights} reviewCount={product.reviewCount} />
+          )}
+        </LazySection>
+        <LazySection minHeight="10rem">
+          {pdp?.sizeComparison && <ProductSizeComparison data={pdp.sizeComparison} />}
+        </LazySection>
+        <LazySection minHeight="8rem">
+          {pdp?.boxContents && <ProductWhatsInBox items={pdp.boxContents} />}
+        </LazySection>
+        <LazySection minHeight="12rem">
+          <ProductTabs product={product} />
+        </LazySection>
+        <LazySection minHeight="12rem">
+          <ProductReviews product={product} />
+        </LazySection>
+        <LazySection minHeight="10rem">
+          <ProductQA productId={product.id} />
+        </LazySection>
+        <LazySection minHeight="10rem">
+          <ProductToyAssistant productId={product.id} productName={product.name} />
+        </LazySection>
+        <LazySection minHeight="14rem">
+          <ProductRecommendations product={product} />
+        </LazySection>
       </div>
     </article>
   );

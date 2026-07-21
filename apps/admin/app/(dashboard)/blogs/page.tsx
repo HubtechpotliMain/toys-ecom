@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
+import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
@@ -16,14 +18,28 @@ interface BlogRow {
   id: string;
   title: string;
   slug: string;
+  authorName: string | null;
   isPublished: boolean;
   publishedAt: string | null;
   createdAt: string;
 }
 
 const columns: ColumnDef<BlogRow>[] = [
-  { accessorKey: 'title', header: 'Title' },
+  {
+    accessorKey: 'title',
+    header: 'Title',
+    cell: ({ row }) => (
+      <Link href={`/blogs/${row.original.id}`} className="font-medium hover:underline">
+        {row.original.title}
+      </Link>
+    ),
+  },
   { accessorKey: 'slug', header: 'Slug' },
+  {
+    accessorKey: 'authorName',
+    header: 'Author',
+    cell: ({ row }) => row.original.authorName ?? '—',
+  },
   {
     accessorKey: 'isPublished',
     header: 'Status',
@@ -41,6 +57,7 @@ const columns: ColumnDef<BlogRow>[] = [
 
 export default function BlogsPage() {
   const [search, setSearch] = useState('');
+  const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.blogs.list({ q: search }),
@@ -50,16 +67,53 @@ export default function BlogsPage() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => blogsApi.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.blogs.all }),
+  });
+
   return (
     <>
-      <PageHeader title="Blogs" description="Manage blog posts and articles" />
+      <PageHeader
+        title="Blogs"
+        description="Manage blog posts and articles"
+        actions={
+          <Button asChild>
+            <Link href="/blogs/new">New post</Link>
+          </Button>
+        }
+      />
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search blogs..." />
       </div>
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : (
-        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
+        <DataTable
+          columns={[
+            ...columns,
+            {
+              id: 'actions',
+              header: '',
+              cell: ({ row }) => (
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href={`/blogs/${row.original.id}`}>Edit</Link>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => deleteMutation.mutate(row.original.id)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+          data={data ?? []}
+          loading={isLoading}
+        />
       )}
     </>
   );

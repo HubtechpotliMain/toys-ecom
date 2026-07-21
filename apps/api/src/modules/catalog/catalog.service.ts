@@ -1,13 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { PdpContent, ProductPagePayload } from '@repo/types';
+import {
+  createCategorySchema,
+  createSubcategorySchema,
+  reorderCategoriesSchema,
+  updateCategorySchema,
+  updateSubcategorySchema,
+} from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogRepository } from './catalog.repository';
-import { RedisService } from '../../redis/redis.module';
-import { CACHE_TTL, QUEUE_NAMES } from '../../common/constants';
-import { QueueService } from '../../queue/queue.module';
+import { CatalogCacheService, CACHE_TTL } from './catalog-cache.service';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher.service';
+import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 
 const TRUST_BULLETS = [
   { icon: 'shield-check', title: '100% Genuine Products', description: 'Sourced from authorized brands and distributors' },
@@ -29,40 +36,252 @@ const LEGACY_AGE_SLUGS: Record<string, { ageMin: number; ageMax: number }> = {
 export class CatalogService {
   constructor(
     private readonly repo: CatalogRepository,
-    private readonly redis: RedisService,
-    private readonly queue: QueueService,
+    private readonly catalogCache: CatalogCacheService,
+    @Inject(forwardRef(() => SearchSyncPublisherService))
+    private readonly searchSync: SearchSyncPublisherService,
     private readonly pricing: PricingService,
     private readonly settings: SettingsService,
     private readonly analytics: ProductAnalyticsService,
+    @Optional() @Inject(forwardRef(() => CxEventPublisher))
+    private readonly cxEvents?: CxEventPublisher,
   ) {}
 
-  listCategories() { return this.repo.listCategories(); }
+  listCategories() {
+    return this.catalogCache.getOrSet('categories', CACHE_TTL.MEDIUM, () => this.repo.listCategories());
+  }
   listCategoriesWithCounts(limit?: number) { return this.repo.listCategoriesWithCounts(limit); }
-  async createCategory(data: Record<string, unknown>) {
-    const slug = (data.slug as string) || slugify(data.name as string);
-    const [c] = await this.repo.createCategory({ ...data, slug } as never);
-    await this.redis.del('catalog:categories');
-    return c;
-  }
-  async updateCategory(id: string, data: Record<string, unknown>) {
-    const [c] = await this.repo.updateCategory(id, data as never);
-    if (!c) throw new NotFoundException('Category not found');
-    await this.redis.del('catalog:categories');
-    return c;
-  }
-  async deleteCategory(id: string) { await this.repo.softDeleteCategory(id); return { message: 'Deleted' }; }
 
-  listBrands() { return this.repo.listBrands(); }
+  listAdminCategories(filters?: { q?: string; limit?: number; parentId?: string }) {
+    return this.repo.listAdminCategories(filters);
+  }
+
+  async getAdminCategory(id: string) {
+    try {
+      const detail = await this.repo.findAdminCategoryDetail(id);
+      if (!detail) throw new NotFoundException('Category not found');
+      return {
+        ...detail,
+        productCount: Number(detail.productCount ?? 0),
+        subcategories: detail.subcategories ?? [],
+      };
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      // Fallback: basic row without joins if detail query fails
+      const [row] = await this.repo.findCategory(id);
+      if (!row) throw new NotFoundException('Category not found');
+      let subcategories: Awaited<ReturnType<CatalogRepository['listAdminSubcategories']>> = [];
+      try {
+        subcategories = await this.repo.listAdminSubcategories(id);
+      } catch {
+        subcategories = [];
+      }
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        description: row.description,
+        imageUrl: row.imageUrl,
+        sortOrder: row.sortOrder,
+        isActive: row.isActive,
+        isFeatured: row.isFeatured ?? false,
+        parentId: row.parentId,
+        parentName: null,
+        metaTitle: row.metaTitle,
+        metaDescription: row.metaDescription,
+        productCount: 0,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        subcategories,
+      };
+    }
+  }
+
+  private normalizeCategoryPayload(data: Record<string, unknown>) {
+    const parsed = createCategorySchema.parse(data);
+    const slug = (parsed.slug && String(parsed.slug).trim()) || slugify(parsed.name);
+    const parentId =
+      parsed.parentId && String(parsed.parentId).trim() ? String(parsed.parentId) : null;
+    const imageUrl =
+      parsed.imageUrl && String(parsed.imageUrl).trim() ? String(parsed.imageUrl) : null;
+    return {
+      name: parsed.name,
+      slug,
+      description: parsed.description ?? null,
+      imageUrl,
+      sortOrder: parsed.sortOrder ?? 0,
+      isActive: parsed.isActive ?? true,
+      isFeatured: parsed.isFeatured ?? false,
+      parentId,
+      metaTitle: parsed.metaTitle ?? null,
+      metaDescription: parsed.metaDescription ?? null,
+    };
+  }
+
+  async createCategory(data: Record<string, unknown>) {
+    const payload = this.normalizeCategoryPayload(data);
+    const [existing] = await this.repo.findCategoryBySlugExcluding(payload.slug);
+    if (existing) throw new ConflictException('A category with this slug already exists');
+    if (payload.parentId) {
+      const [parent] = await this.repo.findCategory(payload.parentId);
+      if (!parent) throw new BadRequestException('Parent category not found');
+    }
+    const [c] = await this.repo.createCategory(payload);
+    await this.catalogCache.onTaxonomyWrite('create_category');
+    void this.searchSync.publishUpsert('category', c!.id);
+    return c;
+  }
+
+  async updateCategory(id: string, data: Record<string, unknown>) {
+    const [current] = await this.repo.findCategory(id);
+    if (!current) throw new NotFoundException('Category not found');
+
+    const parsed = updateCategorySchema.parse(data);
+    const name = parsed.name ?? current.name;
+    const slug =
+      parsed.slug !== undefined && String(parsed.slug).trim()
+        ? String(parsed.slug).trim()
+        : parsed.name
+          ? slugify(parsed.name)
+          : current.slug;
+
+    const [slugConflict] = await this.repo.findCategoryBySlugExcluding(slug, id);
+    if (slugConflict) throw new ConflictException('A category with this slug already exists');
+
+    let parentId = current.parentId;
+    if (parsed.parentId !== undefined) {
+      parentId =
+        parsed.parentId && String(parsed.parentId).trim() ? String(parsed.parentId) : null;
+    }
+    if (parentId === id) throw new BadRequestException('A category cannot be its own parent');
+    if (parentId) {
+      const [parent] = await this.repo.findCategory(parentId);
+      if (!parent) throw new BadRequestException('Parent category not found');
+    }
+
+    const imageUrl =
+      parsed.imageUrl !== undefined
+        ? parsed.imageUrl && String(parsed.imageUrl).trim()
+          ? String(parsed.imageUrl)
+          : null
+        : undefined;
+
+    const patch: Record<string, unknown> = {
+      name,
+      slug,
+      parentId,
+    };
+    if (parsed.description !== undefined) patch.description = parsed.description;
+    if (imageUrl !== undefined) patch.imageUrl = imageUrl;
+    if (parsed.sortOrder !== undefined) patch.sortOrder = parsed.sortOrder;
+    if (parsed.isActive !== undefined) patch.isActive = parsed.isActive;
+    if (parsed.isFeatured !== undefined) patch.isFeatured = parsed.isFeatured;
+    if (parsed.metaTitle !== undefined) patch.metaTitle = parsed.metaTitle;
+    if (parsed.metaDescription !== undefined) patch.metaDescription = parsed.metaDescription;
+
+    const [c] = await this.repo.updateCategory(id, patch as never);
+    if (!c) throw new NotFoundException('Category not found');
+    await this.catalogCache.onTaxonomyWrite('update_category');
+    void this.searchSync.publishUpsert('category', id);
+    return c;
+  }
+
+  async deleteCategory(id: string) {
+    const [current] = await this.repo.findCategory(id);
+    if (!current) throw new NotFoundException('Category not found');
+    await this.repo.softDeleteCategory(id);
+    await this.catalogCache.onTaxonomyWrite('delete_category');
+    void this.searchSync.publishDelete('category', id);
+    return { message: 'Deleted' };
+  }
+
+  async reorderCategories(body: unknown) {
+    const { items } = reorderCategoriesSchema.parse(body);
+    await this.repo.reorderCategories(items);
+    await this.catalogCache.onTaxonomyWrite('reorder_categories');
+    return { message: 'Reordered' };
+  }
+
+  async createSubcategory(categoryId: string, data: Record<string, unknown>) {
+    const [category] = await this.repo.findCategory(categoryId);
+    if (!category) throw new NotFoundException('Category not found');
+    const parsed = createSubcategorySchema.parse(data);
+    const slug = (parsed.slug && String(parsed.slug).trim()) || slugify(parsed.name);
+    const [existing] = await this.repo.findSubcategoryBySlug(categoryId, slug);
+    if (existing) throw new ConflictException('A subcategory with this slug already exists');
+    const [row] = await this.repo.createSubcategory({
+      categoryId,
+      name: parsed.name,
+      slug,
+      description: parsed.description ?? null,
+      imageUrl: parsed.imageUrl && String(parsed.imageUrl).trim() ? String(parsed.imageUrl) : null,
+      sortOrder: parsed.sortOrder ?? 0,
+      isActive: parsed.isActive ?? true,
+    });
+    await this.catalogCache.onTaxonomyWrite('create_subcategory');
+    return row;
+  }
+
+  async updateSubcategory(id: string, data: Record<string, unknown>) {
+    const [current] = await this.repo.findSubcategory(id);
+    if (!current) throw new NotFoundException('Subcategory not found');
+    const parsed = updateSubcategorySchema.parse(data);
+    const name = parsed.name ?? current.name;
+    const slug =
+      parsed.slug !== undefined && String(parsed.slug).trim()
+        ? String(parsed.slug).trim()
+        : parsed.name
+          ? slugify(parsed.name)
+          : current.slug;
+    const [conflict] = await this.repo.findSubcategoryBySlug(current.categoryId, slug, id);
+    if (conflict) throw new ConflictException('A subcategory with this slug already exists');
+    const [row] = await this.repo.updateSubcategory(id, {
+      name,
+      slug,
+      description: parsed.description !== undefined ? parsed.description : undefined,
+      imageUrl:
+        parsed.imageUrl !== undefined
+          ? parsed.imageUrl && String(parsed.imageUrl).trim()
+            ? String(parsed.imageUrl)
+            : null
+          : undefined,
+      sortOrder: parsed.sortOrder,
+      isActive: parsed.isActive,
+    });
+    await this.catalogCache.onTaxonomyWrite('update_subcategory');
+    return row;
+  }
+
+  async deleteSubcategory(id: string) {
+    const [current] = await this.repo.findSubcategory(id);
+    if (!current) throw new NotFoundException('Subcategory not found');
+    await this.repo.softDeleteSubcategory(id);
+    await this.catalogCache.onTaxonomyWrite('delete_subcategory');
+    return { message: 'Deleted' };
+  }
+
+  listBrands() {
+    return this.catalogCache.getOrSet('brands', CACHE_TTL.MEDIUM, () => this.repo.listBrands());
+  }
   async createBrand(data: Record<string, unknown>) {
     const slug = (data.slug as string) || slugify(data.name as string);
-    return (await this.repo.createBrand({ ...data, slug } as never))[0];
+    const [b] = await this.repo.createBrand({ ...data, slug } as never);
+    await this.catalogCache.onBrandOrCollectionWrite('create_brand');
+    void this.searchSync.publishUpsert('brand', b!.id);
+    return b;
   }
   async updateBrand(id: string, data: Record<string, unknown>) {
     const [b] = await this.repo.updateBrand(id, data as never);
     if (!b) throw new NotFoundException('Brand not found');
+    await this.catalogCache.onBrandOrCollectionWrite('update_brand');
+    void this.searchSync.publishUpsert('brand', id);
     return b;
   }
-  async deleteBrand(id: string) { await this.repo.softDeleteBrand(id); return { message: 'Deleted' }; }
+  async deleteBrand(id: string) {
+    await this.repo.softDeleteBrand(id);
+    await this.catalogCache.onBrandOrCollectionWrite('delete_brand');
+    void this.searchSync.publishDelete('brand', id);
+    return { message: 'Deleted' };
+  }
 
   async listProducts(query: {
     category?: string;
@@ -80,6 +299,9 @@ export class CatalogService {
     const limit = query.limit ?? 20;
     const page = query.page ?? 1;
     const offset = (page - 1) * limit;
+    const cacheKey = this.catalogCache.hashQuery({ ...query, page, limit });
+
+    return this.catalogCache.getOrSet(`products:${cacheKey}`, CACHE_TTL.SHORT, async () => {
     let categoryId: string | undefined;
     let brandId: string | undefined;
     let productIds: string[] | undefined;
@@ -138,6 +360,7 @@ export class CatalogService {
     });
     const count = countResult[0]?.count ?? 0;
     return { data, meta: { page, limit, total: Number(count) } };
+    });
   }
 
   async listProductListItems(opts: {
@@ -156,9 +379,13 @@ export class CatalogService {
     return this.repo.mapToProductListItems(rows);
   }
 
-  listCollections(limit?: number) { return this.repo.listCollections(limit); }
+  listCollections(limit?: number) {
+    const key = `collections:${limit ?? 'all'}`;
+    return this.catalogCache.getOrSet(key, CACHE_TTL.MEDIUM, () => this.repo.listCollections(limit));
+  }
 
   async getCollection(slug: string, limit = 20) {
+    return this.catalogCache.getOrSet(`collection:${slug}:${limit}`, CACHE_TTL.SHORT, async () => {
     const [collection] = await this.repo.findCollectionBySlug(slug);
     if (!collection) throw new NotFoundException('Collection not found');
     const links = await this.repo.listCollectionProductIds(collection.id, limit);
@@ -167,6 +394,7 @@ export class CatalogService {
       ? await this.listProductListItems({ limit: productIds.length, productIds })
       : [];
     return { ...collection, products };
+    });
   }
 
   getFeaturedProducts(limit = 12) {
@@ -191,10 +419,12 @@ export class CatalogService {
   }
 
   async getCategory(slug: string, query?: { page?: number; limit?: number }) {
-    const [category] = await this.repo.findCategoryBySlug(slug);
-    if (!category) throw new NotFoundException('Category not found');
     const limit = query?.limit ?? 20;
     const page = query?.page ?? 1;
+    const cacheKey = `category:${slug}:${page}:${limit}`;
+    return this.catalogCache.getOrSet(cacheKey, CACHE_TTL.SHORT, async () => {
+    const [category] = await this.repo.findCategoryBySlug(slug);
+    if (!category) throw new NotFoundException('Category not found');
     const offset = (page - 1) * limit;
     const subcats = await this.repo.listSubcategories(category.id);
     const rows = await this.repo.listProducts({ categoryId: category.id, limit, offset });
@@ -215,14 +445,17 @@ export class CatalogService {
       products,
       meta: { page, limit, total: Number(countResult[0]?.count ?? 0) },
     };
+    });
   }
 
   async getBrand(slug: string, limit = 20) {
+    return this.catalogCache.getOrSet(`brand:${slug}:${limit}`, CACHE_TTL.SHORT, async () => {
     const [brand] = await this.repo.findBrandBySlug(slug);
     if (!brand) throw new NotFoundException('Brand not found');
     const rows = await this.repo.listProducts({ brandId: brand.id, limit, offset: 0 });
     const products = await this.repo.mapToProductListItems(rows);
     return { ...brand, products };
+    });
   }
 
   async resolveAgeBand(ageSlug: string) {
@@ -243,22 +476,29 @@ export class CatalogService {
   async createCollection(data: Record<string, unknown>) {
     const slug = (data.slug as string) || slugify(data.name as string);
     const [row] = await this.repo.createCollection({ ...data, slug } as never);
+    await this.catalogCache.onBrandOrCollectionWrite('create_collection');
+    void this.searchSync.publishUpsert('collection', row!.id);
     return row;
   }
 
   async updateCollection(id: string, data: Record<string, unknown>) {
     const [row] = await this.repo.updateCollection(id, data as never);
     if (!row) throw new NotFoundException('Collection not found');
+    await this.catalogCache.onBrandOrCollectionWrite('update_collection');
+    void this.searchSync.publishUpsert('collection', id);
     return row;
   }
 
   async deleteCollection(id: string) {
     await this.repo.softDeleteCollection(id);
+    await this.catalogCache.onBrandOrCollectionWrite('delete_collection');
+    void this.searchSync.publishDelete('collection', id);
     return { message: 'Deleted' };
   }
 
   async setCollectionProducts(id: string, items: Array<{ productId: string; sortOrder: number }>) {
     await this.repo.setCollectionProducts(id, items);
+    await this.catalogCache.onBrandOrCollectionWrite('set_collection_products');
     return { message: 'Updated' };
   }
 
@@ -274,6 +514,19 @@ export class CatalogService {
     await this.repo.incrementViewCount(product.id);
     this.analytics.recordView(product.id);
     await this.repo.upsertRecentlyViewed(product.id, userId, guestId);
+    this.cxEvents?.emit({
+      eventType: 'product.viewed',
+      userId,
+      guestId,
+      brandId: product.brandId ?? undefined,
+      payload: {
+        productId: product.id,
+        categoryId: product.categoryId,
+        brandId: product.brandId,
+        slug: product.slug,
+        label: product.name,
+      },
+    });
 
     const variants = await this.repo.getVariants(product.id);
     const variantIds = variants.map((v) => v.id);
@@ -476,18 +729,21 @@ export class CatalogService {
   async createProduct(data: Record<string, unknown>) {
     const slug = (data.slug as string) || slugify(data.name as string);
     const [p] = await this.repo.createProduct({ ...data, slug } as never);
-    await this.queue.addJob(QUEUE_NAMES.SEARCH_SYNC, 'product', { productId: p!.id, action: 'upsert' });
+    await this.catalogCache.onProductWrite('create_product');
+    void this.searchSync.publishProductUpsert(p!.id);
     return p;
   }
   async updateProduct(id: string, data: Record<string, unknown>) {
     const [p] = await this.repo.updateProduct(id, data as never);
     if (!p) throw new NotFoundException('Product not found');
-    await this.queue.addJob(QUEUE_NAMES.SEARCH_SYNC, 'product', { productId: id, action: 'upsert' });
+    await this.catalogCache.onProductWrite('update_product');
+    void this.searchSync.publishProductUpsert(id);
     return p;
   }
   async deleteProduct(id: string) {
     await this.repo.softDeleteProduct(id);
-    await this.queue.addJob(QUEUE_NAMES.SEARCH_SYNC, 'product', { productId: id, action: 'delete' });
+    await this.catalogCache.onProductWrite('delete_product');
+    void this.searchSync.publishProductDelete(id);
     return { message: 'Deleted' };
   }
 }

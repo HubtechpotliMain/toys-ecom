@@ -4,28 +4,120 @@ import { generateOrderNumber, lookupPincode, lookupPincodeRemote, parseMoney } f
 import { CartService } from '../cart/cart.service';
 import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { OrdersRepository } from '../orders/orders.repository';
+import { OrderEngineService } from '../orders/order-engine/order-engine.service';
 import { PricingRepository } from '../pricing/pricing.repository';
 import { ShippingService } from '../shipping/shipping.service';
+import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
 import { SettingsService } from '../settings/settings.service';
 import { InvoiceService } from '../invoices/invoice.service';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
+import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
+import { CxEventPublisher } from '../cx/events/cx-event.publisher';
+import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 
 @Injectable()
 export class CheckoutService {
   constructor(
     private readonly cart: CartService,
     private readonly orders: OrdersRepository,
+    private readonly orderEngine: OrderEngineService,
     private readonly inventoryLock: InventoryLockService,
     private readonly pricing: PricingRepository,
     private readonly shipping: ShippingService,
+    private readonly allocation: WarehouseAllocationService,
     private readonly settings: SettingsService,
     private readonly invoices: InvoiceService,
     private readonly notifications: OrderNotificationService,
     private readonly loyalty: LoyaltyService,
     private readonly analytics: ProductAnalyticsService,
+    private readonly marketingEvents: MarketingEventPublisher,
+    private readonly analyticsEvents: AnalyticsEventPublisher,
+    private readonly cxEvents: CxEventPublisher,
+    private readonly velocity: VelocityEngineService,
   ) {}
+
+  private emitOrderEvents(order: {
+    id: string;
+    userId?: string | null;
+    guestId?: string | null;
+    orderNumber: string;
+    totalAmount: string;
+    discountAmount: string;
+    couponId?: string | null;
+  }, opts?: { paid?: boolean }) {
+    if (order.userId) {
+      this.marketingEvents.emit({
+        eventType: 'order.placed',
+        userId: order.userId,
+        payload: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          totalAmount: order.totalAmount,
+          discountAmount: order.discountAmount,
+        },
+      });
+      if (order.couponId) {
+        this.marketingEvents.emit({
+          eventType: 'coupon.applied',
+          userId: order.userId,
+          payload: { orderId: order.id, couponId: order.couponId, discountAmount: order.discountAmount },
+        });
+      }
+    }
+
+    this.analyticsEvents.emit({
+      eventName: 'order.placed',
+      userId: order.userId,
+      sourceModule: 'orders',
+      properties: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        totalAmount: order.totalAmount,
+        discountAmount: order.discountAmount,
+      },
+    });
+
+    if (opts?.paid) {
+      this.analyticsEvents.emit({
+        eventName: 'order.paid',
+        userId: order.userId,
+        sourceModule: 'orders',
+        properties: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          totalAmount: order.totalAmount,
+        },
+      });
+    }
+
+    if (order.couponId) {
+      this.analyticsEvents.emit({
+        eventName: 'coupon.applied',
+        userId: order.userId,
+        sourceModule: 'orders',
+        properties: {
+          orderId: order.id,
+          couponId: order.couponId,
+          discountAmount: order.discountAmount,
+        },
+      });
+    }
+
+    this.cxEvents.emit({
+      eventType: 'product.purchased',
+      userId: order.userId ?? undefined,
+      guestId: order.guestId ?? undefined,
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        totalAmount: order.totalAmount,
+        paid: Boolean(opts?.paid),
+      },
+    });
+  }
 
   async lookupPincode(pin: string) {
     const local = lookupPincode(pin);
@@ -96,6 +188,19 @@ export class CheckoutService {
       throw new BadRequestException('Guest email is required for guest checkout');
     }
 
+    if (userId) {
+      const risk = await this.velocity.checkoutVelocity(userId);
+      if (!risk.allow) {
+        throw new BadRequestException('Checkout blocked by fraud protection. Contact support.');
+      }
+      if (input.couponCode) {
+        const couponRisk = await this.velocity.couponVelocity(userId, input.couponCode);
+        if (!couponRisk.allow) {
+          throw new BadRequestException('Coupon blocked by fraud protection.');
+        }
+      }
+    }
+
     const [existing] = await this.orders.findByIdempotency(input.idempotencyKey);
     if (existing) return this.getOrderDetail(existing.id, userId, guestId, input.guestEmail);
 
@@ -127,6 +232,7 @@ export class CheckoutService {
       paymentStatus: 'pending',
       fulfillmentStatus: 'unfulfilled',
       paymentMethod: input.paymentMethod ?? 'online',
+      channel: 'web',
       subtotal: totals.subtotal,
       discountAmount: totals.couponDiscount,
       shippingAmount: totals.shipping,
@@ -162,16 +268,12 @@ export class CheckoutService {
         totalPrice: item.lineTotal,
         gstRate: v!.product.gstRate ?? '18.00',
         hsnCode: v!.product.hsnCode,
+        reservedQuantity: item.quantity,
       });
     }
     await this.orders.addItems(orderItemsData as never);
     await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never);
-    await this.orders.addStatusHistory({
-      orderId: order!.id,
-      fromStatus: null,
-      toStatus: 'pending',
-      notes: 'Order created',
-    });
+    await this.orderEngine.recordCreated(order!.id, 'Order created — inventory reserved');
 
     if (input.giftMessage || input.giftWrap) {
       await this.cart.updateMeta(
@@ -190,11 +292,18 @@ export class CheckoutService {
     if (order.paymentStatus === 'captured') return order;
 
     await this.inventoryLock.commitForOrder(orderId);
-    await this.orders.update(orderId, { status: 'confirmed', paymentStatus: 'captured' } as never);
-    await this.orders.addStatusHistory({
+    await this.orders.clearItemsReserved(orderId);
+    try {
+      await this.allocation.allocateForOrder(orderId);
+    } catch {
+      // Non-blocking: packing can allocate later
+    }
+    await this.orderEngine.transition({
       orderId,
-      fromStatus: order.status,
       toStatus: 'confirmed',
+      paymentStatus: 'captured',
+      actorType: 'system',
+      eventType: 'payment',
       notes: 'Payment captured',
     });
 
@@ -214,6 +323,7 @@ export class CheckoutService {
     if (order.userId) {
       await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
     }
+    this.emitOrderEvents(order, { paid: true });
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.orders.findById(orderId);
   }
@@ -230,17 +340,22 @@ export class CheckoutService {
     if (order.status === 'confirmed') return this.getOrderDetail(orderId, userId, guestId, guestEmail);
 
     await this.inventoryLock.commitForOrder(orderId);
-    await this.orders.update(orderId, {
-      status: 'confirmed',
-      paymentStatus: 'pending',
-      paymentMethod: 'cod',
-    } as never);
-    await this.orders.addStatusHistory({
+    await this.orders.clearItemsReserved(orderId);
+    try {
+      await this.allocation.allocateForOrder(orderId);
+    } catch {
+      // Non-blocking
+    }
+    await this.orderEngine.transition({
       orderId,
-      fromStatus: order.status,
       toStatus: 'confirmed',
+      paymentStatus: 'pending',
+      actorType: 'customer',
+      eventType: 'payment',
       notes: 'COD order confirmed',
+      metadata: { paymentMethod: 'cod' },
     });
+    await this.orders.update(orderId, { paymentMethod: 'cod' } as never);
 
     if (order.couponId && order.userId) {
       await this.pricing.incrementUsage(order.couponId);
@@ -258,6 +373,7 @@ export class CheckoutService {
     if (order.userId) {
       await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
     }
+    this.emitOrderEvents(order);
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.getOrderDetail(orderId, userId, guestId, guestEmail);
   }
@@ -267,7 +383,15 @@ export class CheckoutService {
     if (!order) return;
     if (order.paymentStatus === 'captured') return;
     await this.inventoryLock.releaseForOrder(orderId);
-    await this.orders.update(orderId, { paymentStatus: 'failed' } as never);
+    await this.orders.clearItemsReserved(orderId);
+    await this.orderEngine.transition({
+      orderId,
+      toStatus: 'failed',
+      paymentStatus: 'failed',
+      actorType: 'system',
+      eventType: 'payment',
+      notes: 'Payment failed — reservation released',
+    });
     await this.notifications.sendPaymentFailed(orderId);
   }
 

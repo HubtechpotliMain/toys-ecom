@@ -1,44 +1,34 @@
-# apps/api — Performance
+# apps/api — Performance (Document 017)
 
 ## Targets
 
 | Metric | Target |
 |--------|--------|
-| API p95 response | < 300ms |
-| DB query p95 | < 50ms |
-| Search query | < 100ms |
+| API p95 | < 200ms |
+| Search p95 | < 100ms |
+| Homepage LCP | < 2s |
+| Concurrent users | 10,000 |
 
-## Strategies
+## Background processing (17.4)
 
-### Database
+| Domain | Queue | Never blocks HTTP |
+|--------|-------|-------------------|
+| Email | `email` | ✅ |
+| AI | `ai` | ✅ |
+| Search indexing | `search-sync` | ✅ |
+| SEO sitemap | `seo` | ✅ |
+| Analytics | `analytics` | ✅ |
 
-- Cursor pagination (never offset on large tables)
-- Indexes on hot columns (see `packages/db/docs/indexing.md`)
-- Avoid N+1: use joins or batch loading in repositories
-- Connection pooling via PgBouncer (production)
+## Observability (17.5)
 
-### Caching
+- `X-Request-Id` on every response
+- Structured JSON logs + recent buffer
+- Lightweight request traces
+- Error ring buffer (admin Observability page)
+- Extended health: DB, Redis, queues, cache
 
-- Redis for hot data (see [caching.md](caching.md))
-- Meilisearch for search (not DB full-text)
+## Load testing (17.6)
 
-### Async Processing
+See [load-testing.md](load-testing.md).
 
-- Email, search indexing, webhooks via BullMQ
-- Never block HTTP response for async work
-
-### Response Size
-
-- Paginate all list endpoints (default limit: 20)
-- Select only needed columns in queries
-- No nested eager loading of full relations
-
-## Monitoring
-
-- Sentry performance traces (planned Phase 7)
-- Slow query logging (> 100ms)
-- Health check includes DB and Redis latency
-
-## Load Testing
-
-k6 scripts targeting catalog and checkout endpoints before launch (Phase 7). Target: 10K concurrent users.
+Admin: `/performance/benchmark`, `/performance/capacity`

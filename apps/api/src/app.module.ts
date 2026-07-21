@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
@@ -38,11 +38,22 @@ import { ReturnsModule } from './modules/returns/returns.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { PlmModule } from './modules/plm/plm.module';
 import { AiModule } from './modules/ai/ai.module';
+import { WmsModule } from './modules/wms/wms.module';
+import { MarketingModule } from './modules/marketing/marketing.module';
+import { CxModule } from './modules/cx/cx.module';
+import { PerformanceModule } from './modules/performance/performance.module';
+import { SecurityModule } from './modules/security/security.module';
+import { QualityModule } from './modules/quality/quality.module';
+import { OpsModule } from './modules/ops/ops.module';
+import { PerformanceMetricsInterceptor } from './common/interceptors/performance-metrics.interceptor';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AdminAuthGuard } from './common/guards/admin-auth.guard';
 import { CsrfGuard } from './common/guards/csrf.guard';
 import { CustomerPermissionsGuard } from './common/guards/customer-permissions.guard';
+import { DbRateLimitGuard } from './common/guards/db-rate-limit.guard';
+import { SignedRequestGuard } from './common/guards/signed-request.guard';
 
 @Module({
   imports: [
@@ -84,15 +95,25 @@ import { CustomerPermissionsGuard } from './common/guards/customer-permissions.g
     RecommendationsModule,
     PlmModule,
     AiModule,
+    WmsModule,
+    MarketingModule,
+    CxModule,
+    PerformanceModule,
+    SecurityModule,
+    QualityModule,
+    OpsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: DbRateLimitGuard },
+    { provide: APP_GUARD, useClass: SignedRequestGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: AdminAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: CustomerPermissionsGuard },
+    { provide: APP_INTERCEPTOR, useClass: PerformanceMetricsInterceptor },
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],
 })
 export class AppModule {}
-

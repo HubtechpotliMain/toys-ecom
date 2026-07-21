@@ -23,8 +23,12 @@ export const Hero = memo(function Hero() {
       data-hero-debug={DEBUG_HERO_LAYERS ? 'true' : undefined}
       aria-labelledby="arrival-hero-heading"
       className={cn(
-        'relative -mt-px min-h-[100svh] w-full overflow-hidden bg-[#8ec0e8] lg:bg-transparent',
+        'relative w-full overflow-hidden bg-[#8ec0e8] lg:bg-transparent',
         '[container-type:size]',
+        // Mobile: tuck under sticky header; plate aspect so contain fills (no letterbox gaps)
+        'max-lg:-mt-[calc(4rem+env(safe-area-inset-top))] max-lg:aspect-[941/1672] max-lg:min-h-0',
+        // Desktop: full viewport under chrome
+        'lg:-mt-px lg:min-h-[100svh]',
         DEBUG_HERO_LAYERS && debugStyles.debugRoot,
       )}
     >

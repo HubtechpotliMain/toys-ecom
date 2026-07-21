@@ -22,26 +22,37 @@ export const HERO_TRAIN = {
   width: 1435,
   height: 254,
   /**
-   * Full train, rear flush to the right (zero trailing gap).
+   * Parked composition — rear flush to right edge.
+   * Larger consist so it reads as life-size on the new station plate,
+   * sitting on the rails above the foreground toys.
    */
   desktopWidth: '72%',
-  tabletWidth: '85%',
-  mobileWidth: '96%',
+  tabletWidth: '74%',
+  /** Wider on mobile for clearer presence */
+  mobileWidth: '98%',
   /**
    * Mobile / tablet: percentage bottoms (portrait BG).
+   * Lifted so wheels sit on the rail and clear after-plate toys.
    */
-  tabletBottom: '18%',
-  mobileBottom: '15%',
-  mobileExtraDropPx: 8,
-  tabletExtraDropPx: 25,
+  tabletBottom: '28%',
+  mobileBottom: '32%',
+  mobileExtraDropPx: 0,
+  tabletExtraDropPx: 16,
   /**
-   * Desktop: fraction of the BACKGROUND IMAGE height from its bottom edge
-   * to the first railway track (under the platform). Used with object-cover
-   * math so every desktop size lands on the same rail.
+   * Desktop: base rail line on the plate; CSS adds +7cm lift so the
+   * consist clears foreground toys without sitting on the facade.
    */
-  desktopFirstRailFromBottom: 0.137,
+  desktopFirstRailFromBottom: 0.18,
   /** Tiny optical lift so wheels sit on the rail (not through it) */
-  desktopWheelNudge: 0.010,
+  desktopWheelNudge: 0.004,
+  /** Ignore tiny touch scrolls — only leave after a clear intent */
+  departureStartPx: 160,
+  /** Long scroll span for a calm departure */
+  departureDistancePx: 1400,
+  /** Exit just past the left edge */
+  departureExitPercent: '-105%',
+  /** Disable scroll-triggered departure until product wants it (park sticky) */
+  departureEnabled: false,
   enterDelayMs: HERO_TIMELINE.trainEnter,
   enterDurationMs: HERO_TIMELINE.trainDuration,
   enterEasing: HERO_TIMELINE.trainEasing,

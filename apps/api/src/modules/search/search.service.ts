@@ -1,191 +1,365 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import { MeiliSearch } from 'meilisearch';
-import { sql } from 'drizzle-orm';
-import { Inject } from '@nestjs/common';
-import { createDatabase, searchAnalyticsDaily } from '@repo/database';
-import { AppConfigService } from '../../config/config.service';
+import { Injectable, OnModuleInit, Optional, Inject, forwardRef } from '@nestjs/common';
 import { CatalogRepository } from '../catalog/catalog.repository';
-import { DiscoveryRepository } from '../discovery/discovery.repository';
-import { QueueService } from '../../queue/queue.module';
-import { QUEUE_NAMES, DRIZZLE } from '../../common/constants';
+import { SEARCH_INDEXES, SearchFilters, SORT_TO_MEILI, type SearchIndexName } from './search.constants';
+import { SearchGatewayService } from './engines/search-gateway.service';
+import { IndexManagerService } from './engines/index-manager.service';
+import { SearchAnalyticsService } from './engines/search-analytics.service';
+import { SearchCacheService } from './engines/search-cache.service';
+import { RankingEngineService } from './engines/ranking-engine.service';
+import { SynonymEngineService } from './engines/synonym-engine.service';
+import { CxEventPublisher } from '../cx/events/cx-event.publisher';
+import { MetricsEngineService } from '../performance/engines/metrics-engine.service';
 
 @Injectable()
 export class SearchService implements OnModuleInit {
-  private client: MeiliSearch;
-  private index = 'products';
-
   constructor(
-    private readonly config: AppConfigService,
+    private readonly gateway: SearchGatewayService,
+    private readonly indexManager: IndexManagerService,
+    private readonly analytics: SearchAnalyticsService,
+    private readonly cache: SearchCacheService,
+    private readonly ranking: RankingEngineService,
+    private readonly synonyms: SynonymEngineService,
     private readonly catalog: CatalogRepository,
-    private readonly discovery: DiscoveryRepository,
-    private readonly queue: QueueService,
-    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
-  ) {
-    this.client = new MeiliSearch({ host: config.meilisearchHost, apiKey: config.meilisearchApiKey });
-  }
-
-  private get db() { return this.drizzle.db; }
+    @Optional() @Inject(forwardRef(() => CxEventPublisher))
+    private readonly cxEvents?: CxEventPublisher,
+    @Optional() private readonly perfMetrics?: MetricsEngineService,
+  ) {}
 
   async onModuleInit() {
     try {
-      await this.client.index(this.index).updateFilterableAttributes([
-        'isActive',
-        'categoryId',
-        'brandId',
-        'basePrice',
-        'ageMin',
-        'ageMax',
-        'brandSlug',
-        'categorySlug',
-        'dimensionSlugs',
-      ]);
+      await this.gateway.configureAllIndexes();
+      await this.synonyms.seedDefaults();
     } catch {
       // Meilisearch may be unavailable in dev
     }
-
-    this.queue.registerWorker(QUEUE_NAMES.SEARCH_SYNC, async (job) => {
-      const { productId, action } = job.data as { productId: string; action: string };
-      if (action === 'delete') await this.deleteProduct(productId);
-      else await this.syncProduct(productId);
-    });
   }
 
-  async syncProduct(productId: string) {
-    const [product] = await this.catalog.findProduct(productId);
-    if (!product) return;
-    const variants = await this.catalog.getVariants(productId);
-    const images = await this.catalog.getImages(productId);
-    const dimensions = await this.discovery.listDimensionSlugsForProduct(productId);
-    const dimensionSlugs = dimensions.map((d) => `${d.type}:${d.slug}`);
-    const brandList = product.brandId ? await this.catalog.findBrand(product.brandId) : [];
-    const categoryList = await this.catalog.findCategory(product.categoryId);
-
-    await this.client.index(this.index).addDocuments([{
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      description: product.description,
-      basePrice: parseFloat(product.basePrice),
-      isActive: product.isActive,
-      isFeatured: product.isFeatured,
-      categoryId: product.categoryId,
-      brandId: product.brandId,
-      ageMin: product.ageMin,
-      ageMax: product.ageMax,
-      brandSlug: brandList[0]?.slug ?? null,
-      categorySlug: categoryList[0]?.slug ?? null,
-      dimensionSlugs,
-      variantCount: variants.length,
-      imageUrl: images[0]?.url ?? null,
-    }], { primaryKey: 'id' });
+  private buildFilter(filters?: SearchFilters): string {
+    const parts: string[] = ['isActive = true'];
+    if (filters?.categoryId) parts.push(`categoryId = "${filters.categoryId}"`);
+    if (filters?.brandId) parts.push(`brandId = "${filters.brandId}"`);
+    if (filters?.minPrice !== undefined) parts.push(`basePrice >= ${filters.minPrice}`);
+    if (filters?.maxPrice !== undefined) parts.push(`basePrice <= ${filters.maxPrice}`);
+    if (filters?.ageMin !== undefined) parts.push(`ageMax >= ${filters.ageMin}`);
+    if (filters?.ageMax !== undefined) parts.push(`ageMin <= ${filters.ageMax}`);
+    if (filters?.inStock === true) parts.push('inStock = true');
+    if (filters?.minRating !== undefined) parts.push(`averageRating >= ${filters.minRating}`);
+    if (filters?.isFeatured) parts.push('isFeatured = true');
+    return parts.join(' AND ');
   }
 
-  async deleteProduct(productId: string) {
-    await this.client.index(this.index).deleteDocument(productId);
-  }
-
-  private async logSearch(query: string, total: number) {
-    const today = new Date().toISOString().slice(0, 10);
-    const normalized = query.trim().toLowerCase().slice(0, 255);
-    if (!normalized) return;
-    await this.db
-      .insert(searchAnalyticsDaily)
-      .values({
-        date: today,
-        query: normalized,
-        searchCount: 1,
-        zeroResultCount: total === 0 ? 1 : 0,
-      })
-      .onConflictDoUpdate({
-        target: [searchAnalyticsDaily.date, searchAnalyticsDaily.query],
-        set: {
-          searchCount: sql`${searchAnalyticsDaily.searchCount} + 1`,
-          zeroResultCount: sql`${searchAnalyticsDaily.zeroResultCount} + ${total === 0 ? 1 : 0}`,
-          updatedAt: new Date(),
-        },
-      });
-  }
-
-  async search(q: string, filters?: { categoryId?: string; minPrice?: number; maxPrice?: number }, limit = 20, offset = 0) {
+  async search(
+    q: string,
+    filters?: SearchFilters,
+    limit = 20,
+    offset = 0,
+    opts?: { userId?: string; sessionId?: string; source?: string; guestId?: string },
+  ) {
+    const started = Date.now();
     const query = q?.trim() ?? '';
+
     if (!query) {
+      const trending = await this.analytics.getTrending(5);
       return {
         products: [],
         categories: [],
         brands: [],
+        collections: [],
+        blogs: [],
         suggestions: [],
-        trending: await this.getTrendingQueries(),
+        trending: trending.map((t) => t.query),
         query,
         total: 0,
+        latencyMs: 0,
       };
     }
 
-    const filterParts: string[] = ['isActive = true'];
-    if (filters?.categoryId) filterParts.push(`categoryId = "${filters.categoryId}"`);
-    if (filters?.minPrice !== undefined) filterParts.push(`basePrice >= ${filters.minPrice}`);
-    if (filters?.maxPrice !== undefined) filterParts.push(`basePrice <= ${filters.maxPrice}`);
+    const cacheKey = this.cache.buildCacheKey(
+      query,
+      { ...(filters ?? {}) } as Record<string, unknown>,
+      limit,
+      offset,
+    );
+    type SearchResult = {
+      products: unknown[];
+      categories: unknown[];
+      brands: unknown[];
+      collections: unknown[];
+      blogs: unknown[];
+      suggestions: string[];
+      trending: string[];
+      query: string;
+      total: number;
+      latencyMs: number;
+      [key: string]: unknown;
+    };
+    const cached = await this.cache.get<SearchResult>(`results`, cacheKey);
+    if (cached) {
+      void this.perfMetrics?.recordLatency('search_latency', cached.latencyMs ?? 0);
+      return cached;
+    }
 
-    let hits: Array<{ id: string }> = [];
+    const sort = filters?.sort && filters.sort !== 'relevance' ? SORT_TO_MEILI[filters.sort] : undefined;
+    const filter = this.buildFilter(filters);
+
+    let productIds: string[] = [];
     let total = 0;
+    let processingTimeMs = 0;
+
     try {
-      const result = await this.client.index(this.index).search(query, {
-        filter: filterParts.join(' AND '),
+      const result = await this.gateway.search(SEARCH_INDEXES.products, query, {
+        filter,
         limit,
         offset,
+        sort,
+        attributesToHighlight: ['name', 'description'],
       });
-      hits = result.hits as Array<{ id: string }>;
-      total = result.estimatedTotalHits ?? hits.length;
+      productIds = result.hits.map((h) => h.id);
+      total = result.total;
+      processingTimeMs = result.processingTimeMs;
     } catch {
-      const rows = await this.catalog.listProducts({ q: query, limit, offset });
-      hits = rows.map((r) => ({ id: r.id }));
-      const countResult = await this.catalog.countProducts({ q: query });
+      const rows = await this.catalog.listProducts({
+        q: query,
+        limit,
+        offset,
+        categoryId: filters?.categoryId,
+        brandId: filters?.brandId,
+        minPrice: filters?.minPrice,
+        maxPrice: filters?.maxPrice,
+      });
+      productIds = rows.map((r) => r.id);
+      const countResult = await this.catalog.countProducts({
+        q: query,
+        categoryId: filters?.categoryId,
+        brandId: filters?.brandId,
+        minPrice: filters?.minPrice,
+        maxPrice: filters?.maxPrice,
+      });
       total = Number(countResult[0]?.count ?? 0);
     }
 
-    const productRows = hits.length
-      ? await this.catalog.listProducts({ productIds: hits.map((h) => h.id), limit: hits.length, offset: 0 })
+    // Apply ranking rules (pin/hide/boost)
+    const rules = await this.ranking.listRules();
+    productIds = this.ranking.applyRules(query, productIds, rules);
+
+    const productRows = productIds.length
+      ? await this.catalog.listProducts({ productIds, limit: productIds.length, offset: 0 })
       : [];
     const products = await this.catalog.mapToProductListItems(productRows);
 
-    const [allCategories, allBrands] = await Promise.all([
-      this.catalog.listCategories(),
-      this.catalog.listBrands(),
-    ]);
+    // Multi-index entity search (categories, brands, collections, blogs)
     const qLower = query.toLowerCase();
-    const categories = allCategories
-      .filter((c) => c.name.toLowerCase().includes(qLower))
-      .slice(0, 5)
-      .map((c) => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, imageUrl: c.imageUrl }));
-    const brands = allBrands
-      .filter((b) => b.name.toLowerCase().includes(qLower))
-      .slice(0, 5)
-      .map((b) => ({ id: b.id, name: b.name, slug: b.slug, description: b.description, logoUrl: b.logoUrl }));
+    const [meiliCategories, meiliBrands, meiliCollections, meiliBlogs, allCategories, allBrands] =
+      await Promise.all([
+        this.searchIndexSafe(SEARCH_INDEXES.categories, query, 5).catch(() => []),
+        this.searchIndexSafe(SEARCH_INDEXES.brands, query, 5).catch(() => []),
+        this.searchIndexSafe(SEARCH_INDEXES.collections, query, 5).catch(() => []),
+        this.searchIndexSafe(SEARCH_INDEXES.blogs, query, 3).catch(() => []),
+        this.catalog.listCategories(),
+        this.catalog.listBrands(),
+      ]);
 
-    await this.logSearch(query, total);
+    const categories =
+      meiliCategories.length > 0
+        ? meiliCategories
+        : allCategories
+            .filter((c) => c.name.toLowerCase().includes(qLower))
+            .slice(0, 5)
+            .map((c) => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, imageUrl: c.imageUrl }));
 
-    return {
+    const brands =
+      meiliBrands.length > 0
+        ? meiliBrands
+        : allBrands
+            .filter((b) => b.name.toLowerCase().includes(qLower))
+            .slice(0, 5)
+            .map((b) => ({ id: b.id, name: b.name, slug: b.slug, description: b.description, logoUrl: b.logoUrl }));
+
+    const collections = meiliCollections.map((c) => ({
+      id: c.id as string,
+      name: c.name as string,
+      slug: c.slug as string,
+      description: (c.description as string) ?? null,
+    }));
+
+    const blogs = meiliBlogs.map((b) => ({
+      id: b.id as string,
+      title: b.title as string,
+      slug: b.slug as string,
+      excerpt: (b.excerpt as string) ?? null,
+      coverImageUrl: (b.coverImageUrl as string) ?? null,
+    }));
+
+    const latencyMs = Date.now() - started;
+    void this.perfMetrics?.recordLatency('search_latency', latencyMs);
+
+    await this.analytics.trackSearch({
+      query,
+      resultCount: total,
+      latencyMs,
+      filters: { ...(filters ?? {}) } as Record<string, unknown>,
+      userId: opts?.userId,
+      sessionId: opts?.sessionId,
+      source: opts?.source,
+    });
+
+    this.cxEvents?.emit({
+      eventType: 'search.performed',
+      userId: opts?.userId,
+      guestId: opts?.guestId,
+      sessionId: opts?.sessionId,
+      brandId: filters?.brandId,
+      payload: { query, resultCount: total, filters: filters ?? {} },
+    });
+
+    const trending = await this.analytics.getTrending(5);
+
+    const response = {
       products,
       categories,
       brands,
+      collections,
+      blogs,
       suggestions: products.slice(0, 5).map((p) => p.name),
-      trending: await this.getTrendingQueries(),
+      trending: trending.map((t) => t.query),
       query,
       total,
+      latencyMs,
+      processingTimeMs,
     };
+
+    await this.cache.set('results', cacheKey, response);
+    return response;
   }
 
-  private async getTrendingQueries() {
-    const rows = await this.db
-      .select({ query: searchAnalyticsDaily.query })
-      .from(searchAnalyticsDaily)
-      .orderBy(sql`${searchAnalyticsDaily.searchCount} desc`)
-      .limit(5);
-    return rows.map((r) => r.query);
+  private async searchIndexSafe(indexName: SearchIndexName, query: string, limit: number) {
+    const result = await this.gateway.search(indexName, query, { limit });
+    return result.hits;
+  }
+
+  async suggestions(q: string, limit = 8) {
+    const query = q?.trim() ?? '';
+    if (query.length < 2) {
+      const trending = await this.analytics.getTrending(limit);
+      return { suggestions: [], trending: trending.map((t) => t.query) };
+    }
+
+    const cached = await this.cache.get<{ suggestions: unknown[]; trending: string[] }>(
+      'suggestions',
+      query,
+    );
+    if (cached) return cached;
+
+    const [productResult, categoryResult, brandResult, trending] = await Promise.all([
+      this.gateway.search(SEARCH_INDEXES.products, query, { limit: 5, filter: 'isActive = true' }).catch(() => ({ hits: [] })),
+      this.gateway.search(SEARCH_INDEXES.categories, query, { limit: 3 }).catch(() => ({ hits: [] })),
+      this.gateway.search(SEARCH_INDEXES.brands, query, { limit: 3 }).catch(() => ({ hits: [] })),
+      this.analytics.getTrending(5),
+    ]);
+
+    const suggestions = [
+      ...productResult.hits.map((h) => ({ type: 'product', id: h.id, label: (h as { name?: string }).name ?? '', slug: (h as { slug?: string }).slug })),
+      ...categoryResult.hits.map((h) => ({ type: 'category', id: h.id, label: (h as { name?: string }).name ?? '', slug: (h as { slug?: string }).slug })),
+      ...brandResult.hits.map((h) => ({ type: 'brand', id: h.id, label: (h as { name?: string }).name ?? '', slug: (h as { slug?: string }).slug })),
+    ].slice(0, limit);
+
+    const result = { suggestions, trending: trending.map((t) => t.query) };
+    await this.cache.set('suggestions', query, result, 60);
+    return result;
+  }
+
+  getTrending(limit = 10) {
+    return this.analytics.getTrending(limit);
+  }
+
+  trackClick(query: string) {
+    return this.analytics.trackClick(query);
+  }
+
+  getAnalyticsDashboard() {
+    return this.analytics.getDashboard();
+  }
+
+  // ─── Index management (delegates) ────────────────────────────────────────────
+
+  private async bumpSearchCache(source: string) {
+    await this.cache.invalidateAllSearch(source);
+  }
+
+  async syncProduct(productId: string) {
+    const result = await this.indexManager.syncProduct(productId);
+    await this.bumpSearchCache('sync_product');
+    return result;
+  }
+
+  async deleteProduct(productId: string) {
+    const result = await this.indexManager.deleteProduct(productId);
+    await this.bumpSearchCache('delete_product_index');
+    return result;
   }
 
   async reindexAll() {
-    const data = await this.catalog.listProducts({ limit: 1000, offset: 0 });
-    for (const p of data) await this.syncProduct(p.id);
-    return { indexed: data.length };
+    const result = await this.indexManager.reindexAll();
+    await this.bumpSearchCache('reindex_all');
+    return result;
+  }
+
+  async reindexIndex(indexName: string) {
+    const result = await this.indexManager.reindexIndex(indexName);
+    await this.bumpSearchCache(`reindex_${indexName}`);
+    return result;
+  }
+
+  getIndexStatus() {
+    return this.indexManager.getIndexStatus();
+  }
+
+  listIndexJobs() {
+    return this.indexManager.listJobs();
+  }
+
+  getHealth() {
+    return this.gateway.healthCheck();
+  }
+
+  // ─── Synonyms & rules (delegates) ──────────────────────────────────────────
+
+  listSynonyms() { return this.synonyms.listSynonyms(); }
+  async upsertSynonym(term: string, synonyms: string[]) {
+    const result = await this.synonyms.upsertSynonym(term, synonyms);
+    await this.bumpSearchCache('upsert_synonym');
+    return result;
+  }
+  async deleteSynonym(id: string) {
+    const result = await this.synonyms.deleteSynonym(id);
+    await this.bumpSearchCache('delete_synonym');
+    return result;
+  }
+  listStopWords() { return this.synonyms.listStopWords(); }
+  async addStopWord(word: string) {
+    const result = await this.synonyms.addStopWord(word);
+    await this.bumpSearchCache('add_stop_word');
+    return result;
+  }
+  async deleteStopWord(id: string) {
+    const result = await this.synonyms.deleteStopWord(id);
+    await this.bumpSearchCache('delete_stop_word');
+    return result;
+  }
+  listRules() { return this.ranking.listRules(); }
+  async createRule(data: Record<string, unknown>) {
+    const result = await this.ranking.createRule(data);
+    await this.bumpSearchCache('create_rank_rule');
+    return result;
+  }
+  async updateRule(id: string, data: Record<string, unknown>) {
+    const result = await this.ranking.updateRule(id, data);
+    await this.bumpSearchCache('update_rank_rule');
+    return result;
+  }
+  async deleteRule(id: string) {
+    const result = await this.ranking.deleteRule(id);
+    await this.bumpSearchCache('delete_rank_rule');
+    return result;
   }
 }

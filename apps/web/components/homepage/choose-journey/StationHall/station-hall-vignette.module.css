@@ -1,0 +1,53 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.edge {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 105% 100% at 50% 50%,
+    transparent 46%,
+    rgba(72, 48, 18, 0.025) 70%,
+    rgba(58, 38, 12, 0.055) 89%,
+    rgba(45, 28, 8, 0.08) 100%
+  );
+}
+
+/* The first color continues the warm tone at the foot of the Hero. */
+.topTransition {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: clamp(11rem, 18vw, 16rem);
+  background: linear-gradient(
+    180deg,
+    rgba(242, 235, 224, 0.92) 0%,
+    rgba(242, 235, 224, 0.68) 16%,
+    rgba(245, 238, 226, 0.3) 48%,
+    rgba(245, 238, 226, 0.1) 72%,
+    transparent 100%
+  );
+}
+
+.bottomTransition {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 8rem;
+  background: linear-gradient(
+    0deg,
+    rgba(245, 240, 232, 0.5) 0%,
+    rgba(248, 244, 236, 0.25) 45%,
+    transparent 100%
+  );
+}
+
+@media (max-width: 767px) {
+  .topTransition {
+    height: 10rem;
+  }
+}

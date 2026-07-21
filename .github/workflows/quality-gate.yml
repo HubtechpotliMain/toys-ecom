@@ -1,0 +1,257 @@
+name: Quality Gate
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '22'
+  WEB_URL: ${{ secrets.WEB_URL }}
+  ADMIN_URL: ${{ secrets.ADMIN_URL }}
+  QUALITY_API_URL: ${{ secrets.QUALITY_API_URL }}
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm --filter @repo/types build && pnpm --filter @repo/utils build && pnpm --filter @repo/database build
+
+      - name: Quality Gate CLI (unit, contracts, OWASP, hard coverage)
+        run: node apps/api/scripts/quality/quality-gate.mjs --commit=${{ github.sha }} --branch=${{ github.ref_name }}
+        env:
+          LOAD_SKIP: '1'
+          QUALITY_API_URL: ${{ env.QUALITY_API_URL }}
+
+      - name: Upload coverage summary
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+          if-no-files-found: warn
+
+  e2e-storefront:
+    runs-on: ubuntu-latest
+    needs: quality-gate
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gate on WEB_URL
+        id: gate
+        run: |
+          if [ -z "$WEB_URL" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+      - name: E2E (sharded ${{ matrix.shard }}/4)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          pnpm --filter @repo/web exec playwright test \
+            --project=chromium \
+            --shard=${{ matrix.shard }}/4 \
+            --grep-invert "@visual|@a11y"
+        env:
+          CI: '1'
+      - name: Upload Playwright report
+        if: failure() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-web-shard-${{ matrix.shard }}
+          path: apps/web/playwright-report
+          if-no-files-found: ignore
+
+  e2e-a11y-visual:
+    runs-on: ubuntu-latest
+    needs: quality-gate
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gate on WEB_URL
+        id: gate
+        run: |
+          if [ -z "$WEB_URL" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+      - name: axe-core WCAG AA (@a11y)
+        if: steps.gate.outputs.run == 'true'
+        id: a11y
+        run: pnpm --filter @repo/web exec playwright test e2e/a11y.spec.ts --project=chromium
+        env:
+          CI: '1'
+      - name: Visual regression (@visual)
+        if: steps.gate.outputs.run == 'true'
+        id: visual
+        run: pnpm --filter @repo/web exec playwright test e2e/visual.spec.ts --project=chromium
+        env:
+          CI: '1'
+      - name: Ingest a11y / visual
+        if: always() && steps.gate.outputs.run == 'true' && env.QUALITY_API_URL != ''
+        run: |
+          export A11Y_FAILED=$([ "${{ steps.a11y.outcome }}" = "failure" ] && echo 1 || echo 0)
+          export VISUAL_FAILED=$([ "${{ steps.visual.outcome }}" = "failure" ] && echo 1 || echo 0)
+          node apps/api/scripts/quality/ingest-e2e-result.mjs a11y
+          node apps/api/scripts/quality/ingest-e2e-result.mjs visual
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+
+  e2e-admin:
+    runs-on: ubuntu-latest
+    needs: quality-gate
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gate on ADMIN_URL
+        id: gate
+        run: |
+          if [ -z "$ADMIN_URL" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter @toy-ecom/admin exec playwright install --with-deps chromium
+      - name: Admin E2E (login + catalog)
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter @toy-ecom/admin exec playwright test
+        env:
+          CI: '1'
+          ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
+          ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    needs: quality-gate
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gate on WEB_URL
+        id: gate
+        run: |
+          if [ -z "$WEB_URL" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Lighthouse CI → Quality Platform
+        if: steps.gate.outputs.run == 'true'
+        run: node apps/api/scripts/quality/lighthouse-ci.mjs
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+      - name: Upload LHCI artifacts
+        if: always() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-ci
+          path: apps/web/.lighthouseci
+          if-no-files-found: ignore
+
+  dependency-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Production dependency audit
+        run: pnpm audit --prod --audit-level=high
+        continue-on-error: true
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: true
+        continue-on-error: true
+
+      - name: Trivy config / IaC scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
+
+      - name: Trivy container Dockerfile scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'config'
+          scan-ref: 'docker'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+        continue-on-error: true
+
+  zap-baseline:
+    runs-on: ubuntu-latest
+    needs: quality-gate
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gate on WEB_URL
+        id: gate
+        run: |
+          if [ -z "$WEB_URL" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - name: OWASP ZAP baseline
+        if: steps.gate.outputs.run == 'true'
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ env.WEB_URL }}
+          fail_action: true
+          allow_issue_writing: false
+          cmd_options: '-a'
+        continue-on-error: true

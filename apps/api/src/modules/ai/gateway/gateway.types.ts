@@ -1,0 +1,113 @@
+export type AiProviderCode =
+  | 'openai'
+  | 'gemini'
+  | 'claude'
+  | 'deepseek'
+  | 'openrouter'
+  | 'stub';
+
+export type AiResponseFormat = 'json' | 'text';
+
+export interface AiMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface AiCompletionInput {
+  messages: AiMessage[];
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  responseFormat?: AiResponseFormat;
+}
+
+export interface AiCompletionResult {
+  content: string;
+  model: string;
+  provider: AiProviderCode;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  raw?: unknown;
+}
+
+export interface AiGatewayRequest {
+  /** Business module: product | seo | media | marketing | … */
+  module: string;
+  /** Feature key within module */
+  feature: string;
+  /** Prompt library slug, e.g. seo.product_meta */
+  promptSlug?: string;
+  /** Use a specific version (testing / draft) instead of production */
+  promptVersionId?: string;
+  /** Template variables for {{var}} interpolation */
+  variables?: Record<string, string | number | boolean | null | undefined>;
+  /** Optional raw messages — bypasses prompt library (discouraged) */
+  messages?: AiMessage[];
+  provider?: AiProviderCode;
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  responseFormat?: AiResponseFormat;
+  userId?: string;
+  metadata?: Record<string, unknown>;
+  /** When true, reject on injection heuristics */
+  strictSecurity?: boolean;
+  correlationId?: string;
+  /** Skip Redis response cache (default true for non-production versions / tests) */
+  skipCache?: boolean;
+}
+
+export interface AiGatewayResult {
+  correlationId: string;
+  content: string;
+  parsed?: unknown;
+  provider: AiProviderCode;
+  model: string;
+  promptSlug?: string;
+  promptVersion?: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCost: number;
+  latencyMs: number;
+  logId?: string;
+  cacheHit?: boolean;
+}
+
+export interface AiProviderAdapter {
+  readonly code: AiProviderCode;
+  isConfigured(): boolean;
+  complete(input: AiCompletionInput): Promise<AiCompletionResult>;
+  stream?(input: AiCompletionInput): AsyncIterable<string>;
+}
+
+export interface AiStreamEvent {
+  type: 'chunk' | 'done' | 'error';
+  content?: string;
+  correlationId?: string;
+  provider?: AiProviderCode;
+  model?: string;
+  error?: string;
+}
+
+export interface PreparedAiRequest {
+  correlationId: string;
+  messages: AiMessage[];
+  variables: Record<string, string>;
+  promptSlug?: string;
+  promptVersion?: number;
+  promptTemplateId?: string;
+  promptVersionId?: string;
+  versionStatus?: string;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
+  maxTokens?: number;
+  responseFormat: AiResponseFormat;
+  preferredProvider?: AiProviderCode;
+  model?: string;
+  requestHash: string;
+  useCache: boolean;
+  injection: { flagged: boolean; matches: string[] };
+}

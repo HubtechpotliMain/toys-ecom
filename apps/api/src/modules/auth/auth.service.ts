@@ -2,9 +2,12 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   OnModuleInit,
+  Optional,
   UnauthorizedException,
+  forwardRef,
 } from '@nestjs/common';
 import { hashSync, compareSync } from 'bcryptjs';
 import { hashToken } from '@repo/utils';
@@ -31,6 +34,10 @@ import {
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { UsersRepository } from '../users/users.repository';
 import { OrderNotificationService } from '../notifications/order-notification.service';
+import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
+import { SecurityAuditGatewayService } from '../security/engines/security-audit-gateway.service';
+import { FraudEngineService } from '../security/engines/fraud-engine.service';
+import { BotProtectionService } from '../security/engines/bot-protection.service';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -43,6 +50,16 @@ export class AuthService implements OnModuleInit {
     private readonly loyalty: LoyaltyService,
     private readonly usersRepo: UsersRepository,
     private readonly orderNotifications: OrderNotificationService,
+    private readonly marketingEvents: MarketingEventPublisher,
+    @Optional()
+    @Inject(forwardRef(() => SecurityAuditGatewayService))
+    private readonly securityAudit?: SecurityAuditGatewayService,
+    @Optional()
+    @Inject(forwardRef(() => FraudEngineService))
+    private readonly fraud?: FraudEngineService,
+    @Optional()
+    @Inject(forwardRef(() => BotProtectionService))
+    private readonly bot?: BotProtectionService,
   ) {}
 
   onModuleInit() {
@@ -106,6 +123,26 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  /** Public session issuance for OAuth / magic-link (no password). */
+  async issueSessionForUser(
+    user: { id: string; email: string; roleId: string; firstName?: string | null; lastName?: string | null },
+    meta: { ip?: string; userAgent?: string; deviceFingerprint?: string } = {},
+    rememberMe?: boolean,
+  ) {
+    const session = await this.issueSession(user, meta, rememberMe);
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName ?? null,
+        lastName: user.lastName ?? null,
+        role: session.roleName,
+      },
+      tokens: session.tokens,
+      refreshTtlMs: session.refreshTtlMs,
+    };
+  }
+
   async register(input: RegisterInput, meta: { ip?: string; userAgent?: string }) {
     const existing = await this.repo.findUserByEmail(input.email);
     if (existing.length) throw new ConflictException('Email already registered');
@@ -139,6 +176,17 @@ export class AuthService implements OnModuleInit {
     await this.redis.set(`email-verify:${rawToken}`, user!.id, 86400);
     await this.email.sendVerificationEmail(user!.email, rawToken);
 
+    this.marketingEvents.emit({
+      eventType: 'customer.registered',
+      userId: user!.id,
+      payload: {
+        email: user!.email,
+        firstName: user!.firstName,
+        lastName: user!.lastName,
+        source: 'web',
+      },
+    });
+
     const session = await this.issueSession(
       { id: user!.id, email: user!.email, roleId: role.id },
       meta,
@@ -170,6 +218,14 @@ export class AuthService implements OnModuleInit {
         ipAddress: meta.ip,
         userAgent: meta.userAgent,
       });
+      void this.securityAudit?.record({
+        eventType: 'login_failure',
+        severity: 'low',
+        actorType: 'customer',
+        ipAddress: meta.ip,
+        userAgent: meta.userAgent,
+        payload: { email: input.email.toLowerCase(), reason: 'invalid_credentials' },
+      });
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -193,6 +249,22 @@ export class AuthService implements OnModuleInit {
         ipAddress: meta.ip,
         userAgent: meta.userAgent,
       });
+      void this.securityAudit?.record({
+        eventType: 'login_failure',
+        severity: attempts >= MAX_LOGIN_ATTEMPTS ? 'high' : 'medium',
+        actorType: 'customer',
+        actorId: user.id,
+        ipAddress: meta.ip,
+        userAgent: meta.userAgent,
+        payload: { attempts, locked: attempts >= MAX_LOGIN_ATTEMPTS },
+      });
+      void this.fraud?.evaluate({
+        signalType: 'velocity_login',
+        userId: user.id,
+        ipAddress: meta.ip,
+        context: { attempts },
+      });
+      void this.bot?.shouldChallenge('login', { failureCount: attempts, ipAddress: meta.ip });
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -208,6 +280,12 @@ export class AuthService implements OnModuleInit {
         subject: 'New sign-in detected',
         ip: meta.ip,
       });
+      void this.fraud?.evaluate({
+        signalType: 'suspicious_login',
+        userId: user.id,
+        ipAddress: meta.ip,
+        context: { newDevice: true },
+      });
     }
 
     const session = await this.issueSession(user, meta, input.rememberMe);
@@ -215,6 +293,14 @@ export class AuthService implements OnModuleInit {
       userId: user.id,
       email: user.email,
       success: true,
+      ipAddress: meta.ip,
+      userAgent: meta.userAgent,
+    });
+    void this.securityAudit?.record({
+      eventType: 'login_success',
+      severity: 'info',
+      actorType: 'customer',
+      actorId: user.id,
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
     });

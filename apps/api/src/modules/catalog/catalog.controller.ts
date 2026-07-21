@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
@@ -11,15 +11,22 @@ import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
-  @Public() @Get('categories') listCategories() { return this.catalog.listCategories(); }
-  @Public() @Get('categories/:slug') getCategory(@Param('slug') slug: string, @Query() q: PaginationQueryDto) {
+  @Public() @Get('categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listCategories() { return this.catalog.listCategories(); }
+  @Public() @Get('categories/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  getCategory(@Param('slug') slug: string, @Query() q: PaginationQueryDto) {
     return this.catalog.getCategory(slug, q);
   }
-  @Public() @Get('brands') listBrands() { return this.catalog.listBrands(); }
-  @Public() @Get('brands/:slug') getBrand(@Param('slug') slug: string) { return this.catalog.getBrand(slug); }
-  @Public() @Get('collections') listCollections() { return this.catalog.listCollections(); }
-  @Public() @Get('collections/:slug') getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
-  @Public() @Get('products') listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string }) {
+  @Public() @Get('brands') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listBrands() { return this.catalog.listBrands(); }
+  @Public() @Get('brands/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  getBrand(@Param('slug') slug: string) { return this.catalog.getBrand(slug); }
+  @Public() @Get('collections') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listCollections() { return this.catalog.listCollections(); }
+  @Public() @Get('collections/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
+  @Public() @Get('products') @Header('Cache-Control', 'public, max-age=30, s-maxage=120')
+  listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string }) {
     return this.catalog.listProducts(q);
   }
   @Public() @Get('products/:slugOrId') getProduct(
@@ -29,7 +36,23 @@ export class CatalogController {
   ) { return this.catalog.getProduct(slugOrId, user?.sub, guestId); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/categories') adminListCategories() { return this.catalog.listCategories(); }
+  @Get('admin/categories') adminListCategories(
+    @Query() q: { q?: string; limit?: string; parentId?: string },
+  ) {
+    return this.catalog.listAdminCategories({
+      q: q.q,
+      limit: q.limit ? Number(q.limit) : 100,
+      parentId: q.parentId,
+    });
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Put('admin/categories/reorder') reorderCategories(@Body() body: unknown) {
+    return this.catalog.reorderCategories(body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
+  @Get('admin/categories/:id') adminGetCategory(@Param('id') id: string) {
+    return this.catalog.getAdminCategory(id);
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Post('admin/categories') createCategory(@Body() body: Record<string, unknown>) { return this.catalog.createCategory(body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
@@ -38,6 +61,25 @@ export class CatalogController {
   @Put('admin/categories/:id') putCategory(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.catalog.updateCategory(id, body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Delete('admin/categories/:id') deleteCategory(@Param('id') id: string) { return this.catalog.deleteCategory(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Post('admin/categories/:id/subcategories') createSubcategory(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.catalog.createSubcategory(id, body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Patch('admin/subcategories/:id') updateSubcategory(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.catalog.updateSubcategory(id, body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Delete('admin/subcategories/:id') deleteSubcategory(@Param('id') id: string) {
+    return this.catalog.deleteSubcategory(id);
+  }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/brands') adminListBrands() { return this.catalog.listBrands(); }

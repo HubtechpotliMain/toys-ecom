@@ -12,6 +12,7 @@ export type HeroPhase =
   | 'train'
   | 'dust'
   | 'doors'
+  | 'toys'
   | 'cta'
   | 'scroll'
   | 'complete';
@@ -26,8 +27,15 @@ export interface HeroTimelineState {
   active: boolean;
   showCta: boolean;
   showScroll: boolean;
+  /** After-plate toys visible (painted into after background) */
+  showToys: boolean;
   sunActive: boolean;
   cloudsActive: boolean;
+  /**
+   * After-arrival plate opacity target (0 or 1).
+   * CSS transitions the actual fade over bgCrossfadeDuration.
+   */
+  showAfterArrival: boolean;
 }
 
 function phaseFor(elapsed: number): HeroPhase {
@@ -36,7 +44,8 @@ function phaseFor(elapsed: number): HeroPhase {
   if (elapsed < HERO_TIMELINE.trainEnter) return 'sun';
   if (elapsed < HERO_TIMELINE.dust) return 'train';
   if (elapsed < HERO_TIMELINE.doorOpen) return 'dust';
-  if (elapsed < HERO_TIMELINE.ctaReveal) return 'doors';
+  if (elapsed < HERO_TIMELINE.toyShowcase) return 'doors';
+  if (elapsed < HERO_TIMELINE.ctaReveal + HERO_TIMELINE.ctaDuration) return 'toys';
   if (elapsed < HERO_TIMELINE.scrollIndicator) return 'cta';
   if (elapsed < HERO_TIMELINE.scrollIndicator + 500) return 'scroll';
   return 'complete';
@@ -85,7 +94,10 @@ export function useHeroTimeline(): HeroTimelineState {
     active,
     showCta: showAll || elapsed >= HERO_TIMELINE.ctaReveal,
     showScroll: showAll || elapsed >= HERO_TIMELINE.scrollIndicator,
+    showToys: showAll || elapsed >= HERO_TIMELINE.toyShowcase,
     sunActive: showAll || elapsed >= HERO_TIMELINE.sunGlow,
     cloudsActive: showAll || elapsed >= HERO_TIMELINE.clouds,
+    showAfterArrival:
+      showAll || elapsed >= HERO_TIMELINE.bgCrossfadeStart,
   };
 }

@@ -16,5 +16,7 @@ export const HERO_LAYER_Z_INDEX = {
   train: 6,
   /** Milestone 7 — particle canvas (brake dust, mist, steam, wheel dust) */
   trainEffects: 7,
+  /** World of Toys — platform arrivals (above train, below typography) */
+  toyShowcase: 8,
   content: 10,
 } as const;
