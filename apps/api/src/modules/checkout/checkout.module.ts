@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { CheckoutController } from './checkout.controller';
 import { CheckoutService } from './checkout.service';
 import { CartModule } from '../cart/cart.module';
@@ -29,7 +29,7 @@ import { SecurityModule } from '../security/security.module';
     LoyaltyModule,
     ProductAnalyticsModule,
     MarketingModule,
-    AnalyticsModule,
+    forwardRef(() => AnalyticsModule),
     CxModule,
     SecurityModule,
   ],

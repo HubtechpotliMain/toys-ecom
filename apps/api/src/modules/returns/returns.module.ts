@@ -28,7 +28,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
     forwardRef(() => PaymentsModule),
     forwardRef(() => InvoicesModule),
     AppConfigModule,
-    AnalyticsModule,
+    forwardRef(() => AnalyticsModule),
   ],
   controllers: [
     ReturnsController,

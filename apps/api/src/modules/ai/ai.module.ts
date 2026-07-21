@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module';
 import { SearchModule } from '../search/search.module';
 import { SupportModule } from '../support/support.module';
@@ -32,7 +32,7 @@ import { SupportAssistantService } from './customer/support-assistant.service';
 import { AiAnalyticsService } from './analytics/ai-analytics.service';
 
 @Module({
-  imports: [CatalogModule, SearchModule, SupportModule],
+  imports: [CatalogModule, forwardRef(() => SearchModule), SupportModule],
   controllers: [
     AiController,
     AiPlatformController,

@@ -23,7 +23,7 @@ import { CxModule } from '../cx/cx.module';
     forwardRef(() => CatalogModule),
     DiscoveryModule,
     forwardRef(() => CmsModule),
-    AnalyticsModule,
+    forwardRef(() => AnalyticsModule),
     forwardRef(() => CxModule),
   ],
   controllers: [SearchController],

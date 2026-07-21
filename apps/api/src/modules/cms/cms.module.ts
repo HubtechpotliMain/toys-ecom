@@ -29,9 +29,9 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
     ReviewsModule,
     forwardRef(() => SearchModule),
     SeoModule,
-    AiModule,
+    forwardRef(() => AiModule),
     forwardRef(() => MarketingModule),
-    AnalyticsModule,
+    forwardRef(() => AnalyticsModule),
   ],
   controllers: [CmsController],
   providers: [

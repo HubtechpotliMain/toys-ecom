@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { AnalyticsController } from './analytics.controller';
 import { DashboardController } from './dashboard.controller';
@@ -20,7 +20,8 @@ import { AlertNotifyService } from './engines/alert-notify.service';
 import { AggregationEngineService } from './engines/aggregation-engine.service';
 
 @Module({
-  imports: [AiModule],
+  // forwardRef: Analytics → Ai → Search → Analytics
+  imports: [forwardRef(() => AiModule)],
   controllers: [AnalyticsController, DashboardController, ReportsController],
   providers: [
     AnalyticsService,

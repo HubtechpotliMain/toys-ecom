@@ -14,7 +14,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
     forwardRef(() => OrdersModule),
     forwardRef(() => NotificationsModule),
     MarketingModule,
-    AnalyticsModule,
+    forwardRef(() => AnalyticsModule),
   ],
   controllers: [ShippingController, FulfillmentAdminController],
   providers: [
