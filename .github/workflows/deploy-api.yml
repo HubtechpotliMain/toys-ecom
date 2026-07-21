@@ -25,6 +25,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: ${{ github.event.inputs.environment || 'production' }}
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      OPS_API_URL: ${{ secrets.OPS_API_URL }}
+      API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+      TARGET_ENV: ${{ github.event.inputs.environment || 'production' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,19 +53,18 @@ jobs:
         run: docker build -f docker/Dockerfile.api -t toy-ecom-api:${{ github.sha }} .
 
       - name: Require Railway token
-        if: ${{ secrets.RAILWAY_TOKEN == '' }}
+        if: env.RAILWAY_TOKEN == ''
         run: |
           echo "::error::Set repository secret RAILWAY_TOKEN for automated API deploys"
           exit 1
 
       - name: Record deployment start
         id: deploy_start
-        if: ${{ secrets.OPS_API_URL != '' }}
+        if: env.OPS_API_URL != ''
         run: |
-          ENV_NAME="${{ github.event.inputs.environment || 'production' }}"
-          curl -sS -X POST "${{ secrets.OPS_API_URL }}/ops/ci/deploy" \
+          curl -sS -X POST "${OPS_API_URL}/ops/ci/deploy" \
             -H 'Content-Type: application/json' \
-            -d "{\"environment\":\"${ENV_NAME}\",\"service\":\"api\",\"strategy\":\"rolling\",\"commitSha\":\"${{ github.sha }}\",\"branch\":\"${{ github.ref_name }}\",\"triggeredBy\":\"github-actions\",\"imageTag\":\"toy-ecom-api:${{ github.sha }}\"}" \
+            -d "{\"environment\":\"${TARGET_ENV}\",\"service\":\"api\",\"strategy\":\"rolling\",\"commitSha\":\"${{ github.sha }}\",\"branch\":\"${{ github.ref_name }}\",\"triggeredBy\":\"github-actions\",\"imageTag\":\"toy-ecom-api:${{ github.sha }}\"}" \
             | tee deploy-start.json
           echo "DEPLOYMENT_ID=$(node -pe 'JSON.parse(require(\"fs\").readFileSync(\"deploy-start.json\",\"utf8\")).id||\"\"')" >> "$GITHUB_ENV"
         continue-on-error: true
@@ -69,16 +73,14 @@ jobs:
         run: |
           npm i -g @railway/cli
           railway up --detach
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
       - name: Verify health
-        if: ${{ secrets.API_HEALTH_URL != '' || secrets.OPS_API_URL != '' }}
+        if: env.API_HEALTH_URL != '' || env.OPS_API_URL != ''
         run: |
-          if [ -n "${{ secrets.API_HEALTH_URL }}" ]; then
-            URL="${{ secrets.API_HEALTH_URL }}"
+          if [ -n "$API_HEALTH_URL" ]; then
+            URL="$API_HEALTH_URL"
           else
-            URL="${{ secrets.OPS_API_URL }}/ops/health"
+            URL="${OPS_API_URL}/ops/health"
           fi
           for i in 1 2 3 4 5 6; do
             BODY=$(curl -sf "$URL" || true)
@@ -90,10 +92,9 @@ jobs:
           exit 1
 
       - name: Complete deployment record
-        if: ${{ always() && env.DEPLOYMENT_ID != '' && secrets.OPS_API_URL != '' }}
+        if: always() && env.DEPLOYMENT_ID != '' && env.OPS_API_URL != ''
         run: |
           if [ "${{ job.status }}" = "success" ]; then STATUS=success; else STATUS=failed; fi
-          ENV_NAME="${{ github.event.inputs.environment || 'production' }}"
-          curl -sS -X POST "${{ secrets.OPS_API_URL }}/ops/ci/deploy" \
+          curl -sS -X POST "${OPS_API_URL}/ops/ci/deploy" \
             -H 'Content-Type: application/json' \
-            -d "{\"environment\":\"${ENV_NAME}\",\"service\":\"api\",\"deploymentId\":\"${DEPLOYMENT_ID}\",\"status\":\"${STATUS}\",\"verification\":{\"workflow\":\"${{ github.workflow }}\",\"run\":\"${{ github.run_id }}\"}}"
+            -d "{\"environment\":\"${TARGET_ENV}\",\"service\":\"api\",\"deploymentId\":\"${DEPLOYMENT_ID}\",\"status\":\"${STATUS}\",\"verification\":{\"workflow\":\"${{ github.workflow }}\",\"run\":\"${{ github.run_id }}\"}}"

@@ -24,59 +24,58 @@ jobs:
   rollback:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    env:
+      OPS_API_URL: ${{ secrets.OPS_API_URL }}
+      API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Record rollback intent
-        if: ${{ secrets.OPS_API_URL != '' }}
+        if: env.OPS_API_URL != ''
         id: record
         run: |
-          curl -sS -X POST "${{ secrets.OPS_API_URL }}/ops/ci/deploy" \
+          curl -sS -X POST "${OPS_API_URL}/ops/ci/deploy" \
             -H 'Content-Type: application/json' \
             -d "{\"environment\":\"${{ inputs.environment }}\",\"service\":\"${{ inputs.service }}\",\"strategy\":\"rolling\",\"triggeredBy\":\"rollback-workflow\",\"metadata\":{\"reason\":\"${{ inputs.reason }}\",\"mode\":\"rollback\"}}" \
             | tee rollback-start.json
           echo "DEPLOYMENT_ID=$(node -pe 'JSON.parse(require(\"fs\").readFileSync(\"rollback-start.json\",\"utf8\")).id||\"\"')" >> "$GITHUB_ENV"
 
       - name: Rollback API (Railway)
-        if: ${{ inputs.service == 'api' }}
+        if: inputs.service == 'api'
         run: |
-          if [ -z "${{ secrets.RAILWAY_TOKEN }}" ]; then
+          if [ -z "$RAILWAY_TOKEN" ]; then
             echo "::error::RAILWAY_TOKEN required"
             exit 1
           fi
           npm i -g @railway/cli
-          # Prefer redeploy previous successful deployment via Railway UI/API;
-          # `railway redeploy` uses last known good when supported.
           railway redeploy --yes || railway up --detach
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
       - name: Rollback Web/Admin (Vercel)
-        if: ${{ inputs.service == 'web' || inputs.service == 'admin' }}
+        if: inputs.service == 'web' || inputs.service == 'admin'
         run: |
-          if [ -z "${{ secrets.VERCEL_TOKEN }}" ]; then
+          if [ -z "$VERCEL_TOKEN" ]; then
             echo "::error::VERCEL_TOKEN required"
             exit 1
           fi
           npm i -g vercel
-          # Instant rollback to previous production deployment
-          vercel rollback --yes --token "${{ secrets.VERCEL_TOKEN }}"
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel rollback --yes --token "$VERCEL_TOKEN"
 
       - name: Verify
-        if: ${{ secrets.API_HEALTH_URL != '' || secrets.OPS_API_URL != '' }}
+        if: env.API_HEALTH_URL != '' || env.OPS_API_URL != ''
         run: |
-          URL="${{ secrets.API_HEALTH_URL }}"
-          if [ -z "$URL" ]; then URL="${{ secrets.OPS_API_URL }}/ops/health"; fi
+          URL="$API_HEALTH_URL"
+          if [ -z "$URL" ]; then URL="${OPS_API_URL}/ops/health"; fi
           curl -sf "$URL" | tee health.json
           grep -Eq 'healthy|degraded|"ok"' health.json
 
       - name: Mark rollback success
-        if: ${{ always() && env.DEPLOYMENT_ID != '' && secrets.OPS_API_URL != '' }}
+        if: always() && env.DEPLOYMENT_ID != '' && env.OPS_API_URL != ''
         run: |
           if [ "${{ job.status }}" = "success" ]; then STATUS=rolled_back; else STATUS=failed; fi
-          curl -sS -X POST "${{ secrets.OPS_API_URL }}/ops/ci/deploy" \
+          curl -sS -X POST "${OPS_API_URL}/ops/ci/deploy" \
             -H 'Content-Type: application/json' \
             -d "{\"environment\":\"${{ inputs.environment }}\",\"service\":\"${{ inputs.service }}\",\"deploymentId\":\"${DEPLOYMENT_ID}\",\"status\":\"${STATUS}\"}"

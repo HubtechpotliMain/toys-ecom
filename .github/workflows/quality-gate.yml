@@ -9,7 +9,6 @@ on:
 
 env:
   NODE_VERSION: '22'
-  # Prefer secret; fall back to repository variable for non-sensitive staging URL
   WEB_URL: ${{ secrets.WEB_URL }}
   ADMIN_URL: ${{ secrets.ADMIN_URL }}
   QUALITY_API_URL: ${{ secrets.QUALITY_API_URL }}
@@ -50,7 +49,9 @@ jobs:
   e2e-storefront:
     runs-on: ubuntu-latest
     needs: quality-gate
-    if: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && secrets.WEB_URL != '' }}
+    if: >-
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+      && env.WEB_URL != ''
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +74,7 @@ jobs:
             --grep-invert "@visual|@a11y"
         env:
           CI: '1'
-          WEB_URL: ${{ secrets.WEB_URL }}
+          WEB_URL: ${{ env.WEB_URL }}
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -85,7 +86,9 @@ jobs:
   e2e-a11y-visual:
     runs-on: ubuntu-latest
     needs: quality-gate
-    if: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && secrets.WEB_URL != '' }}
+    if: >-
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+      && env.WEB_URL != ''
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -101,28 +104,30 @@ jobs:
         run: pnpm --filter @repo/web exec playwright test e2e/a11y.spec.ts --project=chromium
         env:
           CI: '1'
-          WEB_URL: ${{ secrets.WEB_URL }}
+          WEB_URL: ${{ env.WEB_URL }}
       - name: Visual regression (@visual)
         id: visual
         run: pnpm --filter @repo/web exec playwright test e2e/visual.spec.ts --project=chromium
         env:
           CI: '1'
-          WEB_URL: ${{ secrets.WEB_URL }}
+          WEB_URL: ${{ env.WEB_URL }}
       - name: Ingest a11y / visual
-        if: ${{ always() && secrets.QUALITY_API_URL != '' }}
+        if: always() && env.QUALITY_API_URL != ''
         run: |
           export A11Y_FAILED=$([ "${{ steps.a11y.outcome }}" = "failure" ] && echo 1 || echo 0)
           export VISUAL_FAILED=$([ "${{ steps.visual.outcome }}" = "failure" ] && echo 1 || echo 0)
           node apps/api/scripts/quality/ingest-e2e-result.mjs a11y
           node apps/api/scripts/quality/ingest-e2e-result.mjs visual
         env:
-          QUALITY_API_URL: ${{ secrets.QUALITY_API_URL }}
+          QUALITY_API_URL: ${{ env.QUALITY_API_URL }}
           GITHUB_SHA: ${{ github.sha }}
 
   e2e-admin:
     runs-on: ubuntu-latest
     needs: quality-gate
-    if: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && secrets.ADMIN_URL != '' }}
+    if: >-
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+      && env.ADMIN_URL != ''
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -137,14 +142,16 @@ jobs:
         run: pnpm --filter @toy-ecom/admin exec playwright test
         env:
           CI: '1'
-          ADMIN_URL: ${{ secrets.ADMIN_URL }}
+          ADMIN_URL: ${{ env.ADMIN_URL }}
           ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
           ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
 
   lighthouse:
     runs-on: ubuntu-latest
     needs: quality-gate
-    if: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && secrets.WEB_URL != '' }}
+    if: >-
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+      && env.WEB_URL != ''
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -156,8 +163,8 @@ jobs:
       - name: Lighthouse CI → Quality Platform
         run: node apps/api/scripts/quality/lighthouse-ci.mjs
         env:
-          WEB_URL: ${{ secrets.WEB_URL }}
-          QUALITY_API_URL: ${{ secrets.QUALITY_API_URL }}
+          WEB_URL: ${{ env.WEB_URL }}
+          QUALITY_API_URL: ${{ env.QUALITY_API_URL }}
           GITHUB_SHA: ${{ github.sha }}
       - name: Upload LHCI artifacts
         if: always()
@@ -211,13 +218,15 @@ jobs:
   zap-baseline:
     runs-on: ubuntu-latest
     needs: quality-gate
-    if: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && secrets.WEB_URL != '' }}
+    if: >-
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+      && env.WEB_URL != ''
     steps:
       - uses: actions/checkout@v4
       - name: OWASP ZAP baseline
         uses: zaproxy/action-baseline@v0.14.0
         with:
-          target: ${{ secrets.WEB_URL }}
+          target: ${{ env.WEB_URL }}
           fail_action: true
           allow_issue_writing: false
           cmd_options: '-a'
