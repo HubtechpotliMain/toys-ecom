@@ -114,4 +114,33 @@ export class AppConfigService {
       model: this.config.get('OPENAI_MODEL', { infer: true }),
     };
   }
+
+  get ai() {
+    const allowStubRaw = this.config.get('AI_ALLOW_STUB', { infer: true });
+    const strictRaw = this.config.get('AI_STRICT_SECURITY', { infer: true });
+    const cacheRaw = this.config.get('AI_CACHE_ENABLED', { infer: true });
+    const allowStub =
+      allowStubRaw === undefined
+        ? !this.isProduction
+        : allowStubRaw === 'true' || allowStubRaw === '1';
+    const strictSecurity = strictRaw === 'true' || strictRaw === '1';
+    const cacheEnabled =
+      cacheRaw === undefined ? true : cacheRaw === 'true' || cacheRaw === '1';
+    const streamRaw = this.config.get('AI_STREAM_ENABLED', { infer: true });
+    const streamEnabled =
+      streamRaw === undefined ? true : streamRaw === 'true' || streamRaw === '1';
+    return {
+      openaiApiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
+      openaiModel: this.config.get('OPENAI_MODEL', { infer: true }),
+      openaiEnabled: Boolean(this.config.get('OPENAI_API_KEY', { infer: true })),
+      defaultProvider: this.config.get('AI_DEFAULT_PROVIDER', { infer: true }),
+      allowStub,
+      maxRetries: this.config.get('AI_MAX_RETRIES', { infer: true }),
+      strictSecurity,
+      cacheEnabled,
+      cacheTtlSeconds: this.config.get('AI_CACHE_TTL_SECONDS', { infer: true }),
+      streamEnabled,
+      jobConcurrency: this.config.get('AI_JOB_CONCURRENCY', { infer: true }),
+    };
+  }
 }

@@ -23,10 +23,15 @@ export interface OrderListItem {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string | null;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  fulfillmentStatus?: string;
+  paymentMethod?: string | null;
   totalAmount: string;
   itemCount: number;
+  warehouseId?: string | null;
+  channel?: string;
   createdAt: string;
 }
 
@@ -42,6 +47,29 @@ export interface OrderDetail extends OrderListItem {
   shippingAddress: Record<string, string>;
   billingAddress?: Record<string, string>;
   notes?: string;
+  canCancel?: boolean;
+  allowedTransitions?: string[];
+  statusHistory?: Array<{
+    id: string;
+    eventType?: string;
+    fromStatus: string | null;
+    toStatus: string;
+    actorType?: string;
+    notes: string | null;
+    createdAt: string;
+  }>;
+  shipment?: {
+    id?: string;
+    awbCode?: string | null;
+    courierName?: string | null;
+    courierId?: string | null;
+    labelUrl?: string | null;
+    status?: string;
+    trackingUrl?: string | null;
+    shiprocketShipmentId?: string | null;
+    warehouseId?: string | null;
+  } | null;
+  warehouseId?: string | null;
 }
 
 export interface PaginatedParams {
@@ -123,13 +151,118 @@ export const aiApi = {
   pendingContent: (params?: PaginatedParams) => apiClient.get('/ai/content/pending', params),
   approveContent: (id: string) => apiClient.patch(`/ai/content/${id}/approve`, {}),
   rejectContent: (id: string) => apiClient.patch(`/ai/content/${id}/reject`, {}),
+  health: () => apiClient.get('/ai/health'),
+  providers: () => apiClient.get('/ai/providers'),
+  prompts: (params?: { module?: string }) => apiClient.get('/ai/prompts', params),
+  promptDetail: (slug: string) => apiClient.get(`/ai/prompts/${slug}`),
+  createPrompt: (data: unknown) => apiClient.post('/ai/prompts', data),
+  updatePrompt: (slug: string, data: unknown) => apiClient.patch(`/ai/prompts/${slug}`, data),
+  createVersion: (slug: string, data: unknown) => apiClient.post(`/ai/prompts/${slug}/versions`, data),
+  updateVersion: (slug: string, versionId: string, data: unknown) =>
+    apiClient.patch(`/ai/prompts/${slug}/versions/${versionId}`, data),
+  promoteVersion: (slug: string, versionId: string, to: 'testing' | 'production') =>
+    apiClient.post(`/ai/prompts/${slug}/versions/${versionId}/promote`, { to }),
+  rollbackVersion: (slug: string, versionId: string) =>
+    apiClient.post(`/ai/prompts/${slug}/versions/${versionId}/rollback`, {}),
+  testVersion: (slug: string, versionId: string, variables: Record<string, string>) =>
+    apiClient.post(`/ai/prompts/${slug}/versions/${versionId}/test`, { variables }),
+  compareVersions: (slug: string, fromVersionId: string, toVersionId: string) =>
+    apiClient.post(`/ai/prompts/${slug}/versions/compare`, { fromVersionId, toVersionId }),
+  logs: (params?: PaginatedParams) => apiClient.get('/ai/logs', params),
+  usage: (days?: number) => apiClient.get('/ai/usage', days ? { days } : undefined),
+  analytics: (days?: number) => apiClient.get('/ai/analytics/dashboard', days ? { days } : undefined),
+  analyticsUsage: (days?: number) => apiClient.get('/ai/analytics/usage', days ? { days } : undefined),
+  analyticsPrompts: (days?: number) => apiClient.get('/ai/analytics/prompts', days ? { days } : undefined),
+  analyticsProviders: (days?: number) => apiClient.get('/ai/analytics/providers', days ? { days } : undefined),
+  analyticsCost: (days?: number) => apiClient.get('/ai/analytics/cost', days ? { days } : undefined),
+  logDetail: (id: string) => apiClient.get(`/ai/analytics/logs/${id}`),
+  cost: (days?: number) => apiClient.get('/ai/cost', days ? { days } : undefined),
+  cacheStats: () => apiClient.get('/ai/cache/stats'),
+  invalidateCache: (pattern?: string) =>
+    apiClient.post('/ai/cache/invalidate', pattern ? { pattern } : {}),
+  jobs: (params?: PaginatedParams & { status?: string }) =>
+    apiClient.get('/ai/jobs', params),
+  job: (id: string) => apiClient.get(`/ai/jobs/${id}`),
+  createJob: (data: unknown) => apiClient.post('/ai/jobs', data),
+  cancelJob: (id: string) => apiClient.post(`/ai/jobs/${id}/cancel`, {}),
+  productContent: (data: { productId: string; fields: string[] }) =>
+    apiClient.post('/ai/services/product/content', data),
+  seoProductMeta: (data: { productId: string; fields: string[] }) =>
+    apiClient.post('/ai/services/seo/product-meta', data),
+  seoPageMeta: (data: unknown) => apiClient.post('/ai/services/seo/page-meta', data),
+  marketingCampaign: (data: unknown) => apiClient.post('/ai/services/marketing/campaign', data),
+  marketingEmail: (data: unknown) => apiClient.post('/ai/services/marketing/email', data),
+  translate: (data: unknown) => apiClient.post('/ai/services/translation/translate', data),
+  translateProduct: (productId: string, data: { field: string; targetLocale: string }) =>
+    apiClient.post(`/ai/services/translation/product/${productId}`, data),
+  imageProductAlt: (data: unknown) => apiClient.post('/ai/services/image/product-alt', data),
 };
 
 export const ordersApi = {
-  list: (params?: PaginatedParams) => apiClient.get<OrderListItem[]>('/orders', params),
+  list: (params?: PaginatedParams) => apiClient.get('/orders', params),
+  dashboardSummary: () => apiClient.get('/orders/dashboard/summary'),
+  kpis: (range?: string) => apiClient.get('/orders/analytics/kpis', range ? { range } : undefined),
+  sla: () => apiClient.get('/orders/analytics/sla'),
+  reports: (range?: string) =>
+    apiClient.get('/orders/analytics/reports', range ? { range } : undefined),
   get: (id: string) => apiClient.get<OrderDetail>(`/orders/${id}`),
-  updateStatus: (id: string, status: OrderStatus) =>
-    apiClient.patch<OrderDetail>(`/orders/${id}/status`, { status }),
+  updateStatus: (id: string, status: OrderStatus | string, notes?: string) =>
+    apiClient.patch<OrderDetail>(`/orders/${id}/status`, { status, notes }),
+  cancel: (id: string, reason?: string) =>
+    apiClient.post<OrderDetail>(`/orders/${id}/cancel`, { reason }),
+  bulkStatus: (data: { orderIds: string[]; status: string; notes?: string }) =>
+    apiClient.post('/orders/bulk/status', data),
+  bulkCancel: (data: { orderIds: string[]; reason?: string }) =>
+    apiClient.post('/orders/bulk/cancel', data),
+  export: (data: { orderIds?: string[]; filters?: Record<string, string | undefined> }) =>
+    apiClient.post<{ csv: string; count: number }>('/orders/export', data),
+};
+
+export const fulfillmentApi = {
+  packingQueue: (params?: { limit?: number }) =>
+    apiClient.get('/fulfillment/packing-queue', params),
+  allocate: (orderId: string, warehouseId?: string) =>
+    apiClient.post(`/fulfillment/orders/${orderId}/allocate`, { warehouseId }),
+  startPack: (orderId: string) =>
+    apiClient.post(`/fulfillment/orders/${orderId}/pack/start`, {}),
+  completePack: (orderId: string, data?: unknown) =>
+    apiClient.post(`/fulfillment/orders/${orderId}/pack/complete`, data ?? {}),
+  packingSlip: (orderId: string) =>
+    apiClient.get(`/fulfillment/orders/${orderId}/packing-slip`),
+  packingJob: (orderId: string) =>
+    apiClient.get(`/fulfillment/orders/${orderId}/packing`),
+};
+
+export const shippingApi = {
+  getShipment: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}`),
+  createShipment: (orderId: string) => apiClient.post(`/shipping/shipments/${orderId}`, {}),
+  couriers: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/couriers`),
+  assignAwb: (orderId: string, courierId: number) =>
+    apiClient.post(`/shipping/shipments/${orderId}/awb`, { courierId }),
+  generateLabel: (orderId: string) =>
+    apiClient.post(`/shipping/shipments/${orderId}/label`, {}),
+  tracking: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/tracking`),
+  markShipped: (orderId: string) =>
+    apiClient.post(`/shipping/shipments/${orderId}/mark-shipped`, {}),
+};
+
+export const returnsApi = {
+  list: (params?: PaginatedParams) => apiClient.get('/returns', params),
+  dashboardSummary: () => apiClient.get('/returns/dashboard/summary'),
+  get: (id: string) => apiClient.get(`/returns/${id}`),
+  approve: (id: string, notes?: string) => apiClient.post(`/returns/${id}/approve`, { notes }),
+  reject: (id: string, reason: string) => apiClient.post(`/returns/${id}/reject`, { reason }),
+  pickup: (id: string, pickupAt?: string) => apiClient.post(`/returns/${id}/pickup`, { pickupAt }),
+  receive: (id: string, notes?: string) => apiClient.post(`/returns/${id}/receive`, { notes }),
+  qc: (id: string, data: unknown) => apiClient.post(`/returns/${id}/qc`, data),
+  refund: (id: string, data?: unknown) => apiClient.post(`/returns/${id}/refund`, data ?? {}),
+};
+
+export const refundsApi = {
+  list: (params?: PaginatedParams) => apiClient.get('/refunds', params),
+  get: (id: string) => apiClient.get(`/refunds/${id}`),
+  refundOrder: (orderId: string, data?: unknown) =>
+    apiClient.post(`/refunds/orders/${orderId}`, data ?? {}),
 };
 
 export const productsApi = {
@@ -228,11 +361,23 @@ export const customersApi = {
 };
 
 export const inventoryApi = {
-  list: (params?: PaginatedParams) => apiClient.get('/inventory', params),
+  list: (params?: PaginatedParams & { q?: string; lowStock?: boolean; outOfStock?: boolean }) =>
+    apiClient.get('/inventory', params),
+  dashboardSummary: () => apiClient.get('/inventory/dashboard/summary'),
   get: (variantId: string) => apiClient.get(`/inventory/${variantId}`),
   history: (variantId: string) => apiClient.get(`/inventory/${variantId}/history`),
   adjust: (variantId: string, change: number, changeType: string, notes?: string) =>
     apiClient.patch(`/inventory/${variantId}`, { change, changeType, notes }),
+};
+
+export const warehouseApi = {
+  list: (params?: { includeInactive?: boolean }) => apiClient.get('/warehouses', params),
+  get: (id: string) => apiClient.get(`/warehouses/${id}`),
+  summary: (id: string) => apiClient.get(`/warehouses/${id}/summary`),
+  locations: (id: string) => apiClient.get(`/warehouses/${id}/locations`),
+  create: (data: unknown) => apiClient.post('/warehouses', data),
+  update: (id: string, data: unknown) => apiClient.patch(`/warehouses/${id}`, data),
+  createLocation: (id: string, data: unknown) => apiClient.post(`/warehouses/${id}/locations`, data),
 };
 
 export const reviewsApi = {

@@ -162,6 +162,9 @@ export const orders = pgTable(
     fulfillmentStatus: varchar('fulfillment_status', { length: 30 })
       .notNull()
       .default('unfulfilled'),
+    warehouseId: uuid('warehouse_id'),
+    channel: varchar('channel', { length: 30 }).notNull().default('web'),
+    tags: jsonb('tags').notNull().default([]),
     subtotal: numeric('subtotal', { precision: 12, scale: 2 }).notNull(),
     discountAmount: numeric('discount_amount', { precision: 12, scale: 2 })
       .notNull()
@@ -183,6 +186,8 @@ export const orders = pgTable(
     guestId: varchar('guest_id', { length: 255 }),
     paymentMethod: varchar('payment_method', { length: 20 }).notNull().default('online'),
     reservationExpiresAt: timestamp('reservation_expires_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     notes: text('notes'),
     ...metadataColumn,
     ...timestamps,
@@ -190,7 +195,17 @@ export const orders = pgTable(
   (table) => [
     index('idx_orders_user_created').on(table.userId, table.createdAt),
     index('idx_orders_status').on(table.status, table.createdAt),
+    index('idx_orders_payment_status').on(table.paymentStatus),
     index('idx_orders_number').on(table.orderNumber),
+    index('idx_orders_warehouse').on(table.warehouseId),
+    index('idx_orders_channel').on(table.channel),
+    index('idx_orders_created_at').on(table.createdAt),
+    index('idx_orders_payment_method_created').on(table.paymentMethod, table.createdAt),
+    index('idx_orders_fulfillment_created').on(table.fulfillmentStatus, table.createdAt),
+    index('idx_orders_payment_status_created').on(table.paymentStatus, table.createdAt),
+    index('idx_orders_warehouse_status_created').on(table.warehouseId, table.status, table.createdAt),
+    index('idx_orders_guest_email').on(table.guestEmail),
+    index('idx_orders_updated_at').on(table.updatedAt),
   ],
 );
 
@@ -210,11 +225,20 @@ export const orderItems = pgTable(
     quantity: integer('quantity').notNull(),
     unitPrice: numeric('unit_price', { precision: 12, scale: 2 }).notNull(),
     totalPrice: numeric('total_price', { precision: 12, scale: 2 }).notNull(),
+    discountAmount: numeric('discount_amount', { precision: 12, scale: 2 }).notNull().default('0'),
     gstRate: numeric('gst_rate', { precision: 5, scale: 2 }).notNull(),
     hsnCode: varchar('hsn_code', { length: 20 }),
+    warehouseId: uuid('warehouse_id'),
+    reservedQuantity: integer('reserved_quantity').notNull().default(0),
+    shippedQuantity: integer('shipped_quantity').notNull().default(0),
+    returnedQuantity: integer('returned_quantity').notNull().default(0),
+    refundedQuantity: integer('refunded_quantity').notNull().default(0),
     ...timestamps,
   },
-  (table) => [index('idx_order_items_order').on(table.orderId)],
+  (table) => [
+    index('idx_order_items_order').on(table.orderId),
+    index('idx_order_items_warehouse').on(table.warehouseId),
+  ],
 );
 
 export const cartsRelations = relations(carts, ({ one, many }) => ({

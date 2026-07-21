@@ -1,0 +1,495 @@
+import { createHash, randomUUID } from 'crypto';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { AppConfigService } from '../../../config/config.service';
+import { RedisService } from '../../../redis/redis.module';
+import { AiPlatformRepository } from '../ai-platform.repository';
+import { ProviderManagerService } from '../providers/provider-manager.service';
+import { estimateTokenCost } from '../cost/token-pricing';
+import {
+  detectPromptInjection,
+  interpolateTemplate,
+  sanitizeVariables,
+  truncateForLog,
+} from '../security/ai-security';
+import type {
+  AiCompletionResult,
+  AiGatewayRequest,
+  AiGatewayResult,
+  AiMessage,
+  AiStreamEvent,
+  PreparedAiRequest,
+} from './gateway.types';
+
+@Injectable()
+export class AiGatewayService {
+  private readonly logger = new Logger(AiGatewayService.name);
+
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly providers: ProviderManagerService,
+    private readonly repo: AiPlatformRepository,
+    private readonly redis: RedisService,
+  ) {}
+
+  async complete(request: AiGatewayRequest): Promise<AiGatewayResult> {
+    const started = Date.now();
+    let prepared: PreparedAiRequest;
+    try {
+      prepared = await this.prepareRequest(request);
+    } catch (err) {
+      await this.logError(request, err, Date.now() - started, '', {});
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException(err instanceof Error ? err.message : 'AI request failed');
+    }
+
+    const { correlationId } = prepared;
+
+    try {
+      if (prepared.useCache) {
+        const cached = await this.redis.getJson<AiGatewayResult>(`ai:resp:${prepared.requestHash}`);
+        if (cached) {
+          return this.finalizeCached(request, prepared, cached, started);
+        }
+      }
+
+      const { result, failoverAttempts } = await this.completeWithFailover(prepared);
+      return this.finalizeSuccess(request, prepared, result, started, failoverAttempts);
+    } catch (err) {
+      await this.logError(
+        request,
+        err,
+        Date.now() - started,
+        prepared.userPrompt,
+        {
+          promptTemplateId: prepared.promptTemplateId,
+          promptVersionId: prepared.promptVersionId,
+          promptSlug: prepared.promptSlug,
+          promptVersion: prepared.promptVersion,
+          preferredProvider: prepared.preferredProvider,
+          model: prepared.model,
+        },
+      );
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException(err instanceof Error ? err.message : 'AI request failed');
+    }
+  }
+
+  async *stream(request: AiGatewayRequest): AsyncIterable<AiStreamEvent> {
+    if (!this.config.ai.streamEnabled) {
+      yield { type: 'error', error: 'AI streaming is disabled' };
+      return;
+    }
+
+    const started = Date.now();
+    let prepared: PreparedAiRequest;
+    try {
+      prepared = await this.prepareRequest(request);
+    } catch (err) {
+      yield {
+        type: 'error',
+        error: err instanceof Error ? err.message : 'Failed to prepare request',
+      };
+      return;
+    }
+
+    const dbProviders = (await this.repo.listProviders()).map((p) => ({
+      code: p.code,
+      priority: p.priority,
+      enabled: p.isEnabled,
+    }));
+    const chain = this.providers.resolveChain(prepared.preferredProvider, dbProviders);
+    const streamable = chain.filter((a) => typeof a.stream === 'function');
+    const adapters = streamable.length ? streamable : chain;
+
+    let lastError: unknown;
+    for (const adapter of adapters) {
+      try {
+        let content = '';
+        const gen = adapter.stream!({
+          messages: prepared.messages,
+          model: prepared.model,
+          temperature: prepared.temperature ?? 0.4,
+          maxTokens: prepared.maxTokens,
+          responseFormat: prepared.responseFormat,
+        });
+        for await (const chunk of gen) {
+          content += chunk;
+          yield { type: 'chunk', content: chunk, correlationId: prepared.correlationId };
+        }
+
+        const promptTokens = Math.ceil(prepared.userPrompt.length / 4);
+        const completionTokens = Math.ceil(content.length / 4);
+        const result: AiCompletionResult = {
+          content,
+          model: prepared.model ?? adapter.code,
+          provider: adapter.code,
+          promptTokens,
+          completionTokens,
+          totalTokens: promptTokens + completionTokens,
+        };
+
+        await this.repo.createRequestLog({
+          correlationId: prepared.correlationId,
+          module: request.module,
+          feature: request.feature,
+          promptTemplateId: prepared.promptTemplateId,
+          promptVersionId: prepared.promptVersionId,
+          promptSlug: prepared.promptSlug ?? null,
+          promptVersion: prepared.promptVersion ?? null,
+          provider: result.provider,
+          model: result.model,
+          status: 'success',
+          latencyMs: Date.now() - started,
+          promptTokens: result.promptTokens,
+          completionTokens: result.completionTokens,
+          totalTokens: result.totalTokens,
+          estimatedCost: estimateTokenCost(
+            result.model,
+            result.promptTokens,
+            result.completionTokens,
+          ).toFixed(6),
+          cacheHit: false,
+          requestHash: prepared.requestHash,
+          sanitizedRequest: truncateForLog(prepared.userPrompt),
+          response: truncateForLog(content),
+          userId: request.userId ?? null,
+          metadata: { ...(request.metadata ?? {}), streamed: true },
+        });
+
+        yield {
+          type: 'done',
+          correlationId: prepared.correlationId,
+          provider: result.provider,
+          model: result.model,
+          content,
+        };
+        return;
+      } catch (err) {
+        lastError = err;
+        this.logger.warn(
+          `AI stream ${adapter.code} failed: ${err instanceof Error ? err.message : err}`,
+        );
+      }
+    }
+
+    yield {
+      type: 'error',
+      correlationId: prepared.correlationId,
+      error: lastError instanceof Error ? lastError.message : 'AI stream failed',
+    };
+  }
+
+  private async prepareRequest(request: AiGatewayRequest): Promise<PreparedAiRequest> {
+    const correlationId = request.correlationId ?? randomUUID();
+    const variables = sanitizeVariables(request.variables);
+    let promptSlug = request.promptSlug;
+    let promptVersion: number | undefined;
+    let promptTemplateId: string | undefined;
+    let promptVersionId: string | undefined;
+    let versionStatus: string | undefined;
+    let systemPrompt = '';
+    let userPrompt = '';
+    let temperature = request.temperature;
+    let maxTokens = request.maxTokens;
+    let responseFormat = request.responseFormat ?? 'json';
+    let preferredProvider = request.provider;
+    let model = request.model;
+    let messages: AiMessage[];
+
+    if (request.promptSlug || request.promptVersionId) {
+      let version;
+      let template;
+
+      if (request.promptVersionId) {
+        const [v] = await this.repo.findVersionById(request.promptVersionId);
+        if (!v) throw new BadRequestException('Prompt version not found');
+        version = v;
+        const [t] = await this.repo.findTemplateById(v.templateId);
+        if (!t) throw new BadRequestException('Prompt template not found');
+        template = t;
+        if (request.promptSlug && request.promptSlug !== t.slug) {
+          throw new BadRequestException('promptSlug does not match version template');
+        }
+      } else {
+        const [t] = await this.repo.findTemplateBySlug(request.promptSlug!);
+        if (!t) throw new BadRequestException(`Unknown prompt: ${request.promptSlug}`);
+        template = t;
+        const [v] = await this.repo.findProductionVersion(t.id);
+        if (!v) throw new BadRequestException(`No production version for prompt: ${request.promptSlug}`);
+        version = v;
+      }
+
+      promptTemplateId = template.id;
+      promptVersionId = version.id;
+      promptSlug = template.slug;
+      promptVersion = version.version;
+      versionStatus = version.status;
+      systemPrompt = version.systemPrompt;
+      userPrompt = interpolateTemplate(version.userPromptTemplate, variables);
+      temperature ??= Number(version.temperature);
+      maxTokens ??= version.maxTokens ?? undefined;
+      responseFormat = (version.responseFormat as 'json' | 'text') ?? responseFormat;
+      if (!preferredProvider && version.provider) {
+        preferredProvider = version.provider as typeof preferredProvider & string;
+      }
+      model ??= version.model ?? undefined;
+
+      messages = [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ];
+    } else if (request.messages?.length) {
+      messages = request.messages.map((m) => ({
+        role: m.role,
+        content: truncateForLog(m.content, 16_000),
+      }));
+      userPrompt = messages.map((m) => m.content).join('\n');
+    } else {
+      throw new BadRequestException('promptSlug or messages required');
+    }
+
+    const combined = messages.map((m) => m.content).join('\n');
+    const injection = detectPromptInjection(combined);
+    if (injection.flagged) {
+      this.logger.warn(
+        `Prompt injection heuristics matched (${correlationId}): ${injection.matches.join(', ')}`,
+      );
+      if (request.strictSecurity ?? this.config.ai.strictSecurity) {
+        throw new BadRequestException('Request blocked by AI security policy');
+      }
+    }
+
+    model ??= this.config.ai.openaiModel;
+    const adapter = this.providers.resolve(preferredProvider);
+    const requestHash = createHash('sha256')
+      .update(
+        `${promptSlug ?? ''}|${promptVersionId ?? ''}|${JSON.stringify(variables)}|${adapter.code}|${model}|${responseFormat}`,
+      )
+      .digest('hex')
+      .slice(0, 32);
+
+    const useCache =
+      this.config.ai.cacheEnabled &&
+      !request.skipCache &&
+      versionStatus === 'production' &&
+      Boolean(promptSlug);
+
+    return {
+      correlationId,
+      messages,
+      variables,
+      promptSlug,
+      promptVersion,
+      promptTemplateId,
+      promptVersionId,
+      versionStatus,
+      systemPrompt,
+      userPrompt,
+      temperature,
+      maxTokens,
+      responseFormat,
+      preferredProvider,
+      model,
+      requestHash,
+      useCache,
+      injection,
+    };
+  }
+
+  private async completeWithFailover(prepared: PreparedAiRequest) {
+    const dbProviders = (await this.repo.listProviders()).map((p) => ({
+      code: p.code,
+      priority: p.priority,
+      enabled: p.isEnabled,
+    }));
+    const chain = this.providers.resolveChain(prepared.preferredProvider, dbProviders);
+    if (!chain.length) {
+      throw new Error('No AI providers available');
+    }
+
+    const maxAttempts = this.config.ai.maxRetries + 1;
+    let lastError: unknown;
+    let failoverAttempts = 0;
+
+    for (const adapter of chain) {
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const result = await adapter.complete({
+            messages: prepared.messages,
+            model: prepared.model,
+            temperature: prepared.temperature ?? 0.4,
+            maxTokens: prepared.maxTokens,
+            responseFormat: prepared.responseFormat,
+          });
+          return { result, failoverAttempts };
+        } catch (err) {
+          lastError = err;
+          failoverAttempts += 1;
+          this.logger.warn(
+            `AI provider ${adapter.code} attempt ${attempt}/${maxAttempts} failed: ${err instanceof Error ? err.message : err}`,
+          );
+          if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 200 * attempt));
+          }
+        }
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error('AI provider failed');
+  }
+
+  private async finalizeCached(
+    request: AiGatewayRequest,
+    prepared: PreparedAiRequest,
+    cached: AiGatewayResult,
+    started: number,
+  ) {
+    const latencyMs = Date.now() - started;
+    const [log] = await this.repo.createRequestLog({
+      correlationId: prepared.correlationId,
+      module: request.module,
+      feature: request.feature,
+      promptTemplateId: prepared.promptTemplateId,
+      promptVersionId: prepared.promptVersionId,
+      promptSlug: prepared.promptSlug ?? null,
+      promptVersion: prepared.promptVersion ?? null,
+      provider: cached.provider,
+      model: cached.model,
+      status: 'success',
+      latencyMs,
+      promptTokens: cached.promptTokens,
+      completionTokens: cached.completionTokens,
+      totalTokens: cached.totalTokens,
+      estimatedCost: cached.estimatedCost.toFixed(6),
+      cacheHit: true,
+      requestHash: prepared.requestHash,
+      sanitizedRequest: truncateForLog(prepared.userPrompt),
+      response: truncateForLog(cached.content),
+      userId: request.userId ?? null,
+      metadata: { ...(request.metadata ?? {}), cacheHit: true },
+    });
+    return {
+      ...cached,
+      correlationId: prepared.correlationId,
+      latencyMs,
+      cacheHit: true,
+      logId: log?.id,
+    };
+  }
+
+  private async finalizeSuccess(
+    request: AiGatewayRequest,
+    prepared: PreparedAiRequest,
+    result: AiCompletionResult,
+    started: number,
+    failoverAttempts: number,
+  ) {
+    let parsed: unknown;
+    if (prepared.responseFormat === 'json') {
+      try {
+        parsed = JSON.parse(result.content);
+      } catch {
+        throw new BadRequestException('AI returned invalid JSON');
+      }
+    }
+
+    const estimatedCost = estimateTokenCost(
+      result.model,
+      result.promptTokens,
+      result.completionTokens,
+    );
+    const latencyMs = Date.now() - started;
+
+    const gatewayResult: AiGatewayResult = {
+      correlationId: prepared.correlationId,
+      content: result.content,
+      parsed,
+      provider: result.provider,
+      model: result.model,
+      promptSlug: prepared.promptSlug,
+      promptVersion: prepared.promptVersion,
+      promptTokens: result.promptTokens,
+      completionTokens: result.completionTokens,
+      totalTokens: result.totalTokens,
+      estimatedCost,
+      latencyMs,
+      cacheHit: false,
+    };
+
+    if (prepared.useCache) {
+      await this.redis.setJson(
+        `ai:resp:${prepared.requestHash}`,
+        gatewayResult,
+        this.config.ai.cacheTtlSeconds,
+      );
+    }
+
+    const [log] = await this.repo.createRequestLog({
+      correlationId: prepared.correlationId,
+      module: request.module,
+      feature: request.feature,
+      promptTemplateId: prepared.promptTemplateId,
+      promptVersionId: prepared.promptVersionId,
+      promptSlug: prepared.promptSlug ?? null,
+      promptVersion: prepared.promptVersion ?? null,
+      provider: result.provider,
+      model: result.model,
+      status: 'success',
+      latencyMs,
+      promptTokens: result.promptTokens,
+      completionTokens: result.completionTokens,
+      totalTokens: result.totalTokens,
+      estimatedCost: estimatedCost.toFixed(6),
+      cacheHit: false,
+      requestHash: prepared.requestHash,
+      sanitizedRequest: truncateForLog(prepared.userPrompt),
+      response: truncateForLog(result.content),
+      userId: request.userId ?? null,
+      metadata: {
+        ...(request.metadata ?? {}),
+        injectionFlagged: prepared.injection.flagged,
+        failoverAttempts,
+      },
+    });
+
+    return { ...gatewayResult, logId: log?.id };
+  }
+
+  private async logError(
+    request: AiGatewayRequest,
+    err: unknown,
+    latencyMs: number,
+    userPrompt: string,
+    ctx: {
+      promptTemplateId?: string;
+      promptVersionId?: string;
+      promptSlug?: string;
+      promptVersion?: number;
+      preferredProvider?: string;
+      model?: string;
+    },
+  ) {
+    const message = err instanceof Error ? err.message : 'AI request failed';
+    try {
+      await this.repo.createRequestLog({
+        correlationId: request.correlationId ?? randomUUID(),
+        module: request.module,
+        feature: request.feature,
+        promptTemplateId: ctx.promptTemplateId,
+        promptVersionId: ctx.promptVersionId,
+        promptSlug: ctx.promptSlug ?? null,
+        promptVersion: ctx.promptVersion ?? null,
+        provider: ctx.preferredProvider ?? this.config.ai.defaultProvider,
+        model: ctx.model ?? null,
+        status: 'error',
+        latencyMs,
+        error: truncateForLog(message, 1000),
+        sanitizedRequest: truncateForLog(userPrompt || JSON.stringify(request.variables ?? {})),
+        userId: request.userId ?? null,
+        metadata: request.metadata ?? {},
+      });
+    } catch (logErr) {
+      this.logger.error(`Failed to persist AI error log: ${logErr}`);
+    }
+  }
+}

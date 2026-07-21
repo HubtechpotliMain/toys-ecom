@@ -25,6 +25,16 @@ export class InMemoryStore {
     this.data.delete(key);
   }
 
+  scanKeys(pattern: string): string[] {
+    const prefix = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern;
+    const keys: string[] = [];
+    for (const key of this.data.keys()) {
+      this.purgeExpired(key);
+      if (this.data.has(key) && key.startsWith(prefix)) keys.push(key);
+    }
+    return keys;
+  }
+
   async ping(): Promise<string> {
     return 'PONG';
   }

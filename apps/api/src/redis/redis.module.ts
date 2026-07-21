@@ -38,6 +38,20 @@ export class RedisService implements OnModuleDestroy {
     await this.backend.del(key);
   }
 
+  async scanKeys(pattern: string): Promise<string[]> {
+    if (this.backend instanceof InMemoryStore) {
+      return this.backend.scanKeys(pattern);
+    }
+    const keys: string[] = [];
+    let cursor = '0';
+    do {
+      const [next, batch] = await this.backend.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+      cursor = next;
+      keys.push(...batch);
+    } while (cursor !== '0');
+    return keys;
+  }
+
   async getJson<T>(key: string): Promise<T | null> {
     const raw = await this.get(key);
     if (!raw) return null;

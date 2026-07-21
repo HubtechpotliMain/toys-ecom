@@ -1,14 +1,26 @@
-import { forwardRef, Module } from '@nestjs/common';
-import { ShippingController } from './shipping.controller';
+import { Module, forwardRef } from '@nestjs/common';
+import { ShippingController, FulfillmentAdminController } from './shipping.controller';
 import { ShippingRepository } from './shipping.repository';
 import { ShippingService } from './shipping.service';
+import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
+import { PackingService } from '../fulfillment/packing/packing.service';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [forwardRef(() => OrdersModule), forwardRef(() => NotificationsModule)],
-  controllers: [ShippingController],
-  providers: [ShippingService, ShippingRepository],
-  exports: [ShippingService, ShippingRepository],
+  controllers: [ShippingController, FulfillmentAdminController],
+  providers: [
+    ShippingService,
+    ShippingRepository,
+    WarehouseAllocationService,
+    PackingService,
+  ],
+  exports: [
+    ShippingService,
+    ShippingRepository,
+    WarehouseAllocationService,
+    PackingService,
+  ],
 })
 export class ShippingModule {}

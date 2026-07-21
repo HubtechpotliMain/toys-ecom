@@ -8,9 +8,10 @@ import { MediaProcessingService } from './media-processing.service';
 import { MediaDamService } from './media-dam.service';
 import { MediaAiService } from './media-ai.service';
 import { AuditModule } from '../audit/audit.module';
+import { AiModule } from '../ai/ai.module';
 
 @Module({
-  imports: [AuditModule],
+  imports: [AuditModule, AiModule],
   controllers: [MediaController, CustomerMediaController],
   providers: [
     MediaService,

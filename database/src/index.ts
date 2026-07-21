@@ -27,7 +27,7 @@ export async function checkDatabaseHealth(
   }
 }
 
-export { withTransaction } from './lib/transactions';
+export { withTransaction, type DbTransaction } from './lib/transactions';
 export * from './lib/errors';
 export * from './queries';
 export * from './schema';

@@ -9,6 +9,6 @@ import { CheckoutModule } from '../checkout/checkout.module';
   imports: [OrdersModule, forwardRef(() => CheckoutModule)],
   controllers: [PaymentsController],
   providers: [PaymentsService, PaymentsRepository],
-  exports: [PaymentsService],
+  exports: [PaymentsService, PaymentsRepository],
 })
 export class PaymentsModule {}

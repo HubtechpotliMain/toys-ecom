@@ -16,6 +16,8 @@ export const QUEUE_NAMES = {
   ANALYTICS_ROLLUP: 'analytics-rollup',
   PRODUCT_IMPORT: 'product-import',
   MEDIA_PROCESS: 'media-process',
+  /** Phase 10.3 — reserved for async AI jobs */
+  AI: 'ai',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';

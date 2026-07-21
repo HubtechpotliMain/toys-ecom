@@ -1,11 +1,79 @@
 import { Module } from '@nestjs/common';
+import { CatalogModule } from '../catalog/catalog.module';
+import { SearchModule } from '../search/search.module';
+import { SupportModule } from '../support/support.module';
 import { AiController } from './ai.controller';
+import { AiPlatformController } from './ai-platform.controller';
+import { AiServicesController } from './ai-services.controller';
+import { CustomerAiController } from './customer-ai.controller';
+import { AiAnalyticsController } from './ai-analytics.controller';
 import { AiService } from './ai.service';
 import { AiRepository } from './ai.repository';
+import { AiPlatformRepository } from './ai-platform.repository';
+import { AiGatewayService } from './gateway/ai-gateway.service';
+import { ProviderManagerService } from './providers/provider-manager.service';
+import { OpenAiProviderAdapter } from './providers/openai.adapter';
+import { StubProviderAdapter } from './providers/stub.adapter';
+import { PromptService } from './prompts/prompt.service';
+import { AiJobService } from './jobs/ai-job.service';
+import { AiCacheService } from './cache/ai-cache.service';
+import { AiCostService } from './cost/ai-cost.service';
+import { AiContentService } from './services/ai-content.service';
+import { ProductAiService } from './services/product-ai.service';
+import { SeoAiService } from './services/seo-ai.service';
+import { MarketingAiService } from './services/marketing-ai.service';
+import { TranslationAiService } from './services/translation-ai.service';
+import { ImageAiService } from './services/image-ai.service';
+import { CustomerAiRepository } from './customer/customer-ai.repository';
+import { GiftFinderService } from './customer/gift-finder.service';
+import { AiSearchService } from './customer/ai-search.service';
+import { ShoppingAssistantService } from './customer/shopping-assistant.service';
+import { SupportAssistantService } from './customer/support-assistant.service';
+import { AiAnalyticsService } from './analytics/ai-analytics.service';
 
 @Module({
-  controllers: [AiController],
-  providers: [AiService, AiRepository],
+  imports: [CatalogModule, SearchModule, SupportModule],
+  controllers: [
+    AiController,
+    AiPlatformController,
+    AiServicesController,
+    CustomerAiController,
+    AiAnalyticsController,
+  ],
+  providers: [
+    AiService,
+    AiRepository,
+    AiPlatformRepository,
+    AiGatewayService,
+    ProviderManagerService,
+    OpenAiProviderAdapter,
+    StubProviderAdapter,
+    PromptService,
+    AiJobService,
+    AiCacheService,
+    AiCostService,
+    AiContentService,
+    ProductAiService,
+    SeoAiService,
+    MarketingAiService,
+    TranslationAiService,
+    ImageAiService,
+    CustomerAiRepository,
+    GiftFinderService,
+    AiSearchService,
+    ShoppingAssistantService,
+    SupportAssistantService,
+    AiAnalyticsService,
+  ],
+  exports: [
+    AiGatewayService,
+    ProviderManagerService,
+    AiService,
+    PromptService,
+    AiJobService,
+    ImageAiService,
+    ShoppingAssistantService,
+    AiAnalyticsService,
+  ],
 })
 export class AiModule {}
-

@@ -18,11 +18,45 @@ export const queryKeys = {
   },
   ai: {
     pending: (params?: Record<string, unknown>) => ['ai', 'pending', params] as const,
+    health: ['ai', 'health'] as const,
+    providers: ['ai', 'providers'] as const,
+    prompts: (module?: string) => ['ai', 'prompts', module] as const,
+    promptDetail: (slug: string) => ['ai', 'prompt', slug] as const,
+    logs: (params?: Record<string, unknown>) => ['ai', 'logs', params] as const,
+    usage: (days?: number) => ['ai', 'usage', days] as const,
+    analytics: (days?: number) => ['ai', 'analytics', 'dashboard', days] as const,
+    analyticsPrompts: (days?: number) => ['ai', 'analytics', 'prompts', days] as const,
+    analyticsProviders: (days?: number) => ['ai', 'analytics', 'providers', days] as const,
+    analyticsCost: (days?: number) => ['ai', 'analytics', 'cost', days] as const,
+    cost: (days?: number) => ['ai', 'cost', days] as const,
+    cache: ['ai', 'cache'] as const,
+    jobs: (params?: Record<string, unknown>) => ['ai', 'jobs', params] as const,
+    job: (id: string) => ['ai', 'job', id] as const,
   },
   orders: {
     all: ['orders'] as const,
     list: (params?: Record<string, unknown>) => ['orders', 'list', params] as const,
     detail: (id: string) => ['orders', 'detail', id] as const,
+    summary: ['orders', 'summary'] as const,
+    kpis: (range?: string) => ['orders', 'kpis', range] as const,
+    sla: ['orders', 'sla'] as const,
+    reports: (range?: string) => ['orders', 'reports', range] as const,
+  },
+  fulfillment: {
+    packingQueue: (params?: Record<string, unknown>) => ['fulfillment', 'packing-queue', params] as const,
+  },
+  shipping: {
+    shipment: (orderId: string) => ['shipping', 'shipment', orderId] as const,
+  },
+  returns: {
+    all: ['returns'] as const,
+    list: (params?: Record<string, unknown>) => ['returns', 'list', params] as const,
+    detail: (id: string) => ['returns', 'detail', id] as const,
+    summary: ['returns', 'summary'] as const,
+  },
+  refunds: {
+    all: ['refunds'] as const,
+    list: (params?: Record<string, unknown>) => ['refunds', 'list', params] as const,
   },
   products: {
     all: ['products'] as const,
@@ -49,6 +83,12 @@ export const queryKeys = {
   inventory: {
     all: ['inventory'] as const,
     list: (params?: Record<string, unknown>) => ['inventory', 'list', params] as const,
+    summary: ['inventory', 'summary'] as const,
+  },
+  warehouses: {
+    all: ['warehouses'] as const,
+    list: (params?: Record<string, unknown>) => ['warehouses', 'list', params] as const,
+    detail: (id: string) => ['warehouses', 'detail', id] as const,
   },
   reviews: {
     all: ['reviews'] as const,

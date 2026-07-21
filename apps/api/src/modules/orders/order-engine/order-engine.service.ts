@@ -1,0 +1,115 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { OrdersRepository } from '../orders.repository';
+import {
+  FULFILLMENT_FOR_STATUS,
+  OrderTransitionInput,
+  canTransitionStatus,
+  getAllowedTransitions,
+} from './order-lifecycle';
+
+@Injectable()
+export class OrderEngineService {
+  constructor(private readonly repo: OrdersRepository) {}
+
+  getAllowedTransitions(status: string) {
+    return getAllowedTransitions(status);
+  }
+
+  async recordCreated(orderId: string, notes = 'Order created', actorType: 'customer' | 'system' = 'system') {
+    await this.repo.addStatusHistory({
+      orderId,
+      eventType: 'status_change',
+      fromStatus: null,
+      toStatus: 'pending',
+      paymentStatusFrom: null,
+      paymentStatusTo: 'pending',
+      fulfillmentStatusFrom: null,
+      fulfillmentStatusTo: 'unfulfilled',
+      actorType,
+      notes,
+    });
+  }
+
+  async transition(input: OrderTransitionInput) {
+    const [order] = await this.repo.findById(input.orderId);
+    if (!order) throw new NotFoundException('Order not found');
+
+    const toStatus = input.toStatus ?? order.status;
+    if (input.toStatus && !input.force && !canTransitionStatus(order.status, input.toStatus)) {
+      throw new BadRequestException(
+        `Cannot transition order from "${order.status}" to "${input.toStatus}". Allowed: ${getAllowedTransitions(order.status).join(', ') || 'none'}`,
+      );
+    }
+
+    const paymentStatus = input.paymentStatus ?? (order.paymentStatus as OrderTransitionInput['paymentStatus']);
+    let fulfillmentStatus =
+      input.fulfillmentStatus ??
+      (FULFILLMENT_FOR_STATUS[toStatus] as OrderTransitionInput['fulfillmentStatus'] | undefined) ??
+      (order.fulfillmentStatus as OrderTransitionInput['fulfillmentStatus']);
+
+    const patch: Record<string, unknown> = {};
+    if (input.toStatus && input.toStatus !== order.status) {
+      patch.status = input.toStatus;
+    }
+    if (input.paymentStatus && input.paymentStatus !== order.paymentStatus) {
+      patch.paymentStatus = input.paymentStatus;
+    }
+    if (fulfillmentStatus && fulfillmentStatus !== order.fulfillmentStatus) {
+      patch.fulfillmentStatus = fulfillmentStatus;
+    }
+    if (toStatus === 'cancelled') {
+      patch.cancelledAt = new Date();
+    }
+    if (toStatus === 'completed') {
+      patch.completedAt = new Date();
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await this.repo.update(input.orderId, patch as never);
+    }
+
+    const eventType =
+      input.eventType ??
+      (input.paymentStatus && input.paymentStatus !== order.paymentStatus
+        ? 'payment'
+        : input.fulfillmentStatus && !input.toStatus
+          ? 'fulfillment'
+          : 'status_change');
+
+    await this.repo.addStatusHistory({
+      orderId: input.orderId,
+      eventType,
+      fromStatus: order.status,
+      toStatus,
+      paymentStatusFrom: order.paymentStatus,
+      paymentStatusTo: paymentStatus ?? order.paymentStatus,
+      fulfillmentStatusFrom: order.fulfillmentStatus,
+      fulfillmentStatusTo: fulfillmentStatus ?? order.fulfillmentStatus,
+      actorType: input.actorType ?? 'system',
+      actorId: input.actorId,
+      createdBy: input.actorId,
+      notes: input.notes ?? null,
+      metadata: input.metadata ?? {},
+      ipAddress: input.ipAddress,
+    });
+
+    const [updated] = await this.repo.findById(input.orderId);
+    return updated!;
+  }
+
+  async appendNote(orderId: string, notes: string, actorId?: string, actorType: 'admin' | 'system' = 'admin') {
+    const [order] = await this.repo.findById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    await this.repo.addStatusHistory({
+      orderId,
+      eventType: 'note',
+      fromStatus: order.status,
+      toStatus: order.status,
+      actorType,
+      actorId,
+      createdBy: actorId,
+      notes,
+    });
+    return order;
+  }
+}

@@ -38,6 +38,7 @@ import { ReturnsModule } from './modules/returns/returns.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { PlmModule } from './modules/plm/plm.module';
 import { AiModule } from './modules/ai/ai.module';
+import { WmsModule } from './modules/wms/wms.module';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AdminAuthGuard } from './common/guards/admin-auth.guard';
@@ -84,6 +85,7 @@ import { CustomerPermissionsGuard } from './common/guards/customer-permissions.g
     RecommendationsModule,
     PlmModule,
     AiModule,
+    WmsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { PdpContent } from '@repo/types';
 import { CatalogRepository } from '../catalog/catalog.repository';
+import { ShoppingAssistantService } from '../ai/customer/shopping-assistant.service';
 import { ProductQaRepository } from './product-qa.repository';
 
 @Injectable()
@@ -8,6 +9,7 @@ export class ProductQaService {
   constructor(
     private readonly repo: ProductQaRepository,
     private readonly catalog: CatalogRepository,
+    private readonly shoppingAi: ShoppingAssistantService,
   ) {}
 
   async listQuestions(productId: string) {
@@ -35,6 +37,14 @@ export class ProductQaService {
   }
 
   async assistantAnswer(productId: string, question: string) {
+    try {
+      return await this.shoppingAi.answerProduct(productId, question);
+    } catch {
+      return this.assistantAnswerRules(productId, question);
+    }
+  }
+
+  private async assistantAnswerRules(productId: string, question: string) {
     const [product] = await this.catalog.findProduct(productId);
     if (!product) throw new NotFoundException('Product not found');
     const [variants, specs, reviews] = await Promise.all([
@@ -108,6 +118,7 @@ export class ProductQaService {
 
     return {
       answer: `I can help with age suitability, safety, stock, size, and reviews for ${product.name}. Try asking "What age is this for?" or "Is it safe for toddlers?"`,
+      source: 'rules',
     };
   }
 }

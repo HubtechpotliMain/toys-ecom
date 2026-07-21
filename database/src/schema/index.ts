@@ -1,6 +1,7 @@
 export * from './auth';
 export * from './catalog';
 export * from './inventory';
+export * from './wms';
 export * from './customers';
 export * from './commerce';
 export * from './orders-ext';

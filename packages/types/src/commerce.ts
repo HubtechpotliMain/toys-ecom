@@ -84,12 +84,21 @@ export type OrderStatus =
   | 'pending'
   | 'confirmed'
   | 'processing'
+  | 'packed'
+  | 'ready_to_ship'
   | 'shipped'
+  | 'out_for_delivery'
   | 'delivered'
+  | 'completed'
   | 'cancelled'
-  | 'refunded';
+  | 'refunded'
+  | 'failed'
+  | 'partially_returned'
+  | 'partially_refunded';
 
 export type PaymentStatus = 'pending' | 'authorized' | 'captured' | 'failed' | 'refunded';
+
+export type FulfillmentStatus = 'unfulfilled' | 'packed' | 'shipped' | 'delivered' | 'returned';
 
 export interface AppliedCoupon {
   code: string;
@@ -230,8 +239,14 @@ export interface PaymentVerifyResponse {
 
 export interface OrderStatusEvent {
   id: string;
+  eventType?: string;
   fromStatus: string | null;
   toStatus: string;
+  paymentStatusFrom?: string | null;
+  paymentStatusTo?: string | null;
+  fulfillmentStatusFrom?: string | null;
+  fulfillmentStatusTo?: string | null;
+  actorType?: string;
   notes: string | null;
   createdAt: string;
 }

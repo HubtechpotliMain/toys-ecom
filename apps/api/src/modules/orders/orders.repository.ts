@@ -1,14 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
-import { createDatabase, orderItems, orderStatusHistory, orders, productVariants, products } from '@repo/database';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
+import { createDatabase, orderItems, orderStatusHistory, orders, productVariants, products, users } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 export interface OrderListQuery {
   status?: string;
+  paymentStatus?: string;
+  paymentMethod?: string;
+  fulfillmentStatus?: string;
+  warehouseId?: string;
+  channel?: string;
   search?: string;
-  sort?: 'newest' | 'oldest';
+  sort?: 'newest' | 'oldest' | 'total_asc' | 'total_desc';
   page?: number;
   limit?: number;
+  fromDate?: string;
+  toDate?: string;
 }
 
 @Injectable()
@@ -45,10 +52,144 @@ export class OrdersRepository {
       .where(and(...conditions));
   }
 
-  listAll(limit: number, offset: number) { return this.db.select().from(orders).orderBy(desc(orders.createdAt)).limit(limit).offset(offset); }
+  private buildAdminConditions(query: OrderListQuery) {
+    const conditions = [];
+    if (query.status) conditions.push(eq(orders.status, query.status));
+    if (query.paymentStatus) conditions.push(eq(orders.paymentStatus, query.paymentStatus));
+    if (query.paymentMethod) conditions.push(eq(orders.paymentMethod, query.paymentMethod));
+    if (query.fulfillmentStatus) conditions.push(eq(orders.fulfillmentStatus, query.fulfillmentStatus));
+    if (query.warehouseId) conditions.push(eq(orders.warehouseId, query.warehouseId));
+    if (query.channel) conditions.push(eq(orders.channel, query.channel));
+    if (query.fromDate) conditions.push(gte(orders.createdAt, new Date(query.fromDate)));
+    if (query.toDate) conditions.push(lte(orders.createdAt, new Date(query.toDate)));
+    if (query.search) {
+      const raw = query.search.trim();
+      const q = `%${raw}%`;
+      const prefix = `${raw}%`;
+      // Prefer prefix match on order number for faster index use when searching IDs.
+      conditions.push(
+        or(
+          ilike(orders.orderNumber, prefix),
+          ilike(orders.orderNumber, q),
+          ilike(orders.guestEmail, q),
+          ilike(users.email, q),
+          ilike(users.phone, q),
+          ilike(users.firstName, q),
+          ilike(users.lastName, q),
+        ),
+      );
+    }
+    return conditions;
+  }
+
+  async listAdmin(query: OrderListQuery = {}) {
+    const page = query.page ?? 1;
+    const limit = Math.min(query.limit ?? 20, 100);
+    const offset = (page - 1) * limit;
+    const conditions = this.buildAdminConditions(query);
+    const whereClause = conditions.length ? and(...conditions) : undefined;
+    const orderBy =
+      query.sort === 'oldest'
+        ? asc(orders.createdAt)
+        : query.sort === 'total_asc'
+          ? asc(orders.totalAmount)
+          : query.sort === 'total_desc'
+            ? desc(orders.totalAmount)
+            : desc(orders.createdAt);
+
+    const rows = await this.db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        paymentStatus: orders.paymentStatus,
+        fulfillmentStatus: orders.fulfillmentStatus,
+        paymentMethod: orders.paymentMethod,
+        totalAmount: orders.totalAmount,
+        warehouseId: orders.warehouseId,
+        channel: orders.channel,
+        createdAt: orders.createdAt,
+        guestEmail: orders.guestEmail,
+        userId: orders.userId,
+        customerFirstName: users.firstName,
+        customerLastName: users.lastName,
+        customerEmail: users.email,
+        customerPhone: users.phone,
+        itemCount: sql<number>`(select count(*)::int from order_items where order_items.order_id = ${orders.id})`,
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(whereClause)
+      .orderBy(orderBy)
+      .limit(limit)
+      .offset(offset);
+
+    const [countRow] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(whereClause);
+
+    return { rows, total: countRow?.count ?? 0, page, limit };
+  }
+
+  getDashboardSummary() {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    return this.db
+      .select({
+        totalOrders: sql<number>`count(*)::int`,
+        todayOrders: sql<number>`count(*) filter (where ${orders.createdAt} >= ${todayStart})::int`,
+        pendingOrders: sql<number>`count(*) filter (where ${orders.status} = 'pending')::int`,
+        confirmedOrders: sql<number>`count(*) filter (where ${orders.status} = 'confirmed')::int`,
+        processingOrders: sql<number>`count(*) filter (where ${orders.status} in ('processing', 'packed', 'ready_to_ship'))::int`,
+        shippedOrders: sql<number>`count(*) filter (where ${orders.status} in ('shipped', 'out_for_delivery'))::int`,
+        failedPayments: sql<number>`count(*) filter (where ${orders.paymentStatus} = 'failed')::int`,
+        codOrders: sql<number>`count(*) filter (where ${orders.paymentMethod} = 'cod')::int`,
+        todayRevenue: sql<string>`coalesce(sum(${orders.totalAmount}) filter (where ${orders.createdAt} >= ${todayStart} and ${orders.paymentStatus} in ('captured', 'pending') and ${orders.status} not in ('cancelled', 'failed')), 0)`,
+      })
+      .from(orders);
+  }
+
+  listAll(limit: number, offset: number) {
+    return this.db.select().from(orders).orderBy(desc(orders.createdAt)).limit(limit).offset(offset);
+  }
+
   getItems(orderId: string) { return this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId)); }
-  update(id: string, d: Partial<typeof orders.$inferInsert>) { return this.db.update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning(); }
-  getVariant(id: string) { return this.db.select({ variant: productVariants, product: products }).from(productVariants).innerJoin(products, eq(productVariants.productId, products.id)).where(eq(productVariants.id, id)).limit(1); }
+  update(id: string, d: Partial<typeof orders.$inferInsert>) {
+    return this.db.update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
+  }
+  updateItemsReserved(orderId: string) {
+    return this.db
+      .update(orderItems)
+      .set({ reservedQuantity: sql`${orderItems.quantity}`, updatedAt: new Date() })
+      .where(eq(orderItems.orderId, orderId));
+  }
+  clearItemsReserved(orderId: string) {
+    return this.db
+      .update(orderItems)
+      .set({ reservedQuantity: 0, updatedAt: new Date() })
+      .where(eq(orderItems.orderId, orderId));
+  }
+
+  markItemsShipped(orderId: string) {
+    return this.db
+      .update(orderItems)
+      .set({
+        shippedQuantity: sql`${orderItems.quantity}`,
+        reservedQuantity: 0,
+        updatedAt: new Date(),
+      })
+      .where(eq(orderItems.orderId, orderId));
+  }
+  getVariant(id: string) {
+    return this.db
+      .select({ variant: productVariants, product: products })
+      .from(productVariants)
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .where(eq(productVariants.id, id))
+      .limit(1);
+  }
   getVariants(ids: string[]) {
     if (!ids.length) return Promise.resolve([]);
     return this.db
@@ -65,6 +206,67 @@ export class OrdersRepository {
     return this.db.insert(orderStatusHistory).values(d).returning();
   }
   getStatusHistory(orderId: string) {
-    return this.db.select().from(orderStatusHistory).where(eq(orderStatusHistory.orderId, orderId)).orderBy(desc(orderStatusHistory.createdAt));
+    return this.db
+      .select()
+      .from(orderStatusHistory)
+      .where(eq(orderStatusHistory.orderId, orderId))
+      .orderBy(desc(orderStatusHistory.createdAt));
+  }
+
+  findCustomer(userId: string) {
+    return this.db.select().from(users).where(eq(users.id, userId)).limit(1);
+  }
+
+  findByIds(ids: string[]) {
+    if (!ids.length) return Promise.resolve([]);
+    return this.db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        paymentStatus: orders.paymentStatus,
+        fulfillmentStatus: orders.fulfillmentStatus,
+        paymentMethod: orders.paymentMethod,
+        totalAmount: orders.totalAmount,
+        warehouseId: orders.warehouseId,
+        channel: orders.channel,
+        createdAt: orders.createdAt,
+        guestEmail: orders.guestEmail,
+        customerFirstName: users.firstName,
+        customerLastName: users.lastName,
+        customerEmail: users.email,
+        customerPhone: users.phone,
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(inArray(orders.id, ids));
+  }
+
+  async listForExport(query: OrderListQuery = {}, max = 2000) {
+    const conditions = this.buildAdminConditions(query);
+    const whereClause = conditions.length ? and(...conditions) : undefined;
+    return this.db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        paymentStatus: orders.paymentStatus,
+        fulfillmentStatus: orders.fulfillmentStatus,
+        paymentMethod: orders.paymentMethod,
+        totalAmount: orders.totalAmount,
+        warehouseId: orders.warehouseId,
+        channel: orders.channel,
+        createdAt: orders.createdAt,
+        guestEmail: orders.guestEmail,
+        customerFirstName: users.firstName,
+        customerLastName: users.lastName,
+        customerEmail: users.email,
+        customerPhone: users.phone,
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(whereClause)
+      .orderBy(desc(orders.createdAt))
+      .limit(Math.min(max, 5000));
   }
 }

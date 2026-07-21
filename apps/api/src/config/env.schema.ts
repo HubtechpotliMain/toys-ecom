@@ -30,6 +30,14 @@ export const envSchema = z.object({
   RESEND_FROM_EMAIL: z.string().email().default('noreply@example.com'),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  AI_DEFAULT_PROVIDER: z.enum(['openai', 'gemini', 'claude', 'deepseek', 'openrouter', 'stub']).default('openai'),
+  AI_ALLOW_STUB: z.string().optional(),
+  AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  AI_STRICT_SECURITY: z.string().optional(),
+  AI_CACHE_ENABLED: z.string().optional(),
+  AI_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86400).default(3600),
+  AI_STREAM_ENABLED: z.string().optional(),
+  AI_JOB_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
 });
 
 export type Env = z.infer<typeof envSchema>;

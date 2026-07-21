@@ -1,0 +1,151 @@
+import { Body, Controller, Param, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { IsArray, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { AdminOnly, RequirePermissions } from '../../common/decorators';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../../common/decorators/current-user.decorator';
+import { ProductAiService } from './services/product-ai.service';
+import { SeoAiService } from './services/seo-ai.service';
+import { MarketingAiService } from './services/marketing-ai.service';
+import { TranslationAiService } from './services/translation-ai.service';
+import { ImageAiService } from './services/image-ai.service';
+
+class ProductGenerateDto {
+  @IsUUID() productId!: string;
+  @IsArray() @IsString({ each: true }) fields!: string[];
+}
+
+class SeoProductMetaDto {
+  @IsUUID() productId!: string;
+  @IsArray() @IsString({ each: true }) fields!: Array<'meta_title' | 'meta_description'>;
+}
+
+class SeoPageMetaDto {
+  @IsString() @MaxLength(50) pageType!: string;
+  @IsString() @MaxLength(200) title!: string;
+  @IsString() @MaxLength(300) path!: string;
+  @IsOptional() @IsString() description?: string;
+  @IsArray() @IsString({ each: true }) fields!: Array<'meta_title' | 'meta_description'>;
+}
+
+class MarketingCampaignDto {
+  @IsString() @MaxLength(150) campaignName!: string;
+  @IsOptional() @IsString() audience?: string;
+  @IsOptional() @IsString() tone?: string;
+  @IsIn(['social', 'email', 'sms', 'push', 'homepage']) channel!: 'social' | 'email' | 'sms' | 'push' | 'homepage';
+  @IsOptional() @IsString() productNames?: string;
+  @IsOptional() @IsArray() fields?: Array<'headline' | 'body' | 'cta'>;
+}
+
+class MarketingEmailDto {
+  @IsString() @MaxLength(200) subjectHint!: string;
+  @IsOptional() @IsString() audience?: string;
+  @IsOptional() @IsString() productNames?: string;
+  @IsOptional() @IsArray() fields?: Array<'subject' | 'preheader' | 'body'>;
+}
+
+class TranslateDto {
+  @IsString() text!: string;
+  @IsString() @MaxLength(10) sourceLocale!: string;
+  @IsString() @MaxLength(10) targetLocale!: string;
+  @IsOptional() @IsString() contentType?: string;
+  @IsOptional() @IsString() entityType?: string;
+  @IsOptional() @IsUUID() entityId?: string;
+  @IsOptional() saveDraft?: boolean;
+}
+
+class TranslateProductDto {
+  @IsIn(['name', 'short_description', 'description']) field!: 'name' | 'short_description' | 'description';
+  @IsString() @MaxLength(10) targetLocale!: string;
+}
+
+class ImageProductAltDto {
+  @IsUUID() imageId!: string;
+  @IsOptional() @IsString() productName?: string;
+  @IsOptional() @IsString() productSlug?: string;
+}
+
+class ImageMediaMetadataDto {
+  @IsString() filename!: string;
+  @IsOptional() @IsString() originalFilename?: string;
+  @IsString() mimeType!: string;
+  @IsOptional() width?: number;
+  @IsOptional() height?: number;
+  @IsArray() fields!: Array<'alt_text' | 'caption' | 'seo_filename' | 'tags' | 'accessibility_description'>;
+}
+
+@ApiTags('ai-services')
+@ApiBearerAuth()
+@AdminOnly()
+@Controller('admin/ai/services')
+export class AiServicesController {
+  constructor(
+    private readonly product: ProductAiService,
+    private readonly seo: SeoAiService,
+    private readonly marketing: MarketingAiService,
+    private readonly translation: TranslationAiService,
+    private readonly image: ImageAiService,
+  ) {}
+
+  @RequirePermissions('ai:write')
+  @Post('product/content')
+  productContent(@Body() dto: ProductGenerateDto, @CurrentUser() admin: JwtPayload) {
+    return this.product.generateContent(
+      dto.productId,
+      dto.fields as never,
+      admin.sub,
+    );
+  }
+
+  @RequirePermissions('ai:seo:write')
+  @Post('seo/product-meta')
+  seoProductMeta(@Body() dto: SeoProductMetaDto, @CurrentUser() admin: JwtPayload) {
+    return this.seo.generateProductMeta(dto.productId, dto.fields, admin.sub);
+  }
+
+  @RequirePermissions('ai:seo:write')
+  @Post('seo/page-meta')
+  seoPageMeta(@Body() dto: SeoPageMetaDto, @CurrentUser() admin: JwtPayload) {
+    return this.seo.generatePageMeta(dto, admin.sub);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('marketing/campaign')
+  marketingCampaign(@Body() dto: MarketingCampaignDto, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.generateCampaignCopy(dto, admin.sub);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('marketing/email')
+  marketingEmail(@Body() dto: MarketingEmailDto, @CurrentUser() admin: JwtPayload) {
+    return this.marketing.generateEmailCopy(dto, admin.sub);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('translation/translate')
+  translate(@Body() dto: TranslateDto, @CurrentUser() admin: JwtPayload) {
+    return this.translation.translate(dto, admin.sub);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('translation/product/:productId')
+  translateProduct(
+    @Param('productId') productId: string,
+    @Body() dto: TranslateProductDto,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.translation.translateProduct(productId, dto, admin.sub);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('image/product-alt')
+  imageProductAlt(@Body() dto: ImageProductAltDto, @CurrentUser() admin: JwtPayload) {
+    return this.image.generateProductAlt(dto, admin.sub);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('image/media-metadata')
+  imageMediaMetadata(@Body() dto: ImageMediaMetadataDto, @CurrentUser() admin: JwtPayload) {
+    return this.image.generateMediaMetadata(dto, admin.sub);
+  }
+}

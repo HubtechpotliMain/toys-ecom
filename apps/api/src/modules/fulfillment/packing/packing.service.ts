@@ -1,0 +1,263 @@
+import { Inject, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  createDatabase,
+  orderItems,
+  orders,
+  packingJobItems,
+  packingJobs,
+  users,
+} from '@repo/database';
+import { DRIZZLE } from '../../../common/constants';
+import { OrderEngineService } from '../../orders/order-engine/order-engine.service';
+import { WarehouseAllocationService } from '../allocation/warehouse-allocation.service';
+
+@Injectable()
+export class PackingService {
+  constructor(
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
+    private readonly engine: OrderEngineService,
+    private readonly allocation: WarehouseAllocationService,
+  ) {}
+
+  private get db() {
+    return this.drizzle.db;
+  }
+
+  async getPackingQueue(limit = 50) {
+    const rows = await this.db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        fulfillmentStatus: orders.fulfillmentStatus,
+        paymentMethod: orders.paymentMethod,
+        warehouseId: orders.warehouseId,
+        totalAmount: orders.totalAmount,
+        createdAt: orders.createdAt,
+        guestEmail: orders.guestEmail,
+        customerFirstName: users.firstName,
+        customerLastName: users.lastName,
+        customerEmail: users.email,
+        itemCount: sql<number>`(select count(*)::int from order_items where order_items.order_id = ${orders.id})`,
+        packingStatus: packingJobs.status,
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .leftJoin(packingJobs, eq(packingJobs.orderId, orders.id))
+      .where(inArray(orders.status, ['confirmed', 'processing', 'packed', 'ready_to_ship']))
+      .orderBy(desc(orders.createdAt))
+      .limit(limit);
+
+    return rows.map((r) => ({
+      ...r,
+      customerName:
+        [r.customerFirstName, r.customerLastName].filter(Boolean).join(' ') ||
+        r.guestEmail ||
+        r.customerEmail ||
+        'Guest',
+      customerEmail: r.customerEmail ?? r.guestEmail ?? '',
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  async startPacking(orderId: string, adminId?: string) {
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) throw new NotFoundException('Order not found');
+    if (!['confirmed', 'processing'].includes(order.status)) {
+      throw new BadRequestException(`Cannot start packing from status "${order.status}"`);
+    }
+
+    if (!order.warehouseId) {
+      await this.allocation.allocateForOrder(orderId);
+    }
+    const [fresh] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+
+    const [existing] = await this.db
+      .select()
+      .from(packingJobs)
+      .where(and(eq(packingJobs.orderId, orderId), inArray(packingJobs.status, ['queued', 'in_progress'])))
+      .limit(1);
+
+    if (existing) {
+      if (existing.status === 'queued') {
+        await this.db
+          .update(packingJobs)
+          .set({ status: 'in_progress', packedBy: adminId, startedAt: new Date(), updatedAt: new Date() })
+          .where(eq(packingJobs.id, existing.id));
+      }
+      if (order.status === 'confirmed') {
+        await this.engine.transition({
+          orderId,
+          toStatus: 'processing',
+          actorType: 'admin',
+          actorId: adminId,
+          notes: 'Packing started',
+        });
+      }
+      return this.getPackingJob(orderId);
+    }
+
+    const items = await this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+    const [job] = await this.db
+      .insert(packingJobs)
+      .values({
+        orderId,
+        warehouseId: fresh?.warehouseId ?? null,
+        status: 'in_progress',
+        packedBy: adminId,
+        startedAt: new Date(),
+      })
+      .returning();
+
+    if (items.length) {
+      await this.db.insert(packingJobItems).values(
+        items.map((item) => ({
+          packingJobId: job!.id,
+          orderItemId: item.id,
+          variantId: item.variantId,
+          quantityExpected: item.quantity,
+          quantityPacked: 0,
+          checked: false,
+        })),
+      );
+    }
+
+    if (order.status === 'confirmed') {
+      await this.engine.transition({
+        orderId,
+        toStatus: 'processing',
+        actorType: 'admin',
+        actorId: adminId,
+        notes: 'Packing started',
+      });
+    }
+
+    return this.getPackingJob(orderId);
+  }
+
+  async completePacking(
+    orderId: string,
+    input: {
+      items?: Array<{ orderItemId: string; quantityPacked: number; checked?: boolean }>;
+      packageWeightKg?: number;
+      lengthCm?: number;
+      breadthCm?: number;
+      heightCm?: number;
+      qualityChecked?: boolean;
+      notes?: string;
+    },
+    adminId?: string,
+  ) {
+    const [job] = await this.db
+      .select()
+      .from(packingJobs)
+      .where(and(eq(packingJobs.orderId, orderId), inArray(packingJobs.status, ['queued', 'in_progress'])))
+      .orderBy(desc(packingJobs.createdAt))
+      .limit(1);
+    if (!job) throw new NotFoundException('No active packing job for this order');
+
+    if (input.items?.length) {
+      for (const line of input.items) {
+        await this.db
+          .update(packingJobItems)
+          .set({
+            quantityPacked: line.quantityPacked,
+            checked: line.checked ?? true,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(packingJobItems.packingJobId, job.id),
+              eq(packingJobItems.orderItemId, line.orderItemId),
+            ),
+          );
+      }
+    } else {
+      await this.db
+        .update(packingJobItems)
+        .set({
+          quantityPacked: sql`${packingJobItems.quantityExpected}`,
+          checked: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(packingJobItems.packingJobId, job.id));
+    }
+
+    await this.db
+      .update(packingJobs)
+      .set({
+        status: 'completed',
+        completedAt: new Date(),
+        packedBy: adminId ?? job.packedBy,
+        packageWeightKg: input.packageWeightKg?.toFixed(3),
+        lengthCm: input.lengthCm?.toFixed(2),
+        breadthCm: input.breadthCm?.toFixed(2),
+        heightCm: input.heightCm?.toFixed(2),
+        qualityChecked: input.qualityChecked ?? true,
+        notes: input.notes ?? job.notes,
+        updatedAt: new Date(),
+      })
+      .where(eq(packingJobs.id, job.id));
+
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (order && ['confirmed', 'processing'].includes(order.status)) {
+      await this.engine.transition({
+        orderId,
+        toStatus: 'packed',
+        actorType: 'admin',
+        actorId: adminId,
+        notes: input.notes ?? 'Packing completed',
+        eventType: 'fulfillment',
+      });
+    }
+
+    return this.getPackingJob(orderId);
+  }
+
+  async getPackingJob(orderId: string) {
+    const [job] = await this.db
+      .select()
+      .from(packingJobs)
+      .where(eq(packingJobs.orderId, orderId))
+      .orderBy(desc(packingJobs.createdAt))
+      .limit(1);
+    if (!job) return null;
+    const items = await this.db
+      .select()
+      .from(packingJobItems)
+      .where(eq(packingJobItems.packingJobId, job.id));
+    return { ...job, items };
+  }
+
+  async getPackingSlip(orderId: string) {
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) throw new NotFoundException('Order not found');
+    const items = await this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+    const packing = await this.getPackingJob(orderId);
+    const addr = order.shippingAddress as Record<string, string>;
+
+    return {
+      orderNumber: order.orderNumber,
+      orderId: order.id,
+      status: order.status,
+      warehouseId: order.warehouseId,
+      printedAt: new Date().toISOString(),
+      shippingAddress: addr,
+      paymentMethod: order.paymentMethod,
+      items: items.map((i) => ({
+        sku: i.variantSku,
+        productName: i.productName,
+        quantity: i.quantity,
+        attributes: i.variantAttributes,
+      })),
+      packing,
+      checklist: items.map((i) => ({
+        sku: i.variantSku,
+        productName: i.productName,
+        quantity: i.quantity,
+        checked: packing?.items.find((p) => p.orderItemId === i.id)?.checked ?? false,
+      })),
+    };
+  }
+}

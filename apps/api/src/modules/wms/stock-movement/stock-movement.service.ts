@@ -1,0 +1,235 @@
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { and, eq, sql } from 'drizzle-orm';
+import {
+  createDatabase,
+  inventory,
+  inventoryLocations,
+  lowStockAlerts,
+  stockHistory,
+  warehouses,
+  withTransaction,
+  type DbTransaction,
+} from '@repo/database';
+import { DRIZZLE } from '../../../common/constants';
+import {
+  BUCKET_COLUMN_MAP,
+  StockBucket,
+  StockMovementContext,
+  WarehouseStockRow,
+} from './stock-movement.types';
+import { resolveStockDelta } from './stock-movement.utils';
+
+@Injectable()
+export class StockMovementService {
+  constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
+
+  private get db() {
+    return this.drizzle.db;
+  }
+
+  async getDefaultWarehouseId(): Promise<string> {
+    const [row] = await this.db
+      .select({ id: warehouses.id })
+      .from(warehouses)
+      .where(and(eq(warehouses.isDefault, true), eq(warehouses.isActive, true)))
+      .limit(1);
+    if (row) return row.id;
+    const [fallback] = await this.db
+      .select({ id: warehouses.id })
+      .from(warehouses)
+      .where(eq(warehouses.isActive, true))
+      .limit(1);
+    if (!fallback) throw new NotFoundException('No active warehouse configured');
+    return fallback.id;
+  }
+
+  async ensureWarehouseStock(variantId: string, warehouseId: string) {
+    const [existing] = await this.db
+      .select()
+      .from(inventoryLocations)
+      .where(
+        and(
+          eq(inventoryLocations.variantId, variantId),
+          eq(inventoryLocations.warehouseId, warehouseId),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing as WarehouseStockRow;
+
+    const [created] = await this.db
+      .insert(inventoryLocations)
+      .values({ variantId, warehouseId })
+      .returning();
+    return created as WarehouseStockRow;
+  }
+
+  async execute(ctx: StockMovementContext, existingTx?: DbTransaction) {
+    if (ctx.quantity <= 0 && !['adjustment', 'audit_correction', 'manual_adjustment'].includes(ctx.movementType)) {
+      throw new BadRequestException('Quantity must be positive');
+    }
+
+    const run = async (tx: DbTransaction) => this.executeInTransaction(tx, ctx);
+    return existingTx ? run(existingTx) : withTransaction(this.db, run);
+  }
+
+  private async executeInTransaction(tx: DbTransaction, ctx: StockMovementContext) {
+      const [stock] = await tx
+        .select()
+        .from(inventoryLocations)
+        .where(
+          and(
+            eq(inventoryLocations.variantId, ctx.variantId),
+            eq(inventoryLocations.warehouseId, ctx.warehouseId),
+          ),
+        )
+        .limit(1);
+
+      let row = stock as WarehouseStockRow | undefined;
+      if (!row) {
+        const [created] = await tx
+          .insert(inventoryLocations)
+          .values({ variantId: ctx.variantId, warehouseId: ctx.warehouseId })
+          .returning();
+        row = created as WarehouseStockRow;
+      }
+
+      const column = BUCKET_COLUMN_MAP[ctx.bucket];
+      const before = row[column] as number;
+      const delta = resolveStockDelta(ctx.movementType, ctx.bucket, ctx.quantity);
+      const after = before + delta;
+      if (after < 0) throw new BadRequestException(`Insufficient ${ctx.bucket} stock`);
+
+      if (ctx.movementType === 'reserve' && ctx.bucket === 'reserved') {
+        const available = row.quantity - row.reservedQuantity;
+        if (available < ctx.quantity) {
+          throw new BadRequestException('Insufficient stock to reserve');
+        }
+      }
+
+      const [updated] = await tx
+        .update(inventoryLocations)
+        .set({
+          [column]: after,
+          version: row.version + 1,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(inventoryLocations.id, row.id),
+            eq(inventoryLocations.version, row.version),
+          ),
+        )
+        .returning();
+
+      if (!updated) {
+        throw new ConflictException('Stock was modified concurrently; retry the operation');
+      }
+
+      await tx.insert(stockHistory).values({
+        variantId: ctx.variantId,
+        warehouseId: ctx.warehouseId,
+        changeType: ctx.movementType,
+        stockBucket: ctx.bucket,
+        quantityChange: delta,
+        quantityBefore: before,
+        quantityAfter: after,
+        referenceType: ctx.referenceType,
+        referenceId: ctx.referenceId,
+        reason: ctx.reason,
+        notes: ctx.notes,
+        oldValues: { [column]: before },
+        newValues: { [column]: after },
+        ipAddress: ctx.ipAddress,
+        userAgent: ctx.userAgent,
+        createdBy: ctx.createdBy,
+      });
+
+      await this.syncAggregateInventory(tx, ctx.variantId);
+      await this.checkLowStockAlert(tx, ctx.variantId, ctx.warehouseId);
+
+      return { before, after, delta, warehouseStock: updated };
+  }
+
+  async executeBatch(contexts: StockMovementContext[]) {
+    return withTransaction(this.db, async (tx) => {
+      const results = [];
+      for (const ctx of contexts) {
+        results.push(await this.executeInTransaction(tx, ctx));
+      }
+      return results;
+    });
+  }
+
+  async syncAggregateInventory(tx: DbTransaction, variantId: string) {
+    const [totals] = await tx
+      .select({
+        quantity: sql<number>`coalesce(sum(${inventoryLocations.quantity}), 0)::int`,
+        reservedQuantity: sql<number>`coalesce(sum(${inventoryLocations.reservedQuantity}), 0)::int`,
+      })
+      .from(inventoryLocations)
+      .where(eq(inventoryLocations.variantId, variantId));
+
+    const qty = totals?.quantity ?? 0;
+    const reserved = totals?.reservedQuantity ?? 0;
+
+    const [existing] = await tx
+      .select()
+      .from(inventory)
+      .where(eq(inventory.variantId, variantId))
+      .limit(1);
+
+    if (existing) {
+      await tx
+        .update(inventory)
+        .set({
+          quantity: qty,
+          reservedQuantity: reserved,
+          version: existing.version + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(inventory.id, existing.id));
+    } else {
+      await tx.insert(inventory).values({
+        variantId,
+        quantity: qty,
+        reservedQuantity: reserved,
+      });
+    }
+  }
+
+  private async checkLowStockAlert(tx: DbTransaction, variantId: string, warehouseId: string) {
+    const [stock] = await tx
+      .select()
+      .from(inventoryLocations)
+      .where(
+        and(
+          eq(inventoryLocations.variantId, variantId),
+          eq(inventoryLocations.warehouseId, warehouseId),
+        ),
+      )
+      .limit(1);
+    if (!stock) return;
+
+    const available = stock.quantity - stock.reservedQuantity;
+    const threshold = stock.reorderPoint ?? stock.minStock ?? 5;
+
+    if (available > 0 && available <= threshold) {
+      await tx.insert(lowStockAlerts).values({
+        variantId,
+        warehouseId,
+        quantityAtAlert: available,
+        threshold,
+      });
+    }
+  }
+
+  getBucketValue(row: WarehouseStockRow, bucket: StockBucket): number {
+    return row[BUCKET_COLUMN_MAP[bucket]] as number;
+  }
+}

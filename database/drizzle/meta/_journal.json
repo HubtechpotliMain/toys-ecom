@@ -145,8 +145,71 @@
     {
       "idx": 20,
       "version": "7",
-      "when": 1784372100000,
+      "when": 1784370000000,
       "tag": "0021_shop_by_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1784373000000,
+      "tag": "0022_wms_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1784374000000,
+      "tag": "0023_oms_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1784375000000,
+      "tag": "0024_fulfillment_shipping",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1784376000000,
+      "tag": "0025_returns_refunds",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1784377000000,
+      "tag": "0026_oms_analytics_perf",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1784378000000,
+      "tag": "0027_ai_platform_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1784379000000,
+      "tag": "0028_ai_infrastructure",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1784380000000,
+      "tag": "0029_ai_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1784381000000,
+      "tag": "0030_customer_ai",
       "breakpoints": true
     }
   ]

@@ -15,9 +15,12 @@ export type ReturnStatus =
   | 'approved'
   | 'picked_up'
   | 'received'
+  | 'qc_passed'
+  | 'qc_failed'
   | 'refunded'
   | 'rejected'
-  | 'cancelled';
+  | 'cancelled'
+  | 'exchange_pending';
 
 export interface SavedAddress {
   id: string;
@@ -104,6 +107,8 @@ export interface CreateReturnInput {
   notes?: string;
   items: ReturnItemInput[];
   imageUrls?: string[];
+  /** Phase 9.3 — exchange-ready; defaults to `return`. */
+  returnType?: 'return' | 'exchange';
 }
 
 export interface ReturnSummary {
@@ -118,20 +123,46 @@ export interface ReturnSummary {
 
 export interface ReturnDetail extends ReturnSummary {
   notes: string | null;
+  returnNumber?: string | null;
+  returnType?: 'return' | 'exchange';
+  warehouseId?: string | null;
+  qcNotes?: string | null;
   items: Array<{
     id: string;
     orderItemId: string;
     productName: string;
     quantity: number;
     reason: string | null;
+    qcDisposition?: string | null;
+    qcNotes?: string | null;
+    restocked?: boolean;
+    unitPrice?: string;
+    variantSku?: string | null;
   }>;
   refund: {
     id: string;
     amount: string;
     status: string;
     processedAt: string | null;
+    refundNumber?: string | null;
+    refundMethod?: string;
   } | null;
+  creditNote?: {
+    id: string;
+    creditNoteNumber: string;
+    amount: string;
+    pdfUrl: string | null;
+  } | null;
+  exchanges?: Array<{
+    id: string;
+    originalVariantId: string;
+    replacementVariantId: string;
+    quantity: number;
+    status: string;
+    notes: string | null;
+  }>;
   statusHistory?: ReturnStatusEvent[];
+  allowedTransitions?: ReturnStatus[];
 }
 
 export interface RefundSummary {

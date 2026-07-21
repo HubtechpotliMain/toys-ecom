@@ -4,8 +4,10 @@ import { generateOrderNumber, lookupPincode, lookupPincodeRemote, parseMoney } f
 import { CartService } from '../cart/cart.service';
 import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { OrdersRepository } from '../orders/orders.repository';
+import { OrderEngineService } from '../orders/order-engine/order-engine.service';
 import { PricingRepository } from '../pricing/pricing.repository';
 import { ShippingService } from '../shipping/shipping.service';
+import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
 import { SettingsService } from '../settings/settings.service';
 import { InvoiceService } from '../invoices/invoice.service';
 import { OrderNotificationService } from '../notifications/order-notification.service';
@@ -17,9 +19,11 @@ export class CheckoutService {
   constructor(
     private readonly cart: CartService,
     private readonly orders: OrdersRepository,
+    private readonly orderEngine: OrderEngineService,
     private readonly inventoryLock: InventoryLockService,
     private readonly pricing: PricingRepository,
     private readonly shipping: ShippingService,
+    private readonly allocation: WarehouseAllocationService,
     private readonly settings: SettingsService,
     private readonly invoices: InvoiceService,
     private readonly notifications: OrderNotificationService,
@@ -127,6 +131,7 @@ export class CheckoutService {
       paymentStatus: 'pending',
       fulfillmentStatus: 'unfulfilled',
       paymentMethod: input.paymentMethod ?? 'online',
+      channel: 'web',
       subtotal: totals.subtotal,
       discountAmount: totals.couponDiscount,
       shippingAmount: totals.shipping,
@@ -162,16 +167,12 @@ export class CheckoutService {
         totalPrice: item.lineTotal,
         gstRate: v!.product.gstRate ?? '18.00',
         hsnCode: v!.product.hsnCode,
+        reservedQuantity: item.quantity,
       });
     }
     await this.orders.addItems(orderItemsData as never);
     await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never);
-    await this.orders.addStatusHistory({
-      orderId: order!.id,
-      fromStatus: null,
-      toStatus: 'pending',
-      notes: 'Order created',
-    });
+    await this.orderEngine.recordCreated(order!.id, 'Order created — inventory reserved');
 
     if (input.giftMessage || input.giftWrap) {
       await this.cart.updateMeta(
@@ -190,11 +191,18 @@ export class CheckoutService {
     if (order.paymentStatus === 'captured') return order;
 
     await this.inventoryLock.commitForOrder(orderId);
-    await this.orders.update(orderId, { status: 'confirmed', paymentStatus: 'captured' } as never);
-    await this.orders.addStatusHistory({
+    await this.orders.clearItemsReserved(orderId);
+    try {
+      await this.allocation.allocateForOrder(orderId);
+    } catch {
+      // Non-blocking: packing can allocate later
+    }
+    await this.orderEngine.transition({
       orderId,
-      fromStatus: order.status,
       toStatus: 'confirmed',
+      paymentStatus: 'captured',
+      actorType: 'system',
+      eventType: 'payment',
       notes: 'Payment captured',
     });
 
@@ -230,17 +238,22 @@ export class CheckoutService {
     if (order.status === 'confirmed') return this.getOrderDetail(orderId, userId, guestId, guestEmail);
 
     await this.inventoryLock.commitForOrder(orderId);
-    await this.orders.update(orderId, {
-      status: 'confirmed',
-      paymentStatus: 'pending',
-      paymentMethod: 'cod',
-    } as never);
-    await this.orders.addStatusHistory({
+    await this.orders.clearItemsReserved(orderId);
+    try {
+      await this.allocation.allocateForOrder(orderId);
+    } catch {
+      // Non-blocking
+    }
+    await this.orderEngine.transition({
       orderId,
-      fromStatus: order.status,
       toStatus: 'confirmed',
+      paymentStatus: 'pending',
+      actorType: 'customer',
+      eventType: 'payment',
       notes: 'COD order confirmed',
+      metadata: { paymentMethod: 'cod' },
     });
+    await this.orders.update(orderId, { paymentMethod: 'cod' } as never);
 
     if (order.couponId && order.userId) {
       await this.pricing.incrementUsage(order.couponId);
@@ -267,7 +280,15 @@ export class CheckoutService {
     if (!order) return;
     if (order.paymentStatus === 'captured') return;
     await this.inventoryLock.releaseForOrder(orderId);
-    await this.orders.update(orderId, { paymentStatus: 'failed' } as never);
+    await this.orders.clearItemsReserved(orderId);
+    await this.orderEngine.transition({
+      orderId,
+      toStatus: 'failed',
+      paymentStatus: 'failed',
+      actorType: 'system',
+      eventType: 'payment',
+      notes: 'Payment failed — reservation released',
+    });
     await this.notifications.sendPaymentFailed(orderId);
   }
 
