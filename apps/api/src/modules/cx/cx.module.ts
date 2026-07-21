@@ -24,12 +24,12 @@ import { CxJobsService } from './engines/cx-jobs.service';
 
 @Module({
   imports: [
-    AiModule,
+    forwardRef(() => AiModule),
     forwardRef(() => CatalogModule),
     forwardRef(() => WishlistModule),
     forwardRef(() => RecommendationsModule),
     LoyaltyModule,
-    MarketingModule,
+    forwardRef(() => MarketingModule),
   ],
   controllers: [CxController],
   providers: [

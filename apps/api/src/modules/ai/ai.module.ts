@@ -32,7 +32,11 @@ import { SupportAssistantService } from './customer/support-assistant.service';
 import { AiAnalyticsService } from './analytics/ai-analytics.service';
 
 @Module({
-  imports: [CatalogModule, forwardRef(() => SearchModule), SupportModule],
+  imports: [
+    forwardRef(() => CatalogModule),
+    forwardRef(() => SearchModule),
+    SupportModule,
+  ],
   controllers: [
     AiController,
     AiPlatformController,

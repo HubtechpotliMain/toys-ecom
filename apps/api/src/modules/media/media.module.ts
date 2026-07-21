@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MediaController } from './media.controller';
 import { CustomerMediaController } from './customer-media.controller';
 import { MediaService } from './media.service';
@@ -12,7 +12,7 @@ import { AiModule } from '../ai/ai.module';
 import { SecurityModule } from '../security/security.module';
 
 @Module({
-  imports: [AuditModule, AiModule, SecurityModule],
+  imports: [AuditModule, forwardRef(() => AiModule), SecurityModule],
   controllers: [MediaController, CustomerMediaController],
   providers: [
     MediaService,

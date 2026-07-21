@@ -7,7 +7,7 @@ import { ProductAnalyticsModule } from '../plm/intelligence/product-analytics.mo
 import { CxModule } from '../cx/cx.module';
 
 @Module({
-  imports: [CartModule, ProductAnalyticsModule, forwardRef(() => CxModule)],
+  imports: [forwardRef(() => CartModule), ProductAnalyticsModule, forwardRef(() => CxModule)],
   controllers: [WishlistController],
   providers: [WishlistService, WishlistRepository],
   exports: [WishlistService, WishlistRepository],

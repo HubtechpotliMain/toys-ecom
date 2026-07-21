@@ -11,7 +11,7 @@ import { SupportModule } from '../support/support.module';
 @Module({
   imports: [
     forwardRef(() => OrdersModule),
-    WishlistModule,
+    forwardRef(() => WishlistModule),
     LoyaltyModule,
     forwardRef(() => ReturnsModule),
     SupportModule,

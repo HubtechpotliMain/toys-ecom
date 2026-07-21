@@ -15,7 +15,7 @@ import { CxModule } from '../cx/cx.module';
   imports: [
     PerformanceModule,
     ReviewsModule,
-    PricingModule,
+    forwardRef(() => PricingModule),
     SettingsModule,
     forwardRef(() => ProductAnalyticsModule),
     forwardRef(() => SearchModule),

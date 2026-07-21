@@ -10,10 +10,10 @@ import { CxModule } from '../cx/cx.module';
 
 @Module({
   imports: [
-    PricingModule,
+    forwardRef(() => PricingModule),
     SettingsModule,
-    ProductAnalyticsModule,
-    MarketingModule,
+    forwardRef(() => ProductAnalyticsModule),
+    forwardRef(() => MarketingModule),
     forwardRef(() => CxModule),
   ],
   controllers: [CartController],

@@ -27,7 +27,7 @@ import { DsarPipelineService } from './engines/dsar-pipeline.service';
 import { PenTestChecklistService } from './engines/pen-test-checklist.service';
 
 @Module({
-  imports: [AuditModule, forwardRef(() => AuthModule), AdminAuthModule],
+  imports: [AuditModule, forwardRef(() => AuthModule), forwardRef(() => AdminAuthModule)],
   controllers: [SecurityController],
   providers: [
     SecurityService,

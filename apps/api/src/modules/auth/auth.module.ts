@@ -27,7 +27,7 @@ import { SecurityModule } from '../security/security.module';
     LoyaltyModule,
     UsersModule,
     NotificationsModule,
-    MarketingModule,
+    forwardRef(() => MarketingModule),
     forwardRef(() => SecurityModule),
   ],
   controllers: [AuthController],

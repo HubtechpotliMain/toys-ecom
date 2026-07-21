@@ -25,7 +25,7 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
 @Module({
   imports: [
     PerformanceModule,
-    CatalogModule,
+    forwardRef(() => CatalogModule),
     ReviewsModule,
     forwardRef(() => SearchModule),
     SeoModule,

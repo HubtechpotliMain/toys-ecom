@@ -14,8 +14,8 @@ import { ReturnsModule } from '../returns/returns.module';
 
 @Module({
   imports: [
-    CartModule,
-    PricingModule,
+    forwardRef(() => CartModule),
+    forwardRef(() => PricingModule),
     InventoryModule,
     forwardRef(() => InvoicesModule),
     forwardRef(() => ShippingModule),

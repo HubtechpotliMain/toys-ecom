@@ -7,7 +7,7 @@ import { CheckoutModule } from '../checkout/checkout.module';
 import { SecurityModule } from '../security/security.module';
 
 @Module({
-  imports: [OrdersModule, forwardRef(() => CheckoutModule), SecurityModule],
+  imports: [forwardRef(() => OrdersModule), forwardRef(() => CheckoutModule), forwardRef(() => SecurityModule)],
   controllers: [PaymentsController],
   providers: [PaymentsService, PaymentsRepository],
   exports: [PaymentsService, PaymentsRepository],

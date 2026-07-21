@@ -13,7 +13,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
   imports: [
     forwardRef(() => OrdersModule),
     forwardRef(() => NotificationsModule),
-    MarketingModule,
+    forwardRef(() => MarketingModule),
     forwardRef(() => AnalyticsModule),
   ],
   controllers: [ShippingController, FulfillmentAdminController],
