@@ -418,9 +418,81 @@ export const homepageApi = {
 
 export const blogsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/blogs', params),
+  get: (id: string) => apiClient.get(`/blogs/${id}`),
   create: (data: unknown) => apiClient.post('/blogs', data),
   update: (id: string, data: unknown) => apiClient.patch(`/blogs/${id}`, data),
   delete: (id: string) => apiClient.delete(`/blogs/${id}`),
+};
+
+export const cmsExperienceApi = {
+  getOverview: () => apiClient.get('/cms/overview'),
+  listPages: (params?: PaginatedParams & { type?: string; status?: string }) =>
+    apiClient.get('/cms/pages', params),
+  getPage: (id: string) => apiClient.get(`/cms/pages/${id}`),
+  createPage: (data: unknown) => apiClient.post('/cms/pages', data),
+  updatePage: (id: string, data: unknown) => apiClient.patch(`/cms/pages/${id}`, data),
+  deletePage: (id: string) => apiClient.delete(`/cms/pages/${id}`),
+  publishPage: (id: string) => apiClient.post(`/cms/pages/${id}/publish`),
+  unpublishPage: (id: string) => apiClient.post(`/cms/pages/${id}/unpublish`),
+  submitReview: (id: string) => apiClient.post(`/cms/pages/${id}/submit-review`),
+  listVersions: (id: string) => apiClient.get(`/cms/pages/${id}/versions`),
+  restoreVersion: (id: string, version: number) =>
+    apiClient.post(`/cms/pages/${id}/versions/${version}/restore`),
+  previewPage: (id: string) => apiClient.get(`/cms/pages/${id}/preview`),
+  saveBlocks: (id: string, blocks: unknown[]) =>
+    apiClient.put(`/cms/pages/${id}/blocks`, { blocks }),
+  addBlock: (id: string, block: unknown) => apiClient.post(`/cms/pages/${id}/blocks`, block),
+  removeBlock: (id: string, blockId: string) =>
+    apiClient.delete(`/cms/pages/${id}/blocks/${blockId}`),
+  listComponents: () => apiClient.get('/cms/components'),
+  listTemplates: () => apiClient.get('/cms/templates'),
+  listMenus: () => apiClient.get('/cms/menus'),
+  getMenu: (id: string) => apiClient.get(`/cms/menus/${id}`),
+  createMenu: (data: unknown) => apiClient.post('/cms/menus', data),
+  updateMenu: (id: string, data: unknown) => apiClient.patch(`/cms/menus/${id}`, data),
+  deleteMenu: (id: string) => apiClient.delete(`/cms/menus/${id}`),
+  replaceMenuItems: (id: string, items: unknown[]) =>
+    apiClient.put(`/cms/menus/${id}/items`, { items }),
+  listWidgets: () => apiClient.get('/cms/widgets'),
+  createWidget: (data: unknown) => apiClient.post('/cms/widgets', data),
+  updateWidget: (id: string, data: unknown) => apiClient.patch(`/cms/widgets/${id}`, data),
+  deleteWidget: (id: string) => apiClient.delete(`/cms/widgets/${id}`),
+  listFaqs: (params?: { q?: string }) => apiClient.get('/cms/faqs', params),
+  createFaq: (data: unknown) => apiClient.post('/cms/faqs', data),
+  updateFaq: (id: string, data: unknown) => apiClient.patch(`/cms/faqs/${id}`, data),
+  deleteFaq: (id: string) => apiClient.delete(`/cms/faqs/${id}`),
+  listPolicies: (params?: { q?: string; type?: string }) =>
+    apiClient.get('/cms/policies', params),
+  getPolicy: (id: string) => apiClient.get(`/cms/policies/${id}`),
+  createPolicy: (data: unknown) => apiClient.post('/cms/policies', data),
+  updatePolicy: (id: string, data: unknown) => apiClient.patch(`/cms/policies/${id}`, data),
+  deletePolicy: (id: string) => apiClient.delete(`/cms/policies/${id}`),
+  // 14.4–14.6
+  createTemplate: (data: unknown) => apiClient.post('/cms/templates', data),
+  createPageFromTemplate: (templateId: string, data?: unknown) =>
+    apiClient.post(`/cms/templates/${templateId}/create-page`, data ?? {}),
+  listSegments: () => apiClient.get('/cms/segments'),
+  schedulePage: (id: string, scheduledAt: string) =>
+    apiClient.post(`/cms/pages/${id}/schedule`, { scheduledAt }),
+  processScheduled: () => apiClient.post('/cms/pages/process-scheduled'),
+  aiLanding: (data: unknown) => apiClient.post('/cms/ai/landing', data),
+  aiBlog: (data: unknown) => apiClient.post('/cms/ai/blog', data),
+  aiFaqs: (data: unknown) => apiClient.post('/cms/ai/faqs', data),
+  listLocales: () => apiClient.get('/cms/locales'),
+  listTranslations: (pageId: string) => apiClient.get(`/cms/pages/${pageId}/translations`),
+  upsertTranslation: (pageId: string, locale: string, data: unknown) =>
+    apiClient.put(`/cms/pages/${pageId}/translations/${locale}`, data),
+  publishTranslation: (pageId: string, locale: string) =>
+    apiClient.post(`/cms/pages/${pageId}/translations/${locale}/publish`),
+  aiTranslate: (pageId: string, locale: string) =>
+    apiClient.post(`/cms/pages/${pageId}/translations/${locale}/ai`),
+  hreflang: (pageId: string) => apiClient.get(`/cms/pages/${pageId}/hreflang`),
+  createPreviewToken: (pageId: string, data?: unknown) =>
+    apiClient.post(`/cms/pages/${pageId}/preview-token`, data ?? {}),
+  listPreviewTokens: (pageId: string) => apiClient.get(`/cms/pages/${pageId}/preview-tokens`),
+  analytics: (days?: number) => apiClient.get('/cms/analytics', days ? { days } : undefined),
+  audit: (params?: { entityType?: string; entityId?: string; limit?: number }) =>
+    apiClient.get('/cms/audit', params),
 };
 
 export const notificationsApi = {
@@ -434,15 +506,162 @@ export const supportApi = {
 };
 
 export const seoApi = {
-  getMetadata: (path: string) => apiClient.get('/seo/metadata', { path }),
-  upsertMetadata: (data: unknown) => apiClient.post('/seo/metadata', data),
-  listRedirects: () => apiClient.get('/seo/redirects'),
-  createRedirect: (data: unknown) => apiClient.post('/seo/redirects', data),
-  updateRedirect: (id: string, data: unknown) => apiClient.patch(`/seo/redirects/${id}`, data),
+  // Metadata
+  getMetadata: (path: string) => apiClient.get('/admin/seo/metadata', { path }),
+  listMetadata: (page = 1, limit = 50) => apiClient.get('/admin/seo/metadata/list', { page, limit }),
+  upsertMetadata: (data: unknown) => apiClient.post('/admin/seo/metadata', data),
+  upsertEntityMetadata: (data: unknown) => apiClient.post('/admin/seo/metadata/entity', data),
+  deleteMetadata: (id: string) => apiClient.delete(`/admin/seo/metadata/${id}`),
+
+  // Templates
+  listTemplates: () => apiClient.get('/admin/seo/templates'),
+  getTemplate: (entityType: string) => apiClient.get(`/admin/seo/templates/${entityType}`),
+  upsertTemplate: (data: unknown) => apiClient.post('/admin/seo/templates', data),
+
+  // Redirects
+  listRedirects: (page = 1, limit = 100) => apiClient.get('/admin/seo/redirects', { page, limit }),
+  createRedirect: (data: unknown) => apiClient.post('/admin/seo/redirects', data),
+  updateRedirect: (id: string, data: unknown) => apiClient.patch(`/admin/seo/redirects/${id}`, data),
+  deleteRedirect: (id: string) => apiClient.delete(`/admin/seo/redirects/${id}`),
+
+  // Slug
+  generateSlug: (input: string) => apiClient.get('/seo/slug/generate', { input }),
+  validateSlug: (slug: string) => apiClient.get('/seo/slug/validate', { slug }),
+  getSlugHistory: (entityType: string, entityId: string) =>
+    apiClient.get(`/admin/seo/slug/history/${entityType}/${entityId}`),
+  onSlugChange: (data: unknown) => apiClient.post('/admin/seo/slug/change', data),
+
+  // Schemas
+  getOrgSchema: () => apiClient.get('/seo/schemas/organization'),
+  getWebsiteSchema: () => apiClient.get('/seo/schemas/website'),
+  previewProductSchema: (data: unknown) => apiClient.post('/admin/seo/schemas/product', data),
+  previewCollectionSchema: (data: unknown) => apiClient.post('/admin/seo/schemas/collection', data),
+  previewArticleSchema: (data: unknown) => apiClient.post('/admin/seo/schemas/article', data),
+
+  // Audit
+  auditEntity: (data: unknown) => apiClient.post('/admin/seo/audit', data),
+  listAudits: (entityType?: string, page = 1, limit = 50) =>
+    apiClient.get('/admin/seo/audit/list', { ...(entityType && { entityType }), page, limit }),
+  getAudit: (entityType: string, entityId: string) =>
+    apiClient.get(`/admin/seo/audit/${entityType}/${entityId}`),
+
+  // Scores
+  getLowScores: (threshold = 50, limit = 50) =>
+    apiClient.get('/admin/seo/scores/low', { threshold, limit }),
+  getScore: (entityType: string, entityId: string) =>
+    apiClient.get(`/admin/seo/scores/${entityType}/${entityId}`),
+
+  // FAQs
+  listFaqs: (entityType: string, entityId: string) =>
+    apiClient.get(`/seo/faqs/${entityType}/${entityId}`),
+  addFaq: (data: unknown) => apiClient.post('/admin/seo/faqs', data),
+  updateFaq: (id: string, data: unknown) => apiClient.patch(`/admin/seo/faqs/${id}`, data),
+  deleteFaq: (id: string) => apiClient.delete(`/admin/seo/faqs/${id}`),
+  bulkFaqs: (items: unknown[]) => apiClient.post('/admin/seo/faqs/bulk', { items }),
+
+  // Keywords
+  listKeywords: (entityType: string, entityId: string) =>
+    apiClient.get(`/admin/seo/keywords/${entityType}/${entityId}`),
+  addKeyword: (data: unknown) => apiClient.post('/admin/seo/keywords', data),
+  deleteKeyword: (id: string) => apiClient.delete(`/admin/seo/keywords/${id}`),
+
+  // Internal Links
+  listLinks: (entityType: string, entityId: string) =>
+    apiClient.get(`/admin/seo/links/${entityType}/${entityId}`),
+  addLink: (data: unknown) => apiClient.post('/admin/seo/links', data),
+
+  // Sitemap
+  processSitemap: () => apiClient.post('/admin/seo/sitemap/process'),
+
+  // Dashboard
+  getDashboard: () => apiClient.get('/admin/seo/dashboard'),
+
+  // AI generation
+  generate: (data: unknown) => apiClient.post('/ai/seo/generate', data),
+};
+
+export const searchPlatformApi = {
+  getAnalytics: () => apiClient.get('/admin/search/analytics'),
+  getIndexStatus: () => apiClient.get('/admin/search/index-status'),
+  listJobs: () => apiClient.get('/admin/search/jobs'),
+  reindexAll: () => apiClient.post('/admin/search/reindex'),
+  reindexIndex: (indexName: string) => apiClient.post(`/admin/search/reindex/${indexName}`),
+  listSynonyms: () => apiClient.get('/admin/search/synonyms'),
+  upsertSynonym: (data: { term: string; synonyms: string[] }) => apiClient.post('/admin/search/synonyms', data),
+  deleteSynonym: (id: string) => apiClient.delete(`/admin/search/synonyms/${id}`),
+  listStopWords: () => apiClient.get('/admin/search/stop-words'),
+  addStopWord: (word: string) => apiClient.post('/admin/search/stop-words', { word }),
+  deleteStopWord: (id: string) => apiClient.delete(`/admin/search/stop-words/${id}`),
+  listRules: () => apiClient.get('/admin/search/rules'),
+  createRule: (data: unknown) => apiClient.post('/admin/search/rules', data),
+  updateRule: (id: string, data: unknown) => apiClient.patch(`/admin/search/rules/${id}`, data),
+  deleteRule: (id: string) => apiClient.delete(`/admin/search/rules/${id}`),
+};
+
+export const marketingApi = {
+  getOverview: () => apiClient.get('/marketing/overview'),
+  listCoupons: (params?: PaginatedParams) => apiClient.get('/marketing/coupons', params),
+  getCoupon: (id: string) => apiClient.get(`/marketing/coupons/${id}`),
+  createCoupon: (data: unknown) => apiClient.post('/marketing/coupons', data),
+  updateCoupon: (id: string, data: unknown) => apiClient.patch(`/marketing/coupons/${id}`, data),
+  deleteCoupon: (id: string) => apiClient.delete(`/marketing/coupons/${id}`),
+  listPromotions: (params?: PaginatedParams) => apiClient.get('/marketing/promotions', params),
+  getPromotion: (id: string) => apiClient.get(`/marketing/promotions/${id}`),
+  createPromotion: (data: unknown) => apiClient.post('/marketing/promotions', data),
+  updatePromotion: (id: string, data: unknown) => apiClient.patch(`/marketing/promotions/${id}`, data),
+  deletePromotion: (id: string) => apiClient.delete(`/marketing/promotions/${id}`),
+  getAnalytics: (days?: number) => apiClient.get('/marketing/analytics/dashboard', { days }),
+  getRoi: (days?: number) => apiClient.get('/marketing/analytics/roi', { days }),
+  listSegments: () => apiClient.get('/marketing/segments'),
+  listAutomations: () => apiClient.get('/marketing/automation'),
+  listAbTests: () => apiClient.get('/marketing/ab-tests'),
+  getAbTest: (slug: string) => apiClient.get(`/marketing/ab-tests/${slug}`),
+  getAbTestWinner: (slug: string) => apiClient.get(`/marketing/ab-tests/${slug}/winner`),
+  aiCampaign: (data: unknown) => apiClient.post('/marketing/ai/campaign', data),
+  aiSegments: (data: unknown) => apiClient.post('/marketing/ai/segments', data),
+  aiOffers: (data: unknown) => apiClient.post('/marketing/ai/offers', data),
+  aiCopy: (data: unknown) => apiClient.post('/marketing/ai/copy', data),
+  aiEmail: (data: unknown) => apiClient.post('/marketing/ai/email', data),
 };
 
 export const reportsApi = {
   getSummary: (range?: string) => apiClient.get('/reports/summary', { range }),
+};
+
+export const analyticsPlatformApi = {
+  overview: (days?: number) => apiClient.get('/analytics/overview', days ? { days } : undefined),
+  events: (params?: { limit?: number; eventName?: string; sourceModule?: string }) =>
+    apiClient.get('/analytics/events', params),
+  metrics: () => apiClient.get('/analytics/metrics'),
+  catalog: () => apiClient.get('/analytics/catalog'),
+  dashboards: () => apiClient.get('/analytics/dashboards'),
+  dashboard: (slug: string, days?: number) =>
+    apiClient.get(`/analytics/dashboards/${slug}`, days ? { days } : undefined),
+  reports: () => apiClient.get('/analytics/reports'),
+  runReport: (idOrSlug: string, body?: Record<string, unknown>) =>
+    apiClient.post(`/analytics/reports/${idOrSlug}/run`, body ?? {}),
+  savedReports: () => apiClient.get('/analytics/saved-reports'),
+  saveReport: (data: Record<string, unknown>) => apiClient.post('/analytics/saved-reports', data),
+  scheduledReports: () => apiClient.get('/analytics/scheduled-reports'),
+  createSchedule: (data: Record<string, unknown>) => apiClient.post('/analytics/scheduled-reports', data),
+  exports: () => apiClient.get('/analytics/export'),
+  createExport: (data: Record<string, unknown>) => apiClient.post('/analytics/export', data),
+  forecasts: () => apiClient.get('/analytics/forecast'),
+  latestForecast: (type: string) => apiClient.get(`/analytics/forecast/latest/${type}`),
+  generateForecast: (data: Record<string, unknown>) => apiClient.post('/analytics/forecast', data),
+  rollup: (date?: string) => apiClient.post('/analytics/rollup', date ? { date } : {}),
+  insights: () => apiClient.get('/analytics/insights'),
+  generateInsight: (data: Record<string, unknown>) => apiClient.post('/analytics/insights', data),
+  insightFeedback: (id: string, data: Record<string, unknown>) =>
+    apiClient.post(`/analytics/insights/${id}/feedback`, data),
+  alertRules: (activeOnly?: boolean) =>
+    apiClient.get('/analytics/alerts/rules', activeOnly ? { activeOnly: true } : undefined),
+  alerts: (status?: string) => apiClient.get('/analytics/alerts', status ? { status } : undefined),
+  acknowledgeAlert: (id: string) => apiClient.post(`/analytics/alerts/${id}/acknowledge`, {}),
+  resolveAlert: (id: string) => apiClient.post(`/analytics/alerts/${id}/resolve`, {}),
+  evaluateAlerts: () => apiClient.post('/analytics/alerts/evaluate', {}),
+  performance: () => apiClient.get('/analytics/performance'),
+  runAggregate: (days?: number) => apiClient.post('/analytics/aggregate', days ? { days } : {}),
 };
 
 export const settingsApi = {
@@ -563,4 +782,160 @@ export const mediaApi = {
     apiClient.post(`/media/collections/${collectionId}/assets`, { assetIds }),
   listTags: (q?: string) => apiClient.get('/media/tags', q ? { q } : undefined),
   delete: (id: string) => apiClient.delete(`/media/${id}`),
+};
+
+export const cxApi = {
+  getOverview: (days?: number) => apiClient.get('/cx/overview', days ? { days } : undefined),
+  getAnalytics: (days?: number) => apiClient.get('/cx/analytics', days ? { days } : undefined),
+  listEvents: (params?: { limit?: number; eventType?: string }) =>
+    apiClient.get('/cx/events', params),
+  listRules: () => apiClient.get('/cx/rules'),
+  upsertRule: (data: Record<string, unknown>) => apiClient.post('/cx/rules', data),
+  listSmartCollections: () => apiClient.get('/cx/smart-collections'),
+  giftFinder: (days?: number) => apiClient.get('/cx/gift-finder', days ? { days } : undefined),
+};
+
+export const performanceApi = {
+  overview: () => apiClient.get('/performance/overview'),
+  cache: () => apiClient.get('/performance/cache'),
+  invalidateCache: (namespace: string) =>
+    apiClient.post(`/performance/cache/invalidate/${namespace}`, {}),
+  invalidateAllCache: () => apiClient.post('/performance/cache/invalidate-all', {}),
+  queues: () => apiClient.get('/performance/queues'),
+  jobs: () => apiClient.get('/performance/jobs'),
+  observability: () => apiClient.get('/performance/observability'),
+  clearErrors: () => apiClient.post('/performance/observability/clear-errors', {}),
+  capacity: () => apiClient.get('/performance/capacity'),
+  loadTest: (data: { scenario: string; concurrency?: number; iterations?: number }) =>
+    apiClient.post('/performance/load-test', data),
+  dlq: (limit?: number) => apiClient.get('/performance/dlq', limit ? { limit } : undefined),
+  failedJobs: (name: string, limit?: number) =>
+    apiClient.get(`/performance/queues/${name}/failed`, limit ? { limit } : undefined),
+  retryJob: (name: string, jobId: string) =>
+    apiClient.post(`/performance/queues/${name}/retry/${jobId}`, {}),
+  retryAllFailed: (name: string, limit?: number) =>
+    apiClient.post(`/performance/queues/${name}/retry-all${limit ? `?limit=${limit}` : ''}`, {}),
+  removeFailedJob: (name: string, jobId: string) =>
+    apiClient.delete(`/performance/queues/${name}/failed/${jobId}`),
+  pauseQueue: (name: string) => apiClient.post(`/performance/queues/${name}/pause`, {}),
+  resumeQueue: (name: string) => apiClient.post(`/performance/queues/${name}/resume`, {}),
+  metrics: (days?: number) => apiClient.get('/performance/metrics', days ? { days } : undefined),
+  topRoutes: () => apiClient.get('/performance/metrics/routes'),
+  health: () => apiClient.get('/performance/health'),
+  rateLimits: () => apiClient.get('/performance/rate-limits'),
+  upsertRateLimit: (data: Record<string, unknown>) =>
+    apiClient.post('/performance/rate-limits', data),
+  benchmarks: () => apiClient.get('/performance/benchmark'),
+  runBenchmark: (data: { type: string; target?: string }) =>
+    apiClient.post('/performance/benchmark', data),
+  analytics: (days?: number) =>
+    apiClient.get('/performance/analytics', days ? { days } : undefined),
+  budgets: () => apiClient.get('/performance/budgets'),
+};
+
+export const securityApi = {
+  overview: () => apiClient.get('/security/overview'),
+  sessionsCustomer: (userId: string) => apiClient.get(`/security/sessions/customer/${userId}`),
+  sessionsAdmin: (adminId: string) => apiClient.get(`/security/sessions/admin/${adminId}`),
+  revokeCustomerSession: (userId: string, sessionId: string) =>
+    apiClient.post(`/security/sessions/customer/${userId}/${sessionId}/revoke`, {}),
+  forceLogoutCustomer: (userId: string) =>
+    apiClient.post(`/security/sessions/customer/${userId}/force-logout`, {}),
+  permissions: () => apiClient.get('/security/permissions'),
+  roles: () => apiClient.get('/security/roles'),
+  policies: () => apiClient.get('/security/policies'),
+  updatePolicy: (slug: string, data: { config: Record<string, unknown>; isActive?: boolean }) =>
+    apiClient.patch(`/security/policies/${slug}`, data),
+  audit: (params?: { eventType?: string; severity?: string; limit?: number }) =>
+    apiClient.get('/security/audit', params),
+  fraud: (status?: string) => apiClient.get('/security/fraud', status ? { status } : undefined),
+  evaluateFraud: (data: Record<string, unknown>) => apiClient.post('/security/fraud/evaluate', data),
+  resolveFraud: (id: string) => apiClient.post(`/security/fraud/${id}/resolve`, {}),
+  compliance: () => apiClient.get('/security/compliance'),
+  dataRequests: (status?: string) =>
+    apiClient.get('/security/compliance/data-requests', status ? { status } : undefined),
+  processDataRequest: (id: string, data: { status: 'completed' | 'rejected'; notes?: string }) =>
+    apiClient.post(`/security/compliance/data-requests/${id}/process`, data),
+  threats: (status?: string) => apiClient.get('/security/threats', status ? { status } : undefined),
+  acknowledgeThreat: (id: string) => apiClient.post(`/security/threats/${id}/acknowledge`, {}),
+  scanThreats: () => apiClient.post('/security/threats/scan', {}),
+  abacPolicies: () => apiClient.get('/security/abac/policies'),
+  secrets: () => apiClient.get('/security/secrets'),
+  putSecret: (data: { keyName: string; value: string; description?: string }) =>
+    apiClient.post('/security/secrets', data),
+  alertChannels: () => apiClient.get('/security/alerts/channels'),
+  testAlert: (data?: { title?: string; severity?: string }) =>
+    apiClient.post('/security/alerts/test', data ?? {}),
+  completeExport: (id: string) => apiClient.post(`/security/compliance/data-requests/${id}/export`, {}),
+  hardDelete: (id: string) =>
+    apiClient.post(`/security/compliance/data-requests/${id}/hard-delete`, {}),
+  penTest: () => apiClient.get('/security/pen-test'),
+  updatePenTest: (id: string, data: { status: string; notes?: string }) =>
+    apiClient.post(`/security/pen-test/${id}`, data),
+};
+
+export const qualityApi = {
+  dashboard: () => apiClient.get('/quality/dashboard'),
+  tests: () => apiClient.get('/quality/tests'),
+  reports: (params?: { suiteSlug?: string; limit?: number }) =>
+    apiClient.get('/quality/reports', params),
+  startRun: (data: { suiteSlug: string; commitSha?: string; branch?: string }) =>
+    apiClient.post('/quality/tests/start', data),
+  coverage: (scope?: string) =>
+    apiClient.get('/quality/coverage', scope ? { scope } : undefined),
+  coverageThresholds: () => apiClient.get('/quality/coverage/thresholds'),
+  performance: () => apiClient.get('/quality/performance'),
+  security: () => apiClient.get('/quality/security'),
+  gates: () => apiClient.get('/quality/gates'),
+  evaluateGate: (data: {
+    checks: Record<string, boolean>;
+    commitSha?: string;
+    branch?: string;
+    blocking?: boolean;
+  }) => apiClient.post('/quality/gates/evaluate', data),
+  contracts: () => apiClient.get('/quality/contracts'),
+  validateContract: (slug: string, payload: Record<string, unknown>) =>
+    apiClient.post(`/quality/contracts/${slug}/validate`, { payload }),
+  journeys: () => apiClient.get('/quality/journeys'),
+  defects: (status?: string) =>
+    apiClient.get('/quality/defects', status ? { status } : undefined),
+  resolveDefect: (id: string) => apiClient.post(`/quality/defects/${id}/resolve`, {}),
+  budgets: () => apiClient.get('/quality/budgets'),
+  lighthouseIngest: (data: {
+    url: string;
+    performance: number;
+    accessibility: number;
+    bestPractices: number;
+    seo: number;
+    lcpMs?: number;
+    commitSha?: string;
+  }) => apiClient.post('/quality/lighthouse', data),
+};
+
+export const opsApi = {
+  dashboard: () => apiClient.get('/ops/dashboard'),
+  environments: () => apiClient.get('/ops/environments'),
+  deployments: (params?: { environment?: string; service?: string }) =>
+    apiClient.get('/ops/deployments', params),
+  rollback: (data: { environment: string; service: string; reason?: string }) =>
+    apiClient.post('/ops/deployments/rollback', data),
+  backups: (params?: { backupType?: string }) => apiClient.get('/ops/backups', params),
+  backupPolicy: () => apiClient.get('/ops/backups/policy'),
+  verifyBackup: (id: string, data?: { ok?: boolean; notes?: string }) =>
+    apiClient.post(`/ops/backups/${id}/verify`, data ?? {}),
+  incidents: (status?: string) =>
+    apiClient.get('/ops/incidents', status ? { status } : undefined),
+  createIncident: (data: {
+    title: string;
+    severity?: string;
+    service?: string;
+    environment?: string;
+  }) => apiClient.post('/ops/incidents', data),
+  acknowledgeIncident: (id: string) => apiClient.post(`/ops/incidents/${id}/acknowledge`, {}),
+  resolveIncident: (id: string, data?: { rootCause?: string; postMortem?: string }) =>
+    apiClient.post(`/ops/incidents/${id}/resolve`, data ?? {}),
+  alerts: (status?: string) => apiClient.get('/ops/alerts', status ? { status } : undefined),
+  alertCatalog: () => apiClient.get('/ops/alerts/catalog'),
+  resolveAlert: (id: string) => apiClient.post(`/ops/alerts/${id}/resolve`, {}),
+  strategies: () => apiClient.get('/ops/strategies'),
 };

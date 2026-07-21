@@ -13,6 +13,10 @@ import { InvoiceService } from '../invoices/invoice.service';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
+import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
+import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
+import { CxEventPublisher } from '../cx/events/cx-event.publisher';
+import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 
 @Injectable()
 export class CheckoutService {
@@ -29,7 +33,91 @@ export class CheckoutService {
     private readonly notifications: OrderNotificationService,
     private readonly loyalty: LoyaltyService,
     private readonly analytics: ProductAnalyticsService,
+    private readonly marketingEvents: MarketingEventPublisher,
+    private readonly analyticsEvents: AnalyticsEventPublisher,
+    private readonly cxEvents: CxEventPublisher,
+    private readonly velocity: VelocityEngineService,
   ) {}
+
+  private emitOrderEvents(order: {
+    id: string;
+    userId?: string | null;
+    guestId?: string | null;
+    orderNumber: string;
+    totalAmount: string;
+    discountAmount: string;
+    couponId?: string | null;
+  }, opts?: { paid?: boolean }) {
+    if (order.userId) {
+      this.marketingEvents.emit({
+        eventType: 'order.placed',
+        userId: order.userId,
+        payload: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          totalAmount: order.totalAmount,
+          discountAmount: order.discountAmount,
+        },
+      });
+      if (order.couponId) {
+        this.marketingEvents.emit({
+          eventType: 'coupon.applied',
+          userId: order.userId,
+          payload: { orderId: order.id, couponId: order.couponId, discountAmount: order.discountAmount },
+        });
+      }
+    }
+
+    this.analyticsEvents.emit({
+      eventName: 'order.placed',
+      userId: order.userId,
+      sourceModule: 'orders',
+      properties: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        totalAmount: order.totalAmount,
+        discountAmount: order.discountAmount,
+      },
+    });
+
+    if (opts?.paid) {
+      this.analyticsEvents.emit({
+        eventName: 'order.paid',
+        userId: order.userId,
+        sourceModule: 'orders',
+        properties: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          totalAmount: order.totalAmount,
+        },
+      });
+    }
+
+    if (order.couponId) {
+      this.analyticsEvents.emit({
+        eventName: 'coupon.applied',
+        userId: order.userId,
+        sourceModule: 'orders',
+        properties: {
+          orderId: order.id,
+          couponId: order.couponId,
+          discountAmount: order.discountAmount,
+        },
+      });
+    }
+
+    this.cxEvents.emit({
+      eventType: 'product.purchased',
+      userId: order.userId ?? undefined,
+      guestId: order.guestId ?? undefined,
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        totalAmount: order.totalAmount,
+        paid: Boolean(opts?.paid),
+      },
+    });
+  }
 
   async lookupPincode(pin: string) {
     const local = lookupPincode(pin);
@@ -98,6 +186,19 @@ export class CheckoutService {
   ) {
     if (!userId && !input.guestEmail) {
       throw new BadRequestException('Guest email is required for guest checkout');
+    }
+
+    if (userId) {
+      const risk = await this.velocity.checkoutVelocity(userId);
+      if (!risk.allow) {
+        throw new BadRequestException('Checkout blocked by fraud protection. Contact support.');
+      }
+      if (input.couponCode) {
+        const couponRisk = await this.velocity.couponVelocity(userId, input.couponCode);
+        if (!couponRisk.allow) {
+          throw new BadRequestException('Coupon blocked by fraud protection.');
+        }
+      }
     }
 
     const [existing] = await this.orders.findByIdempotency(input.idempotencyKey);
@@ -222,6 +323,7 @@ export class CheckoutService {
     if (order.userId) {
       await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
     }
+    this.emitOrderEvents(order, { paid: true });
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.orders.findById(orderId);
   }
@@ -271,6 +373,7 @@ export class CheckoutService {
     if (order.userId) {
       await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
     }
+    this.emitOrderEvents(order);
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.getOrderDetail(orderId, userId, guestId, guestEmail);
   }

@@ -29,7 +29,9 @@ RUN pnpm --filter @toy-ecom/api build
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nestjs
+RUN apk add --no-cache wget \
+  && addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nestjs
 COPY --from=builder --chown=nestjs:nodejs /app/package.json ./
 COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nestjs:nodejs /app/apps/api ./apps/api
@@ -38,4 +40,6 @@ COPY --from=builder --chown=nestjs:nodejs /app/database ./database
 USER nestjs
 WORKDIR /app/apps/api
 EXPOSE 3001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3001/v1/ops/health || wget -qO- http://127.0.0.1:3001/v1/health || exit 1
 CMD ["node", "dist/main.js"]

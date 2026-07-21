@@ -7,7 +7,7 @@ import { SearchInput } from '@/components/search/overlay/SearchInput';
 import { EmptyState } from '@/components/search/overlay/EmptyState';
 import { NoResults } from '@/components/search/overlay/NoResults';
 import { SearchResults } from '@/components/search/overlay/SearchResults';
-import { catalogApi } from '@/lib/api';
+import { searchApi } from '@/lib/api';
 import type { SearchResult } from '@/lib/api-types';
 import { groupSearchResults, flattenSearchGroups } from '@/lib/search/group-results';
 import { loadRecentSearches, saveRecentSearch } from '@/lib/search/search-history';
@@ -98,7 +98,7 @@ export function SearchOverlay() {
     }
     setIsLoading(true);
     try {
-      const res = await catalogApi.search(trimmed, 5);
+      const res = await searchApi.search(trimmed, { limit: 5 });
       setResults(res.data ?? null);
       setActiveIndex(0);
     } catch {

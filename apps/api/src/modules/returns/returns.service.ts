@@ -17,6 +17,7 @@ import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-
 import { RefundEngineService } from './refund-engine.service';
 import { canTransitionReturn, type QcDisposition } from './return-workflow';
 import { parseMoney } from '@repo/utils';
+import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 
 const DEFAULT_RETURN_WINDOW_DAYS = 7;
 
@@ -31,6 +32,7 @@ export class ReturnsService {
     private readonly stockMovement: StockMovementService,
     private readonly allocation: WarehouseAllocationService,
     private readonly refundEngine: RefundEngineService,
+    private readonly analyticsEvents: AnalyticsEventPublisher,
   ) {}
 
   private async returnWindowDays(): Promise<number> {
@@ -186,6 +188,18 @@ export class ReturnsService {
     });
     await this.repo.addItems(returnItemsData);
     await this.notifications.sendReturnSubmittedForOrder(userId, input.orderId, order!.orderNumber);
+    this.analyticsEvents.emit({
+      eventName: 'return.requested',
+      userId,
+      sourceModule: 'orders',
+      properties: {
+        returnId: ret!.id,
+        orderId: input.orderId,
+        orderNumber: order!.orderNumber,
+        reason: input.reason,
+        productId: input.items[0] ? undefined : undefined,
+      },
+    });
     return this.getDetail(ret!.id, userId);
   }
 

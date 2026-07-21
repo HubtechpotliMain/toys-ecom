@@ -14,10 +14,20 @@ export const QUEUE_NAMES = {
   BULK_OPS: 'bulk-ops',
   PUBLISH_SCHEDULER: 'publish-scheduler',
   ANALYTICS_ROLLUP: 'analytics-rollup',
+  /** Phase 15.1 — Analytics Event Gateway + KPI rollups */
+  ANALYTICS: 'analytics',
   PRODUCT_IMPORT: 'product-import',
   MEDIA_PROCESS: 'media-process',
   /** Phase 10.3 — reserved for async AI jobs */
   AI: 'ai',
+  /** Phase 13 — reserved for marketing automation jobs */
+  MARKETING: 'marketing',
+  /** Phase 16 — Customer Experience event processing + rec jobs */
+  CX: 'cx',
+  /** Phase 17 — Performance metrics snapshots + benchmarks */
+  PERFORMANCE: 'performance',
+  /** Phase 17.4 — SEO sitemap + meta generation jobs */
+  SEO: 'seo',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';

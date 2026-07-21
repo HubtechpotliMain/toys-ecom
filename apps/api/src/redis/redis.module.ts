@@ -34,6 +34,33 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /** Atomic increment — prefers Redis INCR; falls back for in-memory store */
+  async incr(key: string, ttlSeconds?: number): Promise<number> {
+    if (this.backend instanceof InMemoryStore) {
+      return this.backend.incr(key, ttlSeconds);
+    }
+    const count = await this.backend.incr(key);
+    if (count === 1 && ttlSeconds) {
+      await this.backend.expire(key, ttlSeconds);
+    }
+    return count;
+  }
+
+  async expire(key: string, ttlSeconds: number): Promise<void> {
+    if (this.backend instanceof InMemoryStore) {
+      await this.backend.expire(key, ttlSeconds);
+      return;
+    }
+    await this.backend.expire(key, ttlSeconds);
+  }
+
+  async ttl(key: string): Promise<number> {
+    if (this.backend instanceof InMemoryStore) {
+      return this.backend.ttl(key);
+    }
+    return this.backend.ttl(key);
+  }
+
   async del(key: string): Promise<void> {
     await this.backend.del(key);
   }

@@ -6,7 +6,7 @@ import { Search, Sparkles } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { SearchInput } from '@repo/ui/search-input';
-import { catalogApi } from '@/lib/api';
+import { searchApi } from '@/lib/api';
 
 export function SearchCommand() {
   const router = useRouter();
@@ -21,9 +21,9 @@ export function SearchCommand() {
       return;
     }
     try {
-      const res = await catalogApi.search(q, 5);
-      const hits = (res.data as { hits?: Array<{ name?: string }> })?.hits ?? [];
-      setResults(hits.map((h) => h.name ?? '').filter(Boolean));
+      const res = await searchApi.suggestions(q, 5);
+      const labels = (res.data?.suggestions ?? []).map((s) => s.label).filter(Boolean);
+      setResults(labels);
     } catch {
       setResults([]);
     }
@@ -48,31 +48,31 @@ export function SearchCommand() {
         <form onSubmit={submit} className="space-y-3">
           <SearchInput
             value={query}
-            onChange={search}
-            placeholder="Search toys, brands, categories..."
-            className="max-w-none"
+            onChange={(e) => void search(e.target.value)}
+            placeholder="Search toys, brands, categories…"
+            autoFocus
           />
           {results.length > 0 && (
-            <ul className="space-y-1 text-sm">
-              {results.map((name) => (
-                <li key={name}>
+            <ul className="space-y-1">
+              {results.map((label) => (
+                <li key={label}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
                     onClick={() => {
-                      setQuery(name);
-                      router.push(`/search?q=${encodeURIComponent(name)}`);
+                      setQuery(label);
                       setOpen(false);
+                      router.push(`/search?q=${encodeURIComponent(label)}`);
                     }}
                   >
                     <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                    {name}
+                    {label}
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <Button type="submit" className="w-full bg-joy-700 hover:bg-joy-600">
+          <Button type="submit" className="w-full" disabled={!query.trim()}>
             Search
           </Button>
         </form>

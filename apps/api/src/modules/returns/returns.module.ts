@@ -16,6 +16,7 @@ import { ShippingModule } from '../shipping/shipping.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { AppConfigModule } from '../../config/config.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AppConfigModule } from '../../config/config.module';
     forwardRef(() => PaymentsModule),
     forwardRef(() => InvoicesModule),
     AppConfigModule,
+    AnalyticsModule,
   ],
   controllers: [
     ReturnsController,

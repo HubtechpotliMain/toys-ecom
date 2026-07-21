@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { mediaListFilterSchema } from '@repo/types';
 import { MediaRepository } from './media.repository';
 import { MediaStorageService } from './media-storage.service';
@@ -6,6 +6,7 @@ import { MediaProcessingService } from './media-processing.service';
 import { MediaDamService } from './media-dam.service';
 import { MediaAiService } from './media-ai.service';
 import { EntityChangeService } from '../audit/entity-change.service';
+import { FileSecurityService } from '../security/engines/file-security.service';
 
 @Injectable()
 export class MediaService {
@@ -16,13 +17,23 @@ export class MediaService {
     private readonly dam: MediaDamService,
     private readonly ai: MediaAiService,
     private readonly entityChange: EntityChangeService,
+    @Optional() private readonly fileSecurity?: FileSecurityService,
   ) {}
 
-  validateUpload(contentType: string, size: number) {
+  async validateUpload(contentType: string, size: number, actorId?: string) {
+    if (this.fileSecurity) {
+      await this.fileSecurity.validateUpload({
+        mimeType: contentType,
+        sizeBytes: size,
+        actorId,
+      });
+      return true;
+    }
     return this.storage.validateUpload(contentType, size);
   }
 
-  getPresignedUrl(filename: string, contentType: string, size: number, prefix?: string) {
+  async getPresignedUrl(filename: string, contentType: string, size: number, prefix?: string) {
+    await this.validateUpload(contentType, size);
     return this.storage.getPresignedUploadUrl(filename, contentType, size, prefix);
   }
 
@@ -37,7 +48,7 @@ export class MediaService {
     folderId?: string | null;
     createdBy?: string;
   }) {
-    this.storage.validateUpload(input.contentType, input.size);
+    await this.validateUpload(input.contentType, input.size, input.createdBy);
     if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
 
     const head = await this.storage.headObject(input.key).catch(() => null);
@@ -110,7 +121,7 @@ export class MediaService {
     sha256?: string;
     createdBy?: string;
   }) {
-    this.storage.validateUpload(input.contentType, input.buffer.length);
+    await this.validateUpload(input.contentType, input.buffer.length, input.createdBy);
     if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
 
     const key = `uploads/${Date.now()}-${input.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;

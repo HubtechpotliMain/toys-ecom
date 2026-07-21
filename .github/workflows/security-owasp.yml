@@ -1,0 +1,49 @@
+name: Security OWASP Regression
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Weekly pen-test checklist reminder automation
+    - cron: '0 6 * * 1'
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  security-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Security unit tests
+        run: pnpm --filter @toy-ecom/api exec vitest run test/security-platform.spec.ts test/security-phase18.spec.ts
+
+      - name: Dependency audit (OWASP A06)
+        run: pnpm audit --prod --audit-level=high || true
+
+      - name: OWASP checklist script
+        run: node apps/api/scripts/security/owasp-checklist.mjs
+
+  pen-test-schedule:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Emit pen-test reminder
+        run: |
+          echo "## Weekly security pen-test checklist"
+          echo "Review admin Security Hub → Pen Test items and update statuses."
+          echo "Categories: injection, broken_auth, broken_access, xss, csrf, ssrf, insecure_design, misconfig, vulnerable_components, logging"

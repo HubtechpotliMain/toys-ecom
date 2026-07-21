@@ -1,10 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { parseMoney, roundMoney } from '@repo/utils';
+import { CouponEngineService } from '../marketing/engines/coupon-engine.service';
 import { PricingRepository } from './pricing.repository';
 
 @Injectable()
 export class PricingService {
-  constructor(private readonly repo: PricingRepository) {}
+  constructor(
+    private readonly repo: PricingRepository,
+    private readonly couponEngine: CouponEngineService,
+  ) {}
 
   calculateDiscount(coupon: { type: string; value: string; maxDiscount?: string | null }, subtotal: number) {
     const value = parseMoney(coupon.value);
@@ -14,23 +18,13 @@ export class PricingService {
   }
 
   async validateCoupon(code: string, subtotal: number, userId?: string) {
-    const [coupon] = await this.repo.findByCode(code);
-    if (!coupon) throw new NotFoundException('Coupon not found');
-    if (coupon.minOrderAmount && subtotal < parseMoney(coupon.minOrderAmount)) throw new BadRequestException('Minimum order amount not met');
-    if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) throw new BadRequestException('Coupon usage limit reached');
-    if (userId && coupon.perUserLimit) {
-      const usage = await this.repo.countUserUsage(coupon.id, userId);
-      const count = usage[0]?.count ?? 0;
-      if (Number(count) >= coupon.perUserLimit) throw new BadRequestException('Coupon already used');
-    }
-    const discount = this.calculateDiscount(coupon, subtotal);
-    return { code: coupon.code, discount: discount.toFixed(2), type: coupon.type };
+    const result = await this.couponEngine.validateSimple(code, subtotal, userId);
+    return { code: result.code, discount: result.discount, type: result.type };
   }
 
   async applyCoupon(code: string, subtotal: number, userId: string) {
-    const result = await this.validateCoupon(code, subtotal, userId);
-    const [coupon] = await this.repo.findByCode(code);
-    return { ...result, couponId: coupon!.id };
+    const result = await this.couponEngine.validateSimple(code, subtotal, userId);
+    return { code: result.code, discount: result.discount, type: result.type, couponId: result.couponId };
   }
 
   async getEffectiveVariantPrices(variantIds: string[], at = new Date()) {

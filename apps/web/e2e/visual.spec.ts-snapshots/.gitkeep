@@ -1,0 +1,2 @@
+# Commit PNG baselines from:
+#   WEB_URL=... pnpm --filter @repo/web test:e2e:update-snapshots

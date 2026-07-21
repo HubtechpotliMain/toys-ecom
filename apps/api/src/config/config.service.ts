@@ -143,4 +143,67 @@ export class AppConfigService {
       jobConcurrency: this.config.get('AI_JOB_CONCURRENCY', { infer: true }),
     };
   }
+
+  get oauth() {
+    return {
+      google: {
+        clientId: this.config.get('OAUTH_GOOGLE_CLIENT_ID', { infer: true }),
+        clientSecret: this.config.get('OAUTH_GOOGLE_CLIENT_SECRET', { infer: true }),
+      },
+      apple: {
+        clientId: this.config.get('OAUTH_APPLE_CLIENT_ID', { infer: true }),
+        clientSecret: this.config.get('OAUTH_APPLE_CLIENT_SECRET', { infer: true }),
+      },
+      facebook: {
+        clientId: this.config.get('OAUTH_FACEBOOK_CLIENT_ID', { infer: true }),
+        clientSecret: this.config.get('OAUTH_FACEBOOK_CLIENT_SECRET', { infer: true }),
+      },
+      github: {
+        clientId: this.config.get('OAUTH_GITHUB_CLIENT_ID', { infer: true }),
+        clientSecret: this.config.get('OAUTH_GITHUB_CLIENT_SECRET', { infer: true }),
+      },
+      redirectBaseUrl:
+        this.config.get('OAUTH_REDIRECT_BASE_URL', { infer: true }) ?? this.apiUrl,
+    };
+  }
+
+  get fieldEncryptionKey() {
+    return (
+      this.config.get('FIELD_ENCRYPTION_KEY', { infer: true }) ??
+      this.jwtAccessSecret.slice(0, 64)
+    );
+  }
+
+  get apiSigningSecret() {
+    return this.config.get('API_SIGNING_SECRET', { infer: true }) ?? this.jwtAccessSecret;
+  }
+
+  get captcha() {
+    return {
+      provider: this.config.get('CAPTCHA_PROVIDER', { infer: true }),
+      secretKey: this.config.get('CAPTCHA_SECRET_KEY', { infer: true }),
+      siteKey: this.config.get('CAPTCHA_SITE_KEY', { infer: true }),
+    };
+  }
+
+  get virusScan() {
+    return {
+      provider: this.config.get('VIRUS_SCAN_PROVIDER', { infer: true }),
+      clamavHost: this.config.get('CLAMAV_HOST', { infer: true }),
+      clamavPort: this.config.get('CLAMAV_PORT', { infer: true }) ?? 3310,
+      cloudUrl: this.config.get('VIRUS_SCAN_CLOUD_URL', { infer: true }),
+      cloudApiKey: this.config.get('VIRUS_SCAN_CLOUD_API_KEY', { infer: true }),
+    };
+  }
+
+  get securityAlerts() {
+    return {
+      slackWebhookUrl: this.config.get('SECURITY_SLACK_WEBHOOK_URL', { infer: true }),
+      webhookUrl: this.config.get('SECURITY_ALERT_WEBHOOK_URL', { infer: true }),
+    };
+  }
+
+  get webAppUrl() {
+    return this.config.get('WEB_APP_URL', { infer: true }) ?? 'http://localhost:3000';
+  }
 }

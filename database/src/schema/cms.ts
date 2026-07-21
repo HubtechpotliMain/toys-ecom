@@ -4,7 +4,9 @@ import {
   text,
   boolean,
   integer,
+  numeric,
   uuid,
+  jsonb,
   timestamp,
   uniqueIndex,
   index,
@@ -156,8 +158,21 @@ export const seoMetadata = pgTable(
     ogTitle: varchar('og_title', { length: 255 }),
     ogDescription: text('og_description'),
     ogImageUrl: text('og_image_url'),
+    twitterTitle: varchar('twitter_title', { length: 255 }),
+    twitterDescription: text('twitter_description'),
+    twitterImage: text('twitter_image'),
     robots: varchar('robots', { length: 100 }).default('index,follow'),
+    noindex: boolean('noindex').notNull().default(false),
+    nofollow: boolean('nofollow').notNull().default(false),
     schemaMarkup: text('schema_markup'),
+    structuredData: jsonb('structured_data'),
+    breadcrumbSchema: jsonb('breadcrumb_schema'),
+    keywords: text('keywords'),
+    author: varchar('author', { length: 255 }),
+    lang: varchar('lang', { length: 10 }).default('en'),
+    hreflang: jsonb('hreflang'),
+    priority: numeric('priority', { precision: 3, scale: 1 }).default('0.5'),
+    changeFrequency: varchar('change_frequency', { length: 20 }).default('weekly'),
     ...timestamps,
   },
   (table) => [
@@ -174,6 +189,9 @@ export const redirects = pgTable(
     toPath: varchar('to_path', { length: 500 }).notNull(),
     statusCode: integer('status_code').notNull().default(301),
     isActive: boolean('is_active').notNull().default(true),
+    hitCount: integer('hit_count').notNull().default(0),
+    lastHitAt: timestamp('last_hit_at', { withTimezone: true }),
+    notes: text('notes'),
     ...timestamps,
   },
   (table) => [index('idx_redirects_from').on(table.fromPath)],
@@ -185,17 +203,33 @@ export const pages = pgTable(
     id: id(),
     title: varchar('title', { length: 255 }).notNull(),
     slug: varchar('slug', { length: 255 }).notNull(),
-    content: text('content').notNull(),
+    content: text('content').notNull().default(''),
+    pageType: varchar('page_type', { length: 50 }).notNull().default('custom'),
+    status: varchar('status', { length: 30 }).notNull().default('draft'),
+    locale: varchar('locale', { length: 10 }).notNull().default('en'),
+    blocks: jsonb('blocks').notNull().default([]),
+    templateId: uuid('template_id'),
+    excerpt: text('excerpt'),
+    coverImageUrl: text('cover_image_url'),
+    coverAssetId: uuid('cover_asset_id'),
+    version: integer('version').notNull().default(1),
     isPublished: boolean('is_published').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     metaTitle: varchar('meta_title', { length: 255 }),
     metaDescription: text('meta_description'),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+    lockedBy: uuid('locked_by'),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
     ...timestamps,
     ...softDelete,
   },
   (table) => [
     uniqueIndex('uq_pages_slug').on(table.slug).where(sql`deleted_at IS NULL`),
     index('idx_pages_published').on(table.isPublished),
+    index('idx_pages_type_status').on(table.pageType, table.status),
+    index('idx_pages_locale').on(table.locale),
   ],
 );
 
@@ -209,6 +243,10 @@ export const pageVersions = pgTable(
     version: integer('version').notNull(),
     title: varchar('title', { length: 255 }).notNull(),
     content: text('content').notNull(),
+    blocks: jsonb('blocks').notNull().default([]),
+    status: varchar('status', { length: 30 }),
+    metaTitle: varchar('meta_title', { length: 255 }),
+    metaDescription: text('meta_description'),
     createdBy: uuid('created_by'),
     ...timestamps,
   },
@@ -280,6 +318,12 @@ export const metaTemplates = pgTable(
     entityType: varchar('entity_type', { length: 50 }).notNull().unique(),
     titleTemplate: varchar('title_template', { length: 500 }).notNull(),
     descriptionTemplate: text('description_template').notNull(),
+    ogTitleTemplate: varchar('og_title_template', { length: 500 }),
+    ogDescriptionTemplate: text('og_description_template'),
+    schemaTemplate: text('schema_template'),
+    robotsDefault: varchar('robots_default', { length: 100 }).default('index,follow'),
+    priorityDefault: numeric('priority_default', { precision: 3, scale: 1 }).default('0.5'),
+    changeFreqDefault: varchar('change_freq_default', { length: 20 }).default('weekly'),
     isActive: boolean('is_active').notNull().default(true),
     ...timestamps,
   },
@@ -312,3 +356,281 @@ export const contacts = pgTable('contacts', {
 export const blogsRelations = relations(blogs, ({ many }) => ({
   tags: many(blogTags),
 }));
+
+// ─── SEO Engine Extended Tables ─────────────────────────────────────────────
+
+export const slugHistory = pgTable(
+  'slug_history',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    slug: varchar('slug', { length: 500 }).notNull(),
+    redirectedTo: varchar('redirected_to', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_slug_history_entity').on(table.entityType, table.entityId),
+    index('idx_slug_history_slug').on(table.slug),
+  ],
+);
+
+export const seoAuditLog = pgTable(
+  'seo_audit_log',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id'),
+    path: varchar('path', { length: 500 }),
+    issues: jsonb('issues').notNull().default([]),
+    score: integer('score').notNull().default(0),
+    auditedAt: timestamp('audited_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_seo_audit_entity').on(table.entityType, table.entityId),
+    index('idx_seo_audit_score').on(table.score),
+  ],
+);
+
+export const seoScores = pgTable(
+  'seo_scores',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    titleScore: integer('title_score').notNull().default(0),
+    descriptionScore: integer('description_score').notNull().default(0),
+    schemaScore: integer('schema_score').notNull().default(0),
+    imageScore: integer('image_score').notNull().default(0),
+    linkScore: integer('link_score').notNull().default(0),
+    contentScore: integer('content_score').notNull().default(0),
+    overallScore: integer('overall_score').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_seo_scores_entity').on(table.entityType, table.entityId),
+  ],
+);
+
+export const seoFaqs = pgTable(
+  'seo_faqs',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    question: varchar('question', { length: 500 }).notNull(),
+    answer: text('answer').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isAiGenerated: boolean('is_ai_generated').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_seo_faqs_entity').on(table.entityType, table.entityId),
+  ],
+);
+
+export const seoKeywords = pgTable(
+  'seo_keywords',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    keyword: varchar('keyword', { length: 255 }).notNull(),
+    searchVolume: integer('search_volume'),
+    difficulty: integer('difficulty'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    source: varchar('source', { length: 50 }).notNull().default('manual'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_seo_keywords_entity').on(table.entityType, table.entityId),
+  ],
+);
+
+export const seoInternalLinks = pgTable(
+  'seo_internal_links',
+  {
+    id: id(),
+    sourceEntityType: varchar('source_entity_type', { length: 50 }).notNull(),
+    sourceEntityId: uuid('source_entity_id').notNull(),
+    targetEntityType: varchar('target_entity_type', { length: 50 }).notNull(),
+    targetEntityId: uuid('target_entity_id').notNull(),
+    anchorText: varchar('anchor_text', { length: 255 }),
+    relevanceScore: integer('relevance_score').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_seo_links_source').on(table.sourceEntityType, table.sourceEntityId),
+  ],
+);
+
+// ─── CMS Experience Platform (Phase 14) ─────────────────────────────────────
+
+export const cmsTemplates = pgTable(
+  'cms_templates',
+  {
+    id: id(),
+    name: varchar('name', { length: 255 }).notNull(),
+    slug: varchar('slug', { length: 255 }).notNull().unique(),
+    description: text('description'),
+    pageType: varchar('page_type', { length: 50 }).notNull().default('custom'),
+    blocks: jsonb('blocks').notNull().default([]),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [index('idx_cms_templates_type').on(table.pageType, table.isActive)],
+);
+
+export const cmsMenus = pgTable(
+  'cms_menus',
+  {
+    id: id(),
+    name: varchar('name', { length: 255 }).notNull(),
+    slug: varchar('slug', { length: 255 }).notNull().unique(),
+    location: varchar('location', { length: 50 }).notNull(),
+    locale: varchar('locale', { length: 10 }).notNull().default('en'),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [index('idx_cms_menus_location').on(table.location, table.isActive)],
+);
+
+export const cmsMenuItems = pgTable(
+  'cms_menu_items',
+  {
+    id: id(),
+    menuId: uuid('menu_id')
+      .notNull()
+      .references(() => cmsMenus.id, { onDelete: 'cascade' }),
+    parentId: uuid('parent_id'),
+    label: varchar('label', { length: 255 }).notNull(),
+    url: text('url'),
+    pageId: uuid('page_id').references(() => pages.id, { onDelete: 'set null' }),
+    openInNewTab: boolean('open_in_new_tab').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_cms_menu_items_menu').on(table.menuId, table.sortOrder),
+    index('idx_cms_menu_items_parent').on(table.parentId),
+  ],
+);
+
+export const cmsWidgets = pgTable(
+  'cms_widgets',
+  {
+    id: id(),
+    name: varchar('name', { length: 255 }).notNull(),
+    slug: varchar('slug', { length: 255 }).notNull().unique(),
+    widgetType: varchar('widget_type', { length: 50 }).notNull(),
+    config: jsonb('config').notNull().default({}),
+    placement: varchar('placement', { length: 50 }).notNull().default('global'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    index('idx_cms_widgets_active').on(table.isActive, table.placement),
+    index('idx_cms_widgets_type').on(table.widgetType),
+  ],
+);
+
+export const cmsPublishEvents = pgTable(
+  'cms_publish_events',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    fromStatus: varchar('from_status', { length: 30 }),
+    toStatus: varchar('to_status', { length: 30 }).notNull(),
+    actorId: uuid('actor_id'),
+    notes: text('notes'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_cms_publish_events_entity').on(table.entityType, table.entityId),
+  ],
+);
+
+/** Locale-specific page content rows (Phase 14.5) */
+export const cmsPageTranslations = pgTable(
+  'cms_page_translations',
+  {
+    id: id(),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 10 }).notNull(),
+    title: varchar('title', { length: 255 }).notNull(),
+    slug: varchar('slug', { length: 255 }).notNull(),
+    content: text('content').notNull().default(''),
+    blocks: jsonb('blocks').notNull().default([]),
+    excerpt: text('excerpt'),
+    metaTitle: varchar('meta_title', { length: 255 }),
+    metaDescription: text('meta_description'),
+    status: varchar('status', { length: 30 }).notNull().default('draft'),
+    isPublished: boolean('is_published').notNull().default(false),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    translationStatus: varchar('translation_status', { length: 30 }).notNull().default('draft'),
+    sourceLocale: varchar('source_locale', { length: 10 }).notNull().default('en'),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    uniqueIndex('uq_cms_page_translations_page_locale').on(table.pageId, table.locale).where(sql`deleted_at IS NULL`),
+    uniqueIndex('uq_cms_page_translations_slug_locale').on(table.slug, table.locale).where(sql`deleted_at IS NULL`),
+    index('idx_cms_page_translations_locale').on(table.locale, table.isPublished),
+  ],
+);
+
+/** Draft preview tokens (Phase 14.6) */
+export const cmsPreviewTokens = pgTable(
+  'cms_preview_tokens',
+  {
+    id: id(),
+    token: varchar('token', { length: 64 }).notNull().unique(),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 10 }).default('en'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdBy: uuid('created_by'),
+    maxViews: integer('max_views'),
+    viewCount: integer('view_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_cms_preview_tokens_page').on(table.pageId),
+    index('idx_cms_preview_tokens_expires').on(table.expiresAt),
+  ],
+);
+
+/** Content analytics events (Phase 14.6) */
+export const cmsContentEvents = pgTable(
+  'cms_content_events',
+  {
+    id: id(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    eventType: varchar('event_type', { length: 50 }).notNull(),
+    locale: varchar('locale', { length: 10 }).default('en'),
+    path: varchar('path', { length: 500 }),
+    sessionId: varchar('session_id', { length: 100 }),
+    userId: uuid('user_id'),
+    meta: jsonb('meta').default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_cms_content_events_entity').on(table.entityType, table.entityId, table.createdAt),
+    index('idx_cms_content_events_type').on(table.eventType, table.createdAt),
+  ],
+);

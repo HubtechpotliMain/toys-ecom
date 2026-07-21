@@ -6,6 +6,7 @@ import { ProductGrid } from '@/components/products/ProductGrid';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { catalogApi } from '@/lib/api';
 import { brandJsonLd } from '@/lib/json-ld';
+import { brandMeta, fallbackMeta } from '@/lib/seo-engine';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -18,13 +19,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   try {
     const res = await catalogApi.getBrand(slug);
     const brand = res.data;
-    if (!brand) return { title: 'Brand' };
-    return {
-      title: `${brand.name} | Khilona Junction`,
-      description: brand.description ?? `Shop ${brand.name} toys at Khilona Junction`,
-    };
+    if (!brand) return fallbackMeta('Brand Not Found');
+    return brandMeta({
+      name: brand.name,
+      slug: brand.slug,
+      metaTitle: brand.metaTitle ?? null,
+      metaDescription: brand.metaDescription ?? null,
+      description: brand.description ?? null,
+      logoUrl: brand.logoUrl ?? null,
+    });
   } catch {
-    return { title: 'Brand' };
+    return fallbackMeta('Brand Not Found');
   }
 }
 

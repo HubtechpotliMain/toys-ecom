@@ -11,6 +11,7 @@ import { AppConfigService } from '../../config/config.service';
 import { SettingsService } from '../settings/settings.service';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { parseMoney } from '@repo/utils';
+import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 
 export interface ProcessRefundInput {
   orderId: string;
@@ -33,6 +34,7 @@ export class RefundEngineService {
     private readonly config: AppConfigService,
     private readonly settings: SettingsService,
     private readonly notifications: OrderNotificationService,
+    private readonly analyticsEvents: AnalyticsEventPublisher,
   ) {}
 
   private headers() {
@@ -118,6 +120,19 @@ export class RefundEngineService {
       status: 'processed',
       providerRefundId,
       processedAt: new Date(),
+    });
+
+    this.analyticsEvents.emit({
+      eventName: 'refund.issued',
+      userId: order.userId,
+      sourceModule: 'orders',
+      properties: {
+        refundId: refund!.id,
+        orderId: input.orderId,
+        amount: refundAmount,
+        returnId: input.returnId,
+        refundMethod,
+      },
     });
 
     if (input.returnId) {

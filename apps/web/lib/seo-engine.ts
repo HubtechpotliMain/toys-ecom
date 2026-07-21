@@ -1,0 +1,387 @@
+/**
+ * Enterprise SEO Engine — Web Layer
+ *
+ * Central metadata factory for every public page type.
+ * All generateMetadata() functions MUST use this — never construct metadata manually.
+ *
+ * Priority: database override → entity fields → SEO template → smart fallback
+ */
+import type { Metadata } from 'next';
+import { absoluteUrl, getSiteUrl } from './format';
+
+const SITE_URL = getSiteUrl();
+const SITE_NAME = 'Khilona Junction';
+const SITE_DESCRIPTION = "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.";
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+
+// ─── Type Definitions ────────────────────────────────────────────────────────
+
+export type SeoPageType =
+  | 'homepage' | 'product' | 'category' | 'subcategory' | 'brand'
+  | 'collection' | 'blog' | 'page' | 'policy' | 'search'
+  | 'explore' | 'gift-finder' | 'campaign' | 'landing';
+
+export interface SeoContext {
+  /** Entity type for template matching */
+  pageType: SeoPageType;
+  /** Override title (from entity or override table) */
+  title?: string | null;
+  /** Override description */
+  description?: string | null;
+  /** Canonical path — will be made absolute */
+  canonicalPath?: string | null;
+  /** OG image URL (absolute or relative) */
+  ogImageUrl?: string | null;
+  /** Robots directive */
+  robots?: string | null;
+  /** Whether this page should be noindexed */
+  noindex?: boolean;
+  /** Extra OpenGraph fields */
+  og?: {
+    title?: string | null;
+    description?: string | null;
+    type?: 'website' | 'article' | 'product';
+    publishedAt?: string | null;
+    updatedAt?: string | null;
+    authorName?: string | null;
+    section?: string | null;
+  };
+  /** Twitter card extras */
+  twitter?: {
+    title?: string | null;
+    description?: string | null;
+    image?: string | null;
+  };
+  /** Keywords (comma-separated) */
+  keywords?: string | null;
+  /** Language */
+  lang?: string;
+}
+
+// ─── Template definitions (mirrors database meta_templates) ──────────────────
+
+const TEMPLATES: Record<SeoPageType, { title: string; description: string }> = {
+  homepage: {
+    title: `${SITE_NAME} | Premium Toys for Every Age`,
+    description: SITE_DESCRIPTION,
+  },
+  product: {
+    title: `{{name}} | ${SITE_NAME}`,
+    description: `Buy {{name}} by {{brand}} at ₹{{price}}. Safe, quality toys for ages {{ageMin}}-{{ageMax}} delivered across India.`,
+  },
+  category: {
+    title: `{{name}} Toys | Shop at ${SITE_NAME}`,
+    description: `Explore our {{name}} toy collection. Safe, premium toys curated for Indian families. Free delivery above ₹499.`,
+  },
+  subcategory: {
+    title: `{{name}} | {{category}} | ${SITE_NAME}`,
+    description: `Shop {{name}} in {{category}} at ${SITE_NAME}. Quality toys for children of all ages.`,
+  },
+  brand: {
+    title: `{{name}} Toys | ${SITE_NAME}`,
+    description: `Shop all {{name}} products at ${SITE_NAME}. Premium {{name}} toys with guaranteed quality and fast delivery.`,
+  },
+  collection: {
+    title: `{{name}} Collection | ${SITE_NAME}`,
+    description: `Discover our curated {{name}} collection — expertly selected toys for joyful play.`,
+  },
+  blog: {
+    title: `{{title}} | ${SITE_NAME} Blog`,
+    description: `{{excerpt}}`,
+  },
+  page: {
+    title: `{{title}} | ${SITE_NAME}`,
+    description: `{{description}}`,
+  },
+  policy: {
+    title: `{{title}} | ${SITE_NAME}`,
+    description: `Read our {{title}} at ${SITE_NAME}.`,
+  },
+  search: {
+    title: `Search: "{{query}}" | ${SITE_NAME}`,
+    description: `Search results for "{{query}}" at ${SITE_NAME}.`,
+  },
+  explore: {
+    title: `Explore {{name}} Toys | ${SITE_NAME}`,
+    description: `Discover {{name}} toys — curated for {{audience}} with fast delivery across India.`,
+  },
+  'gift-finder': {
+    title: `AI Gift Finder | ${SITE_NAME}`,
+    description: `Find the perfect toy gift with our AI-powered gift finder. Personalised recommendations for every child.`,
+  },
+  campaign: {
+    title: `{{name}} | ${SITE_NAME}`,
+    description: `{{description}}`,
+  },
+  landing: {
+    title: `{{name}} | ${SITE_NAME}`,
+    description: `{{description}}`,
+  },
+};
+
+// ─── Template interpolation ───────────────────────────────────────────────────
+
+function interpolate(template: string, vars: Record<string, string | number | null | undefined>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
+    const v = vars[key];
+    return v != null ? String(v) : '';
+  });
+}
+
+// ─── Main factory ────────────────────────────────────────────────────────────
+
+export function buildMetadata(
+  ctx: SeoContext,
+  vars: Record<string, string | number | null | undefined> = {},
+): Metadata {
+  const tmpl = TEMPLATES[ctx.pageType] ?? TEMPLATES.page;
+
+  const rawTitle = ctx.title ?? interpolate(tmpl.title, vars);
+  const rawDescription = ctx.description ?? interpolate(tmpl.description, vars);
+
+  const title = rawTitle.trim() || SITE_NAME;
+  const description = (rawDescription.trim() || SITE_DESCRIPTION).slice(0, 160);
+
+  const canonical = ctx.canonicalPath
+    ? ctx.canonicalPath.startsWith('http')
+      ? ctx.canonicalPath
+      : absoluteUrl(ctx.canonicalPath)
+    : undefined;
+
+  const ogImage = ctx.ogImageUrl
+    ? ctx.ogImageUrl.startsWith('http')
+      ? ctx.ogImageUrl
+      : absoluteUrl(ctx.ogImageUrl)
+    : DEFAULT_OG_IMAGE;
+
+  const ogTitle = ctx.og?.title ?? title;
+  const ogDescription = ctx.og?.description ?? description;
+  const ogType = ctx.og?.type ?? (ctx.pageType === 'blog' ? 'article' : 'website');
+
+  const twitterTitle = ctx.twitter?.title ?? ogTitle;
+  const twitterDescription = ctx.twitter?.description ?? ogDescription;
+  const twitterImage = ctx.twitter?.image ?? ogImage;
+
+  const robotsDirective = ctx.noindex
+    ? 'noindex,nofollow'
+    : (ctx.robots ?? 'index,follow');
+
+  const metadata: Metadata = {
+    title,
+    description,
+    ...(ctx.keywords && { keywords: ctx.keywords }),
+    robots: robotsDirective,
+    ...(canonical && { alternates: { canonical } }),
+    openGraph: {
+      siteName: SITE_NAME,
+      title: ogTitle,
+      description: ogDescription,
+      type: ogType,
+      url: canonical,
+      images: [{ url: ogImage, alt: ogTitle }],
+      ...(ogType === 'article' && {
+        ...(ctx.og?.publishedAt && { publishedTime: ctx.og.publishedAt }),
+        ...(ctx.og?.updatedAt && { modifiedTime: ctx.og.updatedAt }),
+        ...(ctx.og?.authorName && { authors: [ctx.og.authorName] }),
+        ...(ctx.og?.section && { section: ctx.og.section }),
+      }),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: twitterTitle,
+      description: twitterDescription,
+      images: [twitterImage],
+    },
+  };
+
+  return metadata;
+}
+
+// ─── Page-specific helpers ───────────────────────────────────────────────────
+
+export function homepageMeta(): Metadata {
+  return buildMetadata({ pageType: 'homepage' });
+}
+
+export function productMeta(product: {
+  name: string;
+  slug: string;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  canonicalUrl?: string | null;
+  ogImageUrl?: string | null;
+  imageUrl?: string | null;
+  shortDescription?: string | null;
+  description?: string | null;
+  brand?: { name: string } | null;
+  basePrice?: string;
+  ageMin?: number | null;
+  ageMax?: number | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'product',
+      title: product.metaTitle,
+      description: product.metaDescription ?? product.shortDescription,
+      canonicalPath: product.canonicalUrl ?? `/products/${product.slug}`,
+      ogImageUrl: product.ogImageUrl ?? product.imageUrl,
+      og: { type: 'product' },
+    },
+    {
+      name: product.name,
+      brand: product.brand?.name ?? '',
+      price: product.basePrice ?? '',
+      ageMin: product.ageMin ?? '',
+      ageMax: product.ageMax ?? '',
+      description: product.description ?? product.shortDescription ?? '',
+    },
+  );
+}
+
+export function categoryMeta(category: {
+  name: string;
+  slug: string;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  description?: string | null;
+  imageUrl?: string | null;
+  exploreCanonicalPath?: string | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'category',
+      title: category.metaTitle,
+      description: category.metaDescription ?? category.description,
+      canonicalPath: category.exploreCanonicalPath ?? `/categories/${category.slug}`,
+      ogImageUrl: category.imageUrl,
+    },
+    { name: category.name },
+  );
+}
+
+export function brandMeta(brand: {
+  name: string;
+  slug: string;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  description?: string | null;
+  logoUrl?: string | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'brand',
+      title: brand.metaTitle,
+      description: brand.metaDescription ?? brand.description,
+      canonicalPath: `/brands/${brand.slug}`,
+      ogImageUrl: brand.logoUrl,
+    },
+    { name: brand.name },
+  );
+}
+
+export function collectionMeta(collection: {
+  name: string;
+  slug: string;
+  description?: string | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'collection',
+      canonicalPath: `/collections/${collection.slug}`,
+    },
+    { name: collection.name, description: collection.description ?? '' },
+  );
+}
+
+export function blogMeta(post: {
+  title: string;
+  slug: string;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  excerpt?: string | null;
+  coverImageUrl?: string | null;
+  authorName?: string | null;
+  publishedAt?: string | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'blog',
+      title: post.metaTitle ?? post.title,
+      description: post.metaDescription ?? post.excerpt,
+      canonicalPath: `/blog/${post.slug}`,
+      ogImageUrl: post.coverImageUrl,
+      og: {
+        type: 'article',
+        publishedAt: post.publishedAt ?? undefined,
+        authorName: post.authorName ?? undefined,
+        section: 'Toys & Play',
+      },
+    },
+    { title: post.title, excerpt: post.excerpt ?? '' },
+  );
+}
+
+export function pageMeta(page: {
+  title: string;
+  slug: string;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  description?: string | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'page',
+      title: page.metaTitle ?? page.title,
+      description: page.metaDescription ?? page.description,
+      canonicalPath: `/${page.slug}`,
+    },
+    { title: page.title, description: page.description ?? '' },
+  );
+}
+
+export function policyMeta(policy: {
+  title: string;
+  slug: string;
+  type: string;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'policy',
+      canonicalPath: `/${policy.slug}`,
+    },
+    { title: policy.title },
+  );
+}
+
+export function searchMeta(query?: string): Metadata {
+  if (!query) {
+    return buildMetadata({ pageType: 'search', noindex: true }, { query: '' });
+  }
+  return buildMetadata({ pageType: 'search', noindex: true }, { query });
+}
+
+export function exploreMeta(dimension: {
+  name: string;
+  slug: string;
+  type: string;
+  description?: string | null;
+  canonicalPath?: string | null;
+}): Metadata {
+  return buildMetadata(
+    {
+      pageType: 'explore',
+      description: dimension.description,
+      canonicalPath: dimension.canonicalPath ?? `/explore/${dimension.type}/${dimension.slug}`,
+    },
+    { name: dimension.name, audience: dimension.name },
+  );
+}
+
+export function giftFinderMeta(): Metadata {
+  return buildMetadata({ pageType: 'gift-finder' });
+}
+
+/** Fallback for pages with no specific data */
+export function fallbackMeta(title: string, description?: string): Metadata {
+  return buildMetadata({ pageType: 'page', title, description: description ?? undefined });
+}

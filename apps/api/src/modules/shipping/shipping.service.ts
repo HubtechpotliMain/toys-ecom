@@ -8,6 +8,8 @@ import { CACHE_TTL } from '../../common/constants';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
 import { PackingService } from '../fulfillment/packing/packing.service';
+import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
+import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 
 @Injectable()
 export class ShippingService {
@@ -22,6 +24,8 @@ export class ShippingService {
     private readonly orderNotifications: OrderNotificationService,
     private readonly allocation: WarehouseAllocationService,
     private readonly packing: PackingService,
+    private readonly marketingEvents: MarketingEventPublisher,
+    private readonly analyticsEvents: AnalyticsEventPublisher,
   ) {}
 
   private async authenticate() {
@@ -445,6 +449,28 @@ export class ShippingService {
       force: true,
     });
     await this.orderNotifications.sendShipmentUpdate(sr.orderId, status);
+
+    if (delivered) {
+      const [order] = await this.orders.findById(sr.orderId);
+      if (order?.userId) {
+        this.marketingEvents.emit({
+          eventType: 'order.delivered',
+          userId: order.userId,
+          payload: { orderId: sr.orderId, orderNumber: order.orderNumber, awb: sr.awbCode },
+        });
+      }
+      this.analyticsEvents.emit({
+        eventName: 'order.delivered',
+        userId: order?.userId,
+        sourceModule: 'orders',
+        properties: {
+          orderId: sr.orderId,
+          orderNumber: order?.orderNumber,
+          awb: sr.awbCode,
+        },
+      });
+    }
+
     return { processed: true };
   }
 }

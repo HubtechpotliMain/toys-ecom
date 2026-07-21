@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
@@ -11,15 +11,22 @@ import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
-  @Public() @Get('categories') listCategories() { return this.catalog.listCategories(); }
-  @Public() @Get('categories/:slug') getCategory(@Param('slug') slug: string, @Query() q: PaginationQueryDto) {
+  @Public() @Get('categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listCategories() { return this.catalog.listCategories(); }
+  @Public() @Get('categories/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  getCategory(@Param('slug') slug: string, @Query() q: PaginationQueryDto) {
     return this.catalog.getCategory(slug, q);
   }
-  @Public() @Get('brands') listBrands() { return this.catalog.listBrands(); }
-  @Public() @Get('brands/:slug') getBrand(@Param('slug') slug: string) { return this.catalog.getBrand(slug); }
-  @Public() @Get('collections') listCollections() { return this.catalog.listCollections(); }
-  @Public() @Get('collections/:slug') getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
-  @Public() @Get('products') listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string }) {
+  @Public() @Get('brands') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listBrands() { return this.catalog.listBrands(); }
+  @Public() @Get('brands/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  getBrand(@Param('slug') slug: string) { return this.catalog.getBrand(slug); }
+  @Public() @Get('collections') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listCollections() { return this.catalog.listCollections(); }
+  @Public() @Get('collections/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
+  @Public() @Get('products') @Header('Cache-Control', 'public, max-age=30, s-maxage=120')
+  listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string }) {
     return this.catalog.listProducts(q);
   }
   @Public() @Get('products/:slugOrId') getProduct(

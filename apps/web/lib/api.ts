@@ -33,6 +33,8 @@ import type {
   SavedCartItem,
   UserProfile,
   SearchResult,
+  SearchFilters,
+  SearchSuggestion,
   DiscoveryNavTree,
   DiscoveryDimensionNavItem,
   DiscoveryLandingPayload,
@@ -89,10 +91,32 @@ export const catalogApi = {
       params: filters as Record<string, string | number | undefined>,
     }),
 
-  search: (q: string, limit = 20) =>
-    apiFetch<SearchResult>('/search', { params: { q, limit } }),
+  search: (q: string, filters?: SearchFilters) =>
+    apiFetch<SearchResult>('/search', {
+      params: { q, ...filters } as Record<string, string | number | boolean | undefined>,
+    }),
 
   getBrand: (slug: string) => apiFetch<BrandDetail>(`/brands/${slug}`),
+};
+
+export const searchApi = {
+  search: (q: string, filters?: SearchFilters) =>
+    apiFetch<SearchResult>('/search', {
+      params: { q, ...filters } as Record<string, string | number | boolean | undefined>,
+    }),
+
+  suggestions: (q: string, limit = 8) =>
+    apiFetch<{ suggestions: SearchSuggestion[]; trending: string[] }>('/search/suggestions', {
+      params: { q, limit },
+    }),
+
+  trending: (limit = 10) =>
+    apiFetch<Array<{ query: string; count?: number }>>('/search/trending', { params: { limit } }),
+
+  trackClick: (query: string) =>
+    apiFetch<null>('/search/click', { method: 'POST', body: { query } }),
+
+  health: () => apiFetch<{ ok: boolean; latencyMs?: number }>('/search/health'),
 };
 
 export const discoveryApi = {
@@ -444,21 +468,48 @@ export const supportApi = {
 };
 
 export const wishlistApi = {
-  getWishlist: (token: string) => apiFetch<WishlistItem[]>('/wishlist', { token }),
+  getWishlist: (token?: string | null, guestId?: string | null) =>
+    apiFetch<WishlistItem[]>('/wishlist', {
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
 
-  addItem: (variantId: string, token: string) =>
-    apiFetch<WishlistItem[]>('/wishlist/items', { method: 'POST', body: { variantId }, token }),
+  addItem: (variantId: string, token?: string | null, guestId?: string | null) =>
+    apiFetch<WishlistItem[]>('/wishlist/items', {
+      method: 'POST',
+      body: { variantId },
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
 
-  removeItem: (itemId: string, token: string) =>
-    apiFetch<WishlistItem[]>(`/wishlist/items/${itemId}`, { method: 'DELETE', token }),
+  removeItem: (itemId: string, token?: string | null, guestId?: string | null) =>
+    apiFetch<WishlistItem[]>(`/wishlist/items/${itemId}`, {
+      method: 'DELETE',
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
 
-  moveToCart: (itemId: string, token: string) =>
-    apiFetch<WishlistItem[]>(`/wishlist/items/${itemId}/move-to-cart`, { method: 'POST', token }),
+  moveToCart: (itemId: string, token?: string | null, guestId?: string | null) =>
+    apiFetch<WishlistItem[]>(`/wishlist/items/${itemId}/move-to-cart`, {
+      method: 'POST',
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
 
-  clear: (token: string) => apiFetch<WishlistItem[]>('/wishlist/clear', { method: 'POST', token }),
+  clear: (token?: string | null, guestId?: string | null) =>
+    apiFetch<WishlistItem[]>('/wishlist/clear', {
+      method: 'POST',
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
 
-  merge: (variantIds: string[], token: string) =>
-    apiFetch<WishlistItem[]>('/wishlist/merge', { method: 'POST', body: { variantIds }, token }),
+  merge: (variantIds: string[], token: string, guestId?: string | null) =>
+    apiFetch<WishlistItem[]>('/wishlist/merge', {
+      method: 'POST',
+      body: { variantIds, guestId: guestId ?? undefined },
+      token,
+      guestId: guestId ?? undefined,
+    }),
 };
 
 export const pricingApi = {
@@ -517,6 +568,93 @@ export const recommendationsApi = {
     }),
 };
 
+/** Document 016 — Customer Experience Platform */
+export const cxApi = {
+  getProfile: (token?: string | null, guestId?: string | null) =>
+    apiFetch('/cx/profile', { token: token ?? undefined, guestId: guestId ?? undefined }),
+  getHomepage: (token?: string | null, guestId?: string | null) =>
+    apiFetch<{
+      sections: string[];
+      sectionData: Record<string, { products?: ProductListItem[]; enabled?: boolean }>;
+      profile: { engagementScore: number; personalizationScore: number; loyaltyTier: string } | null;
+    }>('/cx/homepage', { token: token ?? undefined, guestId: guestId ?? undefined }),
+  getRecommendations: (
+    strategy: string,
+    params?: { productId?: string; limit?: number; searchQuery?: string },
+    token?: string | null,
+    guestId?: string | null,
+  ) =>
+    apiFetch<{ block: string; products: ProductListItem[]; source?: string }>(
+      '/cx/recommendations',
+      { params: { strategy, ...params }, token: token ?? undefined, guestId: guestId ?? undefined },
+    ),
+  trackRecClick: (
+    body: { block: string; productId: string; position?: number; surface?: string },
+    token?: string | null,
+    guestId?: string | null,
+  ) =>
+    apiFetch('/cx/recommendations/click', {
+      method: 'POST',
+      body,
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+  trackBrowse: (
+    body: { entityType: string; entityId: string; entitySlug?: string; label?: string },
+    token?: string | null,
+    guestId?: string | null,
+  ) =>
+    apiFetch('/cx/recent', {
+      method: 'POST',
+      body,
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+  giftFinder: (
+    body: Record<string, string | undefined>,
+    token?: string | null,
+    guestId?: string | null,
+  ) =>
+    apiFetch<{
+      explanation: string;
+      chips: string[];
+      products: ProductListItem[];
+      total: number;
+      correlationId: string;
+    }>('/cx/gift-finder', {
+      method: 'POST',
+      body,
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+  assistant: (
+    body: { message: string; context?: string; intent?: string },
+    token?: string | null,
+    guestId?: string | null,
+  ) =>
+    apiFetch<{ reply: string; escalate: boolean; correlationId: string }>('/cx/assistant', {
+      method: 'POST',
+      body,
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+  getCompare: (token?: string | null, guestId?: string | null) =>
+    apiFetch('/cx/compare', { token: token ?? undefined, guestId: guestId ?? undefined }),
+  addCompare: (productId: string, token?: string | null, guestId?: string | null) =>
+    apiFetch('/cx/compare/items', {
+      method: 'POST',
+      body: { productId },
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+  smartCollections: () => apiFetch('/cx/smart-collections'),
+  smartCollection: (slug: string, token?: string | null, guestId?: string | null) =>
+    apiFetch<{ products: ProductListItem[] }>(`/cx/smart-collections/${slug}`, {
+      token: token ?? undefined,
+      guestId: guestId ?? undefined,
+    }),
+};
+
 export interface ProductQuestionItem {
   id: string;
   question: string;
@@ -564,7 +702,16 @@ export const cmsApi = {
 
   getFaqs: () => apiFetch<Faq[]>('/faqs'),
 
-  getPage: (slug: string) => apiFetch<CmsPage>(`/cms/pages/${slug}`),
+  getPage: (slug: string, params?: { locale?: string; segments?: string; device?: string }) =>
+    apiFetch<CmsPage>(`/cms/pages/${slug}`, { params }),
+
+  getCmsHomepage: (params?: { segments?: string; device?: string }) =>
+    apiFetch<CmsPage | null>('/cms/homepage', { params }),
+
+  getPreview: (token: string) => apiFetch<CmsPage>(`/cms/preview/${token}`),
+
+  trackEvent: (data: Record<string, unknown>) =>
+    apiFetch<null>('/cms/events', { method: 'POST', body: data }),
 
   submitContact: (data: { name: string; email: string; subject: string; message: string }) =>
     apiFetch<null>('/contact', { method: 'POST', body: data }),

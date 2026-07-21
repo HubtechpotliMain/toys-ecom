@@ -76,15 +76,18 @@ export const wishlists = pgTable(
   'wishlists',
   {
     id: id(),
-    userId: uuid('user_id')
-      .notNull()
-      .unique()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    guestId: varchar('guest_id', { length: 255 }),
     shareToken: varchar('share_token', { length: 64 }),
     isPublic: boolean('is_public').notNull().default(false),
     ...timestamps,
   },
-  (table) => [index('idx_wishlists_user').on(table.userId)],
+  (table) => [
+    uniqueIndex('uq_wishlists_user').on(table.userId),
+    uniqueIndex('uq_wishlists_guest').on(table.guestId),
+    index('idx_wishlists_user').on(table.userId),
+    index('idx_wishlists_guest').on(table.guestId),
+  ],
 );
 
 export const wishlistItems = pgTable(
@@ -113,22 +116,51 @@ export const coupons = pgTable(
   {
     id: id(),
     code: varchar('code', { length: 50 }).notNull().unique(),
+    name: varchar('name', { length: 255 }),
     description: text('description'),
-    type: varchar('type', { length: 20 }).notNull(),
+    type: varchar('type', { length: 30 }).notNull(),
+    category: varchar('category', { length: 30 }).notNull().default('standard'),
     value: numeric('value', { precision: 12, scale: 2 }).notNull(),
     minOrderAmount: numeric('min_order_amount', { precision: 12, scale: 2 }),
     maxDiscount: numeric('max_discount', { precision: 12, scale: 2 }),
     usageLimit: integer('usage_limit'),
     usageCount: integer('usage_count').notNull().default(0),
     perUserLimit: integer('per_user_limit').default(1),
+    isStackable: boolean('is_stackable').notNull().default(false),
+    stackGroup: varchar('stack_group', { length: 50 }),
+    buyX: integer('buy_x'),
+    getY: integer('get_y'),
     startsAt: timestamp('starts_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     isActive: boolean('is_active').notNull().default(true),
+    ...metadataColumn,
     ...auditColumns,
     ...timestamps,
     ...softDelete,
   },
-  (table) => [index('idx_coupons_code').on(table.code)],
+  (table) => [
+    index('idx_coupons_code').on(table.code),
+    index('idx_coupons_category').on(table.category, table.isActive),
+  ],
+);
+
+/** Product/category/brand/collection/customer-group scoping for coupons */
+export const couponApplicability = pgTable(
+  'coupon_applicability',
+  {
+    id: id(),
+    couponId: uuid('coupon_id')
+      .notNull()
+      .references(() => coupons.id, { onDelete: 'cascade' }),
+    entityType: varchar('entity_type', { length: 30 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_coupon_applicability').on(table.couponId, table.entityType, table.entityId),
+    index('idx_coupon_applicability_coupon').on(table.couponId),
+    index('idx_coupon_applicability_entity').on(table.entityType, table.entityId),
+  ],
 );
 
 export const couponUsage = pgTable(

@@ -22,6 +22,17 @@ export const GuestId = createParamDecorator(
   },
 );
 
+/** Multi-brand storefront scope — header or query */
+export const BrandId = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): string | undefined => {
+    const request = ctx.switchToHttp().getRequest<Request>();
+    const header = request.headers['x-brand-id'] as string | undefined;
+    if (header) return header;
+    const q = request.query?.brandId;
+    return typeof q === 'string' && q.length ? q : undefined;
+  },
+);
+
 export const ClientIp = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string | undefined => {
     const request = ctx.switchToHttp().getRequest<Request>();

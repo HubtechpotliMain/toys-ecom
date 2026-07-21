@@ -19,6 +19,7 @@ export interface FetchOptions extends Omit<RequestInit, 'body'> {
   params?: Record<string, string | number | boolean | undefined | null>;
   token?: string | null;
   guestId?: string | null;
+  brandId?: string | null;
 }
 
 function buildUrl(path: string, params?: FetchOptions['params']): string {
@@ -37,7 +38,7 @@ export async function apiFetch<T>(
   path: string,
   options: FetchOptions = {},
 ): Promise<ApiResponse<T>> {
-  const { body, params, token, guestId, headers: customHeaders, ...init } = options;
+  const { body, params, token, guestId, brandId, headers: customHeaders, ...init } = options;
 
   const headers = new Headers(customHeaders);
   headers.set('Accept', 'application/json');
@@ -60,6 +61,10 @@ export async function apiFetch<T>(
 
   if (guestId) {
     headers.set('X-Guest-Id', guestId);
+  }
+
+  if (brandId) {
+    headers.set('X-Brand-Id', brandId);
   }
 
   const response = await fetch(buildUrl(path, params), {

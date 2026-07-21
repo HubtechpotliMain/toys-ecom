@@ -1,13 +1,61 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module';
+import { PerformanceModule } from '../performance/performance.module';
 import { ReviewsModule } from '../reviews/reviews.module';
+import { SearchModule } from '../search/search.module';
+import { SeoModule } from '../seo/seo.module';
+import { AiModule } from '../ai/ai.module';
+import { MarketingModule } from '../marketing/marketing.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 import { CmsController } from './cms.controller';
 import { CmsRepository } from './cms.repository';
 import { CmsService } from './cms.service';
+import { ComponentRegistryService } from './engines/component-registry.service';
+import { PageEngineService } from './engines/page-engine.service';
+import { PublishingEngineService } from './engines/publishing-engine.service';
+import { VersionManagerService } from './engines/version-manager.service';
+import { TemplateEngineService } from './engines/template-engine.service';
+import { PersonalizationEngineService } from './engines/personalization-engine.service';
+import { CmsAiEngineService } from './engines/cms-ai-engine.service';
+import { LocalizationEngineService } from './engines/localization-engine.service';
+import { PreviewTokenService } from './engines/preview-token.service';
+import { CmsAnalyticsService } from './engines/cms-analytics.service';
+import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.service';
 
 @Module({
-  imports: [CatalogModule, ReviewsModule],
+  imports: [
+    PerformanceModule,
+    CatalogModule,
+    ReviewsModule,
+    forwardRef(() => SearchModule),
+    SeoModule,
+    AiModule,
+    forwardRef(() => MarketingModule),
+    AnalyticsModule,
+  ],
   controllers: [CmsController],
-  providers: [CmsService, CmsRepository],
+  providers: [
+    CmsService,
+    CmsRepository,
+    ComponentRegistryService,
+    PageEngineService,
+    PublishingEngineService,
+    VersionManagerService,
+    TemplateEngineService,
+    PersonalizationEngineService,
+    CmsAiEngineService,
+    LocalizationEngineService,
+    PreviewTokenService,
+    CmsAnalyticsService,
+    CmsCacheInvalidationService,
+  ],
+  exports: [
+    CmsRepository,
+    CmsService,
+    PageEngineService,
+    ComponentRegistryService,
+    TemplateEngineService,
+    LocalizationEngineService,
+  ],
 })
 export class CmsModule {}

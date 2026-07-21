@@ -6,9 +6,16 @@ import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-
 import { PackingService } from '../fulfillment/packing/packing.service';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { MarketingModule } from '../marketing/marketing.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 
 @Module({
-  imports: [forwardRef(() => OrdersModule), forwardRef(() => NotificationsModule)],
+  imports: [
+    forwardRef(() => OrdersModule),
+    forwardRef(() => NotificationsModule),
+    MarketingModule,
+    AnalyticsModule,
+  ],
   controllers: [ShippingController, FulfillmentAdminController],
   providers: [
     ShippingService,

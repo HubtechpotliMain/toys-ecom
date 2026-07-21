@@ -5,6 +5,7 @@ import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
 import { CheckoutService } from '../checkout/checkout.service';
 import { AppConfigService } from '../../config/config.service';
+import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 
 @Injectable()
 export class PaymentsService {
@@ -14,6 +15,7 @@ export class PaymentsService {
     private readonly orderEngine: OrderEngineService,
     private readonly checkout: CheckoutService,
     private readonly config: AppConfigService,
+    private readonly velocity: VelocityEngineService,
   ) {}
 
   private webUrl() {
@@ -48,6 +50,11 @@ export class PaymentsService {
     this.assertOrderAccess(order, userId, guestEmail);
     if (order.paymentStatus === 'captured') throw new BadRequestException('Order already paid');
     if (order.paymentMethod === 'cod') throw new BadRequestException('COD orders do not require online payment');
+
+    const paymentRisk = await this.velocity.paymentVelocity(userId, orderId);
+    if (!paymentRisk.allow) {
+      throw new BadRequestException('Payment blocked by fraud protection. Contact support.');
+    }
 
     const cfOrderId = `cf_${order.orderNumber}`;
     const shipping = order.shippingAddress as { email?: string; phone?: string };

@@ -20,6 +20,8 @@ export default function GiftFinderPage() {
   const [occasion, setOccasion] = useState('');
   const [budget, setBudget] = useState('');
   const [interests, setInterests] = useState('');
+  const [gender, setGender] = useState('');
+  const [learningGoals, setLearningGoals] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<GiftResult>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,9 +35,9 @@ export default function GiftFinderPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<GiftResult>('/gift-finder/recommend', {
+      const res = await apiFetch<GiftResult>('/cx/gift-finder', {
         method: 'POST',
-        body: { age, occasion, budget, interests },
+        body: { age, occasion, budget, interests, gender, learningGoals },
       });
       setResult(res.data ?? null);
     } catch (err: unknown) {
@@ -98,6 +100,26 @@ export default function GiftFinderPage() {
                 placeholder="e.g. STEM, dinosaurs, building blocks"
                 value={interests}
                 onChange={(e) => setInterests(e.target.value)}
+                className="w-full rounded-friendly border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-joy-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Gender (optional)</label>
+              <input
+                type="text"
+                placeholder="Optional"
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className="w-full rounded-friendly border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-joy-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Learning goals</label>
+              <input
+                type="text"
+                placeholder="e.g. motor skills, coding basics"
+                value={learningGoals}
+                onChange={(e) => setLearningGoals(e.target.value)}
                 className="w-full rounded-friendly border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-joy-500"
               />
             </div>

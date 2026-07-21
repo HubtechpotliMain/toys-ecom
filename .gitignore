@@ -34,6 +34,9 @@ pnpm-debug.log*
 coverage/
 playwright-report/
 test-results/
+.lighthouseci/
+blob-report/
+apps/web/e2e-results.json
 
 # Drizzle
 packages/db/drizzle/meta/

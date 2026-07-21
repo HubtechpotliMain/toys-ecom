@@ -73,7 +73,11 @@ import { AiAnalyticsService } from './analytics/ai-analytics.service';
     AiJobService,
     ImageAiService,
     ShoppingAssistantService,
+    GiftFinderService,
     AiAnalyticsService,
+    MarketingAiService,
+    SeoAiService,
+    TranslationAiService,
   ],
 })
 export class AiModule {}

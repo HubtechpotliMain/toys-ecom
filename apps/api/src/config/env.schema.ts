@@ -38,6 +38,36 @@ export const envSchema = z.object({
   AI_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86400).default(3600),
   AI_STREAM_ENABLED: z.string().optional(),
   AI_JOB_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
+  // Document 018 — Security platform
+  OAUTH_GOOGLE_CLIENT_ID: z.string().optional(),
+  OAUTH_GOOGLE_CLIENT_SECRET: z.string().optional(),
+  OAUTH_APPLE_CLIENT_ID: z.string().optional(),
+  OAUTH_APPLE_CLIENT_SECRET: z.string().optional(),
+  OAUTH_FACEBOOK_CLIENT_ID: z.string().optional(),
+  OAUTH_FACEBOOK_CLIENT_SECRET: z.string().optional(),
+  OAUTH_GITHUB_CLIENT_ID: z.string().optional(),
+  OAUTH_GITHUB_CLIENT_SECRET: z.string().optional(),
+  OAUTH_REDIRECT_BASE_URL: z.string().url().optional(),
+  FIELD_ENCRYPTION_KEY: z.string().min(32).optional(),
+  API_SIGNING_SECRET: z.string().min(16).optional(),
+  CAPTCHA_PROVIDER: z.enum(['stub', 'turnstile', 'recaptcha', 'hcaptcha']).default('stub'),
+  CAPTCHA_SECRET_KEY: z.string().optional(),
+  CAPTCHA_SITE_KEY: z.string().optional(),
+  CLAMAV_HOST: z.string().optional(),
+  CLAMAV_PORT: z.coerce.number().optional(),
+  VIRUS_SCAN_PROVIDER: z.enum(['stub', 'clamav', 'cloud']).default('stub'),
+  VIRUS_SCAN_CLOUD_URL: z.string().url().optional(),
+  VIRUS_SCAN_CLOUD_API_KEY: z.string().optional(),
+  SECURITY_SLACK_WEBHOOK_URL: z.string().url().optional(),
+  SECURITY_ALERT_WEBHOOK_URL: z.string().url().optional(),
+  WEB_APP_URL: z.string().url().optional(),
+  OPS_ENVIRONMENT: z
+    .enum(['local', 'development', 'testing', 'staging', 'production', 'preview'])
+    .default('local'),
+  OPS_ALERT_WEBHOOK_URL: z.string().url().optional(),
+  SENTRY_DSN: z.string().optional(),
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,6 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { createDatabase, customerPreferences, emailQueue, pushNotifications, smsQueue, users } from '@repo/database';
+import {
+  createDatabase,
+  customerPreferences,
+  emailQueue,
+  pushNotifications,
+  smsQueue,
+  users,
+  whatsappQueue,
+} from '@repo/database';
 import type { NotificationType } from '@repo/types';
 import { DRIZZLE } from '../../common/constants';
 import { RedisService } from '../../redis/redis.module';
@@ -14,6 +22,7 @@ export interface DispatchPayload {
   linkUrl?: string;
   email?: { subject: string; html: string };
   sms?: { phone: string; message: string };
+  whatsapp?: { phone: string; message: string };
 }
 
 @Injectable()
@@ -24,15 +33,24 @@ export class NotificationDispatchService {
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
-  private get db() { return this.drizzle.db; }
+  private get db() {
+    return this.drizzle.db;
+  }
 
   private async getPrefs(userId: string) {
-    const [prefs] = await this.db.select().from(customerPreferences).where(eq(customerPreferences.userId, userId)).limit(1);
-    return prefs ?? {
-      notificationEmail: true,
-      notificationSms: false,
-      notificationPush: false,
-    };
+    const [prefs] = await this.db
+      .select()
+      .from(customerPreferences)
+      .where(eq(customerPreferences.userId, userId))
+      .limit(1);
+    return (
+      prefs ?? {
+        notificationEmail: true,
+        notificationSms: false,
+        notificationWhatsapp: false,
+        notificationPush: false,
+      }
+    );
   }
 
   async dispatch(payload: DispatchPayload) {
@@ -67,6 +85,14 @@ export class NotificationDispatchService {
       });
     }
 
+    if (prefs.notificationWhatsapp && payload.whatsapp?.phone) {
+      await this.db.insert(whatsappQueue).values({
+        toPhone: payload.whatsapp.phone,
+        message: payload.whatsapp.message,
+        status: 'pending',
+      });
+    }
+
     if (prefs.notificationPush) {
       await this.db.insert(pushNotifications).values({
         userId: payload.userId,
@@ -78,10 +104,14 @@ export class NotificationDispatchService {
     }
 
     const unread = await this.repo.countUnread(payload.userId);
-    await this.redis.setJson(`notifications:unread:${payload.userId}`, {
-      unreadCount: unread[0]?.count ?? 0,
-      latestId: row?.id,
-    }, 60);
+    await this.redis.setJson(
+      `notifications:unread:${payload.userId}`,
+      {
+        unreadCount: unread[0]?.count ?? 0,
+        latestId: row?.id,
+      },
+      60,
+    );
 
     return row;
   }

@@ -4,9 +4,10 @@ import { PaymentsRepository } from './payments.repository';
 import { PaymentsService } from './payments.service';
 import { OrdersModule } from '../orders/orders.module';
 import { CheckoutModule } from '../checkout/checkout.module';
+import { SecurityModule } from '../security/security.module';
 
 @Module({
-  imports: [OrdersModule, forwardRef(() => CheckoutModule)],
+  imports: [OrdersModule, forwardRef(() => CheckoutModule), SecurityModule],
   controllers: [PaymentsController],
   providers: [PaymentsService, PaymentsRepository],
   exports: [PaymentsService, PaymentsRepository],

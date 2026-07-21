@@ -211,6 +211,139 @@
       "when": 1784381000000,
       "tag": "0030_customer_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1753087800000,
+      "tag": "0031_seo_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1753091400000,
+      "tag": "0032_search_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1753095000000,
+      "tag": "0033_search_sync_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1753098600000,
+      "tag": "0034_marketing_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1753102200000,
+      "tag": "0035_marketing_event_bus",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1753105800000,
+      "tag": "0036_cms_experience_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1753109400000,
+      "tag": "0037_cms_experience_advanced",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1753113000000,
+      "tag": "0038_analytics_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1753116600000,
+      "tag": "0039_analytics_dashboards_reports_forecasts",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1753120200000,
+      "tag": "0040_analytics_insights_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1753123800000,
+      "tag": "0041_analytics_emitters_partition_prompts",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1753127400000,
+      "tag": "0042_cx_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1753131000000,
+      "tag": "0043_cx_phase16_complete",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1753134600000,
+      "tag": "0044_performance_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1753138200000,
+      "tag": "0045_performance_backend_optimization",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1753141800000,
+      "tag": "0046_security_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1753145400000,
+      "tag": "0047_security_phase18_complete",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1753149000000,
+      "tag": "0048_quality_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1753152600000,
+      "tag": "0049_ops_platform",
+      "breakpoints": true
     }
   ]
 }

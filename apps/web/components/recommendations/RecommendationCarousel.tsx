@@ -50,7 +50,7 @@ export function RecommendationCarousel({
       <h2 id={`rec-${block}`} className="mb-4 text-xl font-semibold">
         {title ?? BLOCK_TITLES[block] ?? 'Recommended for you'}
       </h2>
-      <ProductCarousel products={products} />
+      <ProductCarousel products={products} recommendationBlock={block} surface="recommendation" />
     </section>
   );
 }

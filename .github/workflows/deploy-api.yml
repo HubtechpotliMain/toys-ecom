@@ -6,13 +6,94 @@ on:
     paths:
       - 'apps/api/**'
       - 'packages/**'
+      - 'database/**'
+      - 'docker/Dockerfile.api'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: production
+        type: choice
+        options: [staging, production]
+
+env:
+  NODE_VERSION: '22'
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'production' }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace + API
+        run: |
+          pnpm --filter @repo/types build
+          pnpm --filter @repo/utils build
+          pnpm --filter @repo/database build
+          pnpm --filter @toy-ecom/api build
+
+      - name: Build production image
+        run: docker build -f docker/Dockerfile.api -t toy-ecom-api:${{ github.sha }} .
+
+      - name: Require Railway token
+        if: ${{ secrets.RAILWAY_TOKEN == '' }}
+        run: |
+          echo "::error::Set repository secret RAILWAY_TOKEN for automated API deploys"
+          exit 1
+
+      - name: Record deployment start
+        id: deploy_start
+        if: ${{ secrets.OPS_API_URL != '' }}
+        run: |
+          ENV_NAME="${{ github.event.inputs.environment || 'production' }}"
+          curl -sS -X POST "${{ secrets.OPS_API_URL }}/ops/ci/deploy" \
+            -H 'Content-Type: application/json' \
+            -d "{\"environment\":\"${ENV_NAME}\",\"service\":\"api\",\"strategy\":\"rolling\",\"commitSha\":\"${{ github.sha }}\",\"branch\":\"${{ github.ref_name }}\",\"triggeredBy\":\"github-actions\",\"imageTag\":\"toy-ecom-api:${{ github.sha }}\"}" \
+            | tee deploy-start.json
+          echo "DEPLOYMENT_ID=$(node -pe 'JSON.parse(require(\"fs\").readFileSync(\"deploy-start.json\",\"utf8\")).id||\"\"')" >> "$GITHUB_ENV"
+        continue-on-error: true
+
       - name: Deploy to Railway
-        run: echo "Configure Railway deployment token in repository secrets"
+        run: |
+          npm i -g @railway/cli
+          railway up --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      - name: Verify health
+        if: ${{ secrets.API_HEALTH_URL != '' || secrets.OPS_API_URL != '' }}
+        run: |
+          if [ -n "${{ secrets.API_HEALTH_URL }}" ]; then
+            URL="${{ secrets.API_HEALTH_URL }}"
+          else
+            URL="${{ secrets.OPS_API_URL }}/ops/health"
+          fi
+          for i in 1 2 3 4 5 6; do
+            BODY=$(curl -sf "$URL" || true)
+            echo "$BODY"
+            echo "$BODY" | grep -Eq 'healthy|degraded|"ok"' && exit 0
+            sleep 10
+          done
+          echo "Health check failed"
+          exit 1
+
+      - name: Complete deployment record
+        if: ${{ always() && env.DEPLOYMENT_ID != '' && secrets.OPS_API_URL != '' }}
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then STATUS=success; else STATUS=failed; fi
+          ENV_NAME="${{ github.event.inputs.environment || 'production' }}"
+          curl -sS -X POST "${{ secrets.OPS_API_URL }}/ops/ci/deploy" \
+            -H 'Content-Type: application/json' \
+            -d "{\"environment\":\"${ENV_NAME}\",\"service\":\"api\",\"deploymentId\":\"${DEPLOYMENT_ID}\",\"status\":\"${STATUS}\",\"verification\":{\"workflow\":\"${{ github.workflow }}\",\"run\":\"${{ github.run_id }}\"}}"

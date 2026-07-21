@@ -9,11 +9,17 @@ export async function mergeCommerceOnLogin(token: string) {
   const tasks: Promise<unknown>[] = [];
   if (guestId) {
     tasks.push(cartApi.merge(guestId, token));
-  }
-  if (guestItems.length) {
+    tasks.push(
+      wishlistApi.merge(
+        guestItems.map((g) => g.variantId),
+        token,
+        guestId,
+      ),
+    );
+  } else if (guestItems.length) {
     tasks.push(wishlistApi.merge(guestItems.map((g) => g.variantId), token));
-    clearGuest();
   }
+  clearGuest();
 
   await Promise.allSettled(tasks);
 }

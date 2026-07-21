@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cmsApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
+import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 
 interface CmsPageProps {
   slug: string;
   fallbackTitle: string;
+  locale?: string;
 }
 
 export async function generateCmsMetadata(slug: string, fallbackTitle: string): Promise<Metadata> {
@@ -22,10 +24,10 @@ export async function generateCmsMetadata(slug: string, fallbackTitle: string): 
   }
 }
 
-export async function CmsPageContent({ slug, fallbackTitle }: CmsPageProps) {
+export async function CmsPageContent({ slug, fallbackTitle, locale }: CmsPageProps) {
   let page;
   try {
-    const res = await cmsApi.getPage(slug);
+    const res = await cmsApi.getPage(slug, locale ? { locale } : undefined);
     page = res.data;
   } catch {
     notFound();
@@ -33,12 +35,30 @@ export async function CmsPageContent({ slug, fallbackTitle }: CmsPageProps) {
 
   if (!page) notFound();
 
+  const blocks = page.blocks ?? [];
+  const hasStructuredBlocks = blocks.some((b) => b.componentKey !== 'rich_text') || blocks.length > 1;
+
+  if (hasStructuredBlocks && blocks.length) {
+    return (
+      <>
+        {page.pageType !== 'homepage' && <PageHeader title={page.title || fallbackTitle} />}
+        <CmsBlockRenderer blocks={blocks} />
+      </>
+    );
+  }
+
+  const richTextBlock = blocks.find((b) => b.componentKey === 'rich_text');
+  const html =
+    (richTextBlock?.props?.html as string | undefined) ??
+    page.content ??
+    '';
+
   return (
     <>
       <PageHeader title={page.title || fallbackTitle} />
       <div
         className="prose prose-sm max-w-none sm:prose-base"
-        dangerouslySetInnerHTML={{ __html: page.content }}
+        dangerouslySetInnerHTML={{ __html: html }}
       />
     </>
   );

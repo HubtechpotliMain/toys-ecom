@@ -44,6 +44,14 @@ export interface CustomerPreferences {
   notificationPush: boolean;
   language: string;
   marketingEmail?: boolean;
+  currency?: string;
+  theme?: string;
+  accessibility?: Record<string, unknown>;
+  favoriteCategoryIds?: string[];
+  favoriteBrandIds?: string[];
+  notificationLowStock?: boolean;
+  notificationPriceDrop?: boolean;
+  notificationBackInStock?: boolean;
 }
 
 export interface LoyaltyBalance {

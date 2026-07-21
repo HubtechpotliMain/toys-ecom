@@ -8,6 +8,7 @@
     "start": "next start --port 3002",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
     "clean": "rimraf .next"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.49.1",
     "@repo/config": "workspace:*",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",

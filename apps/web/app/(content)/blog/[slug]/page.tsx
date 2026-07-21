@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation';
 import { cmsApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { formatDate } from '@/lib/utils';
-import { absoluteUrl } from '@/lib/format';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { blogPostingJsonLd } from '@/lib/json-ld';
+import { blogMeta, fallbackMeta } from '@/lib/seo-engine';
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -17,19 +17,19 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   try {
     const res = await cmsApi.getBlog(slug);
     const post = res.data;
-    if (!post) return { title: 'Post Not Found' };
-    return {
-      title: post.metaTitle ?? post.title,
-      description: post.metaDescription ?? post.excerpt ?? undefined,
-      openGraph: {
-        title: post.title,
-        description: post.excerpt ?? undefined,
-        images: post.coverImageUrl ? [post.coverImageUrl] : undefined,
-        url: absoluteUrl(`/blog/${slug}`),
-      },
-    };
+    if (!post) return fallbackMeta('Post Not Found');
+    return blogMeta({
+      title: post.title,
+      slug: post.slug ?? slug,
+      metaTitle: post.metaTitle ?? null,
+      metaDescription: post.metaDescription ?? null,
+      excerpt: post.excerpt ?? null,
+      coverImageUrl: post.coverImageUrl ?? null,
+      authorName: post.authorName ?? null,
+      publishedAt: post.publishedAt ?? null,
+    });
   } catch {
-    return { title: 'Post Not Found' };
+    return fallbackMeta('Post Not Found');
   }
 }
 

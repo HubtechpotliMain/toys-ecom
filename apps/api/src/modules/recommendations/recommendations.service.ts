@@ -127,6 +127,30 @@ export class RecommendationsService implements OnModuleInit {
       case 'festival_picks':
         ids = (await this.repo.featured(limit)).map((p) => p.id);
         break;
+      case 'you_may_also_like':
+      case 'based_on_wishlist':
+      case 'based_on_cart':
+      case 'ai_recommendations':
+      case 'learning_toys':
+      case 'stem':
+      case 'seasonal':
+      case 'premium_picks': {
+        if (product) {
+          const similar = await this.repo.similarCategory(product.id, product.categoryId, limit);
+          ids = similar.map((s) => s.id);
+        } else {
+          ids = (await this.repo.featured(limit)).map((p) => p.id);
+        }
+        break;
+      }
+      case 'based_on_search':
+      case 'budget_picks':
+        ids = (await this.repo.discounted(limit)).map((p) => p.id);
+        break;
+      case 'age_based':
+        if (product) ids = (await this.repo.sameAge(product.ageMin, product.ageMax, product.id, limit)).map((p) => p.id);
+        else ids = (await this.repo.featured(limit)).map((p) => p.id);
+        break;
       default:
         ids = [];
     }

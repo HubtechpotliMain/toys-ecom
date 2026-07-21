@@ -2,24 +2,37 @@ import type { Metadata } from 'next';
 import { Cormorant_Garamond, Inter, Manrope, Playfair_Display } from 'next/font/google';
 import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
+import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter';
+import { CookieConsentBanner } from '@/components/security/CookieConsentBanner';
 import { Providers } from './providers';
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { getSiteUrl } from '@/lib/format';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { homepageGraphJsonLd } from '@/lib/json-ld';
 
 const display = Manrope({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
+  weight: ['700', '800'],
   variable: '--font-display',
   display: 'swap',
   preload: true,
+  adjustFontFallback: true,
 });
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap', preload: true });
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+  preload: true,
+  adjustFontFallback: true,
+});
 const signature = Cormorant_Garamond({
   subsets: ['latin'],
-  weight: ['500', '600'],
-  style: ['italic', 'normal'],
+  weight: ['600'],
+  style: ['italic'],
   variable: '--font-signature',
   display: 'swap',
+  preload: false,
+  adjustFontFallback: true,
 });
 const signatureFallback = Playfair_Display({
   subsets: ['latin'],
@@ -27,6 +40,7 @@ const signatureFallback = Playfair_Display({
   style: ['italic'],
   variable: '--font-signature-fallback',
   display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -67,12 +81,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
+        <JsonLd data={homepageGraphJsonLd()} />
       </head>
       <body
         className={`${display.variable} ${inter.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
       >
         <Providers>
           <CartInitializer />
+          <WebVitalsReporter />
+          <CookieConsentBanner />
           {children}
         </Providers>
       </body>

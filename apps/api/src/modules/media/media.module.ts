@@ -9,9 +9,10 @@ import { MediaDamService } from './media-dam.service';
 import { MediaAiService } from './media-ai.service';
 import { AuditModule } from '../audit/audit.module';
 import { AiModule } from '../ai/ai.module';
+import { SecurityModule } from '../security/security.module';
 
 @Module({
-  imports: [AuditModule, AiModule],
+  imports: [AuditModule, AiModule, SecurityModule],
   controllers: [MediaController, CustomerMediaController],
   providers: [
     MediaService,

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { ProductCard as ProductCardBase } from '@repo/ui/patterns/product-card';
 import { Scale } from 'lucide-react';
 import { Button } from '@repo/ui/button';
@@ -10,6 +9,8 @@ import { formatPrice, calculateDiscount } from '@/lib/format';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
 import { cn } from '@/lib/utils';
+import { OptimizedImage } from '@/components/performance/OptimizedImage';
+import { IMAGE_SIZE_PRESETS } from '@/lib/image-utils';
 
 interface ProductCardProps {
   product: ProductListItem;
@@ -60,11 +61,11 @@ export function ProductCard({ product, priority = false, onQuickView, onQuickAdd
           </Link>
         )}
         renderImage={({ src, alt, className }) => (
-          <Image
+          <OptimizedImage
             src={src}
             alt={alt}
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            sizes={IMAGE_SIZE_PRESETS.productCard}
             className={className}
             priority={priority}
           />

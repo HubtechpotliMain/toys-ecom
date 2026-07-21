@@ -1,18 +1,27 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { getHomepageData, getDiscoveryNav } from '@/lib/homepage';
+import { cmsApi } from '@/lib/api';
 import { Hero } from '@/components/hero/Hero';
-import { ChooseJourneySection } from '@/components/homepage/choose-journey';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
-import { ShopByPassion } from '@/components/home/ShopByPassion';
-import { ShopByAge } from '@/components/home/ShopByAge';
-import { BrandStrip } from '@/components/home/BrandStrip';
-import { FeaturedCollections } from '@/components/home/FeaturedCollections';
-import { WhyKhilona } from '@/components/home/WhyKhilona';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/json-ld';
 import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-background.constants';
+import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
+import { LazySection } from '@/components/performance/LazySection';
 
+const ChooseJourneySection = dynamic(() =>
+  import('@/components/homepage/choose-journey').then((m) => m.ChooseJourneySection),
+);
+const ShopByPassion = dynamic(() =>
+  import('@/components/home/ShopByPassion').then((m) => m.ShopByPassion),
+);
+const ShopByAge = dynamic(() => import('@/components/home/ShopByAge').then((m) => m.ShopByAge));
+const BrandStrip = dynamic(() => import('@/components/home/BrandStrip').then((m) => m.BrandStrip));
+const FeaturedCollections = dynamic(() =>
+  import('@/components/home/FeaturedCollections').then((m) => m.FeaturedCollections),
+);
+const WhyKhilona = dynamic(() => import('@/components/home/WhyKhilona').then((m) => m.WhyKhilona));
 const FeaturedProducts = dynamic(() =>
   import('@/components/home/ProductRails').then((m) => m.FeaturedProducts),
 );
@@ -28,6 +37,10 @@ const TestimonialsCarousel = dynamic(() =>
 );
 const NewsletterSection = dynamic(() =>
   import('@/components/home/NewsletterSection').then((m) => m.NewsletterSection),
+);
+const PersonalizedHomeRails = dynamic(
+  () => import('@/components/cx/PersonalizedHomeRails').then((m) => m.PersonalizedHomeRails),
+  { ssr: false },
 );
 
 export const revalidate = 60;
@@ -51,7 +64,54 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [data, discovery] = await Promise.all([getHomepageData(), getDiscoveryNav()]);
+  const [data, discovery, cmsHome] = await Promise.all([
+    getHomepageData(),
+    getDiscoveryNav(),
+    cmsApi.getCmsHomepage().catch(() => ({ data: null })),
+  ]);
+
+  const cmsBlocks = cmsHome.data?.blocks;
+  if (cmsBlocks?.length) {
+    const composition = new Set([
+      'shop_by_category',
+      'product_rail',
+      'brand_strip',
+      'featured_collections',
+      'testimonials',
+      'newsletter',
+    ]);
+    const visualBlocks = cmsBlocks.filter((b) => !composition.has(b.componentKey));
+
+    return (
+      <>
+        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={websiteJsonLd()} />
+        <CmsBlockRenderer blocks={visualBlocks} />
+        {cmsBlocks.some((b) => b.componentKey === 'shop_by_category') && (
+          <ShopByCategorySection data={data.shopByCategory} />
+        )}
+        {cmsBlocks
+          .filter((b) => b.componentKey === 'product_rail')
+          .map((b) => {
+            const source = String(b.props?.source ?? 'featured');
+            if (source === 'best') return <BestSellersCarousel key={b.id} products={data.bestSellers} />;
+            if (source === 'new') return <NewArrivals key={b.id} products={data.newArrivals} />;
+            if (source === 'trending') return <TrendingProducts key={b.id} products={data.trendingProducts} />;
+            return <FeaturedProducts key={b.id} products={data.featuredProducts} />;
+          })}
+        {cmsBlocks.some((b) => b.componentKey === 'brand_strip') && (
+          <BrandStrip brands={data.brands} />
+        )}
+        {cmsBlocks.some((b) => b.componentKey === 'featured_collections') && (
+          <FeaturedCollections collections={data.collections} />
+        )}
+        {cmsBlocks.some((b) => b.componentKey === 'testimonials') && (
+          <TestimonialsCarousel reviews={data.featuredReviews} />
+        )}
+        {cmsBlocks.some((b) => b.componentKey === 'newsletter') && <NewsletterSection />}
+      </>
+    );
+  }
 
   return (
     <>
@@ -83,19 +143,33 @@ export default async function HomePage() {
       <JsonLd data={websiteJsonLd()} />
 
       <Hero />
-      <ChooseJourneySection />
+      <LazySection minHeight="20rem">
+        <ChooseJourneySection />
+      </LazySection>
       <ShopByCategorySection data={data.shopByCategory} />
       <FeaturedProducts products={data.featuredProducts} />
-      <ShopByPassion interests={discovery?.interest ?? []} />
-      <ShopByAge />
-      <BrandStrip brands={data.brands} />
-      <FeaturedCollections collections={data.collections} />
+      <PersonalizedHomeRails />
+      <LazySection>
+        <ShopByPassion interests={discovery?.interest ?? []} />
+      </LazySection>
+      <LazySection>
+        <ShopByAge />
+      </LazySection>
+      <LazySection>
+        <BrandStrip brands={data.brands} />
+      </LazySection>
+      <LazySection>
+        <FeaturedCollections collections={data.collections} />
+      </LazySection>
       <BestSellersCarousel products={data.bestSellers} />
       <NewArrivals products={data.newArrivals} />
-      <TrendingProducts products={data.trendingProducts} />
-      <WhyKhilona />
+      <LazySection>
+        <TrendingProducts products={data.trendingProducts} />
+      </LazySection>
+      <LazySection>
+        <WhyKhilona />
+      </LazySection>
       <TestimonialsCarousel reviews={data.featuredReviews} />
-      <NewsletterSection />
-    </>
+      <NewsletterSection />    </>
   );
 }

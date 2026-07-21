@@ -25,13 +25,100 @@ const SHOP_BY_CATEGORY_CONFIG = {
 export async function seedCms({ db }: SeedContext) {
   await db
     .insert(pages)
-    .values({
-      title: 'About Us',
-      slug: 'about',
-      content: '<p>Khilona Junction is your premium toy destination.</p>',
-      isPublished: true,
-      publishedAt: new Date(),
-    })
+    .values([
+      {
+        title: 'About Us',
+        slug: 'about',
+        content: '<p>Khilona Junction is your premium toy destination.</p>',
+        pageType: 'about',
+        status: 'published',
+        locale: 'en',
+        blocks: [
+          {
+            id: 'about_hero',
+            componentKey: 'rich_text',
+            props: { html: '<p>Khilona Junction is your premium toy destination.</p>' },
+            sortOrder: 0,
+          },
+        ],
+        isPublished: true,
+        publishedAt: new Date(),
+        metaTitle: 'About Us | Khilona Junction',
+        metaDescription: 'Learn about Khilona Junction — premium toys for every imagination.',
+      },
+      {
+        title: 'Privacy Policy',
+        slug: 'privacy',
+        content: '<p>Your privacy matters to us.</p>',
+        pageType: 'policy',
+        status: 'published',
+        locale: 'en',
+        blocks: [
+          {
+            id: 'privacy_body',
+            componentKey: 'rich_text',
+            props: { html: '<p>Your privacy matters to us.</p>' },
+            sortOrder: 0,
+          },
+        ],
+        isPublished: true,
+        publishedAt: new Date(),
+      },
+      {
+        title: 'Terms of Service',
+        slug: 'terms',
+        content: '<p>Terms governing use of Khilona Junction.</p>',
+        pageType: 'policy',
+        status: 'published',
+        locale: 'en',
+        blocks: [
+          {
+            id: 'terms_body',
+            componentKey: 'rich_text',
+            props: { html: '<p>Terms governing use of Khilona Junction.</p>' },
+            sortOrder: 0,
+          },
+        ],
+        isPublished: true,
+        publishedAt: new Date(),
+      },
+      {
+        title: 'Shipping Policy',
+        slug: 'shipping-policy',
+        content: '<p>We ship across India with care.</p>',
+        pageType: 'policy',
+        status: 'published',
+        locale: 'en',
+        blocks: [
+          {
+            id: 'ship_body',
+            componentKey: 'rich_text',
+            props: { html: '<p>We ship across India with care.</p>' },
+            sortOrder: 0,
+          },
+        ],
+        isPublished: true,
+        publishedAt: new Date(),
+      },
+      {
+        title: 'Refund Policy',
+        slug: 'refund',
+        content: '<p>Returns accepted within 7 days for unused items.</p>',
+        pageType: 'policy',
+        status: 'published',
+        locale: 'en',
+        blocks: [
+          {
+            id: 'refund_body',
+            componentKey: 'rich_text',
+            props: { html: '<p>Returns accepted within 7 days for unused items.</p>' },
+            sortOrder: 0,
+          },
+        ],
+        isPublished: true,
+        publishedAt: new Date(),
+      },
+    ])
     .onConflictDoNothing();
 
   await db

@@ -7,8 +7,8 @@ import { ProductPageLayout } from '@/components/products/pdp';
 import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/json-ld';
-import { absoluteUrl } from '@/lib/format';
 import { getAccessToken, ensureGuestId } from '@/lib/auth-server';
+import { productMeta, fallbackMeta } from '@/lib/seo-engine';
 import type { ProductPagePayload } from '@repo/types';
 
 export const revalidate = 60;
@@ -24,28 +24,23 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     const token = await getAccessToken();
     const res = await catalogApi.getProduct(slug, token, guestId);
     const product = res.data;
-    if (!product) return { title: 'Product Not Found' };
-    const ogImage = product.ogImageUrl ?? product.imageUrl ?? product.images[0]?.url;
-    return {
-      title: product.metaTitle ?? product.name,
-      description: product.metaDescription ?? product.shortDescription ?? product.description ?? undefined,
-      alternates: product.canonicalUrl ? { canonical: product.canonicalUrl } : { canonical: absoluteUrl(`/products/${slug}`) },
-      openGraph: {
-        title: product.metaTitle ?? product.name,
-        description: product.metaDescription ?? product.shortDescription ?? undefined,
-        images: ogImage ? [ogImage] : undefined,
-        url: absoluteUrl(`/products/${slug}`),
-        type: 'website',
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title: product.metaTitle ?? product.name,
-        description: product.metaDescription ?? product.shortDescription ?? undefined,
-        images: ogImage ? [ogImage] : undefined,
-      },
-    };
+    if (!product) return fallbackMeta('Product Not Found');
+    return productMeta({
+      name: product.name,
+      slug: product.slug,
+      metaTitle: product.metaTitle,
+      metaDescription: product.metaDescription,
+      canonicalUrl: product.canonicalUrl,
+      ogImageUrl: product.ogImageUrl ?? product.imageUrl ?? product.images[0]?.url,
+      shortDescription: product.shortDescription,
+      description: product.description,
+      brand: product.brand,
+      basePrice: product.basePrice,
+      ageMin: product.ageMin,
+      ageMax: product.ageMax,
+    });
   } catch {
-    return { title: 'Product Not Found' };
+    return fallbackMeta('Product Not Found');
   }
 }
 

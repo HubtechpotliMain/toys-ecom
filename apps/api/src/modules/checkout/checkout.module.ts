@@ -11,6 +11,10 @@ import { InvoicesModule } from '../invoices/invoices.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { ProductAnalyticsModule } from '../plm/intelligence/product-analytics.module';
+import { MarketingModule } from '../marketing/marketing.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
+import { CxModule } from '../cx/cx.module';
+import { SecurityModule } from '../security/security.module';
 
 @Module({
   imports: [
@@ -24,6 +28,10 @@ import { ProductAnalyticsModule } from '../plm/intelligence/product-analytics.mo
     NotificationsModule,
     LoyaltyModule,
     ProductAnalyticsModule,
+    MarketingModule,
+    AnalyticsModule,
+    CxModule,
+    SecurityModule,
   ],
   controllers: [CheckoutController],
   providers: [CheckoutService],
