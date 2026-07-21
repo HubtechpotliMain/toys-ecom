@@ -209,6 +209,7 @@ export class IndexManagerService {
 
   async reindexAll() {
     const [job] = await this.repo.createIndexJob({ indexName: 'all', status: 'running', startedAt: new Date() });
+    if (!job) throw new Error('Failed to create index job');
     let total = 0;
 
     try {
@@ -255,6 +256,7 @@ export class IndexManagerService {
 
   async reindexIndex(indexName: string) {
     const [job] = await this.repo.createIndexJob({ indexName, status: 'running', startedAt: new Date() });
+    if (!job) throw new Error('Failed to create index job');
     try {
       let count = 0;
       switch (indexName) {

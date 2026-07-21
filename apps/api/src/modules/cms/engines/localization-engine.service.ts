@@ -156,6 +156,7 @@ export class LocalizationEngineService {
       const [tr] = await this.repo.findPublishedTranslationBySlug(slug, locale);
       if (tr) {
         const [page] = await this.repo.findPageById(tr.pageId);
+        if (!page) return null;
         return {
           ...page,
           locale: tr.locale,

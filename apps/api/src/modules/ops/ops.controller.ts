@@ -16,9 +16,7 @@ import {
   IsString,
 } from 'class-validator';
 import type { Response } from 'express';
-import { Public } from '../../common/decorators/public.decorator';
-import { AdminOnly } from '../../common/decorators/admin-only.decorator';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { OpsService } from './ops.service';
 
 class DeployCiDto {
@@ -121,6 +119,7 @@ export class OpsController {
       metadata: dto.metadata,
     });
     if (dto.status === 'success' || dto.status === 'failed') {
+      if (!started) throw new Error('Failed to start deployment');
       return this.ops.completeDeployment(started.id, {
         status: dto.status,
         verification: dto.verification,
@@ -149,6 +148,7 @@ export class OpsController {
       schedule: dto.schedule,
     });
     if (dto.status) {
+      if (!job) throw new Error('Failed to start backup');
       return this.ops.completeBackup(job.id, {
         status: dto.status,
         storageUri: dto.storageUri,

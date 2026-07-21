@@ -3,10 +3,16 @@
  * Safe no-op when packages / env are absent.
  */
 export async function initObservability(): Promise<void> {
+  const dynamicImport = new Function('m', 'return import(m)') as (
+    m: string,
+  ) => Promise<Record<string, unknown>>;
+
   const dsn = process.env.SENTRY_DSN;
   if (dsn) {
     try {
-      const Sentry = await import('@sentry/node');
+      const Sentry = (await dynamicImport('@sentry/node')) as {
+        init: (opts: Record<string, unknown>) => void;
+      };
       Sentry.init({
         dsn,
         environment: process.env.OPS_ENVIRONMENT || process.env.NODE_ENV || 'development',
@@ -20,9 +26,22 @@ export async function initObservability(): Promise<void> {
   const otlp = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   if (otlp) {
     try {
-      const { NodeSDK } = await import('@opentelemetry/sdk-node');
-      const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-http');
-      const { getNodeAutoInstrumentations } = await import('@opentelemetry/auto-instrumentations-node');
+      const { NodeSDK } = (await dynamicImport('@opentelemetry/sdk-node')) as {
+        NodeSDK: new (opts: Record<string, unknown>) => {
+          start: () => Promise<void> | void;
+          shutdown: () => Promise<void>;
+        };
+      };
+      const { OTLPTraceExporter } = (await dynamicImport(
+        '@opentelemetry/exporter-trace-otlp-http',
+      )) as {
+        OTLPTraceExporter: new (opts: { url: string }) => unknown;
+      };
+      const { getNodeAutoInstrumentations } = (await dynamicImport(
+        '@opentelemetry/auto-instrumentations-node',
+      )) as {
+        getNodeAutoInstrumentations: () => unknown;
+      };
       const sdk = new NodeSDK({
         traceExporter: new OTLPTraceExporter({ url: otlp }),
         instrumentations: [getNodeAutoInstrumentations()],

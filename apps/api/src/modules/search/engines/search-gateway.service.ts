@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MeiliSearch } from 'meilisearch';
-import { AppConfigService } from '../../config/config.service';
+import { AppConfigService } from '../../../config/config.service';
 import { INDEX_CONFIG, SEARCH_INDEXES, SearchIndexName } from '../search.constants';
 
 export interface MeiliSearchOptions {

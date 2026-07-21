@@ -66,7 +66,8 @@ export class SlugManagerService {
         notes: `Auto-generated from slug change: ${entityType}/${entityId}`,
       });
     } else {
-      await this.repo.updateRedirect(existing[0].id, { toPath: newPath, isActive: true });
+      const row = existing[0];
+      if (row) await this.repo.updateRedirect(row.id, { toPath: newPath, isActive: true });
     }
   }
 

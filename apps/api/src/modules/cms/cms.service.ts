@@ -335,7 +335,9 @@ export class CmsService {
   getCmsPage(id: string) { return this.pages.getById(id); }
   async getPublishedPage(slug: string, opts?: { locale?: string; segments?: string[]; device?: PersonalizationContext['device'] }) {
     const locale = opts?.locale ?? 'en';
-    let page = await this.localization.resolvePublished(slug, locale);
+    let page: Awaited<ReturnType<typeof this.localization.resolvePublished>> | Awaited<
+      ReturnType<typeof this.pages.getPublishedBySlug>
+    > | null = await this.localization.resolvePublished(slug, locale);
     if (!page) {
       try {
         page = await this.pages.getPublishedBySlug(slug);

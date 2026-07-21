@@ -74,8 +74,26 @@ export class SearchService implements OnModuleInit {
       };
     }
 
-    const cacheKey = this.cache.buildCacheKey(query, filters ?? {}, limit, offset);
-    const cached = await this.cache.get<Awaited<ReturnType<SearchService['search']>>>(`results`, cacheKey);
+    const cacheKey = this.cache.buildCacheKey(
+      query,
+      { ...(filters ?? {}) } as Record<string, unknown>,
+      limit,
+      offset,
+    );
+    type SearchResult = {
+      products: unknown[];
+      categories: unknown[];
+      brands: unknown[];
+      collections: unknown[];
+      blogs: unknown[];
+      suggestions: string[];
+      trending: string[];
+      query: string;
+      total: number;
+      latencyMs: number;
+      [key: string]: unknown;
+    };
+    const cached = await this.cache.get<SearchResult>(`results`, cacheKey);
     if (cached) {
       void this.perfMetrics?.recordLatency('search_latency', cached.latencyMs ?? 0);
       return cached;
@@ -179,7 +197,7 @@ export class SearchService implements OnModuleInit {
       query,
       resultCount: total,
       latencyMs,
-      filters: filters ?? {},
+      filters: { ...(filters ?? {}) } as Record<string, unknown>,
       userId: opts?.userId,
       sessionId: opts?.sessionId,
       source: opts?.source,
