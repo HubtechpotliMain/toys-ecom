@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { seoApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
-import { cn } from '@repo/ui/lib/utils';
+import { cn } from '@repo/ui/utils';
 
 // ─── Tab types ───────────────────────────────────────────────────────────────
 
