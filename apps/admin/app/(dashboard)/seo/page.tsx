@@ -694,7 +694,7 @@ function SchemaTab() {
         </CardContent>
       </Card>
 
-      {orgSchema && (
+      {orgSchema != null ? (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -716,7 +716,7 @@ function SchemaTab() {
             </pre>
           </CardContent>
         </Card>
-      )}
+      ) : null}
     </div>
   );
 }
