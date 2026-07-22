@@ -75,7 +75,7 @@ function RankList({
 
 export function AnalyticsDashboardView({ slug, title }: { slug: string; title: string }) {
   const [days, setDays] = useState(30);
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.analyticsPlatform.dashboard(slug, days),
     queryFn: async () => {
       const res = await analyticsPlatformApi.dashboard(slug, days);
@@ -87,7 +87,7 @@ export function AnalyticsDashboardView({ slug, title }: { slug: string; title: s
     return (
       <>
         <PageHeader title={title} />
-        <ErrorState onRetry={() => refetch()} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       </>
     );
   }

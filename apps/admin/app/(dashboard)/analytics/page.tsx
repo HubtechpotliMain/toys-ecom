@@ -23,7 +23,7 @@ const links = [
 ];
 
 export default function AnalyticsHubPage() {
-  const { data, isError, refetch, isLoading } = useQuery({
+  const { data, isError, error, refetch, isLoading } = useQuery({
     queryKey: queryKeys.analyticsPlatform.overview(7),
     queryFn: async () => {
       const res = await analyticsPlatformApi.overview(7);
@@ -40,7 +40,7 @@ export default function AnalyticsHubPage() {
     return (
       <>
         <PageHeader title="Analytics" description="Enterprise Analytics & BI Platform" />
-        <ErrorState onRetry={() => refetch()} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       </>
     );
   }

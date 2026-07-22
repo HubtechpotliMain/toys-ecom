@@ -41,7 +41,7 @@ function ScoreBadge({ score }: { score: number }) {
 // ─── Dashboard Tab ────────────────────────────────────────────────────────────
 
 function DashboardTab() {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.seo.dashboard,
     queryFn: async () => {
       const res = await seoApi.getDashboard();
@@ -52,7 +52,7 @@ function DashboardTab() {
     },
   });
 
-  if (isError) return <ErrorState onRetry={() => refetch()} />;
+  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isLoading) return <div className="animate-pulse h-64 rounded-lg bg-muted" />;
 
   return (

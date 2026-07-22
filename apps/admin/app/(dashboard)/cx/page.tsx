@@ -11,7 +11,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { Activity, Gift, Heart, Sparkles, TrendingUp, Users } from 'lucide-react';
 
 export default function CxOverviewPage() {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.cx.overview(30),
     queryFn: async () => {
       const res = await cxApi.getOverview(30);
@@ -28,7 +28,7 @@ export default function CxOverviewPage() {
     },
   });
 
-  if (isError) return <ErrorState onRetry={() => refetch()} />;
+  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const stats = [
     { label: 'CX Profiles', value: data?.profiles ?? 0, icon: Users, href: '/cx/preferences' },

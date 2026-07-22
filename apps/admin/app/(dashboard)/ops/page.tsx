@@ -18,7 +18,7 @@ const links = [
 ];
 
 export default function OpsHubPage() {
-  const { data, isError, refetch, isLoading } = useQuery({
+  const { data, isError, error, refetch, isLoading } = useQuery({
     queryKey: queryKeys.ops.dashboard,
     queryFn: async () => {
       const res = await opsApi.dashboard();
@@ -38,7 +38,7 @@ export default function OpsHubPage() {
     return (
       <>
         <PageHeader title="Ops Hub" description="Enterprise Production & Platform Operations" />
-        <ErrorState onRetry={() => refetch()} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       </>
     );
   }

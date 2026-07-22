@@ -11,7 +11,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { FileText, HelpCircle, Image, LayoutTemplate, ListOrdered, Puzzle, Shield } from 'lucide-react';
 
 export default function CmsHubPage() {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.cms.overview,
     queryFn: async () => {
       const res = await cmsExperienceApi.getOverview();
@@ -27,7 +27,7 @@ export default function CmsHubPage() {
     },
   });
 
-  if (isError) return <ErrorState onRetry={() => refetch()} />;
+  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const cards = [
     { label: 'Published Pages', value: data?.pages?.published ?? 0, sub: `${data?.pages?.draft ?? 0} drafts`, href: '/cms/pages', icon: FileText },

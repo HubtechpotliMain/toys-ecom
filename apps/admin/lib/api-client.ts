@@ -16,6 +16,25 @@ export class ApiError extends Error {
   }
 }
 
+/** Human-readable message for React Query / ErrorState. */
+export function getQueryErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 0) return error.message;
+    if (error.status === 401) return 'Session expired — please sign in again.';
+    if (error.status === 403) return 'You do not have permission for this action.';
+    if (error.status === 404) return error.message || 'Resource not found (404).';
+    if (error.status >= 500) return error.message || `Server error (${error.status}).`;
+    return error.message || `Request failed (${error.status}).`;
+  }
+  if (error instanceof Error && error.message) {
+    if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
+      return `Cannot reach API at ${API_BASE}. Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`;
+    }
+    return error.message;
+  }
+  return 'Something went wrong.';
+}
+
 export function setAuthToken(token: string): void {
   useAdminAuthStore.getState().setAccessToken(token);
   if (typeof window !== 'undefined') window.localStorage.setItem('admin_access_token', token);
@@ -34,12 +53,39 @@ export function hydrateAuthFromStorage(): void {
   if (token) {
     useAdminAuthStore.getState().setAccessToken(token);
   }
+  if (
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.includes('127.0.0.1') &&
+    /localhost|127\.0\.0\.1/.test(API_BASE)
+  ) {
+    console.error(
+      `[admin-api] NEXT_PUBLIC_API_URL points at ${API_BASE} while the admin app is on ${window.location.origin}. Set NEXT_PUBLIC_API_URL to your Railway API (…/v1) and redeploy.`,
+    );
+  }
 }
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined | null>;
 };
+
+/** Strip a leading `/admin` so callers never produce `/v1/admin/admin/...`. */
+function normalizeAdminPath(path: string): string {
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    return path.slice('/admin'.length) || '/';
+  }
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
+async function parseJsonResponse<T>(response: Response): Promise<ApiResponse<T> | null> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as ApiResponse<T>;
+  } catch {
+    return null;
+  }
+}
 
 async function refreshAdminToken(): Promise<string | null> {
   try {
@@ -50,8 +96,8 @@ async function refreshAdminToken(): Promise<string | null> {
       credentials: 'include',
       body: JSON.stringify({}),
     });
-    const json = (await res.json()) as ApiResponse<{ tokens: { accessToken: string } }>;
-    if (!res.ok || !json.success) return null;
+    const json = await parseJsonResponse<{ tokens: { accessToken: string } }>(res);
+    if (!res.ok || !json?.success) return null;
     const token = json.data?.tokens?.accessToken;
     if (!token) return null;
     setAuthToken(token);
@@ -63,8 +109,9 @@ async function refreshAdminToken(): Promise<string | null> {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
   const { body, params, headers: customHeaders, ...rest } = options;
+  const normalizedPath = normalizeAdminPath(path);
 
-  const url = new URL(`${API_BASE}${ADMIN_PREFIX}${path}`);
+  const url = new URL(`${API_BASE}${ADMIN_PREFIX}${normalizedPath}`);
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
@@ -91,45 +138,66 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     }
   }
 
-  const response = await fetch(url.toString(), {
-    ...rest,
-    headers,
-    credentials: 'include',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      ...rest,
+      headers,
+      credentials: 'include',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Network error';
+    throw new ApiError(
+      `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`,
+      'NETWORK_ERROR',
+      0,
+    );
+  }
 
-  const json = (await response.json()) as ApiResponse<T>;
+  const json = await parseJsonResponse<T>(response);
 
   // If access token expired but refresh cookie exists, auto-refresh once and retry.
   if (response.status === 401) {
     const refreshed = await refreshAdminToken();
     if (refreshed) {
       const retryHeaders: HeadersInit = { ...headers, Authorization: `Bearer ${refreshed}` } as never;
-      const retryRes = await fetch(url.toString(), {
-        ...rest,
-        headers: retryHeaders,
-        credentials: 'include',
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-      });
-      const retryJson = (await retryRes.json()) as ApiResponse<T>;
-      if (!retryRes.ok || !retryJson.success) {
+      let retryRes: Response;
+      try {
+        retryRes = await fetch(url.toString(), {
+          ...rest,
+          headers: retryHeaders,
+          credentials: 'include',
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : 'Network error';
         throw new ApiError(
-          retryJson.error?.message ?? 'Request failed',
-          retryJson.error?.code ?? 'UNKNOWN_ERROR',
+          `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`,
+          'NETWORK_ERROR',
+          0,
+        );
+      }
+      const retryJson = await parseJsonResponse<T>(retryRes);
+      if (!retryRes.ok || !retryJson?.success) {
+        throw new ApiError(
+          retryJson?.error?.message ?? `Request failed (${retryRes.status})`,
+          retryJson?.error?.code ?? 'UNKNOWN_ERROR',
           retryRes.status,
-          retryJson.error?.details,
+          retryJson?.error?.details,
         );
       }
       return retryJson;
     }
   }
 
-  if (!response.ok || !json.success) {
+  if (!response.ok || !json?.success) {
     throw new ApiError(
-      json.error?.message ?? 'Request failed',
-      json.error?.code ?? 'UNKNOWN_ERROR',
+      json?.error?.message ??
+        (response.status ? `Request failed (${response.status})` : 'Request failed'),
+      json?.error?.code ?? 'UNKNOWN_ERROR',
       response.status,
-      json.error?.details,
+      json?.error?.details,
     );
   }
 

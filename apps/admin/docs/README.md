@@ -5,6 +5,14 @@
 **Port:** 3002 (development)  
 **Deploy:** Vercel
 
+### Production connectivity (required)
+
+If most dashboard sections show **Something went wrong** after ~1s, the browser cannot reach the API.
+
+1. **Vercel → `toys-ecom-admin` env:** set `NEXT_PUBLIC_API_URL=https://<your-railway-api-host>/v1` and **redeploy** (value is baked into the client bundle at build time).
+2. **Railway API env:** set `CORS_ORIGINS` to include the admin origin(s), e.g. `https://<admin>.vercel.app,https://<web>.vercel.app` (comma-separated; keep localhost entries for local dev if needed).
+3. Confirm in DevTools Network: requests go to the Railway host (not `localhost:3001`), status 200 (not CORS blocked / 401).
+
 ---
 
 ## Purpose

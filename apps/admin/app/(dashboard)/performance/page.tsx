@@ -21,7 +21,7 @@ const links = [
 ];
 
 export default function PerformanceHubPage() {
-  const { data, isError, refetch, isLoading } = useQuery({
+  const { data, isError, error, refetch, isLoading } = useQuery({
     queryKey: queryKeys.performance.overview,
     queryFn: async () => {
       const res = await performanceApi.overview();
@@ -37,7 +37,7 @@ export default function PerformanceHubPage() {
     return (
       <>
         <PageHeader title="Performance Hub" description="Enterprise Performance Engineering Platform" />
-        <ErrorState onRetry={() => refetch()} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       </>
     );
   }

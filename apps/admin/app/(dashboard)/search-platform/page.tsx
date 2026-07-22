@@ -25,7 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
 const INDEX_NAMES = ['products', 'categories', 'brands', 'collections', 'blogs'];
 
 function DashboardTab() {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.searchPlatform.analytics,
     queryFn: async () => {
       const res = await searchPlatformApi.getAnalytics();
@@ -39,7 +39,7 @@ function DashboardTab() {
     },
   });
 
-  if (isError) return <ErrorState onRetry={() => refetch()} />;
+  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isLoading) return <div className="animate-pulse h-64 rounded-lg bg-muted" />;
 
   return (

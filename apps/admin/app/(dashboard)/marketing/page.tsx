@@ -11,7 +11,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { Ticket, Percent, Megaphone, Users, Workflow } from 'lucide-react';
 
 export default function MarketingOverviewPage() {
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.marketing.overview,
     queryFn: async () => {
       const res = await marketingApi.getOverview();
@@ -26,7 +26,7 @@ export default function MarketingOverviewPage() {
     },
   });
 
-  if (isError) return <ErrorState onRetry={() => refetch()} />;
+  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const stats = [
     { label: 'Active Coupons', value: data?.coupons?.active ?? 0, total: data?.coupons?.total ?? 0, icon: Ticket, href: '/marketing/coupons' },

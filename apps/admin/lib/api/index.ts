@@ -506,96 +506,96 @@ export const supportApi = {
 };
 
 export const seoApi = {
-  // Metadata
-  getMetadata: (path: string) => apiClient.get('/admin/seo/metadata', { path }),
-  listMetadata: (page = 1, limit = 50) => apiClient.get('/admin/seo/metadata/list', { page, limit }),
-  upsertMetadata: (data: unknown) => apiClient.post('/admin/seo/metadata', data),
-  upsertEntityMetadata: (data: unknown) => apiClient.post('/admin/seo/metadata/entity', data),
-  deleteMetadata: (id: string) => apiClient.delete(`/admin/seo/metadata/${id}`),
+  // Metadata (apiClient already prefixes /admin → /v1/admin/seo/...)
+  getMetadata: (path: string) => apiClient.get('/seo/metadata', { path }),
+  listMetadata: (page = 1, limit = 50) => apiClient.get('/seo/metadata/list', { page, limit }),
+  upsertMetadata: (data: unknown) => apiClient.post('/seo/metadata', data),
+  upsertEntityMetadata: (data: unknown) => apiClient.post('/seo/metadata/entity', data),
+  deleteMetadata: (id: string) => apiClient.delete(`/seo/metadata/${id}`),
 
   // Templates
-  listTemplates: () => apiClient.get('/admin/seo/templates'),
-  getTemplate: (entityType: string) => apiClient.get(`/admin/seo/templates/${entityType}`),
-  upsertTemplate: (data: unknown) => apiClient.post('/admin/seo/templates', data),
+  listTemplates: () => apiClient.get('/seo/templates'),
+  getTemplate: (entityType: string) => apiClient.get(`/seo/templates/${entityType}`),
+  upsertTemplate: (data: unknown) => apiClient.post('/seo/templates', data),
 
   // Redirects
-  listRedirects: (page = 1, limit = 100) => apiClient.get('/admin/seo/redirects', { page, limit }),
-  createRedirect: (data: unknown) => apiClient.post('/admin/seo/redirects', data),
-  updateRedirect: (id: string, data: unknown) => apiClient.patch(`/admin/seo/redirects/${id}`, data),
-  deleteRedirect: (id: string) => apiClient.delete(`/admin/seo/redirects/${id}`),
+  listRedirects: (page = 1, limit = 100) => apiClient.get('/seo/redirects', { page, limit }),
+  createRedirect: (data: unknown) => apiClient.post('/seo/redirects', data),
+  updateRedirect: (id: string, data: unknown) => apiClient.patch(`/seo/redirects/${id}`, data),
+  deleteRedirect: (id: string) => apiClient.delete(`/seo/redirects/${id}`),
 
   // Slug
   generateSlug: (input: string) => apiClient.get('/seo/slug/generate', { input }),
   validateSlug: (slug: string) => apiClient.get('/seo/slug/validate', { slug }),
   getSlugHistory: (entityType: string, entityId: string) =>
-    apiClient.get(`/admin/seo/slug/history/${entityType}/${entityId}`),
-  onSlugChange: (data: unknown) => apiClient.post('/admin/seo/slug/change', data),
+    apiClient.get(`/seo/slug/history/${entityType}/${entityId}`),
+  onSlugChange: (data: unknown) => apiClient.post('/seo/slug/change', data),
 
   // Schemas
   getOrgSchema: () => apiClient.get('/seo/schemas/organization'),
   getWebsiteSchema: () => apiClient.get('/seo/schemas/website'),
-  previewProductSchema: (data: unknown) => apiClient.post('/admin/seo/schemas/product', data),
-  previewCollectionSchema: (data: unknown) => apiClient.post('/admin/seo/schemas/collection', data),
-  previewArticleSchema: (data: unknown) => apiClient.post('/admin/seo/schemas/article', data),
+  previewProductSchema: (data: unknown) => apiClient.post('/seo/schemas/product', data),
+  previewCollectionSchema: (data: unknown) => apiClient.post('/seo/schemas/collection', data),
+  previewArticleSchema: (data: unknown) => apiClient.post('/seo/schemas/article', data),
 
   // Audit
-  auditEntity: (data: unknown) => apiClient.post('/admin/seo/audit', data),
+  auditEntity: (data: unknown) => apiClient.post('/seo/audit', data),
   listAudits: (entityType?: string, page = 1, limit = 50) =>
-    apiClient.get('/admin/seo/audit/list', { ...(entityType && { entityType }), page, limit }),
+    apiClient.get('/seo/audit/list', { ...(entityType && { entityType }), page, limit }),
   getAudit: (entityType: string, entityId: string) =>
-    apiClient.get(`/admin/seo/audit/${entityType}/${entityId}`),
+    apiClient.get(`/seo/audit/${entityType}/${entityId}`),
 
   // Scores
   getLowScores: (threshold = 50, limit = 50) =>
-    apiClient.get('/admin/seo/scores/low', { threshold, limit }),
+    apiClient.get('/seo/scores/low', { threshold, limit }),
   getScore: (entityType: string, entityId: string) =>
-    apiClient.get(`/admin/seo/scores/${entityType}/${entityId}`),
+    apiClient.get(`/seo/scores/${entityType}/${entityId}`),
 
   // FAQs
   listFaqs: (entityType: string, entityId: string) =>
     apiClient.get(`/seo/faqs/${entityType}/${entityId}`),
-  addFaq: (data: unknown) => apiClient.post('/admin/seo/faqs', data),
-  updateFaq: (id: string, data: unknown) => apiClient.patch(`/admin/seo/faqs/${id}`, data),
-  deleteFaq: (id: string) => apiClient.delete(`/admin/seo/faqs/${id}`),
-  bulkFaqs: (items: unknown[]) => apiClient.post('/admin/seo/faqs/bulk', { items }),
+  addFaq: (data: unknown) => apiClient.post('/seo/faqs', data),
+  updateFaq: (id: string, data: unknown) => apiClient.patch(`/seo/faqs/${id}`, data),
+  deleteFaq: (id: string) => apiClient.delete(`/seo/faqs/${id}`),
+  bulkFaqs: (items: unknown[]) => apiClient.post('/seo/faqs/bulk', { items }),
 
   // Keywords
   listKeywords: (entityType: string, entityId: string) =>
-    apiClient.get(`/admin/seo/keywords/${entityType}/${entityId}`),
-  addKeyword: (data: unknown) => apiClient.post('/admin/seo/keywords', data),
-  deleteKeyword: (id: string) => apiClient.delete(`/admin/seo/keywords/${id}`),
+    apiClient.get(`/seo/keywords/${entityType}/${entityId}`),
+  addKeyword: (data: unknown) => apiClient.post('/seo/keywords', data),
+  deleteKeyword: (id: string) => apiClient.delete(`/seo/keywords/${id}`),
 
   // Internal Links
   listLinks: (entityType: string, entityId: string) =>
-    apiClient.get(`/admin/seo/links/${entityType}/${entityId}`),
-  addLink: (data: unknown) => apiClient.post('/admin/seo/links', data),
+    apiClient.get(`/seo/links/${entityType}/${entityId}`),
+  addLink: (data: unknown) => apiClient.post('/seo/links', data),
 
   // Sitemap
-  processSitemap: () => apiClient.post('/admin/seo/sitemap/process'),
+  processSitemap: () => apiClient.post('/seo/sitemap/process'),
 
   // Dashboard
-  getDashboard: () => apiClient.get('/admin/seo/dashboard'),
+  getDashboard: () => apiClient.get('/seo/dashboard'),
 
   // AI generation
   generate: (data: unknown) => apiClient.post('/ai/seo/generate', data),
 };
 
 export const searchPlatformApi = {
-  getAnalytics: () => apiClient.get('/admin/search/analytics'),
-  getIndexStatus: () => apiClient.get('/admin/search/index-status'),
-  listJobs: () => apiClient.get('/admin/search/jobs'),
-  reindexAll: () => apiClient.post('/admin/search/reindex'),
-  reindexIndex: (indexName: string) => apiClient.post(`/admin/search/reindex/${indexName}`),
-  listSynonyms: () => apiClient.get('/admin/search/synonyms'),
-  upsertSynonym: (data: { term: string; synonyms: string[] }) => apiClient.post('/admin/search/synonyms', data),
-  deleteSynonym: (id: string) => apiClient.delete(`/admin/search/synonyms/${id}`),
-  listStopWords: () => apiClient.get('/admin/search/stop-words'),
-  addStopWord: (word: string) => apiClient.post('/admin/search/stop-words', { word }),
-  deleteStopWord: (id: string) => apiClient.delete(`/admin/search/stop-words/${id}`),
-  listRules: () => apiClient.get('/admin/search/rules'),
-  createRule: (data: unknown) => apiClient.post('/admin/search/rules', data),
-  updateRule: (id: string, data: unknown) => apiClient.patch(`/admin/search/rules/${id}`, data),
-  deleteRule: (id: string) => apiClient.delete(`/admin/search/rules/${id}`),
+  getAnalytics: () => apiClient.get('/search/analytics'),
+  getIndexStatus: () => apiClient.get('/search/index-status'),
+  listJobs: () => apiClient.get('/search/jobs'),
+  reindexAll: () => apiClient.post('/search/reindex'),
+  reindexIndex: (indexName: string) => apiClient.post(`/search/reindex/${indexName}`),
+  listSynonyms: () => apiClient.get('/search/synonyms'),
+  upsertSynonym: (data: { term: string; synonyms: string[] }) => apiClient.post('/search/synonyms', data),
+  deleteSynonym: (id: string) => apiClient.delete(`/search/synonyms/${id}`),
+  listStopWords: () => apiClient.get('/search/stop-words'),
+  addStopWord: (word: string) => apiClient.post('/search/stop-words', { word }),
+  deleteStopWord: (id: string) => apiClient.delete(`/search/stop-words/${id}`),
+  listRules: () => apiClient.get('/search/rules'),
+  createRule: (data: unknown) => apiClient.post('/search/rules', data),
+  updateRule: (id: string, data: unknown) => apiClient.patch(`/search/rules/${id}`, data),
+  deleteRule: (id: string) => apiClient.delete(`/search/rules/${id}`),
 };
 
 export const marketingApi = {
