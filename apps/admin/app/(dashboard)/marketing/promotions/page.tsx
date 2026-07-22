@@ -84,7 +84,7 @@ export default function MarketingPromotionsPage() {
       <PageHeader
         title="Promotions"
         description="Flash sales, festival offers, seasonal campaigns, and time-bound discounts"
-        action={
+        actions={
           <Button disabled title="Create form coming soon">
             Create Promotion
           </Button>

@@ -14,6 +14,7 @@ export function OptimizedImage({
   loading,
   placeholder,
   blurDataURL,
+  alt = '',
   ...props
 }: OptimizedImageProps) {
   const customBlur = pickBlurHash(blurHash);
@@ -22,6 +23,7 @@ export function OptimizedImage({
   return (
     <Image
       {...props}
+      alt={alt}
       priority={priority}
       loading={loading ?? (priority ? undefined : 'lazy')}
       placeholder={useBlur ? 'blur' : 'empty'}

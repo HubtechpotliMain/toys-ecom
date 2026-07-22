@@ -92,7 +92,7 @@ export default function MarketingCouponsPage() {
       <PageHeader
         title="Coupons"
         description="Manage discount codes with rules, applicability, and stacking"
-        action={
+        actions={
           <Button disabled title="Create form coming soon">
             Create Coupon
           </Button>

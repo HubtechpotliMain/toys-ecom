@@ -64,7 +64,7 @@ export default function GiftFinderPage() {
         <form onSubmit={(e) => void handleSubmit(e)} className="mx-auto mt-8 max-w-2xl space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Child's age</label>
+              <label className="mb-1.5 block text-sm font-medium">Child age</label>
               <input
                 type="text"
                 placeholder="e.g. 4 years"
