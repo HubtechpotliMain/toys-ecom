@@ -28,6 +28,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build workspace packages
+        run: |
+          pnpm --filter @repo/types build
+          pnpm --filter @repo/utils build
+          pnpm --filter @repo/database build
+
       - name: Security unit tests
         run: pnpm --filter @toy-ecom/api exec vitest run test/security-platform.spec.ts test/security-phase18.spec.ts
 

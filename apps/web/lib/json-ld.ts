@@ -148,11 +148,13 @@ export function productJsonLd(product: ProductPagePayload | {
     },
   };
 
-  if (reviewSummary.reviewCount > 0 && reviewSummary.averageRating > 0) {
+  const reviewCount = Number(reviewSummary.reviewCount) || 0;
+  const averageRating = Number(reviewSummary.averageRating) || 0;
+  if (reviewCount > 0 && averageRating > 0) {
     jsonLd.aggregateRating = {
       '@type': 'AggregateRating',
-      ratingValue: reviewSummary.averageRating.toFixed(1),
-      reviewCount: reviewSummary.reviewCount,
+      ratingValue: averageRating.toFixed(1),
+      reviewCount,
       bestRating: 5,
       worstRating: 1,
     };

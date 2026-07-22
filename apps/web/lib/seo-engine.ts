@@ -156,7 +156,9 @@ export function buildMetadata(
 
   const ogTitle = ctx.og?.title ?? title;
   const ogDescription = ctx.og?.description ?? description;
-  const ogType = ctx.og?.type ?? (ctx.pageType === 'blog' ? 'article' : 'website');
+  const rawOgType = ctx.og?.type ?? (ctx.pageType === 'blog' ? 'article' : 'website');
+  // Next Metadata OpenGraph types only allow website | article (not product).
+  const ogType: 'website' | 'article' = rawOgType === 'article' ? 'article' : 'website';
 
   const twitterTitle = ctx.twitter?.title ?? ogTitle;
   const twitterDescription = ctx.twitter?.description ?? ogDescription;

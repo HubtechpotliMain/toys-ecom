@@ -57,6 +57,8 @@ export interface Category {
 }
 
 export interface CategoryDetail extends Category {
+  metaTitle?: string | null;
+  metaDescription?: string | null;
   exploreCanonicalPath?: string | null;
   subcategories: Array<{
     id: string;
@@ -73,6 +75,8 @@ export interface Brand {
   slug: string;
   description: string | null;
   logoUrl: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
 }
 
 export interface Collection {

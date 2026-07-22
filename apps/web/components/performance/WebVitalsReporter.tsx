@@ -65,7 +65,7 @@ export function WebVitalsReporter() {
             if (entry.duration) reportOnce('inp', Math.round(entry.duration));
           }
         });
-        inpObs.observe({ type: 'event', buffered: true, durationThreshold: 40 });
+        inpObs.observe({ type: 'event', buffered: true, durationThreshold: 40 } as PerformanceObserverInit);
       } catch {
         /* unsupported */
       }

@@ -48,9 +48,8 @@ export function SearchCommand() {
         <form onSubmit={submit} className="space-y-3">
           <SearchInput
             value={query}
-            onChange={(e) => void search(e.target.value)}
+            onChange={(value) => void search(value)}
             placeholder="Search toys, brands, categories…"
-            autoFocus
           />
           {results.length > 0 && (
             <ul className="space-y-1">

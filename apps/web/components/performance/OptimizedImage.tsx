@@ -1,7 +1,7 @@
 import Image, { type ImageProps } from 'next/image';
 import { IMAGE_BLUR_DATA_URL, pickBlurHash } from '@/lib/image-utils';
 
-type OptimizedImageProps = Omit<ImageProps, 'placeholder' | 'blurDataURL'> & {
+type OptimizedImageProps = ImageProps & {
   blurHash?: string | null;
   /** When true, disables lazy loading (use for LCP images only) */
   priority?: boolean;
