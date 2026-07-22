@@ -1,20 +1,12 @@
-import dynamic from 'next/dynamic';
 import { AnnouncementBarClient } from '@/components/layout/AnnouncementBarClient';
 import { Header } from '@/components/layout/Header';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { Footer } from '@/components/layout/Footer';
 import { SearchOverlayHost } from '@/components/search/overlay/SearchOverlayHost';
 import { LazyMiniCartDrawer } from '@/components/cart/LazyMiniCartDrawer';
+import { LazyCompareDrawer } from '@/components/compare/LazyCompareDrawer';
+import { LazyNotificationDrawer } from '@/components/notifications/LazyNotificationDrawer';
 import { ScrollProgress } from '@repo/ui/patterns/scroll-progress';
-
-const CompareDrawer = dynamic(
-  () => import('@/components/compare/CompareDrawer').then((m) => m.CompareDrawer),
-  { ssr: false },
-);
-const NotificationDrawer = dynamic(
-  () => import('@/components/notifications/NotificationDrawer').then((m) => m.NotificationDrawer),
-  { ssr: false },
-);
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   return (
@@ -30,8 +22,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
         <Footer />
       </div>
       <LazyMiniCartDrawer />
-      <NotificationDrawer />
-      <CompareDrawer />
+      <LazyNotificationDrawer />
+      <LazyCompareDrawer />
       <SearchOverlayHost />
     </>
   );

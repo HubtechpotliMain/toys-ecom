@@ -9,6 +9,7 @@ import { organizationJsonLd, websiteJsonLd } from '@/lib/json-ld';
 import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-background.constants';
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 import { LazySection } from '@/components/performance/LazySection';
+import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeRails';
 
 const ChooseJourneySection = dynamic(() =>
   import('@/components/homepage/choose-journey').then((m) => m.ChooseJourneySection),
@@ -37,10 +38,6 @@ const TestimonialsCarousel = dynamic(() =>
 );
 const NewsletterSection = dynamic(() =>
   import('@/components/home/NewsletterSection').then((m) => m.NewsletterSection),
-);
-const PersonalizedHomeRails = dynamic(
-  () => import('@/components/cx/PersonalizedHomeRails').then((m) => m.PersonalizedHomeRails),
-  { ssr: false },
 );
 
 export const revalidate = 60;
@@ -148,7 +145,7 @@ export default async function HomePage() {
       </LazySection>
       <ShopByCategorySection data={data.shopByCategory} />
       <FeaturedProducts products={data.featuredProducts} />
-      <PersonalizedHomeRails />
+      <LazyPersonalizedHomeRails />
       <LazySection>
         <ShopByPassion interests={discovery?.interest ?? []} />
       </LazySection>
