@@ -31,12 +31,27 @@ export class CatalogCacheService {
     return createHash('sha256').update(JSON.stringify(input)).digest('hex').slice(0, 24);
   }
 
-  async onTaxonomyWrite(triggeredBy = 'catalog_taxonomy') {
-    return this.cacheEngine.invalidateCatalogTaxonomy(triggeredBy);
+  async onProductWrite(triggeredBy = 'catalog_product') {
+    try {
+      return await this.cacheEngine.invalidateCatalogProducts(triggeredBy);
+    } catch (err) {
+      // Never block catalog mutations on cache/audit side-effects.
+      console.warn(
+        `[CatalogCache] invalidate skipped: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+      return null;
+    }
   }
 
-  async onProductWrite(triggeredBy = 'catalog_product') {
-    return this.cacheEngine.invalidateCatalogProducts(triggeredBy);
+  async onTaxonomyWrite(triggeredBy = 'catalog_taxonomy') {
+    try {
+      return await this.cacheEngine.invalidateCatalogTaxonomy(triggeredBy);
+    } catch (err) {
+      console.warn(
+        `[CatalogCache] taxonomy invalidate skipped: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+      return null;
+    }
   }
 
   async onBrandOrCollectionWrite(triggeredBy = 'catalog_brand_collection') {

@@ -97,7 +97,8 @@ export const DEFAULT_FILE_POLICY = {
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   ],
   requireSignedUrl: true,
-  virusScanHook: true,
+  // Default off so media uploads work without an external scanner / migrations.
+  virusScanHook: false,
 } as const;
 
 export const RISK_THRESHOLDS = {

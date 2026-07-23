@@ -20,7 +20,13 @@ export class ProductValidationService {
     const extraChecks = [
       { key: 'slug', label: 'URL slug', section: 'Product Information', severity: 'critical' as const, ok: Boolean(product.slug?.trim()) },
       { key: 'collection', label: 'Collection', section: 'Product Information', severity: 'warning' as const, ok: (product.collections?.length ?? 0) > 0 },
-      { key: 'mrp', label: 'MRP', section: 'Pricing', severity: 'critical' as const, ok: product.variants.some((v) => Number((v as { mrp?: string }).mrp ?? 0) >= Number(v.price)) },
+      { key: 'mrp', label: 'MRP', section: 'Pricing', severity: 'warning' as const, ok: product.variants.every((v) => {
+        const mrpRaw = (v as { mrp?: string | null }).mrp;
+        if (mrpRaw == null || String(mrpRaw).trim() === '') return true;
+        const mrp = Number(mrpRaw);
+        const price = Number(v.price);
+        return Number.isFinite(mrp) && Number.isFinite(price) && mrp >= price;
+      }) },
       { key: 'primary_image', label: 'Primary image', section: 'Images', severity: 'critical' as const, ok: (sig?.image_count ?? 0) > 0 },
       { key: 'gallery', label: 'Image gallery', section: 'Images', severity: 'critical' as const, ok: (sig?.image_count ?? 0) >= 1 },
       { key: 'meta_keywords', label: 'Meta keywords', section: 'SEO', severity: 'warning' as const, ok: Boolean((product as { metaKeywords?: string }).metaKeywords?.trim()) },

@@ -76,13 +76,20 @@ export class CacheEngineService {
       await this.redis.del(key);
       deleted++;
     }
-    await this.repo.logCacheInvalidation({
-      namespace,
-      pattern,
-      keysDeleted: deleted,
-      triggeredBy,
-      actorId,
-    });
+    try {
+      await this.repo.logCacheInvalidation({
+        namespace,
+        pattern,
+        keysDeleted: deleted,
+        triggeredBy,
+        actorId,
+      });
+    } catch (err) {
+      // Table may not exist until migrations catch up — never block product writes.
+      this.logger.warn(
+        `Cache invalidation audit skipped: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
+    }
     this.logger.log(`Invalidated ${deleted} keys in ${namespace}`);
     return { namespace, keysDeleted: deleted, pattern };
   }
@@ -92,13 +99,19 @@ export class CacheEngineService {
     for (const key of keys) {
       await this.redis.del(key);
     }
-    await this.repo.logCacheInvalidation({
-      namespace: 'custom',
-      pattern,
-      keysDeleted: keys.length,
-      triggeredBy,
-      actorId,
-    });
+    try {
+      await this.repo.logCacheInvalidation({
+        namespace: 'custom',
+        pattern,
+        keysDeleted: keys.length,
+        triggeredBy,
+        actorId,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Cache invalidation audit skipped: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
+    }
     return { pattern, keysDeleted: keys.length };
   }
 

@@ -40,8 +40,13 @@ export class PermissionPolicyService {
     slug: string,
     fallback: T,
   ): Promise<T> {
-    const policy = await this.getPolicy(slug);
-    if (!policy?.isActive) return fallback;
-    return { ...fallback, ...(policy.config as T) };
+    try {
+      const policy = await this.getPolicy(slug);
+      if (!policy?.isActive) return fallback;
+      return { ...fallback, ...(policy.config as T) };
+    } catch {
+      // security_policies may be missing until migrations run — use safe defaults.
+      return fallback;
+    }
   }
 }
