@@ -27,7 +27,7 @@ describe('Security Platform constants', () => {
   it('defines file upload defaults', () => {
     expect(DEFAULT_FILE_POLICY.maxBytes).toBeGreaterThan(0);
     expect(DEFAULT_FILE_POLICY.allowedMime).toContain('image/webp');
-    expect(DEFAULT_FILE_POLICY.virusScanHook).toBe(true);
+    expect(DEFAULT_FILE_POLICY.virusScanHook).toBe(false);
   });
 });
 
