@@ -16,25 +16,52 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
     steps:
       - uses: actions/checkout@v4
 
-      # Reads the exact pnpm version from package.json#packageManager.
+      # Vercel production deploys from HubtechpotliMain/toys-ecom (has secrets).
+      # hubtechpotli/Toy-Junction has no Vercel secrets; failing here blocks Railway
+      # "Wait for CI" on that repo. Skip cleanly when token is missing.
+      - name: Check Vercel credentials
+        id: vercel
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "mode=cli" >> "$GITHUB_OUTPUT"
+          elif [ -n "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "mode=hook" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "::notice::Vercel secrets not set on this repo — skipping Actions deploy (Vercel Git integration / other repo handles web+admin)."
+          fi
+
       - uses: pnpm/action-setup@v4
+        if: steps.vercel.outputs.mode == 'cli'
 
       - uses: actions/setup-node@v4
+        if: steps.vercel.outputs.mode == 'cli'
         with:
           node-version: '22'
           cache: 'pnpm'
 
       - name: Install Vercel CLI
+        if: steps.vercel.outputs.mode == 'cli'
         run: npm install --global vercel@latest
 
       - name: Pull Vercel environment
+        if: steps.vercel.outputs.mode == 'cli'
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build for production
+        if: steps.vercel.outputs.mode == 'cli'
         run: vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy prebuilt production bundle
+        if: steps.vercel.outputs.mode == 'cli'
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Trigger Vercel deploy hook
+        if: steps.vercel.outputs.mode == 'hook'
+        run: |
+          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL"
+          echo "Triggered VERCEL_DEPLOY_HOOK_URL"

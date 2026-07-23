@@ -33,16 +33,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Railway production is GitHub-connected to hubtechpotli/Toy-Junction with
+      # "Wait for CI". Failing this job blocks Railway auto-deploy. When no token
+      # is configured, succeed and let Railway's native GitHub deploy run.
+      - name: Check Railway token
+        id: railway
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::RAILWAY_TOKEN not set — skipping Actions CLI deploy. Railway GitHub auto-deploy (if connected) will ship this commit after checks pass."
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: pnpm/action-setup@v4
+        if: steps.railway.outputs.has_token == 'true'
+
       - uses: actions/setup-node@v4
+        if: steps.railway.outputs.has_token == 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
       - name: Install dependencies
+        if: steps.railway.outputs.has_token == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build workspace + API
+        if: steps.railway.outputs.has_token == 'true'
         run: |
           pnpm --filter @repo/types build
           pnpm --filter @repo/utils build
@@ -50,17 +68,12 @@ jobs:
           pnpm --filter @toy-ecom/api build
 
       - name: Build production image
+        if: steps.railway.outputs.has_token == 'true'
         run: docker build -f docker/Dockerfile.api -t toy-ecom-api:${{ github.sha }} .
-
-      - name: Require Railway token
-        if: env.RAILWAY_TOKEN == ''
-        run: |
-          echo "::error::Set repository secret RAILWAY_TOKEN for automated API deploys"
-          exit 1
 
       - name: Record deployment start
         id: deploy_start
-        if: env.OPS_API_URL != ''
+        if: steps.railway.outputs.has_token == 'true' && env.OPS_API_URL != ''
         run: |
           curl -sS -X POST "${OPS_API_URL}/ops/ci/deploy" \
             -H 'Content-Type: application/json' \
@@ -70,12 +83,13 @@ jobs:
         continue-on-error: true
 
       - name: Deploy to Railway
+        if: steps.railway.outputs.has_token == 'true'
         run: |
           npm i -g @railway/cli
           railway up --detach
 
       - name: Verify health
-        if: env.API_HEALTH_URL != '' || env.OPS_API_URL != ''
+        if: steps.railway.outputs.has_token == 'true' && (env.API_HEALTH_URL != '' || env.OPS_API_URL != '')
         run: |
           if [ -n "$API_HEALTH_URL" ]; then
             URL="$API_HEALTH_URL"
@@ -92,7 +106,7 @@ jobs:
           exit 1
 
       - name: Complete deployment record
-        if: always() && env.DEPLOYMENT_ID != '' && env.OPS_API_URL != ''
+        if: always() && steps.railway.outputs.has_token == 'true' && env.DEPLOYMENT_ID != '' && env.OPS_API_URL != ''
         run: |
           if [ "${{ job.status }}" = "success" ]; then STATUS=success; else STATUS=failed; fi
           curl -sS -X POST "${OPS_API_URL}/ops/ci/deploy" \
