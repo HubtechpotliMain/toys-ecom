@@ -39,6 +39,89 @@ function computeHealth(input: {
   return { score, breakdown };
 }
 
+/** Coerce wizard payloads so drizzle/postgres never see "" for numerics/UUIDs. */
+function sanitizeWizardProductData(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+
+  const copyString = (key: string, { allowEmpty = false } = {}) => {
+    if (data[key] === undefined) return;
+    if (data[key] === null) {
+      out[key] = null;
+      return;
+    }
+    const s = String(data[key]).trim();
+    if (!s && !allowEmpty) return;
+    out[key] = s;
+  };
+
+  const copyMoney = (key: string, { required = false } = {}) => {
+    if (data[key] === undefined) return;
+    if (data[key] === null || data[key] === '') {
+      if (!required) out[key] = null;
+      return;
+    }
+    const n = Number(data[key]);
+    if (!Number.isFinite(n)) {
+      if (required) throw new BadRequestException(`Invalid ${key}`);
+      return;
+    }
+    out[key] = n.toFixed(2);
+  };
+
+  const copyUuid = (key: string) => {
+    if (data[key] === undefined) return;
+    if (data[key] === null || data[key] === '') {
+      out[key] = null;
+      return;
+    }
+    const s = String(data[key]).trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s)) {
+      throw new BadRequestException(`Invalid ${key}`);
+    }
+    out[key] = s;
+  };
+
+  const copyBool = (key: string) => {
+    if (data[key] === undefined) return;
+    out[key] = Boolean(data[key]);
+  };
+
+  const copyInt = (key: string) => {
+    if (data[key] === undefined || data[key] === null || data[key] === '') return;
+    const n = Number(data[key]);
+    if (!Number.isFinite(n)) return;
+    out[key] = Math.trunc(n);
+  };
+
+  copyString('name');
+  copyString('slug');
+  copyString('description', { allowEmpty: true });
+  copyString('shortDescription', { allowEmpty: true });
+  copyString('hsnCode');
+  copyString('metaTitle', { allowEmpty: true });
+  copyString('metaDescription', { allowEmpty: true });
+  copyString('canonicalUrl', { allowEmpty: true });
+  copyString('ogImageUrl', { allowEmpty: true });
+  copyUuid('categoryId');
+  copyUuid('subcategoryId');
+  copyUuid('brandId');
+  copyMoney('basePrice', { required: true });
+  copyMoney('compareAtPrice');
+  copyMoney('gstRate');
+  copyBool('isActive');
+  copyBool('isFeatured');
+  copyInt('ageMin');
+  copyInt('ageMax');
+
+  return out;
+}
+
+function asBadRequest(err: unknown, fallback: string): never {
+  if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
+  const detail = err instanceof Error ? err.message : fallback;
+  throw new BadRequestException(`${fallback}: ${detail}`);
+}
+
 @Injectable()
 export class PlmService {
   constructor(
@@ -170,76 +253,92 @@ export class PlmService {
 
   /** Create draft product with default variant + inventory so readiness can progress. */
   async createDraftProduct(data: Record<string, unknown>, adminUserId?: string) {
-    const { initialStock, ...rest } = data;
-    const patch: Record<string, unknown> = {
-      ...rest,
-      isActive: false,
-      status: 'draft',
-      createdBy: adminUserId ?? null,
-    };
-    const p = await this.catalog.createProduct(patch);
-    if (!p?.id) return p;
-    await this.repo.ensureDefaultVariantAndInventory(p.id, {
-      price: rest.basePrice,
-      compareAtPrice: rest.compareAtPrice,
-      initialStock: typeof initialStock === 'number' ? initialStock : Number(initialStock) || 0,
-    });
-    await this.repo.upsertDraft(p.id, 'basic', rest, adminUserId);
-    return p;
+    try {
+      const { initialStock, ...rest } = data;
+      const sanitized = sanitizeWizardProductData(rest);
+      if (!sanitized.name || !sanitized.categoryId || sanitized.basePrice == null) {
+        throw new BadRequestException('Name, category, and base price are required');
+      }
+      const patch: Record<string, unknown> = {
+        ...sanitized,
+        isActive: false,
+        status: 'draft',
+        createdBy: adminUserId ?? null,
+      };
+      const p = await this.catalog.createProduct(patch);
+      if (!p?.id) return p;
+      await this.repo.ensureDefaultVariantAndInventory(p.id, {
+        price: sanitized.basePrice,
+        compareAtPrice: sanitized.compareAtPrice,
+        initialStock: typeof initialStock === 'number' ? initialStock : Number(initialStock) || 0,
+      });
+      await this.repo.upsertDraft(p.id, 'basic', { ...rest, ...sanitized }, adminUserId);
+      return p;
+    } catch (err) {
+      asBadRequest(err, 'Could not create draft product');
+    }
   }
 
   /** Backfill default variant/inventory for older drafts missing them. */
   async ensureProductSkeleton(productId: string) {
-    const product = await this.catalog.getProduct(productId);
-    return this.repo.ensureDefaultVariantAndInventory(productId, {
-      price: product.basePrice,
-      compareAtPrice: product.compareAtPrice,
-    });
+    try {
+      const product = await this.catalog.getProduct(productId);
+      return await this.repo.ensureDefaultVariantAndInventory(productId, {
+        price: product.basePrice,
+        compareAtPrice: product.compareAtPrice,
+      });
+    } catch (err) {
+      asBadRequest(err, 'Could not prepare product variants');
+    }
   }
 
   private async syncCatalogFromWizard(productId: string, data: Record<string, unknown>, step: string) {
-    await this.repo.ensureDefaultVariantAndInventory(productId, {
-      price: data.basePrice,
-      compareAtPrice: data.compareAtPrice,
-    });
-
-    const patch: Record<string, unknown> = {};
-    if (step === 'basic') {
-      for (const key of [
-        'name',
-        'description',
-        'shortDescription',
-        'categoryId',
-        'subcategoryId',
-        'brandId',
-        'basePrice',
-        'compareAtPrice',
-        'hsnCode',
-        'gstRate',
-        'isFeatured',
-        'metaTitle',
-        'metaDescription',
-        'ageMin',
-        'ageMax',
-      ] as const) {
-        if (data[key] !== undefined) patch[key] = data[key];
-      }
-    } else if (step === 'seo') {
-      if (data.metaTitle !== undefined) patch.metaTitle = data.metaTitle;
-      if (data.metaDescription !== undefined) patch.metaDescription = data.metaDescription;
-      if (data.canonicalUrl !== undefined) patch.canonicalUrl = data.canonicalUrl;
-      if (data.ogImageUrl !== undefined) patch.ogImageUrl = data.ogImageUrl;
-    }
-
-    if (Object.keys(patch).length) {
-      await this.catalog.updateProduct(productId, patch);
-    }
-
-    if (step === 'basic' && (data.basePrice !== undefined || data.compareAtPrice !== undefined)) {
-      await this.repo.updateDefaultVariantPricing(productId, {
-        price: data.basePrice,
-        compareAtPrice: data.compareAtPrice,
+    try {
+      const sanitized = sanitizeWizardProductData(data);
+      await this.repo.ensureDefaultVariantAndInventory(productId, {
+        price: sanitized.basePrice ?? data.basePrice,
+        compareAtPrice: sanitized.compareAtPrice ?? data.compareAtPrice,
       });
+
+      const patch: Record<string, unknown> = {};
+      if (step === 'basic') {
+        for (const key of [
+          'name',
+          'description',
+          'shortDescription',
+          'categoryId',
+          'subcategoryId',
+          'brandId',
+          'basePrice',
+          'compareAtPrice',
+          'hsnCode',
+          'gstRate',
+          'isFeatured',
+          'metaTitle',
+          'metaDescription',
+          'ageMin',
+          'ageMax',
+        ] as const) {
+          if (sanitized[key] !== undefined) patch[key] = sanitized[key];
+        }
+      } else if (step === 'seo') {
+        for (const key of ['metaTitle', 'metaDescription', 'canonicalUrl', 'ogImageUrl'] as const) {
+          if (sanitized[key] !== undefined) patch[key] = sanitized[key];
+        }
+      }
+
+      if (Object.keys(patch).length) {
+        await this.catalog.updateProduct(productId, patch);
+      }
+
+      if (step === 'basic' && (sanitized.basePrice !== undefined || sanitized.compareAtPrice !== undefined)) {
+        await this.repo.updateDefaultVariantPricing(productId, {
+          price: sanitized.basePrice,
+          compareAtPrice: sanitized.compareAtPrice,
+        });
+      }
+    } catch (err) {
+      asBadRequest(err, 'Could not save product details');
     }
   }
 

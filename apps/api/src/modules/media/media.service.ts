@@ -21,15 +21,21 @@ export class MediaService {
   ) {}
 
   async validateUpload(contentType: string, size: number, actorId?: string) {
-    if (this.fileSecurity) {
-      await this.fileSecurity.validateUpload({
-        mimeType: contentType,
-        sizeBytes: size,
-        actorId,
-      });
-      return true;
+    try {
+      if (this.fileSecurity) {
+        await this.fileSecurity.validateUpload({
+          mimeType: contentType,
+          sizeBytes: size,
+          actorId,
+        });
+        return true;
+      }
+      return this.storage.validateUpload(contentType, size);
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      const detail = err instanceof Error ? err.message : 'Upload validation failed';
+      throw new BadRequestException(detail);
     }
-    return this.storage.validateUpload(contentType, size);
   }
 
   async getPresignedUrl(filename: string, contentType: string, size: number, prefix?: string) {
@@ -54,68 +60,78 @@ export class MediaService {
     folderId?: string | null;
     createdBy?: string;
   }) {
-    await this.validateUpload(input.contentType, input.size, input.createdBy);
-    if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
+    try {
+      await this.validateUpload(input.contentType, input.size, input.createdBy);
+      if (!this.storage.isConfigured) throw new BadRequestException('R2 storage is not configured on the API. Set R2_* env vars on Railway.');
 
-    const head = await this.storage.headObject(input.key).catch(() => null);
-    if (!head) throw new NotFoundException('Uploaded object not found in storage');
+      const head = await this.storage.headObject(input.key).catch(() => null);
+      if (!head) throw new NotFoundException('Uploaded object not found in storage');
 
-    const sizeBytes = Number(head.ContentLength ?? input.size);
-    const mimeType = String(head.ContentType ?? input.contentType);
-    const etag = head.ETag ? String(head.ETag).replaceAll('"', '') : null;
-    const assetType = this.storage.resolveAssetType(mimeType);
+      const sizeBytes = Number(head.ContentLength ?? input.size);
+      const mimeType = String(head.ContentType ?? input.contentType);
+      const etag = head.ETag ? String(head.ETag).replaceAll('"', '') : null;
+      const assetType = this.storage.resolveAssetType(mimeType);
 
-    const [row] = await this.repo.createAsset({
-      folderId: input.folderId ?? null,
-      r2Key: input.key,
-      publicUrl: input.publicUrl,
-      filename: input.filename,
-      originalFilename: input.originalFilename ?? null,
-      mimeType,
-      sizeBytes,
-      etag,
-      sha256: input.sha256 ?? null,
-      assetType,
-      status: 'active',
-      createdBy: input.createdBy ?? null,
-      updatedBy: input.createdBy ?? null,
-      metadata: {},
-    } as never);
+      const [row] = await this.repo.createAsset({
+        folderId: input.folderId ?? null,
+        r2Key: input.key,
+        publicUrl: input.publicUrl,
+        filename: input.filename,
+        originalFilename: input.originalFilename ?? null,
+        mimeType,
+        sizeBytes,
+        etag,
+        sha256: input.sha256 ?? null,
+        assetType,
+        status: 'active',
+        createdBy: input.createdBy ?? null,
+        updatedBy: input.createdBy ?? null,
+        metadata: {},
+      } as never);
 
-    await this.repo.createVersion({
-      assetId: row!.id,
-      versionNumber: 1,
-      r2Key: input.key,
-      publicUrl: input.publicUrl,
-      filename: input.filename,
-      mimeType,
-      sizeBytes,
-      changeSummary: 'Initial upload',
-      createdBy: input.createdBy ?? null,
-    });
+      await this.repo.createVersion({
+        assetId: row!.id,
+        versionNumber: 1,
+        r2Key: input.key,
+        publicUrl: input.publicUrl,
+        filename: input.filename,
+        mimeType,
+        sizeBytes,
+        changeSummary: 'Initial upload',
+        createdBy: input.createdBy ?? null,
+      });
 
-    if (input.sha256) {
-      const dupes = await this.repo.findBySha256(input.sha256);
-      if (dupes.length > 1) {
-        await this.repo.update(row!.id, { metadata: { duplicateSha256: true } } as never);
+      if (input.sha256) {
+        const dupes = await this.repo.findBySha256(input.sha256);
+        if (dupes.length > 1) {
+          await this.repo.update(row!.id, { metadata: { duplicateSha256: true } } as never);
+        }
       }
+
+      if (assetType === 'image') {
+        void this.processing.enqueueProcessing(row!.id).catch(() => undefined);
+      }
+
+      try {
+        await this.entityChange.recordChange({
+          entityType: 'media_asset',
+          entityId: row!.id,
+          changeType: 'create',
+          after: row as unknown as Record<string, unknown>,
+          changedBy: input.createdBy,
+          action: 'media.asset.upload',
+          module: 'media',
+        });
+      } catch {
+        // Audit must not block upload success.
+      }
+
+      return row;
+    } catch (err) {
+      if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
+      const detail = err instanceof Error ? err.message : 'Media commit failed';
+      throw new BadRequestException(`Media commit failed: ${detail}`);
     }
-
-    if (assetType === 'image') {
-      await this.processing.enqueueProcessing(row!.id);
-    }
-
-    await this.entityChange.recordChange({
-      entityType: 'media_asset',
-      entityId: row!.id,
-      changeType: 'create',
-      after: row as unknown as Record<string, unknown>,
-      changedBy: input.createdBy,
-      action: 'media.asset.upload',
-      module: 'media',
-    });
-
-    return row;
   }
 
   /** Browser→R2 uploads often fail (CORS). Prefer API-proxied upload for Admin. */
@@ -128,7 +144,11 @@ export class MediaService {
     createdBy?: string;
   }) {
     await this.validateUpload(input.contentType, input.buffer.length, input.createdBy);
-    if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
+    if (!this.storage.isConfigured) {
+      throw new BadRequestException(
+        'R2 storage is not configured on the API. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_URL on Railway.',
+      );
+    }
 
     const key = `uploads/${Date.now()}-${input.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     let uploaded: { key: string; publicUrl: string; sizeBytes: number };
