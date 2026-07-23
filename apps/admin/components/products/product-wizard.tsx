@@ -360,27 +360,32 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     mutationFn: async (files: File[]) => {
       const added: Array<{ url: string; alt?: string | null; assetId?: string }> = [];
       for (const file of files) {
-        const presign = await mediaApi.presign({ filename: file.name, contentType: file.type, size: file.size });
-        const { uploadUrl, publicUrl, key } = presign.data as { uploadUrl: string; publicUrl: string; key: string };
-        await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-        const committed = await mediaApi.commit({
-          key,
-          publicUrl,
-          filename: file.name,
-          contentType: file.type,
-          size: file.size,
+        // Prefer API-proxied upload — browser→R2 PUT often fails (CORS / opaque 5xx).
+        const res = await mediaApi.upload(file);
+        const asset = (res.data ?? res) as {
+          id?: string;
+          publicUrl?: string;
+          url?: string;
+          filename?: string;
+        };
+        const url = asset.publicUrl ?? asset.url;
+        if (!url) throw new Error('Upload succeeded but no image URL was returned');
+        added.push({
+          url,
+          alt: file.name.replace(/\.[^.]+$/, '') || file.name,
+          assetId: asset.id,
         });
-        const assetId = (committed.data as { id?: string } | undefined)?.id;
-        added.push({ url: publicUrl, alt: file.name, assetId });
       }
       return added;
     },
     onSuccess: (added) => {
       setPendingImages((prev) => [...prev, ...added]);
       setActionError(null);
+      setActionSuccess(`${added.length} image${added.length === 1 ? '' : 's'} uploaded — click Save to product`);
     },
     onError: (err) => {
       setActionError(actionMessage(err, 'Image upload failed'));
+      setActionSuccess(null);
     },
   });
 
@@ -393,7 +398,11 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
       );
       const assetIds = pendingImages.map((i) => i.assetId).filter((x): x is string => !!x);
       for (const assetId of assetIds) {
-        await mediaApi.registerUsage(assetId, { entityType: 'product', entityId: productId, field: 'images' });
+        try {
+          await mediaApi.registerUsage(assetId, { entityType: 'product', entityId: productId, field: 'images' });
+        } catch {
+          // Usage tracking is best-effort; product images are already saved.
+        }
       }
       return res;
     },

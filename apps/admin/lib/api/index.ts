@@ -707,6 +707,27 @@ export const auditLogsApi = {
 
 import { getAdminAccessToken } from '../auth-store';
 
+function guessImageMime(filename: string): string | null {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'png':
+      return 'image/png';
+    case 'webp':
+      return 'image/webp';
+    case 'gif':
+      return 'image/gif';
+    case 'avif':
+      return 'image/avif';
+    case 'svg':
+      return 'image/svg+xml';
+    default:
+      return null;
+  }
+}
+
 export const mediaApi = {
   list: (params?: Record<string, string | number | boolean | undefined>) =>
     apiClient.get<{ items: MediaAssetItem[]; total: number; page: number; limit: number }>('/media', params),
@@ -726,7 +747,15 @@ export const mediaApi = {
   upload: async (file: File, opts?: { folderId?: string; sha256?: string }) => {
     const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
     const form = new FormData();
-    form.append('file', file);
+    // Some browsers leave file.type empty; hint MIME so multer/API validation succeed.
+    const typed =
+      file.type && file.type !== 'application/octet-stream'
+        ? file
+        : new File([file], file.name, {
+            type: guessImageMime(file.name) ?? 'image/jpeg',
+            lastModified: file.lastModified,
+          });
+    form.append('file', typed);
     if (opts?.folderId) form.append('folderId', opts.folderId);
     if (opts?.sha256) form.append('sha256', opts.sha256);
     const token = getAdminAccessToken();
@@ -739,15 +768,30 @@ export const mediaApi = {
         (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
       }
     }
-    const res = await fetch(`${API_BASE}/admin/media/upload`, {
-      method: 'POST',
-      headers,
-      credentials: 'include',
-      body: form,
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      throw new Error(json?.error?.message ?? `Upload failed (${res.status})`);
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/admin/media/upload`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: form,
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Network error';
+      throw new ApiError(
+        `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`,
+        'NETWORK_ERROR',
+        0,
+      );
+    }
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new ApiError(
+        json?.error?.message ?? `Upload failed (${res.status})`,
+        json?.error?.code ?? 'UPLOAD_FAILED',
+        res.status,
+        json?.error?.details,
+      );
     }
     return json;
   },

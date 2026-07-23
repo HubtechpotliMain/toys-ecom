@@ -34,7 +34,13 @@ export class MediaService {
 
   async getPresignedUrl(filename: string, contentType: string, size: number, prefix?: string) {
     await this.validateUpload(contentType, size);
-    return this.storage.getPresignedUploadUrl(filename, contentType, size, prefix);
+    try {
+      return await this.storage.getPresignedUploadUrl(filename, contentType, size, prefix);
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      const detail = err instanceof Error ? err.message : 'Unknown storage error';
+      throw new BadRequestException(`Media storage presign failed: ${detail}`);
+    }
   }
 
   async commitUpload(input: {
@@ -125,7 +131,13 @@ export class MediaService {
     if (!this.storage.isConfigured) throw new BadRequestException('R2 not configured');
 
     const key = `uploads/${Date.now()}-${input.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const uploaded = await this.storage.uploadBuffer(key, input.buffer, input.contentType);
+    let uploaded: { key: string; publicUrl: string; sizeBytes: number };
+    try {
+      uploaded = await this.storage.uploadBuffer(key, input.buffer, input.contentType);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Unknown storage error';
+      throw new BadRequestException(`Media storage upload failed: ${detail}`);
+    }
     return this.commitUpload({
       key: uploaded.key,
       publicUrl: uploaded.publicUrl,
