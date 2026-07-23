@@ -157,6 +157,9 @@ export class PlmService {
 
   async upsertDraft(productId: string, step: string, data: Record<string, unknown>, adminUserId?: string) {
     await this.catalog.getProduct(productId);
+    if (step === 'basic' || step === 'seo') {
+      await this.syncCatalogFromWizard(productId, data, step);
+    }
     return this.repo.upsertDraft(productId, step, data, adminUserId);
   }
 
@@ -165,10 +168,79 @@ export class PlmService {
     return draft ?? null;
   }
 
-  async createDraftProduct(data: Record<string, unknown>) {
-    const patch = { ...data, isActive: false, status: 'draft' };
+  /** Create draft product with default variant + inventory so readiness can progress. */
+  async createDraftProduct(data: Record<string, unknown>, adminUserId?: string) {
+    const { initialStock, ...rest } = data;
+    const patch: Record<string, unknown> = {
+      ...rest,
+      isActive: false,
+      status: 'draft',
+      createdBy: adminUserId ?? null,
+    };
     const p = await this.catalog.createProduct(patch);
+    if (!p?.id) return p;
+    await this.repo.ensureDefaultVariantAndInventory(p.id, {
+      price: rest.basePrice,
+      compareAtPrice: rest.compareAtPrice,
+      initialStock: typeof initialStock === 'number' ? initialStock : Number(initialStock) || 0,
+    });
+    await this.repo.upsertDraft(p.id, 'basic', rest, adminUserId);
     return p;
+  }
+
+  /** Backfill default variant/inventory for older drafts missing them. */
+  async ensureProductSkeleton(productId: string) {
+    const product = await this.catalog.getProduct(productId);
+    return this.repo.ensureDefaultVariantAndInventory(productId, {
+      price: product.basePrice,
+      compareAtPrice: product.compareAtPrice,
+    });
+  }
+
+  private async syncCatalogFromWizard(productId: string, data: Record<string, unknown>, step: string) {
+    await this.repo.ensureDefaultVariantAndInventory(productId, {
+      price: data.basePrice,
+      compareAtPrice: data.compareAtPrice,
+    });
+
+    const patch: Record<string, unknown> = {};
+    if (step === 'basic') {
+      for (const key of [
+        'name',
+        'description',
+        'shortDescription',
+        'categoryId',
+        'subcategoryId',
+        'brandId',
+        'basePrice',
+        'compareAtPrice',
+        'hsnCode',
+        'gstRate',
+        'isFeatured',
+        'metaTitle',
+        'metaDescription',
+        'ageMin',
+        'ageMax',
+      ] as const) {
+        if (data[key] !== undefined) patch[key] = data[key];
+      }
+    } else if (step === 'seo') {
+      if (data.metaTitle !== undefined) patch.metaTitle = data.metaTitle;
+      if (data.metaDescription !== undefined) patch.metaDescription = data.metaDescription;
+      if (data.canonicalUrl !== undefined) patch.canonicalUrl = data.canonicalUrl;
+      if (data.ogImageUrl !== undefined) patch.ogImageUrl = data.ogImageUrl;
+    }
+
+    if (Object.keys(patch).length) {
+      await this.catalog.updateProduct(productId, patch);
+    }
+
+    if (step === 'basic' && (data.basePrice !== undefined || data.compareAtPrice !== undefined)) {
+      await this.repo.updateDefaultVariantPricing(productId, {
+        price: data.basePrice,
+        compareAtPrice: data.compareAtPrice,
+      });
+    }
   }
 
   getClassifications(productId: string) {

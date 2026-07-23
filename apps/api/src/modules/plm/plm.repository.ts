@@ -500,5 +500,115 @@ export class PlmRepository {
         ) AS ai_tags_approved
     `) as unknown as Promise<Array<{ image_count: number; variant_count: number; inventory_rows: number; ai_desc_approved: number; ai_tags_approved: number }>>;
   }
+
+  private toMoney(value: unknown, fallback = '0'): string {
+    if (value == null || value === '') return fallback;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return n.toFixed(2);
+  }
+
+  private async uniqueSku(base: string) {
+    const cleaned = (base || 'SKU').replace(/[^a-zA-Z0-9-_]/g, '-').slice(0, 80) || 'SKU';
+    let candidate = `${cleaned}-DEFAULT`.slice(0, 100);
+    for (let i = 0; i < 8; i++) {
+      const [existing] = await this.db
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(eq(productVariants.sku, candidate))
+        .limit(1);
+      if (!existing) return candidate;
+      candidate = `${cleaned}-${Date.now().toString(36).slice(-4)}${i}`.slice(0, 100);
+    }
+    return `${cleaned}-${Math.random().toString(36).slice(2, 8)}`.slice(0, 100);
+  }
+
+  /** Ensure a default variant + inventory row exist (single-SKU publish path). */
+  async ensureDefaultVariantAndInventory(
+    productId: string,
+    opts?: { price?: unknown; compareAtPrice?: unknown; initialStock?: number },
+  ) {
+    const [product] = await this.db
+      .select({
+        id: products.id,
+        slug: products.slug,
+        basePrice: products.basePrice,
+        compareAtPrice: products.compareAtPrice,
+      })
+      .from(products)
+      .where(and(eq(products.id, productId), isNull(products.deletedAt)))
+      .limit(1);
+    if (!product) return null;
+
+    const variants = await this.db
+      .select()
+      .from(productVariants)
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
+
+    let variant = variants.find((v) => v.isDefault) ?? variants[0] ?? null;
+    if (!variant) {
+      const price = this.toMoney(opts?.price ?? product.basePrice, '0.00');
+      const compareAt =
+        opts?.compareAtPrice != null && opts.compareAtPrice !== ''
+          ? this.toMoney(opts.compareAtPrice)
+          : product.compareAtPrice
+            ? String(product.compareAtPrice)
+            : null;
+      const sku = await this.uniqueSku(product.slug);
+      const [created] = await this.db
+        .insert(productVariants)
+        .values({
+          productId,
+          sku,
+          price,
+          compareAtPrice: compareAt,
+          isDefault: true,
+          attributes: {},
+        } as never)
+        .returning();
+      variant = created ?? null;
+    }
+
+    if (!variant) return null;
+
+    const [inv] = await this.db.select().from(inventory).where(eq(inventory.variantId, variant.id)).limit(1);
+    if (!inv) {
+      await this.db.insert(inventory).values({
+        variantId: variant.id,
+        quantity: Math.max(0, Math.floor(opts?.initialStock ?? 0)),
+        reservedQuantity: 0,
+        lowStockThreshold: 5,
+      });
+    }
+
+    return { variantId: variant.id, sku: variant.sku };
+  }
+
+  async updateDefaultVariantPricing(
+    productId: string,
+    input: { price?: unknown; compareAtPrice?: unknown },
+  ) {
+    const variants = await this.db
+      .select()
+      .from(productVariants)
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
+    const variant = variants.find((v) => v.isDefault) ?? variants[0];
+    if (!variant) return null;
+
+    const patch: Partial<typeof productVariants.$inferInsert> = { updatedAt: new Date() };
+    if (input.price != null && input.price !== '') patch.price = this.toMoney(input.price);
+    if (input.compareAtPrice !== undefined) {
+      patch.compareAtPrice =
+        input.compareAtPrice == null || input.compareAtPrice === ''
+          ? null
+          : this.toMoney(input.compareAtPrice);
+    }
+    const [updated] = await this.db
+      .update(productVariants)
+      .set(patch)
+      .where(eq(productVariants.id, variant.id))
+      .returning();
+    return updated ?? null;
+  }
 }
 

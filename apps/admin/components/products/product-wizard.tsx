@@ -11,21 +11,58 @@ import { createProductSchema } from '@repo/types';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Input } from '@repo/ui/input';
+import { Badge } from '@repo/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { ErrorState } from '@/components/error-state';
-import { categoriesApi, plmApi, pricingApi, productsApi } from '@/lib/api';
+import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
-import { mediaApi } from '@/lib/api';
 
 type WizardMode = 'create' | 'edit';
+type WizardStep = 'basic' | 'media' | 'pricing' | 'seo' | 'approval';
+
+type ProductDetail = {
+  id: string;
+  name?: string;
+  status?: string;
+  isActive?: boolean;
+  description?: string | null;
+  shortDescription?: string | null;
+  category?: { id: string };
+  basePrice?: string;
+  compareAtPrice?: string | null;
+  hsnCode?: string | null;
+  gstRate?: string | null;
+  isFeatured?: boolean;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  variants: Array<{
+    id: string;
+    sku: string;
+    price: string;
+    compareAtPrice?: string | null;
+    mrp?: string | null;
+    costPrice?: string | null;
+    stockQty?: number;
+  }>;
+};
+
+function actionMessage(error: unknown, fallback: string) {
+  return getQueryErrorMessage(error) || fallback;
+}
 
 export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   const router = useRouter();
   const queryClient = getQueryClient();
-  const [activeStep, setActiveStep] = useState<'basic' | 'media' | 'pricing' | 'seo' | 'approval'>('basic');
+  const [activeStep, setActiveStep] = useState<WizardStep>('basic');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [seoTitle, setSeoTitle] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
+  const [stockDraft, setStockDraft] = useState<Record<string, string>>({});
 
   const { data: categories } = useQuery({
     queryKey: queryKeys.categories.list(),
@@ -37,20 +74,32 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
 
   const productId = props.productId;
 
-  const { data: productDetail } = useQuery({
+  useEffect(() => {
+    if (!productId) return;
+    void plmApi.ensureSkeleton(productId).then(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(productId) });
+    }).catch(() => undefined);
+  }, [productId, queryClient]);
+
+  const { data: productDetail, refetch: refetchProduct } = useQuery({
     enabled: !!productId,
     queryKey: productId ? queryKeys.products.detail(productId) : ['products', 'detail', 'none'],
     queryFn: async () => {
       const res = await productsApi.get(productId!);
-      return res.data as { variants: Array<{ id: string; sku: string; price: string; compareAtPrice?: string | null; mrp?: string | null; costPrice?: string | null }> };
+      return res.data as ProductDetail;
     },
   });
 
-  const [pricingDraft, setPricingDraft] = useState<Record<string, { price: string; compareAtPrice: string; mrp: string; costPrice: string }>>({});
+  const status = productDetail?.status ?? 'draft';
+
+  const [pricingDraft, setPricingDraft] = useState<
+    Record<string, { price: string; compareAtPrice: string; mrp: string; costPrice: string }>
+  >({});
 
   useEffect(() => {
     if (!productDetail?.variants?.length) return;
     const next: Record<string, { price: string; compareAtPrice: string; mrp: string; costPrice: string }> = {};
+    const stock: Record<string, string> = {};
     for (const v of productDetail.variants) {
       next[v.id] = {
         price: v.price ?? '',
@@ -58,9 +107,17 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
         mrp: v.mrp ?? '',
         costPrice: v.costPrice ?? '',
       };
+      stock[v.id] = String(v.stockQty ?? 0);
     }
     setPricingDraft(next);
+    setStockDraft(stock);
   }, [productDetail?.variants]);
+
+  useEffect(() => {
+    if (!productDetail) return;
+    setSeoTitle(productDetail.metaTitle ?? '');
+    setSeoDescription(productDetail.metaDescription ?? '');
+  }, [productDetail?.metaTitle, productDetail?.metaDescription, productDetail]);
 
   const { data: draftBasic, isError: draftBasicError, refetch: refetchDraftBasic } = useQuery({
     enabled: !!productId,
@@ -73,21 +130,32 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
 
   const defaultValues = useMemo(() => {
     const d = (draftBasic?.data ?? {}) as Partial<CreateProductInput>;
+    const p = productDetail;
+
+    const basePriceNum =
+      typeof d.basePrice === 'number' ? d.basePrice : p?.basePrice ? Number(p.basePrice) : 0;
+    const compareNum =
+      typeof d.compareAtPrice === 'number'
+        ? d.compareAtPrice
+        : p?.compareAtPrice
+          ? Number(p.compareAtPrice)
+          : undefined;
+
     return {
-      name: d.name ?? '',
-      description: d.description ?? '',
-      shortDescription: d.shortDescription ?? '',
-      categoryId: d.categoryId ?? '',
-      basePrice: typeof d.basePrice === 'number' ? d.basePrice : 0,
-      compareAtPrice: typeof d.compareAtPrice === 'number' ? d.compareAtPrice : undefined,
-      hsnCode: d.hsnCode ?? '',
-      gstRate: typeof d.gstRate === 'number' ? d.gstRate : 18,
+      name: d.name || p?.name || '',
+      description: d.description || p?.description || '',
+      shortDescription: d.shortDescription || p?.shortDescription || '',
+      categoryId: d.categoryId || p?.category?.id || '',
+      basePrice: Number.isFinite(basePriceNum) ? basePriceNum : 0,
+      compareAtPrice: compareNum != null && Number.isFinite(compareNum) ? compareNum : undefined,
+      hsnCode: d.hsnCode || p?.hsnCode || '',
+      gstRate: typeof d.gstRate === 'number' ? d.gstRate : p?.gstRate ? Number(p.gstRate) : 18,
       isActive: false,
-      isFeatured: d.isFeatured ?? false,
-      metaTitle: d.metaTitle ?? '',
-      metaDescription: d.metaDescription ?? '',
+      isFeatured: d.isFeatured ?? p?.isFeatured ?? false,
+      metaTitle: d.metaTitle || p?.metaTitle || '',
+      metaDescription: d.metaDescription || p?.metaDescription || '',
     } satisfies CreateProductInput;
-  }, [draftBasic]);
+  }, [draftBasic, productDetail]);
 
   const {
     control,
@@ -104,14 +172,28 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     reset(defaultValues);
   }, [defaultValues, reset]);
 
+  const invalidateProduct = async () => {
+    if (!productId) return;
+    await queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(productId) });
+    await queryClient.invalidateQueries({ queryKey: ['plm', 'quality', productId] });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
+    await queryClient.invalidateQueries({ queryKey: ['plm'] });
+  };
+
   const createMutation = useMutation({
     mutationFn: async (data: CreateProductInput) => {
       const res = await plmApi.createDraftProduct({ ...data, isActive: false });
       return res.data as { id: string };
     },
     onSuccess: (p) => {
+      setActionSuccess('Draft product created');
+      setActionError(null);
       queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
       router.replace(`/products/${p.id}`);
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not create product'));
+      setActionSuccess(null);
     },
   });
 
@@ -121,7 +203,37 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
       return plmApi.upsertDraft(productId, 'basic', data);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: productId ? queryKeys.plm.draft(productId, 'basic') : [] });
+      setActionSuccess('Basic details saved');
+      setActionError(null);
+      await queryClient.invalidateQueries({
+        queryKey: productId ? queryKeys.plm.draft(productId, 'basic') : [],
+      });
+      await invalidateProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not save draft'));
+      setActionSuccess(null);
+    },
+  });
+
+  const saveSeo = useMutation({
+    mutationFn: async () => {
+      if (!productId) throw new Error('Missing productId');
+      const basic = getValues();
+      return plmApi.upsertDraft(productId, 'seo', {
+        ...basic,
+        metaTitle: seoTitle,
+        metaDescription: seoDescription,
+      });
+    },
+    onSuccess: async () => {
+      setActionSuccess('SEO saved');
+      setActionError(null);
+      await invalidateProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not save SEO'));
+      setActionSuccess(null);
     },
   });
 
@@ -131,15 +243,31 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
       return plmApi.submitApproval(productId);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
-      await queryClient.invalidateQueries({ queryKey: ['plm', 'quality', productId] });
+      setActionSuccess('Submitted for approval');
+      setActionError(null);
+      await invalidateProduct();
+      await refetchProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not submit for approval'));
+      setActionSuccess(null);
     },
   });
 
   const approveProduct = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing productId');
-      return plmApi.approve(productId);
+      return plmApi.approve(productId, { override: true });
+    },
+    onSuccess: async () => {
+      setActionSuccess('Product approved');
+      setActionError(null);
+      await invalidateProduct();
+      await refetchProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not approve product'));
+      setActionSuccess(null);
     },
   });
 
@@ -147,6 +275,66 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     mutationFn: async () => {
       if (!productId) throw new Error('Missing productId');
       return plmApi.publish(productId);
+    },
+    onSuccess: async () => {
+      setActionSuccess('Product published');
+      setActionError(null);
+      await invalidateProduct();
+      await refetchProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not publish product'));
+      setActionSuccess(null);
+    },
+  });
+
+  const unpublishProduct = useMutation({
+    mutationFn: async () => {
+      if (!productId) throw new Error('Missing productId');
+      return plmApi.unpublish(productId);
+    },
+    onSuccess: async () => {
+      setActionSuccess('Product unpublished');
+      setActionError(null);
+      await invalidateProduct();
+      await refetchProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not unpublish'));
+      setActionSuccess(null);
+    },
+  });
+
+  const archiveProduct = useMutation({
+    mutationFn: async () => {
+      if (!productId) throw new Error('Missing productId');
+      return plmApi.archive(productId);
+    },
+    onSuccess: async () => {
+      setActionSuccess('Product archived');
+      setActionError(null);
+      await invalidateProduct();
+      router.push('/products');
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not archive'));
+      setActionSuccess(null);
+    },
+  });
+
+  const deleteProduct = useMutation({
+    mutationFn: async () => {
+      if (!productId) throw new Error('Missing productId');
+      return plmApi.delete(productId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
+      await queryClient.invalidateQueries({ queryKey: ['plm'] });
+      router.push('/products');
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not delete product'));
+      setActionSuccess(null);
     },
   });
 
@@ -159,7 +347,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
         overallScore: number;
         publishReadyPercent: number;
         badge: string;
-        checklist: Array<{ key: string; label: string; status: string }>;
+        checklist: Array<{ key: string; label: string; status: string; suggestion?: string }>;
         missingMandatory: string[];
       };
     },
@@ -175,7 +363,13 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
         const presign = await mediaApi.presign({ filename: file.name, contentType: file.type, size: file.size });
         const { uploadUrl, publicUrl, key } = presign.data as { uploadUrl: string; publicUrl: string; key: string };
         await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-        const committed = await mediaApi.commit({ key, publicUrl, filename: file.name, contentType: file.type, size: file.size });
+        const committed = await mediaApi.commit({
+          key,
+          publicUrl,
+          filename: file.name,
+          contentType: file.type,
+          size: file.size,
+        });
         const assetId = (committed.data as { id?: string } | undefined)?.id;
         added.push({ url: publicUrl, alt: file.name, assetId });
       }
@@ -183,13 +377,20 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     },
     onSuccess: (added) => {
       setPendingImages((prev) => [...prev, ...added]);
+      setActionError(null);
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Image upload failed'));
     },
   });
 
   const saveImages = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing productId');
-      const res = await plmApi.setImages(productId, pendingImages.map((i) => ({ url: i.url, alt: i.alt ?? null })));
+      const res = await plmApi.setImages(
+        productId,
+        pendingImages.map((i) => ({ url: i.url, alt: i.alt ?? null })),
+      );
       const assetIds = pendingImages.map((i) => i.assetId).filter((x): x is string => !!x);
       for (const assetId of assetIds) {
         await mediaApi.registerUsage(assetId, { entityType: 'product', entityId: productId, field: 'images' });
@@ -197,7 +398,56 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
       return res;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
+      setActionSuccess('Images saved to product');
+      setActionError(null);
+      setPendingImages([]);
+      await invalidateProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not save images'));
+      setActionSuccess(null);
+    },
+  });
+
+  const savePricing = useMutation({
+    mutationFn: async () => {
+      if (!productId || !productDetail?.variants?.length) throw new Error('No variants');
+      const items = productDetail.variants.map((v) => {
+        const d = pricingDraft[v.id] ?? { price: '', compareAtPrice: '', mrp: '', costPrice: '' };
+        return {
+          variantId: v.id,
+          price: d.price || undefined,
+          compareAtPrice: d.compareAtPrice ? d.compareAtPrice : null,
+          mrp: d.mrp ? d.mrp : null,
+          costPrice: d.costPrice ? d.costPrice : null,
+        };
+      });
+      await pricingApi.bulkVariantPricing(items);
+
+      for (const v of productDetail.variants) {
+        const desired = Number(stockDraft[v.id] ?? 0);
+        if (!Number.isFinite(desired) || desired < 0) continue;
+        let current = Number(v.stockQty ?? 0);
+        try {
+          const inv = await inventoryApi.get(v.id);
+          current = Number((inv.data as { quantity?: number } | undefined)?.quantity ?? current);
+        } catch {
+          // inventory row may be new; adjust from known stockQty
+        }
+        const change = Math.trunc(desired - current);
+        if (change !== 0) {
+          await inventoryApi.adjust(v.id, change, 'manual_adjustment', 'Wizard stock update');
+        }
+      }
+    },
+    onSuccess: async () => {
+      setActionSuccess('Pricing and stock saved');
+      setActionError(null);
+      await invalidateProduct();
+    },
+    onError: (err) => {
+      setActionError(actionMessage(err, 'Could not save pricing/stock'));
+      setActionSuccess(null);
     },
   });
 
@@ -210,14 +460,21 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     );
   }
 
+  const canSubmit = status === 'draft' || status === 'changes_requested';
+  const canApprove = status === 'pending_approval';
+  const canPublish = status === 'approved' || status === 'scheduled';
+  const canUnpublish = status === 'published';
+  const canArchive = status === 'published';
+
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" asChild>
           <Link href="/products">Back to Products</Link>
         </Button>
         {productId ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {status ? <Badge variant="secondary">{status}</Badge> : null}
             <Button
               variant="outline"
               onClick={handleSubmit((d) => saveBasicDraft.mutate(d))}
@@ -227,9 +484,20 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
             </Button>
             <Button
               onClick={() => submitApproval.mutate()}
-              disabled={submitApproval.isPending}
+              disabled={!canSubmit || submitApproval.isPending}
             >
               Submit for approval
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (window.confirm('Soft-delete this product? It can be restored later from bulk operations.')) {
+                  deleteProduct.mutate();
+                }
+              }}
+              disabled={deleteProduct.isPending}
+            >
+              Delete
             </Button>
           </div>
         ) : null}
@@ -237,16 +505,35 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
 
       <PageHeader
         title={props.mode === 'create' ? 'Create product' : 'Edit product'}
-        description="Multi-step wizard with autosave drafts"
+        description="Multi-step wizard — save each step to update the catalog product"
       />
 
-      <Tabs value={activeStep} onValueChange={(v) => setActiveStep(v as typeof activeStep)}>
+      {actionError ? (
+        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {actionError}
+        </div>
+      ) : null}
+      {actionSuccess ? (
+        <div className="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          {actionSuccess}
+        </div>
+      ) : null}
+
+      <Tabs value={activeStep} onValueChange={(v) => setActiveStep(v as WizardStep)}>
         <TabsList className="mb-4">
           <TabsTrigger value="basic">Basic</TabsTrigger>
-          <TabsTrigger value="media" disabled={!productId}>Media</TabsTrigger>
-          <TabsTrigger value="pricing" disabled={!productId}>Pricing</TabsTrigger>
-          <TabsTrigger value="seo" disabled={!productId}>SEO</TabsTrigger>
-          <TabsTrigger value="approval" disabled={!productId}>Approval</TabsTrigger>
+          <TabsTrigger value="media" disabled={!productId}>
+            Media
+          </TabsTrigger>
+          <TabsTrigger value="pricing" disabled={!productId}>
+            Pricing
+          </TabsTrigger>
+          <TabsTrigger value="seo" disabled={!productId}>
+            SEO
+          </TabsTrigger>
+          <TabsTrigger value="approval" disabled={!productId}>
+            Approval
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="basic">
@@ -292,7 +579,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                       variant="outline"
                       onClick={() => {
                         const d = getValues();
-                        saveBasicDraft.mutate(d, { onSuccess: () => setActiveStep('seo') });
+                        saveBasicDraft.mutate(d, { onSuccess: () => setActiveStep('media') });
                       }}
                       disabled={saveBasicDraft.isPending}
                     >
@@ -300,6 +587,9 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                     </Button>
                   ) : null}
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Tip: add both short and long descriptions — they are required before publish.
+                </p>
               </form>
             </CardContent>
           </Card>
@@ -308,15 +598,36 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
         <TabsContent value="seo">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">SEO (draft)</CardTitle>
+              <CardTitle className="text-lg">SEO metadata</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                SEO steps will be expanded with AI generation + approval and metadata review.
-              </p>
-              <Button variant="outline" disabled>
-                Generate with AI
-              </Button>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Meta title</label>
+                <Input
+                  value={seoTitle}
+                  onChange={(e) => setSeoTitle(e.target.value)}
+                  placeholder="Product name | Brand"
+                  maxLength={255}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Meta description</label>
+                <textarea
+                  className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={seoDescription}
+                  onChange={(e) => setSeoDescription(e.target.value)}
+                  placeholder="Short summary for search engines"
+                  maxLength={500}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={() => saveSeo.mutate()} disabled={saveSeo.isPending}>
+                  {saveSeo.isPending ? 'Saving…' : 'Save SEO'}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setActiveStep('approval')}>
+                  Continue to approval
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -353,6 +664,9 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                 >
                   Save to product
                 </Button>
+                <Button type="button" variant="ghost" onClick={() => setActiveStep('pricing')}>
+                  Continue
+                </Button>
               </div>
 
               {pendingImages.length ? (
@@ -377,54 +691,51 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
         <TabsContent value="pricing">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Variant pricing</CardTitle>
+              <CardTitle className="text-lg">Variant pricing & stock</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {productDetail?.variants?.length ? (
                 <div className="space-y-3">
-                  <div className="grid gap-2 md:grid-cols-5 text-xs text-muted-foreground">
+                  <div className="grid gap-2 text-xs text-muted-foreground md:grid-cols-6">
                     <div>SKU</div>
                     <div>Price</div>
                     <div>Compare at</div>
                     <div>MRP</div>
                     <div>Cost</div>
+                    <div>Stock</div>
                   </div>
                   {productDetail.variants.map((v) => (
                     <VariantPricingRow
                       key={v.id}
                       variant={v}
                       draft={pricingDraft[v.id]}
+                      stock={stockDraft[v.id] ?? '0'}
                       onChange={(patch) => {
                         setPricingDraft((prev) => ({
                           ...prev,
-                          [v.id]: { ...(prev[v.id] ?? { price: '', compareAtPrice: '', mrp: '', costPrice: '' }), ...patch },
+                          [v.id]: {
+                            ...(prev[v.id] ?? { price: '', compareAtPrice: '', mrp: '', costPrice: '' }),
+                            ...patch,
+                          },
                         }));
+                      }}
+                      onStockChange={(value) => {
+                        setStockDraft((prev) => ({ ...prev, [v.id]: value }));
                       }}
                     />
                   ))}
-                  <Button
-                    type="button"
-                    onClick={async () => {
-                      const items = (productDetail?.variants ?? []).map((v) => {
-                        const d = pricingDraft[v.id] ?? { price: '', compareAtPrice: '', mrp: '', costPrice: '' };
-                        return {
-                          variantId: v.id,
-                          price: d.price || undefined,
-                          compareAtPrice: d.compareAtPrice ? d.compareAtPrice : null,
-                          mrp: d.mrp ? d.mrp : null,
-                          costPrice: d.costPrice ? d.costPrice : null,
-                        };
-                      });
-                      await pricingApi.bulkVariantPricing(items);
-                      await queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
-                    }}
-                  >
-                    Save pricing
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={() => savePricing.mutate()} disabled={savePricing.isPending}>
+                      {savePricing.isPending ? 'Saving…' : 'Save pricing & stock'}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => setActiveStep('seo')}>
+                      Continue to SEO
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Create variants first, then set pricing.
+                  Preparing default variant… If this persists, click Save draft on Basic and refresh.
                 </p>
               )}
             </CardContent>
@@ -440,25 +751,74 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
               {quality ? (
                 <div className="rounded-md border p-4 text-sm">
                   <p className="font-medium">Product readiness: {quality.publishReadyPercent}%</p>
-                  <p className="text-muted-foreground">Quality score: {quality.overallScore}/100 ({quality.badge})</p>
+                  <p className="text-muted-foreground">
+                    Quality score: {quality.overallScore}/100 ({quality.badge})
+                  </p>
+                  {quality.missingMandatory?.length ? (
+                    <p className="mt-2 text-red-700">
+                      Missing before publish: {quality.missingMandatory.join(', ')}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-green-700">All mandatory fields complete.</p>
+                  )}
                   <ul className="mt-2 space-y-1">
-                    {quality.checklist.slice(0, 8).map((item) => (
-                      <li key={item.key} className={item.status === 'ok' ? 'text-green-700' : item.status === 'warn' ? 'text-amber-700' : 'text-red-700'}>
+                    {quality.checklist.map((item) => (
+                      <li
+                        key={item.key}
+                        className={
+                          item.status === 'ok'
+                            ? 'text-green-700'
+                            : item.status === 'warn'
+                              ? 'text-amber-700'
+                              : 'text-red-700'
+                        }
+                      >
                         {item.status === 'ok' ? '✓' : item.status === 'warn' ? '⚠' : '✗'} {item.label}
+                        {item.suggestion && item.status !== 'ok' ? (
+                          <span className="text-muted-foreground"> — {item.suggestion}</span>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Flow: complete checklist → Submit → Approve → Publish. Publish needs readiness ≥ 90% and
+                    quality ≥ 85.
+                  </p>
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => submitApproval.mutate()} disabled={submitApproval.isPending}>
+                <Button onClick={() => submitApproval.mutate()} disabled={!canSubmit || submitApproval.isPending}>
                   Submit for approval
                 </Button>
-                <Button variant="outline" onClick={() => approveProduct.mutate()} disabled={approveProduct.isPending}>
+                <Button
+                  variant="outline"
+                  onClick={() => approveProduct.mutate()}
+                  disabled={!canApprove || approveProduct.isPending}
+                >
                   Approve
                 </Button>
-                <Button variant="outline" onClick={() => publishProduct.mutate()} disabled={publishProduct.isPending}>
+                <Button
+                  variant="outline"
+                  onClick={() => publishProduct.mutate()}
+                  disabled={!canPublish || publishProduct.isPending}
+                >
                   Publish
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => unpublishProduct.mutate()}
+                  disabled={!canUnpublish || unpublishProduct.isPending}
+                >
+                  Unpublish
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (window.confirm('Archive this published product?')) archiveProduct.mutate();
+                  }}
+                  disabled={!canArchive || archiveProduct.isPending}
+                >
+                  Archive
                 </Button>
                 {productId ? (
                   <Button variant="ghost" asChild>
@@ -477,18 +837,29 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
 function VariantPricingRow(props: {
   variant: { id: string; sku: string; price: string; compareAtPrice?: string | null; mrp?: string | null; costPrice?: string | null };
   draft?: { price: string; compareAtPrice: string; mrp: string; costPrice: string };
+  stock: string;
   onChange: (patch: Partial<{ price: string; compareAtPrice: string; mrp: string; costPrice: string }>) => void;
+  onStockChange: (value: string) => void;
 }) {
   const v = props.variant;
-  const d = props.draft ?? { price: v.price ?? '', compareAtPrice: v.compareAtPrice ?? '', mrp: v.mrp ?? '', costPrice: v.costPrice ?? '' };
+  const d = props.draft ?? {
+    price: v.price ?? '',
+    compareAtPrice: v.compareAtPrice ?? '',
+    mrp: v.mrp ?? '',
+    costPrice: v.costPrice ?? '',
+  };
   return (
-    <div className="grid gap-2 md:grid-cols-5">
+    <div className="grid gap-2 md:grid-cols-6">
       <Input value={v.sku} readOnly />
       <Input value={d.price} inputMode="decimal" onChange={(e) => props.onChange({ price: e.target.value })} />
-      <Input value={d.compareAtPrice} inputMode="decimal" onChange={(e) => props.onChange({ compareAtPrice: e.target.value })} />
+      <Input
+        value={d.compareAtPrice}
+        inputMode="decimal"
+        onChange={(e) => props.onChange({ compareAtPrice: e.target.value })}
+      />
       <Input value={d.mrp} inputMode="decimal" onChange={(e) => props.onChange({ mrp: e.target.value })} />
       <Input value={d.costPrice} inputMode="decimal" onChange={(e) => props.onChange({ costPrice: e.target.value })} />
+      <Input value={props.stock} inputMode="numeric" onChange={(e) => props.onStockChange(e.target.value)} />
     </div>
   );
 }
-

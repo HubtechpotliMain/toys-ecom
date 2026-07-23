@@ -632,6 +632,8 @@ export class CatalogService {
       id: product.id,
       name: product.name,
       slug: product.slug,
+      status: product.status,
+      isActive: product.isActive,
       basePrice: product.basePrice,
       compareAtPrice: product.compareAtPrice,
       imageUrl,

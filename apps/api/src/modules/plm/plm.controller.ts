@@ -72,8 +72,14 @@ export class PlmController {
 
   @RequirePermissions('plm:write')
   @Post('products')
-  createDraftProduct(@Body() body: Record<string, unknown>) {
-    return this.plm.createDraftProduct(body);
+  createDraftProduct(@Body() body: Record<string, unknown>, @CurrentUser() admin: JwtPayload) {
+    return this.plm.createDraftProduct(body, admin.sub);
+  }
+
+  @RequirePermissions('plm:write')
+  @Post('products/:id/ensure-skeleton')
+  ensureSkeleton(@Param('id') id: string) {
+    return this.plm.ensureProductSkeleton(id);
   }
 
   @RequirePermissions('plm:read')

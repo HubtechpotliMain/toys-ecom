@@ -107,6 +107,7 @@ const PRODUCT_MANAGER_PERMISSIONS = [
   'plm:approve',
   'plm:publish',
   'plm:bulk',
+  'plm:override',
   'variants:read',
   'variants:write',
   'attributes:read',
