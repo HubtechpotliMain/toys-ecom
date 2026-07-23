@@ -21,7 +21,11 @@ export function getQueryErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 0) return error.message;
     if (error.status === 401) return 'Session expired — please sign in again.';
-    if (error.status === 403) return 'You do not have permission for this action.';
+    if (error.status === 403) {
+      // Prefer API detail (CSRF, self-approve, missing role permission, etc.)
+      if (error.message && !/^request failed/i.test(error.message)) return error.message;
+      return 'You do not have permission for this action.';
+    }
     if (error.status === 404) return error.message || 'Resource not found (404).';
     if (error.status >= 500) return error.message || `Server error (${error.status}).`;
     return error.message || `Request failed (${error.status}).`;
@@ -121,6 +125,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   }
 
   const token = getAdminAccessToken();
+  const method = (rest.method ?? 'GET').toUpperCase();
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
     ...customHeaders,
@@ -130,11 +135,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
   }
 
-  if (typeof document !== 'undefined' && rest.method && rest.method !== 'GET') {
-    const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
-    if (csrf) {
-      (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
-      (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
+  // CSRF guard requires X-Requested-With (or matching csrf cookie) when admin_refresh_token
+  // is present. The csrf cookie is set on the API host, so admin JS often cannot read it
+  // cross-subdomain — always send the header on mutating calls.
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
+    if (typeof document !== 'undefined') {
+      const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
+      if (csrf) {
+        (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
+      }
     }
   }
 

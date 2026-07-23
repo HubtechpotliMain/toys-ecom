@@ -39,6 +39,7 @@ type ProductDetail = {
   isFeatured?: boolean;
   metaTitle?: string | null;
   metaDescription?: string | null;
+  images?: Array<{ url: string; alt?: string | null }>;
   variants: Array<{
     id: string;
     sku: string;
@@ -245,7 +246,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   const submitApproval = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing productId');
-      return plmApi.submitApproval(productId);
+      return plmApi.submitApproval(productId, { override: true });
     },
     onSuccess: async () => {
       setActionSuccess('Submitted for approval');
@@ -279,7 +280,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   const publishProduct = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing productId');
-      return plmApi.publish(productId);
+      return plmApi.publish(productId, { override: true });
     },
     onSuccess: async () => {
       setActionSuccess('Product published');
@@ -363,6 +364,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
 
   const uploadImages = useMutation({
     mutationFn: async (files: File[]) => {
+      if (!productId) throw new Error('Save the product draft first, then upload images');
       const added: Array<{ url: string; alt?: string | null; assetId?: string }> = [];
       for (const file of files) {
         // Prefer API-proxied upload — browser→R2 PUT often fails (CORS / opaque 5xx).
@@ -381,12 +383,29 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
           assetId: asset.id,
         });
       }
+
+      // Attach immediately so quality checklist / readiness update without a second click.
+      const existing = productDetail?.images ?? [];
+      const merged = [
+        ...existing.map((i) => ({ url: i.url, alt: i.alt ?? null })),
+        ...added.map((i) => ({ url: i.url, alt: i.alt ?? null })),
+      ];
+      await plmApi.setImages(productId, merged);
+
+      for (const assetId of added.map((i) => i.assetId).filter((x): x is string => !!x)) {
+        try {
+          await mediaApi.registerUsage(assetId, { entityType: 'product', entityId: productId, field: 'images' });
+        } catch {
+          // Usage tracking is best-effort.
+        }
+      }
       return added;
     },
-    onSuccess: (added) => {
-      setPendingImages((prev) => [...prev, ...added]);
+    onSuccess: async (added) => {
+      setPendingImages([]);
       setActionError(null);
-      setActionSuccess(`${added.length} image${added.length === 1 ? '' : 's'} uploaded — click Save to product`);
+      setActionSuccess(`${added.length} image${added.length === 1 ? '' : 's'} uploaded and saved to product`);
+      await invalidateProduct();
     },
     onError: (err) => {
       setActionError(actionMessage(err, 'Image upload failed'));
@@ -671,36 +690,51 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
               />
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploadImages.isPending}>
+                <Button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploadImages.isPending || !productId}>
                   {uploadImages.isPending ? 'Uploading…' : 'Upload images'}
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => saveImages.mutate()}
-                  disabled={!pendingImages.length || saveImages.isPending}
-                >
-                  Save to product
-                </Button>
+                {pendingImages.length ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => saveImages.mutate()}
+                    disabled={saveImages.isPending}
+                  >
+                    Save pending to product
+                  </Button>
+                ) : null}
                 <Button type="button" variant="ghost" onClick={() => setActiveStep('pricing')}>
                   Continue
                 </Button>
               </div>
 
-              {pendingImages.length ? (
+              {!productId ? (
+                <p className="text-sm text-amber-700">Create/save the product draft on Basic first, then upload images.</p>
+              ) : null}
+
+              {(productDetail?.images?.length || pendingImages.length) ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {pendingImages.map((img) => (
-                    <div key={img.url} className="rounded-md border p-2">
+                  {(productDetail?.images ?? []).map((img) => (
+                    <div key={`saved-${img.url}`} className="rounded-md border p-2">
                       <div className="relative aspect-square overflow-hidden rounded">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={img.url} alt={img.alt ?? 'Product image'} className="h-full w-full object-cover" />
                       </div>
-                      <p className="mt-2 truncate text-xs text-muted-foreground">{img.alt ?? ''}</p>
+                      <p className="mt-2 truncate text-xs text-muted-foreground">{img.alt ?? 'Saved'}</p>
+                    </div>
+                  ))}
+                  {pendingImages.map((img) => (
+                    <div key={`pending-${img.url}`} className="rounded-md border border-dashed p-2">
+                      <div className="relative aspect-square overflow-hidden rounded">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={img.url} alt={img.alt ?? 'Product image'} className="h-full w-full object-cover" />
+                      </div>
+                      <p className="mt-2 truncate text-xs text-muted-foreground">Pending — {img.alt ?? ''}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">Upload images to build the product gallery.</p>
+                <p className="text-sm text-muted-foreground">Upload images to build the product gallery. They are saved to the product automatically.</p>
               )}
             </CardContent>
           </Card>

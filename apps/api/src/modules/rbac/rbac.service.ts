@@ -1,6 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
-import { adminPermissions, adminRolePermissions, adminUsers, createDatabase, permissions, rolePermissions, users } from '@repo/database';
+import { eq, inArray } from 'drizzle-orm';
+import {
+  adminPermissions,
+  adminRolePermissions,
+  adminRoles,
+  adminUsers,
+  createDatabase,
+  permissions,
+  rolePermissions,
+  users,
+} from '@repo/database';
 import { DRIZZLE, CACHE_TTL } from '../../common/constants';
 import { RedisService } from '../../redis/redis.module';
 
@@ -16,8 +25,25 @@ export class RbacService {
   }
 
   async adminHasPermissions(adminUserId: string, required: string[]): Promise<boolean> {
-    const permissions = await this.getAdminPermissions(adminUserId);
-    return required.every((p) => permissions.includes(p));
+    if (await this.isSuperAdmin(adminUserId)) return true;
+    const owned = await this.getAdminPermissions(adminUserId);
+    return required.every((p) => owned.includes(p));
+  }
+
+  async isSuperAdmin(adminUserId: string): Promise<boolean> {
+    const cacheKey = `admin:is_super:${adminUserId}`;
+    const cached = await this.redis.getJson<boolean>(cacheKey);
+    if (cached != null) return cached;
+
+    const [row] = await this.db
+      .select({ roleName: adminRoles.name })
+      .from(adminUsers)
+      .innerJoin(adminRoles, eq(adminUsers.roleId, adminRoles.id))
+      .where(eq(adminUsers.id, adminUserId))
+      .limit(1);
+    const ok = row?.roleName === 'super_admin';
+    await this.redis.setJson(cacheKey, ok, CACHE_TTL.MEDIUM);
+    return ok;
   }
 
   async getAdminPermissions(adminUserId: string): Promise<string[]> {
@@ -26,11 +52,20 @@ export class RbacService {
     if (cached) return cached;
 
     const [admin] = await this.db
-      .select({ roleId: adminUsers.roleId })
+      .select({ roleId: adminUsers.roleId, roleName: adminRoles.name })
       .from(adminUsers)
+      .innerJoin(adminRoles, eq(adminUsers.roleId, adminRoles.id))
       .where(eq(adminUsers.id, adminUserId))
       .limit(1);
     if (!admin) return [];
+
+    // Super admins are treated as having every registered permission.
+    if (admin.roleName === 'super_admin') {
+      const all = await this.db.select({ name: adminPermissions.name }).from(adminPermissions);
+      const names = all.map((r) => r.name);
+      await this.redis.setJson(cacheKey, names, CACHE_TTL.MEDIUM);
+      return names;
+    }
 
     const rows = await this.db
       .select({ name: adminPermissions.name })
@@ -50,6 +85,7 @@ export class RbacService {
 
   async invalidateAdminPermissions(adminUserId: string) {
     await this.redis.del(`admin:permissions:${adminUserId}`);
+    await this.redis.del(`admin:is_super:${adminUserId}`);
   }
 
   async getUserPermissions(userId: string): Promise<string[]> {

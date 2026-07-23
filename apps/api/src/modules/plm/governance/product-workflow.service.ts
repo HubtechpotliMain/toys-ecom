@@ -88,7 +88,7 @@ export class ProductWorkflowService {
     if (from !== 'pending_approval') throw new BadRequestException('Product is not pending approval');
     if (product.createdBy === ctx.adminUserId && !ctx.override) {
       const canOverride = await this.rbac.adminHasPermissions(ctx.adminUserId, ['plm:override']);
-      if (!canOverride) throw new ForbiddenException('Cannot approve your own submission');
+      if (!canOverride) throw new ForbiddenException('Cannot approve your own submission — ask another admin, or use an account with plm:override');
     }
     return this.recordTransition(productId, from, 'approved', 'approve', ctx, notes, {
       approvedAt: new Date(),

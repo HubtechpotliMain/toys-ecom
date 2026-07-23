@@ -759,13 +759,15 @@ export const mediaApi = {
     if (opts?.folderId) form.append('folderId', opts.folderId);
     if (opts?.sha256) form.append('sha256', opts.sha256);
     const token = getAdminAccessToken();
-    const headers: HeadersInit = {};
+    const headers: HeadersInit = {
+      // Required when admin_refresh_token cookie is sent to the API (same-site admin/api hosts).
+      'X-Requested-With': 'XMLHttpRequest',
+    };
     if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
     if (typeof document !== 'undefined') {
       const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
       if (csrf) {
         (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
-        (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
       }
     }
     let res: Response;

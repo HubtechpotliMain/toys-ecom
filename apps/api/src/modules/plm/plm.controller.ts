@@ -20,8 +20,8 @@ export class PlmController {
   ) {}
 
   private async ctx(admin: JwtPayload, req: Request, body?: { override?: boolean }): Promise<GovernanceContext> {
-    let override = Boolean(body?.override);
-    if (override) {
+    let override = Boolean(body?.override) || admin.role === 'super_admin';
+    if (override && admin.role !== 'super_admin') {
       override = await this.rbac.adminHasPermissions(admin.sub, ['plm:override']);
     }
     return {
