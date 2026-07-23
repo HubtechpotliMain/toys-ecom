@@ -17,7 +17,13 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(AppConfigService);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      // Admin/web are on different origins (Vercel) than the API (Railway).
+      // Helmet's default CORP "same-origin" can make credentialed fetch fail in browsers.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(createSecurityHeadersMiddleware(app));
   app.use(requestIdMiddleware);
   app.use(compressionMiddleware);
