@@ -66,6 +66,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Build workspace packages
+        run: |
+          pnpm --filter @repo/types build
+          pnpm --filter @repo/utils build
+          pnpm --filter @repo/database build
       - name: Run API tests
         run: pnpm --filter @toy-ecom/api test
         env:
