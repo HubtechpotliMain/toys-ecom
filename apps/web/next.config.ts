@@ -47,6 +47,12 @@ const nextConfig: NextConfig = {
         destination: '/categories/:slug',
         permanent: true,
       },
+      {
+        // PDP used to link here; explore only supports age|interest|occasion|budget|trending
+        source: '/explore/categories/:slug',
+        destination: '/categories/:slug',
+        permanent: true,
+      },
     ];
   },
 };

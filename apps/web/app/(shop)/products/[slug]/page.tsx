@@ -61,15 +61,19 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const breadcrumbItems = [
     { label: 'Home', href: '/' },
-    { label: 'Explore', href: '/explore' },
-    { label: product.category.name, href: `/explore/categories/${product.category.slug}` },
+    { label: 'Categories', href: '/categories' },
+    ...(product.category?.slug
+      ? [{ label: product.category.name, href: `/categories/${product.category.slug}` }]
+      : []),
     { label: product.name },
   ];
 
   const breadcrumbLd = breadcrumbJsonLd([
     { name: 'Home', href: '/' },
-    { name: 'Explore', href: '/explore' },
-    { name: product.category.name, href: `/explore/categories/${product.category.slug}` },
+    { name: 'Categories', href: '/categories' },
+    ...(product.category?.slug
+      ? [{ name: product.category.name, href: `/categories/${product.category.slug}` }]
+      : []),
     { name: product.name, href: `/products/${slug}` },
   ]);
 

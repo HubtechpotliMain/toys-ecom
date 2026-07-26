@@ -6,7 +6,7 @@ interface ProductGridProps {
 }
 
 export function ProductGrid({ products }: ProductGridProps) {
-  if (products.length === 0) {
+  if (!products?.length) {
     return null;
   }
 
