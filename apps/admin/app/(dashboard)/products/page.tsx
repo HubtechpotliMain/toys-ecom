@@ -110,11 +110,15 @@ const columns: ColumnDef<PlmProductRow>[] = [
 export default function ProductsPage() {
   const [search, setSearch] = useState('');
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.plm.search({ q: search }),
     queryFn: async () => {
       const res = await plmApi.search({ q: search || undefined, limit: 50 });
-      return (res.data as { data: PlmProductRow[] })?.data ?? [];
+      // ApiResponseInterceptor unwraps `{ data, meta }` so `res.data` is the product array.
+      const payload = res.data as PlmProductRow[] | { data: PlmProductRow[] } | undefined;
+      if (Array.isArray(payload)) return payload;
+      if (payload && Array.isArray(payload.data)) return payload.data;
+      return [];
     },
   });
 
@@ -135,7 +139,11 @@ export default function ProductsPage() {
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search products..." />
       </div>
-      {isError ? <ErrorState onRetry={() => refetch()} /> : <DataTable columns={columns} data={data ?? []} loading={isLoading} />}
+      {isError ? (
+        <ErrorState error={error} onRetry={() => refetch()} />
+      ) : (
+        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
+      )}
     </>
   );
 }

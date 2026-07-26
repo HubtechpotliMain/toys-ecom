@@ -27,11 +27,14 @@ export default function ApprovalQueuePage() {
   const [notes, setNotes] = useState('');
   const queryClient = getQueryClient();
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['plm', 'approval-queue'],
     queryFn: async () => {
       const res = await plmApi.approvalQueue({ limit: 50 });
-      return (res.data as { data: QueueRow[] })?.data ?? [];
+      const payload = res.data as QueueRow[] | { data: QueueRow[] } | undefined;
+      if (Array.isArray(payload)) return payload;
+      if (payload && Array.isArray(payload.data)) return payload.data;
+      return [];
     },
   });
 
@@ -106,7 +109,7 @@ export default function ApprovalQueuePage() {
           </Button>
         </CardContent>
       </Card>
-      {isError ? <ErrorState onRetry={() => refetch()} /> : <DataTable columns={columns} data={data ?? []} loading={isLoading} />}
+      {isError ? <ErrorState error={error} onRetry={() => refetch()} /> : <DataTable columns={columns} data={data ?? []} loading={isLoading} />}
     </>
   );
 }
