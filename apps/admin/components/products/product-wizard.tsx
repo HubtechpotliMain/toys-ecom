@@ -78,10 +78,16 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     queryKey: ['brands', 'list', 'wizard'],
     queryFn: async () => {
       const res = await brandsApi.list({ limit: 200 });
-      const payload = res.data as { id: string; name: string }[] | { data: { id: string; name: string }[] } | undefined;
-      if (Array.isArray(payload)) return payload;
-      if (payload && Array.isArray(payload.data)) return payload.data;
-      return [];
+      const payload = res.data as
+        | Array<{ id: string; name: string; isActive?: boolean }>
+        | { data: Array<{ id: string; name: string; isActive?: boolean }> }
+        | undefined;
+      const items = Array.isArray(payload)
+        ? payload
+        : payload && Array.isArray(payload.data)
+          ? payload.data
+          : [];
+      return items.filter((b) => b.isActive !== false);
     },
   });
 

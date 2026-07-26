@@ -338,9 +338,28 @@ export const categoriesApi = {
 
 export const brandsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/brands', params),
+  get: async (id: string) => {
+    try {
+      return await apiClient.get(`/brands/${id}`);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 404) throw err;
+      const list = await apiClient.get('/brands', { limit: 200 });
+      const payload = list.data as Array<{ id: string }> | { data: Array<{ id: string }> } | undefined;
+      const items = Array.isArray(payload)
+        ? payload
+        : payload && Array.isArray(payload.data)
+          ? payload.data
+          : [];
+      const item = items.find((b) => b.id === id);
+      if (!item) throw err;
+      return { ...list, data: item };
+    }
+  },
   create: (data: unknown) => apiClient.post('/brands', data),
   update: (id: string, data: unknown) => apiClient.put(`/brands/${id}`, data),
   delete: (id: string) => apiClient.delete(`/brands/${id}`),
+  reorder: (items: Array<{ id: string; sortOrder: number }>) =>
+    apiClient.put('/brands/reorder', { items }),
 };
 
 export const couponsApi = {

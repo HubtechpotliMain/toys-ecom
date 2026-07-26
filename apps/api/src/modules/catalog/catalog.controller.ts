@@ -82,15 +82,33 @@ export class CatalogController {
   }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/brands') adminListBrands() { return this.catalog.listBrands(); }
+  @Get('admin/brands') adminListBrands(@Query('q') q?: string) {
+    return this.catalog.adminListBrands(q);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
+  @Get('admin/brands/:id') adminGetBrand(@Param('id') id: string) {
+    return this.catalog.getBrandAdmin(id);
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
-  @Post('admin/brands') createBrand(@Body() body: Record<string, unknown>) { return this.catalog.createBrand(body); }
+  @Post('admin/brands') createBrand(@Body() body: unknown) {
+    return this.catalog.createBrand(body);
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
-  @Patch('admin/brands/:id') updateBrand(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.catalog.updateBrand(id, body); }
+  @Put('admin/brands/reorder') reorderBrands(@Body() body: unknown) {
+    return this.catalog.reorderBrands(body);
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
-  @Put('admin/brands/:id') putBrand(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.catalog.updateBrand(id, body); }
+  @Patch('admin/brands/:id') updateBrand(@Param('id') id: string, @Body() body: unknown) {
+    return this.catalog.updateBrand(id, body);
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
-  @Delete('admin/brands/:id') deleteBrand(@Param('id') id: string) { return this.catalog.deleteBrand(id); }
+  @Put('admin/brands/:id') putBrand(@Param('id') id: string, @Body() body: unknown) {
+    return this.catalog.updateBrand(id, body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Delete('admin/brands/:id') deleteBrand(@Param('id') id: string) {
+    return this.catalog.deleteBrand(id);
+  }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/products') adminListProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string }) {

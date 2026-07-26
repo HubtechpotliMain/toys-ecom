@@ -73,6 +73,7 @@ export const brands = pgTable(
     description: text('description'),
     logoUrl: text('logo_url'),
     websiteUrl: text('website_url'),
+    sortOrder: integer('sort_order').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     metaTitle: varchar('meta_title', { length: 255 }),
     metaDescription: text('meta_description'),

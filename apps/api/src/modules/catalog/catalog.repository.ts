@@ -318,12 +318,97 @@ export class CatalogRepository {
   updateCategory(id: string, d: Partial<typeof categories.$inferInsert>) { return this.db.update(categories).set({ ...d, updatedAt: new Date() }).where(eq(categories.id, id)).returning(); }
   softDeleteCategory(id: string) { return this.db.update(categories).set({ deletedAt: new Date() }).where(eq(categories.id, id)); }
 
-  listBrands() { return this.db.select().from(brands).where(and(isNull(brands.deletedAt), eq(brands.isActive, true))); }
-  findBrand(id: string) { return this.db.select().from(brands).where(and(eq(brands.id, id), isNull(brands.deletedAt))).limit(1); }
-  findBrandBySlug(slug: string) { return this.db.select().from(brands).where(and(eq(brands.slug, slug), isNull(brands.deletedAt), eq(brands.isActive, true))).limit(1); }
-  createBrand(d: typeof brands.$inferInsert) { return this.db.insert(brands).values(d).returning(); }
-  updateBrand(id: string, d: Partial<typeof brands.$inferInsert>) { return this.db.update(brands).set({ ...d, updatedAt: new Date() }).where(eq(brands.id, id)).returning(); }
-  softDeleteBrand(id: string) { return this.db.update(brands).set({ deletedAt: new Date() }).where(eq(brands.id, id)); }
+  listBrands() {
+    return this.db
+      .select()
+      .from(brands)
+      .where(and(isNull(brands.deletedAt), eq(brands.isActive, true)))
+      .orderBy(asc(brands.sortOrder), asc(brands.name));
+  }
+
+  listBrandsAdmin(q?: string) {
+    const conds = [isNull(brands.deletedAt)];
+    if (q?.trim()) conds.push(ilike(brands.name, `%${q.trim()}%`));
+    return this.db
+      .select({
+        id: brands.id,
+        name: brands.name,
+        slug: brands.slug,
+        description: brands.description,
+        logoUrl: brands.logoUrl,
+        websiteUrl: brands.websiteUrl,
+        sortOrder: brands.sortOrder,
+        isActive: brands.isActive,
+        metaTitle: brands.metaTitle,
+        metaDescription: brands.metaDescription,
+        updatedAt: brands.updatedAt,
+        productCount: sql<number>`cast((
+          select count(*)::int from ${products}
+          where ${products.brandId} = ${brands.id} and ${products.deletedAt} is null
+        ) as int)`,
+      })
+      .from(brands)
+      .where(and(...conds))
+      .orderBy(asc(brands.sortOrder), asc(brands.name));
+  }
+
+  findBrand(id: string) {
+    return this.db.select().from(brands).where(and(eq(brands.id, id), isNull(brands.deletedAt))).limit(1);
+  }
+
+  async getBrandAdmin(id: string) {
+    const [row] = await this.db
+      .select({
+        id: brands.id,
+        name: brands.name,
+        slug: brands.slug,
+        description: brands.description,
+        logoUrl: brands.logoUrl,
+        websiteUrl: brands.websiteUrl,
+        sortOrder: brands.sortOrder,
+        isActive: brands.isActive,
+        metaTitle: brands.metaTitle,
+        metaDescription: brands.metaDescription,
+        updatedAt: brands.updatedAt,
+        productCount: sql<number>`cast((
+          select count(*)::int from ${products}
+          where ${products.brandId} = ${brands.id} and ${products.deletedAt} is null
+        ) as int)`,
+      })
+      .from(brands)
+      .where(and(eq(brands.id, id), isNull(brands.deletedAt)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  findBrandBySlug(slug: string) {
+    return this.db
+      .select()
+      .from(brands)
+      .where(and(eq(brands.slug, slug), isNull(brands.deletedAt), eq(brands.isActive, true)))
+      .limit(1);
+  }
+
+  createBrand(d: typeof brands.$inferInsert) {
+    return this.db.insert(brands).values(d).returning();
+  }
+
+  updateBrand(id: string, d: Partial<typeof brands.$inferInsert>) {
+    return this.db.update(brands).set({ ...d, updatedAt: new Date() }).where(eq(brands.id, id)).returning();
+  }
+
+  softDeleteBrand(id: string) {
+    return this.db.update(brands).set({ deletedAt: new Date() }).where(eq(brands.id, id));
+  }
+
+  async reorderBrands(items: Array<{ id: string; sortOrder: number }>) {
+    for (const item of items) {
+      await this.db
+        .update(brands)
+        .set({ sortOrder: item.sortOrder, updatedAt: new Date() })
+        .where(and(eq(brands.id, item.id), isNull(brands.deletedAt)));
+    }
+  }
 
   private productOrder(sort?: string) {
     if (sort === 'price_asc') return asc(products.basePrice);

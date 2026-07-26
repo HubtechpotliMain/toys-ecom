@@ -71,6 +71,7 @@ export const queryKeys = {
   brands: {
     all: ['brands'] as const,
     list: (params?: Record<string, unknown>) => ['brands', 'list', params] as const,
+    detail: (id: string) => ['brands', 'detail', id] as const,
   },
   coupons: {
     all: ['coupons'] as const,

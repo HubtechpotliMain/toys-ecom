@@ -1,9 +1,12 @@
 import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { PdpContent, ProductPagePayload } from '@repo/types';
 import {
+  createBrandSchema,
   createCategorySchema,
   createSubcategorySchema,
+  reorderBrandsSchema,
   reorderCategoriesSchema,
+  updateBrandSchema,
   updateCategorySchema,
   updateSubcategorySchema,
 } from '@repo/types';
@@ -262,25 +265,80 @@ export class CatalogService {
   listBrands() {
     return this.catalogCache.getOrSet('brands', CACHE_TTL.MEDIUM, () => this.repo.listBrands());
   }
-  async createBrand(data: Record<string, unknown>) {
-    const slug = (data.slug as string) || slugify(data.name as string);
-    const [b] = await this.repo.createBrand({ ...data, slug } as never);
-    await this.catalogCache.onBrandOrCollectionWrite('create_brand');
-    void this.searchSync.publishUpsert('brand', b!.id);
-    return b;
+
+  adminListBrands(q?: string) {
+    return this.repo.listBrandsAdmin(q);
   }
-  async updateBrand(id: string, data: Record<string, unknown>) {
-    const [b] = await this.repo.updateBrand(id, data as never);
-    if (!b) throw new NotFoundException('Brand not found');
-    await this.catalogCache.onBrandOrCollectionWrite('update_brand');
-    void this.searchSync.publishUpsert('brand', id);
-    return b;
+
+  async getBrandAdmin(id: string) {
+    const brand = await this.repo.getBrandAdmin(id);
+    if (!brand) throw new NotFoundException('Brand not found');
+    return brand;
   }
+
+  async createBrand(data: unknown) {
+    const parsed = createBrandSchema.parse(data);
+    const slug = (parsed.slug && String(parsed.slug).trim()) || slugify(parsed.name);
+    try {
+      const [b] = await this.repo.createBrand({
+        name: parsed.name,
+        slug,
+        description: parsed.description ?? null,
+        logoUrl: parsed.logoUrl ?? null,
+        websiteUrl: parsed.websiteUrl ?? null,
+        sortOrder: parsed.sortOrder ?? 0,
+        isActive: parsed.isActive ?? true,
+        metaTitle: parsed.metaTitle ?? null,
+        metaDescription: parsed.metaDescription ?? null,
+      } as never);
+      await this.catalogCache.onBrandOrCollectionWrite('create_brand');
+      void this.searchSync.publishUpsert('brand', b!.id);
+      return b;
+    } catch (err) {
+      if (err instanceof Error && /unique|duplicate/i.test(err.message)) {
+        throw new ConflictException('A brand with this slug already exists');
+      }
+      throw err;
+    }
+  }
+
+  async updateBrand(id: string, data: unknown) {
+    const parsed = updateBrandSchema.parse(data);
+    const patch: Record<string, unknown> = { ...parsed };
+    if (parsed.slug === undefined && parsed.name) {
+      // keep existing slug unless provided
+    } else if (parsed.slug !== undefined) {
+      patch.slug = parsed.slug || (parsed.name ? slugify(parsed.name) : undefined);
+    }
+    try {
+      const [b] = await this.repo.updateBrand(id, patch as never);
+      if (!b) throw new NotFoundException('Brand not found');
+      await this.catalogCache.onBrandOrCollectionWrite('update_brand');
+      void this.searchSync.publishUpsert('brand', id);
+      return b;
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      if (err instanceof Error && /unique|duplicate/i.test(err.message)) {
+        throw new ConflictException('A brand with this slug already exists');
+      }
+      throw err;
+    }
+  }
+
   async deleteBrand(id: string) {
+    const [existing] = await this.repo.findBrand(id);
+    if (!existing) throw new NotFoundException('Brand not found');
     await this.repo.softDeleteBrand(id);
     await this.catalogCache.onBrandOrCollectionWrite('delete_brand');
     void this.searchSync.publishDelete('brand', id);
     return { message: 'Deleted' };
+  }
+
+  async reorderBrands(body: unknown) {
+    const { items } = reorderBrandsSchema.parse(body);
+    await this.repo.reorderBrands(items);
+    await this.catalogCache.onBrandOrCollectionWrite('reorder_brands');
+    return { message: 'Reordered' };
   }
 
   async listProducts(query: {

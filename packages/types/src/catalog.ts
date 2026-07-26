@@ -112,6 +112,58 @@ export const reorderCategoriesSchema = z.object({
     .min(1),
 });
 
+export const createBrandSchema = z.object({
+  name: z.string().min(1).max(100),
+  slug: z
+    .union([z.string().min(1).max(255), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? undefined : v)),
+  description: z.string().max(5000).optional().nullable(),
+  logoUrl: optionalImageUrl,
+  websiteUrl: z
+    .union([z.string().url().max(2000), z.literal(''), z.null()])
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? null : v)),
+  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+  metaTitle: z.string().max(255).optional().nullable(),
+  metaDescription: z.string().max(500).optional().nullable(),
+});
+
+export const updateBrandSchema = createBrandSchema.partial();
+
+export const reorderBrandsSchema = reorderCategoriesSchema;
+
+export type CreateBrandInput = z.infer<typeof createBrandSchema>;
+export type UpdateBrandInput = z.infer<typeof updateBrandSchema>;
+export type ReorderBrandsInput = z.infer<typeof reorderBrandsSchema>;
+
+export interface AdminBrandListItem {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  websiteUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  productCount: number;
+  updatedAt: string | Date;
+}
+
+export interface AdminBrandDetail {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logoUrl: string | null;
+  websiteUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  productCount: number;
+}
+
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type CreateSubcategoryInput = z.infer<typeof createSubcategorySchema>;

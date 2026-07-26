@@ -344,6 +344,13 @@
       "when": 1753152600000,
       "tag": "0049_ops_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1753584000000,
+      "tag": "0050_brands_sort_order",
+      "breakpoints": true
     }
   ]
 }
