@@ -10,7 +10,8 @@ import { ProductGrid } from '@/components/products/ProductGrid';
 import { ProductFilters } from '@/components/products/ProductFilters';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd } from '@/lib/json-ld';
-import type { CategoryDetail, ProductFilter, ProductListItem } from '@repo/types';
+import type { ProductFilter, ProductListItem } from '@repo/types';
+import type { CategoryDetail } from '@/lib/api-types';
 import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
 
 interface CategoryPageProps {
