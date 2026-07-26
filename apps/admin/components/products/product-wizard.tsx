@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { ErrorState } from '@/components/error-state';
-import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi } from '@/lib/api';
+import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi, brandsApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
@@ -32,6 +32,7 @@ type ProductDetail = {
   description?: string | null;
   shortDescription?: string | null;
   category?: { id: string };
+  brand?: { id: string; name?: string } | null;
   basePrice?: string;
   compareAtPrice?: string | null;
   hsnCode?: string | null;
@@ -70,6 +71,17 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     queryFn: async () => {
       const res = await categoriesApi.list({ limit: 200 });
       return (res.data ?? []) as { id: string; name: string }[];
+    },
+  });
+
+  const { data: brands } = useQuery({
+    queryKey: ['brands', 'list', 'wizard'],
+    queryFn: async () => {
+      const res = await brandsApi.list({ limit: 200 });
+      const payload = res.data as { id: string; name: string }[] | { data: { id: string; name: string }[] } | undefined;
+      if (Array.isArray(payload)) return payload;
+      if (payload && Array.isArray(payload.data)) return payload.data;
+      return [];
     },
   });
 
@@ -152,6 +164,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
       description: d.description || p?.description || '',
       shortDescription: d.shortDescription || p?.shortDescription || '',
       categoryId: d.categoryId || p?.category?.id || '',
+      brandId: d.brandId || p?.brand?.id || '',
       basePrice: Number.isFinite(basePriceNum) ? basePriceNum : 0,
       compareAtPrice: compareNum != null && Number.isFinite(compareNum) ? compareNum : undefined,
       hsnCode: d.hsnCode || p?.hsnCode || '',
@@ -589,6 +602,13 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                     label="Category"
                     required
                     options={(categories ?? []).map((c) => ({ label: c.name, value: c.id }))}
+                  />
+                  <FormSelect
+                    control={control}
+                    name="brandId"
+                    label="Brand"
+                    required
+                    options={(brands ?? []).map((b) => ({ label: b.name, value: b.id }))}
                   />
                   <FormInput control={control} name="basePrice" label="Base Price (₹)" type="number" required />
                   <FormInput control={control} name="compareAtPrice" label="Compare at Price (₹)" type="number" />

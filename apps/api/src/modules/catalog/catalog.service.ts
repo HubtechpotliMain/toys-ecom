@@ -418,16 +418,20 @@ export class CatalogService {
     return this.listProductListItems({ limit, productIds });
   }
 
-  async getCategory(slug: string, query?: { page?: number; limit?: number }) {
+  async getCategory(
+    slug: string,
+    query?: { page?: number; limit?: number; sort?: string },
+  ) {
     const limit = query?.limit ?? 20;
     const page = query?.page ?? 1;
-    const cacheKey = `category:${slug}:${page}:${limit}`;
+    const sort = query?.sort ?? 'newest';
+    const cacheKey = `category:${slug}:${page}:${limit}:${sort}`;
     return this.catalogCache.getOrSet(cacheKey, CACHE_TTL.SHORT, async () => {
     const [category] = await this.repo.findCategoryBySlug(slug);
     if (!category) throw new NotFoundException('Category not found');
     const offset = (page - 1) * limit;
     const subcats = await this.repo.listSubcategories(category.id);
-    const rows = await this.repo.listProducts({ categoryId: category.id, limit, offset });
+    const rows = await this.repo.listProducts({ categoryId: category.id, limit, offset, sort });
     const products = await this.repo.mapToProductListItems(rows);
     const countResult = await this.repo.countProducts({ categoryId: category.id });
     const [explore] = await this.repo.findExploreCanonicalForCategory(slug);

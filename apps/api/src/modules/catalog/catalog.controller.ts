@@ -4,7 +4,7 @@ import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CatalogService } from './catalog.service';
-import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { CategoryProductsQueryDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 
 @ApiTags('catalog')
 @Controller()
@@ -14,7 +14,7 @@ export class CatalogController {
   @Public() @Get('categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   listCategories() { return this.catalog.listCategories(); }
   @Public() @Get('categories/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
-  getCategory(@Param('slug') slug: string, @Query() q: PaginationQueryDto) {
+  getCategory(@Param('slug') slug: string, @Query() q: CategoryProductsQueryDto) {
     return this.catalog.getCategory(slug, q);
   }
   @Public() @Get('brands') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')

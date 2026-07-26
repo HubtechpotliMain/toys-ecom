@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class PaginationQueryDto {
   @IsOptional()
@@ -22,6 +22,13 @@ export class PaginationQueryDto {
   @IsOptional()
   @IsString()
   q?: string;
+}
+
+/** Category (and similar) PLP query — pagination + product sort. */
+export class CategoryProductsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsIn(['newest', 'popular', 'price_asc', 'price_desc'])
+  sort?: 'newest' | 'popular' | 'price_asc' | 'price_desc';
 }
 
 export class IdParamDto {

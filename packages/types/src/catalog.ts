@@ -20,7 +20,7 @@ export const createProductSchema = z.object({
   shortDescription: z.string().max(500).optional(),
   categoryId: z.string().uuid(),
   subcategoryId: z.string().uuid().optional(),
-  brandId: z.string().uuid().optional(),
+  brandId: z.string().uuid({ message: 'Brand is required' }),
   basePrice: z.number().positive(),
   compareAtPrice: z.number().positive().optional(),
   hsnCode: z.string().optional(),

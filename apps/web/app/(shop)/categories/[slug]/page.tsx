@@ -51,8 +51,13 @@ async function CategoryProducts({
     limit: 24,
   };
 
-  const res = await catalogApi.getCategory(slug, filters);
-  const category = res.data;
+  let category: Awaited<ReturnType<typeof catalogApi.getCategory>>['data'];
+  try {
+    const res = await catalogApi.getCategory(slug, filters);
+    category = res.data;
+  } catch {
+    notFound();
+  }
   if (!category) notFound();
 
   return (
@@ -71,7 +76,7 @@ async function CategoryProducts({
       <div className="mb-6">
         <ProductFilters />
       </div>
-      {category.products.length > 0 ? (
+      {(category.products?.length ?? 0) > 0 ? (
         <ProductGrid products={category.products} />
       ) : (
         <p className="text-center text-muted-foreground py-12">No products in this category yet.</p>
