@@ -13,6 +13,11 @@ describe('AI provider failover', () => {
     expect(order[order.length - 1]).toBe('stub');
   });
 
+  it('includes gemini in the fallback chain after default provider', () => {
+    const order = buildProviderOrder(undefined, 'openai', []);
+    expect(order).toEqual(['openai', 'gemini', 'stub']);
+  });
+
   it('deduplicates providers', () => {
     const order = buildProviderOrder('openai', 'openai', [
       { code: 'openai', priority: 1, enabled: true },

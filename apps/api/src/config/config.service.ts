@@ -129,10 +129,16 @@ export class AppConfigService {
     const streamRaw = this.config.get('AI_STREAM_ENABLED', { infer: true });
     const streamEnabled =
       streamRaw === undefined ? true : streamRaw === 'true' || streamRaw === '1';
+    const googleApiKey = this.config.get('GOOGLE_API_KEY', { infer: true });
+    const geminiApiKey =
+      googleApiKey ?? this.config.get('GEMINI_API_KEY', { infer: true });
     return {
       openaiApiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
       openaiModel: this.config.get('OPENAI_MODEL', { infer: true }),
       openaiEnabled: Boolean(this.config.get('OPENAI_API_KEY', { infer: true })),
+      geminiApiKey,
+      geminiModel: this.config.get('GEMINI_MODEL', { infer: true }),
+      geminiEnabled: Boolean(geminiApiKey),
       defaultProvider: this.config.get('AI_DEFAULT_PROVIDER', { infer: true }),
       allowStub,
       maxRetries: this.config.get('AI_MAX_RETRIES', { infer: true }),

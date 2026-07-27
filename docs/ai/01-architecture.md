@@ -90,9 +90,10 @@ interface AiProviderAdapter {
 
 | Provider | 10.1 | Notes |
 |----------|------|-------|
-| OpenAI | ✅ | Primary |
+| OpenAI | ✅ | Primary failover |
+| Gemini | ✅ | `generateContent` via `@google/genai`; env `GEMINI_API_KEY` / `GOOGLE_API_KEY` |
 | Stub | ✅ | Deterministic offline / tests |
-| Gemini / Claude / DeepSeek / OpenRouter | Adapter stubs | Config-ready; implement in 10.2+ |
+| Claude / DeepSeek / OpenRouter | Adapter stubs | Config-ready; implement in 10.2+ |
 
 ---
 

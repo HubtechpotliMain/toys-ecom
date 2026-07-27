@@ -13,6 +13,7 @@ import { AiPlatformRepository } from './ai-platform.repository';
 import { AiGatewayService } from './gateway/ai-gateway.service';
 import { ProviderManagerService } from './providers/provider-manager.service';
 import { OpenAiProviderAdapter } from './providers/openai.adapter';
+import { GeminiProviderAdapter } from './providers/gemini.adapter';
 import { StubProviderAdapter } from './providers/stub.adapter';
 import { PromptService } from './prompts/prompt.service';
 import { AiJobService } from './jobs/ai-job.service';
@@ -51,6 +52,7 @@ import { AiAnalyticsService } from './analytics/ai-analytics.service';
     AiGatewayService,
     ProviderManagerService,
     OpenAiProviderAdapter,
+    GeminiProviderAdapter,
     StubProviderAdapter,
     PromptService,
     AiJobService,

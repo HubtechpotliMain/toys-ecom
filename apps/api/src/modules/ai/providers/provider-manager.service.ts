@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { AiProviderAdapter, AiProviderCode } from '../gateway/gateway.types';
 import { OpenAiProviderAdapter } from './openai.adapter';
+import { GeminiProviderAdapter } from './gemini.adapter';
 import { StubProviderAdapter } from './stub.adapter';
 import { AppConfigService } from '../../../config/config.service';
 import { buildProviderOrder } from './failover.utils';
@@ -24,12 +25,13 @@ export class ProviderManagerService {
   constructor(
     private readonly config: AppConfigService,
     openai: OpenAiProviderAdapter,
+    gemini: GeminiProviderAdapter,
     stub: StubProviderAdapter,
   ) {
     this.adapters = new Map<AiProviderCode, AiProviderAdapter>([
       ['openai', openai],
+      ['gemini', gemini],
       ['stub', stub],
-      ['gemini', new UnconfiguredProvider('gemini')],
       ['claude', new UnconfiguredProvider('claude')],
       ['deepseek', new UnconfiguredProvider('deepseek')],
       ['openrouter', new UnconfiguredProvider('openrouter')],
@@ -51,6 +53,7 @@ export class ProviderManagerService {
   isEnabled(code: AiProviderCode): boolean {
     if (code === 'stub') return this.config.ai.allowStub;
     if (code === 'openai') return this.config.ai.openaiEnabled;
+    if (code === 'gemini') return this.config.ai.geminiEnabled;
     return false;
   }
 

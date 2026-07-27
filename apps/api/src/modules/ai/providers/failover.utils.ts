@@ -20,6 +20,7 @@ export function buildProviderOrder(
   }
   push(defaultProvider);
   push('openai');
+  push('gemini');
   push('stub');
 
   return order;
