@@ -21,20 +21,49 @@ export class SeoAiService {
     const [product] = await this.repo.findProducts([productId]);
     if (!product) throw new NotFoundException('Product not found');
 
-    const result = await this.gateway.complete({
-      module: 'seo',
-      feature: 'product_meta',
-      promptSlug: 'seo.product_meta',
-      variables: {
-        productName: product.name,
-        slug: product.slug,
-        shortDescription: product.shortDescription ?? '',
-        description: (product.description ?? '').slice(0, 600),
-        fields: fields.join(', '),
-      },
-      userId: adminUserId,
-      metadata: { entityType: 'product', entityId: productId },
-    });
+    const fieldList = fields.join(', ');
+    const inlinePrompt = `You are an expert e-commerce SEO specialist for an Indian toy store.
+Generate compelling SEO metadata for a product. Return ONLY valid JSON with keys: meta_title, meta_description.
+Product Name: ${product.name}
+Slug: ${product.slug}
+Short Description: ${product.shortDescription ?? ''}
+Description: ${(product.description ?? '').slice(0, 600)}
+Fields to generate: ${fieldList}
+Rules:
+- meta_title: 50-60 chars, include brand/product name, be compelling
+- meta_description: 150-160 chars, include benefits, end with CTA
+- Write in English, India-focused
+Return JSON only, no markdown.`;
+
+    let result;
+    try {
+      result = await this.gateway.complete({
+        module: 'seo',
+        feature: 'product_meta',
+        promptSlug: 'seo.product_meta',
+        variables: {
+          productName: product.name,
+          slug: product.slug,
+          shortDescription: product.shortDescription ?? '',
+          description: (product.description ?? '').slice(0, 600),
+          fields: fieldList,
+        },
+        userId: adminUserId,
+        metadata: { entityType: 'product', entityId: productId },
+      });
+    } catch {
+      // Fallback: use inline messages if prompt template not in DB
+      result = await this.gateway.complete({
+        module: 'seo',
+        feature: 'product_meta',
+        messages: [
+          { role: 'user', content: inlinePrompt },
+        ],
+        responseFormat: 'json',
+        userId: adminUserId,
+        metadata: { entityType: 'product', entityId: productId },
+      });
+    }
 
     const parsed = (result.parsed ?? {}) as Record<string, string>;
     const metaTitle = fields.includes('meta_title') ? (parsed.meta_title ?? '').trim() : undefined;

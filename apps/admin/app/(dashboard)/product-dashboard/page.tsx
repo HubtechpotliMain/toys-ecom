@@ -42,6 +42,8 @@ export default function ProductDashboardPage() {
       const res = await apiClient.get<PlmDashboardResponse>('/plm/dashboard');
       return res.data!;
     },
+    staleTime: 30_000,
+    retry: 2,
   });
 
   const { data: readiness } = useQuery({
@@ -50,6 +52,8 @@ export default function ProductDashboardPage() {
       const res = await plmApi.readinessDashboard();
       return res.data as { readyToPublish: number; blocked: number; needsImprovement: number; topMissing: Array<{ key: string; count: number }> };
     },
+    staleTime: 60_000, // cache for 1 min — this query is expensive
+    retry: 1,
   });
 
   if (isError) {

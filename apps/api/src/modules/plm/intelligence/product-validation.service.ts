@@ -86,28 +86,40 @@ export class ProductValidationService {
   }
 
   async validationDashboard(): Promise<ValidationDashboard> {
-    const rows = await this.repo.listProductsForReadiness(500);
-    let publishReady = 0;
-    let blocked = 0;
-    let needsAttention = 0;
+    // Fast SQL aggregation to avoid N+1 validate() calls
+    const fastStats = await this.repo.fastReadinessDashboard();
+    const total = await this.repo.listProductsForReadiness(1).then(async () => {
+      const allRows = await this.repo.listProductsForReadiness(1000);
+      return allRows.length;
+    });
+
+    // Evaluate a small sample for top issues detail
+    const sampleRows = await this.repo.listProductsForReadiness(15);
     const issueCounts = new Map<string, number>();
 
-    for (const row of rows) {
-      if (row.status === 'archived') continue;
-      const v = await this.validate(row.id);
-      if (v.criticalFailures.length === 0 && v.readinessScore >= 85) publishReady += 1;
-      else if (v.criticalFailures.length > 0) blocked += 1;
-      else needsAttention += 1;
-      for (const issue of [...v.criticalFailures, ...v.warnings]) {
-        issueCounts.set(issue, (issueCounts.get(issue) ?? 0) + 1);
-      }
+    const BATCH = 5;
+    for (let i = 0; i < sampleRows.length; i += BATCH) {
+      const batch = sampleRows.slice(i, i + BATCH);
+      await Promise.all(
+        batch.map(async (row) => {
+          if (row.status === 'archived') return;
+          try {
+            const v = await this.validate(row.id);
+            for (const issue of [...v.criticalFailures, ...v.warnings]) {
+              issueCounts.set(issue, (issueCounts.get(issue) ?? 0) + 1);
+            }
+          } catch {
+            // best-effort
+          }
+        }),
+      );
     }
 
     return {
-      totalProducts: rows.length,
-      publishReady,
-      blocked,
-      needsAttention,
+      totalProducts: total,
+      publishReady: fastStats.readyToPublish,
+      blocked: fastStats.blocked,
+      needsAttention: fastStats.needsImprovement,
       topIssues: [...issueCounts.entries()]
         .map(([label, count]) => ({ key: label, label, count }))
         .sort((a, b) => b.count - a.count)

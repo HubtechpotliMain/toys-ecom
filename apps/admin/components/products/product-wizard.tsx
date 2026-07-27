@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { ErrorState } from '@/components/error-state';
-import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi, brandsApi } from '@/lib/api';
+import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi, brandsApi, aiApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
@@ -65,6 +65,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   const [seoTitle, setSeoTitle] = useState('');
   const [seoDescription, setSeoDescription] = useState('');
   const [stockDraft, setStockDraft] = useState<Record<string, string>>({});
+  const [aiSeoLoading, setAiSeoLoading] = useState(false);
 
   const { data: categories } = useQuery({
     queryKey: queryKeys.categories.list(),
@@ -672,6 +673,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                   placeholder="Product name | Brand"
                   maxLength={255}
                 />
+                <p className="text-xs text-muted-foreground">{seoTitle.length}/255 characters</p>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Meta description</label>
@@ -682,11 +684,42 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                   placeholder="Short summary for search engines"
                   maxLength={500}
                 />
+                <p className="text-xs text-muted-foreground">{seoDescription.length}/500 characters</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" onClick={() => saveSeo.mutate()} disabled={saveSeo.isPending}>
                   {saveSeo.isPending ? 'Saving…' : 'Save SEO'}
                 </Button>
+                {productId ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={aiSeoLoading || !productId}
+                    onClick={async () => {
+                      if (!productId) return;
+                      setAiSeoLoading(true);
+                      setActionError(null);
+                      try {
+                        const res = await aiApi.seoProductMeta({
+                          productId,
+                          fields: ['meta_title', 'meta_description'],
+                        });
+                        const payload = res.data as { history?: { metaTitle?: string | null; metaDescription?: string | null }; metaTitle?: string; metaDescription?: string } | null;
+                        const metaTitle = payload?.history?.metaTitle ?? payload?.metaTitle;
+                        const metaDescription = payload?.history?.metaDescription ?? payload?.metaDescription;
+                        if (metaTitle) setSeoTitle(metaTitle);
+                        if (metaDescription) setSeoDescription(metaDescription);
+                        setActionError(null); // Clear any old errors — populated fields indicate success
+                      } catch (err) {
+                        setActionError(actionMessage(err, 'AI SEO generation failed'));
+                      } finally {
+                        setAiSeoLoading(false);
+                      }
+                    }}
+                  >
+                    {aiSeoLoading ? '✨ Generating…' : '✨ AI Generate'}
+                  </Button>
+                ) : null}
                 <Button type="button" variant="outline" onClick={() => setActiveStep('approval')}>
                   Continue to approval
                 </Button>

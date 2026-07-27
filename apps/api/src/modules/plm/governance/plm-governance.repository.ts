@@ -257,6 +257,70 @@ export class PlmGovernanceRepository {
       .limit(limit);
   }
 
+  /**
+   * Fast SQL-based readiness dashboard — avoids loading every product in JS.
+   * Blocked = draft/pending with no images OR no variants.
+   * Ready = has images + has variants + has pricing + has SEO.
+   */
+  async fastReadinessDashboard(): Promise<{
+    readyToPublish: number;
+    blocked: number;
+    needsImprovement: number;
+  }> {
+    const rows = await this.db.execute(sql`
+      SELECT
+        p.id,
+        p.status,
+        p.base_price,
+        coalesce(p.meta_title, '')   AS meta_title,
+        coalesce(p.meta_description, '') AS meta_description,
+        COALESCE(img.image_count, 0) AS image_count,
+        COALESCE(var.variant_count, 0) AS variant_count
+      FROM products p
+      LEFT JOIN (
+        SELECT product_id, COUNT(*)::int AS image_count
+        FROM product_images
+        GROUP BY product_id
+      ) img ON img.product_id = p.id
+      LEFT JOIN (
+        SELECT product_id, COUNT(*)::int AS variant_count
+        FROM product_variants
+        WHERE deleted_at IS NULL
+        GROUP BY product_id
+      ) var ON var.product_id = p.id
+      WHERE p.deleted_at IS NULL
+        AND p.status NOT IN ('published', 'archived')
+    `) as unknown as Array<{
+      id: string;
+      status: string;
+      base_price: string;
+      meta_title: string;
+      meta_description: string;
+      image_count: number;
+      variant_count: number;
+    }>;
+
+    let readyToPublish = 0;
+    let blocked = 0;
+    let needsImprovement = 0;
+
+    for (const row of rows) {
+      const hasImages = row.image_count > 0;
+      const hasVariants = row.variant_count > 0;
+      const hasPricing = Number(row.base_price) > 0;
+      const hasSeo = row.meta_title.trim() !== '' && row.meta_description.trim() !== '';
+
+      const missingMandatory = !hasImages || !hasVariants || !hasPricing;
+      const fullyReady = hasImages && hasVariants && hasPricing && hasSeo;
+
+      if (fullyReady) readyToPublish += 1;
+      else if (missingMandatory) blocked += 1;
+      else needsImprovement += 1;
+    }
+
+    return { readyToPublish, blocked, needsImprovement };
+  }
+
   listAuditForProduct(productId: string, limit: number) {
     return this.db
       .select()

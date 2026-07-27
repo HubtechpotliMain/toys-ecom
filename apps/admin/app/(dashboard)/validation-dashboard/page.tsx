@@ -22,6 +22,8 @@ export default function ValidationDashboardPage() {
         topIssues: Array<{ label: string; count: number }>;
       };
     },
+    staleTime: 60_000,
+    retry: 1,
   });
 
   if (isError) {

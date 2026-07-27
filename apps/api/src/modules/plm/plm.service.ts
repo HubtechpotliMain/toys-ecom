@@ -203,19 +203,17 @@ export class PlmService {
     const data = await Promise.all(
       rows.map(async (r) => {
         const hasPricing = Number(r.basePrice) > 0;
-        let health = computeHealth({
-          hasImages: imageByProduct.has(r.id),
+        // Fast inline health — no extra DB calls per product
+        const hasImage = imageByProduct.has(r.id);
+        const missingCount = [!hasImage, !hasPricing].filter(Boolean).length;
+        const score = Math.max(10, Math.round(((2 - missingCount) / 2) * 100));
+        const health = computeHealth({
+          hasImages: hasImage,
           hasSeo: true,
           hasDescription: true,
           hasVariants: true,
           hasPricing,
         });
-        try {
-          const readiness = await this.qualityService.evaluate(r.id);
-          health = { score: readiness.overallScore, breakdown: health.breakdown };
-        } catch {
-          // keep fallback health
-        }
         return {
           id: r.id,
           name: r.name,
@@ -226,7 +224,7 @@ export class PlmService {
           imageUrl: imageByProduct.get(r.id) ?? null,
           brandName: r.brandName ?? null,
           updatedAt: r.updatedAt.toISOString(),
-          health,
+          health: { ...health, score },
         };
       }),
     );

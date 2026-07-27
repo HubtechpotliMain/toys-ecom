@@ -91,21 +91,30 @@ export class ProductQualityService {
   }
 
   async readinessDashboard(): Promise<ReadinessDashboard> {
-    const rows = await this.repo.listProductsForReadiness(500);
-    let readyToPublish = 0;
-    let blocked = 0;
-    let needsImprovement = 0;
+    // Use fast SQL aggregation to avoid N+1 evaluate() calls per product
+    const fastStats = await this.repo.fastReadinessDashboard();
+
+    // For detailed topMissing, evaluate a small sample (max 20) of non-published products
+    const rows = await this.repo.listProductsForReadiness(20);
     const missingCounts = new Map<string, number>();
 
-    for (const row of rows) {
-      if (row.status === 'published' || row.status === 'archived') continue;
-      const readiness = await this.evaluate(row.id);
-      if (readiness.publishReadyPercent >= 100 && readiness.overallScore >= 85) readyToPublish += 1;
-      else if (readiness.missingMandatory.length > 0) blocked += 1;
-      else needsImprovement += 1;
-      for (const m of readiness.missingMandatory) {
-        missingCounts.set(m, (missingCounts.get(m) ?? 0) + 1);
-      }
+    // Run in parallel batches of 5 to avoid overwhelming the DB
+    const BATCH = 5;
+    for (let i = 0; i < rows.length; i += BATCH) {
+      const batch = rows.slice(i, i + BATCH);
+      await Promise.all(
+        batch.map(async (row) => {
+          if (row.status === 'published' || row.status === 'archived') return;
+          try {
+            const readiness = await this.evaluate(row.id);
+            for (const m of readiness.missingMandatory) {
+              missingCounts.set(m, (missingCounts.get(m) ?? 0) + 1);
+            }
+          } catch {
+            // best-effort
+          }
+        }),
+      );
     }
 
     const topMissing = [...missingCounts.entries()]
@@ -113,7 +122,12 @@ export class ProductQualityService {
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
 
-    return { readyToPublish, blocked, needsImprovement, topMissing };
+    return {
+      readyToPublish: fastStats.readyToPublish,
+      blocked: fastStats.blocked,
+      needsImprovement: fastStats.needsImprovement,
+      topMissing,
+    };
   }
 
   async getPublishThresholds() {
