@@ -1,5 +1,8 @@
 name: Deploy Web
 
+# Deploys the customer storefront (Vercel project: toys-ecom-web).
+# Admin panel deploys via deploy-admin.yml (Vercel project: toys-ecom-admin).
+
 on:
   push:
     branches: [main]

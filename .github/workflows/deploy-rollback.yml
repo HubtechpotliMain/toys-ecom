@@ -30,7 +30,7 @@ jobs:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_PROJECT_ID: ${{ inputs.service == 'admin' && secrets.VERCEL_ADMIN_PROJECT_ID || secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,9 +56,14 @@ jobs:
 
       - name: Rollback Web/Admin (Vercel)
         if: inputs.service == 'web' || inputs.service == 'admin'
+        working-directory: ${{ inputs.service == 'admin' && 'apps/admin' || '.' }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
             echo "::error::VERCEL_TOKEN required"
+            exit 1
+          fi
+          if [ "${{ inputs.service }}" = "admin" ] && [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::VERCEL_ADMIN_PROJECT_ID required for admin rollback"
             exit 1
           fi
           npm i -g vercel

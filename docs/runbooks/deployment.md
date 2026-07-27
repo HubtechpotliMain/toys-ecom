@@ -27,13 +27,14 @@ Never deploy manually for production. Use GitHub Actions:
 | Action | Workflow |
 |--------|----------|
 | API | `.github/workflows/deploy-api.yml` (push to `main` or dispatch) |
-| Web | `.github/workflows/deploy-web.yml` |
+| Web (storefront) | `.github/workflows/deploy-web.yml` |
+| Admin panel | `.github/workflows/deploy-admin.yml` |
 | Rollback | `.github/workflows/deploy-rollback.yml` |
 | Backup | `.github/workflows/ops-backup.yml` |
 
 ### Required secrets
 
-`RAILWAY_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `OPS_API_URL`, `API_HEALTH_URL`, `DATABASE_URL` (backup job), `OPS_ALERT_WEBHOOK_URL`
+`RAILWAY_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (web), `VERCEL_ADMIN_PROJECT_ID` (admin), `VERCEL_ADMIN_DEPLOY_HOOK_URL` (admin fallback), `OPS_API_URL`, `API_HEALTH_URL`, `DATABASE_URL` (backup job), `OPS_ALERT_WEBHOOK_URL`
 
 ## Local image build (debug only)
 
