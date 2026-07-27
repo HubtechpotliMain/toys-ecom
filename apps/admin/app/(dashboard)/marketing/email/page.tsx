@@ -1,4 +1,3 @@
-import { Mail } from 'lucide-react';
 import { EnterpriseModulePage } from '@/components/enterprise-module-page';
 
 export default function MarketingEmailPage() {
@@ -6,7 +5,6 @@ export default function MarketingEmailPage() {
     <EnterpriseModulePage
       title="Email Marketing"
       description="Newsletters, transactional templates, and broadcast sends."
-      icon={Mail}
       emptyTitle="No email programs"
       emptyDescription="Email lists, templates, and send history will appear here. Notifications handles transactional broadcasts today."
       primaryAction={{ href: '/notifications', label: 'Notifications' }}
