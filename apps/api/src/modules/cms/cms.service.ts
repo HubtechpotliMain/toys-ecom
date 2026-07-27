@@ -136,6 +136,13 @@ export class CmsService {
     // Isolated so CMS/mapping failures never blank the whole homepage
     const shopByCategory = await this.getShopByCategory();
 
+    // Isolate brands: missing sort_order (or brands query failure) must not
+    // take down categories / product rails via Promise.all.
+    const brandsPromise = this.catalog.listBrands().catch((err) => {
+      console.error('[cms] listBrands failed — homepage continues without brands', err);
+      return [];
+    });
+
     const [
       categories,
       brands,
@@ -147,7 +154,7 @@ export class CmsService {
       featuredReviews,
     ] = await Promise.all([
       this.catalog.listCategoriesWithCounts(8),
-      this.catalog.listBrands(),
+      brandsPromise,
       this.catalog.listCollections(6),
       this.catalog.getFeaturedProducts(12),
       this.catalog.getBestSellers(12),

@@ -1,3 +1,6 @@
+import { createRequire } from 'module';
+import { existsSync } from 'fs';
+import { resolve } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -10,9 +13,33 @@ import { compressionMiddleware } from './common/middleware/compression.middlewar
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { createSecurityHeadersMiddleware } from './common/middleware/security-headers.middleware';
 
+const requireFromHere = createRequire(__filename);
+
+async function applyPendingMigrations() {
+  // Railway/Nixpacks often start `node dist/main.js` and skip Dockerfile CMD.
+  // Always attempt migrate-on-boot so schema stays ahead of catalog queries.
+  const candidates = [
+    resolve(__dirname, '../../../database/scripts/run-migrate.cjs'),
+    resolve(process.cwd(), 'database/scripts/run-migrate.cjs'),
+    resolve(process.cwd(), '../../database/scripts/run-migrate.cjs'),
+  ];
+  const script = candidates.find((p) => existsSync(p));
+  if (!script) {
+    console.warn('[migrate] run-migrate.cjs not found — skipping boot migration');
+    return;
+  }
+  try {
+    const { main } = requireFromHere(script) as { main: () => Promise<void> };
+    await main();
+  } catch (err) {
+    console.error('[migrate] Boot migration failed — API will still start', err);
+  }
+}
+
 async function bootstrap() {
   const { initObservability } = await import('./common/observability/init-observability');
   await initObservability();
+  await applyPendingMigrations();
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(AppConfigService);

@@ -156,7 +156,10 @@ export class SearchService implements OnModuleInit {
         this.searchIndexSafe(SEARCH_INDEXES.collections, query, 5).catch(() => []),
         this.searchIndexSafe(SEARCH_INDEXES.blogs, query, 3).catch(() => []),
         this.catalog.listCategories(),
-        this.catalog.listBrands(),
+        this.catalog.listBrands().catch((err) => {
+          console.error('[search] listBrands failed', err);
+          return [];
+        }),
       ]);
 
     const categories =
