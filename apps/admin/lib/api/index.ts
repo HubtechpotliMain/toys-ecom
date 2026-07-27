@@ -5,6 +5,7 @@ import type {
   OrderStatus,
   PaymentStatus,
 } from '@repo/types';
+import { getAdminApiBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
 
 export interface DashboardStats {
@@ -691,7 +692,7 @@ export const settingsApi = {
 
 export const featureFlagsApi = {
   list: async () => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+    const base = getAdminApiBase();
     const res = await fetch(`${base}/feature-flags`, { credentials: 'include' });
     const json = await res.json();
     return json;
@@ -718,7 +719,7 @@ export const adminsApi = {
 export const auditLogsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/audit-logs', params),
   exportCsv: (params?: PaginatedParams) => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+    const base = getAdminApiBase();
     const qs = new URLSearchParams(params as Record<string, string>).toString();
     return `${base}/admin/audit-logs/export${qs ? `?${qs}` : ''}`;
   },
@@ -764,7 +765,7 @@ export const mediaApi = {
   }) => apiClient.post('/media/commit', input),
   /** Proxied upload via API (avoids browser→R2 CORS). */
   upload: async (file: File, opts?: { folderId?: string; sha256?: string }) => {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+    const API_BASE = getAdminApiBase();
     const form = new FormData();
     // Some browsers leave file.type empty; hint MIME so multer/API validation succeed.
     const typed =
@@ -800,7 +801,7 @@ export const mediaApi = {
     } catch (err) {
       const detail = err instanceof Error ? err.message : 'Network error';
       throw new ApiError(
-        `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`,
+        `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
         'NETWORK_ERROR',
         0,
       );

@@ -6,7 +6,6 @@ on:
     paths:
       - 'apps/admin/**'
       - 'packages/**'
-      - 'apps/api/**'
       - '.github/workflows/deploy-admin.yml'
   workflow_dispatch:
 
@@ -21,6 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Resolve admin Vercel project id
+        if: env.VERCEL_TOKEN != '' && env.VERCEL_ORG_ID != '' && env.VERCEL_PROJECT_ID == ''
+        run: |
+          RESP=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/toys-ecom-admin?teamId=$VERCEL_ORG_ID")
+          ID=$(node -pe 'JSON.parse(process.argv[1]).id||""' "$RESP")
+          if [ -z "$ID" ]; then
+            echo "::error::Could not resolve Vercel project toys-ecom-admin"
+            exit 1
+          fi
+          echo "VERCEL_PROJECT_ID=$ID" >> "$GITHUB_ENV"
+          echo "Resolved toys-ecom-admin → $ID"
+
       - name: Check Vercel credentials
         id: vercel
         run: |
@@ -30,7 +42,7 @@ jobs:
             echo "mode=hook" >> "$GITHUB_OUTPUT"
           else
             echo "mode=skip" >> "$GITHUB_OUTPUT"
-            echo "::warning::Admin Vercel secrets missing. Add VERCEL_ADMIN_PROJECT_ID (or VERCEL_ADMIN_DEPLOY_HOOK_URL) to GitHub repo secrets."
+            echo "::warning::Admin Vercel secrets missing. Add VERCEL_ADMIN_PROJECT_ID (or VERCEL_ADMIN_DEPLOY_HOOK_URL)."
           fi
 
       - uses: pnpm/action-setup@v4
@@ -48,17 +60,17 @@ jobs:
 
       - name: Pull Vercel environment
         if: steps.vercel.outputs.mode == 'cli'
-        working-directory: apps/admin
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+        run: |
+          mkdir -p .vercel
+          printf '%s\n' "{\"orgId\":\"$VERCEL_ORG_ID\",\"projectId\":\"$VERCEL_PROJECT_ID\"}" > .vercel/project.json
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build for production
         if: steps.vercel.outputs.mode == 'cli'
-        working-directory: apps/admin
         run: vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy prebuilt production bundle
         if: steps.vercel.outputs.mode == 'cli'
-        working-directory: apps/admin
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
       - name: Trigger Vercel deploy hook

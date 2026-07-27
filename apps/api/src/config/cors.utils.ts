@@ -1,5 +1,5 @@
-/** Vercel production + preview deployments (admin/web). */
-const VERCEL_APP = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
+/** Vercel production + preview deployments (admin/web), including team/project suffixes. */
+const VERCEL_APP = /^https:\/\/([a-z0-9-]+\.)*vercel\.app$/i;
 
 /** Khilona Junction storefront + admin custom domains. */
 const KHJ_DOMAIN = /^https:\/\/([a-z0-9-]+\.)?khilonajunction\.com$/i;

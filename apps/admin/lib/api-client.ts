@@ -1,7 +1,7 @@
 import type { ApiResponse } from '@repo/types';
+import { getAdminApiBase } from './api-base';
 import { getAdminAccessToken, useAdminAuthStore } from './auth-store';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 const ADMIN_PREFIX = '/admin';
 
 export class ApiError extends Error {
@@ -32,7 +32,7 @@ export function getQueryErrorMessage(error: unknown): string {
   }
   if (error instanceof Error && error.message) {
     if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
-      return `Cannot reach API at ${API_BASE}. Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`;
+      return `Cannot reach API at ${getAdminApiBase()}. Check NEXT_PUBLIC_API_URL / Railway API health.`;
     }
     return error.message;
   }
@@ -57,13 +57,14 @@ export function hydrateAuthFromStorage(): void {
   if (token) {
     useAdminAuthStore.getState().setAccessToken(token);
   }
+  const upstream = process.env.NEXT_PUBLIC_API_URL ?? '';
   if (
     !window.location.hostname.includes('localhost') &&
     !window.location.hostname.includes('127.0.0.1') &&
-    /localhost|127\.0\.0\.1/.test(API_BASE)
+    /localhost|127\.0\.0\.1/.test(upstream)
   ) {
     console.error(
-      `[admin-api] NEXT_PUBLIC_API_URL points at ${API_BASE} while the admin app is on ${window.location.origin}. Set NEXT_PUBLIC_API_URL to your Railway API (…/v1) and redeploy.`,
+      `[admin-api] NEXT_PUBLIC_API_URL points at ${upstream} while the admin app is on ${window.location.origin}. Set NEXT_PUBLIC_API_URL to your Railway API (…/v1) and redeploy.`,
     );
   }
 }
@@ -93,7 +94,7 @@ async function parseJsonResponse<T>(response: Response): Promise<ApiResponse<T> 
 
 async function refreshAdminToken(): Promise<string | null> {
   try {
-    const url = new URL(`${API_BASE}${ADMIN_PREFIX}/auth/refresh`);
+    const url = new URL(`${getAdminApiBase()}${ADMIN_PREFIX}/auth/refresh`, window.location.origin);
     const res = await fetch(url.toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -115,7 +116,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   const { body, params, headers: customHeaders, ...rest } = options;
   const normalizedPath = normalizeAdminPath(path);
 
-  const url = new URL(`${API_BASE}${ADMIN_PREFIX}${normalizedPath}`);
+  const apiBase = getAdminApiBase();
+  const url = new URL(`${apiBase}${ADMIN_PREFIX}${normalizedPath}`, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
@@ -159,7 +161,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   } catch (err) {
     const detail = err instanceof Error ? err.message : 'Network error';
     throw new ApiError(
-      `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`,
+      `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
       'NETWORK_ERROR',
       0,
     );
@@ -183,7 +185,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
       } catch (err) {
         const detail = err instanceof Error ? err.message : 'Network error';
         throw new ApiError(
-          `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL and CORS_ORIGINS.`,
+          `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
           'NETWORK_ERROR',
           0,
         );

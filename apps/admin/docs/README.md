@@ -9,7 +9,7 @@
 
 If most dashboard sections show **Something went wrong** after ~1s, the browser cannot reach the API.
 
-1. **Vercel → `toys-ecom-admin` env:** set `NEXT_PUBLIC_API_URL=https://<your-railway-api-host>/v1` and **redeploy** (value is baked into the client bundle at build time).
+1. **Vercel → `toys-ecom-admin` env:** set `NEXT_PUBLIC_API_URL=https://<your-railway-api-host>/v1` and **redeploy** (value is used by the Next.js `/api/backend` rewrite at build time). The browser calls same-origin `/api/backend` so CORS cannot block the admin UI.
 2. **Railway API env:** set `CORS_ORIGINS` to include the admin origin(s), e.g. `https://<admin>.vercel.app,https://<web>.vercel.app` (comma-separated; keep localhost entries for local dev if needed).
 3. Confirm in DevTools Network: requests go to the Railway host (not `localhost:3001`), status 200 (not CORS blocked / 401).
 

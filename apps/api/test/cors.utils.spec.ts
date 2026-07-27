@@ -15,6 +15,9 @@ describe('isAllowedCorsOrigin', () => {
         allowlist,
       ),
     ).toBe(true);
+    expect(
+      isAllowedCorsOrigin('https://toys-ecom-admin-techpotli-servers-projects.vercel.app', []),
+    ).toBe(true);
   });
 
   it('allows khilonajunction.com subdomains', () => {
