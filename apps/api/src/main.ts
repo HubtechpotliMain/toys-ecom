@@ -12,6 +12,7 @@ import { AppConfigService } from './config/config.service';
 import { compressionMiddleware } from './common/middleware/compression.middleware';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { createSecurityHeadersMiddleware } from './common/middleware/security-headers.middleware';
+import { isAllowedCorsOrigin } from './config/cors.utils';
 
 const requireFromHere = createRequire(__filename);
 
@@ -55,7 +56,16 @@ async function bootstrap() {
   app.use(requestIdMiddleware);
   app.use(compressionMiddleware);
   app.use(cookieParser());
-  app.enableCors({ origin: config.corsOrigins, credentials: true });
+  app.enableCors({
+    origin: (origin, callback) => {
+      if (!origin || isAllowedCorsOrigin(origin, config.corsOrigins)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: true,
+  });
   app.setGlobalPrefix('v1');
   app.enableVersioning({ type: VersioningType.URI });
 
