@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { BrandLogo } from '@repo/ui/patterns/brand-logo';
@@ -11,17 +11,36 @@ import { cn } from '@repo/ui/utils';
 import { navigation, canAccessNavItem } from '@/lib/navigation';
 import { getCurrentAdmin, logoutAdmin } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
-import { useRouter } from 'next/navigation';
+import { useAdminAuthStore } from '@/lib/auth-store';
+import { ApiError } from '@/lib/api-client';
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const cachedProfile = useAdminAuthStore((s) => s.profile);
+  const profileHydrated = useAdminAuthStore((s) => s.profileHydrated);
 
-  const { data: admin } = useQuery({
+  const { data: admin, isError, error } = useQuery({
     queryKey: queryKeys.auth.me,
     queryFn: getCurrentAdmin,
+    staleTime: 60_000,
+    retry: 1,
   });
+
+  useEffect(() => {
+    if (!isError) return;
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      useAdminAuthStore.getState().clear();
+      router.replace('/login');
+    }
+  }, [isError, error, router]);
+
+  // Prefer live /auth/me; fall back to cached permissions so nav never blanks during load.
+  const effectiveAdmin = admin ?? cachedProfile;
+  const permissionsReady = Boolean(admin) || (profileHydrated && Boolean(cachedProfile));
+  const permissions = effectiveAdmin?.permissions ?? [];
+  const role = effectiveAdmin?.role;
 
   const handleLogout = async () => {
     await logoutAdmin();
@@ -50,55 +69,66 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3">
-        {navigation.map((group) => {
-          const items = group.items.filter((item) =>
-            canAccessNavItem(item, admin?.permissions ?? [], admin?.role),
-          );
-          if (!items.length) return null;
-          return (
-          <div key={group.label} className="mb-4">
-            {!collapsed && (
-              <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {group.label}
-              </p>
-            )}
-            <ul className="space-y-1">
-              {items.map((item) => {
-                const isActive =
-                  pathname === item.href || pathname.startsWith(`${item.href}/`);
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      title={collapsed ? item.title : undefined}
-                      className={cn(
-                        'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                        isActive
-                          ? 'bg-joy-700 text-white'
-                          : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                        collapsed && 'justify-center px-2',
-                      )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+        {!permissionsReady && !collapsed ? (
+          <div className="space-y-3 px-3 py-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-8 animate-pulse rounded-md bg-muted" />
+            ))}
           </div>
-          );
-        })}
+        ) : (
+          navigation.map((group) => {
+            const items = group.items.filter((item) =>
+              // Until profile is known, show ungated items only; once known, apply RBAC.
+              !permissionsReady
+                ? !item.permission
+                : canAccessNavItem(item, permissions, role),
+            );
+            if (!items.length) return null;
+            return (
+              <div key={group.label} className="mb-4">
+                {!collapsed && (
+                  <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    {group.label}
+                  </p>
+                )}
+                <ul className="space-y-1">
+                  {items.map((item) => {
+                    const isActive =
+                      pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    const Icon = item.icon;
+                    return (
+                      <li key={`${group.label}-${item.href}`}>
+                        <Link
+                          href={item.href}
+                          title={collapsed ? item.title : undefined}
+                          className={cn(
+                            'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                            isActive
+                              ? 'bg-joy-700 text-white'
+                              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                            collapsed && 'justify-center px-2',
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {!collapsed && <span>{item.title}</span>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })
+        )}
       </nav>
 
       <div className="border-t p-3">
-        {!collapsed && admin && (
+        {!collapsed && effectiveAdmin && (
           <div className="mb-3 px-3">
             <p className="truncate text-sm font-medium">
-              {admin.firstName} {admin.lastName}
+              {effectiveAdmin.firstName} {effectiveAdmin.lastName}
             </p>
-            <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
+            <p className="truncate text-xs text-muted-foreground">{effectiveAdmin.email}</p>
           </div>
         )}
         <Button

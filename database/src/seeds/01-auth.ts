@@ -117,6 +117,7 @@ const PRODUCT_MANAGER_PERMISSIONS = [
   'ai:read',
   'ai:write',
   'ai:prompt',
+  'ai:analytics',
   'media:read',
   'media:write',
   'catalog:read',
@@ -131,6 +132,9 @@ const PRODUCT_MANAGER_PERMISSIONS = [
   'marketing:write',
   'seo:read',
   'seo:write',
+  'analytics:read',
+  'search:read',
+  'orders:read',
 ];
 
 const REVIEWER_PERMISSIONS = ['plm:read', 'plm:approve', 'audit:read'];

@@ -1,21 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   brands,
   categories,
   categoryAttributeDefinitions,
+  collectionProducts,
+  collections,
   createDatabase,
   discoveryDimensions,
   inventory,
   productClassifications,
   productDrafts,
   productImages,
+  productTags,
   productVariants,
   productOptions,
   productOptionValues,
   variantOptionValues,
   products,
   attributes,
+  tags,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -33,6 +37,8 @@ export class PlmRepository {
         approved: sql<number>`sum(case when ${products.status} = 'approved' then 1 else 0 end)::int`,
         published: sql<number>`sum(case when ${products.status} = 'published' then 1 else 0 end)::int`,
         archived: sql<number>`sum(case when ${products.status} = 'archived' then 1 else 0 end)::int`,
+        rejected: sql<number>`sum(case when ${products.status} = 'changes_requested' then 1 else 0 end)::int`,
+        active: sql<number>`sum(case when ${products.status} = 'published' and ${products.isActive} = true then 1 else 0 end)::int`,
       })
       .from(products)
       .where(isNull(products.deletedAt));
@@ -98,11 +104,19 @@ export class PlmRepository {
       .from(products)
       .where(and(isNull(products.deletedAt), sql`${products.basePrice} <= 0`));
 
+    const [[catCount], [brandCount], [collCount]] = await Promise.all([
+      this.db.select({ count: sql<number>`count(*)::int` }).from(categories).where(isNull(categories.deletedAt)),
+      this.db.select({ count: sql<number>`count(*)::int` }).from(brands).where(isNull(brands.deletedAt)),
+      this.db.select({ count: sql<number>`count(*)::int` }).from(collections).where(isNull(collections.deletedAt)),
+    ]);
+
     return {
       totalProducts: totals?.total ?? 0,
       draftProducts: totals?.draft ?? 0,
       pendingApproval: totals?.pendingApproval ?? 0,
       publishedProducts: totals?.published ?? 0,
+      activeProducts: totals?.active ?? 0,
+      rejectedProducts: totals?.rejected ?? 0,
       archivedProducts: totals?.archived ?? 0,
       lowStockProducts: lowStock?.count ?? 0,
       outOfStockProducts: outOfStock?.count ?? 0,
@@ -110,6 +124,9 @@ export class PlmRepository {
       missingImages: missingImages?.count ?? 0,
       missingVariants: missingVariants?.count ?? 0,
       missingPricing: missingPricing?.count ?? 0,
+      categoriesCount: catCount?.count ?? 0,
+      brandsCount: brandCount?.count ?? 0,
+      collectionsCount: collCount?.count ?? 0,
     };
   }
 
@@ -195,23 +212,84 @@ export class PlmRepository {
     return this.db.update(products).set(patch as never).where(eq(products.id, productId)).returning();
   }
 
-  listForSearch(filters: {
+  private buildSearchConds(filters: {
     q?: string;
     status?: string;
     categoryId?: string;
     brandId?: string;
-    limit: number;
-    offset: number;
+    collectionId?: string;
+    tag?: string;
+    visibility?: string;
   }) {
     const conds = [isNull(products.deletedAt)];
     if (filters.status) conds.push(eq(products.status, filters.status));
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
-    if (filters.q) {
+    if (filters.visibility === 'active') conds.push(eq(products.isActive, true));
+    if (filters.visibility === 'inactive') conds.push(eq(products.isActive, false));
+    if (filters.collectionId) {
       conds.push(
-        sql`(${products.name} ILIKE ${'%' + filters.q + '%'} OR ${products.slug} ILIKE ${'%' + filters.q + '%'})`,
+        exists(
+          this.db
+            .select({ id: collectionProducts.id })
+            .from(collectionProducts)
+            .where(
+              and(
+                eq(collectionProducts.productId, products.id),
+                eq(collectionProducts.collectionId, filters.collectionId),
+              ),
+            ),
+        ),
       );
     }
+    if (filters.tag) {
+      const tagQ = `%${filters.tag}%`;
+      conds.push(
+        exists(
+          this.db
+            .select({ id: productTags.id })
+            .from(productTags)
+            .innerJoin(tags, eq(tags.id, productTags.tagId))
+            .where(
+              and(
+                eq(productTags.productId, products.id),
+                sql`(${tags.name} ILIKE ${tagQ} OR ${tags.slug} ILIKE ${tagQ})`,
+              ),
+            ),
+        ),
+      );
+    }
+    if (filters.q) {
+      const q = `%${filters.q}%`;
+      conds.push(
+        sql`(
+          ${products.name} ILIKE ${q}
+          OR ${products.slug} ILIKE ${q}
+          OR ${brands.name} ILIKE ${q}
+          OR EXISTS (
+            SELECT 1 FROM product_variants pv
+            WHERE pv.product_id = ${products.id}
+              AND pv.deleted_at IS NULL
+              AND (pv.sku ILIKE ${q} OR coalesce(pv.barcode, '') ILIKE ${q})
+          )
+        )`,
+      );
+    }
+    return conds;
+  }
+
+  listForSearch(filters: {
+    q?: string;
+    status?: string;
+    categoryId?: string;
+    brandId?: string;
+    collectionId?: string;
+    tag?: string;
+    visibility?: string;
+    limit: number;
+    offset: number;
+  }) {
+    const conds = this.buildSearchConds(filters);
     return this.db
       .select({
         id: products.id,
@@ -231,17 +309,21 @@ export class PlmRepository {
       .offset(filters.offset);
   }
 
-  countForSearch(filters: { q?: string; status?: string; categoryId?: string; brandId?: string }) {
-    const conds = [isNull(products.deletedAt)];
-    if (filters.status) conds.push(eq(products.status, filters.status));
-    if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
-    if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
-    if (filters.q) {
-      conds.push(
-        sql`(${products.name} ILIKE ${'%' + filters.q + '%'} OR ${products.slug} ILIKE ${'%' + filters.q + '%'})`,
-      );
-    }
-    return this.db.select({ count: sql<number>`count(*)::int` }).from(products).where(and(...conds));
+  countForSearch(filters: {
+    q?: string;
+    status?: string;
+    categoryId?: string;
+    brandId?: string;
+    collectionId?: string;
+    tag?: string;
+    visibility?: string;
+  }) {
+    const conds = this.buildSearchConds(filters);
+    return this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .leftJoin(brands, eq(products.brandId, brands.id))
+      .where(and(...conds));
   }
 
   primaryImages(productIds: string[]) {
@@ -582,6 +664,72 @@ export class PlmRepository {
     }
 
     return { variantId: variant.id, sku: variant.sku };
+  }
+
+  findOtherProductBySlug(slug: string, excludeProductId: string) {
+    const normalized = slug?.trim();
+    if (!normalized) return Promise.resolve(null);
+    return this.db
+      .select({ id: products.id, name: products.name, slug: products.slug })
+      .from(products)
+      .where(and(eq(products.slug, normalized), isNull(products.deletedAt), ne(products.id, excludeProductId)))
+      .limit(1)
+      .then(([row]) => row ?? null);
+  }
+
+  findVariantSkuConflict(sku: string, excludeProductId: string) {
+    const normalized = sku?.trim();
+    if (!normalized) return Promise.resolve(null);
+    return this.db
+      .select({
+        variantId: productVariants.id,
+        sku: productVariants.sku,
+        productId: productVariants.productId,
+        productName: products.name,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .where(
+        and(
+          eq(productVariants.sku, normalized),
+          isNull(productVariants.deletedAt),
+          isNull(products.deletedAt),
+          ne(productVariants.productId, excludeProductId),
+        ),
+      )
+      .limit(1)
+      .then(([row]) => row ?? null);
+  }
+
+  findVariantBarcodeConflict(barcode: string, excludeProductId: string) {
+    const normalized = barcode?.trim();
+    if (!normalized) return Promise.resolve(null);
+    return this.db
+      .select({
+        variantId: productVariants.id,
+        barcode: productVariants.barcode,
+        productId: productVariants.productId,
+        productName: products.name,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .where(
+        and(
+          eq(productVariants.barcode, normalized),
+          isNull(productVariants.deletedAt),
+          isNull(products.deletedAt),
+          ne(productVariants.productId, excludeProductId),
+        ),
+      )
+      .limit(1)
+      .then(([row]) => row ?? null);
+  }
+
+  listProductVariants(productId: string) {
+    return this.db
+      .select({ id: productVariants.id, sku: productVariants.sku, barcode: productVariants.barcode })
+      .from(productVariants)
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
   }
 
   async updateDefaultVariantPricing(

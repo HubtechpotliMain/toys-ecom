@@ -7,6 +7,7 @@ export const queryKeys = {
   },
   plm: {
     dashboard: ['plm', 'dashboard'] as const,
+    readiness: ['plm', 'readiness-dashboard'] as const,
     search: (params?: Record<string, unknown>) => ['plm', 'search', params] as const,
     draft: (id: string, step: string) => ['plm', 'draft', id, step] as const,
     analytics: (params?: Record<string, unknown>) => ['plm', 'analytics', params] as const,
@@ -15,6 +16,9 @@ export const queryKeys = {
     relationshipRules: ['plm', 'relationship-rules'] as const,
     importExportJobs: ['plm', 'import-export'] as const,
     validation: (id?: string) => ['plm', 'validation', id] as const,
+    approvalQueue: ['plm', 'approval-queue'] as const,
+    publishingQueue: ['plm', 'publishing-queue'] as const,
+    bulk: (id?: string) => ['plm', 'bulk', id] as const,
   },
   ai: {
     pending: (params?: Record<string, unknown>) => ['ai', 'pending', params] as const,

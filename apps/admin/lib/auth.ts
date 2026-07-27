@@ -1,5 +1,6 @@
 import type { AdminUser, AuthTokens } from '@repo/types';
 import { apiClient, clearAuthToken, setAuthToken } from './api-client';
+import { useAdminAuthStore } from './auth-store';
 
 export interface LoginResponse {
   user: AdminUser;
@@ -24,6 +25,14 @@ export async function loginAdmin(email: string, password: string): Promise<Login
   }
 
   setAuthToken(payload.tokens.accessToken);
+  useAdminAuthStore.getState().setProfile({
+    id: payload.admin.id,
+    email: payload.admin.email,
+    firstName: payload.admin.firstName,
+    lastName: payload.admin.lastName,
+    role: payload.admin.role,
+    permissions: payload.admin.permissions ?? [],
+  });
 
   return {
     user: payload.admin,
@@ -47,7 +56,16 @@ export async function logoutAdmin(): Promise<void> {
 export async function getCurrentAdmin(): Promise<AdminUser> {
   const response = await apiClient.get<AdminUser>('/auth/me');
   if (!response.data) throw new Error('Not authenticated');
-  return response.data;
+  const admin = response.data;
+  useAdminAuthStore.getState().setProfile({
+    id: admin.id,
+    email: admin.email,
+    firstName: admin.firstName,
+    lastName: admin.lastName,
+    role: admin.role,
+    permissions: admin.permissions ?? [],
+  });
+  return admin;
 }
 
 export async function changeAdminPassword(

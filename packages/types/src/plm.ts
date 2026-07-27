@@ -60,7 +60,10 @@ export interface PlmDashboardKpis {
   totalProducts: number;
   draftProducts: number;
   publishedProducts: number;
+  /** Active = published + isActive */
+  activeProducts: number;
   pendingApproval: number;
+  rejectedProducts: number;
   archivedProducts: number;
   lowStockProducts: number;
   outOfStockProducts: number;
@@ -68,6 +71,9 @@ export interface PlmDashboardKpis {
   missingImages: number;
   missingVariants: number;
   missingPricing: number;
+  categoriesCount: number;
+  brandsCount: number;
+  collectionsCount: number;
 }
 
 export interface PlmDashboardSeriesPoint {
@@ -97,6 +103,8 @@ export const plmSearchQuerySchema = z.object({
   categoryId: z.string().uuid().optional(),
   brandId: z.string().uuid().optional(),
   collectionId: z.string().uuid().optional(),
+  tag: z.string().optional(),
+  visibility: z.enum(['active', 'inactive']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   page: z.coerce.number().int().min(1).default(1),
 });

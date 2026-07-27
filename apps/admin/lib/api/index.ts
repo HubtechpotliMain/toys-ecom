@@ -691,12 +691,14 @@ export const settingsApi = {
 };
 
 export const featureFlagsApi = {
+  /** Public GET /v1/feature-flags (not under /admin). */
   list: async () => {
     const base = getAdminApiBase();
     const res = await fetch(`${base}/feature-flags`, { credentials: 'include' });
-    const json = await res.json();
-    return json;
+    if (!res.ok) throw new ApiError('Failed to load feature flags', 'FEATURE_FLAGS', res.status);
+    return (await res.json()) as { success: boolean; data: unknown };
   },
+  /** Admin POST /v1/admin/feature-flags */
   upsert: (data: unknown) => apiClient.post('/feature-flags', data),
 };
 

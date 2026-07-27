@@ -184,6 +184,9 @@ export class PlmService {
         status: query.status,
         categoryId: query.categoryId,
         brandId: query.brandId,
+        collectionId: query.collectionId,
+        tag: query.tag,
+        visibility: query.visibility,
         limit,
         offset,
       }),
@@ -192,6 +195,9 @@ export class PlmService {
         status: query.status,
         categoryId: query.categoryId,
         brandId: query.brandId,
+        collectionId: query.collectionId,
+        tag: query.tag,
+        visibility: query.visibility,
       }),
     ]);
 

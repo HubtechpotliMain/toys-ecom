@@ -16,13 +16,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { ErrorState } from '@/components/error-state';
+import { BrandCreateDialog } from '@/components/products/brand-create-dialog';
 import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi, brandsApi, aiApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 
 type WizardMode = 'create' | 'edit';
-type WizardStep = 'basic' | 'media' | 'pricing' | 'seo' | 'approval';
+type WizardStep = 'basic' | 'media' | 'pricing' | 'seo' | 'approval' | 'variants';
 
 type ProductDetail = {
   id: string;
@@ -66,6 +67,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
   const [seoDescription, setSeoDescription] = useState('');
   const [stockDraft, setStockDraft] = useState<Record<string, string>>({});
   const [aiSeoLoading, setAiSeoLoading] = useState(false);
+  const [brandDialogOpen, setBrandDialogOpen] = useState(false);
 
   const { data: categories } = useQuery({
     queryKey: queryKeys.categories.list(),
@@ -187,6 +189,7 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { isSubmitting },
     getValues,
   } = useForm<CreateProductInput>({
@@ -572,13 +575,16 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
       ) : null}
 
       <Tabs value={activeStep} onValueChange={(v) => setActiveStep(v as WizardStep)}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 flex flex-wrap h-auto gap-1">
           <TabsTrigger value="basic">Basic</TabsTrigger>
           <TabsTrigger value="media" disabled={!productId}>
             Media
           </TabsTrigger>
+          <TabsTrigger value="variants" disabled={!productId}>
+            Variants
+          </TabsTrigger>
           <TabsTrigger value="pricing" disabled={!productId}>
-            Pricing
+            Pricing & stock
           </TabsTrigger>
           <TabsTrigger value="seo" disabled={!productId}>
             SEO
@@ -617,6 +623,11 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                     required
                     options={(brands ?? []).map((b) => ({ label: b.name, value: b.id }))}
                   />
+                  <div className="flex items-end">
+                    <Button type="button" variant="outline" className="w-full" onClick={() => setBrandDialogOpen(true)}>
+                      + Create new brand
+                    </Button>
+                  </div>
                   <FormInput control={control} name="basePrice" label="Base Price (₹)" type="number" required />
                   <FormInput control={control} name="compareAtPrice" label="Compare at Price (₹)" type="number" />
                   <FormInput control={control} name="hsnCode" label="HSN Code" />
@@ -799,6 +810,38 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
           </Card>
         </TabsContent>
 
+        <TabsContent value="variants">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Variants</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Each product gets a default variant on create. Manage SKU, barcode, price, and stock in Pricing &amp;
+                stock. Use Bulk Operations or the Attributes module for multi-option matrices.
+              </p>
+              {productDetail?.variants?.length ? (
+                <ul className="divide-y rounded-md border">
+                  {productDetail.variants.map((v) => (
+                    <li key={v.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                      <div>
+                        <p className="font-medium">{v.sku}</p>
+                        <p className="text-xs text-muted-foreground">₹{v.price}</p>
+                      </div>
+                      <Badge variant="outline">Stock {v.stockQty ?? 0}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No variants yet — skeleton creation may still be running.</p>
+              )}
+              <Button type="button" variant="outline" onClick={() => setActiveStep('pricing')}>
+                Edit pricing & stock
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="pricing">
           <Card>
             <CardHeader>
@@ -941,6 +984,15 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <BrandCreateDialog
+        open={brandDialogOpen}
+        onOpenChange={setBrandDialogOpen}
+        onCreated={(brand) => {
+          setValue('brandId', brand.id, { shouldDirty: true, shouldValidate: true });
+          setActionSuccess(`Brand “${brand.name}” created and selected`);
+        }}
+      />
     </>
   );
 }

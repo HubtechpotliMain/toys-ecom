@@ -3,6 +3,7 @@ import type { ProductValidationResult, ValidationDashboard } from '@repo/types';
 import { ProductQualityService } from '../governance/product-quality.service';
 import { CatalogService } from '../../catalog/catalog.service';
 import { PlmGovernanceRepository } from '../governance/plm-governance.repository';
+import { PlmRepository } from '../plm.repository';
 
 @Injectable()
 export class ProductValidationService {
@@ -10,6 +11,7 @@ export class ProductValidationService {
     private readonly quality: ProductQualityService,
     private readonly catalog: CatalogService,
     private readonly repo: PlmGovernanceRepository,
+    private readonly plmRepo: PlmRepository,
   ) {}
 
   async validate(productId: string, canOverride = false): Promise<ProductValidationResult> {
@@ -17,8 +19,34 @@ export class ProductValidationService {
     const product = await this.catalog.getProduct(productId);
     const [sig] = await this.repo.qualitySignals(productId);
 
+    const slug = product.slug?.trim() ?? '';
+    const duplicateSlug = slug ? await this.plmRepo.findOtherProductBySlug(slug, productId) : null;
+
+    const variants = await this.plmRepo.listProductVariants(productId);
+    const skuConflicts = await Promise.all(
+      variants
+        .filter((v) => v.sku?.trim())
+        .map((v) => this.plmRepo.findVariantSkuConflict(v.sku, productId)),
+    );
+    const duplicateSku = skuConflicts.some(Boolean);
+
+    const barcodeConflicts = await Promise.all(
+      variants
+        .filter((v) => v.barcode?.trim())
+        .map((v) => this.plmRepo.findVariantBarcodeConflict(v.barcode!, productId)),
+    );
+    const duplicateBarcode = barcodeConflicts.some(Boolean);
+
+    const hasBrand = Boolean(product.brand?.id);
+    const hasBasePrice = Number(product.basePrice) > 0;
+
     const extraChecks = [
-      { key: 'slug', label: 'URL slug', section: 'Product Information', severity: 'critical' as const, ok: Boolean(product.slug?.trim()) },
+      { key: 'slug', label: 'URL slug', section: 'Product Information', severity: 'critical' as const, ok: Boolean(slug) },
+      { key: 'duplicate_slug', label: 'Duplicate slug', section: 'Product Information', severity: 'critical' as const, ok: !duplicateSlug },
+      { key: 'brand', label: 'Brand', section: 'Product Information', severity: 'critical' as const, ok: hasBrand },
+      { key: 'duplicate_sku', label: 'Duplicate SKU', section: 'Variants', severity: 'critical' as const, ok: !duplicateSku },
+      { key: 'duplicate_barcode', label: 'Duplicate barcode', section: 'Variants', severity: 'critical' as const, ok: !duplicateBarcode },
+      { key: 'base_price', label: 'Base price', section: 'Pricing', severity: 'critical' as const, ok: hasBasePrice },
       { key: 'collection', label: 'Collection', section: 'Product Information', severity: 'warning' as const, ok: (product.collections?.length ?? 0) > 0 },
       { key: 'mrp', label: 'MRP', section: 'Pricing', severity: 'warning' as const, ok: product.variants.every((v) => {
         const mrpRaw = (v as { mrp?: string | null }).mrp;
@@ -39,7 +67,9 @@ export class ProductValidationService {
     ];
 
     const checklist = [
-      ...readiness.checklist.map((c) => ({
+      ...readiness.checklist
+        .filter((c) => c.key !== 'brand')
+        .map((c) => ({
         key: c.key,
         label: c.label,
         section: this.sectionFor(c.key),
@@ -60,14 +90,14 @@ export class ProductValidationService {
     const warnings = checklist.filter((c) => c.severity === 'warning' && c.status !== 'ok').map((c) => c.label);
 
     const sections = [
-      { key: 'info', label: 'Product Information', complete: !criticalFailures.some((f) => ['Product name', 'URL slug', 'Category'].includes(f)), score: 0 },
-      { key: 'pricing', label: 'Pricing', complete: !criticalFailures.includes('Pricing') && !criticalFailures.includes('MRP'), score: 0 },
+      { key: 'info', label: 'Product Information', complete: !criticalFailures.some((f) => ['Product name', 'URL slug', 'Category', 'Brand', 'Duplicate slug'].includes(f)), score: 0 },
+      { key: 'pricing', label: 'Pricing', complete: !criticalFailures.some((f) => ['Pricing', 'MRP', 'Base price'].includes(f)), score: 0 },
       { key: 'inventory', label: 'Inventory', complete: !criticalFailures.includes('Inventory'), score: 0 },
       { key: 'images', label: 'Images', complete: !criticalFailures.some((f) => f.includes('image')), score: 0 },
       { key: 'shipping', label: 'Shipping', complete: true, score: 0 },
       { key: 'seo', label: 'SEO', complete: !criticalFailures.includes('SEO metadata'), score: 0 },
       { key: 'ai', label: 'AI Content', complete: warnings.length < 5, score: 0 },
-      { key: 'variants', label: 'Variants', complete: !criticalFailures.includes('Variants'), score: 0 },
+      { key: 'variants', label: 'Variants', complete: !criticalFailures.some((f) => ['Variants', 'Duplicate SKU', 'Duplicate barcode'].includes(f)), score: 0 },
     ].map((s) => {
       const items = checklist.filter((c) => c.section === s.label);
       const score = items.length ? Math.round((items.filter((i) => i.status === 'ok').length / items.length) * 100) : 100;

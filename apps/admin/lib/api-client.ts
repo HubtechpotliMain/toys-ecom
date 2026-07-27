@@ -1,6 +1,6 @@
 import type { ApiResponse } from '@repo/types';
 import { getAdminApiBase } from './api-base';
-import { getAdminAccessToken, useAdminAuthStore } from './auth-store';
+import { getAdminAccessToken, hydrateAdminAuthStore, useAdminAuthStore } from './auth-store';
 
 const ADMIN_PREFIX = '/admin';
 
@@ -53,10 +53,7 @@ export function clearAuthToken(): void {
 
 export function hydrateAuthFromStorage(): void {
   if (typeof window === 'undefined') return;
-  const token = window.localStorage.getItem('admin_access_token');
-  if (token) {
-    useAdminAuthStore.getState().setAccessToken(token);
-  }
+  hydrateAdminAuthStore();
   const upstream = process.env.NEXT_PUBLIC_API_URL ?? '';
   if (
     !window.location.hostname.includes('localhost') &&
