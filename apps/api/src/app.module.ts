@@ -46,6 +46,7 @@ import { SecurityModule } from './modules/security/security.module';
 import { QualityModule } from './modules/quality/quality.module';
 import { OpsModule } from './modules/ops/ops.module';
 import { PerformanceMetricsInterceptor } from './common/interceptors/performance-metrics.interceptor';
+import { RequestLoggingInterceptor } from './common/interceptors/request-logging.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -112,6 +113,7 @@ import { SignedRequestGuard } from './common/guards/signed-request.guard';
     { provide: APP_GUARD, useClass: AdminAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: CustomerPermissionsGuard },
+    { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: PerformanceMetricsInterceptor },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],

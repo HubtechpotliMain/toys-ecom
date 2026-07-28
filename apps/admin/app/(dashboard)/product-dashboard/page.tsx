@@ -22,8 +22,8 @@ import { Input } from '@repo/ui/input';
 import { PageHeader } from '@/components/page-header';
 import { StatsCard } from '@/components/stats-card';
 import { ErrorState } from '@/components/error-state';
+import { WidgetErrorBoundary } from '@/components/widgets/widget-error-boundary';
 import { usePlmDashboard, usePlmReadinessDashboard, usePlmSearch } from '@/lib/hooks/use-plm';
-import { getQueryErrorMessage } from '@/lib/api-client';
 
 function KpiLink({
   href,
@@ -44,7 +44,7 @@ export default function ProductDashboardPage() {
   const [searchQ, setSearchQ] = useState('');
   const [submittedQ, setSubmittedQ] = useState('');
 
-  const { data, isLoading, isError, error, refetch, isFetching } = usePlmDashboard();
+  const { data, isLoading, isError, refetch, isFetching } = usePlmDashboard();
   const {
     data: readiness,
     isLoading: readinessLoading,
@@ -70,25 +70,17 @@ export default function ProductDashboardPage() {
 
   const searchItems = useMemo(() => searchResult?.data ?? [], [searchResult]);
 
-  if (isError) {
-    return (
-      <>
-        <PageHeader title="Product Dashboard" description="Monitor product lifecycle and health" />
-        <ErrorState
-          message={getQueryErrorMessage(error)}
-          onRetry={() => {
-            void refetch();
-            void refetchReadiness();
-          }}
-        />
-      </>
-    );
-  }
-
   return (
     <>
       <PageHeader title="Product Dashboard" description="Enterprise product lifecycle overview" />
 
+      <WidgetErrorBoundary name="Product KPIs" onReset={() => void refetch()}>
+        {isError ? (
+          <div className="mb-6">
+            <ErrorState onRetry={() => void refetch()} />
+          </div>
+        ) : (
+          <>
       <div className="mb-6 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         <KpiLink href="/products">
           <StatsCard title="Total products" value={kpis?.totalProducts ?? '—'} icon={Package} loading={isLoading} />
@@ -159,6 +151,9 @@ export default function ProductDashboardPage() {
           </button>
         </p>
       ) : null}
+          </>
+        )}
+      </WidgetErrorBoundary>
 
       <Card className="mb-6">
         <CardHeader>

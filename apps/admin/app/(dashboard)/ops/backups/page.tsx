@@ -1,30 +1,41 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
-import { ErrorState } from '@/components/error-state';
+import { WidgetShell } from '@/components/widgets/widget-shell';
+import { WidgetErrorBoundary } from '@/components/widgets/widget-error-boundary';
+import { TableSkeleton } from '@/components/skeletons';
 import { opsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
+import { useApi } from '@/lib/hooks/use-api';
 
 export default function OpsBackupsPage() {
   const qc = useQueryClient();
-  const { data, isError, refetch, isLoading } = useQuery({
+
+  const jobsQuery = useApi({
     queryKey: queryKeys.ops.backups(),
     queryFn: async () => {
-      const [jobs, policy] = await Promise.all([opsApi.backups(), opsApi.backupPolicy()]);
-      return {
-        jobs: (jobs.data as Array<{
-          id: string;
-          backupType: string;
-          environment: string;
-          status: string;
-          verified: boolean;
-          createdAt: string;
-        }>) ?? [],
-        policy: policy.data as Record<string, unknown>,
-      };
+      const res = await opsApi.backups();
+      if (!res.success) throw new Error(res.error?.message ?? 'Failed to load backups');
+      return (res.data as Array<{
+        id: string;
+        backupType: string;
+        environment: string;
+        status: string;
+        verified: boolean;
+        createdAt: string;
+      }>) ?? [];
+    },
+  });
+
+  const policyQuery = useApi({
+    queryKey: [...queryKeys.ops.backups(), 'policy'] as const,
+    queryFn: async () => {
+      const res = await opsApi.backupPolicy();
+      if (!res.success) throw new Error(res.error?.message ?? 'Failed to load policy');
+      return res.data as Record<string, unknown>;
     },
   });
 
@@ -33,62 +44,83 @@ export default function OpsBackupsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.ops.backups() }),
   });
 
-  if (isError) {
-    return (
-      <>
-        <PageHeader title="Backups" description="Database · media · config" />
-        <ErrorState onRetry={() => refetch()} />
-      </>
-    );
-  }
-
   return (
     <>
       <PageHeader title="Backups" description="Daily / weekly / monthly · verified restores" />
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="text-base">Policy</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <pre className="overflow-x-auto text-xs text-muted-foreground">
-            {isLoading ? '…' : JSON.stringify(data?.policy ?? {}, null, 2)}
-          </pre>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Jobs</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          {(data?.jobs ?? []).map((b) => (
-            <div key={b.id} className="flex items-center justify-between border-b py-3">
-              <div>
-                <div className="font-medium">
-                  {b.backupType} · {b.environment} · {b.status}
+
+      <WidgetErrorBoundary name="Backup Policy" onReset={() => void policyQuery.refetch()}>
+        <WidgetShell
+          loading={policyQuery.isLoading}
+          error={policyQuery.isError ? policyQuery.error : undefined}
+          onRetry={() => void policyQuery.refetch()}
+          skeleton={
+            <Card className="mb-6">
+              <CardHeader><CardTitle className="text-base">Policy</CardTitle></CardHeader>
+              <CardContent><TableSkeleton rows={2} /></CardContent>
+            </Card>
+          }
+        >
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle className="text-base">Policy</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <pre className="overflow-x-auto text-xs text-muted-foreground">
+                {JSON.stringify(policyQuery.data ?? {}, null, 2)}
+              </pre>
+            </CardContent>
+          </Card>
+        </WidgetShell>
+      </WidgetErrorBoundary>
+
+      <WidgetErrorBoundary name="Backup Jobs" onReset={() => void jobsQuery.refetch()}>
+        <WidgetShell
+          loading={jobsQuery.isLoading}
+          error={jobsQuery.isError ? jobsQuery.error : undefined}
+          onRetry={() => void jobsQuery.refetch()}
+          skeleton={
+            <Card>
+              <CardHeader><CardTitle className="text-base">Jobs</CardTitle></CardHeader>
+              <CardContent><TableSkeleton rows={4} /></CardContent>
+            </Card>
+          }
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Jobs</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {(jobsQuery.data ?? []).map((b) => (
+                <div key={b.id} className="flex items-center justify-between border-b py-3">
+                  <div>
+                    <div className="font-medium">
+                      {b.backupType} · {b.environment} · {b.status}
+                    </div>
+                    <div className="text-muted-foreground">
+                      {b.verified ? 'verified' : 'unverified'} ·{' '}
+                      {new Date(b.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                  {!b.verified ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => verify.mutate(b.id)}
+                      disabled={verify.isPending}
+                    >
+                      Mark verified
+                    </Button>
+                  ) : null}
                 </div>
-                <div className="text-muted-foreground">
-                  {b.verified ? 'verified' : 'unverified'} ·{' '}
-                  {new Date(b.createdAt).toLocaleString()}
-                </div>
-              </div>
-              {!b.verified ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => verify.mutate(b.id)}
-                  disabled={verify.isPending}
-                >
-                  Mark verified
-                </Button>
+              ))}
+              {!jobsQuery.isLoading && !(jobsQuery.data ?? []).length ? (
+                <p className="text-muted-foreground">ops-backup.yml posts results here</p>
               ) : null}
-            </div>
-          ))}
-          {!isLoading && !(data?.jobs ?? []).length ? (
-            <p className="text-muted-foreground">ops-backup.yml posts results here</p>
-          ) : null}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </WidgetShell>
+      </WidgetErrorBoundary>
     </>
   );
 }

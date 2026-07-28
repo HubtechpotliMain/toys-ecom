@@ -82,7 +82,8 @@ export interface PaginatedParams {
 }
 
 export const dashboardApi = {
-  getStats: () => apiClient.get<DashboardStats>('/dashboard/stats'),
+  getStats: (opts?: { signal?: AbortSignal }) =>
+    apiClient.get<DashboardStats>('/dashboard/stats', undefined, opts),
 };
 
 export const plmApi = {

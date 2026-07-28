@@ -4,6 +4,7 @@ export const queryKeys = {
   },
   dashboard: {
     stats: ['dashboard', 'stats'] as const,
+    widget: (name: string) => ['dashboard', 'widget', name] as const,
   },
   plm: {
     dashboard: ['plm', 'dashboard'] as const,

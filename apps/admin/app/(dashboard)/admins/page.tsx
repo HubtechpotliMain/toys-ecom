@@ -1,15 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
-import { adminsApi, rolesApi } from '@/lib/api';
-import { queryKeys } from '@/lib/query-keys';
+import { useAdminsWithRoles } from '@/lib/hooks/use-admins';
 import { formatDate } from '@/lib/utils';
 
 interface AdminRow {
@@ -49,32 +47,22 @@ const columns: ColumnDef<AdminRow>[] = [
 export default function AdminsPage() {
   const [search, setSearch] = useState('');
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.admins.list({ q: search }),
-    queryFn: async () => {
-      const [adminsRes, rolesRes] = await Promise.all([adminsApi.list(), rolesApi.list()]);
-      const roles = (rolesRes.data ?? []) as Array<{ id: string; name: string }>;
-      const admins = (adminsRes.data ?? []) as Array<Omit<AdminRow, 'roleName'>>;
-      const roleMap = Object.fromEntries(roles.map((r) => [r.id, r.name]));
-      return admins.map((admin) => ({
-        ...admin,
-        roleName: roleMap[admin.roleId] ?? 'Unknown',
-      })) as AdminRow[];
-    },
-  });
+  const { data, isLoading, isError, refetch } = useAdminsWithRoles(search);
 
   const filtered = useMemo(() => {
-    if (!data) return [];
+    const rows = data?.rows ?? [];
     const q = search.trim().toLowerCase();
-    if (!q) return data;
-    return data.filter(
+    if (!q) return rows;
+    return rows.filter(
       (row) =>
         row.email.toLowerCase().includes(q) ||
         row.firstName.toLowerCase().includes(q) ||
         row.lastName.toLowerCase().includes(q) ||
         row.roleName.toLowerCase().includes(q),
     );
-  }, [data, search]);
+  }, [data?.rows, search]);
+
+  const bothFailed = isError || (data?.partial && (data?.rows ?? []).length === 0 && data?.errors.admins && data?.errors.roles);
 
   return (
     <>
@@ -82,7 +70,14 @@ export default function AdminsPage() {
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search admins..." />
       </div>
-      {isError ? (
+      {data?.partial && !bothFailed ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Some data may be incomplete.
+          {data.errors.admins ? ` Admins: ${data.errors.admins}.` : ''}
+          {data.errors.roles ? ` Roles: ${data.errors.roles}.` : ''}
+        </p>
+      ) : null}
+      {bothFailed ? (
         <ErrorState onRetry={() => refetch()} />
       ) : (
         <DataTable columns={columns} data={filtered} loading={isLoading} />

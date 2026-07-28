@@ -1,6 +1,9 @@
 import type { ApiResponse } from '@repo/types';
 import { getAdminApiBase } from './api-base';
+import { createRequestId, logApiRequest } from './api/logger';
 import { getAdminAccessToken, hydrateAdminAuthStore, useAdminAuthStore } from './auth-store';
+
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 const ADMIN_PREFIX = '/admin';
 
@@ -69,6 +72,8 @@ export function hydrateAuthFromStorage(): void {
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined | null>;
+  /** Request timeout in ms (default 30s). Prevents hung requests causing proxy 502s. */
+  timeoutMs?: number;
 };
 
 /** Strip a leading `/admin` so callers never produce `/v1/admin/admin/...`. */
@@ -109,9 +114,47 @@ async function refreshAdminToken(): Promise<string | null> {
   }
 }
 
+function linkAbortSignals(primary: AbortController, external?: AbortSignal | null): void {
+  if (!external) return;
+  if (external.aborted) {
+    primary.abort();
+    return;
+  }
+  external.addEventListener('abort', () => primary.abort(), { once: true });
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  externalSignal?: AbortSignal | null,
+): Promise<Response> {
+  const controller = new AbortController();
+  linkAbortSignals(controller, externalSignal);
+
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted && !externalSignal?.aborted) {
+      throw new ApiError(
+        `Request timed out after ${timeoutMs}ms. The server may be overloaded.`,
+        'TIMEOUT',
+        504,
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
-  const { body, params, headers: customHeaders, ...rest } = options;
+  const { body, params, headers: customHeaders, timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...rest } = options;
   const normalizedPath = normalizeAdminPath(path);
+  const requestId = createRequestId();
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   const apiBase = getAdminApiBase();
   const url = new URL(`${apiBase}${ADMIN_PREFIX}${normalizedPath}`, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
@@ -127,6 +170,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   const method = (rest.method ?? 'GET').toUpperCase();
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
+    'X-Request-Id': requestId,
     ...customHeaders,
   };
 
@@ -147,16 +191,29 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     }
   }
 
+  const fetchInit: RequestInit = {
+    ...rest,
+    method,
+    headers,
+    credentials: 'include',
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  };
+
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
-      ...rest,
-      headers,
-      credentials: 'include',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    response = await fetchWithTimeout(url.toString(), fetchInit, timeoutMs, signal);
   } catch (err) {
+    const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
     const detail = err instanceof Error ? err.message : 'Network error';
+    logApiRequest({
+      url: url.toString(),
+      method,
+      durationMs,
+      requestId,
+      error: detail,
+      level: 'error',
+    });
+    if (err instanceof ApiError) throw err;
     throw new ApiError(
       `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
       'NETWORK_ERROR',
@@ -173,14 +230,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
       const retryHeaders: HeadersInit = { ...headers, Authorization: `Bearer ${refreshed}` } as never;
       let retryRes: Response;
       try {
-        retryRes = await fetch(url.toString(), {
-          ...rest,
-          headers: retryHeaders,
-          credentials: 'include',
-          body: body !== undefined ? JSON.stringify(body) : undefined,
-        });
+        retryRes = await fetchWithTimeout(
+          url.toString(),
+          {
+            ...fetchInit,
+            headers: retryHeaders,
+          },
+          timeoutMs,
+          signal,
+        );
       } catch (err) {
         const detail = err instanceof Error ? err.message : 'Network error';
+        if (err instanceof ApiError) throw err;
         throw new ApiError(
           `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
           'NETWORK_ERROR',
@@ -188,6 +249,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
         );
       }
       const retryJson = await parseJsonResponse<T>(retryRes);
+      const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+      logApiRequest({
+        url: url.toString(),
+        method,
+        status: retryRes.status,
+        durationMs,
+        requestId,
+        error: !retryRes.ok || !retryJson?.success ? retryJson?.error?.message : undefined,
+      });
       if (!retryRes.ok || !retryJson?.success) {
         throw new ApiError(
           retryJson?.error?.message ?? `Request failed (${retryRes.status})`,
@@ -199,6 +269,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
       return retryJson;
     }
   }
+
+  const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+  logApiRequest({
+    url: url.toString(),
+    method,
+    status: response.status,
+    durationMs,
+    requestId,
+    error: !response.ok || !json?.success ? json?.error?.message : undefined,
+  });
 
   if (!response.ok || !json?.success) {
     throw new ApiError(
@@ -214,14 +294,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
 }
 
 export const apiClient = {
-  get: <T>(path: string, params?: RequestOptions['params']) =>
-    request<T>(path, { method: 'GET', params }),
+  get: <T>(path: string, params?: RequestOptions['params'], opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+    request<T>(path, { method: 'GET', params, ...opts }),
 
-  post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
+  post: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+    request<T>(path, { method: 'POST', body, ...opts }),
 
-  put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
+  put: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+    request<T>(path, { method: 'PUT', body, ...opts }),
 
-  patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
+  patch: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+    request<T>(path, { method: 'PATCH', body, ...opts }),
 
-  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+  delete: <T>(path: string, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+    request<T>(path, { method: 'DELETE', ...opts }),
 };
