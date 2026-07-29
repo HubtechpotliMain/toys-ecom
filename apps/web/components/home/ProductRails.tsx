@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { Button } from '@repo/ui/button';
@@ -7,6 +8,8 @@ import { ArrowRight } from 'lucide-react';
 import { ProductCarousel } from '@/components/products/ProductCarousel';
 import type { ProductListItem } from '@repo/types';
 import { cn } from '@/lib/utils';
+
+type BrowseChipId = 'trending' | 'bestsellers' | 'new' | 'gifts' | 'deals';
 
 interface ProductRailProps {
   title: string;
@@ -17,13 +20,27 @@ interface ProductRailProps {
   showBrowseFilters?: boolean;
 }
 
-const BROWSE_FILTERS = [
-  { id: 'trending', label: 'Trending', href: '/products?sort=popular', emoji: '🔥' },
-  { id: 'bestsellers', label: 'Best Sellers', href: '/collections/best-sellers', emoji: '⭐' },
-  { id: 'new', label: 'New Arrival', href: '/collections/new-arrivals', emoji: '🆕' },
-  { id: 'gifts', label: 'Gifts', href: '/collections/gifts', emoji: '🎁' },
-  { id: 'deals', label: 'Deals', href: '/products?onSale=true', emoji: '⚡' },
-] as const;
+const BROWSE_FILTERS: { id: BrowseChipId; label: string; emoji: string; href: string }[] = [
+  { id: 'trending', label: 'Trending', emoji: '🔥', href: '/products?sort=popular' },
+  { id: 'bestsellers', label: 'Best Sellers', emoji: '⭐', href: '/collections/best-sellers' },
+  { id: 'new', label: 'New Arrival', emoji: '🆕', href: '/collections/new-arrivals' },
+  { id: 'gifts', label: 'Gifts', emoji: '🎁', href: '/collections/gifts' },
+  { id: 'deals', label: 'Deals', emoji: '⚡', href: '/products?onSale=true' },
+];
+
+function mergeUnique(...lists: ProductListItem[][]): ProductListItem[] {
+  const seen = new Set<string>();
+  const out: ProductListItem[] = [];
+  for (const list of lists) {
+    for (const product of list) {
+      if (seen.has(product.id)) continue;
+      seen.add(product.id);
+      out.push(product);
+      if (out.length >= 12) return out;
+    }
+  }
+  return out;
+}
 
 function ViewAllLink({ href }: { href: string }) {
   return (
@@ -40,41 +57,12 @@ function ViewAllLink({ href }: { href: string }) {
   );
 }
 
-function BrowseFilterChips({ defaultActive = 'trending' }: { defaultActive?: string }) {
-  return (
-    <nav aria-label="Browse shortcuts" className="flex flex-wrap items-center gap-2">
-      {BROWSE_FILTERS.map((filter) => {
-        const active = filter.id === defaultActive;
-
-        return (
-          <Link
-            key={filter.id}
-            href={filter.href}
-            className={cn(
-              'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium',
-              'border border-transparent transition-all duration-200 ease-out',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7a00]/40',
-              active
-                ? 'bg-[#ff7a00] text-white shadow-sm'
-                : 'bg-black/[0.04] text-muted-foreground hover:-translate-y-px hover:bg-black/[0.06] hover:text-foreground',
-            )}
-          >
-            <span aria-hidden>{filter.emoji}</span>
-            {filter.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 export function ProductRail({
   title,
   subtitle,
   products,
   fillFrom,
   viewAllHref,
-  showBrowseFilters = false,
 }: ProductRailProps) {
   if (!products.length && !(fillFrom?.some((list) => list.length))) return null;
 
@@ -85,32 +73,109 @@ export function ProductRail({
         subtitle={subtitle}
         action={<ViewAllLink href={viewAllHref} />}
         className="mb-6"
-      >
-        {showBrowseFilters ? <BrowseFilterChips /> : null}
-      </SectionHeader>
-      <div className={showBrowseFilters ? 'mt-6' : undefined}>
-        <ProductCarousel products={products} fillFrom={fillFrom} />
-      </div>
+      />
+      <ProductCarousel products={products} fillFrom={fillFrom} />
     </section>
   );
 }
 
+/**
+ * Featured rail with in-place chip switching (fade + slide) — does not navigate away.
+ * Pads sparse featured lists from sibling catalogs so desktop can show 4 + peek.
+ */
 export function FeaturedProducts({
   products,
-  fillFrom = [],
+  bestSellers = [],
+  newArrivals = [],
+  trending = [],
 }: {
   products: ProductListItem[];
+  bestSellers?: ProductListItem[];
+  newArrivals?: ProductListItem[];
+  trending?: ProductListItem[];
+  /** @deprecated use named catalog props */
   fillFrom?: ProductListItem[][];
 }) {
+  const catalogs = useMemo(() => {
+    const all = mergeUnique(products, trending, bestSellers, newArrivals);
+    const deals = all.filter((p) => {
+      const compare = Number(p.compareAtPrice);
+      const price = Number(p.basePrice);
+      return Number.isFinite(compare) && compare > price;
+    });
+    return {
+      trending: mergeUnique(trending, products, bestSellers, newArrivals),
+      bestsellers: mergeUnique(bestSellers, trending, products, newArrivals),
+      new: mergeUnique(newArrivals, products, trending, bestSellers),
+      gifts: mergeUnique(newArrivals, bestSellers, products, trending),
+      deals: deals.length ? deals : mergeUnique(products, trending, bestSellers),
+    } satisfies Record<BrowseChipId, ProductListItem[]>;
+  }, [products, bestSellers, newArrivals, trending]);
+
+  const [active, setActive] = useState<BrowseChipId>('trending');
+  const [visible, setVisible] = useState(true);
+  const [pending, startTransition] = useTransition();
+  const activeProducts = catalogs[active];
+  const viewAllHref =
+    BROWSE_FILTERS.find((f) => f.id === active)?.href ?? '/products?featured=true';
+
+  if (!activeProducts.length && !products.length) return null;
+
+  const switchChip = (id: BrowseChipId) => {
+    if (id === active) return;
+    setVisible(false);
+    window.setTimeout(() => {
+      startTransition(() => {
+        setActive(id);
+        setVisible(true);
+      });
+    }, 180);
+  };
+
   return (
-    <ProductRail
-      title="Featured Products"
-      subtitle="Handpicked arrivals waiting on the platform"
-      products={products}
-      fillFrom={fillFrom}
-      viewAllHref="/products?featured=true"
-      showBrowseFilters
-    />
+    <section className="container mx-auto px-4 py-16 md:py-24">
+      <SectionHeader
+        title="Featured Products"
+        subtitle="Handpicked arrivals waiting on the platform"
+        action={<ViewAllLink href={viewAllHref} />}
+      >
+        <nav aria-label="Browse featured" className="flex flex-wrap items-center gap-2">
+          {BROWSE_FILTERS.map((filter) => {
+            const isActive = filter.id === active;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => switchChip(filter.id)}
+                className={cn(
+                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium',
+                  'border border-transparent transition-all duration-200 ease-out',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7a00]/40',
+                  isActive
+                    ? 'bg-[#ff7a00] text-white shadow-sm'
+                    : 'bg-black/[0.04] text-muted-foreground hover:-translate-y-px hover:bg-black/[0.06] hover:text-foreground',
+                )}
+              >
+                <span aria-hidden>{filter.emoji}</span>
+                {filter.label}
+              </button>
+            );
+          })}
+        </nav>
+      </SectionHeader>
+
+      <div
+        className={cn(
+          'mt-6 transition-all duration-300 ease-out',
+          visible && !pending
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-2 opacity-0',
+        )}
+      >
+        <ProductCarousel products={activeProducts} minItems={8} />
+      </div>
+    </section>
   );
 }
 

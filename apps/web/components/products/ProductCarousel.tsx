@@ -7,14 +7,13 @@ import { ProductCard } from '@/components/products/ProductCard';
 import type { ProductListItem } from '@repo/types';
 import { formatPrice } from '@/lib/format';
 import { trackRecommendationClick } from '@/hooks/use-recommendations';
+import { cn } from '@/lib/utils';
 
 interface ProductCarouselProps {
   products: ProductListItem[];
-  /** Extra lists used to pad the rail when featured count is low */
   fillFrom?: ProductListItem[][];
   recommendationBlock?: string;
   surface?: string;
-  /** Target unique products so 4–5 cards + peek can show */
   minItems?: number;
 }
 
@@ -31,18 +30,30 @@ function mergeUnique(
       if (seen.has(product.id)) continue;
       seen.add(product.id);
       out.push(product);
-      if (out.length >= Math.max(minItems, primary.length)) {
-        /* keep going until we hit a comfortable rail length */
-      }
       if (out.length >= 12) return out;
     }
   }
+
+  // Prefer denser rails; if still short, return whatever we have
+  void minItems;
   return out;
 }
 
+function slideBasisClass(count: number): string {
+  // With few SKUs, widen slides so the rail doesn't look abandoned on desktop
+  if (count <= 2) {
+    return 'basis-[min(88vw,320px)] pl-2 sm:basis-[320px] md:basis-[340px] lg:basis-[360px]';
+  }
+  if (count <= 4) {
+    return 'basis-[min(48vw,280px)] pl-2 sm:basis-[280px] md:basis-[290px] lg:basis-[300px]';
+  }
+  // 4 full + ~25% peek of 5th on 1440–1920
+  return 'basis-[min(78vw,264px)] pl-2 sm:basis-[264px] md:basis-[268px] lg:basis-[270px] xl:basis-[270px]';
+}
+
 /**
- * Fixed ~268px slides → 4 full + peek on 1440–1920 desktop.
- * Pads from fallback lists so a thin featured set doesn't leave a blank rail.
+ * Fixed-width slides sized for ~4 + peek when catalog is dense.
+ * Sparse catalogs get wider tiles so empty gutter feels intentional, not broken.
  */
 export function ProductCarousel({
   products,
@@ -56,6 +67,7 @@ export function ProductCarousel({
     () => mergeUnique(products, fillFrom, minItems),
     [products, fillFrom, minItems],
   );
+  const basis = slideBasisClass(items.length);
 
   const onProductEngage = (product: ProductListItem, position: number) => {
     if (recommendationBlock) {
@@ -68,18 +80,18 @@ export function ProductCarousel({
   return (
     <>
       <Carousel
-        showArrows
+        key={items.map((p) => p.id).join('-').slice(0, 120)}
+        showArrows={items.length > 3}
         ariaLabel="Products"
         opts={{ align: 'start', dragFree: false, containScroll: 'trimSnaps' }}
-        className="product-rail-carousel"
       >
         {items.map((product, i) => (
-          <CarouselItem
-            key={product.id}
-            className="basis-[min(78vw,264px)] pl-2 sm:basis-[264px] md:basis-[268px] lg:basis-[268px] xl:basis-[270px]"
-          >
+          <CarouselItem key={product.id} className={basis}>
             <div
-              className="h-full w-full max-w-[270px] [&_article]:mx-0 [&_article]:max-w-none"
+              className={cn(
+                'h-full w-full [&_article]:mx-0 [&_article]:max-w-none',
+                items.length <= 2 ? 'max-w-[360px]' : 'max-w-[270px]',
+              )}
               onClickCapture={() => onProductEngage(product, i)}
               onKeyDownCapture={(e) => {
                 if (e.key === 'Enter') onProductEngage(product, i);

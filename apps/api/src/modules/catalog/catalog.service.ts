@@ -505,8 +505,25 @@ export class CatalogService {
     });
   }
 
-  getFeaturedProducts(limit = 12) {
-    return this.listProductListItems({ limit, featured: true, sort: 'newest' });
+  async getFeaturedProducts(limit = 12) {
+    const featured = await this.listProductListItems({
+      limit,
+      featured: true,
+      sort: 'newest',
+    });
+    // Sparse featured flags leave homepage rails empty — pad with newest active SKUs.
+    if (featured.length >= Math.min(8, limit)) return featured;
+
+    const newest = await this.listProductListItems({ limit, sort: 'newest' });
+    const seen = new Set(featured.map((p) => p.id));
+    const merged = [...featured];
+    for (const product of newest) {
+      if (seen.has(product.id)) continue;
+      seen.add(product.id);
+      merged.push(product);
+      if (merged.length >= limit) break;
+    }
+    return merged;
   }
 
   getNewArrivals(limit = 12) {

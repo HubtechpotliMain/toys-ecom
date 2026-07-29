@@ -9,11 +9,9 @@ interface ProductDispatchProps {
   className?: string;
 }
 
-/** Concise shipping whisper — Ships Tomorrow · Free Delivery */
+/** 🚂 Ships Tomorrow · 🚚 Free Delivery */
 export function ProductDispatch({ eta, freeDelivery = true, className }: ProductDispatchProps) {
-  const shipsLabel = eta.toLowerCase().startsWith('ship')
-    ? eta
-    : `Ships ${eta}`;
+  const shipsLabel = eta.toLowerCase().startsWith('ship') ? eta : `Ships ${eta}`;
 
   return (
     <p className={cn(styles.dispatch, className)}>
@@ -24,12 +22,17 @@ export function ProductDispatch({ eta, freeDelivery = true, className }: Product
         {shipsLabel}
       </span>
       {freeDelivery ? (
-        <span className={styles.dispatchItem}>
-          <span className={styles.dispatchEmoji} aria-hidden>
-            🚚
+        <>
+          <span className={styles.dispatchDot} aria-hidden>
+            •
           </span>
-          Free Delivery
-        </span>
+          <span className={styles.dispatchItem}>
+            <span className={styles.dispatchEmoji} aria-hidden>
+              🚚
+            </span>
+            Free Delivery
+          </span>
+        </>
       ) : null}
     </p>
   );

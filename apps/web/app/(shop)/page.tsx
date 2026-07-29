@@ -98,7 +98,9 @@ export default async function HomePage() {
               <FeaturedProducts
                 key={b.id}
                 products={data.featuredProducts}
-                fillFrom={[data.bestSellers, data.newArrivals, data.trendingProducts]}
+                bestSellers={data.bestSellers}
+                newArrivals={data.newArrivals}
+                trending={data.trendingProducts}
               />
             );
           })}
@@ -152,7 +154,9 @@ export default async function HomePage() {
       <ShopByCategorySection data={data.shopByCategory} />
       <FeaturedProducts
         products={data.featuredProducts}
-        fillFrom={[data.bestSellers, data.newArrivals, data.trendingProducts]}
+        bestSellers={data.bestSellers}
+        newArrivals={data.newArrivals}
+        trending={data.trendingProducts}
       />
       <LazyPersonalizedHomeRails />
       <LazySection>
