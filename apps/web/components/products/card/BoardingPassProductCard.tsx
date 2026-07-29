@@ -3,7 +3,6 @@
 import { useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Eye, Scale } from 'lucide-react';
 import { calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -12,7 +11,6 @@ import { useCompare } from '@/hooks/use-compare';
 import { useCart } from '@/hooks/use-cart';
 import { OptimizedImage } from '@/components/performance/OptimizedImage';
 import { IMAGE_SIZE_PRESETS } from '@/lib/image-utils';
-import { RailwayDivider } from './RailwayDivider';
 import { ProductBadge } from './ProductBadge';
 import { ProductRating } from './ProductRating';
 import { ProductPrice } from './ProductPrice';
@@ -32,8 +30,10 @@ function isRealVariantId(id?: string): id is string {
 }
 
 /**
- * Flagship Luxury Boarding Pass product card — Khilona Junction.
- * Familiar CTAs (Add to Cart / Buy Now) with railway-branded supporting UI.
+ * Product Card V2 — refine, don't reinvent.
+ * Hierarchy: image → brand → title → rating → price → dispatch → CTAs.
+ * Railway lives only in the dispatch line; whitespace replaces decorative chrome.
+ * Hover (lift / image scale / wishlist fade) is CSS — cheap in dense grids.
  */
 export function BoardingPassProductCard({
   product,
@@ -50,7 +50,6 @@ export function BoardingPassProductCard({
   onBuyNow,
 }: ProductCardProps) {
   const router = useRouter();
-  const shouldReduceMotion = useReducedMotion();
   const { addItem, isAdding } = useCart();
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem } = useCompare();
@@ -122,18 +121,7 @@ export function BoardingPassProductCard({
     size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
 
   return (
-    <motion.article
-      className={cn(styles.card, sizeClass)}
-      initial="rest"
-      whileHover="hover"
-      animate="rest"
-      variants={{
-        rest: { y: 0, scale: 1 },
-        hover: shouldReduceMotion
-          ? { y: 0, scale: 1 }
-          : { y: -8, scale: 1.01, transition: { duration: 0.35, ease: 'easeOut' } },
-      }}
-    >
+    <article className={cn(styles.card, sizeClass)}>
       <div className={styles.media}>
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>
@@ -171,32 +159,31 @@ export function BoardingPassProductCard({
               handleCompare();
             }}
           >
-            <Scale className="h-3.5 w-3.5" />
+            <Scale className="h-3.5 w-3.5" aria-hidden />
           </button>
         ) : null}
 
         {quickViewEnabled && onQuickView ? (
-          <button
-            type="button"
-            className={styles.quickView}
-            aria-label={`Quick view ${product.name}`}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onQuickView();
-            }}
-          >
-            <span className={styles.wishlist}>
-              <Eye className={styles.wishlistIcon} />
-            </span>
-          </button>
+          <div className={styles.quickView}>
+            <button
+              type="button"
+              className={styles.quickViewBtn}
+              aria-label={`Quick view ${product.name}`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onQuickView();
+              }}
+            >
+              <Eye className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
         ) : null}
       </div>
 
-      <RailwayDivider />
-
       <div className={styles.body}>
         {product.brandName ? <p className={styles.brand}>{product.brandName}</p> : null}
+
         <h3 className={styles.title}>
           <Link href={href} className={styles.titleLink}>
             {product.name}
@@ -225,6 +212,6 @@ export function BoardingPassProductCard({
         adding={isAdding}
         disabled={product.inStock === false}
       />
-    </motion.article>
+    </article>
   );
 }

@@ -1,5 +1,4 @@
 export { BoardingPassProductCard } from './BoardingPassProductCard';
-export { RailwayDivider } from './RailwayDivider';
 export { ProductBadge } from './ProductBadge';
 export { ProductRating } from './ProductRating';
 export { ProductPrice } from './ProductPrice';

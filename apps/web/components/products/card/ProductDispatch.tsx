@@ -1,6 +1,5 @@
 'use client';
 
-import { TrainFront } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
@@ -10,16 +9,18 @@ interface ProductDispatchProps {
   className?: string;
 }
 
-/** Railway-branded shipping row — personality without changing purchase CTAs */
+/** Compact railway whisper — no box, no border. Example: 🚂 Dispatch Tomorrow • Free Delivery */
 export function ProductDispatch({ eta, freeDelivery = true, className }: ProductDispatchProps) {
+  const parts = [`Dispatch ${eta}`];
+  if (freeDelivery) parts.push('Free Delivery');
+  const label = parts.join(' • ');
+
   return (
-    <div className={cn(styles.dispatch, className)}>
-      <TrainFront className={styles.dispatchIcon} aria-hidden />
-      <p className={styles.dispatchText}>
-        <span className={styles.dispatchLabel}>Next Train Dispatch</span>
-        <span className={styles.dispatchEta}>{eta}</span>
-        {freeDelivery ? <span className={styles.dispatchFree}> · Free Delivery</span> : null}
-      </p>
-    </div>
+    <p className={cn(styles.dispatch, className)}>
+      <span className={styles.dispatchEmoji} aria-hidden>
+        🚂
+      </span>
+      <span className={styles.dispatchText}>{label}</span>
+    </p>
   );
 }

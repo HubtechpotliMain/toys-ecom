@@ -6,8 +6,8 @@ interface ProductGridProps {
 }
 
 /**
- * Responsive boarding-pass grid:
- * mobile 2 · tablet 3 · laptop 4 · desktop 5
+ * Responsive grid (never stretch):
+ * mobile 2 · tablet 2 · laptop 3 · desktop 4
  */
 export function ProductGrid({ products }: ProductGridProps) {
   if (!products?.length) {
@@ -15,12 +15,12 @@ export function ProductGrid({ products }: ProductGridProps) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 xl:gap-6">
+    <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-6">
       {products.map((product, i) => (
         <ProductCard
           key={product.id}
           product={product}
-          priorityImage={i < 5}
+          priorityImage={i < 4}
           showWishlist
           showBadge
         />

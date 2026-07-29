@@ -1,6 +1,5 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
 import { ShoppingCart, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
@@ -13,6 +12,7 @@ interface ProductCardActionsProps {
   className?: string;
 }
 
+/** Equal 44px CTAs — hover lift only; no glow / bounce */
 export function ProductCardActions({
   onAddToCart,
   onBuyNow,
@@ -20,17 +20,8 @@ export function ProductCardActions({
   disabled = false,
   className,
 }: ProductCardActionsProps) {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
-    <motion.div
-      className={cn(styles.actions, className)}
-      variants={{
-        rest: { y: 0 },
-        hover: shouldReduceMotion ? { y: 0 } : { y: -4 },
-      }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-    >
+    <div className={cn(styles.actions, className)}>
       <button
         type="button"
         className={styles.btnPrimary}
@@ -59,6 +50,6 @@ export function ProductCardActions({
         <Zap className={styles.btnIcon} aria-hidden />
         Buy Now
       </button>
-    </motion.div>
+    </div>
   );
 }

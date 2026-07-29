@@ -1,21 +1,17 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
-import { Flame, Sparkles, TrainFront, Trophy, Star } from 'lucide-react';
+import { Flame, Sparkles, Trophy, Star } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProductCardBadgeKind } from './types';
 import styles from './product-card.module.css';
 
-const BADGE_META: Record<
-  string,
-  { label: string; Icon: LucideIcon }
-> = {
+const BADGE_META: Record<string, { label: string; Icon: LucideIcon }> = {
   bestseller: { label: 'Bestseller', Icon: Flame },
   ai_pick: { label: 'AI Pick', Icon: Sparkles },
-  new_arrival: { label: 'New Arrival', Icon: TrainFront },
+  new_arrival: { label: 'New', Icon: Star },
   premium: { label: 'Premium', Icon: Trophy },
-  collector: { label: 'Collector Edition', Icon: Star },
+  collector: { label: 'Collector', Icon: Star },
 };
 
 interface ProductBadgeProps {
@@ -23,8 +19,8 @@ interface ProductBadgeProps {
   className?: string;
 }
 
+/** Compact 28px pill — no entrance animation (badge stays quiet) */
 export function ProductBadge({ kind, className }: ProductBadgeProps) {
-  const shouldReduceMotion = useReducedMotion();
   const key = String(kind).toLowerCase().replace(/\s+/g, '_');
   const meta = BADGE_META[key] ?? {
     label: String(kind).replace(/_/g, ' '),
@@ -33,14 +29,9 @@ export function ProductBadge({ kind, className }: ProductBadgeProps) {
   const Icon = meta.Icon;
 
   return (
-    <motion.span
-      className={cn(styles.badge, className)}
-      initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-    >
+    <span className={cn(styles.badge, className)}>
       <Icon className={styles.badgeIcon} aria-hidden />
       <span>{meta.label}</span>
-    </motion.span>
+    </span>
   );
 }
