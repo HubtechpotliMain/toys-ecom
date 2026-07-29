@@ -95,7 +95,7 @@ export async function seedCatalog({ db }: SeedContext) {
 
   let productCount = 0;
   // Demo catalog is opt-in — never re-pollute production with "Demo Product N".
-  if (process.env.SEED_DEMO_PRODUCTS !== 'true' && process.env.SEED_DEMO_PRODUCTS !== '1') {
+  if (process.env['SEED_DEMO_PRODUCTS'] !== 'true' && process.env['SEED_DEMO_PRODUCTS'] !== '1') {
     console.log('[seed] catalog: skipping demo products (set SEED_DEMO_PRODUCTS=true to enable)');
     return { categoryRecords, brandRecords, productCount };
   }

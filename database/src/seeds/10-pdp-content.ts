@@ -36,7 +36,7 @@ const SAMPLE_PDP = {
 };
 
 export async function seedPdpContent({ db }: SeedContext) {
-  if (process.env.SEED_DEMO_PRODUCTS !== 'true' && process.env.SEED_DEMO_PRODUCTS !== '1') {
+  if (process.env['SEED_DEMO_PRODUCTS'] !== 'true' && process.env['SEED_DEMO_PRODUCTS'] !== '1') {
     console.log('[seed] pdp-content: skipped (requires SEED_DEMO_PRODUCTS=true)');
     return { pdpProducts: 0 };
   }
