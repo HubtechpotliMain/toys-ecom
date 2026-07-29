@@ -36,6 +36,10 @@ const SAMPLE_PDP = {
 };
 
 export async function seedPdpContent({ db }: SeedContext) {
+  if (process.env.SEED_DEMO_PRODUCTS !== 'true' && process.env.SEED_DEMO_PRODUCTS !== '1') {
+    console.log('[seed] pdp-content: skipped (requires SEED_DEMO_PRODUCTS=true)');
+    return { pdpProducts: 0 };
+  }
   const pilotSlugs = ['demo-product-1', 'demo-product-2', 'demo-product-3', 'demo-product-4', 'demo-product-5'];
   const allPilots = [];
   for (const slug of pilotSlugs) {

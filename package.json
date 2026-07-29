@@ -28,6 +28,7 @@
     "db:generate": "pnpm --filter @repo/database generate",
     "db:migrate": "pnpm --filter @repo/database migrate",
     "db:seed": "pnpm --filter @repo/database seed",
+    "db:purge-demo": "node database/scripts/purge-demo-products.mjs",
     "clean": "turbo run clean && rimraf node_modules"
   },
   "devDependencies": {

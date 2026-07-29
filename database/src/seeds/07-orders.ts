@@ -5,6 +5,10 @@ import type { SeedContext } from './types';
 const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
 
 export async function seedOrders({ db }: SeedContext) {
+  if (process.env.SEED_DEMO_PRODUCTS !== 'true' && process.env.SEED_DEMO_PRODUCTS !== '1') {
+    console.log('[seed] orders: skipped (requires SEED_DEMO_PRODUCTS=true)');
+    return;
+  }
   const demoUsers = await db.select().from(users).limit(5);
   const variants = await db
     .select({
