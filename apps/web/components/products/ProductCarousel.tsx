@@ -10,14 +10,13 @@ import { trackRecommendationClick } from '@/hooks/use-recommendations';
 
 interface ProductCarouselProps {
   products: ProductListItem[];
-  /** CX recommendation block for click analytics */
   recommendationBlock?: string;
   surface?: string;
 }
 
 /**
- * Desktop shows ~4–5 cards with a peek of the next — empty right gutter feels unfinished.
- * Cards stretch to slide width so max-width centering doesn't leave dead space.
+ * Fixed 272px slides → ~4 full cards + peek of the 5th on desktop.
+ * Percentage bases were shrinking cards to ~220px and leaving a dead right gutter.
  */
 export function ProductCarousel({
   products,
@@ -34,14 +33,14 @@ export function ProductCarousel({
 
   return (
     <>
-      <Carousel showArrows ariaLabel="Products" className="-mx-1">
+      <Carousel showArrows ariaLabel="Products">
         {products.map((product, i) => (
           <CarouselItem
             key={product.id}
-            className="basis-[78%] pl-3 sm:basis-[48%] md:basis-[40%] lg:basis-[30%] xl:basis-[22%] 2xl:basis-[19.5%]"
+            className="basis-[min(78vw,260px)] pl-3 sm:basis-[260px] md:basis-[268px] lg:basis-[272px] xl:basis-[280px]"
           >
             <div
-              className="h-full w-full [&_article]:mx-0 [&_article]:max-w-none"
+              className="h-full w-full max-w-[280px] [&_article]:mx-0 [&_article]:max-w-none"
               onClickCapture={() => onProductEngage(product, i)}
               onKeyDownCapture={(e) => {
                 if (e.key === 'Enter') onProductEngage(product, i);

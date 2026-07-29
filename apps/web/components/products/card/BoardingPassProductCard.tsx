@@ -126,14 +126,16 @@ export function BoardingPassProductCard({
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>
             {product.imageUrl ? (
-              <OptimizedImage
-                src={product.imageUrl}
-                alt={product.name}
-                fill
-                sizes={IMAGE_SIZE_PRESETS.productCard}
-                className={styles.image}
-                priority={eager}
-              />
+              <span className={styles.imageFrame}>
+                <OptimizedImage
+                  src={product.imageUrl}
+                  alt={product.name}
+                  fill
+                  sizes={IMAGE_SIZE_PRESETS.productCard}
+                  className={styles.image}
+                  priority={eager}
+                />
+              </span>
             ) : (
               <span className={styles.mediaPlaceholder} aria-hidden />
             )}
@@ -175,7 +177,8 @@ export function BoardingPassProductCard({
                 onQuickView();
               }}
             >
-              <Eye className="h-4 w-4" aria-hidden />
+              <Eye className="h-3.5 w-3.5" aria-hidden />
+              Quick View
             </button>
           </div>
         ) : null}

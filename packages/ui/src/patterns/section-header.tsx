@@ -5,20 +5,27 @@ export interface SectionHeaderProps {
   title: string;
   subtitle?: string;
   action?: ReactNode;
+  /** Extra content under subtitle (e.g. filter pills) — counts toward the 40px gap before content */
+  children?: ReactNode;
   className?: string;
   align?: 'left' | 'center';
   titleId?: string;
 }
 
-/**
- * Title + View all share one row; subtitle sits under the title.
- * Extra bottom margin gives breathing room before product rails.
- */
-export function SectionHeader({ title, subtitle, action, className, align = 'left', titleId }: SectionHeaderProps) {
+/** Title + View all one row · subtitle · optional filters · then 40px to content */
+export function SectionHeader({
+  title,
+  subtitle,
+  action,
+  children,
+  className,
+  align = 'left',
+  titleId,
+}: SectionHeaderProps) {
   return (
     <div
       className={cn(
-        'mb-8 md:mb-10',
+        'mb-10',
         align === 'center' && 'text-center',
         className,
       )}
@@ -26,7 +33,7 @@ export function SectionHeader({ title, subtitle, action, className, align = 'lef
       <div
         className={cn(
           'flex items-center justify-between gap-4',
-          align === 'center' && 'flex-col sm:flex-col',
+          align === 'center' && 'flex-col',
         )}
       >
         <h2 id={titleId} className="text-section-title">
@@ -44,6 +51,7 @@ export function SectionHeader({ title, subtitle, action, className, align = 'lef
           {subtitle}
         </p>
       ) : null}
+      {children ? <div className="mt-4">{children}</div> : null}
     </div>
   );
 }
