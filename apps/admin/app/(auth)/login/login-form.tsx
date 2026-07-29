@@ -40,7 +40,14 @@ export default function LoginForm() {
       if (err instanceof ApiError) {
         setError(err.message);
       } else if (err instanceof TypeError) {
-        setError('Cannot reach the API. Make sure the backend is running on http://localhost:3001');
+        const isLocal =
+          typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        setError(
+          isLocal
+            ? 'Cannot reach the API. Start the backend on http://localhost:3001, or set NEXT_PUBLIC_API_URL.'
+            : 'Cannot reach the API. The admin proxy could not contact the backend. Check Vercel API_URL / Railway health.',
+        );
       } else if (err instanceof Error) {
         setError(err.message);
       } else {

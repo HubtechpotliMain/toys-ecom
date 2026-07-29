@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getConfiguredApiUpstream } from '@/lib/api-base';
 
 /** Vercel Pro: allow long AI/SEO requests through the admin proxy (rewrites timeout ~10–60s). */
 export const maxDuration = 120;
@@ -17,15 +18,32 @@ const HOP_BY_HOP = new Set([
 ]);
 
 function upstreamBase(): string {
-  return (process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/v1').replace(
-    /\/$/,
-    '',
-  );
+  return getConfiguredApiUpstream();
 }
 
 async function proxy(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const base = upstreamBase();
+  const isProd =
+    process.env.VERCEL === '1' ||
+    process.env.NODE_ENV === 'production';
+
+  if (isProd && /localhost|127\.0\.0\.1/.test(base)) {
+    return NextResponse.json(
+      {
+        success: false,
+        data: null,
+        error: {
+          code: 'API_URL_MISCONFIGURED',
+          message:
+            'Admin API proxy is pointed at localhost in production. Set API_URL (or NEXT_PUBLIC_API_URL) to https://api.khilonajunction.com/v1 in Vercel and redeploy.',
+        },
+      },
+      { status: 503 },
+    );
+  }
+
   const { path } = await context.params;
-  const target = `${upstreamBase()}/${path.join('/')}${req.nextUrl.search}`;
+  const target = `${base}/${path.join('/')}${req.nextUrl.search}`;
 
   const headers = new Headers();
   req.headers.forEach((value, key) => {
@@ -57,7 +75,10 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
       {
         success: false,
         data: null,
-        error: { code: 'PROXY_ERROR', message: `API proxy error: ${message}` },
+        error: {
+          code: 'PROXY_ERROR',
+          message: `Cannot reach API at ${base} (${message}). Check Railway API health and Vercel API_URL.`,
+        },
       },
       { status: 502 },
     );

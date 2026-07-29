@@ -1,15 +1,40 @@
-/** Same-origin path the admin browser uses; Next.js rewrites it to Railway. */
+/** Same-origin path the admin browser uses; Next.js proxies it to Railway. */
 export const ADMIN_API_PROXY_PREFIX = '/api/backend';
 
-/** Upstream Nest API base (includes `/v1`). Used by Next rewrites and SSR. */
+/** Canonical production Nest API (includes `/v1`). */
+export const PRODUCTION_API_UPSTREAM = 'https://api.khilonajunction.com/v1';
+
+function normalizeUpstream(raw: string): string {
+  let base = raw.trim().replace(/\/$/, '');
+  // Allow API_URL=https://host without /v1
+  if (base && !/\/v1$/i.test(base)) {
+    base = `${base}/v1`;
+  }
+  return base;
+}
+
+/**
+ * Upstream Nest API base (includes `/v1`).
+ * Prefer API_URL (server-only) then NEXT_PUBLIC_API_URL.
+ * On Vercel/production, never fall back to localhost — that breaks login.
+ */
 export function getConfiguredApiUpstream(): string {
-  return (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1').replace(/\/$/, '');
+  const fromEnv = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
+  if (fromEnv?.trim()) return normalizeUpstream(fromEnv);
+
+  const isProdRuntime =
+    process.env.VERCEL === '1' ||
+    process.env.NODE_ENV === 'production' ||
+    process.env.RAILWAY_ENVIRONMENT === 'production';
+
+  if (isProdRuntime) return PRODUCTION_API_UPSTREAM;
+  return 'http://localhost:3001/v1';
 }
 
 /**
  * Resolve the API base the admin client should call.
- * In the browser on non-local hosts (or when upstream is remote), use the
- * same-origin `/api/backend` proxy so Railway CORS never blocks the UI.
+ * In the browser on non-local hosts, use same-origin `/api/backend`
+ * so Railway CORS never blocks the UI.
  */
 export function getAdminApiBase(): string {
   const upstream = getConfiguredApiUpstream();

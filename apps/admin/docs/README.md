@@ -7,11 +7,14 @@
 
 ### Production connectivity (required)
 
-If most dashboard sections show **Something went wrong** after ~1s, the browser cannot reach the API.
+If login says **localhost:3001** or the dashboard fails after ~1s, the admin app cannot reach Railway.
 
-1. **Vercel → `toys-ecom-admin` env:** set `NEXT_PUBLIC_API_URL=https://<your-railway-api-host>/v1` and **redeploy** (value is used by the Next.js `/api/backend` rewrite at build time). The browser calls same-origin `/api/backend` so CORS cannot block the admin UI.
-2. **Railway API env:** set `CORS_ORIGINS` to include the admin origin(s), e.g. `https://<admin>.vercel.app,https://<web>.vercel.app` (comma-separated; keep localhost entries for local dev if needed).
-3. Confirm in DevTools Network: requests go to the Railway host (not `localhost:3001`), status 200 (not CORS blocked / 401).
+1. **Vercel → admin project env** (Production + Preview):
+   - `API_URL=https://api.khilonajunction.com/v1` *(preferred — server-only for `/api/backend` proxy)*
+   - `NEXT_PUBLIC_API_URL=https://api.khilonajunction.com/v1` *(optional; browser still uses same-origin `/api/backend`)*
+2. **Redeploy** the admin app after setting env.
+3. **Railway API:** `CORS_ORIGINS` must include the admin origin(s), e.g. `https://admin.khilonajunction.com,https://*.vercel.app`.
+4. Confirm in DevTools Network: browser calls `/api/backend/admin/...` (same origin), upstream is Railway (not localhost), status 200.
 
 ---
 
