@@ -129,9 +129,15 @@ export function CarouselSlide({ children, className }: { children: React.ReactNo
   );
 }
 
+/** Default slide widths peek the next card (product rails). Override via className. */
 export function CarouselItem({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('min-w-0 shrink-0 grow-0 basis-[85%] pl-4 sm:basis-[45%] lg:basis-[25%]', className)}>
+    <div
+      className={cn(
+        'min-w-0 shrink-0 grow-0 basis-[78%] pl-3 sm:basis-[48%] md:basis-[40%] lg:basis-[30%] xl:basis-[22%] 2xl:basis-[20%]',
+        className,
+      )}
+    >
       {children}
     </div>
   );

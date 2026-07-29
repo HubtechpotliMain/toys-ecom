@@ -23,7 +23,7 @@ export function ProductRail({ title, subtitle, products, viewAllHref }: ProductR
         title={title}
         subtitle={subtitle}
         action={
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" className="text-joy-700 hover:text-joy-800">
             <Link href={viewAllHref}>
               View all <ArrowRight className="ml-1 h-4 w-4" />
             </Link>

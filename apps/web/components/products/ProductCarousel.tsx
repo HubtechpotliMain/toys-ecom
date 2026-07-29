@@ -15,6 +15,10 @@ interface ProductCarouselProps {
   surface?: string;
 }
 
+/**
+ * Desktop shows ~4–5 cards with a peek of the next — empty right gutter feels unfinished.
+ * Cards stretch to slide width so max-width centering doesn't leave dead space.
+ */
 export function ProductCarousel({
   products,
   recommendationBlock,
@@ -30,10 +34,14 @@ export function ProductCarousel({
 
   return (
     <>
-      <Carousel showArrows ariaLabel="Products">
+      <Carousel showArrows ariaLabel="Products" className="-mx-1">
         {products.map((product, i) => (
-          <CarouselItem key={product.id}>
+          <CarouselItem
+            key={product.id}
+            className="basis-[78%] pl-3 sm:basis-[48%] md:basis-[40%] lg:basis-[30%] xl:basis-[22%] 2xl:basis-[19.5%]"
+          >
             <div
+              className="h-full w-full [&_article]:mx-0 [&_article]:max-w-none"
               onClickCapture={() => onProductEngage(product, i)}
               onKeyDownCapture={(e) => {
                 if (e.key === 'Enter') onProductEngage(product, i);
@@ -41,7 +49,8 @@ export function ProductCarousel({
             >
               <ProductCard
                 product={product}
-                priority={i < 2}
+                priority={i < 4}
+                showQuickView
                 onQuickView={() => {
                   onProductEngage(product, i);
                   setQuickView(product);

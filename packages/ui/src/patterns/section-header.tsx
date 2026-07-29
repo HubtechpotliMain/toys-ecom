@@ -10,20 +10,40 @@ export interface SectionHeaderProps {
   titleId?: string;
 }
 
+/**
+ * Title + View all share one row; subtitle sits under the title.
+ * Extra bottom margin gives breathing room before product rails.
+ */
 export function SectionHeader({ title, subtitle, action, className, align = 'left', titleId }: SectionHeaderProps) {
   return (
     <div
       className={cn(
-        'mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between',
-        align === 'center' && 'items-center text-center sm:flex-col',
+        'mb-8 md:mb-10',
+        align === 'center' && 'text-center',
         className,
       )}
     >
-      <div>
-        <h2 id={titleId} className="text-section-title">{title}</h2>
-        {subtitle && <p className="mt-2 max-w-2xl text-body-md text-muted-foreground">{subtitle}</p>}
+      <div
+        className={cn(
+          'flex items-center justify-between gap-4',
+          align === 'center' && 'flex-col sm:flex-col',
+        )}
+      >
+        <h2 id={titleId} className="text-section-title">
+          {title}
+        </h2>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {subtitle ? (
+        <p
+          className={cn(
+            'mt-2 max-w-2xl text-body-md text-muted-foreground',
+            align === 'center' && 'mx-auto',
+          )}
+        >
+          {subtitle}
+        </p>
+      ) : null}
     </div>
   );
 }
