@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { CxRepository } from '../cx.repository';
 import { ProfileEngineService } from '../engines/profile-engine.service';
 import { CxAnalyticsEngineService } from '../engines/cx-analytics-engine.service';
@@ -17,27 +18,29 @@ export class CxEventBusService implements OnModuleInit {
     private readonly analytics: CxAnalyticsEngineService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<{ eventId?: string }>(
-      QUEUE_NAMES.CX,
-      async (job) => {
-        if (job.name === 'process-event' && job.data.eventId) {
-          await this.processEvent(job.data.eventId);
-        }
-        if (job.name === 'recommendation-rollup') {
-          await this.analytics.rollupDaily();
-        }
-      },
-      2,
-    );
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'CxEventBusService', () => {
+      this.queue.registerWorker<{ eventId?: string }>(
+        QUEUE_NAMES.CX,
+        async (job) => {
+          if (job.name === 'process-event' && job.data.eventId) {
+            await this.processEvent(job.data.eventId);
+          }
+          if (job.name === 'recommendation-rollup') {
+            await this.analytics.rollupDaily();
+          }
+        },
+        2,
+      );
 
-    // Daily rollup
-    void this.queue.addJob(
-      QUEUE_NAMES.CX,
-      'recommendation-rollup',
-      {},
-      { repeat: { every: 24 * 3600 * 1000 }, jobId: 'cx-rec-rollup-daily' },
-    );
+      // Daily rollup
+      void this.queue.addJob(
+        QUEUE_NAMES.CX,
+        'recommendation-rollup',
+        {},
+        { repeat: { every: 24 * 3600 * 1000 }, jobId: 'cx-rec-rollup-daily' },
+      );
+    });
   }
 
   async publish(event: CxEventPayload) {

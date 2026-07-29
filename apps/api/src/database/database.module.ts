@@ -11,7 +11,8 @@ type DrizzleClient = ReturnType<typeof createDatabase>;
     {
       provide: DRIZZLE,
       inject: [AppConfigService],
-      useFactory: (config: AppConfigService): DrizzleClient => createDatabase(config.databaseUrl),
+      useFactory: (config: AppConfigService): DrizzleClient =>
+        createDatabase(config.databaseUrl, { max: config.databasePoolMax }),
     },
   ],
   exports: [DRIZZLE],

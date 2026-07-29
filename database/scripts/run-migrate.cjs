@@ -29,6 +29,22 @@ async function ensureCriticalSchema(client) {
   await client.unsafe(`
     UPDATE "brands" SET "sort_order" = 0 WHERE "sort_order" IS NULL;
   `);
+  await client.unsafe(`
+    ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "meta_title" varchar(255);
+  `);
+  await client.unsafe(`
+    ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "meta_description" varchar(500);
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_products_active_created"
+      ON "products" ("is_active", "created_at" DESC)
+      WHERE "deleted_at" IS NULL;
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_brands_active_sort"
+      ON "brands" ("is_active", "sort_order")
+      WHERE "deleted_at" IS NULL;
+  `);
 }
 
 async function main() {

@@ -5,8 +5,20 @@ import * as schema from './schema';
 
 export type Database = ReturnType<typeof createDatabase>['db'];
 
-export function createDatabase(connectionString: string) {
-  const client = postgres(connectionString, { max: 10 });
+export type DatabasePoolOptions = {
+  max?: number;
+  idleTimeout?: number;
+  connectTimeout?: number;
+};
+
+export function createDatabase(connectionString: string, pool?: DatabasePoolOptions) {
+  const envMax = Number(process.env['DATABASE_POOL_MAX']);
+  const max = pool?.max ?? (Number.isFinite(envMax) && envMax > 0 ? envMax : 10);
+  const client = postgres(connectionString, {
+    max,
+    idle_timeout: pool?.idleTimeout ?? 20,
+    connect_timeout: pool?.connectTimeout ?? 10,
+  });
   const db = drizzle(client, { schema });
   return { db, client };
 }

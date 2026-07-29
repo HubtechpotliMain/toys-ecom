@@ -8,6 +8,7 @@ import {
   eventTracking,
 } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { AnalyticsCommerceQueryService } from './analytics-commerce-query.service';
 import { AiAnalyticsService } from '../../ai/analytics/ai-analytics.service';
 import { AnalyticsEventGatewayService } from '../events/analytics-event-gateway.service';
@@ -39,15 +40,17 @@ export class AlertEngineService implements OnModuleInit {
   }
 
   onModuleInit() {
-    this.gateway.registerAlertHandler(() => this.evaluateAll());
-    if (this.queue.enabled) {
-      void this.queue.addJob(
-        QUEUE_NAMES.ANALYTICS,
-        'evaluate-alerts',
-        {},
-        { repeat: { every: 60 * 60 * 1000 } },
-      );
-    }
+    void softModuleInit(this.logger, 'AlertEngineService', () => {
+      this.gateway.registerAlertHandler(() => this.evaluateAll());
+      if (this.queue.enabled) {
+        void this.queue.addJob(
+          QUEUE_NAMES.ANALYTICS,
+          'evaluate-alerts',
+          {},
+          { repeat: { every: 60 * 60 * 1000 } },
+        );
+      }
+    });
   }
 
   listRules(activeOnly = false) {

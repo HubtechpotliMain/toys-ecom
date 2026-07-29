@@ -70,6 +70,11 @@ export class CacheEngineService {
     const cfg = CACHE_NAMESPACES[namespace];
     if (!cfg) throw new Error(`Unknown cache namespace: ${namespace}`);
     const pattern = `${cfg.prefix}*`;
+    // Avoid SCAN storms when Redis circuit is OPEN / quota exceeded
+    if (this.redis.isDegraded) {
+      this.logger.warn(`Skipping cache SCAN for ${namespace} — Redis degraded`);
+      return { namespace, keysDeleted: 0, pattern };
+    }
     const keys = await this.redis.scanKeys(pattern);
     let deleted = 0;
     for (const key of keys) {
@@ -95,6 +100,10 @@ export class CacheEngineService {
   }
 
   async invalidatePattern(pattern: string, triggeredBy = 'pattern', actorId?: string) {
+    if (this.redis.isDegraded) {
+      this.logger.warn(`Skipping cache SCAN for ${pattern} — Redis degraded`);
+      return { pattern, keysDeleted: 0 };
+    }
     const keys = await this.redis.scanKeys(pattern);
     for (const key of keys) {
       await this.redis.del(key);

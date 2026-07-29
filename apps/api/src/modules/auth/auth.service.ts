@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   OnModuleInit,
   Optional,
   UnauthorizedException,
@@ -31,6 +32,7 @@ import {
   REFRESH_TTL_MS,
   REFRESH_TTL_REMEMBER_MS,
 } from '../../common/constants';
+import { softModuleInit } from '../../common/utils/soft-module-init';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { UsersRepository } from '../users/users.repository';
 import { OrderNotificationService } from '../notifications/order-notification.service';
@@ -41,6 +43,8 @@ import { BotProtectionService } from '../security/engines/bot-protection.service
 
 @Injectable()
 export class AuthService implements OnModuleInit {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly repo: AuthRepository,
     private readonly tokens: TokenService,
@@ -62,9 +66,11 @@ export class AuthService implements OnModuleInit {
     private readonly bot?: BotProtectionService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker(QUEUE_NAMES.EMAIL, async (job) => {
-      await this.email.processEmailJob(job.name, job.data as Record<string, string>);
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'AuthService email worker', () => {
+      this.queue.registerWorker(QUEUE_NAMES.EMAIL, async (job) => {
+        await this.email.processEmailJob(job.name, job.data as Record<string, string>);
+      });
     });
   }
 

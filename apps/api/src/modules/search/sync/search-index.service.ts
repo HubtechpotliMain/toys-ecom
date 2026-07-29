@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { QueueService } from '../../../queue/queue.module';
 import { SEARCH_INDEXES, type SearchIndexName } from '../search.constants';
 import { SearchRepository } from '../search.repository';
@@ -29,17 +30,23 @@ export class SearchIndexService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    this.queue.registerWorker<SearchSyncJobPayload>(
-      QUEUE_NAMES.SEARCH_SYNC,
-      async (job) => this.processJob(job.data),
-      2,
-    );
+    await softModuleInit(this.logger, 'SearchIndexService', async () => {
+      if (!this.gateway.enabled) {
+        this.logger.warn('Search sync worker skipped — Meilisearch disabled');
+        return;
+      }
+      this.queue.registerWorker<SearchSyncJobPayload>(
+        QUEUE_NAMES.SEARCH_SYNC,
+        async (job) => this.processJob(job.data),
+        2,
+      );
 
-    try {
-      await this.recoverPendingJobs();
-    } catch (err) {
-      this.logger.warn(`Search sync recovery skipped: ${String(err)}`);
-    }
+      try {
+        await this.recoverPendingJobs();
+      } catch (err) {
+        this.logger.warn(`Search sync recovery skipped: ${String(err)}`);
+      }
+    });
   }
 
   private async recoverPendingJobs() {

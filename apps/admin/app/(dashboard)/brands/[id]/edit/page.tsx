@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { BrandForm, type BrandFormValues } from '@/components/brands/brand-form';
 import { brandsApi, mediaApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 
@@ -74,7 +75,7 @@ export default function EditBrandPage({ params }: { params: Promise<{ id: string
       await queryClient.invalidateQueries({ queryKey: queryKeys.brands.detail(id) });
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not update brand.');
+      setErrorMessage(getQueryErrorMessage(err));
     },
   });
 

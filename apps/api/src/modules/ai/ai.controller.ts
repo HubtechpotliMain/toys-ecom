@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -36,7 +36,7 @@ export class AiController {
         admin.sub,
       );
     }
-    return { error: 'Unsupported entityType' };
+    throw new BadRequestException('Unsupported entityType');
   }
 
   @RequirePermissions('ai:seo:write')

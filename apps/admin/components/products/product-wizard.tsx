@@ -17,7 +17,8 @@ import { PageHeader } from '@/components/page-header';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { ErrorState } from '@/components/error-state';
 import { BrandCreateDialog } from '@/components/products/brand-create-dialog';
-import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi, brandsApi, aiApi } from '@/lib/api';
+import { generateSeoForProducts } from '@/lib/ai-seo-job';
+import { categoriesApi, inventoryApi, plmApi, pricingApi, productsApi, mediaApi, brandsApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
@@ -711,16 +712,18 @@ export function ProductWizard(props: { mode: WizardMode; productId?: string }) {
                       setAiSeoLoading(true);
                       setActionError(null);
                       try {
-                        const res = await aiApi.seoProductMeta({
-                          productId,
-                          fields: ['meta_title', 'meta_description'],
-                        });
-                        const payload = res.data as { history?: { metaTitle?: string | null; metaDescription?: string | null }; metaTitle?: string; metaDescription?: string } | null;
-                        const metaTitle = payload?.history?.metaTitle ?? payload?.metaTitle;
-                        const metaDescription = payload?.history?.metaDescription ?? payload?.metaDescription;
-                        if (metaTitle) setSeoTitle(metaTitle);
-                        if (metaDescription) setSeoDescription(metaDescription);
-                        setActionError(null); // Clear any old errors — populated fields indicate success
+                        const [result] = await generateSeoForProducts([productId]);
+                        if (!result?.ok) {
+                          setActionError(result?.message ?? 'AI SEO generation failed');
+                          return;
+                        }
+                        if (result.metaTitle) setSeoTitle(result.metaTitle);
+                        if (result.metaDescription) setSeoDescription(result.metaDescription);
+                        if (!result.metaTitle && !result.metaDescription) {
+                          setActionError('AI returned empty SEO fields. Check API keys and try again.');
+                          return;
+                        }
+                        setActionError(null);
                       } catch (err) {
                         setActionError(actionMessage(err, 'AI SEO generation failed'));
                       } finally {

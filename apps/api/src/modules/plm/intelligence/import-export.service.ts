@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import type { ImportExportJob, ImportPreviewResponse } from '@repo/types';
@@ -7,6 +7,7 @@ import { ImportExportRepository } from './import-export.repository';
 import { CatalogService } from '../../catalog/catalog.service';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { AuditService } from '../../audit/audit.service';
 import type { GovernanceContext } from '../governance/governance.types';
 
@@ -19,6 +20,7 @@ interface ImportJobPayload extends Record<string, unknown> {
 
 @Injectable()
 export class ImportExportService implements OnModuleInit {
+  private readonly logger = new Logger(ImportExportService.name);
   private staging = new Map<string, Array<Record<string, string>>>();
 
   constructor(
@@ -28,9 +30,11 @@ export class ImportExportService implements OnModuleInit {
     private readonly audit: AuditService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<ImportJobPayload>(QUEUE_NAMES.PRODUCT_IMPORT, async (job) => {
-      await this.executeImport(job.data.jobId, job.data.ctx);
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'ImportExportService', () => {
+      this.queue.registerWorker<ImportJobPayload>(QUEUE_NAMES.PRODUCT_IMPORT, async (job) => {
+        await this.executeImport(job.data.jobId, job.data.ctx);
+      });
     });
   }
 

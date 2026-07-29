@@ -1,18 +1,23 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { MarketingRepository } from '../marketing.repository';
 
 @Injectable()
 export class MarketingAnalyticsService implements OnModuleInit {
+  private readonly logger = new Logger(MarketingAnalyticsService.name);
+
   constructor(
     private readonly repo: MarketingRepository,
     private readonly queue: QueueService,
   ) {}
 
-  onModuleInit() {
-    void this.queue.addJob(QUEUE_NAMES.MARKETING, 'analytics-rollup', {}, {
-      repeat: { every: 24 * 3600 * 1000 },
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'MarketingAnalyticsService', () => {
+      void this.queue.addJob(QUEUE_NAMES.MARKETING, 'analytics-rollup', {}, {
+        repeat: { every: 24 * 3600 * 1000 },
+      });
     });
   }
 

@@ -1,4 +1,5 @@
-import { Injectable, OnModuleInit, Optional, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional, Inject, forwardRef } from '@nestjs/common';
+import { softModuleInit } from '../../common/utils/soft-module-init';
 import { CatalogRepository } from '../catalog/catalog.repository';
 import { SEARCH_INDEXES, SearchFilters, SORT_TO_MEILI, type SearchIndexName } from './search.constants';
 import { SearchGatewayService } from './engines/search-gateway.service';
@@ -12,6 +13,8 @@ import { MetricsEngineService } from '../performance/engines/metrics-engine.serv
 
 @Injectable()
 export class SearchService implements OnModuleInit {
+  private readonly logger = new Logger(SearchService.name);
+
   constructor(
     private readonly gateway: SearchGatewayService,
     private readonly indexManager: IndexManagerService,
@@ -26,12 +29,11 @@ export class SearchService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    try {
+    await softModuleInit(this.logger, 'SearchService', async () => {
+      if (!this.gateway.enabled) return;
       await this.gateway.configureAllIndexes();
       await this.synonyms.seedDefaults();
-    } catch {
-      // Meilisearch may be unavailable in dev
-    }
+    });
   }
 
   private buildFilter(filters?: SearchFilters): string {

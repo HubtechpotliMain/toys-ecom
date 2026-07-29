@@ -11,6 +11,7 @@ import {
 import type { Request, Response } from 'express';
 import type { ApiResponse } from '@repo/types';
 import { isCheckViolation, isForeignKeyViolation, isUniqueViolation } from '@repo/database';
+import { ZodError } from 'zod';
 import { ErrorTrackerService } from '../../modules/performance/engines/error-tracker.service';
 
 @Catch()
@@ -59,6 +60,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = HttpStatus.BAD_REQUEST;
       code = 'CONSTRAINT_VIOLATION';
       message = 'A request constraint was violated';
+    } else if (exception instanceof ZodError) {
+      status = HttpStatus.BAD_REQUEST;
+      code = 'VALIDATION_ERROR';
+      message = 'Validation failed';
+      details = exception.issues.map((issue) => ({
+        field: issue.path.join('.') || 'general',
+        message: issue.message,
+      }));
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
       // Surface actionable driver/ORM messages instead of a opaque generic string.

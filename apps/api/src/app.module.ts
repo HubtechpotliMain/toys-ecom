@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { RedisModule } from './redis/redis.module';
@@ -54,11 +54,19 @@ import { AdminAuthGuard } from './common/guards/admin-auth.guard';
 import { CsrfGuard } from './common/guards/csrf.guard';
 import { CustomerPermissionsGuard } from './common/guards/customer-permissions.guard';
 import { DbRateLimitGuard } from './common/guards/db-rate-limit.guard';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { SignedRequestGuard } from './common/guards/signed-request.guard';
+import { AppConfigService } from './config/config.service';
+import { RequestTimeoutInterceptor } from './common/interceptors/request-timeout.interceptor';
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
+    ThrottlerModule.forRootAsync({
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => ({
+        throttlers: [{ ttl: config.throttleTtlMs, limit: config.throttleLimit }],
+      }),
+    }),
     AppConfigModule,
     DatabaseModule,
     RedisModule,
@@ -105,7 +113,7 @@ import { SignedRequestGuard } from './common/guards/signed-request.guard';
     OpsModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: DbRateLimitGuard },
     { provide: APP_GUARD, useClass: SignedRequestGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
@@ -115,6 +123,7 @@ import { SignedRequestGuard } from './common/guards/signed-request.guard';
     { provide: APP_GUARD, useClass: CustomerPermissionsGuard },
     { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: PerformanceMetricsInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: RequestTimeoutInterceptor },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],
 })

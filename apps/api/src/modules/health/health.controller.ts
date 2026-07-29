@@ -9,6 +9,18 @@ export class HealthController {
   constructor(private readonly health: HealthService) {}
 
   @Public()
+  @Get('live')
+  live() {
+    return this.health.live();
+  }
+
+  @Public()
+  @Get('ready')
+  ready() {
+    return this.health.check();
+  }
+
+  @Public()
   @Get()
   check() {
     return this.health.check();

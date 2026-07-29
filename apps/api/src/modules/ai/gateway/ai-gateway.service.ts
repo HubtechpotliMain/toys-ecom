@@ -19,19 +19,27 @@ import type {
   AiStreamEvent,
   PreparedAiRequest,
 } from './gateway.types';
+import { AiConcurrencyGate } from './ai-concurrency.gate';
 
 @Injectable()
 export class AiGatewayService {
   private readonly logger = new Logger(AiGatewayService.name);
+  private readonly concurrencyGate: AiConcurrencyGate;
 
   constructor(
     private readonly config: AppConfigService,
     private readonly providers: ProviderManagerService,
     private readonly repo: AiPlatformRepository,
     private readonly redis: RedisService,
-  ) {}
+  ) {
+    this.concurrencyGate = new AiConcurrencyGate(this.config.ai.maxConcurrent);
+  }
 
   async complete(request: AiGatewayRequest): Promise<AiGatewayResult> {
+    return this.concurrencyGate.run(() => this.completeInternal(request));
+  }
+
+  private async completeInternal(request: AiGatewayRequest): Promise<AiGatewayResult> {
     const started = Date.now();
     let prepared: PreparedAiRequest;
     try {
@@ -45,7 +53,7 @@ export class AiGatewayService {
     const { correlationId } = prepared;
 
     try {
-      if (prepared.useCache) {
+      if (prepared.useCache && !this.redis.isDegraded) {
         const cached = await this.redis.getJson<AiGatewayResult>(`ai:resp:${prepared.requestHash}`);
         if (cached) {
           return this.finalizeCached(request, prepared, cached, started);
@@ -263,7 +271,7 @@ export class AiGatewayService {
     const adapter = this.providers.resolve(preferredProvider);
     const requestHash = createHash('sha256')
       .update(
-        `${promptSlug ?? ''}|${promptVersionId ?? ''}|${JSON.stringify(variables)}|${adapter.code}|${model}|${responseFormat}`,
+        `${promptSlug ?? ''}|${promptVersionId ?? ''}|${JSON.stringify(variables)}|${request.metadata?.entityId ?? ''}|${adapter.code}|${model}|${responseFormat}`,
       )
       .digest('hex')
       .slice(0, 32);
@@ -271,6 +279,7 @@ export class AiGatewayService {
     const useCache =
       this.config.ai.cacheEnabled &&
       !request.skipCache &&
+      request.module !== 'seo' &&
       versionStatus === 'production' &&
       Boolean(promptSlug);
 
@@ -416,7 +425,7 @@ export class AiGatewayService {
       cacheHit: false,
     };
 
-    if (prepared.useCache) {
+    if (prepared.useCache && !this.redis.isDegraded) {
       await this.redis.setJson(
         `ai:resp:${prepared.requestHash}`,
         gatewayResult,

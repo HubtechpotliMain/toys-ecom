@@ -329,6 +329,17 @@ export class CatalogRepository {
   listBrandsAdmin(q?: string) {
     const conds = [isNull(brands.deletedAt)];
     if (q?.trim()) conds.push(ilike(brands.name, `%${q.trim()}%`));
+
+    const productCounts = this.db
+      .select({
+        brandId: products.brandId,
+        count: sql<number>`count(*)::int`.as('product_count'),
+      })
+      .from(products)
+      .where(and(isNull(products.deletedAt), sql`${products.brandId} is not null`))
+      .groupBy(products.brandId)
+      .as('brand_product_counts');
+
     return this.db
       .select({
         id: brands.id,
@@ -342,21 +353,25 @@ export class CatalogRepository {
         metaTitle: brands.metaTitle,
         metaDescription: brands.metaDescription,
         updatedAt: brands.updatedAt,
-        productCount: sql<number>`cast((
-          select count(*)::int from ${products}
-          where ${products.brandId} = ${brands.id} and ${products.deletedAt} is null
-        ) as int)`,
+        productCount: sql<number>`coalesce(${productCounts.count}, 0)::int`,
       })
       .from(brands)
+      .leftJoin(productCounts, eq(brands.id, productCounts.brandId))
       .where(and(...conds))
       .orderBy(asc(brands.sortOrder), asc(brands.name));
   }
 
-  findBrand(id: string) {
-    return this.db.select().from(brands).where(and(eq(brands.id, id), isNull(brands.deletedAt))).limit(1);
-  }
-
   async getBrandAdmin(id: string) {
+    const productCounts = this.db
+      .select({
+        brandId: products.brandId,
+        count: sql<number>`count(*)::int`.as('product_count'),
+      })
+      .from(products)
+      .where(and(isNull(products.deletedAt), sql`${products.brandId} is not null`))
+      .groupBy(products.brandId)
+      .as('brand_product_counts');
+
     const [row] = await this.db
       .select({
         id: brands.id,
@@ -370,15 +385,17 @@ export class CatalogRepository {
         metaTitle: brands.metaTitle,
         metaDescription: brands.metaDescription,
         updatedAt: brands.updatedAt,
-        productCount: sql<number>`cast((
-          select count(*)::int from ${products}
-          where ${products.brandId} = ${brands.id} and ${products.deletedAt} is null
-        ) as int)`,
+        productCount: sql<number>`coalesce(${productCounts.count}, 0)::int`,
       })
       .from(brands)
+      .leftJoin(productCounts, eq(brands.id, productCounts.brandId))
       .where(and(eq(brands.id, id), isNull(brands.deletedAt)))
       .limit(1);
     return row ?? null;
+  }
+
+  findBrand(id: string) {
+    return this.db.select().from(brands).where(and(eq(brands.id, id), isNull(brands.deletedAt))).limit(1);
   }
 
   findBrandBySlug(slug: string) {
@@ -430,8 +447,10 @@ export class CatalogRepository {
     productIds?: string[];
     ageMinMonths?: number;
     ageMaxMonths?: number;
+    includeInactive?: boolean;
   }) {
-    const conds = [isNull(products.deletedAt), eq(products.isActive, true)];
+    const conds = [isNull(products.deletedAt)];
+    if (!filters.includeInactive) conds.push(eq(products.isActive, true));
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.minPrice !== undefined) conds.push(gte(products.basePrice, String(filters.minPrice)));
@@ -462,8 +481,10 @@ export class CatalogRepository {
     productIds?: string[];
     ageMinMonths?: number;
     ageMaxMonths?: number;
+    includeInactive?: boolean;
   }) {
-    const conds = [isNull(products.deletedAt), eq(products.isActive, true)];
+    const conds = [isNull(products.deletedAt)];
+    if (!filters.includeInactive) conds.push(eq(products.isActive, true));
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.q) conds.push(ilike(products.name, `%${filters.q}%`));
@@ -533,6 +554,66 @@ export class CatalogRepository {
   }
   getImages(productId: string) { return this.db.select().from(productImages).where(eq(productImages.productId, productId)).orderBy(asc(productImages.sortOrder)); }
   createVariant(d: typeof productVariants.$inferInsert) { return this.db.insert(productVariants).values(d).returning(); }
+  updateVariant(id: string, d: Partial<typeof productVariants.$inferInsert>) {
+    return this.db.update(productVariants).set({ ...d, updatedAt: new Date() }).where(eq(productVariants.id, id)).returning();
+  }
+  deleteImage(id: string) { return this.db.delete(productImages).where(eq(productImages.id, id)).returning(); }
+
+  async ensureDefaultVariantAndInventory(
+    productId: string,
+    opts?: { price?: unknown; compareAtPrice?: unknown; initialStock?: number },
+  ) {
+    const [product] = await this.db
+      .select({ id: products.id, slug: products.slug, basePrice: products.basePrice, compareAtPrice: products.compareAtPrice })
+      .from(products)
+      .where(and(eq(products.id, productId), isNull(products.deletedAt)))
+      .limit(1);
+    if (!product) return null;
+
+    const variants = await this.db
+      .select()
+      .from(productVariants)
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
+
+    let variant = variants.find((v) => v.isDefault) ?? variants[0] ?? null;
+    if (!variant) {
+      const price = String(opts?.price ?? product.basePrice ?? '0');
+      const compareAt =
+        opts?.compareAtPrice != null && opts.compareAtPrice !== ''
+          ? String(opts.compareAtPrice)
+          : product.compareAtPrice
+            ? String(product.compareAtPrice)
+            : null;
+      const baseSku = product.slug.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toUpperCase().slice(0, 80) || 'SKU';
+      const sku = `${baseSku}-${Date.now().toString(36).slice(-4)}`.slice(0, 100);
+      const [created] = await this.db
+        .insert(productVariants)
+        .values({
+          productId,
+          sku,
+          price,
+          compareAtPrice: compareAt,
+          isDefault: true,
+          attributes: {},
+        } as never)
+        .returning();
+      variant = created ?? null;
+    }
+
+    if (!variant) return null;
+
+    const [inv] = await this.db.select().from(inventory).where(eq(inventory.variantId, variant.id)).limit(1);
+    if (!inv) {
+      await this.db.insert(inventory).values({
+        variantId: variant.id,
+        quantity: Math.max(0, Math.floor(opts?.initialStock ?? 0)),
+        reservedQuantity: 0,
+        lowStockThreshold: 5,
+      });
+    }
+
+    return { variantId: variant.id, sku: variant.sku };
+  }
   createImage(d: typeof productImages.$inferInsert) { return this.db.insert(productImages).values(d).returning(); }
   incrementViewCount(id: string) { return this.db.update(products).set({ viewCount: sql`${products.viewCount} + 1` }).where(eq(products.id, id)); }
 

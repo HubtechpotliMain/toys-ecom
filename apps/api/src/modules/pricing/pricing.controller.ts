@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -20,6 +20,7 @@ export class PricingController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('pricing:read') @Get('admin/coupons') list() { return this.pricing.listCoupons(); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('pricing:write') @Post('admin/coupons') create(@Body() body: Record<string, unknown>) { return this.pricing.createCoupon(body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('pricing:write') @Patch('admin/coupons/:id') update(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.pricing.updateCoupon(id, body); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('pricing:write') @Delete('admin/coupons/:id') delete(@Param('id') id: string) { return this.pricing.deleteCoupon(id); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('pricing:write')
   @Patch('admin/pricing/variants/bulk')

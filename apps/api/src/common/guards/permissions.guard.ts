@@ -8,6 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY } from '../decorators';
 import { RbacService } from '../../modules/rbac/rbac.service';
 import type { JwtPayload } from '../decorators/current-user.decorator';
+import { permissionSatisfied } from '../rbac/permission-aliases';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -32,7 +33,7 @@ export class PermissionsGuard implements CanActivate {
     // Super admins can access all admin routes.
     if (user.role === 'super_admin') return true;
 
-    const hasAll = await this.rbac.adminHasPermissions(user.sub, required);
+    const hasAll = await this.rbac.adminHasPermissions(user.sub, required, permissionSatisfied);
     if (!hasAll) {
       throw new ForbiddenException('Insufficient permissions');
     }

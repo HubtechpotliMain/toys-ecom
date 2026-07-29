@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { RecommendationBlock } from '@repo/types';
+import { softModuleInit } from '../../common/utils/soft-module-init';
 import { CatalogRepository } from '../catalog/catalog.repository';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';
@@ -16,8 +17,10 @@ export class RecommendationsService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    void this.refreshRollups();
-    setInterval(() => void this.refreshRollups(), 24 * 3600 * 1000);
+    void softModuleInit(this.logger, 'RecommendationsService', () => {
+      void this.refreshRollups();
+      setInterval(() => void this.refreshRollups(), 24 * 3600 * 1000);
+    });
   }
 
   async refreshRollups() {

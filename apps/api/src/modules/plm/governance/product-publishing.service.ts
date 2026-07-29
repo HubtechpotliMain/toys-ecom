@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { GovernanceContext } from './governance.types';
 import { PlmGovernanceRepository } from './plm-governance.repository';
@@ -11,9 +11,12 @@ import { CatalogService } from '../../catalog/catalog.service';
 import { AppConfigService } from '../../../config/config.service';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 
 @Injectable()
 export class ProductPublishingService implements OnModuleInit {
+  private readonly logger = new Logger(ProductPublishingService.name);
+
   constructor(
     private readonly repo: PlmGovernanceRepository,
     private readonly quality: ProductQualityService,
@@ -26,13 +29,15 @@ export class ProductPublishingService implements OnModuleInit {
     private readonly queue: QueueService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker(QUEUE_NAMES.PUBLISH_SCHEDULER, async () => {
-      await this.processDueSchedules();
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'ProductPublishingService', () => {
+      this.queue.registerWorker(QUEUE_NAMES.PUBLISH_SCHEDULER, async () => {
+        await this.processDueSchedules();
+      });
+      if (this.queue.enabled) {
+        void this.queue.addJob(QUEUE_NAMES.PUBLISH_SCHEDULER, 'tick', {}, { repeat: { every: 60_000 } });
+      }
     });
-    if (this.queue.enabled) {
-      void this.queue.addJob(QUEUE_NAMES.PUBLISH_SCHEDULER, 'tick', {}, { repeat: { every: 60_000 } });
-    }
   }
 
   private async validatePublish(productId: string, ctx: GovernanceContext) {

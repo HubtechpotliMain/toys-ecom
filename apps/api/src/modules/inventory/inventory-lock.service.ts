@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { softModuleInit } from '../../common/utils/soft-module-init';
 import { InventoryService } from './inventory.service';
 import { InventoryRepository } from './inventory.repository';
 
@@ -14,12 +15,14 @@ export class InventoryLockService implements OnModuleInit {
     private readonly repo: InventoryRepository,
   ) {}
 
-  onModuleInit() {
-    this.interval = setInterval(() => {
-      void this.releaseExpired().catch((err) => {
-        this.logger.warn(`Expired reservation cleanup failed: ${err}`);
-      });
-    }, 60_000);
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'InventoryLockService', () => {
+      this.interval = setInterval(() => {
+        void this.releaseExpired().catch((err) => {
+          this.logger.warn(`Expired reservation cleanup failed: ${err}`);
+        });
+      }, 60_000);
+    });
   }
 
   async reserveForOrder(

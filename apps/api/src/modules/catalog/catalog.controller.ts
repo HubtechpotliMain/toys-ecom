@@ -112,7 +112,7 @@ export class CatalogController {
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/products') adminListProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string }) {
-    return this.catalog.listProducts(q);
+    return this.catalog.adminListProducts(q);
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/products/:id') adminGetProduct(@Param('id') id: string) { return this.catalog.getProduct(id); }
@@ -124,6 +124,32 @@ export class CatalogController {
   @Put('admin/products/:id') putProduct(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.catalog.updateProduct(id, body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Delete('admin/products/:id') deleteProduct(@Param('id') id: string) { return this.catalog.deleteProduct(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
+  @Get('admin/products/:id/variants') listVariants(@Param('id') id: string) { return this.catalog.listProductVariants(id); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Post('admin/products/:id/variants') createVariant(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.catalog.createProductVariant(id, body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Patch('admin/products/:id/variants/:variantId') updateVariant(
+    @Param('id') id: string,
+    @Param('variantId') variantId: string,
+    @Body() body: Record<string, unknown>,
+  ) { return this.catalog.updateProductVariant(id, variantId, body); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
+  @Get('admin/products/:id/images') listImages(@Param('id') id: string) { return this.catalog.listProductImages(id); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Post('admin/products/:id/images') addImages(
+    @Param('id') id: string,
+    @Body() body: { images: Array<{ url: string; alt?: string | null; variantId?: string | null; sortOrder?: number }> },
+  ) { return this.catalog.addProductImages(id, body.images ?? []); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Delete('admin/products/:id/images/:imageId') deleteImage(
+    @Param('id') id: string,
+    @Param('imageId') imageId: string,
+  ) { return this.catalog.deleteProductImage(id, imageId); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/collections') adminListCollections(@Query() q: PaginationQueryDto & { q?: string }) {

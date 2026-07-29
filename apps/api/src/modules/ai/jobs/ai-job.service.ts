@@ -1,39 +1,53 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { AppConfigService } from '../../../config/config.service';
 import { QueueService } from '../../../queue/queue.module';
 import { AiPlatformRepository } from '../ai-platform.repository';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
+import type { SeoMetaField } from '../services/seo-ai.service';
+import { SeoAiService } from '../services/seo-ai.service';
 import type { CreateAiJobInput, AiJobPayload } from './ai-job.types';
 
 @Injectable()
 export class AiJobService implements OnModuleInit {
+  private readonly logger = new Logger(AiJobService.name);
+
   constructor(
     private readonly repo: AiPlatformRepository,
     private readonly gateway: AiGatewayService,
+    private readonly seoAi: SeoAiService,
     private readonly queue: QueueService,
     private readonly config: AppConfigService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<AiJobPayload>(
-      QUEUE_NAMES.AI,
-      async (job) => this.processJob(job.data),
-      this.config.ai.jobConcurrency,
-    );
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'AiJobService', () => {
+      this.queue.registerWorker<AiJobPayload>(
+        QUEUE_NAMES.AI,
+        async (job) => this.processJob(job.data),
+        this.config.ai.jobConcurrency,
+      );
+    });
   }
 
   async enqueue(input: CreateAiJobInput) {
     const totalItems =
-      input.jobType === 'bulk_prompt' ? Math.max(input.items?.length ?? 0, 1) : 1;
+      input.jobType === 'bulk_prompt' || input.jobType === 'bulk_seo_product_meta'
+        ? Math.max(input.items?.length ?? 0, 1)
+        : 1;
     if (input.jobType === 'bulk_prompt' && !input.items?.length) {
       throw new BadRequestException('bulk_prompt jobs require items');
+    }
+    if (input.jobType === 'bulk_seo_product_meta' && !input.items?.length) {
+      throw new BadRequestException('bulk_seo_product_meta jobs require product items');
     }
     if (input.jobType === 'gateway_complete' && !input.promptSlug && !input.promptVersionId) {
       throw new BadRequestException('gateway_complete jobs require a prompt');
@@ -139,6 +153,52 @@ export class AiJobService implements OnModuleInit {
           processedItems: 1,
           result: { output: result },
           completedAt: new Date(),
+        });
+        return;
+      }
+
+      if (data.jobType === 'bulk_seo_product_meta') {
+        const fields = (data.metadata?.fields as SeoMetaField[] | undefined) ?? [
+          'meta_title',
+          'meta_description',
+        ];
+        const items = data.items ?? [];
+        let processed = 0;
+        let failed = 0;
+        const outputs: Array<{ key: string; ok: boolean; error?: string; result?: unknown }> = [];
+
+        for (const item of items) {
+          const [current] = await this.repo.findJobById(data.jobId);
+          if (current?.status === 'cancelled') return;
+
+          try {
+            const generated = await this.seoAi.generateProductMeta(item.key, fields, data.userId ?? '');
+            processed += 1;
+            outputs.push({ key: item.key, ok: true, result: generated });
+          } catch (err) {
+            failed += 1;
+            outputs.push({
+              key: item.key,
+              ok: false,
+              error: err instanceof Error ? err.message : 'Failed',
+            });
+          }
+
+          const progress = Math.round(((processed + failed) / items.length) * 100);
+          await this.repo.updateJob(data.jobId, {
+            processedItems: processed,
+            failedItems: failed,
+            progress,
+          });
+        }
+
+        const status = failed === 0 ? 'completed' : failed === items.length ? 'failed' : 'completed';
+        await this.repo.updateJob(data.jobId, {
+          status,
+          progress: 100,
+          result: { outputs },
+          completedAt: new Date(),
+          error: failed ? `${failed} of ${items.length} products failed` : null,
         });
         return;
       }

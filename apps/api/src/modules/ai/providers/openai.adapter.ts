@@ -14,7 +14,7 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
 
   constructor(private readonly config: AppConfigService) {
     const key = this.config.ai.openaiApiKey;
-    this.client = key ? new OpenAI({ apiKey: key }) : null;
+    this.client = key ? new OpenAI({ apiKey: key, timeout: 60_000 }) : null;
   }
 
   isConfigured() {

@@ -16,14 +16,22 @@ export class CatalogCacheService {
 
   async getOrSet<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
     const fullKey = `${this.prefix}${key}`;
-    const cached = await this.redis.getJson<T>(fullKey);
-    if (cached != null) {
-      this.cacheEngine.recordCacheAccess('product', true);
-      return cached;
+    try {
+      const cached = await this.redis.getJson<T>(fullKey);
+      if (cached != null) {
+        this.cacheEngine.recordCacheAccess('product', true);
+        return cached;
+      }
+    } catch {
+      // Redis degraded / circuit OPEN — fall through to DB
     }
     this.cacheEngine.recordCacheAccess('product', false);
     const value = await fetcher();
-    await this.redis.setJson(fullKey, value, ttlSeconds);
+    try {
+      await this.redis.setJson(fullKey, value, ttlSeconds);
+    } catch {
+      // Never fail the request because cache write failed
+    }
     return value;
   }
 
@@ -55,8 +63,15 @@ export class CatalogCacheService {
   }
 
   async onBrandOrCollectionWrite(triggeredBy = 'catalog_brand_collection') {
-    await this.onTaxonomyWrite(triggeredBy);
-    await this.cacheEngine.invalidateSearchCache(triggeredBy);
+    try {
+      await this.onTaxonomyWrite(triggeredBy);
+      await this.cacheEngine.invalidateSearchCache(triggeredBy);
+    } catch (err) {
+      console.warn(
+        `[CatalogCache] brand/collection invalidate skipped: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+      return null;
+    }
   }
 }
 

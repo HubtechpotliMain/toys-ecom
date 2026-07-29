@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import type { BulkOperationType } from '@repo/types';
 import type { GovernanceContext } from './governance.types';
 import { PlmGovernanceRepository } from './plm-governance.repository';
@@ -11,6 +11,7 @@ import { InventoryService } from '../../inventory/inventory.service';
 import { QueueService } from '../../../queue/queue.module';
 import { ImportExportService } from '../intelligence/import-export.service';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 
 interface BulkJobPayload extends Record<string, unknown> {
   bulkOperationId: string;
@@ -22,6 +23,8 @@ interface BulkJobPayload extends Record<string, unknown> {
 
 @Injectable()
 export class BulkOperationService implements OnModuleInit {
+  private readonly logger = new Logger(BulkOperationService.name);
+
   constructor(
     private readonly repo: PlmGovernanceRepository,
     private readonly workflow: ProductWorkflowService,
@@ -34,9 +37,11 @@ export class BulkOperationService implements OnModuleInit {
     private readonly importExport: ImportExportService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<BulkJobPayload>(QUEUE_NAMES.BULK_OPS, async (job) => {
-      await this.processJob(job.data);
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'BulkOperationService', () => {
+      this.queue.registerWorker<BulkJobPayload>(QUEUE_NAMES.BULK_OPS, async (job) => {
+        await this.processJob(job.data);
+      });
     });
   }
 

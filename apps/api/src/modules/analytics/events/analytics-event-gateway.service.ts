@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { AnalyticsRepository } from '../analytics.repository';
 import {
   ANALYTICS_EVENT_CATALOG,
@@ -23,42 +24,44 @@ export class AnalyticsEventGatewayService implements OnModuleInit {
     private readonly rollup: KpiRollupService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<{
-      eventId?: string;
-      date?: string;
-      exportJobId?: string;
-      days?: number;
-    }>(
-      QUEUE_NAMES.ANALYTICS,
-      async (job) => {
-        if (job.name === 'process-event' && job.data.eventId) {
-          await this.processor.process(job.data.eventId);
-        }
-        if (job.name === 'kpi-rollup') {
-          await this.rollup.runDaily(job.data.date);
-        }
-        if (job.name === 'export-report' && job.data.exportJobId) {
-          await this.exportHandler?.(job.data.exportJobId);
-        }
-        if (job.name === 'evaluate-alerts') {
-          await this.alertHandler?.();
-        }
-        if (job.name === 'incremental-aggregate') {
-          await this.aggregationHandler?.(job.data.days ?? 7);
-        }
-      },
-      4,
-    );
-
-    if (this.queue.enabled) {
-      void this.queue.addJob(
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'AnalyticsEventGatewayService', () => {
+      this.queue.registerWorker<{
+        eventId?: string;
+        date?: string;
+        exportJobId?: string;
+        days?: number;
+      }>(
         QUEUE_NAMES.ANALYTICS,
-        'kpi-rollup',
-        {},
-        { repeat: { every: 24 * 3600 * 1000 } },
+        async (job) => {
+          if (job.name === 'process-event' && job.data.eventId) {
+            await this.processor.process(job.data.eventId);
+          }
+          if (job.name === 'kpi-rollup') {
+            await this.rollup.runDaily(job.data.date);
+          }
+          if (job.name === 'export-report' && job.data.exportJobId) {
+            await this.exportHandler?.(job.data.exportJobId);
+          }
+          if (job.name === 'evaluate-alerts') {
+            await this.alertHandler?.();
+          }
+          if (job.name === 'incremental-aggregate') {
+            await this.aggregationHandler?.(job.data.days ?? 7);
+          }
+        },
+        4,
       );
-    }
+
+      if (this.queue.enabled) {
+        void this.queue.addJob(
+          QUEUE_NAMES.ANALYTICS,
+          'kpi-rollup',
+          {},
+          { repeat: { every: 24 * 3600 * 1000 } },
+        );
+      }
+    });
   }
 
   /** Wired by ReportEngineService to avoid circular DI */

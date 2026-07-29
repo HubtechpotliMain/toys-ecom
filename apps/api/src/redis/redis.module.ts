@@ -3,12 +3,17 @@ import Redis from 'ioredis';
 import { AppConfigService } from '../config/config.service';
 import { REDIS_CLIENT } from '../common/constants';
 import { InMemoryStore } from './in-memory-store';
+import { RedisCircuitBreaker } from './redis-circuit-breaker';
 
 export type RedisBackend = Redis | InMemoryStore;
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisService.name);
   readonly usingMemoryFallback: boolean;
+  readonly circuit = new RedisCircuitBreaker();
+  /** In-process fallback used when circuit is OPEN or Redis ops fail. */
+  private readonly memory = new InMemoryStore();
 
   constructor(@Inject(REDIS_CLIENT) private readonly backend: RedisBackend) {
     this.usingMemoryFallback = backend instanceof InMemoryStore;
@@ -18,65 +23,160 @@ export class RedisService implements OnModuleDestroy {
     return this.backend;
   }
 
+  get circuitState() {
+    return this.circuit.getStatus();
+  }
+
+  get quotaExceeded() {
+    return this.circuit.getQuotaExceeded();
+  }
+
+  /** True when queues/cache should treat Redis as unavailable. */
+  get isDegraded(): boolean {
+    return this.usingMemoryFallback || this.circuit.isOpen() || this.quotaExceeded;
+  }
+
+  private logOpenOnce() {
+    if (this.circuit.consumeOpenLog()) {
+      this.logger.warn('Redis circuit OPEN — skipping Redis for 60s');
+    }
+  }
+
+  private async runRedis<T>(
+    op: string,
+    fn: () => Promise<T>,
+    fallback: () => Promise<T> | T,
+  ): Promise<T> {
+    if (this.usingMemoryFallback) {
+      return fallback();
+    }
+
+    if (this.circuit.isOpen()) {
+      this.logOpenOnce();
+      return fallback();
+    }
+
+    if (!this.circuit.tryAcquireHalfOpenProbe()) {
+      return fallback();
+    }
+
+    try {
+      const result = await fn();
+      this.circuit.recordSuccess();
+      return result;
+    } catch (err) {
+      this.circuit.recordFailure(err);
+      this.logOpenOnce();
+      this.logger.warn(
+        `Redis ${op} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return fallback();
+    }
+  }
+
+  async ping(): Promise<string> {
+    if (this.usingMemoryFallback) return this.memory.ping();
+    return this.runRedis(
+      'ping',
+      async () => {
+        const r = await this.backend.ping();
+        return typeof r === 'string' ? r : 'PONG';
+      },
+      () => this.memory.ping(),
+    );
+  }
+
   async get(key: string): Promise<string | null> {
-    return this.backend.get(key);
+    return this.runRedis(
+      'get',
+      () => this.backend.get(key),
+      () => this.memory.get(key),
+    );
   }
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
-    if (this.backend instanceof InMemoryStore) {
-      await this.backend.set(key, value, ttlSeconds);
-      return;
-    }
-    if (ttlSeconds) {
-      await this.backend.set(key, value, 'EX', ttlSeconds);
-    } else {
-      await this.backend.set(key, value);
-    }
+    await this.runRedis(
+      'set',
+      async () => {
+        if (this.backend instanceof InMemoryStore) {
+          await this.backend.set(key, value, ttlSeconds);
+          return;
+        }
+        if (ttlSeconds) {
+          await this.backend.set(key, value, 'EX', ttlSeconds);
+        } else {
+          await this.backend.set(key, value);
+        }
+      },
+      () => this.memory.set(key, value, ttlSeconds),
+    );
   }
 
-  /** Atomic increment — prefers Redis INCR; falls back for in-memory store */
   async incr(key: string, ttlSeconds?: number): Promise<number> {
-    if (this.backend instanceof InMemoryStore) {
-      return this.backend.incr(key, ttlSeconds);
-    }
-    const count = await this.backend.incr(key);
-    if (count === 1 && ttlSeconds) {
-      await this.backend.expire(key, ttlSeconds);
-    }
-    return count;
+    return this.runRedis(
+      'incr',
+      async () => {
+        if (this.backend instanceof InMemoryStore) {
+          return this.backend.incr(key, ttlSeconds);
+        }
+        const count = await this.backend.incr(key);
+        if (count === 1 && ttlSeconds) {
+          await this.backend.expire(key, ttlSeconds);
+        }
+        return count;
+      },
+      () => this.memory.incr(key, ttlSeconds),
+    );
   }
 
   async expire(key: string, ttlSeconds: number): Promise<void> {
-    if (this.backend instanceof InMemoryStore) {
-      await this.backend.expire(key, ttlSeconds);
-      return;
-    }
-    await this.backend.expire(key, ttlSeconds);
+    await this.runRedis(
+      'expire',
+      async () => {
+        if (this.backend instanceof InMemoryStore) {
+          await this.backend.expire(key, ttlSeconds);
+          return;
+        }
+        await this.backend.expire(key, ttlSeconds);
+      },
+      () => this.memory.expire(key, ttlSeconds),
+    );
   }
 
   async ttl(key: string): Promise<number> {
-    if (this.backend instanceof InMemoryStore) {
-      return this.backend.ttl(key);
-    }
-    return this.backend.ttl(key);
+    return this.runRedis(
+      'ttl',
+      () => this.backend.ttl(key),
+      () => this.memory.ttl(key),
+    );
   }
 
   async del(key: string): Promise<void> {
-    await this.backend.del(key);
+    await this.runRedis(
+      'del',
+      () => this.backend.del(key).then(() => undefined),
+      () => this.memory.del(key),
+    );
   }
 
   async scanKeys(pattern: string): Promise<string[]> {
-    if (this.backend instanceof InMemoryStore) {
-      return this.backend.scanKeys(pattern);
-    }
-    const keys: string[] = [];
-    let cursor = '0';
-    do {
-      const [next, batch] = await this.backend.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
-      cursor = next;
-      keys.push(...batch);
-    } while (cursor !== '0');
-    return keys;
+    return this.runRedis(
+      'scanKeys',
+      async () => {
+        if (this.backend instanceof InMemoryStore) {
+          return this.backend.scanKeys(pattern);
+        }
+        const keys: string[] = [];
+        let cursor = '0';
+        do {
+          const [next, batch] = await this.backend.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+          cursor = next;
+          keys.push(...batch);
+        } while (cursor !== '0');
+        return keys;
+      },
+      () => this.memory.scanKeys(pattern),
+    );
   }
 
   async getJson<T>(key: string): Promise<T | null> {
@@ -85,7 +185,6 @@ export class RedisService implements OnModuleDestroy {
     try {
       return JSON.parse(raw) as T;
     } catch {
-      // If cache is corrupted / non-JSON (e.g. old format), drop it and fall back to DB.
       await this.del(key);
       return null;
     }
@@ -96,33 +195,54 @@ export class RedisService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await this.backend.quit();
+    try {
+      await this.backend.quit();
+    } catch {
+      // ignore shutdown errors
+    }
   }
+}
+
+function createIoredisClient(url: string, opts?: { maxRetriesPerRequest?: number | null }) {
+  const redis = new Redis(url, {
+    maxRetriesPerRequest: opts?.maxRetriesPerRequest ?? 2,
+    connectTimeout: 5_000,
+    commandTimeout: 3_000,
+    enableOfflineQueue: false,
+    lazyConnect: true,
+    retryStrategy: (times) => Math.min(times * 200, 5_000),
+  });
+  redis.on('error', () => {
+    // Suppress unhandled ioredis spam; RedisService circuit handles failures.
+  });
+  return redis;
 }
 
 async function createRedisBackend(config: AppConfigService): Promise<RedisBackend> {
   const logger = new Logger('RedisModule');
-  const redis = new Redis(config.redisUrl, {
-    maxRetriesPerRequest: 1,
-    retryStrategy: () => null,
-    lazyConnect: true,
-    enableOfflineQueue: false,
-  });
-
-  redis.on('error', () => {
-    // Suppress unhandled ioredis error spam when Redis is down.
-  });
+  const redis = createIoredisClient(config.redisUrl);
 
   try {
     await redis.connect();
     await redis.ping();
     logger.log('Connected to Redis');
     return redis;
-  } catch {
-    redis.disconnect();
-    logger.warn('Redis unavailable — using in-memory cache (fine for local dev)');
+  } catch (err) {
+    try {
+      redis.disconnect();
+    } catch {
+      // ignore
+    }
+    logger.warn(
+      `Redis unavailable — using in-memory cache (API continues). ${err instanceof Error ? err.message : String(err)}`,
+    );
     return new InMemoryStore();
   }
+}
+
+/** Shared BullMQ ioredis factories — maxRetriesPerRequest must be null for BullMQ. */
+export function createBullMqConnection(redisUrl: string): Redis {
+  return createIoredisClient(redisUrl, { maxRetriesPerRequest: null });
 }
 
 @Global()

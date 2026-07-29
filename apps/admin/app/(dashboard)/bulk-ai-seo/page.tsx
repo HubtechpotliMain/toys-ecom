@@ -9,7 +9,8 @@ import { Input } from '@repo/ui/input';
 import { Textarea } from '@repo/ui/textarea';
 import { Badge } from '@repo/ui/badge';
 import { PageHeader } from '@/components/page-header';
-import { aiApi, plmApi } from '@/lib/api';
+import { generateSeoForProducts } from '@/lib/ai-seo-job';
+import { plmApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -53,30 +54,7 @@ export default function BulkAiSeoPage() {
   });
 
   const generateMutation = useMutation({
-    mutationFn: async (ids: string[]) => {
-      const out: GenerateResult[] = [];
-      for (const productId of ids) {
-        try {
-          await aiApi.seoProductMeta({
-            productId,
-            fields: ['meta_title', 'meta_description'],
-          });
-          out.push({ productId, ok: true, message: 'Draft generated — pending human approval' });
-        } catch (err) {
-          try {
-            await aiApi.generateSeo({ productId, fields: ['meta_title', 'meta_description'] });
-            out.push({ productId, ok: true, message: 'Draft generated — pending human approval' });
-          } catch (fallbackErr) {
-            out.push({
-              productId,
-              ok: false,
-              message: getQueryErrorMessage(fallbackErr ?? err),
-            });
-          }
-        }
-      }
-      return out;
-    },
+    mutationFn: (ids: string[]) => generateSeoForProducts(ids),
     onSuccess: (out) => {
       setResults(out);
       const ok = out.filter((r) => r.ok).length;

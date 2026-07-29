@@ -6,6 +6,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { ProductAiService } from './services/product-ai.service';
 import { SeoAiService } from './services/seo-ai.service';
+import { AiJobService } from './jobs/ai-job.service';
 import { MarketingAiService } from './services/marketing-ai.service';
 import { TranslationAiService } from './services/translation-ai.service';
 import { ImageAiService } from './services/image-ai.service';
@@ -17,6 +18,11 @@ class ProductGenerateDto {
 
 class SeoProductMetaDto {
   @IsUUID() productId!: string;
+  @IsArray() @IsString({ each: true }) fields!: Array<'meta_title' | 'meta_description'>;
+}
+
+class BulkSeoProductMetaDto {
+  @IsArray() @IsUUID(undefined, { each: true }) productIds!: string[];
   @IsArray() @IsString({ each: true }) fields!: Array<'meta_title' | 'meta_description'>;
 }
 
@@ -85,6 +91,7 @@ export class AiServicesController {
     private readonly marketing: MarketingAiService,
     private readonly translation: TranslationAiService,
     private readonly image: ImageAiService,
+    private readonly jobs: AiJobService,
   ) {}
 
   @RequirePermissions('ai:write')
@@ -101,6 +108,22 @@ export class AiServicesController {
   @Post('seo/product-meta')
   seoProductMeta(@Body() dto: SeoProductMetaDto, @CurrentUser() admin: JwtPayload) {
     return this.seo.generateProductMeta(dto.productId, dto.fields, admin.sub);
+  }
+
+  @RequirePermissions('ai:seo:write')
+  @Post('seo/bulk-product-meta')
+  bulkSeoProductMeta(@Body() dto: BulkSeoProductMetaDto, @CurrentUser() admin: JwtPayload) {
+    return this.jobs.enqueue({
+      jobType: 'bulk_seo_product_meta',
+      module: 'seo',
+      feature: 'product_meta_bulk',
+      userId: admin.sub,
+      metadata: { fields: dto.fields },
+      items: dto.productIds.map((productId) => ({
+        key: productId,
+        variables: { productId },
+      })),
+    });
   }
 
   @RequirePermissions('ai:seo:write')

@@ -7,6 +7,7 @@ import {
   dashboardSnapshots,
 } from '@repo/database';
 import { DRIZZLE, CACHE_TTL, QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { KpiRollupService } from './kpi-rollup.service';
 import { AnalyticsCommerceQueryService } from './analytics-commerce-query.service';
 import { RedisService } from '../../../redis/redis.module';
@@ -32,15 +33,17 @@ export class AggregationEngineService implements OnModuleInit {
   }
 
   onModuleInit() {
-    this.gateway.registerAggregationHandler((days) => this.runIncremental(days));
-    if (this.queue.enabled) {
-      void this.queue.addJob(
-        QUEUE_NAMES.ANALYTICS,
-        'incremental-aggregate',
-        { days: 7 },
-        { repeat: { every: 6 * 3600 * 1000 } },
-      );
-    }
+    void softModuleInit(this.logger, 'AggregationEngineService', () => {
+      this.gateway.registerAggregationHandler((days) => this.runIncremental(days));
+      if (this.queue.enabled) {
+        void this.queue.addJob(
+          QUEUE_NAMES.ANALYTICS,
+          'incremental-aggregate',
+          { days: 7 },
+          { repeat: { every: 6 * 3600 * 1000 } },
+        );
+      }
+    });
   }
 
   listRuns(limit = 30) {

@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { MarketingRepository } from '../marketing.repository';
 import { AutomationEngineService } from '../engines/automation-engine.service';
 import { MarketingAnalyticsService } from '../engines/marketing-analytics.service';
@@ -17,22 +18,24 @@ export class MarketingEventBusService implements OnModuleInit {
     private readonly analytics: MarketingAnalyticsService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<{ eventId?: string; cartId?: string; userId?: string }>(
-      QUEUE_NAMES.MARKETING,
-      async (job) => {
-        if (job.name === 'process-event' && job.data.eventId) {
-          await this.processEvent(job.data.eventId);
-        }
-        if (job.name === 'check-cart-abandonment') {
-          await this.automation.handleCartAbandonmentCheck(job.data as never);
-        }
-        if (job.name === 'analytics-rollup') {
-          await this.analytics.rollupDaily();
-        }
-      },
-      2,
-    );
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'MarketingEventBusService', () => {
+      this.queue.registerWorker<{ eventId?: string; cartId?: string; userId?: string }>(
+        QUEUE_NAMES.MARKETING,
+        async (job) => {
+          if (job.name === 'process-event' && job.data.eventId) {
+            await this.processEvent(job.data.eventId);
+          }
+          if (job.name === 'check-cart-abandonment') {
+            await this.automation.handleCartAbandonmentCheck(job.data as never);
+          }
+          if (job.name === 'analytics-rollup') {
+            await this.analytics.rollupDaily();
+          }
+        },
+        2,
+      );
+    });
   }
 
   /** Publish event to DB and queue async processing */

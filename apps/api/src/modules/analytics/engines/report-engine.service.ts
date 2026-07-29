@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import { Inject } from '@nestjs/common';
 import {
@@ -9,6 +9,7 @@ import {
   createDatabase,
 } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { AnalyticsCommerceQueryService } from './analytics-commerce-query.service';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
@@ -25,6 +26,8 @@ export type ReportRunParams = {
 /** Phase 15.3 — config-driven report builder (no hardcoded report logic) */
 @Injectable()
 export class ReportEngineService implements OnModuleInit {
+  private readonly logger = new Logger(ReportEngineService.name);
+
   constructor(
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
     private readonly commerce: AnalyticsCommerceQueryService,
@@ -32,8 +35,10 @@ export class ReportEngineService implements OnModuleInit {
     private readonly gateway: AnalyticsEventGatewayService,
   ) {}
 
-  onModuleInit() {
-    this.gateway.registerExportHandler((id) => this.processExportJob(id));
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'ReportEngineService', () => {
+      this.gateway.registerExportHandler((id) => this.processExportJob(id));
+    });
   }
 
   private get db() {

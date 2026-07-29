@@ -9,6 +9,7 @@ import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { BrandForm, type BrandFormValues } from '@/components/brands/brand-form';
 import { brandsApi, mediaApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 
@@ -52,7 +53,7 @@ export default function NewBrandPage() {
       else router.push('/brands');
     },
     onError: (err: unknown) => {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not create brand.');
+      setErrorMessage(getQueryErrorMessage(err));
     },
   });
 

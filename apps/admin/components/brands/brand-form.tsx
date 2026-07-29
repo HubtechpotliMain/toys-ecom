@@ -15,7 +15,13 @@ export const brandFormSchema = z.object({
   slug: z.string().max(255).optional(),
   description: z.string().max(5000).optional(),
   logoUrl: z.string().max(2000).optional(),
-  websiteUrl: z.string().max(2000).optional(),
+  websiteUrl: z
+    .string()
+    .max(2000)
+    .optional()
+    .refine((v) => !v || v === '' || /^https?:\/\/.+/i.test(v), {
+      message: 'Website must be a valid URL (https://...)',
+    }),
   sortOrder: z.coerce.number().int().min(0).max(9999),
   isActive: z.boolean(),
   metaTitle: z.string().max(255).optional(),

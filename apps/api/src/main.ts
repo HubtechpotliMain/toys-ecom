@@ -12,7 +12,10 @@ import { AppConfigService } from './config/config.service';
 import { compressionMiddleware } from './common/middleware/compression.middleware';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { createSecurityHeadersMiddleware } from './common/middleware/security-headers.middleware';
+import { ProductionLogger } from './common/logging/production-logger';
 import { isAllowedCorsOrigin } from './config/cors.utils';
+import { RedisService } from './redis/redis.module';
+import { QueueService } from './queue/queue.module';
 
 const requireFromHere = createRequire(__filename);
 
@@ -33,7 +36,12 @@ async function applyPendingMigrations() {
     const { main } = requireFromHere(script) as { main: () => Promise<void> };
     await main();
   } catch (err) {
-    console.error('[migrate] Boot migration failed — API will still start', err);
+    console.error('[migrate] Boot migration failed', err);
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[migrate] Refusing to start API in production with a failed schema migration');
+      process.exit(1);
+    }
+    console.warn('[migrate] Continuing in non-production despite migration failure');
   }
 }
 
@@ -42,7 +50,12 @@ async function bootstrap() {
   await initObservability();
   await applyPendingMigrations();
 
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create(AppModule, {
+    rawBody: true,
+    bufferLogs: true,
+    logger: new ProductionLogger(),
+  });
+  app.useLogger(new ProductionLogger());
   const config = app.get(AppConfigService);
 
   app.use(
@@ -72,6 +85,8 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
   app.useGlobalInterceptors(new ApiResponseInterceptor());
 
+  app.enableShutdownHooks();
+
   const swagger = new DocumentBuilder()
     .setTitle('Toy E-Commerce API')
     .setDescription('REST API for toy e-commerce platform')
@@ -80,7 +95,25 @@ async function bootstrap() {
     .build();
   SwaggerModule.setup('v1/docs', app, SwaggerModule.createDocument(app, swagger));
 
-  await app.listen(config.apiPort);
+  const server = await app.listen(config.apiPort);
+  server.setTimeout(config.httpRequestTimeoutMs * 4);
+
+  const shutdown = async (signal: string) => {
+    console.log(`[shutdown] ${signal} — draining connections`);
+    try {
+      await app.close();
+    } catch (err) {
+      console.error('[shutdown] error during close', err);
+      process.exit(1);
+    }
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+
   console.log(`API running on ${config.apiUrl}/v1`);
+  console.log(
+    `Redis: ${config.redisUrl ? (app.get(RedisService).usingMemoryFallback ? 'memory-fallback' : 'connected') : 'n/a'} | Search: ${config.searchEnabled ? 'enabled' : 'disabled'} | Queues: ${app.get(QueueService).enabled ? 'on' : 'off'}`,
+  );
 }
 bootstrap();

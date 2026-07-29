@@ -50,7 +50,7 @@ export class CatalogService {
   ) {}
 
   listCategories() {
-    return this.catalogCache.getOrSet('categories', CACHE_TTL.MEDIUM, () => this.repo.listCategories());
+    return this.catalogCache.getOrSet('categories', CACHE_TTL.LONG, () => this.repo.listCategories());
   }
   listCategoriesWithCounts(limit?: number) { return this.repo.listCategoriesWithCounts(limit); }
 
@@ -263,7 +263,7 @@ export class CatalogService {
   }
 
   listBrands() {
-    return this.catalogCache.getOrSet('brands', CACHE_TTL.MEDIUM, () => this.repo.listBrands());
+    return this.catalogCache.getOrSet('brands', CACHE_TTL.LONG, () => this.repo.listBrands());
   }
 
   adminListBrands(q?: string) {
@@ -291,7 +291,7 @@ export class CatalogService {
         metaTitle: parsed.metaTitle ?? null,
         metaDescription: parsed.metaDescription ?? null,
       } as never);
-      await this.catalogCache.onBrandOrCollectionWrite('create_brand');
+      void this.catalogCache.onBrandOrCollectionWrite('create_brand');
       void this.searchSync.publishUpsert('brand', b!.id);
       return b;
     } catch (err) {
@@ -419,6 +419,56 @@ export class CatalogService {
     const count = countResult[0]?.count ?? 0;
     return { data, meta: { page, limit, total: Number(count) } };
     });
+  }
+
+  /** Admin catalog list — includes inactive/draft products. */
+  async adminListProducts(query: {
+    category?: string;
+    brand?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    q?: string;
+    sort?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const limit = query.limit ?? 20;
+    const page = query.page ?? 1;
+    const offset = (page - 1) * limit;
+
+    let categoryId: string | undefined;
+    let brandId: string | undefined;
+    if (query.category) {
+      const [c] = await this.repo.findCategoryBySlug(query.category);
+      categoryId = c?.id;
+    }
+    if (query.brand) {
+      const [b] = await this.repo.findBrandBySlug(query.brand);
+      brandId = b?.id;
+    }
+
+    const rows = await this.repo.listProducts({
+      categoryId,
+      brandId,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      q: query.q,
+      sort: query.sort,
+      limit,
+      offset,
+      includeInactive: true,
+    });
+    const countResult = await this.repo.countProducts({
+      categoryId,
+      brandId,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      q: query.q,
+      includeInactive: true,
+    });
+    const data = await this.repo.mapToProductListItems(rows);
+    const count = countResult[0]?.count ?? 0;
+    return { data, meta: { page, limit, total: Number(count) } };
   }
 
   async listProductListItems(opts: {
@@ -792,8 +842,20 @@ export class CatalogService {
 
   async createProduct(data: Record<string, unknown>) {
     const slug = (data.slug as string) || slugify(data.name as string);
-    const [p] = await this.repo.createProduct({ ...data, slug } as never);
-    await this.catalogCache.onProductWrite('create_product');
+    const payload = {
+      ...data,
+      slug,
+      isActive: data.isActive ?? true,
+    };
+    const [p] = await this.repo.createProduct(payload as never);
+    if (p?.id) {
+      await this.repo.ensureDefaultVariantAndInventory(p.id, {
+        price: data.basePrice,
+        compareAtPrice: data.compareAtPrice,
+        initialStock: typeof data.initialStock === 'number' ? data.initialStock : Number(data.initialStock) || 0,
+      });
+    }
+    void this.catalogCache.onProductWrite('create_product');
     void this.searchSync.publishProductUpsert(p!.id);
     return p;
   }
@@ -808,6 +870,75 @@ export class CatalogService {
     await this.repo.softDeleteProduct(id);
     await this.catalogCache.onProductWrite('delete_product');
     void this.searchSync.publishProductDelete(id);
+    return { message: 'Deleted' };
+  }
+
+  listProductVariants(productId: string) {
+    return this.repo.getVariants(productId);
+  }
+
+  async createProductVariant(productId: string, data: Record<string, unknown>) {
+    const [product] = await this.repo.findProduct(productId);
+    if (!product) throw new NotFoundException('Product not found');
+    const [variant] = await this.repo.createVariant({
+      productId,
+      sku: (data.sku as string) ?? `${product.slug}-var`.slice(0, 100),
+      price: String(data.price ?? product.basePrice ?? '0'),
+      compareAtPrice: data.compareAtPrice != null ? String(data.compareAtPrice) : null,
+      isDefault: Boolean(data.isDefault),
+      attributes: (data.attributes as Record<string, unknown>) ?? {},
+    } as never);
+    if (variant) {
+      await this.repo.ensureDefaultVariantAndInventory(productId);
+      void this.searchSync.publishProductUpsert(productId);
+    }
+    return variant;
+  }
+
+  async updateProductVariant(productId: string, variantId: string, data: Record<string, unknown>) {
+    const variants = await this.repo.getVariants(productId);
+    if (!variants.some((v) => v.id === variantId)) throw new NotFoundException('Variant not found');
+    const [variant] = await this.repo.updateVariant(variantId, data as never);
+    if (!variant) throw new NotFoundException('Variant not found');
+    void this.searchSync.publishProductUpsert(productId);
+    return variant;
+  }
+
+  listProductImages(productId: string) {
+    return this.repo.getImages(productId);
+  }
+
+  async addProductImages(
+    productId: string,
+    images: Array<{ url: string; alt?: string | null; variantId?: string | null; sortOrder?: number }>,
+  ) {
+    const [product] = await this.repo.findProduct(productId);
+    if (!product) throw new NotFoundException('Product not found');
+    const existing = await this.repo.getImages(productId);
+    const created = [];
+    for (let i = 0; i < images.length; i++) {
+      const img = images[i]!;
+      const [row] = await this.repo.createImage({
+        productId,
+        url: img.url,
+        alt: img.alt ?? null,
+        variantId: img.variantId ?? null,
+        sortOrder: img.sortOrder ?? existing.length + i,
+      } as never);
+      if (row) created.push(row);
+    }
+    await this.catalogCache.onProductWrite('product_images');
+    void this.searchSync.publishProductUpsert(productId);
+    return created;
+  }
+
+  async deleteProductImage(productId: string, imageId: string) {
+    const images = await this.repo.getImages(productId);
+    if (!images.some((img) => img.id === imageId)) throw new NotFoundException('Image not found');
+    const [deleted] = await this.repo.deleteImage(imageId);
+    if (!deleted) throw new NotFoundException('Image not found');
+    await this.catalogCache.onProductWrite('product_images');
+    void this.searchSync.publishProductUpsert(productId);
     return { message: 'Deleted' };
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 import { RecommendationsService } from '../../recommendations/recommendations.service';
 import { AiGatewayService } from '../../ai/gateway/ai-gateway.service';
 import { CxRepository } from '../cx.repository';
@@ -20,32 +21,34 @@ export class CxJobsService implements OnModuleInit {
     private readonly repo: CxRepository,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker<{ batchSize?: number }>(
-      QUEUE_NAMES.CX,
-      async (job) => {
-        if (job.name === 'refresh-copurchase') {
-          await this.refreshCoPurchase();
-        }
-        if (job.name === 'ai-score-batch') {
-          await this.aiScoreBatch(job.data.batchSize ?? 50);
-        }
-      },
-      4, // concurrency for 10k-user scale
-    );
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'CxJobsService', () => {
+      this.queue.registerWorker<{ batchSize?: number }>(
+        QUEUE_NAMES.CX,
+        async (job) => {
+          if (job.name === 'refresh-copurchase') {
+            await this.refreshCoPurchase();
+          }
+          if (job.name === 'ai-score-batch') {
+            await this.aiScoreBatch(job.data.batchSize ?? 50);
+          }
+        },
+        4, // concurrency for 10k-user scale
+      );
 
-    void this.queue.addJob(
-      QUEUE_NAMES.CX,
-      'refresh-copurchase',
-      {},
-      { repeat: { every: 6 * 3600 * 1000 }, jobId: 'cx-copurchase-6h' },
-    );
-    void this.queue.addJob(
-      QUEUE_NAMES.CX,
-      'ai-score-batch',
-      { batchSize: 50 },
-      { repeat: { every: 12 * 3600 * 1000 }, jobId: 'cx-ai-score-12h' },
-    );
+      void this.queue.addJob(
+        QUEUE_NAMES.CX,
+        'refresh-copurchase',
+        {},
+        { repeat: { every: 6 * 3600 * 1000 }, jobId: 'cx-copurchase-6h' },
+      );
+      void this.queue.addJob(
+        QUEUE_NAMES.CX,
+        'ai-score-batch',
+        { batchSize: 50 },
+        { repeat: { every: 12 * 3600 * 1000 }, jobId: 'cx-ai-score-12h' },
+      );
+    });
   }
 
   async refreshCoPurchase() {

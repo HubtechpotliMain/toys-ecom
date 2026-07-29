@@ -21,6 +21,9 @@ export class DbRateLimitGuard implements CanActivate {
     const res = context.switchToHttp().getResponse<Response>();
 
     const path = req.path || req.url?.split('?')[0] || '/';
+    if (path.includes('/health') || path.includes('/ops/health') || path.includes('/ops/metrics')) {
+      return true;
+    }
     const method = req.method || 'GET';
     const identifier =
       req.user?.sub ||

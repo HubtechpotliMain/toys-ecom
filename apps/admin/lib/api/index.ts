@@ -149,8 +149,10 @@ export const plmApi = {
   validationDashboard: () => apiClient.get('/plm/validation/dashboard'),
 };
 
+const AI_REQUEST_OPTS = { timeoutMs: 90_000 } as const;
+
 export const aiApi = {
-  generateSeo: (data: unknown) => apiClient.post('/ai/seo/generate', data),
+  generateSeo: (data: unknown) => apiClient.post('/ai/seo/generate', data, AI_REQUEST_OPTS),
   pendingContent: (params?: PaginatedParams) => apiClient.get('/ai/content/pending', params),
   approveContent: (id: string) => apiClient.patch(`/ai/content/${id}/approve`, {}),
   rejectContent: (id: string) => apiClient.patch(`/ai/content/${id}/reject`, {}),
@@ -191,8 +193,10 @@ export const aiApi = {
   productContent: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/product/content', data),
   seoProductMeta: (data: { productId: string; fields: string[] }) =>
-    apiClient.post('/ai/services/seo/product-meta', data),
-  seoPageMeta: (data: unknown) => apiClient.post('/ai/services/seo/page-meta', data),
+    apiClient.post('/ai/services/seo/product-meta', data, AI_REQUEST_OPTS),
+  bulkSeoProductMeta: (data: { productIds: string[]; fields: string[] }) =>
+    apiClient.post('/ai/services/seo/bulk-product-meta', data, AI_REQUEST_OPTS),
+  seoPageMeta: (data: unknown) => apiClient.post('/ai/services/seo/page-meta', data, AI_REQUEST_OPTS),
   marketingCampaign: (data: unknown) => apiClient.post('/ai/services/marketing/campaign', data),
   marketingEmail: (data: unknown) => apiClient.post('/ai/services/marketing/email', data),
   translate: (data: unknown) => apiClient.post('/ai/services/translation/translate', data),
@@ -274,6 +278,14 @@ export const productsApi = {
   create: (data: unknown) => apiClient.post('/products', data),
   update: (id: string, data: unknown) => apiClient.put(`/products/${id}`, data),
   delete: (id: string) => apiClient.delete(`/products/${id}`),
+  listVariants: (id: string) => apiClient.get(`/products/${id}/variants`),
+  createVariant: (id: string, data: unknown) => apiClient.post(`/products/${id}/variants`, data),
+  updateVariant: (id: string, variantId: string, data: unknown) =>
+    apiClient.patch(`/products/${id}/variants/${variantId}`, data),
+  listImages: (id: string) => apiClient.get(`/products/${id}/images`),
+  addImages: (id: string, images: Array<{ url: string; alt?: string | null }>) =>
+    apiClient.post(`/products/${id}/images`, { images }),
+  deleteImage: (id: string, imageId: string) => apiClient.delete(`/products/${id}/images/${imageId}`),
 };
 
 export const categoriesApi = {
@@ -367,7 +379,7 @@ export const brandsApi = {
 export const couponsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/coupons', params),
   create: (data: unknown) => apiClient.post('/coupons', data),
-  update: (id: string, data: unknown) => apiClient.put(`/coupons/${id}`, data),
+  update: (id: string, data: unknown) => apiClient.patch(`/coupons/${id}`, data),
   delete: (id: string) => apiClient.delete(`/coupons/${id}`),
 };
 
@@ -688,7 +700,7 @@ export const analyticsPlatformApi = {
 
 export const settingsApi = {
   get: () => apiClient.get('/settings'),
-  update: (data: unknown) => apiClient.put('/settings', data),
+  update: (data: unknown) => apiClient.post('/settings', data),
 };
 
 export const featureFlagsApi = {

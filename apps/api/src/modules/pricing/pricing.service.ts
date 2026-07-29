@@ -104,4 +104,9 @@ export class PricingService {
     if (!c) throw new NotFoundException('Coupon not found');
     return c;
   }
+  async deleteCoupon(id: string) {
+    const [c] = await this.repo.softDelete(id);
+    if (!c) throw new NotFoundException('Coupon not found');
+    return { message: 'Deleted' };
+  }
 }

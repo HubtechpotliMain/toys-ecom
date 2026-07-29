@@ -41,6 +41,9 @@ const ADMIN_PERMISSIONS = [
   { name: 'settings:write', module: 'settings' },
   { name: 'seo:read', module: 'seo' },
   { name: 'seo:write', module: 'seo' },
+  { name: 'customers:read', module: 'customers' },
+  { name: 'customers:write', module: 'customers' },
+  { name: 'reviews:read', module: 'reviews' },
   { name: 'reviews:write', module: 'reviews' },
   { name: 'support:read', module: 'support' },
   { name: 'support:write', module: 'support' },
@@ -148,6 +151,7 @@ const ADMIN_LIMITED_PERMISSIONS = [
   'orders:cancel',
   'orders:ship',
   'warehouse:read',
+  'customers:read',
   'support:read',
   'analytics:read',
 ];

@@ -34,6 +34,9 @@ export class PricingRepository {
   }
   create(d: typeof coupons.$inferInsert) { return this.db.insert(coupons).values(d).returning(); }
   update(id: string, d: Partial<typeof coupons.$inferInsert>) { return this.db.update(coupons).set({ ...d, updatedAt: new Date() }).where(eq(coupons.id, id)).returning(); }
+  softDelete(id: string) {
+    return this.db.update(coupons).set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() }).where(eq(coupons.id, id)).returning();
+  }
   incrementUsage(id: string) { return this.db.update(coupons).set({ usageCount: sql`${coupons.usageCount} + 1` }).where(eq(coupons.id, id)); }
   countUserUsage(couponId: string, userId: string) { return this.db.select({ count: sql<number>`count(*)` }).from(couponUsage).where(and(eq(couponUsage.couponId, couponId), eq(couponUsage.userId, userId))); }
   recordUsage(d: typeof couponUsage.$inferInsert) { return this.db.insert(couponUsage).values(d); }

@@ -23,11 +23,40 @@ export class AppConfigService {
   }
 
   get meilisearchHost() {
-    return this.config.get('MEILISEARCH_HOST', { infer: true });
+    const host =
+      this.config.get('MEILISEARCH_HOST', { infer: true }) ||
+      this.config.get('MEILI_HOST', { infer: true }) ||
+      '';
+    return host.replace(/\/$/, '');
   }
 
   get meilisearchApiKey() {
-    return this.config.get('MEILISEARCH_API_KEY', { infer: true });
+    return (
+      this.config.get('MEILISEARCH_API_KEY', { infer: true }) ||
+      this.config.get('MEILI_MASTER_KEY', { infer: true }) ||
+      ''
+    );
+  }
+
+  /** Search on when host set; localhost disabled in production; SEARCH_ENABLED=false always off. */
+  get searchEnabled(): boolean {
+    const raw = this.config.get('SEARCH_ENABLED', { infer: true });
+    if (raw === 'false' || raw === '0') return false;
+    const host = this.meilisearchHost;
+    if (!host) return false;
+    if (/localhost|127\.0\.0\.1/i.test(host) && this.isProduction) return false;
+    if (raw === 'true' || raw === '1') return true;
+    return true;
+  }
+
+  get queueEnabled(): boolean {
+    const raw = this.config.get('QUEUE_ENABLED', { infer: true });
+    if (raw === 'false' || raw === '0') return false;
+    return true;
+  }
+
+  get queueMode(): 'critical' | 'all' {
+    return this.config.get('QUEUE_MODE', { infer: true }) ?? 'critical';
   }
 
   get jwtAccessSecret() {
@@ -147,7 +176,24 @@ export class AppConfigService {
       cacheTtlSeconds: this.config.get('AI_CACHE_TTL_SECONDS', { infer: true }),
       streamEnabled,
       jobConcurrency: this.config.get('AI_JOB_CONCURRENCY', { infer: true }),
+      maxConcurrent: this.config.get('AI_MAX_CONCURRENT', { infer: true }),
     };
+  }
+
+  get databasePoolMax() {
+    return this.config.get('DATABASE_POOL_MAX', { infer: true });
+  }
+
+  get throttleTtlMs() {
+    return this.config.get('THROTTLE_TTL_MS', { infer: true });
+  }
+
+  get throttleLimit() {
+    return this.config.get('THROTTLE_LIMIT', { infer: true });
+  }
+
+  get httpRequestTimeoutMs() {
+    return this.config.get('HTTP_REQUEST_TIMEOUT_MS', { infer: true });
   }
 
   get oauth() {

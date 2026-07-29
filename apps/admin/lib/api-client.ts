@@ -4,6 +4,16 @@ import { createRequestId, logApiRequest } from './api/logger';
 import { getAdminAccessToken, hydrateAdminAuthStore, useAdminAuthStore } from './auth-store';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_GET_RETRIES = 2;
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableMethod(method: string) {
+  return method === 'GET' || method === 'HEAD';
+}
 
 const ADMIN_PREFIX = '/admin';
 
@@ -199,26 +209,49 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
 
-  let response: Response;
-  try {
-    response = await fetchWithTimeout(url.toString(), fetchInit, timeoutMs, signal);
-  } catch (err) {
-    const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
-    const detail = err instanceof Error ? err.message : 'Network error';
-    logApiRequest({
-      url: url.toString(),
-      method,
-      durationMs,
-      requestId,
-      error: detail,
-      level: 'error',
-    });
-    if (err instanceof ApiError) throw err;
-    throw new ApiError(
-      `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
-      'NETWORK_ERROR',
-      0,
-    );
+  let response: Response | undefined;
+  let lastError: unknown;
+  const maxAttempts = isRetryableMethod(method) ? MAX_GET_RETRIES + 1 : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      response = await fetchWithTimeout(url.toString(), fetchInit, timeoutMs, signal);
+      if (
+        isRetryableMethod(method) &&
+        RETRYABLE_STATUSES.has(response.status) &&
+        attempt < maxAttempts - 1
+      ) {
+        await sleep(500 * (attempt + 1));
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastError = err;
+      if (isRetryableMethod(method) && attempt < maxAttempts - 1) {
+        await sleep(500 * (attempt + 1));
+        continue;
+      }
+      const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+      const detail = err instanceof Error ? err.message : 'Network error';
+      logApiRequest({
+        url: url.toString(),
+        method,
+        durationMs,
+        requestId,
+        error: detail,
+        level: 'error',
+      });
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(
+        `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
+        'NETWORK_ERROR',
+        0,
+      );
+    }
+  }
+
+  if (!response) {
+    throw lastError instanceof Error ? lastError : new ApiError('Request failed', 'NETWORK_ERROR', 0);
   }
 
   const json = await parseJsonResponse<T>(response);

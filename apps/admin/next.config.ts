@@ -1,11 +1,5 @@
 import type { NextConfig } from 'next';
 
-const apiUpstream = (
-  process.env.API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:3001/v1'
-).replace(/\/$/, '');
-
 const nextConfig: NextConfig = {
   transpilePackages: ['@repo/ui', '@repo/types'],
   images: {
@@ -15,16 +9,11 @@ const nextConfig: NextConfig = {
     ],
   },
   /**
-   * Browser calls `/api/backend/*` (same origin as the admin app).
-   * Next proxies to the Railway API so CORS never blocks product dashboard / uploads.
+   * Browser calls `/api/backend/*` (same origin).
+   * Long-running requests are proxied by `app/api/backend/[...path]/route.ts` (120s).
    */
   async rewrites() {
-    return [
-      {
-        source: '/api/backend/:path*',
-        destination: `${apiUpstream}/:path*`,
-      },
-    ];
+    return [];
   },
 };
 

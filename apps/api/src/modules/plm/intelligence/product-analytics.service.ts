@@ -6,6 +6,7 @@ import { RecommendationsRepository } from '../../recommendations/recommendations
 import { RedisService } from '../../../redis/redis.module';
 import { QueueService } from '../../../queue/queue.module';
 import { CACHE_TTL, QUEUE_NAMES } from '../../../common/constants';
+import { softModuleInit } from '../../../common/utils/soft-module-init';
 
 @Injectable()
 export class ProductAnalyticsService implements OnModuleInit {
@@ -18,17 +19,19 @@ export class ProductAnalyticsService implements OnModuleInit {
     private readonly queue: QueueService,
   ) {}
 
-  onModuleInit() {
-    this.queue.registerWorker(QUEUE_NAMES.ANALYTICS_ROLLUP, async (job) => {
-      if (job.name === 'rollup' || !job.name) {
-        await this.runRollup();
+  async onModuleInit() {
+    await softModuleInit(this.logger, 'ProductAnalyticsService', () => {
+      this.queue.registerWorker(QUEUE_NAMES.ANALYTICS_ROLLUP, async (job) => {
+        if (job.name === 'rollup' || !job.name) {
+          await this.runRollup();
+        }
+      });
+      if (this.queue.enabled) {
+        void this.queue.addJob(QUEUE_NAMES.ANALYTICS_ROLLUP, 'rollup', {}, { repeat: { every: 24 * 3600 * 1000 } });
+      } else {
+        setInterval(() => void this.runRollup(), 24 * 3600 * 1000);
       }
     });
-    if (this.queue.enabled) {
-      void this.queue.addJob(QUEUE_NAMES.ANALYTICS_ROLLUP, 'rollup', {}, { repeat: { every: 24 * 3600 * 1000 } });
-    } else {
-      setInterval(() => void this.runRollup(), 24 * 3600 * 1000);
-    }
   }
 
   async runRollup() {

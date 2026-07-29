@@ -32,7 +32,12 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     if (!this.client) throw new Error('Gemini is not configured');
 
     const params = buildGeminiGenerateParams(input, this.config.ai.geminiModel);
-    const res = await this.client.models.generateContent(params);
+    const res = await Promise.race([
+      this.client.models.generateContent(params),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Gemini request timed out after 60s')), 60_000),
+      ),
+    ]);
 
     const content = res.text ?? '';
     const usage = (res as { usageMetadata?: GeminiUsageMetadata }).usageMetadata;

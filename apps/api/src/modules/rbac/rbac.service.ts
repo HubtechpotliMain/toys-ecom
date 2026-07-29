@@ -24,10 +24,14 @@ export class RbacService {
     return this.drizzle.db;
   }
 
-  async adminHasPermissions(adminUserId: string, required: string[]): Promise<boolean> {
+  async adminHasPermissions(
+    adminUserId: string,
+    required: string[],
+    satisfies: (owned: string[], required: string) => boolean = (owned, perm) => owned.includes(perm),
+  ): Promise<boolean> {
     if (await this.isSuperAdmin(adminUserId)) return true;
     const owned = await this.getAdminPermissions(adminUserId);
-    return required.every((p) => owned.includes(p));
+    return required.every((p) => satisfies(owned, p));
   }
 
   async isSuperAdmin(adminUserId: string): Promise<boolean> {
