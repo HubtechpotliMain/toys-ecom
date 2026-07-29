@@ -5,14 +5,16 @@ export interface SectionHeaderProps {
   title: string;
   subtitle?: string;
   action?: ReactNode;
-  /** Extra content under subtitle (e.g. filter pills) — counts toward the 40px gap before content */
+  /** Filters / chips — sits under subtitle with intentional rhythm */
   children?: ReactNode;
   className?: string;
   align?: 'left' | 'center';
   titleId?: string;
 }
 
-/** Title + View all one row · subtitle · optional filters · then 40px to content */
+/**
+ * Rhythm: title row → subtitle → 32–40px → filters → 24px (via children wrapper / section) → content
+ */
 export function SectionHeader({
   title,
   subtitle,
@@ -23,13 +25,7 @@ export function SectionHeader({
   titleId,
 }: SectionHeaderProps) {
   return (
-    <div
-      className={cn(
-        'mb-10',
-        align === 'center' && 'text-center',
-        className,
-      )}
-    >
+    <div className={cn(align === 'center' && 'text-center', className)}>
       <div
         className={cn(
           'flex items-center justify-between gap-4',
@@ -51,7 +47,7 @@ export function SectionHeader({
           {subtitle}
         </p>
       ) : null}
-      {children ? <div className="mt-4">{children}</div> : null}
+      {children ? <div className="mt-8 md:mt-10">{children}</div> : null}
     </div>
   );
 }

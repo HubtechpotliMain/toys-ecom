@@ -94,7 +94,13 @@ export default async function HomePage() {
             if (source === 'best') return <BestSellersCarousel key={b.id} products={data.bestSellers} />;
             if (source === 'new') return <NewArrivals key={b.id} products={data.newArrivals} />;
             if (source === 'trending') return <TrendingProducts key={b.id} products={data.trendingProducts} />;
-            return <FeaturedProducts key={b.id} products={data.featuredProducts} />;
+            return (
+              <FeaturedProducts
+                key={b.id}
+                products={data.featuredProducts}
+                fillFrom={[data.bestSellers, data.newArrivals, data.trendingProducts]}
+              />
+            );
           })}
         {cmsBlocks.some((b) => b.componentKey === 'brand_strip') && (
           <BrandStrip brands={data.brands} />
@@ -144,7 +150,10 @@ export default async function HomePage() {
         <ChooseJourneySection />
       </LazySection>
       <ShopByCategorySection data={data.shopByCategory} />
-      <FeaturedProducts products={data.featuredProducts} />
+      <FeaturedProducts
+        products={data.featuredProducts}
+        fillFrom={[data.bestSellers, data.newArrivals, data.trendingProducts]}
+      />
       <LazyPersonalizedHomeRails />
       <LazySection>
         <ShopByPassion interests={discovery?.interest ?? []} />

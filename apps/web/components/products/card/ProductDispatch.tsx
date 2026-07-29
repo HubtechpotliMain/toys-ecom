@@ -9,18 +9,28 @@ interface ProductDispatchProps {
   className?: string;
 }
 
-/** Compact railway whisper — no box, no border. Example: 🚂 Dispatch Tomorrow • Free Delivery */
+/** Concise shipping whisper — Ships Tomorrow · Free Delivery */
 export function ProductDispatch({ eta, freeDelivery = true, className }: ProductDispatchProps) {
-  const parts = [`Dispatch ${eta}`];
-  if (freeDelivery) parts.push('Free Delivery');
-  const label = parts.join(' • ');
+  const shipsLabel = eta.toLowerCase().startsWith('ship')
+    ? eta
+    : `Ships ${eta}`;
 
   return (
     <p className={cn(styles.dispatch, className)}>
-      <span className={styles.dispatchEmoji} aria-hidden>
-        🚂
+      <span className={styles.dispatchItem}>
+        <span className={styles.dispatchEmoji} aria-hidden>
+          🚂
+        </span>
+        {shipsLabel}
       </span>
-      <span className={styles.dispatchText}>{label}</span>
+      {freeDelivery ? (
+        <span className={styles.dispatchItem}>
+          <span className={styles.dispatchEmoji} aria-hidden>
+            🚚
+          </span>
+          Free Delivery
+        </span>
+      ) : null}
     </p>
   );
 }

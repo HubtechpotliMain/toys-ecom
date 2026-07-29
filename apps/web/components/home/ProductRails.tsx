@@ -12,16 +12,17 @@ interface ProductRailProps {
   title: string;
   subtitle?: string;
   products: ProductListItem[];
+  fillFrom?: ProductListItem[][];
   viewAllHref: string;
   showBrowseFilters?: boolean;
 }
 
 const BROWSE_FILTERS = [
-  { label: '🔥 Trending', href: '/products?sort=popular' },
-  { label: '⭐ Best Sellers', href: '/collections/best-sellers' },
-  { label: '🆕 New Arrival', href: '/collections/new-arrivals' },
-  { label: '🎁 Gifts', href: '/collections/gifts' },
-  { label: '⚡ Deals', href: '/products?onSale=true' },
+  { id: 'trending', label: 'Trending', href: '/products?sort=popular', emoji: '🔥' },
+  { id: 'bestsellers', label: 'Best Sellers', href: '/collections/best-sellers', emoji: '⭐' },
+  { id: 'new', label: 'New Arrival', href: '/collections/new-arrivals', emoji: '🆕' },
+  { id: 'gifts', label: 'Gifts', href: '/collections/gifts', emoji: '🎁' },
+  { id: 'deals', label: 'Deals', href: '/products?onSale=true', emoji: '⚡' },
 ] as const;
 
 function ViewAllLink({ href }: { href: string }) {
@@ -29,13 +30,41 @@ function ViewAllLink({ href }: { href: string }) {
     <Button
       asChild
       variant="ghost"
-      className="group font-semibold text-joy-700 hover:bg-transparent hover:text-joy-800"
+      className="group font-semibold text-joy-700 hover:bg-transparent hover:text-[#ff7a00]"
     >
       <Link href={href}>
         View all
-        <ArrowRight className="ml-1 h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1" />
+        <ArrowRight className="ml-1 h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1.5" />
       </Link>
     </Button>
+  );
+}
+
+function BrowseFilterChips({ defaultActive = 'trending' }: { defaultActive?: string }) {
+  return (
+    <nav aria-label="Browse shortcuts" className="flex flex-wrap items-center gap-2">
+      {BROWSE_FILTERS.map((filter) => {
+        const active = filter.id === defaultActive;
+
+        return (
+          <Link
+            key={filter.id}
+            href={filter.href}
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium',
+              'border border-transparent transition-all duration-200 ease-out',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7a00]/40',
+              active
+                ? 'bg-[#ff7a00] text-white shadow-sm'
+                : 'bg-black/[0.04] text-muted-foreground hover:-translate-y-px hover:bg-black/[0.06] hover:text-foreground',
+            )}
+          >
+            <span aria-hidden>{filter.emoji}</span>
+            {filter.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -43,10 +72,11 @@ export function ProductRail({
   title,
   subtitle,
   products,
+  fillFrom,
   viewAllHref,
   showBrowseFilters = false,
 }: ProductRailProps) {
-  if (!products.length) return null;
+  if (!products.length && !(fillFrom?.some((list) => list.length))) return null;
 
   return (
     <section className="container mx-auto px-4 py-16 md:py-24">
@@ -54,37 +84,30 @@ export function ProductRail({
         title={title}
         subtitle={subtitle}
         action={<ViewAllLink href={viewAllHref} />}
+        className="mb-6"
       >
-        {showBrowseFilters ? (
-          <nav aria-label="Browse shortcuts" className="flex flex-wrap items-center gap-2">
-            {BROWSE_FILTERS.map((filter) => (
-              <Link
-                key={filter.href}
-                href={filter.href}
-                className={cn(
-                  'inline-flex h-8 items-center rounded-full px-3 text-sm font-medium',
-                  'text-muted-foreground transition-colors duration-200',
-                  'hover:bg-black/[0.03] hover:text-foreground',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500/40',
-                )}
-              >
-                {filter.label}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
+        {showBrowseFilters ? <BrowseFilterChips /> : null}
       </SectionHeader>
-      <ProductCarousel products={products} />
+      <div className={showBrowseFilters ? 'mt-6' : undefined}>
+        <ProductCarousel products={products} fillFrom={fillFrom} />
+      </div>
     </section>
   );
 }
 
-export function FeaturedProducts({ products }: { products: ProductListItem[] }) {
+export function FeaturedProducts({
+  products,
+  fillFrom = [],
+}: {
+  products: ProductListItem[];
+  fillFrom?: ProductListItem[][];
+}) {
   return (
     <ProductRail
       title="Featured Products"
       subtitle="Handpicked arrivals waiting on the platform"
       products={products}
+      fillFrom={fillFrom}
       viewAllHref="/products?featured=true"
       showBrowseFilters
     />
@@ -123,6 +146,7 @@ export function TrendingProducts({ products }: { products: ProductListItem[] }) 
           title="Trending Now"
           subtitle="What everyone is playing with"
           action={<ViewAllLink href="/products?sort=popular" />}
+          className="mb-6"
         />
         <ProductCarousel products={products} />
       </div>
