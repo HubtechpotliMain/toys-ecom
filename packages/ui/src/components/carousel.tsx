@@ -129,12 +129,12 @@ export function CarouselSlide({ children, className }: { children: React.ReactNo
   );
 }
 
-/** Default product-rail slide widths — override via className. */
+/** Default product-rail slide — viewport-relative for peek (override via className). */
 export function CarouselItem({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        'min-w-0 shrink-0 grow-0 basis-[min(78vw,264px)] pl-2 sm:basis-[264px] md:basis-[268px] lg:basis-[268px] xl:basis-[270px]',
+        'min-w-0 shrink-0 grow-0 basis-[78%] pl-2 sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.25)]',
         className,
       )}
     >

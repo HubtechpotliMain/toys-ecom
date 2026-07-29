@@ -3,8 +3,8 @@ import { Skeleton } from '@repo/ui/skeleton';
 /** Matches Product Card V2 proportions (4:3 media + dense body) */
 export function ProductCardSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[270px] overflow-hidden rounded-[14px] border border-[#f3f3f3] bg-[#fffdf8] shadow-sm">
-      <Skeleton className="h-[268px] w-full rounded-none" />
+    <div className="mx-auto w-full max-w-[270px] overflow-hidden rounded-xl border border-[#f3f3f3] bg-[#fffdf8] shadow-sm">
+      <Skeleton className="h-[295px] w-full rounded-none" />
       <div className="space-y-2 px-3.5 pb-3.5 pt-2">
         <Skeleton className="h-3 w-16" />
         <Skeleton className="h-4 w-full" />

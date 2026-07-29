@@ -5,16 +5,16 @@ export interface SectionHeaderProps {
   title: string;
   subtitle?: string;
   action?: ReactNode;
-  /** Filters / chips — sits under subtitle with intentional rhythm */
   children?: ReactNode;
   className?: string;
   align?: 'left' | 'center';
   titleId?: string;
+  /**
+   * Heading → 12px → subtitle → 28px → filters → (consumer adds 28px before content)
+   */
+  rhythm?: 'default' | 'rail';
 }
 
-/**
- * Rhythm: title row → subtitle → 32–40px → filters → 24px (via children wrapper / section) → content
- */
 export function SectionHeader({
   title,
   subtitle,
@@ -23,7 +23,11 @@ export function SectionHeader({
   className,
   align = 'left',
   titleId,
+  rhythm = 'default',
 }: SectionHeaderProps) {
+  const subtitleGap = rhythm === 'rail' ? 'mt-3' : 'mt-2';
+  const childrenGap = rhythm === 'rail' ? 'mt-7' : 'mt-8 md:mt-10';
+
   return (
     <div className={cn(align === 'center' && 'text-center', className)}>
       <div
@@ -40,14 +44,15 @@ export function SectionHeader({
       {subtitle ? (
         <p
           className={cn(
-            'mt-2 max-w-2xl text-body-md text-muted-foreground',
+            subtitleGap,
+            'max-w-2xl text-body-md text-muted-foreground',
             align === 'center' && 'mx-auto',
           )}
         >
           {subtitle}
         </p>
       ) : null}
-      {children ? <div className="mt-8 md:mt-10">{children}</div> : null}
+      {children ? <div className={childrenGap}>{children}</div> : null}
     </div>
   );
 }

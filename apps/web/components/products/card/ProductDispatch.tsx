@@ -1,5 +1,6 @@
 'use client';
 
+import { TrainFront, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
@@ -9,16 +10,14 @@ interface ProductDispatchProps {
   className?: string;
 }
 
-/** 🚂 Ships Tomorrow · 🚚 Free Delivery */
+/** Monochrome outlined icons — catalogue-grade, not emoji stickers */
 export function ProductDispatch({ eta, freeDelivery = true, className }: ProductDispatchProps) {
   const shipsLabel = eta.toLowerCase().startsWith('ship') ? eta : `Ships ${eta}`;
 
   return (
     <p className={cn(styles.dispatch, className)}>
       <span className={styles.dispatchItem}>
-        <span className={styles.dispatchEmoji} aria-hidden>
-          🚂
-        </span>
+        <TrainFront className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
         {shipsLabel}
       </span>
       {freeDelivery ? (
@@ -27,9 +26,7 @@ export function ProductDispatch({ eta, freeDelivery = true, className }: Product
             •
           </span>
           <span className={styles.dispatchItem}>
-            <span className={styles.dispatchEmoji} aria-hidden>
-              🚚
-            </span>
+            <Truck className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
             Free Delivery
           </span>
         </>

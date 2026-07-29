@@ -7,7 +7,6 @@ import { ProductCard } from '@/components/products/ProductCard';
 import type { ProductListItem } from '@repo/types';
 import { formatPrice } from '@/lib/format';
 import { trackRecommendationClick } from '@/hooks/use-recommendations';
-import { cn } from '@/lib/utils';
 
 interface ProductCarouselProps {
   products: ProductListItem[];
@@ -20,7 +19,6 @@ interface ProductCarouselProps {
 function mergeUnique(
   primary: ProductListItem[],
   fillFrom: ProductListItem[][] = [],
-  minItems = 10,
 ): ProductListItem[] {
   const seen = new Set<string>();
   const out: ProductListItem[] = [];
@@ -33,28 +31,31 @@ function mergeUnique(
       if (out.length >= 12) return out;
     }
   }
-
-  // Prefer denser rails; if still short, return whatever we have
-  void minItems;
   return out;
 }
 
+/**
+ * Viewport-relative slides so the rail always reads as a continuing carousel.
+ * Desktop target: 4 full cards + ~25% peek of the 5th (Apple-style).
+ */
 function slideBasisClass(count: number): string {
-  // With few SKUs, widen slides so the rail doesn't look abandoned on desktop
-  if (count <= 2) {
-    return 'basis-[min(88vw,320px)] pl-2 sm:basis-[320px] md:basis-[340px] lg:basis-[360px]';
+  if (count <= 1) {
+    return '!pl-0 basis-full sm:basis-[min(100%,270px)]';
   }
-  if (count <= 4) {
-    return 'basis-[min(48vw,280px)] pl-2 sm:basis-[280px] md:basis-[290px] lg:basis-[300px]';
+  if (count === 2) {
+    return 'pl-2 basis-[85%] sm:basis-[48%]';
   }
-  // 4 full + ~25% peek of 5th on 1440–1920
-  return 'basis-[min(78vw,264px)] pl-2 sm:basis-[264px] md:basis-[268px] lg:basis-[270px] xl:basis-[270px]';
+  if (count === 3) {
+    return 'pl-2 basis-[78%] sm:basis-[46%] md:basis-[32%]';
+  }
+  if (count === 4) {
+    // 3.25 visible on md, 4 + peek on lg
+    return 'pl-2 basis-[78%] sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.15)]';
+  }
+  // 4 + peek
+  return 'pl-2 basis-[78%] sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.25)] xl:basis-[calc(100%/4.25)]';
 }
 
-/**
- * Fixed-width slides sized for ~4 + peek when catalog is dense.
- * Sparse catalogs get wider tiles so empty gutter feels intentional, not broken.
- */
 export function ProductCarousel({
   products,
   fillFrom = [],
@@ -63,10 +64,11 @@ export function ProductCarousel({
   minItems = 10,
 }: ProductCarouselProps) {
   const [quickView, setQuickView] = useState<ProductListItem | null>(null);
-  const items = useMemo(
-    () => mergeUnique(products, fillFrom, minItems),
-    [products, fillFrom, minItems],
-  );
+  const items = useMemo(() => {
+    const merged = mergeUnique(products, fillFrom);
+    void minItems;
+    return merged;
+  }, [products, fillFrom, minItems]);
   const basis = slideBasisClass(items.length);
 
   const onProductEngage = (product: ProductListItem, position: number) => {
@@ -79,37 +81,38 @@ export function ProductCarousel({
 
   return (
     <>
-      <Carousel
-        key={items.map((p) => p.id).join('-').slice(0, 120)}
-        showArrows={items.length > 3}
-        ariaLabel="Products"
-        opts={{ align: 'start', dragFree: false, containScroll: 'trimSnaps' }}
-      >
-        {items.map((product, i) => (
-          <CarouselItem key={product.id} className={basis}>
-            <div
-              className={cn(
-                'h-full w-full [&_article]:mx-0 [&_article]:max-w-none',
-                items.length <= 2 ? 'max-w-[360px]' : 'max-w-[270px]',
-              )}
-              onClickCapture={() => onProductEngage(product, i)}
-              onKeyDownCapture={(e) => {
-                if (e.key === 'Enter') onProductEngage(product, i);
-              }}
-            >
-              <ProductCard
-                product={product}
-                priority={i < 4}
-                showQuickView
-                onQuickView={() => {
-                  onProductEngage(product, i);
-                  setQuickView(product);
+      {/* Bleed right so the peek card feels like content continues */}
+      <div className="-mr-4 sm:-mr-4 md:-mr-6 lg:-mr-8">
+        <Carousel
+          key={items.map((p) => p.id).join('-').slice(0, 120)}
+          showArrows={items.length > 3}
+          ariaLabel="Products"
+          opts={{ align: 'start', dragFree: false, containScroll: false }}
+          className="pr-4 md:pr-6 lg:pr-8"
+        >
+          {items.map((product, i) => (
+            <CarouselItem key={product.id} className={basis}>
+              <div
+                className="h-full w-full"
+                onClickCapture={() => onProductEngage(product, i)}
+                onKeyDownCapture={(e) => {
+                  if (e.key === 'Enter') onProductEngage(product, i);
                 }}
-              />
-            </div>
-          </CarouselItem>
-        ))}
-      </Carousel>
+              >
+                <ProductCard
+                  product={product}
+                  priority={i < 4}
+                  showQuickView
+                  onQuickView={() => {
+                    onProductEngage(product, i);
+                    setQuickView(product);
+                  }}
+                />
+              </div>
+            </CarouselItem>
+          ))}
+        </Carousel>
+      </div>
       {quickView && (
         <ProductQuickView
           open={!!quickView}

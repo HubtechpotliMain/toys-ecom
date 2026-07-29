@@ -138,6 +138,7 @@ export function FeaturedProducts({
         title="Featured Products"
         subtitle="Handpicked arrivals waiting on the platform"
         action={<ViewAllLink href={viewAllHref} />}
+        rhythm="rail"
       >
         <nav aria-label="Browse featured" className="flex flex-wrap items-center gap-2">
           {BROWSE_FILTERS.map((filter) => {
@@ -149,7 +150,7 @@ export function FeaturedProducts({
                 aria-pressed={isActive}
                 onClick={() => switchChip(filter.id)}
                 className={cn(
-                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium',
+                  'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium',
                   'border border-transparent transition-all duration-200 ease-out',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7a00]/40',
                   isActive
@@ -167,7 +168,7 @@ export function FeaturedProducts({
 
       <div
         className={cn(
-          'mt-6 transition-all duration-300 ease-out',
+          'mt-7 transition-all duration-200 ease-out',
           visible && !pending
             ? 'translate-y-0 opacity-100'
             : 'translate-y-2 opacity-0',
