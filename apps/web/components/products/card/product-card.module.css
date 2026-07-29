@@ -1,60 +1,73 @@
-/* Luxury Boarding Pass — Khilona Junction product card */
+/**
+ * Khilona Junction — Flagship Product Card
+ * Hierarchy: Image → Name → Price → Add to Cart
+ * Spacing system: 8 / 12 / 16 / 20
+ * Hover: GPU transform only (translateY / scale) — no layout thrash
+ */
 
 .card {
+  /* Local tokens aligned to brand orange + warm neutrals */
+  --pc-ink: #1a1a1a;
+  --pc-muted: #6b7280;
+  --pc-soft: #9ca3af;
+  --pc-border: #e8e4de;
+  --pc-surface: #ffffff;
+  --pc-page: #f7f5f1;
   --pc-orange: #ff7a00;
   --pc-orange-deep: #e86a00;
-  --pc-gold: #d4af37;
-  --pc-ink: #1f2937;
-  --pc-cream: #fffcf7;
-  --pc-page: #f8f5ee;
-  --pc-green: #16a34a;
-  --pc-muted: #6b7280;
-  --pc-radius: 28px;
+  --pc-green: #15803d;
+  --pc-green-bg: #ecfdf3;
+  --pc-radius: 20px;
+  --pc-pad: 20px;
+  --pc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pc-duration: 350ms;
 
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: 320px;
+  /* Natural height targets ≤540px at 320px width — no hard clip (would hide CTAs) */
   margin-inline: auto;
+  container-type: inline-size;
+  container-name: product-card;
   border-radius: var(--pc-radius);
-  background: rgba(255, 252, 247, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in srgb, var(--pc-gold) 55%, white);
-  box-shadow:
-    0 10px 30px rgba(31, 41, 55, 0.06),
-    0 2px 8px rgba(212, 175, 55, 0.08);
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04), 0 8px 24px rgba(26, 26, 26, 0.04);
   overflow: hidden;
   isolation: isolate;
   transition:
-    box-shadow 300ms ease-out,
-    border-color 300ms ease-out;
+    transform var(--pc-duration) var(--pc-ease),
+    box-shadow var(--pc-duration) var(--pc-ease),
+    border-color var(--pc-duration) var(--pc-ease);
 }
 
 .card:hover,
 .card:focus-within {
+  transform: translateY(-8px);
+  border-color: color-mix(in srgb, var(--pc-border) 70%, #d4d0c8);
   box-shadow:
-    0 22px 48px rgba(31, 41, 55, 0.12),
-    0 0 0 1px color-mix(in srgb, var(--pc-orange) 18%, transparent),
-    0 0 28px rgba(255, 122, 0, 0.14);
-  border-color: color-mix(in srgb, var(--pc-gold) 70%, var(--pc-orange));
+    0 12px 32px rgba(26, 26, 26, 0.08),
+    0 4px 12px rgba(26, 26, 26, 0.04);
 }
 
 .cardSm {
   max-width: 260px;
-  --pc-radius: 22px;
 }
 
 .cardLg {
   max-width: 360px;
 }
 
-/* ── Image hero (~60%) ── */
+/* ── Image (~62% of card) ── */
 .media {
   position: relative;
-  aspect-ratio: 1 / 0.92;
-  background: linear-gradient(180deg, #fff 0%, var(--pc-cream) 100%);
+  flex: 0 0 auto;
+  /* Square-ish hero; with ~320×520 card this is ~62% height */
+  aspect-ratio: 1 / 1;
+  max-height: 340px;
+  background: linear-gradient(180deg, #ffffff 0%, var(--pc-page) 100%);
   overflow: hidden;
 }
 
@@ -64,41 +77,46 @@
   inset: 0;
 }
 
+.mediaLink:focus-visible {
+  outline: 2px solid var(--pc-orange);
+  outline-offset: -2px;
+}
+
 .imageWrap {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 1.25rem 1rem 0.75rem;
+  padding: 20px 16px 12px;
 }
 
 .image {
   object-fit: contain !important;
   object-position: center;
-  transition: transform 300ms ease-out;
+  transition: transform var(--pc-duration) var(--pc-ease);
   will-change: transform;
 }
 
 .card:hover .image,
 .card:focus-within .image {
-  transform: scale(1.05);
+  transform: scale(1.04);
 }
 
 .mediaPlaceholder {
-  width: 56%;
+  width: 48%;
   aspect-ratio: 1;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--pc-page) 80%, #e8e0d4);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pc-page) 70%, #e5e0d8);
 }
 
 .topBar {
   position: absolute;
-  inset: 0.75rem 0.75rem auto;
+  inset: 12px 12px auto;
   z-index: 2;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 8px;
   pointer-events: none;
 }
 
@@ -106,45 +124,48 @@
   pointer-events: auto;
 }
 
-/* ── Badge ── */
+/* ── Badge — 26px pill ── */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.7rem;
+  justify-content: center;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ff8a1a 0%, #ff7a00 55%, #e86a00 100%);
+  background: var(--pc-ink);
   color: #fff;
-  font-size: 0.65rem;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  box-shadow: 0 6px 14px rgba(255, 122, 0, 0.28);
   line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.12);
 }
 
 .badgeIcon {
-  width: 0.85rem;
-  height: 0.85rem;
-  flex-shrink: 0;
+  display: none;
 }
 
-/* ── Wishlist glass ── */
+/* ── Wishlist 44×44 glass ── */
 .wishlist {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: var(--pc-ink);
-  box-shadow: 0 4px 12px rgba(31, 41, 55, 0.08);
+  box-shadow: 0 2px 10px rgba(26, 26, 26, 0.06);
+  cursor: pointer;
   transition:
-    background 300ms ease-out,
-    color 300ms ease-out,
-    border-color 300ms ease-out;
+    background var(--pc-duration) var(--pc-ease),
+    color var(--pc-duration) var(--pc-ease),
+    border-color var(--pc-duration) var(--pc-ease),
+    box-shadow var(--pc-duration) var(--pc-ease);
 }
 
 .wishlist:hover,
@@ -153,10 +174,11 @@
   border-color: var(--pc-orange);
   color: #fff;
   outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.28), 0 4px 14px rgba(255, 122, 0, 0.35);
 }
 
-.wishlist:focus-visible {
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35);
+.card:hover .wishlist:not(.wishlistActive):not(:hover) {
+  box-shadow: 0 0 16px rgba(255, 122, 0, 0.22), 0 2px 10px rgba(26, 26, 26, 0.06);
 }
 
 .wishlistActive {
@@ -166,8 +188,8 @@
 }
 
 .wishlistIcon {
-  width: 1rem;
-  height: 1rem;
+  width: 18px;
+  height: 18px;
 }
 
 .wishlistIconFilled {
@@ -176,20 +198,21 @@
 
 .compare {
   position: absolute;
-  top: 3.35rem;
-  right: 0.75rem;
+  top: 64px;
+  right: 12px;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
   color: var(--pc-ink);
   opacity: 0;
-  transition: opacity 300ms ease-out;
+  cursor: pointer;
+  transition: opacity var(--pc-duration) var(--pc-ease);
 }
 
 .card:hover .compare,
@@ -201,99 +224,69 @@
 .compare:focus-visible {
   opacity: 1;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.4);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35);
 }
 
-/* ── Railway divider ── */
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0 1rem;
-  margin-top: -2px;
-}
-
-.dividerRail {
-  flex: 1;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--pc-gold) 75%, transparent),
-    var(--pc-gold),
-    color-mix(in srgb, var(--pc-gold) 75%, transparent),
-    transparent
-  );
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
-  position: relative;
-}
-
-.dividerRail::before,
-.dividerRail::after {
-  content: '';
+.quickView {
   position: absolute;
-  top: -2px;
-  width: 100%;
-  height: 1px;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0,
-    transparent 6px,
-    color-mix(in srgb, var(--pc-gold) 45%, transparent) 6px,
-    color-mix(in srgb, var(--pc-gold) 45%, transparent) 8px
-  );
-  opacity: 0.7;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--pc-duration) var(--pc-ease);
 }
 
-.dividerRail::after {
-  top: 3px;
+.card:hover .quickView,
+.card:focus-within .quickView {
+  opacity: 1;
 }
 
-.dividerEngine {
-  width: 1.35rem;
-  height: 1.35rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--pc-gold) 70%, white);
-  background:
-    radial-gradient(circle at 50% 45%, #fff8e7 0%, #f5e6b8 55%, #d4af37 100%);
-  box-shadow: 0 2px 6px rgba(212, 175, 55, 0.35);
-  flex-shrink: 0;
-  position: relative;
-}
-
-.dividerEngine::before {
-  content: '🚂';
-  position: absolute;
-  inset: 0;
+.quickViewBtn {
   display: grid;
   place-items: center;
-  font-size: 0.55rem;
-  line-height: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  color: var(--pc-ink);
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(26, 26, 26, 0.06);
+}
+
+.quickViewBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35);
 }
 
 /* ── Body ── */
 .body {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.85rem 1rem 0.35rem;
+  flex: 1 1 auto;
+  gap: 8px;
+  padding: 16px var(--pc-pad) 12px;
+  min-height: 0;
 }
 
 .brand {
   margin: 0;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--pc-gold) 70%, #8a7340);
+  color: var(--pc-muted);
+  line-height: 1.2;
 }
 
 .title {
   margin: 0;
   color: var(--pc-ink);
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -315,12 +308,11 @@
   border-radius: 4px;
 }
 
-/* ── Rating ── */
+/* Rating kept compact if ever re-enabled via props */
 .rating {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .stars {
@@ -329,8 +321,8 @@
 }
 
 .star {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 12px;
+  height: 12px;
 }
 
 .starFilled {
@@ -344,7 +336,7 @@
 }
 
 .ratingText {
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 600;
   color: var(--pc-ink);
 }
@@ -354,85 +346,86 @@
   color: var(--pc-muted);
 }
 
-/* ── Price ── */
+/* ── Price — second hero ── */
 .priceRow {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.45rem 0.55rem;
+  gap: 8px 10px;
+  margin-top: 4px;
 }
 
 .priceCurrent {
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: var(--pc-orange);
-  letter-spacing: -0.02em;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--pc-ink);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .priceCompare {
-  font-size: 0.85rem;
-  color: var(--pc-muted);
+  font-size: 14px;
+  color: var(--pc-soft);
   text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
 }
 
 .priceDiscount {
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pc-green) 12%, white);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--pc-green-bg);
   color: var(--pc-green);
-  font-size: 0.68rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
-/* ── Dispatch ── */
+/* ── Dispatch — single muted row ── */
 .dispatch {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  margin-top: 0.15rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--pc-page) 85%, #f0e6d4);
-  border: 1px solid color-mix(in srgb, var(--pc-gold) 25%, transparent);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  min-height: 16px;
 }
 
 .dispatchIcon {
-  width: 0.95rem;
-  height: 0.95rem;
-  color: #8b6914;
-  flex-shrink: 0;
+  display: none;
 }
 
 .dispatchText {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 12px;
   line-height: 1.35;
-  color: #5c4a28;
-}
-
-.dispatchLabel {
-  font-weight: 700;
-  margin-right: 0.25rem;
-}
-
-.dispatchEta {
-  font-weight: 600;
-}
-
-.dispatchFree {
   color: var(--pc-muted);
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dispatchLabel,
+.dispatchEta,
+.dispatchFree {
+  font-weight: inherit;
+  color: inherit;
 }
 
 /* ── Actions ── */
 .actions {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem 0.35rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px var(--pc-pad) var(--pc-pad);
+  margin-top: auto;
 }
 
 .btnPrimary,
@@ -440,101 +433,121 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-height: 2.6rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 14px;
-  font-size: 0.78rem;
-  font-weight: 700;
+  gap: 6px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0.01em;
+  white-space: nowrap;
   cursor: pointer;
   transition:
-    transform 300ms ease-out,
-    box-shadow 300ms ease-out,
-    background 300ms ease-out,
-    border-color 300ms ease-out;
+    filter var(--pc-duration) var(--pc-ease),
+    background var(--pc-duration) var(--pc-ease),
+    border-color var(--pc-duration) var(--pc-ease),
+    box-shadow var(--pc-duration) var(--pc-ease),
+    color var(--pc-duration) var(--pc-ease);
 }
 
 .btnPrimary {
   border: none;
   color: #fff;
-  background: linear-gradient(135deg, #ff9a3d 0%, #ff7a00 48%, #e86a00 100%);
-  box-shadow: 0 8px 18px rgba(255, 122, 0, 0.28);
+  background: var(--pc-orange);
+  box-shadow: 0 4px 12px rgba(255, 122, 0, 0.22);
 }
 
 .btnPrimary:hover:not(:disabled),
 .btnPrimary:focus-visible:not(:disabled) {
-  box-shadow: 0 10px 24px rgba(255, 122, 0, 0.42);
-  transform: translateY(-1px);
+  filter: brightness(1.05);
   outline: none;
+  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.32);
+}
+
+.btnPrimary:focus-visible:not(:disabled) {
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35), 0 6px 16px rgba(255, 122, 0, 0.32);
 }
 
 .btnSecondary {
-  border: 1.5px solid color-mix(in srgb, var(--pc-gold) 75%, #b8952c);
-  background: linear-gradient(180deg, #fffdf8 0%, #f7efdc 100%);
+  border: 1px solid var(--pc-border);
+  background: #fff;
   color: var(--pc-ink);
 }
 
 .btnSecondary:hover:not(:disabled),
 .btnSecondary:focus-visible:not(:disabled) {
-  border-color: var(--pc-orange);
-  color: var(--pc-orange-deep);
+  filter: brightness(1.05);
+  border-color: color-mix(in srgb, var(--pc-border) 40%, var(--pc-ink));
   outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.15);
+}
+
+.btnSecondary:focus-visible:not(:disabled) {
+  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.12);
 }
 
 .btnPrimary:disabled,
 .btnSecondary:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
+  filter: none;
   box-shadow: none;
 }
 
 .btnIcon {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 
-/* ── Trust ── */
-.trust {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.35rem 0.7rem;
-  padding: 0.35rem 0.85rem 0.85rem;
-  list-style: none;
-  margin: 0;
+.btnLabelFull {
+  display: inline;
 }
 
-.trustItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  font-size: 0.62rem;
-  color: var(--pc-muted);
-  font-weight: 500;
+.btnLabelShort {
+  display: none;
 }
 
-.trustCheck {
-  width: 0.7rem;
-  height: 0.7rem;
-  color: var(--pc-green);
+/* Narrow grid columns: stack CTAs so labels never wrap */
+@container product-card (max-width: 260px) {
+  .actions {
+    grid-template-columns: 1fr;
+  }
+
+  .media {
+    aspect-ratio: 1 / 0.95;
+  }
+
+  .title {
+    font-size: 15px;
+  }
+
+  .priceCurrent {
+    font-size: 22px;
+  }
+
+  .btnLabelFull {
+    display: none;
+  }
+
+  .btnLabelShort {
+    display: inline;
+  }
 }
 
-.quickView {
-  position: absolute;
-  left: 0.75rem;
-  bottom: 0.75rem;
-  z-index: 2;
-  opacity: 0;
-  transition: opacity 300ms ease-out;
-}
+@container product-card (max-width: 200px) {
+  .wishlist {
+    width: 36px;
+    height: 36px;
+  }
 
-.card:hover .quickView,
-.card:focus-within .quickView {
-  opacity: 1;
+  .body {
+    padding: 12px 12px 8px;
+  }
+
+  .actions {
+    padding: 4px 12px 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -546,6 +559,11 @@
   .compare,
   .quickView {
     transition: none !important;
+  }
+
+  .card:hover,
+  .card:focus-within {
+    transform: none;
   }
 
   .card:hover .image,

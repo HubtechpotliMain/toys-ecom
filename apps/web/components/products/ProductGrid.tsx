@@ -6,8 +6,8 @@ interface ProductGridProps {
 }
 
 /**
- * Responsive boarding-pass grid:
- * mobile 2 · tablet 3 · laptop 4 · desktop 5
+ * Responsive product grid tuned for ~320px cards:
+ * mobile 2 · tablet 3 · laptop 4 · wide 5
  */
 export function ProductGrid({ products }: ProductGridProps) {
   if (!products?.length) {

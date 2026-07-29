@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Storefront ProductCard — Luxury Boarding Pass design.
+ * Storefront ProductCard — premium image-first design.
  * Re-exports the flagship card so existing imports keep working.
  */
-export { BoardingPassProductCard as ProductCard } from './card';
+export { PremiumProductCard as ProductCard } from './card';
 export type { ProductCardProps } from './card';

@@ -1,6 +1,5 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
 import { ShoppingCart, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
@@ -13,6 +12,7 @@ interface ProductCardActionsProps {
   className?: string;
 }
 
+/** Equal 44px CTAs — short labels kick in under @container 260px so text never wraps */
 export function ProductCardActions({
   onAddToCart,
   onBuyNow,
@@ -20,17 +20,8 @@ export function ProductCardActions({
   disabled = false,
   className,
 }: ProductCardActionsProps) {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
-    <motion.div
-      className={cn(styles.actions, className)}
-      variants={{
-        rest: { y: 0 },
-        hover: shouldReduceMotion ? { y: 0 } : { y: -4 },
-      }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-    >
+    <div className={cn(styles.actions, className)}>
       <button
         type="button"
         className={styles.btnPrimary}
@@ -43,7 +34,8 @@ export function ProductCardActions({
         aria-label="Add to cart"
       >
         <ShoppingCart className={styles.btnIcon} aria-hidden />
-        {adding ? 'Adding…' : 'Add to Cart'}
+        <span className={styles.btnLabelFull}>{adding ? 'Adding…' : 'Add to Cart'}</span>
+        <span className={styles.btnLabelShort}>{adding ? '…' : 'Cart'}</span>
       </button>
       <button
         type="button"
@@ -57,8 +49,9 @@ export function ProductCardActions({
         aria-label="Buy now"
       >
         <Zap className={styles.btnIcon} aria-hidden />
-        Buy Now
+        <span className={styles.btnLabelFull}>Buy Now</span>
+        <span className={styles.btnLabelShort}>Buy</span>
       </button>
-    </motion.div>
+    </div>
   );
 }
