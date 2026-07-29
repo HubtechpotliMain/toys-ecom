@@ -1,73 +1,60 @@
-/**
- * Khilona Junction — Flagship Product Card
- * Hierarchy: Image → Name → Price → Add to Cart
- * Spacing system: 8 / 12 / 16 / 20
- * Hover: GPU transform only (translateY / scale) — no layout thrash
- */
+/* Luxury Boarding Pass — Khilona Junction product card */
 
 .card {
-  /* Local tokens aligned to brand orange + warm neutrals */
-  --pc-ink: #1a1a1a;
-  --pc-muted: #6b7280;
-  --pc-soft: #9ca3af;
-  --pc-border: #e8e4de;
-  --pc-surface: #ffffff;
-  --pc-page: #f7f5f1;
   --pc-orange: #ff7a00;
   --pc-orange-deep: #e86a00;
-  --pc-green: #15803d;
-  --pc-green-bg: #ecfdf3;
-  --pc-radius: 20px;
-  --pc-pad: 20px;
-  --pc-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --pc-duration: 350ms;
+  --pc-gold: #d4af37;
+  --pc-ink: #1f2937;
+  --pc-cream: #fffcf7;
+  --pc-page: #f8f5ee;
+  --pc-green: #16a34a;
+  --pc-muted: #6b7280;
+  --pc-radius: 24px;
 
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: 320px;
-  /* Natural height targets ≤540px at 320px width — no hard clip (would hide CTAs) */
   margin-inline: auto;
-  container-type: inline-size;
-  container-name: product-card;
   border-radius: var(--pc-radius);
-  background: var(--pc-surface);
-  border: 1px solid var(--pc-border);
-  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04), 0 8px 24px rgba(26, 26, 26, 0.04);
+  background: rgba(255, 252, 247, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--pc-gold) 45%, white);
+  box-shadow:
+    0 8px 24px rgba(31, 41, 55, 0.05),
+    0 2px 6px rgba(212, 175, 55, 0.06);
   overflow: hidden;
   isolation: isolate;
   transition:
-    transform var(--pc-duration) var(--pc-ease),
-    box-shadow var(--pc-duration) var(--pc-ease),
-    border-color var(--pc-duration) var(--pc-ease);
+    box-shadow 350ms ease-out,
+    border-color 350ms ease-out;
 }
 
 .card:hover,
 .card:focus-within {
-  transform: translateY(-8px);
-  border-color: color-mix(in srgb, var(--pc-border) 70%, #d4d0c8);
   box-shadow:
-    0 12px 32px rgba(26, 26, 26, 0.08),
-    0 4px 12px rgba(26, 26, 26, 0.04);
+    0 18px 40px rgba(31, 41, 55, 0.1),
+    0 0 0 1px color-mix(in srgb, var(--pc-orange) 14%, transparent),
+    0 0 22px rgba(255, 122, 0, 0.1);
+  border-color: color-mix(in srgb, var(--pc-gold) 65%, var(--pc-orange));
 }
 
 .cardSm {
   max-width: 260px;
+  --pc-radius: 22px;
 }
 
 .cardLg {
   max-width: 360px;
 }
 
-/* ── Image (~62% of card) ── */
+/* ── Image hero (~62%) ── */
 .media {
   position: relative;
-  flex: 0 0 auto;
-  /* Square-ish hero; with ~320×520 card this is ~62% height */
   aspect-ratio: 1 / 1;
-  max-height: 340px;
-  background: linear-gradient(180deg, #ffffff 0%, var(--pc-page) 100%);
+  background: linear-gradient(180deg, #fff 0%, var(--pc-cream) 100%);
   overflow: hidden;
 }
 
@@ -77,23 +64,18 @@
   inset: 0;
 }
 
-.mediaLink:focus-visible {
-  outline: 2px solid var(--pc-orange);
-  outline-offset: -2px;
-}
-
 .imageWrap {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 20px 16px 12px;
+  padding: 1.35rem 1.1rem 1rem;
 }
 
 .image {
   object-fit: contain !important;
   object-position: center;
-  transition: transform var(--pc-duration) var(--pc-ease);
+  transition: transform 350ms ease-out;
   will-change: transform;
 }
 
@@ -103,20 +85,20 @@
 }
 
 .mediaPlaceholder {
-  width: 48%;
+  width: 56%;
   aspect-ratio: 1;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--pc-page) 70%, #e5e0d8);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pc-page) 80%, #e8e0d4);
 }
 
 .topBar {
   position: absolute;
-  inset: 12px 12px auto;
+  inset: 0.75rem 0.75rem auto;
   z-index: 2;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0.5rem;
   pointer-events: none;
 }
 
@@ -124,48 +106,46 @@
   pointer-events: auto;
 }
 
-/* ── Badge — 26px pill ── */
+/* ── Badge ── */
 .badge {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.25rem;
   height: 26px;
-  padding: 0 10px;
+  padding: 0 0.65rem;
   border-radius: 999px;
-  background: var(--pc-ink);
+  background: linear-gradient(135deg, #ff8a1a 0%, #ff7a00 55%, #e86a00 100%);
   color: #fff;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(255, 122, 0, 0.24);
   line-height: 1;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.12);
 }
 
 .badgeIcon {
-  display: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
 }
 
-/* ── Wishlist 44×44 glass ── */
+/* ── Wishlist glass ── */
 .wishlist {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(10px);
   color: var(--pc-ink);
-  box-shadow: 0 2px 10px rgba(26, 26, 26, 0.06);
-  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(31, 41, 55, 0.08);
   transition:
-    background var(--pc-duration) var(--pc-ease),
-    color var(--pc-duration) var(--pc-ease),
-    border-color var(--pc-duration) var(--pc-ease),
-    box-shadow var(--pc-duration) var(--pc-ease);
+    background 300ms ease-out,
+    color 300ms ease-out,
+    border-color 300ms ease-out;
 }
 
 .wishlist:hover,
@@ -174,11 +154,10 @@
   border-color: var(--pc-orange);
   color: #fff;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.28), 0 4px 14px rgba(255, 122, 0, 0.35);
 }
 
-.card:hover .wishlist:not(.wishlistActive):not(:hover) {
-  box-shadow: 0 0 16px rgba(255, 122, 0, 0.22), 0 2px 10px rgba(26, 26, 26, 0.06);
+.wishlist:focus-visible {
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35);
 }
 
 .wishlistActive {
@@ -188,8 +167,8 @@
 }
 
 .wishlistIcon {
-  width: 18px;
-  height: 18px;
+  width: 1rem;
+  height: 1rem;
 }
 
 .wishlistIconFilled {
@@ -198,21 +177,20 @@
 
 .compare {
   position: absolute;
-  top: 64px;
-  right: 12px;
+  top: 3.35rem;
+  right: 0.75rem;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(10px);
   color: var(--pc-ink);
   opacity: 0;
-  cursor: pointer;
-  transition: opacity var(--pc-duration) var(--pc-ease);
+  transition: opacity 300ms ease-out;
 }
 
 .card:hover .compare,
@@ -224,69 +202,99 @@
 .compare:focus-visible {
   opacity: 1;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.4);
 }
 
-.quickView {
+/* ── Railway divider ── */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 1rem;
+  margin-top: -2px;
+}
+
+.dividerRail {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--pc-gold) 75%, transparent),
+    var(--pc-gold),
+    color-mix(in srgb, var(--pc-gold) 75%, transparent),
+    transparent
+  );
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  position: relative;
+}
+
+.dividerRail::before,
+.dividerRail::after {
+  content: '';
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 2;
-  opacity: 0;
-  transition: opacity var(--pc-duration) var(--pc-ease);
+  top: -2px;
+  width: 100%;
+  height: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent 6px,
+    color-mix(in srgb, var(--pc-gold) 45%, transparent) 6px,
+    color-mix(in srgb, var(--pc-gold) 45%, transparent) 8px
+  );
+  opacity: 0.7;
 }
 
-.card:hover .quickView,
-.card:focus-within .quickView {
-  opacity: 1;
+.dividerRail::after {
+  top: 3px;
 }
 
-.quickViewBtn {
+.dividerEngine {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--pc-gold) 70%, white);
+  background:
+    radial-gradient(circle at 50% 45%, #fff8e7 0%, #f5e6b8 55%, #d4af37 100%);
+  box-shadow: 0 2px 6px rgba(212, 175, 55, 0.35);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.dividerEngine::before {
+  content: '🚂';
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(12px);
-  color: var(--pc-ink);
-  cursor: pointer;
-  box-shadow: 0 2px 10px rgba(26, 26, 26, 0.06);
-}
-
-.quickViewBtn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35);
+  font-size: 0.55rem;
+  line-height: 1;
 }
 
 /* ── Body ── */
 .body {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  gap: 8px;
-  padding: 16px var(--pc-pad) 12px;
-  min-height: 0;
+  gap: 0.5rem;
+  padding: 0.85rem 1.15rem 0.4rem;
 }
 
 .brand {
   margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--pc-muted);
-  line-height: 1.2;
+  color: color-mix(in srgb, var(--pc-gold) 70%, #8a7340);
 }
 
 .title {
   margin: 0;
   color: var(--pc-ink);
-  font-size: 18px;
+  font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -308,11 +316,12 @@
   border-radius: 4px;
 }
 
-/* Rating kept compact if ever re-enabled via props */
+/* ── Rating ── */
 .rating {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.4rem;
+  flex-wrap: wrap;
 }
 
 .stars {
@@ -321,8 +330,8 @@
 }
 
 .star {
-  width: 12px;
-  height: 12px;
+  width: 0.85rem;
+  height: 0.85rem;
 }
 
 .starFilled {
@@ -336,7 +345,7 @@
 }
 
 .ratingText {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--pc-ink);
 }
@@ -346,27 +355,26 @@
   color: var(--pc-muted);
 }
 
-/* ── Price — second hero ── */
+/* ── Price ── */
 .priceRow {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px 10px;
-  margin-top: 4px;
+  gap: 0.4rem 0.55rem;
 }
 
 .priceCurrent {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--pc-ink);
-  letter-spacing: -0.03em;
-  line-height: 1;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--pc-orange);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .priceCompare {
-  font-size: 14px;
-  color: var(--pc-soft);
+  font-size: 0.8125rem;
+  color: var(--pc-muted);
   text-decoration: line-through;
   font-variant-numeric: tabular-nums;
 }
@@ -374,58 +382,61 @@
 .priceDiscount {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--pc-green-bg);
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc-green) 12%, white);
   color: var(--pc-green);
-  font-size: 12px;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  white-space: nowrap;
 }
 
-/* ── Dispatch — single muted row ── */
+/* ── Dispatch ── */
 .dispatch {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  min-height: 16px;
+  gap: 0.4rem;
+  margin-top: 0.1rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pc-page) 80%, #f0e6d4);
+  border: 1px solid color-mix(in srgb, var(--pc-gold) 20%, transparent);
 }
 
 .dispatchIcon {
-  display: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: #8b6914;
+  flex-shrink: 0;
 }
 
 .dispatchText {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.6875rem;
   line-height: 1.35;
-  color: var(--pc-muted);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #5c4a28;
 }
 
-.dispatchLabel,
-.dispatchEta,
+.dispatchLabel {
+  font-weight: 700;
+  margin-right: 0.25rem;
+}
+
+.dispatchEta {
+  font-weight: 600;
+}
+
 .dispatchFree {
-  font-weight: inherit;
-  color: inherit;
+  color: var(--pc-muted);
+  font-weight: 500;
 }
 
 /* ── Actions ── */
 .actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  padding: 8px var(--pc-pad) var(--pc-pad);
-  margin-top: auto;
+  gap: 0.5rem;
+  padding: 0.65rem 1.15rem 1rem;
 }
 
 .btnPrimary,
@@ -433,121 +444,79 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 10px;
+  gap: 0.35rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
   border-radius: 12px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 700;
   letter-spacing: 0.01em;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    filter var(--pc-duration) var(--pc-ease),
-    background var(--pc-duration) var(--pc-ease),
-    border-color var(--pc-duration) var(--pc-ease),
-    box-shadow var(--pc-duration) var(--pc-ease),
-    color var(--pc-duration) var(--pc-ease);
+    transform 350ms ease-out,
+    box-shadow 350ms ease-out,
+    filter 350ms ease-out,
+    background 350ms ease-out,
+    border-color 350ms ease-out;
 }
 
 .btnPrimary {
   border: none;
   color: #fff;
-  background: var(--pc-orange);
-  box-shadow: 0 4px 12px rgba(255, 122, 0, 0.22);
+  background: linear-gradient(135deg, #ff9a3d 0%, #ff7a00 48%, #e86a00 100%);
+  box-shadow: 0 8px 18px rgba(255, 122, 0, 0.28);
 }
 
 .btnPrimary:hover:not(:disabled),
 .btnPrimary:focus-visible:not(:disabled) {
+  box-shadow: 0 10px 24px rgba(255, 122, 0, 0.42);
   filter: brightness(1.05);
+  transform: translateY(-1px);
   outline: none;
-  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.32);
-}
-
-.btnPrimary:focus-visible:not(:disabled) {
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.35), 0 6px 16px rgba(255, 122, 0, 0.32);
 }
 
 .btnSecondary {
-  border: 1px solid var(--pc-border);
-  background: #fff;
+  border: 1.5px solid color-mix(in srgb, var(--pc-gold) 75%, #b8952c);
+  background: linear-gradient(180deg, #fffdf8 0%, #f7efdc 100%);
   color: var(--pc-ink);
 }
 
 .btnSecondary:hover:not(:disabled),
 .btnSecondary:focus-visible:not(:disabled) {
-  filter: brightness(1.05);
-  border-color: color-mix(in srgb, var(--pc-border) 40%, var(--pc-ink));
+  border-color: var(--pc-orange);
+  color: var(--pc-orange-deep);
   outline: none;
-}
-
-.btnSecondary:focus-visible:not(:disabled) {
-  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.12);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.15);
 }
 
 .btnPrimary:disabled,
 .btnSecondary:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
-  filter: none;
+  transform: none;
   box-shadow: none;
 }
 
 .btnIcon {
-  width: 16px;
-  height: 16px;
+  width: 0.95rem;
+  height: 0.95rem;
   flex-shrink: 0;
 }
 
-.btnLabelFull {
-  display: inline;
+.quickView {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
 }
 
-.btnLabelShort {
-  display: none;
-}
-
-/* Narrow grid columns: stack CTAs so labels never wrap */
-@container product-card (max-width: 260px) {
-  .actions {
-    grid-template-columns: 1fr;
-  }
-
-  .media {
-    aspect-ratio: 1 / 0.95;
-  }
-
-  .title {
-    font-size: 15px;
-  }
-
-  .priceCurrent {
-    font-size: 22px;
-  }
-
-  .btnLabelFull {
-    display: none;
-  }
-
-  .btnLabelShort {
-    display: inline;
-  }
-}
-
-@container product-card (max-width: 200px) {
-  .wishlist {
-    width: 36px;
-    height: 36px;
-  }
-
-  .body {
-    padding: 12px 12px 8px;
-  }
-
-  .actions {
-    padding: 4px 12px 12px;
-  }
+.card:hover .quickView,
+.card:focus-within .quickView {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -559,11 +528,6 @@
   .compare,
   .quickView {
     transition: none !important;
-  }
-
-  .card:hover,
-  .card:focus-within {
-    transform: none;
   }
 
   .card:hover .image,

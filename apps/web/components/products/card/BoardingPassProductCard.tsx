@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Eye, Scale } from 'lucide-react';
 import { calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -11,7 +12,9 @@ import { useCompare } from '@/hooks/use-compare';
 import { useCart } from '@/hooks/use-cart';
 import { OptimizedImage } from '@/components/performance/OptimizedImage';
 import { IMAGE_SIZE_PRESETS } from '@/lib/image-utils';
+import { RailwayDivider } from './RailwayDivider';
 import { ProductBadge } from './ProductBadge';
+import { ProductRating } from './ProductRating';
 import { ProductPrice } from './ProductPrice';
 import { ProductDispatch } from './ProductDispatch';
 import { ProductCardActions } from './ProductCardActions';
@@ -19,6 +22,7 @@ import { ProductCardWishlist } from './ProductCardWishlist';
 import {
   resolveBadge,
   resolveDispatch,
+  resolveRating,
   type ProductCardProps,
 } from './types';
 import styles from './product-card.module.css';
@@ -28,15 +32,10 @@ function isRealVariantId(id?: string): id is string {
 }
 
 /**
- * Flagship storefront product card — image-first, Apple-grade scan hierarchy.
- *
- * Architecture notes:
- * - Client boundary only for cart / wishlist / compare interactions.
- * - Hover elevation & image scale are CSS (GPU) so dense grids stay cheap.
- * - Railway personality lives in a 12px dispatch row — never a chrome band.
- * - Trust copy (genuine / secure / returns) belongs on PDP / footer, not every tile.
+ * Flagship Luxury Boarding Pass product card — Khilona Junction.
+ * Familiar CTAs (Add to Cart / Buy Now) with railway-branded supporting UI.
  */
-export function PremiumProductCard({
+export function BoardingPassProductCard({
   product,
   size = 'md',
   showQuickView,
@@ -51,6 +50,7 @@ export function PremiumProductCard({
   onBuyNow,
 }: ProductCardProps) {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const { addItem, isAdding } = useCart();
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem } = useCompare();
@@ -66,6 +66,7 @@ export function PremiumProductCard({
     () => calculateDiscount(product.basePrice, product.compareAtPrice),
     [product.basePrice, product.compareAtPrice],
   );
+  const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
   const dispatchEta = useMemo(() => resolveDispatch(product), [product]);
 
@@ -121,7 +122,18 @@ export function PremiumProductCard({
     size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
 
   return (
-    <article className={cn(styles.card, sizeClass)}>
+    <motion.article
+      className={cn(styles.card, sizeClass)}
+      initial="rest"
+      whileHover="hover"
+      animate="rest"
+      variants={{
+        rest: { y: 0, scale: 1 },
+        hover: shouldReduceMotion
+          ? { y: 0, scale: 1 }
+          : { y: -8, scale: 1.01, transition: { duration: 0.35, ease: 'easeOut' } },
+      }}
+    >
       <div className={styles.media}>
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>
@@ -159,36 +171,41 @@ export function PremiumProductCard({
               handleCompare();
             }}
           >
-            <Scale className="h-3.5 w-3.5" aria-hidden />
+            <Scale className="h-3.5 w-3.5" />
           </button>
         ) : null}
 
         {quickViewEnabled && onQuickView ? (
-          <div className={styles.quickView}>
-            <button
-              type="button"
-              className={styles.quickViewBtn}
-              aria-label={`Quick view ${product.name}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onQuickView();
-              }}
-            >
-              <Eye className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
+          <button
+            type="button"
+            className={styles.quickView}
+            aria-label={`Quick view ${product.name}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onQuickView();
+            }}
+          >
+            <span className={styles.wishlist}>
+              <Eye className={styles.wishlistIcon} />
+            </span>
+          </button>
         ) : null}
       </div>
 
+      <RailwayDivider />
+
       <div className={styles.body}>
         {product.brandName ? <p className={styles.brand}>{product.brandName}</p> : null}
-
         <h3 className={styles.title}>
           <Link href={href} className={styles.titleLink}>
             {product.name}
           </Link>
         </h3>
+
+        {rating != null && rating > 0 ? (
+          <ProductRating rating={rating} reviewCount={product.reviewCount} />
+        ) : null}
 
         <ProductPrice
           price={product.basePrice}
@@ -208,9 +225,6 @@ export function PremiumProductCard({
         adding={isAdding}
         disabled={product.inStock === false}
       />
-    </article>
+    </motion.article>
   );
 }
-
-/** @deprecated Prefer PremiumProductCard — kept for any deep imports */
-export const BoardingPassProductCard = PremiumProductCard;

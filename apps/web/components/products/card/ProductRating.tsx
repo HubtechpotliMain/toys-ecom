@@ -29,7 +29,7 @@ export function ProductRating({ rating, reviewCount, className }: ProductRatingP
         {reviewCount != null && reviewCount > 0 ? (
           <span className={styles.reviewCount}>
             {' '}
-            ({reviewCount.toLocaleString('en-IN')} Reviews)
+            ({reviewCount.toLocaleString('en-IN')})
           </span>
         ) : null}
       </span>
