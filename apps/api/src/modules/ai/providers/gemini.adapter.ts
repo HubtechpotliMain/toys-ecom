@@ -87,7 +87,21 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
       ),
     ]);
 
-    const content = res.text ?? '';
+    const fromParts = (
+      res as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      }
+    ).candidates
+      ?.flatMap((c) => c.content?.parts ?? [])
+      .map((p) => p.text ?? '')
+      .join('')
+      .trim();
+    const content = (res.text ?? fromParts ?? '').trim();
+    if (!content) {
+      throw new Error(
+        `Gemini returned empty content (model=${params.model}). Try again or switch GEMINI_FAST_MODEL.`,
+      );
+    }
     const usage = (res as { usageMetadata?: GeminiUsageMetadata }).usageMetadata;
     const promptTokens = usage?.promptTokenCount ?? 0;
     const completionTokens = usage?.candidatesTokenCount ?? 0;

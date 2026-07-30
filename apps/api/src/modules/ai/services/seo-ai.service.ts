@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { AiRepository } from '../ai.repository';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
+import { normalizeSeoMetaFields } from '../gateway/parse-ai-json';
 import { AiContentService } from './ai-content.service';
 import { ProviderManagerService } from '../providers/provider-manager.service';
 
@@ -95,7 +96,7 @@ Return JSON only, no markdown.`;
         feature: 'product_meta',
         promptSlug: 'seo.product_meta',
         variables,
-        temperature: 0.7,
+        temperature: 0.4,
         skipCache: true,
         userId: adminUserId,
         metadata: { entityType: 'product', entityId: productId },
@@ -114,7 +115,7 @@ Return JSON only, no markdown.`;
         feature: 'product_meta',
         messages: [{ role: 'user', content: inlinePrompt }],
         responseFormat: 'json',
-        temperature: 0.7,
+        temperature: 0.4,
         skipCache: true,
         userId: adminUserId,
         metadata: { entityType: 'product', entityId: productId },
@@ -127,10 +128,12 @@ Return JSON only, no markdown.`;
       );
     }
 
-    const parsed = (result.parsed ?? {}) as Record<string, string>;
-    const metaTitle = fields.includes('meta_title') ? (parsed.meta_title ?? '').trim() : undefined;
+    const normalized = normalizeSeoMetaFields(
+      (result.parsed ?? {}) as Record<string, unknown>,
+    );
+    const metaTitle = fields.includes('meta_title') ? normalized.meta_title : undefined;
     const metaDescription = fields.includes('meta_description')
-      ? (parsed.meta_description ?? '').trim()
+      ? normalized.meta_description
       : undefined;
 
     const needsTitle = fields.includes('meta_title');
@@ -238,7 +241,7 @@ Return JSON only, no markdown.`;
         description: (input.description ?? '').slice(0, 600),
         fields: input.fields.join(', '),
       },
-      temperature: 0.65,
+      temperature: 0.4,
       skipCache: true,
       userId: adminUserId,
       metadata: { pageType: input.pageType, path: input.path },
@@ -250,10 +253,12 @@ Return JSON only, no markdown.`;
       );
     }
 
-    const parsed = (result.parsed ?? {}) as Record<string, string>;
-    const metaTitle = input.fields.includes('meta_title') ? (parsed.meta_title ?? '').trim() : undefined;
+    const normalized = normalizeSeoMetaFields(
+      (result.parsed ?? {}) as Record<string, unknown>,
+    );
+    const metaTitle = input.fields.includes('meta_title') ? normalized.meta_title : undefined;
     const metaDescription = input.fields.includes('meta_description')
-      ? (parsed.meta_description ?? '').trim()
+      ? normalized.meta_description
       : undefined;
 
     const needsTitle = input.fields.includes('meta_title');

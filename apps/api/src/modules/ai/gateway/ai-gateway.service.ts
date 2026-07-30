@@ -22,6 +22,7 @@ import type {
 import { AiConcurrencyGate } from './ai-concurrency.gate';
 import { resolveModelForProvider } from '../providers/model-compat';
 import { resolveGeminiTier } from '../config/model-router';
+import { parseAiJson } from './parse-ai-json';
 
 @Injectable()
 export class AiGatewayService {
@@ -498,9 +499,21 @@ export class AiGatewayService {
     let parsed: unknown;
     if (prepared.responseFormat === 'json') {
       try {
-        parsed = JSON.parse(result.content);
-      } catch {
-        throw new BadRequestException('AI returned invalid JSON');
+        parsed = parseAiJson(result.content);
+      } catch (err) {
+        this.logger.warn(
+          JSON.stringify({
+            msg: 'ai.invalid_json',
+            provider: result.provider,
+            model: result.model,
+            promptSlug: prepared.promptSlug,
+            contentPreview: (result.content ?? '').slice(0, 400),
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        throw new BadRequestException(
+          err instanceof Error ? err.message : 'AI returned invalid JSON',
+        );
       }
     }
 
