@@ -7,12 +7,12 @@
   isolation: isolate;
   overflow: hidden;
   background: #faf8f5;
-  padding-block: 72px 56px;
+  padding-block: 72px 80px;
 }
 
 @media (min-width: 1024px) {
   .section {
-    padding-block: 96px 72px;
+    padding-block: 96px 80px;
   }
 }
 
@@ -33,7 +33,8 @@
 
 @media (min-width: 1024px) {
   .inner {
-    padding-inline: 32px;
+    /* Stretch cards — less side gutter within 1440 */
+    padding-inline: 24px;
   }
 }
 
@@ -65,30 +66,31 @@
 
 .subtitle {
   margin: 12px 0 0;
-  max-width: 40rem;
+  max-width: 36rem;
   font-size: 1rem;
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.55;
   color: #6b7280;
+  white-space: pre-line;
 }
 
 @media (min-width: 768px) {
   .subtitle {
-    font-size: 1.25rem; /* 20px */
+    font-size: 1.125rem;
   }
 }
 
 .chipRow {
   display: flex;
-  gap: 10px;
+  gap: 8px;
+  /* Heading block → 24px → chips */
   margin: 24px 0 0;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-/* Space between chips and grid — let the section breathe */
 .chipRow::-webkit-scrollbar {
   display: none;
 }
@@ -98,13 +100,13 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  height: 42px;
-  padding-inline: 18px;
+  height: 38px;
+  padding-inline: 16px;
   border: 1px solid #ececec;
   border-radius: 999px;
   background: #f8f8f8;
   color: #374151;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -140,7 +142,8 @@
 .grid {
   display: grid;
   list-style: none;
-  margin: 28px 0 0;
+  /* Chips → 32px → cards */
+  margin: 32px 0 0;
   padding: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -148,7 +151,6 @@
 
 @media (min-width: 768px) {
   .grid {
-    margin-top: 32px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
   }
@@ -157,7 +159,7 @@
 @media (min-width: 1024px) {
   .grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 24px;
+    gap: 22px;
   }
 }
 

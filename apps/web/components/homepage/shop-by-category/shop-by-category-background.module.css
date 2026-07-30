@@ -1,5 +1,5 @@
 /**
- * Decorative station background — barely visible support layer.
+ * Decorative station background — fades into solid ivory at the bottom.
  */
 
 .frame {
@@ -17,10 +17,24 @@
   height: 100%;
   object-fit: cover;
   object-position: center right;
-  /* ~25% quieter than prior 0.22 so toys lead */
-  opacity: 0.14;
+  opacity: 0.12;
   transform: translateZ(0);
   filter: blur(1.5px);
+  /* Soften into ivory before hard edge */
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    rgba(0, 0, 0, 0.15) 75%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    rgba(0, 0, 0, 0.15) 75%,
+    transparent 100%
+  );
 }
 
 .overlay {
@@ -29,9 +43,10 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(250, 248, 245, 0.92) 0%,
-    rgba(250, 248, 245, 0.96) 55%,
-    rgba(250, 248, 245, 0.99) 100%
+    rgba(250, 248, 245, 0.9) 0%,
+    rgba(250, 248, 245, 0.94) 40%,
+    rgba(250, 248, 245, 0.98) 70%,
+    #faf8f5 100%
   );
 }
 
@@ -39,11 +54,11 @@
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: 4rem;
+  height: 3.5rem;
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(250, 248, 245, 1) 0%,
+    #faf8f5 0%,
     transparent 100%
   );
 }
@@ -52,23 +67,27 @@
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 3.5rem;
+  height: 7rem;
   pointer-events: none;
   background: linear-gradient(
     0deg,
-    rgba(250, 248, 245, 1) 0%,
+    #faf8f5 0%,
+    rgba(250, 248, 245, 0.85) 40%,
     transparent 100%
   );
 }
 
 @media (max-width: 1023px) {
   .image {
-    opacity: 0.09;
+    opacity: 0.08;
     object-position: center center;
   }
 
-  .topBlend,
-  .bottomBlend {
+  .topBlend {
     height: 2.5rem;
+  }
+
+  .bottomBlend {
+    height: 5rem;
   }
 }
