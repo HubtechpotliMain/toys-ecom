@@ -1,88 +1,71 @@
 'use client';
 
-import Link from 'next/link';
-import { useState } from 'react';
-import { Button } from '@repo/ui/button';
-import { Input } from '@repo/ui/input';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
-import { cmsApi } from '@/lib/api';
-import { FOOTER_SHOP, FOOTER_HELP, FOOTER_COMPANY, SITE_NAME } from '@/lib/navigation';
-
-function FooterLinkGroup({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
-  return (
-    <div>
-      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
-      <ul className="space-y-2">
-        {links.map((link) => (
-          <li key={link.href}>
-            <Link href={link.href} className="text-sm text-muted-foreground hover:text-joy-700">
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+import { FOOTER_COLORS } from './footer/footer-data';
+import { FooterTrainMarquee, FooterDoodles, RailwayTrackDivider } from './footer/FooterDecor';
+import { FooterCta } from './footer/FooterCta';
+import { FooterNewsletter } from './footer/FooterNewsletter';
+import { FooterColumns } from './footer/FooterColumns';
+import { FooterBrands } from './footer/FooterBrands';
+import { FooterPayments } from './footer/FooterPayments';
+import { FooterSocial } from './footer/FooterSocial';
+import { FooterBottom } from './footer/FooterBottom';
 
 export function Footer() {
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    setStatus('loading');
-    try {
-      await cmsApi.subscribeNewsletter(email);
-      setStatus('success');
-      setEmail('');
-    } catch {
-      setStatus('error');
-    }
-  };
-
   return (
-    <footer className="mt-auto border-t border-border/60 bg-surface-mist/50 shadow-soft">
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <BrandLogoLink height={48} className="inline-block" />
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              India&apos;s premium toy store. Quality, safety, and joy in every box — delivered to your door.
-            </p>
-            <form onSubmit={handleSubscribe} className="mt-4 flex max-w-sm gap-2">
-              <Input
-                type="email"
-                placeholder="Email for offers"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="h-10"
-              />
-              <Button type="submit" disabled={status === 'loading'} className="bg-joy-700 hover:bg-joy-600">
-                Join
-              </Button>
-            </form>
-            {status === 'success' && <p className="mt-2 text-xs text-success">Subscribed!</p>}
-          </div>
-          <FooterLinkGroup title="Explore" links={FOOTER_SHOP} />
-          <FooterLinkGroup title="Help" links={FOOTER_HELP} />
-          <FooterLinkGroup title="Company" links={FOOTER_COMPANY} />
-        </div>
+    <footer className="mt-auto" style={{ color: FOOTER_COLORS.ink }}>
+      <FooterTrainMarquee />
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border/60 pt-8 sm:flex-row">
-          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
-            <span className="rounded border px-2 py-1">UPI</span>
-            <span className="rounded border px-2 py-1">Visa</span>
-            <span className="rounded border px-2 py-1">Mastercard</span>
-            <span className="rounded border px-2 py-1">COD</span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
+      {/* Brand masthead */}
+      <div
+        className="relative overflow-hidden border-b px-4 py-8 text-center"
+        style={{
+          backgroundColor: FOOTER_COLORS.ctaBg,
+          borderColor: 'rgba(11,18,32,0.1)',
+        }}
+      >
+        <div className="container relative z-[1] mx-auto max-w-3xl">
+          <BrandLogoLink height={52} className="mx-auto inline-block" />
+          <p
+            className="mt-3 font-display text-lg font-semibold tracking-tight md:text-xl"
+            style={{ color: FOOTER_COLORS.ink }}
+          >
+            Where every toy begins a journey
           </p>
         </div>
       </div>
+
+      <FooterCta />
+
+      <div
+        className="relative overflow-hidden"
+        style={{
+          background: `linear-gradient(180deg, ${FOOTER_COLORS.mainBg} 0%, ${FOOTER_COLORS.mainBgAlt} 100%)`,
+        }}
+      >
+        <FooterDoodles />
+        <div className="relative z-[1]">
+          <FooterNewsletter />
+          <div className="container mx-auto max-w-6xl px-4">
+            <RailwayTrackDivider />
+          </div>
+          <FooterColumns />
+          <div className="container mx-auto max-w-6xl px-4">
+            <RailwayTrackDivider />
+          </div>
+          <FooterBrands />
+          <div className="container mx-auto max-w-6xl px-4">
+            <RailwayTrackDivider />
+          </div>
+          <FooterPayments />
+          <div className="container mx-auto max-w-6xl px-4">
+            <RailwayTrackDivider />
+          </div>
+          <FooterSocial />
+        </div>
+      </div>
+
+      <FooterBottom />
     </footer>
   );
 }

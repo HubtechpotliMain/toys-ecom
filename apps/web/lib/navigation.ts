@@ -21,23 +21,44 @@ export const DESKTOP_HEADER_NAV = [
 ] as const;
 
 export const FOOTER_SHOP = [
-  { href: '/explore', label: 'Explore' },
-  { href: '/products', label: 'All Products' },
-  { href: '/brands', label: 'Brands' },
-  { href: '/collections/new-arrivals', label: 'New Arrivals' },
-  { href: '/search', label: 'Search' },
+  { href: '/products', label: 'All Toys' },
+  { href: '/categories', label: 'Educational Toys' },
+  { href: '/search?q=rc+cars', label: 'RC Cars' },
+  { href: '/search?q=stem', label: 'STEM Toys' },
+  { href: '/explore/age/0-12-months', label: 'Baby Toys' },
+  { href: '/search?q=board+games', label: 'Board Games' },
+  { href: '/search?q=outdoor', label: 'Outdoor Toys' },
+  { href: '/search?q=soft+toys', label: 'Soft Toys' },
 ] as const;
 
 export const FOOTER_HELP = [
-  { href: '/faq', label: 'FAQ' },
   { href: '/contact', label: 'Contact' },
+  { href: '/faq', label: 'FAQs' },
+  { href: '/account/orders', label: 'Track Order' },
   { href: '/shipping-policy', label: 'Shipping' },
   { href: '/refund', label: 'Returns' },
+  { href: '/refund', label: 'Cancellation' },
+  { href: '/products', label: 'Gift Cards' },
+  { href: '/contact', label: 'Support' },
 ] as const;
 
 export const FOOTER_COMPANY = [
   { href: '/about', label: 'About Us' },
+  { href: '/contact', label: 'Careers' },
+  { href: '/contact', label: 'Become Seller' },
   { href: '/blog', label: 'Blog' },
-  { href: '/privacy', label: 'Privacy' },
+  { href: '/contact', label: 'Affiliate' },
+  { href: '/contact', label: 'Store Locator' },
+  { href: '/about', label: 'Press' },
+  { href: '/about', label: 'Investor' },
+] as const;
+
+export const FOOTER_LEGAL = [
+  { href: '/privacy', label: 'Privacy Policy' },
   { href: '/terms', label: 'Terms' },
+  { href: '/refund', label: 'Refund Policy' },
+  { href: '/shipping-policy', label: 'Shipping Policy' },
+  { href: '/privacy', label: 'Cookies' },
+  { href: '/privacy', label: 'Security' },
+  { href: '/terms', label: 'Compliance' },
 ] as const;
