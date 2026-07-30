@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   DndContext,
@@ -21,7 +22,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { ArrowLeft, GripVertical } from 'lucide-react';
+import { ArrowLeft, GripVertical, ImageIcon } from 'lucide-react';
 import type {
   AdminShopByCategoryPayload,
   ShopByCategoryConfig,
@@ -31,7 +32,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { FormCheckbox, FormInput, FormTextarea } from '@/components/forms';
-import { homepageApi } from '@/lib/api';
+import { MediaPicker } from '@/components/cms/media-picker';
+import { categoriesApi, homepageApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 
@@ -41,6 +43,7 @@ interface CategoryRow {
   id: string;
   name: string;
   slug: string;
+  imageUrl: string | null;
   productCount: number;
   selected: boolean;
 }
@@ -48,9 +51,13 @@ interface CategoryRow {
 function SortableCategoryRow({
   category,
   onToggle,
+  onPickImage,
+  imagePending,
 }: {
   category: CategoryRow;
   onToggle: (id: string) => void;
+  onPickImage: (id: string) => void;
+  imagePending?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: category.id,
@@ -80,16 +87,50 @@ function SortableCategoryRow({
       >
         <GripVertical className="h-4 w-4" />
       </button>
-      <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
+
+      <button
+        type="button"
+        onClick={() => onPickImage(category.id)}
+        disabled={imagePending}
+        className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-muted hover:ring-2 hover:ring-primary disabled:opacity-60"
+        aria-label={`Change image for ${category.name}`}
+        title="Upload or choose from gallery"
+      >
+        {category.imageUrl ? (
+          <Image
+            src={category.imageUrl}
+            alt=""
+            fill
+            className="object-contain p-1"
+            unoptimized
+          />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+            <ImageIcon className="h-4 w-4" />
+          </span>
+        )}
+      </button>
+
+      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={category.selected}
           onChange={() => onToggle(category.id)}
           className="h-4 w-4 rounded border-input"
         />
-        <span className="font-medium">{category.name}</span>
-        <span className="text-xs text-muted-foreground">({category.productCount})</span>
+        <span className="truncate font-medium">{category.name}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          ({category.productCount})
+        </span>
       </label>
+
+      <Link
+        href={`/categories/${category.id}/edit`}
+        className="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:underline"
+        onClick={(e) => e.stopPropagation()}
+      >
+        Edit
+      </Link>
     </li>
   );
 }
@@ -97,6 +138,7 @@ function SortableCategoryRow({
 export default function ShopByCategoryAdminPage() {
   const queryClient = getQueryClient();
   const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [pickerCategoryId, setPickerCategoryId] = useState<string | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.homepage.shopByCategory,
@@ -128,6 +170,7 @@ export default function ShopByCategoryAdminPage() {
         id: c.id,
         name: c.name,
         slug: c.slug,
+        imageUrl: c.imageUrl,
         productCount: c.productCount,
         selected: c.selected,
       })),
@@ -159,6 +202,27 @@ export default function ShopByCategoryAdminPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.homepage.shopByCategory });
       queryClient.invalidateQueries({ queryKey: queryKeys.homepage.config });
+    },
+  });
+
+  const imageMutation = useMutation({
+    mutationFn: async ({
+      categoryId,
+      imageUrl,
+    }: {
+      categoryId: string;
+      imageUrl: string;
+    }) => {
+      await categoriesApi.update(categoryId, { imageUrl: imageUrl || null });
+      return { categoryId, imageUrl: imageUrl || null };
+    },
+    onSuccess: ({ categoryId, imageUrl }) => {
+      setCategories((prev) =>
+        prev.map((c) => (c.id === categoryId ? { ...c, imageUrl } : c)),
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.homepage.shopByCategory });
+      queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
+      setPickerCategoryId(null);
     },
   });
 
@@ -280,8 +344,12 @@ export default function ShopByCategoryAdminPage() {
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-sm text-muted-foreground">
-              Select categories to show on the homepage. Drag selected rows to set display order.
-              Product counts update automatically from published active products.
+              Select categories for the homepage. Click a thumbnail to upload from your computer
+              or choose from the media gallery. Drag selected rows to set order.
+            </p>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Image size: <strong>1000×1000 px</strong> transparent PNG/WebP (subject ~70–80% of
+              canvas).
             </p>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={selectedIds} strategy={verticalListSortingStrategy}>
@@ -291,6 +359,11 @@ export default function ShopByCategoryAdminPage() {
                       key={category.id}
                       category={category}
                       onToggle={toggleCategory}
+                      onPickImage={setPickerCategoryId}
+                      imagePending={
+                        imageMutation.isPending &&
+                        imageMutation.variables?.categoryId === category.id
+                      }
                     />
                   ))}
                   {categories.length === 0 && (
@@ -303,10 +376,37 @@ export default function ShopByCategoryAdminPage() {
             </DndContext>
             <p className="mt-3 text-xs text-muted-foreground">
               {selectedIds.length} selected
+              {imageMutation.isError ? (
+                <span className="ml-2 text-destructive">Image save failed — try again.</span>
+              ) : null}
             </p>
           </CardContent>
         </Card>
       </form>
+
+      <MediaPicker
+        open={Boolean(pickerCategoryId)}
+        onOpenChange={(open) => {
+          if (!open) setPickerCategoryId(null);
+        }}
+        title="Category image"
+        usage={
+          pickerCategoryId
+            ? {
+                entityType: 'category',
+                entityId: pickerCategoryId,
+                field: 'imageUrl',
+              }
+            : undefined
+        }
+        onSelect={(asset) => {
+          if (!pickerCategoryId) return;
+          imageMutation.mutate({
+            categoryId: pickerCategoryId,
+            imageUrl: asset.url,
+          });
+        }}
+      />
     </>
   );
 }

@@ -189,6 +189,7 @@ export default function EditCategoryPage({
       <div className="grid gap-6 lg:grid-cols-2">
         <div>
           <CategoryForm
+            categoryId={id}
             defaultValues={formDefaults}
             parentOptions={parentOptions}
             excludeParentId={id}

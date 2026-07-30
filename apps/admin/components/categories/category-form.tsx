@@ -4,11 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FileUpload } from '@repo/ui/file-upload';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
-import { mediaApi } from '@/lib/api';
+import { MediaPickerField } from '@/components/cms/media-picker';
 import { BreadcrumbPreview } from './breadcrumb-preview';
 
 export const categoryFormSchema = z.object({
@@ -55,6 +54,8 @@ interface CategoryFormProps {
   formId?: string;
   /** Expose form instance for parent pages that need watchers */
   onFormReady?: (form: UseFormReturn<CategoryFormValues>) => void;
+  /** When editing, register DAM usage against this category id */
+  categoryId?: string;
 }
 
 function slugify(text: string) {
@@ -74,6 +75,7 @@ export function CategoryForm({
   onSubmit,
   formId = 'category-form',
   onFormReady,
+  categoryId,
 }: CategoryFormProps) {
   const [imageAssetId, setImageAssetId] = useState<string | null>(null);
   const slugTouched = useRef(false);
@@ -157,55 +159,29 @@ export function CategoryForm({
           <CardTitle className="text-lg">Media</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormInput control={control} name="imageUrl" label="Image URL" />
-          {imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={imageUrl}
-              alt=""
-              className="h-32 w-32 rounded-md border object-contain bg-muted/30"
-            />
-          ) : null}
-          <div className="rounded-md border bg-muted/30 p-3">
-            <p className="mb-2 text-sm font-medium">Upload category image (DAM)</p>
-            <FileUpload
-              accept="image/*"
-              multiple={false}
-              onFiles={async (files) => {
-                const file = files[0];
-                if (!file) return;
-                const presign = await mediaApi.presign({
-                  filename: file.name,
-                  contentType: file.type,
-                  size: file.size,
-                });
-                const { uploadUrl, publicUrl, key } = presign.data as {
-                  uploadUrl: string;
-                  publicUrl: string;
-                  key: string;
-                };
-                await fetch(uploadUrl, {
-                  method: 'PUT',
-                  body: file,
-                  headers: { 'Content-Type': file.type },
-                });
-                const committed = await mediaApi.commit({
-                  key,
-                  publicUrl,
-                  filename: file.name,
-                  contentType: file.type,
-                  size: file.size,
-                });
-                const assetId =
-                  (committed.data as { id?: string } | undefined)?.id ?? null;
-                if (assetId) setImageAssetId(assetId);
-                setValue('imageUrl', publicUrl, { shouldDirty: true, shouldTouch: true });
-              }}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Links the image to this category and prevents accidental deletion.
-            </p>
-          </div>
+          <MediaPickerField
+            label="Category image"
+            value={imageUrl || undefined}
+            usage={
+              categoryId
+                ? { entityType: 'category', entityId: categoryId, field: 'imageUrl' }
+                : undefined
+            }
+            onChange={(url, asset) => {
+              setValue('imageUrl', url, { shouldDirty: true, shouldTouch: true });
+              setImageAssetId(asset?.id ?? null);
+            }}
+          />
+          <p className="text-xs text-muted-foreground">
+            Upload from your computer or choose from the media library. Recommended:{' '}
+            <strong>1000×1000</strong> transparent PNG/WebP, subject filling ~70–80% of the canvas.
+          </p>
+          <FormInput
+            control={control}
+            name="imageUrl"
+            label="Image URL (optional paste)"
+            placeholder="https://…"
+          />
         </CardContent>
       </Card>
 
