@@ -1,13 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { CheckCircle2, ImageIcon, Loader2, Upload } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
-import { MediaPickerField } from '@/components/cms/media-picker';
+import { MediaPicker, type MediaPickerSelection } from '@/components/cms/media-picker';
+import { ApiError, mediaApi } from '@/lib/api';
 import { BreadcrumbPreview } from './breadcrumb-preview';
 
 export const categoryFormSchema = z.object({
@@ -52,9 +55,7 @@ interface CategoryFormProps {
   errorMessage?: string | null;
   onSubmit: (values: CategoryFormValues, imageAssetId: string | null) => void | Promise<void>;
   formId?: string;
-  /** Expose form instance for parent pages that need watchers */
   onFormReady?: (form: UseFormReturn<CategoryFormValues>) => void;
-  /** When editing, register DAM usage against this category id */
   categoryId?: string;
 }
 
@@ -64,6 +65,8 @@ function slugify(text: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
+
+type UploadStatus = 'idle' | 'uploading' | 'done' | 'error';
 
 export function CategoryForm({
   defaultValues,
@@ -78,6 +81,10 @@ export function CategoryForm({
   categoryId,
 }: CategoryFormProps) {
   const [imageAssetId, setImageAssetId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const slugTouched = useRef(false);
 
   const form = useForm<CategoryFormValues>({
@@ -98,6 +105,8 @@ export function CategoryForm({
     if (defaultValues) {
       reset({ ...DEFAULT_CATEGORY_FORM, ...defaultValues });
       slugTouched.current = Boolean(defaultValues.slug);
+      setUploadStatus('idle');
+      setUploadError(null);
     }
   }, [defaultValues, reset]);
 
@@ -119,6 +128,55 @@ export function CategoryForm({
   const parentSelectOptions = parentOptions
     .filter((p) => p.id !== excludeParentId)
     .map((p) => ({ value: p.id, label: p.name }));
+
+  function applyImage(url: string, assetId: string | null) {
+    setValue('imageUrl', url, { shouldDirty: true, shouldTouch: true });
+    setImageAssetId(assetId);
+  }
+
+  async function uploadLocalFile(file: File) {
+    setUploadStatus('uploading');
+    setUploadError(null);
+    try {
+      const res = await mediaApi.upload(file);
+      const asset = ((res as { data?: { id?: string; url?: string; publicUrl?: string } }).data ??
+        res) as { id?: string; url?: string; publicUrl?: string };
+      const url = asset.publicUrl ?? asset.url;
+      if (!url) throw new Error('Upload succeeded but no URL was returned');
+      applyImage(url, asset.id ?? null);
+      if (categoryId && asset.id) {
+        try {
+          await mediaApi.registerUsage(asset.id, {
+            entityType: 'category',
+            entityId: categoryId,
+            field: 'imageUrl',
+          });
+        } catch {
+          // best-effort
+        }
+      }
+      setUploadStatus('done');
+      window.setTimeout(() => setUploadStatus((s) => (s === 'done' ? 'idle' : s)), 3500);
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Upload failed. Try again.';
+      setUploadError(message);
+      setUploadStatus('error');
+    }
+  }
+
+  function onPickerSelect(asset: MediaPickerSelection) {
+    applyImage(asset.url, asset.id);
+    setUploadStatus('done');
+    setUploadError(null);
+    window.setTimeout(() => setUploadStatus((s) => (s === 'done' ? 'idle' : s)), 3500);
+  }
+
+  const busy = uploadStatus === 'uploading';
 
   return (
     <form
@@ -156,26 +214,108 @@ export function CategoryForm({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Media</CardTitle>
+          <CardTitle className="text-lg">Category image</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <MediaPickerField
-            label="Category image"
-            value={imageUrl || undefined}
-            usage={
-              categoryId
-                ? { entityType: 'category', entityId: categoryId, field: 'imageUrl' }
-                : undefined
-            }
-            onChange={(url, asset) => {
-              setValue('imageUrl', url, { shouldDirty: true, shouldTouch: true });
-              setImageAssetId(asset?.id ?? null);
-            }}
-          />
-          <p className="text-xs text-muted-foreground">
-            Upload from your computer or choose from the media library. Recommended:{' '}
-            <strong>1000×1000</strong> transparent PNG/WebP, subject filling ~70–80% of the canvas.
-          </p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <div className="relative h-48 w-full max-w-[12rem] shrink-0 overflow-hidden rounded-xl border bg-[#fcfbf8] sm:h-48 sm:w-48">
+              {imageUrl ? (
+                <Image
+                  src={imageUrl}
+                  alt=""
+                  fill
+                  className="object-contain p-3"
+                  unoptimized
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-muted-foreground">
+                  <ImageIcon className="h-10 w-10" />
+                  <span className="text-xs">No category image yet</span>
+                </div>
+              )}
+              {busy ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80 backdrop-blur-[1px]">
+                  <Loader2 className="h-8 w-8 animate-spin text-joy-600" />
+                  <span className="text-xs font-medium">Uploading image…</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Upload from your computer or choose from the media library. Recommended:{' '}
+                <strong className="text-foreground">1000×1000</strong> transparent PNG/WebP,
+                subject filling ~70–80% of the canvas.
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {busy ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="mr-2 h-4 w-4" />
+                  )}
+                  {busy ? 'Uploading…' : 'Upload from computer'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setPickerOpen(true)}
+                >
+                  Browse media library
+                </Button>
+                {imageUrl ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      applyImage('', null);
+                      setUploadStatus('idle');
+                      setUploadError(null);
+                    }}
+                  >
+                    Clear
+                  </Button>
+                ) : null}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/webp,image/jpeg,image/gif,image/*"
+                className="hidden"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadLocalFile(file);
+                  e.target.value = '';
+                }}
+              />
+
+              {uploadStatus === 'done' ? (
+                <p className="flex items-center gap-2 text-sm text-success" role="status">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Upload complete — click Save category to publish.
+                </p>
+              ) : null}
+              {uploadStatus === 'error' && uploadError ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {uploadError}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
           <FormInput
             control={control}
             name="imageUrl"
@@ -184,6 +324,18 @@ export function CategoryForm({
           />
         </CardContent>
       </Card>
+
+      <MediaPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        title="Choose category image"
+        usage={
+          categoryId
+            ? { entityType: 'category', entityId: categoryId, field: 'imageUrl' }
+            : undefined
+        }
+        onSelect={onPickerSelect}
+      />
 
       <Card>
         <CardHeader>
@@ -200,7 +352,7 @@ export function CategoryForm({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || busy}>
         {pending ? 'Saving…' : submitLabel}
       </Button>
     </form>

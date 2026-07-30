@@ -41,6 +41,51 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+function truncateUrl(url: string, max = 40) {
+  if (url.length <= max) return url;
+  return `${url.slice(0, max - 1)}…`;
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function CopyUrlButton({
+  url,
+  className,
+}: {
+  url: string;
+  className?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      title={copied ? 'Copied' : 'Copy URL'}
+      className={className}
+      onClick={async (e) => {
+        e.stopPropagation();
+        const ok = await copyText(url);
+        if (ok) {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        }
+      }}
+    >
+      {copied ? (
+        <span className="text-[10px] font-medium text-success">Copied</span>
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
+    </button>
+  );
+}
+
 async function sha256(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
   const hash = await crypto.subtle.digest('SHA-256', buffer);
@@ -213,6 +258,24 @@ function AssetDetailSheet({
               {asset.width && asset.height ? <p>{asset.width} × {asset.height}px</p> : null}
               <p>Used in {asset.usageCount} place{asset.usageCount === 1 ? '' : 's'}</p>
             </div>
+
+            <div>
+              <label className="text-sm font-medium">URL</label>
+              <div className="mt-1 flex gap-2">
+                <Input readOnly value={asset.url} className="font-mono text-xs" />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={async () => {
+                    await copyText(asset.url);
+                  }}
+                >
+                  <Copy className="mr-1 h-4 w-4" /> Copy
+                </Button>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -236,7 +299,7 @@ function AssetDetailSheet({
                 onRefresh();
               }}
             >
-              <Copy className="mr-1 h-4 w-4" /> Copy
+              <Copy className="mr-1 h-4 w-4" /> Duplicate
             </Button>
           </div>
 
@@ -539,7 +602,18 @@ export function MediaLibrary() {
                   <div className="flex aspect-square items-center justify-center bg-muted/30 p-2">
                     <AssetPreview asset={asset} size={120} />
                   </div>
-                  <div className="truncate p-2 text-xs font-medium">{asset.filename}</div>
+                  <div className="space-y-0.5 p-2">
+                    <div className="truncate text-xs font-medium">{asset.filename}</div>
+                    <div className="flex items-center gap-1">
+                      <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground" title={asset.url}>
+                        {truncateUrl(asset.url, 28)}
+                      </span>
+                      <CopyUrlButton
+                        url={asset.url}
+                        className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -561,6 +635,15 @@ export function MediaLibrary() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{asset.filename}</p>
                     <p className="text-xs text-muted-foreground">{asset.mimeType} · {formatBytes(asset.sizeBytes)}</p>
+                    <div className="mt-0.5 flex items-center gap-1">
+                      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={asset.url}>
+                        {truncateUrl(asset.url, 48)}
+                      </span>
+                      <CopyUrlButton
+                        url={asset.url}
+                        className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      />
+                    </div>
                   </div>
                   {asset.isFavorite ? <Heart className="h-4 w-4 fill-red-500 text-red-500" /> : null}
                 </div>

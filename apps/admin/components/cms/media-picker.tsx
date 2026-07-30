@@ -2,15 +2,15 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { ImageIcon, Upload } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Copy, ImageIcon, Loader2, Upload } from 'lucide-react';
 import type { MediaAssetItem } from '@repo/types';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@repo/ui/sheet';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
-import { mediaApi } from '@/lib/api';
+import { ApiError, mediaApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 
 export interface MediaPickerSelection {
@@ -29,6 +29,20 @@ interface MediaPickerProps {
   title?: string;
 }
 
+function truncateUrl(url: string, max = 36) {
+  if (url.length <= max) return url;
+  return `${url.slice(0, max - 1)}…`;
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function MediaPicker({
   open,
   onOpenChange,
@@ -37,6 +51,8 @@ export function MediaPicker({
   title = 'Select media',
 }: MediaPickerProps) {
   const [search, setSearch] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.media.list({ q: search, limit: 48 }),
@@ -51,9 +67,13 @@ export function MediaPicker({
     mutationFn: async (file: File) => {
       const res = await mediaApi.upload(file);
       const asset = (res as { data?: MediaAssetItem }).data ?? (res as MediaAssetItem);
+      if (!asset?.id || !asset.url) {
+        throw new Error('Upload succeeded but no asset URL was returned');
+      }
       return asset;
     },
     onSuccess: (asset) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.media.all });
       if (asset?.id) void handleSelect(asset);
     },
   });
@@ -75,101 +95,168 @@ export function MediaPicker({
     onOpenChange(false);
   }
 
+  const uploadError =
+    uploadMutation.error instanceof ApiError
+      ? uploadMutation.error.message
+      : uploadMutation.error instanceof Error
+        ? uploadMutation.error.message
+        : uploadMutation.isError
+          ? 'Upload failed. Try again.'
+          : null;
+
   const items = data?.items ?? [];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col sm:max-w-xl">
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-
-        <div className="mt-4 flex items-center gap-2">
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search assets…"
-            className="flex-1"
-          />
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted">
-            <Upload className="h-4 w-4" />
-            Upload
-            <Input
-              type="file"
-              accept="image/*,video/*"
-              className="hidden"
-              disabled={uploadMutation.isPending}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) uploadMutation.mutate(file);
-                e.target.value = '';
-              }}
+      <SheetContent
+        side="right"
+        className="flex h-full max-h-[100dvh] w-full flex-col gap-0 p-0 sm:max-w-xl"
+      >
+        <div className="shrink-0 border-b px-6 py-4">
+          <SheetHeader>
+            <SheetTitle>{title}</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4 flex items-center gap-2">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search assets…"
+              className="flex-1"
             />
-          </label>
+            <label
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted ${
+                uploadMutation.isPending ? 'pointer-events-none opacity-60' : ''
+              }`}
+            >
+              {uploadMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              {uploadMutation.isPending ? 'Uploading…' : 'Upload'}
+              <Input
+                type="file"
+                accept="image/*,video/*"
+                className="hidden"
+                disabled={uploadMutation.isPending}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadMutation.mutate(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+          {uploadMutation.isPending ? (
+            <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Uploading image to media library…
+            </p>
+          ) : null}
+          {uploadError ? (
+            <p className="mt-2 text-xs text-destructive" role="alert">
+              {uploadError}
+            </p>
+          ) : null}
         </div>
 
-        <div className="mt-4 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
           {isError ? (
             <ErrorState onRetry={() => refetch()} />
           ) : isLoading ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {Array.from({ length: 9 }).map((_, i) => (
                 <div key={i} className="aspect-square animate-pulse rounded-md bg-muted" />
               ))}
             </div>
           ) : items.length === 0 ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">No assets found</p>
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              No assets found. Upload an image to get started.
+            </p>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {items.map((asset) => {
                 const thumb =
                   asset.variants?.find((v) => v.type === 'thumbnail')?.url ?? asset.url;
                 const isImage = asset.mimeType?.startsWith('image/');
                 return (
-                  <button
+                  <div
                     key={asset.id}
-                    type="button"
-                    onClick={() => void handleSelect(asset)}
-                    className="group relative aspect-square overflow-hidden rounded-md border bg-muted text-left hover:ring-2 hover:ring-primary"
+                    className="group relative overflow-hidden rounded-md border bg-muted text-left"
                   >
-                    {isImage ? (
-                      <Image
-                        src={thumb}
-                        alt={asset.altText ?? asset.filename}
-                        fill
-                        className="object-cover"
-                        unoptimized
-                      />
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center gap-1 p-2 text-xs text-muted-foreground">
-                        <ImageIcon className="h-6 w-6" />
-                        <span className="truncate w-full text-center">{asset.filename}</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleSelect(asset)}
+                      className="relative block aspect-square w-full hover:ring-2 hover:ring-primary"
+                      disabled={uploadMutation.isPending}
+                    >
+                      {isImage ? (
+                        <Image
+                          src={thumb}
+                          alt={asset.altText ?? asset.filename}
+                          fill
+                          className="object-cover"
+                          unoptimized
+                        />
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-1 p-2 text-xs text-muted-foreground">
+                          <ImageIcon className="h-6 w-6" />
+                          <span className="w-full truncate text-center">{asset.filename}</span>
+                        </div>
+                      )}
+                    </button>
+                    <div className="space-y-1 border-t bg-background p-2">
+                      <p className="truncate text-[11px] font-medium">{asset.filename}</p>
+                      <div className="flex items-center gap-1">
+                        <p className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">
+                          {truncateUrl(asset.url)}
+                        </p>
+                        <button
+                          type="button"
+                          className="inline-flex shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          title="Copy URL"
+                          aria-label={`Copy URL for ${asset.filename}`}
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            const ok = await copyText(asset.url);
+                            if (ok) {
+                              setCopiedId(asset.id);
+                              window.setTimeout(() => setCopiedId(null), 1500);
+                            }
+                          }}
+                        >
+                          {copiedId === asset.id ? (
+                            <Check className="h-3.5 w-3.5 text-success" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
-                    )}
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 py-0.5 text-[10px] text-white opacity-0 group-hover:opacity-100">
-                      {asset.filename}
-                    </span>
-                  </button>
+                    </div>
+                  </div>
                 );
               })}
             </div>
           )}
         </div>
 
-        {uploadMutation.isPending && (
-          <p className="mt-2 text-xs text-muted-foreground">Uploading…</p>
-        )}
-        <div className="mt-4 flex justify-end">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+        <div className="shrink-0 border-t px-6 py-3">
+          <div className="flex justify-end">
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={uploadMutation.isPending}
+            >
+              Cancel
+            </Button>
+          </div>
         </div>
       </SheetContent>
     </Sheet>
   );
 }
 
-/** Compact trigger showing current image URL or placeholder */
+/** Field trigger with larger preview and clear browse/upload CTA */
 export function MediaPickerField({
   label,
   value,
@@ -184,33 +271,38 @@ export function MediaPickerField({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <p className="text-sm font-medium">{label}</p>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         {value ? (
-          <div className="relative h-14 w-14 overflow-hidden rounded border">
-            <Image src={value} alt="" fill className="object-cover" unoptimized />
+          <div className="relative h-40 w-40 shrink-0 overflow-hidden rounded-lg border bg-muted/30">
+            <Image src={value} alt="" fill className="object-contain p-2" unoptimized />
           </div>
         ) : (
-          <div className="flex h-14 w-14 items-center justify-center rounded border bg-muted">
-            <ImageIcon className="h-5 w-5 text-muted-foreground" />
+          <div className="flex h-40 w-40 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/20 text-muted-foreground">
+            <ImageIcon className="h-8 w-8" />
+            <span className="px-2 text-center text-xs">No image yet</span>
           </div>
         )}
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-            {value ? 'Change' : 'Choose from DAM'}
+            {value ? 'Change image' : 'Upload or choose image'}
           </Button>
-          {value && (
+          {value ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-auto px-0 text-xs text-muted-foreground"
+              className="h-auto justify-start px-0 text-xs text-muted-foreground"
               onClick={() => onChange('')}
             >
-              Clear
+              Clear image
             </Button>
-          )}
+          ) : null}
+          <p className="max-w-xs text-xs text-muted-foreground">
+            Browse the media library or upload from your computer. Recommended: 1000×1000
+            transparent PNG/WebP.
+          </p>
         </div>
       </div>
       <MediaPicker

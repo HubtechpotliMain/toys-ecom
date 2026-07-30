@@ -8,6 +8,8 @@ import type {
 import { getAdminApiBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
 
+export { ApiError };
+
 export interface DashboardStats {
   totalRevenue: string;
   totalOrders: number;
