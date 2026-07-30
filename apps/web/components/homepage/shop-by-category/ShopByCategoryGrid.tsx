@@ -50,17 +50,7 @@ function filterCategories(
 }
 
 /**
- * Desktop 5-col rhythm: Large(2)+1+1+1 then 1+1+Large(2)+1.
- * Tablet 3-col: Large(2)+1 alternating.
- * Mobile 2-col: equal cells (no span).
- */
-function isWideCard(index: number): boolean {
-  const pos = index % 8;
-  return pos === 0 || pos === 6;
-}
-
-/**
- * Header + filter chips + asymmetric category grid.
+ * Header + filter chips + equal-size category grid (2 / 3 / 5).
  * CSS-only motion on cards; no Framer Motion.
  */
 export function ShopByCategoryGrid({
@@ -113,21 +103,14 @@ export function ShopByCategoryGrid({
         </p>
       ) : (
         <ul role="list" className={styles.grid}>
-          {visible.map((category, index) => {
-            const wide = isWideCard(index);
-            return (
-              <li
-                key={category.id}
-                className={`${styles.gridItem}${wide ? ` ${styles.gridItemWide}` : ''}`}
-              >
-                <CategoryDestinationCard
-                  category={category}
-                  priority={index < 5}
-                  wide={wide}
-                />
-              </li>
-            );
-          })}
+          {visible.map((category, index) => (
+            <li key={category.id} className={styles.gridItem}>
+              <CategoryDestinationCard
+                category={category}
+                priority={index < 5}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </div>

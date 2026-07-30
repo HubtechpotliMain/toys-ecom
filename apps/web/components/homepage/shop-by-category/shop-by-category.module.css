@@ -1,6 +1,6 @@
 /**
  * Section chrome — Shop by Category with soft station atmosphere
- * and an asymmetric desktop rhythm (large / small pattern).
+ * and equal-size category cards (2 / 3 / 5 grid).
  */
 
 .section {
@@ -187,24 +187,6 @@
 .gridItem {
   min-width: 0;
   height: 100%;
-}
-
-/**
- * Asymmetric rhythm (desktop 5-col):
- * row A: Large · Small · Small · Small
- * row B: Small · Small · Large · Small
- * Tablet 3-col: Large · Small / Small · Large alternating pairs.
- */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .gridItemWide {
-    grid-column: span 2;
-  }
-}
-
-@media (min-width: 1024px) {
-  .gridItemWide {
-    grid-column: span 2;
-  }
 }
 
 .empty {

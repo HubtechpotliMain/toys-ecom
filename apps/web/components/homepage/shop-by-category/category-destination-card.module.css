@@ -25,27 +25,15 @@
     border-color 220ms var(--sbc-ease);
 }
 
-.cardWide {
-  min-height: 320px;
-}
-
 @media (min-width: 768px) {
   .card {
     min-height: 300px;
-  }
-
-  .cardWide {
-    min-height: 340px;
   }
 }
 
 @media (min-width: 1024px) {
   .card {
     min-height: 320px;
-  }
-
-  .cardWide {
-    min-height: 360px;
   }
 }
 

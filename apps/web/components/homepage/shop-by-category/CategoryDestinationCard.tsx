@@ -1,16 +1,12 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-import { cn } from '@/lib/utils';
-
 import styles from './category-destination-card.module.css';
 import type { HomepageCategoryItem } from './types';
 
 interface CategoryDestinationCardProps {
   category: HomepageCategoryItem;
   priority?: boolean;
-  /** Spans 2 columns in the asymmetric desktop grid */
-  wide?: boolean;
 }
 
 /** Title Case for display — keeps & / and small connectors readable. */
@@ -102,7 +98,6 @@ function CategoryMedia({
 export function CategoryDestinationCard({
   category,
   priority = false,
-  wide = false,
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
   const label = formatCategoryLabel(category.name);
@@ -111,7 +106,7 @@ export function CategoryDestinationCard({
     <Link
       href={href}
       aria-label={`Explore ${label} collection`}
-      className={cn(styles.card, wide && styles.cardWide)}
+      className={styles.card}
     >
       <CategoryMedia src={category.image} priority={priority} />
 
