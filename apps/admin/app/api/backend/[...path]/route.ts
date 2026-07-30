@@ -113,7 +113,7 @@ async function proxyFetch(
   const started = Date.now();
   try {
     const res = await fetch(target, init);
-    console.info(
+    console.warn(
       JSON.stringify({
         msg: 'admin-proxy',
         method,
@@ -230,10 +230,10 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
   }
 
   // Buffer body so we own uncompressed bytes and Content-Length stays consistent.
-  let buffer: Buffer;
+  let bodyBytes: Uint8Array;
   const bufferStarted = Date.now();
   try {
-    buffer = Buffer.from(await res.arrayBuffer());
+    bodyBytes = new Uint8Array(await res.arrayBuffer());
   } catch (err) {
     const classified = classifyProxyError(err);
     console.error(
@@ -260,11 +260,11 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
     );
   }
   const outHeaders = buildResponseHeaders(res);
-  outHeaders.set('content-length', String(buffer.byteLength));
+  outHeaders.set('content-length', String(bodyBytes.byteLength));
   outHeaders.set('x-admin-proxy-upstream', base);
   outHeaders.set('x-admin-proxy-body-ms', String(Date.now() - bufferStarted));
 
-  return new NextResponse(buffer, { status: res.status, headers: outHeaders });
+  return new NextResponse(bodyBytes, { status: res.status, headers: outHeaders });
 }
 
 export const GET = proxy;
