@@ -53,7 +53,7 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
           <p className="text-lg font-bold text-primary">{formatPrice(price)}</p>
         </div>
         <Button
-          className="min-h-11 shrink-0"
+          className="min-h-11 shrink-0 border-joy-600 text-joy-700 hover:bg-joy-50"
           variant="outline"
           onClick={handleAdd}
           disabled={isAdding}
@@ -61,7 +61,11 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
           <ShoppingCart className="mr-1.5 h-4 w-4" aria-hidden />
           Cart
         </Button>
-        <Button className="min-h-11 shrink-0" onClick={handleBuyNow} disabled={isAdding}>
+        <Button
+          className="min-h-11 shrink-0 bg-spark-400 text-surface-ink hover:bg-spark-500 border-transparent"
+          onClick={handleBuyNow}
+          disabled={isAdding}
+        >
           <Zap className="mr-1.5 h-4 w-4" aria-hidden />
           Buy Now
         </Button>

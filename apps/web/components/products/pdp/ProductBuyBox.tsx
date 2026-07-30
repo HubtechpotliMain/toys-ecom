@@ -163,7 +163,13 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
                 {isAdding ? 'Adding…' : 'Add to Cart'}
               </Button>
             </motion.div>
-            <Button size="lg" variant="secondary" className="min-h-11" onClick={handleBuyNow}>Buy Now</Button>
+            <Button
+              size="lg"
+              className="min-h-11 bg-spark-400 text-surface-ink hover:bg-spark-500 border-transparent"
+              onClick={handleBuyNow}
+            >
+              Buy Now
+            </Button>
           </>
         ) : (
           <Button size="lg" variant="outline" className="flex-1 min-h-11" disabled>

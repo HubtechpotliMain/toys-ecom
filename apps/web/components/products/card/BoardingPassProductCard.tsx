@@ -48,7 +48,6 @@ export function BoardingPassProductCard({
   defaultVariantId,
   onQuickView,
   onQuickAdd,
-  onBuyNow,
 }: ProductCardProps) {
   const router = useRouter();
   const { addItem, isAdding } = useCart();
@@ -106,19 +105,6 @@ export function BoardingPassProductCard({
     }
     router.push(href);
   }, [addItem, defaultVariantId, href, onQuickAdd, router]);
-
-  const handleBuyNow = useCallback(() => {
-    if (onBuyNow) {
-      onBuyNow();
-      return;
-    }
-    if (isRealVariantId(defaultVariantId)) {
-      addItem({ variantId: defaultVariantId, quantity: 1 });
-      router.push('/checkout');
-      return;
-    }
-    router.push(href);
-  }, [addItem, defaultVariantId, href, onBuyNow, router]);
 
   const handleQuickView = useCallback(() => {
     if (onQuickView) {
@@ -220,14 +206,11 @@ export function BoardingPassProductCard({
         />
       </div>
 
-      {!isCatalog ? (
-        <ProductCardActions
-          onAddToCart={handleAddToCart}
-          onBuyNow={handleBuyNow}
-          adding={isAdding}
-          disabled={product.inStock === false}
-        />
-      ) : null}
+      <ProductCardActions
+        onAddToCart={handleAddToCart}
+        adding={isAdding}
+        disabled={product.inStock === false}
+      />
     </article>
   );
 }

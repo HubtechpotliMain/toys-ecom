@@ -75,7 +75,10 @@ const config: Config = {
         trust: scaleColors('trust'),
         forest: scaleColors('forest'),
         sunrise: scaleColors('sunrise'),
-        spark: scaleColors('spark'),
+        spark: {
+          ...scaleColors('spark'),
+          400: 'hsl(var(--color-spark-400, var(--color-spark-500)) / <alpha-value>)',
+        },
         ember: scaleColors('ember'),
         sky: scaleColors('sky'),
         wonder: scaleColors('wonder'),

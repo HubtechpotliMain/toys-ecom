@@ -8,6 +8,8 @@ export type ProductCardBadgeKind =
   | 'new_arrival'
   | 'premium'
   | 'collector'
+  | 'sale'
+  | 'limited'
   | string;
 
 export type ProductCardProduct = ProductListItem & {
@@ -27,7 +29,7 @@ export type ProductCardProduct = ProductListItem & {
 export interface ProductCardProps {
   product: ProductCardProduct;
   size?: ProductCardSize;
-  /** `catalog` = PLP discovery tile (no permanent CTAs). Default `boarding`. */
+  /** `catalog` = PLP tile; `boarding` = homepage rails. Both show full-width ATC. */
   variant?: 'boarding' | 'catalog';
   showQuickView?: boolean;
   showWishlist?: boolean;
@@ -52,6 +54,11 @@ export function resolveRating(product: ProductCardProduct): number | null {
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {
   if (product.badge) return product.badge;
   if (product.isFeatured) return 'bestseller';
+  const price = Number(product.basePrice);
+  const compare = product.compareAtPrice != null ? Number(product.compareAtPrice) : NaN;
+  if (Number.isFinite(price) && Number.isFinite(compare) && compare > price) {
+    return 'sale';
+  }
   return null;
 }
 
