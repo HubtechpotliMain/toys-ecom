@@ -264,7 +264,7 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
   outHeaders.set('x-admin-proxy-upstream', base);
   outHeaders.set('x-admin-proxy-body-ms', String(Date.now() - bufferStarted));
 
-  return new NextResponse(bodyBytes, { status: res.status, headers: outHeaders });
+  return new NextResponse(new Blob([bodyBytes]), { status: res.status, headers: outHeaders });
 }
 
 export const GET = proxy;
