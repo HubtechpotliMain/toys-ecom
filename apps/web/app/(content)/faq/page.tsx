@@ -26,7 +26,7 @@ export default function FaqPage() {
   }, {});
 
   return (
-    <>
+    <div className="container mx-auto px-4 py-6 sm:py-8">
       {faqs.length > 0 && (
         <JsonLd
           data={faqJsonLd(
@@ -69,6 +69,6 @@ export default function FaqPage() {
       {faqs.length === 0 && (
         <p className="text-center text-muted-foreground py-12">No FAQs available yet.</p>
       )}
-    </>
+    </div>
   );
 }

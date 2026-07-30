@@ -14,23 +14,23 @@ export const FOOTER_SHOP_LINKS = [
 export const FOOTER_HELP_LINKS = [
   { href: '/contact', label: 'Contact' },
   { href: '/faq', label: 'FAQs' },
-  { href: '/account/orders', label: 'Track Order' },
+  { href: '/track-order', label: 'Track Order' },
   { href: '/shipping-policy', label: 'Shipping' },
-  { href: '/refund', label: 'Returns' },
-  { href: '/refund', label: 'Cancellation' },
-  { href: '/products', label: 'Gift Cards' },
-  { href: '/contact', label: 'Support' },
+  { href: '/returns', label: 'Returns' },
+  { href: '/cancellation', label: 'Cancellation' },
+  { href: '/gift-cards', label: 'Gift Cards' },
+  { href: '/support', label: 'Support' },
 ] as const;
 
 export const FOOTER_COMPANY_LINKS = [
   { href: '/about', label: 'About Us' },
-  { href: '/contact', label: 'Careers' },
-  { href: '/contact', label: 'Become Seller' },
+  { href: '/careers', label: 'Careers' },
+  { href: '/become-seller', label: 'Become Seller' },
   { href: '/blog', label: 'Blog' },
-  { href: '/contact', label: 'Affiliate' },
-  { href: '/contact', label: 'Store Locator' },
-  { href: '/about', label: 'Press' },
-  { href: '/about', label: 'Investor' },
+  { href: '/affiliate', label: 'Affiliate' },
+  { href: '/store-locator', label: 'Store Locator' },
+  { href: '/press', label: 'Press' },
+  { href: '/investor', label: 'Investor' },
 ] as const;
 
 export const FOOTER_LEGAL_LINKS = [
@@ -38,9 +38,9 @@ export const FOOTER_LEGAL_LINKS = [
   { href: '/terms', label: 'Terms' },
   { href: '/refund', label: 'Refund Policy' },
   { href: '/shipping-policy', label: 'Shipping Policy' },
-  { href: '/privacy', label: 'Cookies' },
-  { href: '/privacy', label: 'Security' },
-  { href: '/terms', label: 'Compliance' },
+  { href: '/cookies', label: 'Cookies' },
+  { href: '/security', label: 'Security' },
+  { href: '/compliance', label: 'Compliance' },
 ] as const;
 
 export const FOOTER_BRAND_PILLS = [

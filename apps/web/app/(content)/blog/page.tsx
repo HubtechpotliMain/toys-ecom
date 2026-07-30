@@ -22,7 +22,7 @@ export default async function BlogPage() {
   }
 
   return (
-    <>
+    <div className="container mx-auto px-4 py-6 sm:py-8">
       <PageHeader title="Blog" description="Tips, guides, and toy news" />
       {posts.length > 0 ? (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -54,6 +54,6 @@ export default async function BlogPage() {
       ) : (
         <EmptyState title="No blog posts yet" description="Check back soon for toy tips and news." actionHref="/products" />
       )}
-    </>
+    </div>
   );
 }

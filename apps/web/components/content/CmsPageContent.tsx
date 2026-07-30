@@ -40,10 +40,10 @@ export async function CmsPageContent({ slug, fallbackTitle, locale }: CmsPagePro
 
   if (hasStructuredBlocks && blocks.length) {
     return (
-      <>
+      <div className="container mx-auto px-4 py-6 sm:py-8">
         {page.pageType !== 'homepage' && <PageHeader title={page.title || fallbackTitle} />}
         <CmsBlockRenderer blocks={blocks} />
-      </>
+      </div>
     );
   }
 
@@ -54,12 +54,12 @@ export async function CmsPageContent({ slug, fallbackTitle, locale }: CmsPagePro
     '';
 
   return (
-    <>
+    <div className="container mx-auto px-4 py-6 sm:py-8">
       <PageHeader title={page.title || fallbackTitle} />
       <div
         className="prose prose-sm max-w-none sm:prose-base"
         dangerouslySetInnerHTML={{ __html: html }}
       />
-    </>
+    </div>
   );
 }
