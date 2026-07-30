@@ -48,3 +48,22 @@ export function getAdminApiBase(): string {
 
   return ADMIN_API_PROXY_PREFIX;
 }
+
+/**
+ * Multipart uploads must bypass the Vercel `/api/backend` proxy —
+ * serverless request bodies cap around ~4.5MB and return HTTP 413.
+ * Hit Railway directly (CORS allows *.khilonajunction.com + *.vercel.app).
+ */
+export function getAdminMediaUploadBase(): string {
+  if (typeof window === 'undefined') return getConfiguredApiUpstream();
+
+  const host = window.location.hostname;
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+  const fromPublic = process.env.NEXT_PUBLIC_API_URL;
+  if (fromPublic?.trim()) {
+    const upstream = normalizeUpstream(fromPublic);
+    if (isLocalHost || !/localhost|127\.0\.0\.1/.test(upstream)) return upstream;
+  }
+  if (isLocalHost) return getConfiguredApiUpstream();
+  return PRODUCTION_API_UPSTREAM;
+}

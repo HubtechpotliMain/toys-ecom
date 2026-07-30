@@ -9,6 +9,8 @@ import type { HomepageCategoryItem } from './types';
 interface CategoryDestinationCardProps {
   category: HomepageCategoryItem;
   priority?: boolean;
+  /** Spans 2 columns in the asymmetric desktop grid */
+  wide?: boolean;
 }
 
 /** Title Case for display — keeps & / and small connectors readable. */
@@ -29,11 +31,12 @@ export function formatCategoryLabel(name: string): string {
     .join(' ');
 }
 
-function ArrowIcon() {
+/** Station-board chevron — single stroke, premium not playful. */
+function StationArrow() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
       <path
-        d="M6 3.5 10.5 8 6 12.5"
+        d="M5 2.5 9.5 7 5 11.5"
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
@@ -43,10 +46,27 @@ function ArrowIcon() {
   );
 }
 
-/**
- * Uniform category media: fixed-height stage, contain + 20px padding,
- * warm ivory canvas so every card reads with equal visual weight.
- */
+/** Tiny platform / rail mark beside Explore. */
+function RailMark() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+      <path
+        d="M1.5 8.5h9M3 8.5V4.2c0-.4.3-.7.7-.7h4.6c.4 0 .7.3.7.7v4.3"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.25 3.5h3.5"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function CategoryMedia({
   src,
   priority,
@@ -56,34 +76,33 @@ function CategoryMedia({
 }) {
   return (
     <div className={styles.imageWrap}>
-      <div className={styles.imageStage}>
-        {src ? (
-          <Image
-            src={src}
-            alt=""
-            fill
-            sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, (max-width: 1440px) 28vw, 320px"
-            className={styles.image}
-            loading={priority ? 'eager' : 'lazy'}
-            priority={priority}
-            placeholder="blur"
-            blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmY2ZiZjgiLz48L3N2Zz4="
-          />
-        ) : (
-          <div className={styles.imagePlaceholder} aria-hidden />
-        )}
-      </div>
+      {src ? (
+        <Image
+          src={src}
+          alt=""
+          fill
+          sizes="(max-width: 767px) 50vw, (max-width: 1023px) 40vw, (max-width: 1440px) 36vw, 420px"
+          className={styles.image}
+          loading={priority ? 'eager' : 'lazy'}
+          priority={priority}
+          placeholder="blur"
+          blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmY2ZiZjgiLz48L3N2Zz4="
+        />
+      ) : (
+        <div className={styles.imagePlaceholder} aria-hidden />
+      )}
     </div>
   );
 }
 
 /**
  * Entire card is one link — focus-visible mirrors hover.
- * All cards share equal grid width and media height.
+ * Media is full-bleed to the top and sides; only the caption has padding.
  */
 export function CategoryDestinationCard({
   category,
   priority = false,
+  wide = false,
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
   const label = formatCategoryLabel(category.name);
@@ -92,16 +111,22 @@ export function CategoryDestinationCard({
     <Link
       href={href}
       aria-label={`Explore ${label} collection`}
-      className={cn(styles.card)}
+      className={cn(styles.card, wide && styles.cardWide)}
     >
       <CategoryMedia src={category.image} priority={priority} />
 
       <div className={styles.body}>
         <h3 className={styles.title}>{label}</h3>
         <div className={styles.ctaRow}>
+          <span className={styles.railMark} aria-hidden>
+            <RailMark />
+          </span>
           <p className={styles.cta}>Explore Collection</p>
           <span className={styles.arrow} aria-hidden>
-            <ArrowIcon />
+            <StationArrow />
+          </span>
+          <span className={`${styles.arrow} ${styles.arrowDouble}`} aria-hidden>
+            <StationArrow />
           </span>
         </div>
       </div>

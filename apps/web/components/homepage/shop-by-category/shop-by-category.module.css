@@ -1,13 +1,17 @@
 /**
- * Section chrome — freeze baseline for Shop by Category.
+ * Section chrome — Shop by Category with soft station atmosphere
+ * and an asymmetric desktop rhythm (large / small pattern).
  */
 
 .section {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: #faf8f5;
-  /* Calm handoff into Featured Products */
+  /* Warm paper base — station art sits underneath at low opacity */
+  background:
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(249, 115, 22, 0.04) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 45% at 0% 100%, rgba(15, 23, 42, 0.035) 0%, transparent 50%),
+    linear-gradient(180deg, #ffffff 0%, #faf8f5 48%, #f7f4ef 100%);
   padding-block: 72px 96px;
 }
 
@@ -80,9 +84,18 @@
   }
 }
 
+/** Soft platform rule under the subtitle / before chips */
+.platformRule {
+  width: 72px;
+  height: 2px;
+  margin: 20px 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f97316 0%, rgba(249, 115, 22, 0.15) 100%);
+}
+
 .chipRow {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   margin: 40px 0 0;
   padding-bottom: 2px;
   overflow-x: auto;
@@ -100,7 +113,7 @@
   align-items: center;
   justify-content: center;
   height: 40px;
-  padding-inline: 18px;
+  padding-inline: 24px;
   border: 1px solid #e7e7e7;
   border-radius: 999px;
   background: #ffffff;
@@ -115,7 +128,8 @@
     background-color 200ms ease,
     border-color 200ms ease,
     color 200ms ease,
-    box-shadow 200ms ease;
+    box-shadow 200ms ease,
+    transform 200ms ease;
 }
 
 .chip:hover {
@@ -128,12 +142,23 @@
   outline-offset: 2px;
 }
 
+/** Ticket-shaped active filter — soft notches via clip-path */
 .chipActive,
 .chipActive:hover {
   background: #f97316;
   border-color: #f97316;
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.28);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.32);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    0 100%,
+    8px 50%
+  );
+  padding-inline: 28px;
 }
 
 .grid {
@@ -162,6 +187,24 @@
 .gridItem {
   min-width: 0;
   height: 100%;
+}
+
+/**
+ * Asymmetric rhythm (desktop 5-col):
+ * row A: Large · Small · Small · Small
+ * row B: Small · Small · Large · Small
+ * Tablet 3-col: Large · Small / Small · Large alternating pairs.
+ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .gridItemWide {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .gridItemWide {
+    grid-column: span 2;
+  }
 }
 
 .empty {

@@ -43,6 +43,7 @@ export function ShopByCategoryBackground() {
         />
       </picture>
 
+      <div className={styles.atmosphere} />
       <div className={styles.overlay} />
       <div className={styles.topBlend} />
       <div className={styles.bottomBlend} />

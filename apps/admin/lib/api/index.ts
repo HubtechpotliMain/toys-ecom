@@ -5,7 +5,7 @@ import type {
   OrderStatus,
   PaymentStatus,
 } from '@repo/types';
-import { getAdminApiBase } from '../api-base';
+import { getAdminApiBase, getAdminMediaUploadBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
 
 export { ApiError };
@@ -780,9 +780,12 @@ export const mediaApi = {
     folderId?: string;
     sha256?: string;
   }) => apiClient.post('/media/commit', input),
-  /** Proxied upload via API (avoids browser→R2 CORS). */
+  /**
+   * Multipart upload straight to Railway (not via Vercel proxy).
+   * Avoids HTTP 413 from serverless ~4.5MB body limits; still avoids browser→R2 CORS.
+   */
   upload: async (file: File, opts?: { folderId?: string; sha256?: string }) => {
-    const API_BASE = getAdminApiBase();
+    const API_BASE = getAdminMediaUploadBase();
     const form = new FormData();
     // Some browsers leave file.type empty; hint MIME so multer/API validation succeed.
     const typed =
@@ -797,7 +800,6 @@ export const mediaApi = {
     if (opts?.sha256) form.append('sha256', opts.sha256);
     const token = getAdminAccessToken();
     const headers: HeadersInit = {
-      // Required when admin_refresh_token cookie is sent to the API (same-site admin/api hosts).
       'X-Requested-With': 'XMLHttpRequest',
     };
     if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
@@ -812,7 +814,8 @@ export const mediaApi = {
       res = await fetch(`${API_BASE}/admin/media/upload`, {
         method: 'POST',
         headers,
-        credentials: 'include',
+        // Bearer auth is enough cross-origin; cookies are same-site to admin host.
+        credentials: 'omit',
         body: form,
       });
     } catch (err) {
@@ -825,9 +828,13 @@ export const mediaApi = {
     }
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {
+      const fallback =
+        res.status === 413
+          ? 'File is too large for upload. Use a PNG/WebP under ~40MB (recommended 1000×1000).'
+          : `Upload failed (${res.status})`;
       throw new ApiError(
-        json?.error?.message ?? `Upload failed (${res.status})`,
-        json?.error?.code ?? 'UPLOAD_FAILED',
+        json?.error?.message ?? fallback,
+        json?.error?.code ?? (res.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'UPLOAD_FAILED'),
         res.status,
         json?.error?.details,
       );
