@@ -1,16 +1,30 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { AiRepository } from '../ai.repository';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { AiContentService } from './ai-content.service';
+import { ProviderManagerService } from '../providers/provider-manager.service';
 
 export type SeoMetaField = 'meta_title' | 'meta_description';
 
+function ageLabel(ageMin: number | null | undefined, ageMax: number | null | undefined): string {
+  if (ageMin == null && ageMax == null) return '';
+  const minY = ageMin != null ? Math.floor(ageMin / 12) : null;
+  const maxY = ageMax != null ? Math.floor(ageMax / 12) : null;
+  if (minY != null && maxY != null) return `${minY}–${maxY} years`;
+  if (minY != null) return `${minY}+ years`;
+  if (maxY != null) return `up to ${maxY} years`;
+  return '';
+}
+
 @Injectable()
 export class SeoAiService {
+  private readonly logger = new Logger(SeoAiService.name);
+
   constructor(
     private readonly repo: AiRepository,
     private readonly gateway: AiGatewayService,
     private readonly content: AiContentService,
+    private readonly providers: ProviderManagerService,
   ) {}
 
   async generateProductMeta(
@@ -18,21 +32,60 @@ export class SeoAiService {
     fields: SeoMetaField[],
     adminUserId: string,
   ) {
+    if (!this.providers.hasLiveProvider()) {
+      throw new BadRequestException(
+        'No live AI provider configured. Set OPENAI_API_KEY or GEMINI_API_KEY on Railway (AI_ALLOW_STUB must not replace real SEO).',
+      );
+    }
+
     const [product] = await this.repo.findProducts([productId]);
     if (!product) throw new NotFoundException('Product not found');
 
     const fieldList = fields.join(', ');
-    const inlinePrompt = `You are an expert e-commerce SEO specialist for an Indian toy store.
-Generate compelling SEO metadata for a product. Return ONLY valid JSON with keys: meta_title, meta_description.
-Product Name: ${product.name}
-Slug: ${product.slug}
-Short Description: ${product.shortDescription ?? ''}
-Description: ${(product.description ?? '').slice(0, 600)}
+    const age = ageLabel(product.ageMin, product.ageMax);
+    const variables = {
+      productName: product.name,
+      slug: product.slug,
+      brandName: product.brandName ?? '',
+      categoryName: product.categoryName ?? '',
+      shortDescription: product.shortDescription ?? '',
+      description: (product.description ?? '').slice(0, 800),
+      ageGroup: age,
+      priceInr: product.basePrice != null ? String(product.basePrice) : '',
+      fields: fieldList,
+      productId,
+    };
+
+    this.logger.log(
+      JSON.stringify({
+        msg: 'seo.generateProductMeta.start',
+        productId,
+        productName: product.name,
+        brandName: variables.brandName,
+        categoryName: variables.categoryName,
+        fields: fieldList,
+      }),
+    );
+
+    const inlinePrompt = `You are an expert e-commerce SEO specialist for an Indian toy store (Khilona Junction).
+Generate UNIQUE, compelling SEO metadata for THIS specific product. Never use generic toy-store filler.
+Return ONLY valid JSON with keys: meta_title, meta_description.
+
+Product Name: ${variables.productName}
+Brand: ${variables.brandName || 'N/A'}
+Category: ${variables.categoryName || 'N/A'}
+Age group: ${variables.ageGroup || 'N/A'}
+Price (INR): ${variables.priceInr || 'N/A'}
+Slug: ${variables.slug}
+Short Description: ${variables.shortDescription}
+Description: ${variables.description}
 Fields to generate: ${fieldList}
+
 Rules:
-- meta_title: 50-60 chars, include brand/product name, be compelling
-- meta_description: 150-160 chars, include benefits, end with CTA
-- Write in English, India-focused
+- meta_title: 50-60 chars, MUST include distinctive product/brand words from the name above
+- meta_description: 140-160 chars, specific benefits for THIS product, India-focused, end with a soft CTA
+- Do not invent unrelated brands or categories
+- Write in English
 Return JSON only, no markdown.`;
 
     let result;
@@ -41,33 +94,37 @@ Return JSON only, no markdown.`;
         module: 'seo',
         feature: 'product_meta',
         promptSlug: 'seo.product_meta',
-        variables: {
-          productName: product.name,
-          slug: product.slug,
-          shortDescription: product.shortDescription ?? '',
-          description: (product.description ?? '').slice(0, 600),
-          fields: fieldList,
-          productId,
-        },
-        temperature: 0.65,
+        variables,
+        temperature: 0.7,
         skipCache: true,
         userId: adminUserId,
         metadata: { entityType: 'product', entityId: productId },
       });
-    } catch {
-      // Fallback: use inline messages if prompt template not in DB
+    } catch (firstErr) {
+      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      // Only fall back to inline messages when the prompt template is missing — never on provider failure.
+      if (!/unknown prompt|no production version|prompt version not found/i.test(msg)) {
+        throw firstErr instanceof BadRequestException
+          ? firstErr
+          : new BadRequestException(msg);
+      }
+      this.logger.warn(`seo.product_meta template missing — using inline prompt (${msg})`);
       result = await this.gateway.complete({
         module: 'seo',
         feature: 'product_meta',
-        messages: [
-          { role: 'user', content: inlinePrompt },
-        ],
+        messages: [{ role: 'user', content: inlinePrompt }],
         responseFormat: 'json',
-        temperature: 0.65,
+        temperature: 0.7,
         skipCache: true,
         userId: adminUserId,
         metadata: { entityType: 'product', entityId: productId },
       });
+    }
+
+    if (result.provider === 'stub') {
+      throw new BadRequestException(
+        'AI stub provider was used. Configure OPENAI_API_KEY or GEMINI_API_KEY — stub SEO is identical for every product and is blocked.',
+      );
     }
 
     const parsed = (result.parsed ?? {}) as Record<string, string>;
@@ -83,6 +140,28 @@ Return JSON only, no markdown.`;
         'AI returned empty SEO metadata. Check OPENAI_API_KEY / GEMINI_API_KEY and try again.',
       );
     }
+
+    // Reject the known stub strings if they somehow leak through.
+    if (
+      metaTitle === 'Stub Meta Title for Toys' ||
+      metaDescription === 'Stub meta description for premium toys in India.'
+    ) {
+      throw new BadRequestException(
+        'Blocked stub SEO placeholders. Configure a live AI provider key on Railway.',
+      );
+    }
+
+    this.logger.log(
+      JSON.stringify({
+        msg: 'seo.generateProductMeta.ok',
+        productId,
+        provider: result.provider,
+        model: result.model,
+        latencyMs: result.latencyMs,
+        metaTitleLen: metaTitle?.length ?? 0,
+        metaDescriptionLen: metaDescription?.length ?? 0,
+      }),
+    );
 
     const [history] = await this.repo.createSeoHistory({
       entityType: 'product',
@@ -123,7 +202,13 @@ Return JSON only, no markdown.`;
       );
     }
 
-    return { history, drafts: drafts.flat(), correlationId: result.correlationId };
+    return {
+      history,
+      drafts: drafts.flat(),
+      correlationId: result.correlationId,
+      provider: result.provider,
+      model: result.model,
+    };
   }
 
   async generatePageMeta(
@@ -136,6 +221,12 @@ Return JSON only, no markdown.`;
     },
     adminUserId: string,
   ) {
+    if (!this.providers.hasLiveProvider()) {
+      throw new BadRequestException(
+        'No live AI provider configured. Set OPENAI_API_KEY or GEMINI_API_KEY on Railway.',
+      );
+    }
+
     const result = await this.gateway.complete({
       module: 'seo',
       feature: 'page_meta',
@@ -152,6 +243,12 @@ Return JSON only, no markdown.`;
       userId: adminUserId,
       metadata: { pageType: input.pageType, path: input.path },
     });
+
+    if (result.provider === 'stub') {
+      throw new BadRequestException(
+        'AI stub provider was used. Configure OPENAI_API_KEY or GEMINI_API_KEY.',
+      );
+    }
 
     const parsed = (result.parsed ?? {}) as Record<string, string>;
     const metaTitle = input.fields.includes('meta_title') ? (parsed.meta_title ?? '').trim() : undefined;
@@ -171,6 +268,8 @@ Return JSON only, no markdown.`;
       metaTitle,
       metaDescription,
       correlationId: result.correlationId,
+      provider: result.provider,
+      model: result.model,
     };
   }
 }

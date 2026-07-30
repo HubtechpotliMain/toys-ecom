@@ -60,7 +60,19 @@ export class AiGatewayService {
         }
       }
 
-      const { result, failoverAttempts } = await this.completeWithFailover(prepared);
+      const disallowStub =
+        request.module === 'seo' ||
+        request.module === 'product' ||
+        request.module === 'marketing' ||
+        request.module === 'media';
+      const { result, failoverAttempts } = await this.completeWithFailover(prepared, {
+        allowStub: disallowStub ? false : this.config.ai.allowStub,
+      });
+      if (result.provider === 'stub' && disallowStub) {
+        throw new BadRequestException(
+          'AI returned stub provider output. Configure OPENAI_API_KEY or GEMINI_API_KEY on Railway.',
+        );
+      }
       return this.finalizeSuccess(request, prepared, result, started, failoverAttempts);
     } catch (err) {
       await this.logError(
@@ -268,10 +280,18 @@ export class AiGatewayService {
     }
 
     model ??= this.config.ai.openaiModel;
-    const adapter = this.providers.resolve(preferredProvider);
+    // Hash only — do not force stub when no live provider; completeWithFailover enforces that.
+    let providerCode = preferredProvider ?? this.config.ai.defaultProvider;
+    try {
+      providerCode = this.providers.resolve(preferredProvider, {
+        allowStub: this.config.ai.allowStub,
+      }).code;
+    } catch {
+      providerCode = preferredProvider ?? this.config.ai.defaultProvider;
+    }
     const requestHash = createHash('sha256')
       .update(
-        `${promptSlug ?? ''}|${promptVersionId ?? ''}|${JSON.stringify(variables)}|${request.metadata?.entityId ?? ''}|${adapter.code}|${model}|${responseFormat}`,
+        `${promptSlug ?? ''}|${promptVersionId ?? ''}|${JSON.stringify(variables)}|${request.metadata?.entityId ?? ''}|${providerCode}|${model}|${responseFormat}`,
       )
       .digest('hex')
       .slice(0, 32);
@@ -305,15 +325,24 @@ export class AiGatewayService {
     };
   }
 
-  private async completeWithFailover(prepared: PreparedAiRequest) {
+  private async completeWithFailover(
+    prepared: PreparedAiRequest,
+    opts?: { allowStub?: boolean },
+  ) {
     const dbProviders = (await this.repo.listProviders()).map((p) => ({
       code: p.code,
       priority: p.priority,
       enabled: p.isEnabled,
     }));
-    const chain = this.providers.resolveChain(prepared.preferredProvider, dbProviders);
+    const chain = this.providers.resolveChain(
+      prepared.preferredProvider,
+      dbProviders,
+      { allowStub: opts?.allowStub ?? false },
+    );
     if (!chain.length) {
-      throw new Error('No AI providers available');
+      throw new Error(
+        'No AI providers available. Configure OPENAI_API_KEY or GEMINI_API_KEY (set AI_ALLOW_STUB=false in production).',
+      );
     }
 
     const maxAttempts = this.config.ai.maxRetries + 1;
@@ -321,6 +350,10 @@ export class AiGatewayService {
     let failoverAttempts = 0;
 
     for (const adapter of chain) {
+      // Never use stub for SEO / catalog content even if allowStub slipped into chain.
+      if (adapter.code === 'stub' && (opts?.allowStub === false || prepared.promptSlug?.startsWith('seo.'))) {
+        continue;
+      }
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           const result = await adapter.complete({
@@ -330,6 +363,17 @@ export class AiGatewayService {
             maxTokens: prepared.maxTokens,
             responseFormat: prepared.responseFormat,
           });
+          this.logger.log(
+            JSON.stringify({
+              msg: 'ai.complete',
+              provider: result.provider,
+              model: result.model,
+              promptSlug: prepared.promptSlug,
+              promptTokens: result.promptTokens,
+              completionTokens: result.completionTokens,
+              attempt,
+            }),
+          );
           return { result, failoverAttempts };
         } catch (err) {
           lastError = err;

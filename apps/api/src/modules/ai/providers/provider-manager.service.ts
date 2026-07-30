@@ -36,6 +36,16 @@ export class ProviderManagerService {
       ['deepseek', new UnconfiguredProvider('deepseek')],
       ['openrouter', new UnconfiguredProvider('openrouter')],
     ]);
+
+    const configured = this.list().filter((p) => p.configured && p.enabled);
+    this.logger.log(
+      `AI providers ready: ${configured.map((p) => p.code).join(', ') || 'NONE'} | allowStub=${this.config.ai.allowStub}`,
+    );
+    if (!configured.some((p) => p.code === 'openai' || p.code === 'gemini')) {
+      this.logger.error(
+        'No live AI provider configured. Set OPENAI_API_KEY and/or GEMINI_API_KEY (GOOGLE_API_KEY). Stub SEO is blocked.',
+      );
+    }
   }
 
   list() {
@@ -57,20 +67,31 @@ export class ProviderManagerService {
     return false;
   }
 
+  hasLiveProvider(): boolean {
+    return (
+      (this.config.ai.openaiEnabled && Boolean(this.adapters.get('openai')?.isConfigured())) ||
+      (this.config.ai.geminiEnabled && Boolean(this.adapters.get('gemini')?.isConfigured()))
+    );
+  }
+
   /**
    * Resolve provider: explicit → default → priority among configured.
+   * Never silently fall back to stub when stub is disabled.
    */
-  resolve(preferred?: AiProviderCode): AiProviderAdapter {
-    const chain = this.resolveChain(preferred);
+  resolve(preferred?: AiProviderCode, opts?: { allowStub?: boolean }): AiProviderAdapter {
+    const chain = this.resolveChain(preferred, undefined, opts);
     if (chain.length) return chain[0]!;
-    this.logger.warn('No configured AI provider; falling back to stub');
-    return this.adapters.get('stub')!;
+    throw new Error(
+      'No AI providers available. Set OPENAI_API_KEY or GEMINI_API_KEY on the API service.',
+    );
   }
 
   resolveChain(
     preferred?: AiProviderCode,
     dbProviders?: Array<{ code: string; priority: number; enabled: boolean }>,
+    opts?: { allowStub?: boolean },
   ): AiProviderAdapter[] {
+    const allowStub = opts?.allowStub === true && this.config.ai.allowStub;
     const order = buildProviderOrder(
       preferred,
       this.config.ai.defaultProvider,
@@ -82,6 +103,8 @@ export class ProviderManagerService {
     for (const code of order) {
       if (tried.has(code)) continue;
       tried.add(code);
+      if (code === 'stub' && !allowStub) continue;
+
       const adapter = this.adapters.get(code);
       if (!adapter) continue;
       if (!this.isEnabled(code)) continue;

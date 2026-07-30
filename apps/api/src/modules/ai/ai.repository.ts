@@ -3,18 +3,22 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   aiGeneratedContent,
   aiSeoHistory,
+  brands,
+  categories,
   createDatabase,
   productImages,
   productTags,
-  tags,
   products,
+  tags,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 @Injectable()
 export class AiRepository {
   constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
-  private get db() { return this.drizzle.db; }
+  private get db() {
+    return this.drizzle.db;
+  }
 
   createGeneratedContent(input: typeof aiGeneratedContent.$inferInsert) {
     return this.db.insert(aiGeneratedContent).values(input).returning();
@@ -57,7 +61,10 @@ export class AiRepository {
       .returning();
   }
 
-  updateProductContent(productId: string, patch: { name?: string; shortDescription?: string | null; description?: string | null }) {
+  updateProductContent(
+    productId: string,
+    patch: { name?: string; shortDescription?: string | null; description?: string | null },
+  ) {
     return this.db
       .update(products)
       .set({ ...patch, updatedAt: new Date() })
@@ -105,12 +112,30 @@ export class AiRepository {
     });
   }
 
+  /** Full product context for unique SEO / content generation. */
   findProducts(ids: string[]) {
     if (!ids.length) return Promise.resolve([]);
     return this.db
-      .select({ id: products.id, name: products.name, slug: products.slug, shortDescription: products.shortDescription, description: products.description })
+      .select({
+        id: products.id,
+        name: products.name,
+        slug: products.slug,
+        shortDescription: products.shortDescription,
+        description: products.description,
+        basePrice: products.basePrice,
+        compareAtPrice: products.compareAtPrice,
+        ageMin: products.ageMin,
+        ageMax: products.ageMax,
+        brandId: products.brandId,
+        categoryId: products.categoryId,
+        brandName: brands.name,
+        categoryName: categories.name,
+        metaTitle: products.metaTitle,
+        metaDescription: products.metaDescription,
+      })
       .from(products)
+      .leftJoin(brands, eq(products.brandId, brands.id))
+      .leftJoin(categories, eq(products.categoryId, categories.id))
       .where(and(inArray(products.id, ids), isNull(products.deletedAt)));
   }
 }
-

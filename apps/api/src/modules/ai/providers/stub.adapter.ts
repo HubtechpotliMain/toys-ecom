@@ -1,14 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   AiCompletionInput,
   AiCompletionResult,
   AiProviderAdapter,
 } from '../gateway/gateway.types';
 
-/** Deterministic offline provider for tests and missing API keys. */
+/**
+ * Deterministic offline provider for local tests only.
+ * Never invent identical SEO for real products — throw so production surfaces missing API keys.
+ */
 @Injectable()
 export class StubProviderAdapter implements AiProviderAdapter {
   readonly code = 'stub' as const;
+  private readonly logger = new Logger(StubProviderAdapter.name);
 
   isConfigured() {
     return true;
@@ -16,7 +20,26 @@ export class StubProviderAdapter implements AiProviderAdapter {
 
   async complete(input: AiCompletionInput): Promise<AiCompletionResult> {
     const user = input.messages.find((m) => m.role === 'user')?.content ?? '';
+    const system = input.messages.find((m) => m.role === 'system')?.content ?? '';
+    const combined = `${system}\n${user}`;
     const wantsJson = input.responseFormat !== 'text';
+
+    // SEO / product content must never silently return identical placeholders.
+    if (
+      wantsJson &&
+      (combined.includes('meta_title') ||
+        combined.includes('meta_description') ||
+        combined.includes('seo.product_meta') ||
+        /Product [Nn]ame:/.test(combined))
+    ) {
+      this.logger.error(
+        'Stub provider blocked for SEO/product generation — configure OPENAI_API_KEY or GEMINI_API_KEY (and set AI_ALLOW_STUB=false in production)',
+      );
+      throw new Error(
+        'AI stub provider cannot generate unique SEO. Set OPENAI_API_KEY or GEMINI_API_KEY on Railway, and ensure AI_ALLOW_STUB is not true in production.',
+      );
+    }
+
     let content: string;
     if (wantsJson) {
       if (user.includes('translated_text') || user.includes('sourceLocale')) {
@@ -61,16 +84,6 @@ export class StubProviderAdapter implements AiProviderAdapter {
           subject: 'Stub email subject',
           preheader: 'Stub preheader text',
           body: 'Stub email body for toy lovers.',
-        });
-      } else if (user.includes('pageType') && user.includes('meta_title')) {
-        content = JSON.stringify({
-          meta_title: 'Stub Page Title | Khilona Junction',
-          meta_description: 'Stub page meta description for toys and kids.',
-        });
-      } else if (user.includes('meta_title') || user.includes('meta_description')) {
-        content = JSON.stringify({
-          meta_title: 'Stub Meta Title for Toys',
-          meta_description: 'Stub meta description for premium toys in India.',
         });
       } else if (user.includes('alt_text') && !user.includes('caption')) {
         content = JSON.stringify({ alt_text: 'Colorful toy product photo' });
