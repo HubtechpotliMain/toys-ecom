@@ -38,4 +38,12 @@ describe('parseAiJson', () => {
       }),
     ).toEqual({ meta_title: 'Title', meta_description: 'Desc' });
   });
+
+  it('repairs truncated JSON objects cut mid-string', () => {
+    const repaired = parseAiJson<{ meta_title: string; meta_description?: string }>(
+      '{ "meta_title": "Wooden Train Set India", "meta_description": "Buy wooden',
+    );
+    expect(repaired.meta_title).toBe('Wooden Train Set India');
+    expect(repaired.meta_description).toBe('Buy wooden');
+  });
 });

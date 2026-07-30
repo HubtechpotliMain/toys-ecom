@@ -372,6 +372,13 @@
       "when": 1753855200000,
       "tag": "0053_gemini_3x_default_model",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1753858800000,
+      "tag": "0054_seo_prompt_max_tokens",
+      "breakpoints": true
     }
   ]
 }

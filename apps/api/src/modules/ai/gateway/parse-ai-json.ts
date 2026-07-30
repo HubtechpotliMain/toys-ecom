@@ -57,6 +57,41 @@ export function extractJsonPayload(raw: string): string {
   return text.trim();
 }
 
+/** Best-effort close for truncated model JSON (e.g. cut mid-string by MAX_TOKENS). */
+export function repairTruncatedJson(raw: string): string {
+  let text = (raw ?? '').trim();
+  if (!text) return text;
+
+  let inString = false;
+  let escape = false;
+  const stack: string[] = [];
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (escape) escape = false;
+      else if (ch === '\\') escape = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === '{' || ch === '[') stack.push(ch);
+    else if (ch === '}' || ch === ']') stack.pop();
+  }
+
+  if (inString) text += '"';
+  // Drop dangling comma / colon leftovers before closing
+  text = text.replace(/,\s*$/, '').replace(/:\s*$/, ': null');
+  while (stack.length) {
+    const open = stack.pop();
+    text += open === '{' ? '}' : ']';
+  }
+  return text;
+}
+
 export function parseAiJson<T = unknown>(raw: string): T {
   const payload = extractJsonPayload(raw);
   if (!payload) {
@@ -64,11 +99,15 @@ export function parseAiJson<T = unknown>(raw: string): T {
   }
   try {
     return JSON.parse(payload) as T;
-  } catch (err) {
-    const preview = payload.slice(0, 240).replace(/\s+/g, ' ');
-    throw new Error(
-      `AI returned invalid JSON: ${err instanceof Error ? err.message : 'parse error'} | preview=${preview}`,
-    );
+  } catch (firstErr) {
+    try {
+      return JSON.parse(repairTruncatedJson(payload)) as T;
+    } catch {
+      const preview = payload.slice(0, 240).replace(/\s+/g, ' ');
+      throw new Error(
+        `AI returned invalid JSON: ${firstErr instanceof Error ? firstErr.message : 'parse error'} | preview=${preview}`,
+      );
+    }
   }
 }
 

@@ -53,8 +53,10 @@ describe('Gemini message mapper', () => {
     expect(params.config).toEqual({
       systemInstruction: 'Return JSON only.',
       temperature: 0.2,
-      maxOutputTokens: 512,
+      // Floor raised so Gemini thinking cannot truncate short JSON answers.
+      maxOutputTokens: 2048,
       responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: 0 },
     });
   });
 

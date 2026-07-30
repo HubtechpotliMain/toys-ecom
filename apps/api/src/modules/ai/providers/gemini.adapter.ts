@@ -87,19 +87,36 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
       ),
     ]);
 
-    const fromParts = (
+    const candidates = (
       res as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{
+          finishReason?: string;
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+        }>;
       }
-    ).candidates
+    ).candidates;
+    const finishReason = candidates?.[0]?.finishReason;
+    // Skip thought parts — joining them corrupts JSON and burns the visible answer.
+    const fromParts = candidates
       ?.flatMap((c) => c.content?.parts ?? [])
+      .filter((p) => !p.thought)
       .map((p) => p.text ?? '')
       .join('')
       .trim();
     const content = (res.text ?? fromParts ?? '').trim();
     if (!content) {
       throw new Error(
-        `Gemini returned empty content (model=${params.model}). Try again or switch GEMINI_FAST_MODEL.`,
+        `Gemini returned empty content (model=${params.model}${finishReason ? `, finish=${finishReason}` : ''}). Try again or raise max tokens / disable thinking.`,
+      );
+    }
+    if (finishReason === 'MAX_TOKENS') {
+      this.logger.warn(
+        JSON.stringify({
+          msg: 'gemini.complete.max_tokens',
+          model: params.model,
+          contentPreview: content.slice(0, 160),
+          maxOutputTokens: params.config.maxOutputTokens,
+        }),
       );
     }
     const usage = (res as { usageMetadata?: GeminiUsageMetadata }).usageMetadata;

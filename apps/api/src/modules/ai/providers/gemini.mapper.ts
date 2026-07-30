@@ -13,8 +13,13 @@ export type GeminiGenerateParams = {
     temperature?: number;
     maxOutputTokens?: number;
     responseMimeType?: string;
+    /** Disable / cap thinking so maxOutputTokens is not eaten by thoughts. */
+    thinkingConfig?: { thinkingBudget: number };
   };
 };
+
+/** JSON SEO/meta answers are short; thinking models still need headroom. */
+export const GEMINI_JSON_MAX_OUTPUT_FLOOR = 2048;
 
 export function mapMessagesToGemini(messages: AiMessage[]): {
   systemInstruction?: string;
@@ -59,6 +64,11 @@ export function buildGeminiGenerateParams(
     ? defaultModel
     : raw.replace(/^models\//, '');
   const { systemInstruction, contents } = mapMessagesToGemini(input.messages);
+  const wantsJson = input.responseFormat === 'json';
+  const requested = input.maxTokens ?? 0;
+  const maxOutputTokens = wantsJson
+    ? Math.max(requested || GEMINI_JSON_MAX_OUTPUT_FLOOR, GEMINI_JSON_MAX_OUTPUT_FLOOR)
+    : requested || undefined;
 
   return {
     model,
@@ -66,9 +76,13 @@ export function buildGeminiGenerateParams(
     config: {
       ...(systemInstruction ? { systemInstruction } : {}),
       temperature: input.temperature ?? 0.4,
-      ...(input.maxTokens ? { maxOutputTokens: input.maxTokens } : {}),
-      ...(input.responseFormat === 'json'
-        ? { responseMimeType: 'application/json' }
+      ...(maxOutputTokens ? { maxOutputTokens } : {}),
+      ...(wantsJson
+        ? {
+            responseMimeType: 'application/json',
+            // Flash models: turn off thinking so 512/1024 caps don't truncate JSON mid-string.
+            thinkingConfig: { thinkingBudget: 0 },
+          }
         : {}),
     },
   };

@@ -87,39 +87,59 @@ Rules:
 - meta_description: 140-160 chars, specific benefits for THIS product, India-focused, end with a soft CTA
 - Do not invent unrelated brands or categories
 - Write in English
-Return JSON only, no markdown.`;
+- Output ONE compact JSON object only. Keep strings short. No markdown fences. No extra keys.
+Example: {"meta_title":"...","meta_description":"..."}`;
 
-    let result;
-    try {
-      result = await this.gateway.complete({
+    const runComplete = (opts: {
+      promptSlug?: string;
+      messages?: { role: 'user'; content: string }[];
+      maxTokens: number;
+    }) =>
+      this.gateway.complete({
         module: 'seo',
         feature: 'product_meta',
-        promptSlug: 'seo.product_meta',
-        variables,
-        temperature: 0.4,
+        ...(opts.promptSlug ? { promptSlug: opts.promptSlug } : {}),
+        ...(opts.messages ? { messages: opts.messages } : {}),
+        ...(opts.promptSlug ? { variables } : {}),
+        responseFormat: 'json',
+        temperature: 0.2,
+        // Seeded prompt used 512; Gemini thinking ate that budget → truncated JSON.
+        maxTokens: opts.maxTokens,
         skipCache: true,
         userId: adminUserId,
         metadata: { entityType: 'product', entityId: productId },
       });
+
+    let result;
+    try {
+      result = await runComplete({ promptSlug: 'seo.product_meta', maxTokens: 2048 });
     } catch (firstErr) {
       const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-      // Only fall back to inline messages when the prompt template is missing — never on provider failure.
-      if (!/unknown prompt|no production version|prompt version not found/i.test(msg)) {
+      const missingPrompt = /unknown prompt|no production version|prompt version not found/i.test(
+        msg,
+      );
+      const badJson = /invalid json|unterminated string|expected json|empty content/i.test(msg);
+
+      if (!missingPrompt && !badJson) {
         throw firstErr instanceof BadRequestException
           ? firstErr
           : new BadRequestException(msg);
       }
-      this.logger.warn(`seo.product_meta template missing — using inline prompt (${msg})`);
-      result = await this.gateway.complete({
-        module: 'seo',
-        feature: 'product_meta',
-        messages: [{ role: 'user', content: inlinePrompt }],
-        responseFormat: 'json',
-        temperature: 0.4,
-        skipCache: true,
-        userId: adminUserId,
-        metadata: { entityType: 'product', entityId: productId },
-      });
+
+      this.logger.warn(
+        `seo.product_meta retry via inline prompt (${missingPrompt ? 'missing template' : 'bad/truncated JSON'}: ${msg.slice(0, 180)})`,
+      );
+      try {
+        result = await runComplete({
+          messages: [{ role: 'user', content: inlinePrompt }],
+          maxTokens: 4096,
+        });
+      } catch (retryErr) {
+        const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+        throw retryErr instanceof BadRequestException
+          ? retryErr
+          : new BadRequestException(retryMsg);
+      }
     }
 
     if (result.provider === 'stub') {
@@ -241,7 +261,9 @@ Return JSON only, no markdown.`;
         description: (input.description ?? '').slice(0, 600),
         fields: input.fields.join(', '),
       },
-      temperature: 0.4,
+      responseFormat: 'json',
+      temperature: 0.2,
+      maxTokens: 2048,
       skipCache: true,
       userId: adminUserId,
       metadata: { pageType: input.pageType, path: input.path },
