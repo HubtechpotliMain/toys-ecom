@@ -1,13 +1,11 @@
 import { Suspense } from 'react';
-import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { catalogApi } from '@/lib/api';
+import { catalogApi, discoveryApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
-import { PageHeader } from '@/components/common/PageHeader';
+import { CategoryHero, PlpToolbar } from '@/components/category';
 import { ProductGrid } from '@/components/products/ProductGrid';
-import { ProductFilters } from '@/components/products/ProductFilters';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd } from '@/lib/json-ld';
 import type { ProductFilter, ProductListItem } from '@repo/types';
@@ -47,14 +45,29 @@ function parseSort(raw: string | string[] | undefined): ProductFilter['sort'] {
   return 'newest';
 }
 
+function firstParam(raw: string | string[] | undefined): string | undefined {
+  if (Array.isArray(raw)) return raw[0];
+  return raw || undefined;
+}
+
+function parseOptionalNumber(raw: string | string[] | undefined): number | undefined {
+  const value = firstParam(raw);
+  if (!value) return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
 async function loadCategory(
   slug: string,
   searchParams: Record<string, string | string[] | undefined>,
 ): Promise<CategoryDetail> {
-  // Only send fields the API CategoryProductsQueryDto allows (sort/page/limit).
-  const filters: Pick<ProductFilter, 'sort' | 'limit'> = {
+  const filters: ProductFilter = {
     sort: parseSort(searchParams.sort),
-    limit: 24,
+    limit: 40,
+    brand: firstParam(searchParams.brand),
+    age: firstParam(searchParams.age),
+    minPrice: parseOptionalNumber(searchParams.minPrice),
+    maxPrice: parseOptionalNumber(searchParams.maxPrice),
   };
 
   try {
@@ -66,14 +79,32 @@ async function loadCategory(
   }
 }
 
+async function loadFacets() {
+  try {
+    const [brandsRes, agesRes] = await Promise.all([
+      catalogApi.getBrands(),
+      discoveryApi.getByType('age'),
+    ]);
+    const brands = (brandsRes.data ?? [])
+      .filter((b) => b.slug && b.name)
+      .slice(0, 40)
+      .map((b) => ({ slug: b.slug, name: b.name }));
+    const ages = (agesRes.data ?? [])
+      .filter((a) => a.slug && a.name)
+      .map((a) => ({ slug: a.slug, name: a.name }));
+    return { brands, ages };
+  } catch {
+    return { brands: [], ages: [] };
+  }
+}
+
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
   const sp = await searchParams;
 
-  // Fetch outside Suspense — calling notFound() inside a Suspense boundary
-  // can surface as "Application error" digests in production.
-  const category = await loadCategory(slug, sp);
+  const [category, facets] = await Promise.all([loadCategory(slug, sp), loadFacets()]);
   const products: ProductListItem[] = Array.isArray(category.products) ? category.products : [];
+  const total = category.meta?.total ?? products.length;
 
   let jsonLd: Record<string, unknown> | null = null;
   try {
@@ -89,28 +120,50 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   }
 
   return (
-    <ShopContainer>
-      {jsonLd ? <JsonLd data={jsonLd} /> : null}
-      <Breadcrumbs items={[{ label: 'Categories', href: '/categories' }, { label: category.name }]} />
-      {category.exploreCanonicalPath ? (
-        <p className="mb-4 text-sm text-muted-foreground">
-          Curated experience:{' '}
-          <Link href={category.exploreCanonicalPath} className="font-medium text-trust-700 hover:underline">
-            Explore {category.name} →
-          </Link>
-        </p>
-      ) : null}
-      <PageHeader title={category.name} description={category.description ?? undefined} />
-      <div className="mb-6">
-        <Suspense fallback={null}>
-          <ProductFilters />
+    <div className="min-h-[50vh] bg-[#faf8f4]">
+      <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 sm:px-6 lg:px-10 lg:pb-20 lg:pt-10">
+        {jsonLd ? <JsonLd data={jsonLd} /> : null}
+        <Breadcrumbs
+          items={[
+            { label: 'Categories', href: '/categories' },
+            { label: category.name },
+          ]}
+        />
+        {category.exploreCanonicalPath ? (
+          <p className="mb-4 text-sm text-muted-foreground">
+            Curated experience:{' '}
+            <Link
+              href={category.exploreCanonicalPath}
+              className="font-medium text-trust-700 hover:underline"
+            >
+              Explore {category.name} →
+            </Link>
+          </p>
+        ) : null}
+
+        <CategoryHero
+          name={category.name}
+          description={category.description}
+          productCount={total}
+          imageUrl={category.imageUrl}
+          subcategories={category.subcategories}
+          categorySlug={category.slug}
+        />
+
+        <Suspense fallback={<div className="mb-5 h-12" aria-hidden />}>
+          <PlpToolbar facets={facets} />
         </Suspense>
+
+        <div className="mt-6 lg:mt-10">
+          {products.length > 0 ? (
+            <ProductGrid products={products} variant="catalog" />
+          ) : (
+            <p className="rounded-xl border border-dashed border-border/70 bg-white py-16 text-center text-muted-foreground">
+              No products match these filters. Try clearing filters or browse another category.
+            </p>
+          )}
+        </div>
       </div>
-      {products.length > 0 ? (
-        <ProductGrid products={products} />
-      ) : (
-        <p className="py-12 text-center text-muted-foreground">No products in this category yet.</p>
-      )}
-    </ShopContainer>
+    </div>
   );
 }

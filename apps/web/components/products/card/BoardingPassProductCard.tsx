@@ -38,6 +38,7 @@ function isRealVariantId(id?: string): id is string {
 export function BoardingPassProductCard({
   product,
   size = 'md',
+  variant = 'boarding',
   showQuickView,
   showWishlist = true,
   showCompare = false,
@@ -59,7 +60,9 @@ export function BoardingPassProductCard({
   const wishlisted = isWishlisted(variantId);
   const compared = hasItem(product.id);
   const eager = priorityImage ?? priority;
-  const quickViewEnabled = showQuickView ?? Boolean(onQuickView);
+  const isCatalog = variant === 'catalog';
+  const quickViewEnabled =
+    showQuickView ?? (isCatalog || Boolean(onQuickView));
 
   const discount = useMemo(
     () => calculateDiscount(product.basePrice, product.compareAtPrice),
@@ -117,11 +120,19 @@ export function BoardingPassProductCard({
     router.push(href);
   }, [addItem, defaultVariantId, href, onBuyNow, router]);
 
+  const handleQuickView = useCallback(() => {
+    if (onQuickView) {
+      onQuickView();
+      return;
+    }
+    router.push(href);
+  }, [href, onQuickView, router]);
+
   const sizeClass =
     size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
 
   return (
-    <article className={cn(styles.card, sizeClass)}>
+    <article className={cn(styles.card, isCatalog && styles.cardCatalog, sizeClass)}>
       <div className={styles.media}>
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>
@@ -165,7 +176,7 @@ export function BoardingPassProductCard({
           </button>
         ) : null}
 
-        {quickViewEnabled && onQuickView ? (
+        {quickViewEnabled ? (
           <div className={styles.quickView}>
             <button
               type="button"
@@ -174,7 +185,7 @@ export function BoardingPassProductCard({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                onQuickView();
+                handleQuickView();
               }}
             >
               <Eye className="h-3.5 w-3.5" aria-hidden />
@@ -209,12 +220,14 @@ export function BoardingPassProductCard({
         />
       </div>
 
-      <ProductCardActions
-        onAddToCart={handleAddToCart}
-        onBuyNow={handleBuyNow}
-        adding={isAdding}
-        disabled={product.inStock === false}
-      />
+      {!isCatalog ? (
+        <ProductCardActions
+          onAddToCart={handleAddToCart}
+          onBuyNow={handleBuyNow}
+          adding={isAdding}
+          disabled={product.inStock === false}
+        />
+      ) : null}
     </article>
   );
 }

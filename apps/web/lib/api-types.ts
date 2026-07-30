@@ -67,6 +67,7 @@ export interface CategoryDetail extends Category {
     imageUrl: string | null;
   }>;
   products: ProductListItem[];
+  meta?: { page: number; limit: number; total: number };
 }
 
 export interface Brand {

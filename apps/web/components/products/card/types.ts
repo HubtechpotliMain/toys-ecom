@@ -27,6 +27,8 @@ export type ProductCardProduct = ProductListItem & {
 export interface ProductCardProps {
   product: ProductCardProduct;
   size?: ProductCardSize;
+  /** `catalog` = PLP discovery tile (no permanent CTAs). Default `boarding`. */
+  variant?: 'boarding' | 'catalog';
   showQuickView?: boolean;
   showWishlist?: boolean;
   showCompare?: boolean;

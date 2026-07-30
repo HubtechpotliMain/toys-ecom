@@ -20,9 +20,11 @@ export function ProductHero({ product, sidebar }: ProductHeroProps) {
 
   return (
     <>
-      <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <ProductGallery name={product.name} images={product.images} videos={product.videos} discount={discount} />
-        <div className="space-y-6">
+      <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-7">
+          <ProductGallery name={product.name} images={product.images} videos={product.videos} discount={discount} />
+        </div>
+        <div className="space-y-6 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
           <ProductBuyBox product={product} onVariantChange={setSelectedVariantId} />
           {sidebar}
         </div>

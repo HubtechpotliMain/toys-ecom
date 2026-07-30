@@ -3,26 +3,30 @@ import { ProductCard } from './ProductCard';
 
 interface ProductGridProps {
   products: ProductListItem[];
+  /** Default `catalog` for PLP density; use `boarding` for homepage rails with CTAs. */
+  variant?: 'boarding' | 'catalog';
 }
 
 /**
- * Responsive grid (never stretch):
- * mobile 2 · tablet 2 · laptop 3 · desktop 4
+ * Responsive catalog grid:
+ * mobile 2 · tablet 3 · desktop 5
  */
-export function ProductGrid({ products }: ProductGridProps) {
+export function ProductGrid({ products, variant = 'catalog' }: ProductGridProps) {
   if (!products?.length) {
     return null;
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-5">
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-5 lg:gap-6">
       {products.map((product, i) => (
         <ProductCard
           key={product.id}
           product={product}
-          priorityImage={i < 4}
+          variant={variant}
+          priorityImage={i < 5}
           showWishlist
           showBadge
+          showQuickView={variant === 'catalog'}
         />
       ))}
     </div>

@@ -562,20 +562,66 @@ export class CatalogService {
 
   async getCategory(
     slug: string,
-    query?: { page?: number; limit?: number; sort?: string },
+    query?: {
+      page?: number;
+      limit?: number;
+      sort?: string;
+      brand?: string;
+      minPrice?: number;
+      maxPrice?: number;
+      age?: string;
+    },
   ) {
     const limit = query?.limit ?? 20;
     const page = query?.page ?? 1;
     const sort = query?.sort ?? 'newest';
-    const cacheKey = `category:${slug}:${page}:${limit}:${sort}`;
+    const brand = query?.brand;
+    const minPrice = query?.minPrice;
+    const maxPrice = query?.maxPrice;
+    const age = query?.age;
+    const cacheKey = `category:${slug}:${page}:${limit}:${sort}:${brand ?? ''}:${minPrice ?? ''}:${maxPrice ?? ''}:${age ?? ''}`;
     return this.catalogCache.getOrSet(cacheKey, CACHE_TTL.SHORT, async () => {
     const [category] = await this.repo.findCategoryBySlug(slug);
     if (!category) throw new NotFoundException('Category not found');
+
+    let brandId: string | undefined;
+    let ageMinMonths: number | undefined;
+    let ageMaxMonths: number | undefined;
+    if (brand) {
+      const [b] = await this.repo.findBrandBySlug(brand);
+      brandId = b?.id;
+    }
+    if (age) {
+      const band = await this.resolveAgeBand(age);
+      if (band) {
+        ageMinMonths = band.ageMin;
+        ageMaxMonths = band.ageMax;
+      }
+    }
+
     const offset = (page - 1) * limit;
     const subcats = await this.repo.listSubcategories(category.id);
-    const rows = await this.repo.listProducts({ categoryId: category.id, limit, offset, sort });
+    const listFilters = {
+      categoryId: category.id,
+      brandId,
+      minPrice,
+      maxPrice,
+      sort,
+      limit,
+      offset,
+      ageMinMonths,
+      ageMaxMonths,
+    };
+    const rows = await this.repo.listProducts(listFilters);
     const products = await this.repo.mapToProductListItems(rows);
-    const countResult = await this.repo.countProducts({ categoryId: category.id });
+    const countResult = await this.repo.countProducts({
+      categoryId: category.id,
+      brandId,
+      minPrice,
+      maxPrice,
+      ageMinMonths,
+      ageMaxMonths,
+    });
     const [explore] = await this.repo.findExploreCanonicalForCategory(slug);
     const exploreCanonicalPath =
       explore?.canonicalPath ?? (explore ? `/explore/${explore.type}/${explore.slug}` : null);

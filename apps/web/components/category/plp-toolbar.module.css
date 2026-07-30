@@ -1,0 +1,113 @@
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/** Desktop: show in normal flow under hero (hero no longer embeds toolbar) */
+.desktopSlot {
+  display: none;
+  justify-content: flex-end;
+  margin: 20px 0 0;
+}
+
+@media (min-width: 1024px) {
+  .desktopSlot {
+    display: flex;
+  }
+}
+
+.mobileSticky {
+  position: sticky;
+  top: 4rem;
+  z-index: 30;
+  margin: 16px -16px 20px;
+  padding: 10px 16px;
+  background: rgba(250, 248, 244, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+@media (min-width: 1024px) {
+  .mobileSticky {
+    display: none;
+  }
+}
+
+.mobileInner {
+  display: flex;
+  justify-content: stretch;
+}
+
+.mobileInner .controls {
+  width: 100%;
+}
+
+.mobileInner .sortLabel,
+.mobileInner .filterBtn {
+  flex: 1;
+}
+
+.sortLabel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 12px 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.sortIcon {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.sortSelect {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #1f2937;
+  cursor: pointer;
+  outline: none;
+  max-width: 11rem;
+}
+
+.filterBtn {
+  border-radius: 999px !important;
+  min-height: 40px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 6px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: #f97316;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
