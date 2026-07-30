@@ -33,7 +33,6 @@
 
 @media (min-width: 1024px) {
   .inner {
-    /* Stretch cards — less side gutter within 1440 */
     padding-inline: 24px;
   }
 }
@@ -45,7 +44,7 @@
 .heading {
   margin: 0;
   font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
-  font-size: 1.875rem; /* 30px */
+  font-size: 1.875rem;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -54,18 +53,18 @@
 
 @media (min-width: 768px) {
   .heading {
-    font-size: 2.25rem; /* 36px */
+    font-size: 2.25rem;
   }
 }
 
 @media (min-width: 1024px) {
   .heading {
-    font-size: 3rem; /* 48px */
+    font-size: 3rem;
   }
 }
 
 .subtitle {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   max-width: 36rem;
   font-size: 1rem;
   font-weight: 400;
@@ -83,8 +82,8 @@
 .chipRow {
   display: flex;
   gap: 8px;
-  /* Heading block → 24px → chips */
-  margin: 24px 0 0;
+  /* Heading block → +16px breathing room → chips */
+  margin: 40px 0 0;
   padding-bottom: 2px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -100,9 +99,9 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  height: 38px;
-  padding-inline: 16px;
-  border: 1px solid #ececec;
+  height: 36px;
+  padding-inline: 14px;
+  border: 1px solid rgba(20, 20, 20, 0.06);
   border-radius: 999px;
   background: #f8f8f8;
   color: #374151;
@@ -123,26 +122,20 @@
 }
 
 .chip:focus-visible {
-  outline: 2px solid var(--color-joy-500, #f97316);
+  outline: 2px solid #f97316;
   outline-offset: 2px;
 }
 
-.chipActive {
-  background: var(--color-joy-600, #ea580c);
-  border-color: var(--color-joy-600, #ea580c);
-  color: #ffffff;
-}
-
+.chipActive,
 .chipActive:hover {
-  background: var(--color-joy-700, #c2410c);
-  border-color: var(--color-joy-700, #c2410c);
+  background: #f97316;
+  border-color: #f97316;
   color: #ffffff;
 }
 
 .grid {
   display: grid;
   list-style: none;
-  /* Chips → 32px → cards */
   margin: 32px 0 0;
   padding: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -166,6 +159,13 @@
 .gridItem {
   min-width: 0;
   height: 100%;
+}
+
+/* First card spans two columns on desktop — editorial rhythm */
+@media (min-width: 1024px) {
+  .gridItemFeatured {
+    grid-column: span 2;
+  }
 }
 
 .empty {

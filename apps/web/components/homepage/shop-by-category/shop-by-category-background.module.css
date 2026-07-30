@@ -1,5 +1,5 @@
 /**
- * Decorative station background — fades into solid ivory at the bottom.
+ * Decorative station background — soft fade into the next section.
  */
 
 .frame {
@@ -17,22 +17,21 @@
   height: 100%;
   object-fit: cover;
   object-position: center right;
-  opacity: 0.12;
+  opacity: 0.11;
   transform: translateZ(0);
   filter: blur(1.5px);
-  /* Soften into ivory before hard edge */
   mask-image: linear-gradient(
     180deg,
-    rgba(0, 0, 0, 0.85) 0%,
-    rgba(0, 0, 0, 0.55) 45%,
-    rgba(0, 0, 0, 0.15) 75%,
+    rgba(0, 0, 0, 0.8) 0%,
+    rgba(0, 0, 0, 0.45) 50%,
+    rgba(0, 0, 0, 0.12) 78%,
     transparent 100%
   );
   -webkit-mask-image: linear-gradient(
     180deg,
-    rgba(0, 0, 0, 0.85) 0%,
-    rgba(0, 0, 0, 0.55) 45%,
-    rgba(0, 0, 0, 0.15) 75%,
+    rgba(0, 0, 0, 0.8) 0%,
+    rgba(0, 0, 0, 0.45) 50%,
+    rgba(0, 0, 0, 0.12) 78%,
     transparent 100%
   );
 }
@@ -43,9 +42,9 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(250, 248, 245, 0.9) 0%,
-    rgba(250, 248, 245, 0.94) 40%,
-    rgba(250, 248, 245, 0.98) 70%,
+    rgba(250, 248, 245, 0.88) 0%,
+    rgba(250, 248, 245, 0.94) 45%,
+    rgba(250, 248, 245, 0.99) 78%,
     #faf8f5 100%
   );
 }
@@ -56,30 +55,27 @@
   top: 0;
   height: 3.5rem;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    #faf8f5 0%,
-    transparent 100%
-  );
+  background: linear-gradient(180deg, #faf8f5 0%, transparent 100%);
 }
 
 .bottomBlend {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 7rem;
+  height: 9rem;
   pointer-events: none;
   background: linear-gradient(
     0deg,
     #faf8f5 0%,
-    rgba(250, 248, 245, 0.85) 40%,
+    rgba(250, 248, 245, 0.92) 35%,
+    rgba(250, 248, 245, 0.4) 70%,
     transparent 100%
   );
 }
 
 @media (max-width: 1023px) {
   .image {
-    opacity: 0.08;
+    opacity: 0.07;
     object-position: center center;
   }
 
@@ -88,6 +84,6 @@
   }
 
   .bottomBlend {
-    height: 5rem;
+    height: 6rem;
   }
 }

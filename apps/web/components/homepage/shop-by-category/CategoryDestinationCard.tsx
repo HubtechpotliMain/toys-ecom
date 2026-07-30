@@ -9,6 +9,8 @@ import type { HomepageCategoryItem } from './types';
 interface CategoryDestinationCardProps {
   category: HomepageCategoryItem;
   priority?: boolean;
+  /** Editorial accent — slightly larger media presence */
+  featured?: boolean;
 }
 
 /** Title Case for display — keeps & / and small connectors readable. */
@@ -44,12 +46,46 @@ function ArrowIcon() {
 }
 
 /**
+ * Uniform category media: fixed 4:3 stage, cover + center focal point,
+ * mild zoom so white-padded uploads still fill the canvas.
+ */
+function CategoryMedia({
+  src,
+  priority,
+}: {
+  src: string | null | undefined;
+  priority: boolean;
+}) {
+  return (
+    <div className={styles.imageWrap}>
+      <div className={styles.imageStage}>
+        {src ? (
+          <Image
+            src={src}
+            alt=""
+            fill
+            sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, (max-width: 1440px) 28vw, 320px"
+            className={styles.image}
+            loading={priority ? 'eager' : 'lazy'}
+            priority={priority}
+            placeholder="blur"
+            blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmM2Y0ZjYiLz48L3N2Zz4="
+          />
+        ) : (
+          <div className={styles.imagePlaceholder} aria-hidden />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Entire card is one link — focus-visible mirrors hover.
- * Inventory counts are omitted; CTA invites exploration.
  */
 export function CategoryDestinationCard({
   category,
   priority = false,
+  featured = false,
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
   const label = formatCategoryLabel(category.name);
@@ -58,27 +94,9 @@ export function CategoryDestinationCard({
     <Link
       href={href}
       aria-label={`Explore ${label}`}
-      className={cn(styles.card)}
+      className={cn(styles.card, featured && styles.featured)}
     >
-      <div className={styles.imageWrap}>
-        <div className={styles.imageStage}>
-          {category.image ? (
-            <Image
-              src={category.image}
-              alt=""
-              fill
-              sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 20vw"
-              className={styles.image}
-              loading={priority ? 'eager' : 'lazy'}
-              priority={priority}
-              placeholder="blur"
-              blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmNWY1ZjUiLz48L3N2Zz4="
-            />
-          ) : (
-            <div className={styles.imagePlaceholder} aria-hidden />
-          )}
-        </div>
-      </div>
+      <CategoryMedia src={category.image} priority={priority} />
 
       <div className={styles.body}>
         <h3 className={styles.title}>{label}</h3>
