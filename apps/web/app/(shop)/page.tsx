@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
-import { getHomepageData, getDiscoveryNav } from '@/lib/homepage';
+import { getHomepageData, getDiscoveryNav, getHomepageBanners } from '@/lib/homepage';
 import { cmsApi } from '@/lib/api';
 import { Hero } from '@/components/hero/Hero';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
@@ -10,6 +10,8 @@ import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-backgro
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 import { LazySection } from '@/components/performance/LazySection';
 import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeRails';
+import { HomeSectionRenderer } from '@/components/banners/HomeSectionRenderer';
+import { HomepageBannerProvider } from '@/components/banners/HomepageBannerProvider';
 
 const ChooseJourneySection = dynamic(() =>
   import('@/components/homepage/choose-journey').then((m) => m.ChooseJourneySection),
@@ -61,11 +63,16 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [data, discovery, cmsHome] = await Promise.all([
+  const [data, discovery, cmsHome, banners] = await Promise.all([
     getHomepageData(),
     getDiscoveryNav(),
     cmsApi.getCmsHomepage().catch(() => ({ data: null })),
+    getHomepageBanners(),
   ]);
+
+  const trainEnabled = banners.trainAnimation.enabled;
+  const hasHeroBanners = (banners.byPosition.hero?.length ?? 0) > 0;
+  const replaceHeroWithBanners = !trainEnabled && hasHeroBanners;
 
   const cmsBlocks = cmsHome.data?.blocks;
   if (cmsBlocks?.length) {
@@ -80,108 +87,210 @@ export default async function HomePage() {
     const visualBlocks = cmsBlocks.filter((b) => !composition.has(b.componentKey));
 
     return (
-      <>
+      <HomepageBannerProvider trainEnabled={trainEnabled}>
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
         <CmsBlockRenderer blocks={visualBlocks} />
-        {cmsBlocks.some((b) => b.componentKey === 'shop_by_category') && (
-          <ShopByCategorySection data={data.shopByCategory} />
-        )}
-        {cmsBlocks
-          .filter((b) => b.componentKey === 'product_rail')
-          .map((b) => {
-            const source = String(b.props?.source ?? 'featured');
-            if (source === 'best') return <BestSellersCarousel key={b.id} products={data.bestSellers} />;
-            if (source === 'new') return <NewArrivals key={b.id} products={data.newArrivals} />;
-            if (source === 'trending') return <TrendingProducts key={b.id} products={data.trendingProducts} />;
-            return (
-              <FeaturedProducts
-                key={b.id}
-                products={data.featuredProducts}
-                bestSellers={data.bestSellers}
-                newArrivals={data.newArrivals}
-                trending={data.trendingProducts}
-              />
-            );
-          })}
-        {cmsBlocks.some((b) => b.componentKey === 'brand_strip') && (
-          <BrandStrip brands={data.brands} />
-        )}
-        {cmsBlocks.some((b) => b.componentKey === 'featured_collections') && (
-          <FeaturedCollections collections={data.collections} />
-        )}
-        {cmsBlocks.some((b) => b.componentKey === 'testimonials') && (
-          <TestimonialsCarousel reviews={data.featuredReviews} />
-        )}
-        {cmsBlocks.some((b) => b.componentKey === 'newsletter') && <NewsletterSection />}
-      </>
+        <HomeSectionRenderer
+          banners={banners}
+          replaceHeroWithBanners={false}
+          sections={[
+            {
+              key: 'categories',
+              node: cmsBlocks.some((b) => b.componentKey === 'shop_by_category') ? (
+                <ShopByCategorySection data={data.shopByCategory} />
+              ) : null,
+            },
+            {
+              key: 'featured_products',
+              node: (
+                <>
+                  {cmsBlocks
+                    .filter((b) => b.componentKey === 'product_rail')
+                    .map((b) => {
+                      const source = String(b.props?.source ?? 'featured');
+                      if (source === 'best')
+                        return <BestSellersCarousel key={b.id} products={data.bestSellers} />;
+                      if (source === 'new')
+                        return <NewArrivals key={b.id} products={data.newArrivals} />;
+                      if (source === 'trending')
+                        return <TrendingProducts key={b.id} products={data.trendingProducts} />;
+                      return (
+                        <FeaturedProducts
+                          key={b.id}
+                          products={data.featuredProducts}
+                          bestSellers={data.bestSellers}
+                          newArrivals={data.newArrivals}
+                          trending={data.trendingProducts}
+                        />
+                      );
+                    })}
+                </>
+              ),
+            },
+            {
+              key: 'brands',
+              node: cmsBlocks.some((b) => b.componentKey === 'brand_strip') ? (
+                <BrandStrip brands={data.brands} />
+              ) : null,
+            },
+            {
+              key: 'collections',
+              node: cmsBlocks.some((b) => b.componentKey === 'featured_collections') ? (
+                <FeaturedCollections collections={data.collections} />
+              ) : null,
+            },
+            {
+              key: 'testimonials',
+              node: cmsBlocks.some((b) => b.componentKey === 'testimonials') ? (
+                <TestimonialsCarousel reviews={data.featuredReviews} />
+              ) : null,
+            },
+            {
+              key: 'newsletter',
+              node: cmsBlocks.some((b) => b.componentKey === 'newsletter') ? (
+                <NewsletterSection />
+              ) : null,
+            },
+          ]}
+        />
+      </HomepageBannerProvider>
     );
   }
 
   return (
-    <>
-      <link
-        rel="preload"
-        as="image"
-        href={HERO_BACKGROUND_PATHS.desktop.before.webp}
-        type="image/webp"
-      />
-      <link
-        rel="preload"
-        as="image"
-        href={HERO_BACKGROUND_PATHS.desktop.after.webp}
-        type="image/webp"
-      />
-      <link
-        rel="preload"
-        as="image"
-        href={HERO_BACKGROUND_PATHS.mobile.before.webp}
-        type="image/webp"
-      />
-      <link
-        rel="preload"
-        as="image"
-        href={HERO_BACKGROUND_PATHS.mobile.after.webp}
-        type="image/webp"
-      />
+    <HomepageBannerProvider trainEnabled={trainEnabled}>
+      {!replaceHeroWithBanners ? (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            href={HERO_BACKGROUND_PATHS.desktop.before.webp}
+            type="image/webp"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={HERO_BACKGROUND_PATHS.desktop.after.webp}
+            type="image/webp"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={HERO_BACKGROUND_PATHS.mobile.before.webp}
+            type="image/webp"
+          />
+          <link
+            rel="preload"
+            as="image"
+            href={HERO_BACKGROUND_PATHS.mobile.after.webp}
+            type="image/webp"
+          />
+        </>
+      ) : null}
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
 
-      {/* Browse flow: Hero → Journey → Categories → Products → Brands → New → Age → Best → Trust */}
-      <Hero />
-      <LazySection minHeight="20rem">
-        <ChooseJourneySection />
-      </LazySection>
-      <ShopByCategorySection data={data.shopByCategory} />
-      <FeaturedProducts
-        products={data.featuredProducts}
-        bestSellers={data.bestSellers}
-        newArrivals={data.newArrivals}
-        trending={data.trendingProducts}
+      <HomeSectionRenderer
+        banners={banners}
+        replaceHeroWithBanners={replaceHeroWithBanners}
+        sections={[
+          {
+            key: 'hero',
+            node: replaceHeroWithBanners ? null : <Hero />,
+          },
+          {
+            key: 'journey',
+            node: (
+              <LazySection minHeight="20rem">
+                <ChooseJourneySection />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'categories',
+            node: <ShopByCategorySection data={data.shopByCategory} />,
+          },
+          {
+            key: 'featured_products',
+            node: (
+              <>
+                <FeaturedProducts
+                  products={data.featuredProducts}
+                  bestSellers={data.bestSellers}
+                  newArrivals={data.newArrivals}
+                  trending={data.trendingProducts}
+                />
+                <LazyPersonalizedHomeRails />
+              </>
+            ),
+          },
+          {
+            key: 'brands',
+            node: (
+              <LazySection>
+                <BrandStrip brands={data.brands} />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'collections',
+            node: (
+              <LazySection>
+                <FeaturedCollections collections={data.collections} />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'new_arrivals',
+            node: <NewArrivals products={data.newArrivals} />,
+          },
+          {
+            key: 'shop_by_age',
+            node: (
+              <LazySection>
+                <ShopByAge />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'shop_by_passion',
+            node: (
+              <LazySection>
+                <ShopByPassion interests={discovery?.interest ?? []} />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'best_sellers',
+            node: <BestSellersCarousel products={data.bestSellers} />,
+          },
+          {
+            key: 'trending',
+            node: (
+              <LazySection>
+                <TrendingProducts products={data.trendingProducts} />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'why_khilona',
+            node: (
+              <LazySection>
+                <WhyKhilona />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'testimonials',
+            node: <TestimonialsCarousel reviews={data.featuredReviews} />,
+          },
+          {
+            key: 'newsletter',
+            node: <NewsletterSection />,
+          },
+        ]}
       />
-      <LazyPersonalizedHomeRails />
-      <LazySection>
-        <BrandStrip brands={data.brands} />
-      </LazySection>
-      <LazySection>
-        <FeaturedCollections collections={data.collections} />
-      </LazySection>
-      <NewArrivals products={data.newArrivals} />
-      <LazySection>
-        <ShopByAge />
-      </LazySection>
-      <LazySection>
-        <ShopByPassion interests={discovery?.interest ?? []} />
-      </LazySection>
-      <BestSellersCarousel products={data.bestSellers} />
-      <LazySection>
-        <TrendingProducts products={data.trendingProducts} />
-      </LazySection>
-      <LazySection>
-        <WhyKhilona />
-      </LazySection>
-      <TestimonialsCarousel reviews={data.featuredReviews} />
-      <NewsletterSection />
-    </>
+    </HomepageBannerProvider>
   );
 }

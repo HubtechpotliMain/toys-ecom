@@ -708,6 +708,9 @@ export const cmsApi = {
   getCmsHomepage: (params?: { segments?: string; device?: string }) =>
     apiFetch<CmsPage | null>('/cms/homepage', { params }),
 
+  getHomepageBanners: (params?: { device?: string }) =>
+    apiFetch<import('@repo/types').HomepageBannersPayload>('/homepage/banners', { params }),
+
   getPreview: (token: string) => apiFetch<CmsPage>(`/cms/preview/${token}`),
 
   trackEvent: (data: Record<string, unknown>) =>

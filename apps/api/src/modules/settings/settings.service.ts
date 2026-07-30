@@ -17,8 +17,10 @@ export class SettingsService {
   }
 
   listSettings() { return this.repo.listSettings(); }
-  upsertSetting(data: Record<string, unknown>) {
-    return this.repo.upsertSetting(data as never);
+  async upsertSetting(data: Record<string, unknown>) {
+    const row = await this.repo.upsertSetting(data as never);
+    await this.redis.del('settings:public');
+    return row;
   }
 
   async getFeatureFlags() {

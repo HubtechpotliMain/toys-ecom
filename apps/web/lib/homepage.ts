@@ -1,6 +1,7 @@
-import { catalogApi, discoveryApi } from './api';
+import { catalogApi, discoveryApi, cmsApi } from './api';
 import type { HomepageData } from './api-types';
 import type { DiscoveryNavTree } from './api-types';
+import type { HomepageBannersPayload } from '@repo/types';
 
 const EMPTY_HOMEPAGE: HomepageData = {
   banners: [],
@@ -23,6 +24,12 @@ const EMPTY_HOMEPAGE: HomepageData = {
   shopByCategory: null,
 };
 
+const EMPTY_BANNERS: HomepageBannersPayload = {
+  slots: [],
+  byPosition: {},
+  trainAnimation: { enabled: true, defaultDelayMs: 0 },
+};
+
 export async function getHomepageData(): Promise<HomepageData> {
   try {
     const res = await catalogApi.getHomepage();
@@ -35,6 +42,15 @@ export async function getHomepageData(): Promise<HomepageData> {
     };
   } catch {
     return EMPTY_HOMEPAGE;
+  }
+}
+
+export async function getHomepageBanners(): Promise<HomepageBannersPayload> {
+  try {
+    const res = await cmsApi.getHomepageBanners();
+    return res.data ?? EMPTY_BANNERS;
+  } catch {
+    return EMPTY_BANNERS;
   }
 }
 

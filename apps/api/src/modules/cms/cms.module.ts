@@ -7,9 +7,12 @@ import { SeoModule } from '../seo/seo.module';
 import { AiModule } from '../ai/ai.module';
 import { MarketingModule } from '../marketing/marketing.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
+import { SettingsModule } from '../settings/settings.module';
 import { CmsController } from './cms.controller';
 import { CmsRepository } from './cms.repository';
 import { CmsService } from './cms.service';
+import { BannerSlotsRepository } from './banner-slots.repository';
+import { BannerSlotsService } from './banner-slots.service';
 import { ComponentRegistryService } from './engines/component-registry.service';
 import { PageEngineService } from './engines/page-engine.service';
 import { PublishingEngineService } from './engines/publishing-engine.service';
@@ -25,6 +28,7 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
 @Module({
   imports: [
     PerformanceModule,
+    SettingsModule,
     forwardRef(() => CatalogModule),
     ReviewsModule,
     forwardRef(() => SearchModule),
@@ -37,6 +41,8 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
   providers: [
     CmsService,
     CmsRepository,
+    BannerSlotsRepository,
+    BannerSlotsService,
     ComponentRegistryService,
     PageEngineService,
     PublishingEngineService,
@@ -52,6 +58,7 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
   exports: [
     CmsRepository,
     CmsService,
+    BannerSlotsService,
     PageEngineService,
     ComponentRegistryService,
     TemplateEngineService,

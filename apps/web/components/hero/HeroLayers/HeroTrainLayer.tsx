@@ -19,6 +19,7 @@ import { motion, useTransform } from 'framer-motion';
 import { useTrainDeparture } from '@/components/hero/hooks/useTrainDeparture';
 import { TrainDepartureEffects } from '@/components/hero/HeroLayers/TrainDepartureEffects';
 import { useHeroTimeline } from '@/components/hero/hooks/useHeroTimeline';
+import { useTrainArrival } from '@/components/banners/TrainArrivalContext';
 
 type TrainState =
   | 'loading'
@@ -35,6 +36,7 @@ type TrainState =
  */
 export const HeroTrainLayer = memo(function HeroTrainLayer() {
   const { elapsed, active, reducedMotion } = useHeroTimeline();
+  const { markParked } = useTrainArrival();
   const [openDecoded, setOpenDecoded] = useState(false);
   const heroRootRef = useRef<Element | null>(null);
 
@@ -99,12 +101,13 @@ export const HeroTrainLayer = memo(function HeroTrainLayer() {
       heroRootRef.current.setAttribute('data-hero-train-state', 'entering');
     } else if (state === 'stopped' || state === 'idle') {
       heroRootRef.current.setAttribute('data-hero-train-state', 'parked');
+      markParked();
     } else if (state === 'departing') {
       heroRootRef.current.setAttribute('data-hero-train-state', 'departing');
     } else {
       heroRootRef.current.removeAttribute('data-hero-train-state');
     }
-  }, [state]);
+  }, [state, markParked]);
 
   const enter = state === 'entering';
   const parked = state === 'stopped' || state === 'idle';

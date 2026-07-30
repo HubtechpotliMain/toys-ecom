@@ -103,6 +103,8 @@ export const queryKeys = {
   banners: {
     all: ['banners'] as const,
     list: (params?: Record<string, unknown>) => ['banners', 'list', params] as const,
+    detail: (id: string) => ['banners', 'detail', id] as const,
+    trainSettings: ['banners', 'train-settings'] as const,
   },
   collections: {
     all: ['collections'] as const,

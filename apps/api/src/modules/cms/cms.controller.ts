@@ -1,19 +1,67 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
+import { AdminOnly, OptionalAuth, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CmsService } from './cms.service';
+import { BannerSlotsService } from './banner-slots.service';
 
 @ApiTags('cms')
 @Controller()
 export class CmsController {
-  constructor(private readonly cms: CmsService) {}
+  constructor(
+    private readonly cms: CmsService,
+    private readonly bannerSlots: BannerSlotsService,
+  ) {}
 
   // ─── Public (legacy + experience) ──────────────────────────────────────────
 
   @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
   @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
+
+  @Public()
+  @OptionalAuth()
+  @Get('homepage/banners')
+  @ApiOperation({ summary: 'Active homepage banner slots grouped by position' })
+  homepageBanners(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Headers('cf-ipcountry') country?: string,
+    @Query('device') device?: 'desktop' | 'tablet' | 'mobile',
+  ) {
+    return this.bannerSlots.getHomepageBanners({
+      isLoggedIn: Boolean(user?.sub),
+      country: country && country !== 'XX' ? country : null,
+      device,
+    });
+  }
+
+  @Public()
+  @Post('banners/items/:itemId/impression')
+  trackBannerImpression(
+    @Param('itemId') itemId: string,
+    @Body() body: { path?: string; sessionId?: string },
+    @CurrentUser() user?: JwtPayload,
+  ) {
+    return this.bannerSlots.trackImpression(itemId, {
+      path: body?.path,
+      sessionId: body?.sessionId,
+      userId: user?.sub,
+    });
+  }
+
+  @Public()
+  @Post('banners/items/:itemId/click')
+  trackBannerClick(
+    @Param('itemId') itemId: string,
+    @Body() body: { path?: string; sessionId?: string },
+    @CurrentUser() user?: JwtPayload,
+  ) {
+    return this.bannerSlots.trackClick(itemId, {
+      path: body?.path,
+      sessionId: body?.sessionId,
+      userId: user?.sub,
+    });
+  }
   @Public() @Get('blogs') blogs() { return this.cms.listBlogs(); }
   @Public() @Get('blogs/:slug') blog(@Param('slug') slug: string) { return this.cms.getBlog(slug); }
   @Public() @Get('faqs') faqs() { return this.cms.listFaqs(); }
@@ -119,6 +167,72 @@ export class CmsController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Post('admin/banners') createBanner(@Body() body: Record<string, unknown>) { return this.cms.createBanner(body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Patch('admin/banners/:id') updateBanner(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.cms.updateBanner(id, body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Delete('admin/banners/:id') deleteBanner(@Param('id') id: string) { return this.cms.deleteBanner(id); }
+
+  // ─── Admin Banner Slots ────────────────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/banner-slots')
+  listBannerSlots(@Query('q') q?: string) {
+    return this.bannerSlots.listSlots(q);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/banner-slots/:id')
+  getBannerSlot(@Param('id') id: string) {
+    return this.bannerSlots.getSlot(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/banner-slots')
+  createBannerSlot(@Body() body: unknown) {
+    return this.bannerSlots.createSlot(body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/banner-slots/:id')
+  updateBannerSlot(@Param('id') id: string, @Body() body: unknown) {
+    return this.bannerSlots.updateSlot(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/banner-slots/:id')
+  deleteBannerSlot(@Param('id') id: string) {
+    return this.bannerSlots.deleteSlot(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/banner-slots/:id/duplicate')
+  duplicateBannerSlot(@Param('id') id: string) {
+    return this.bannerSlots.duplicateSlot(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/banner-slots/:id/items')
+  createBannerItem(@Param('id') id: string, @Body() body: unknown) {
+    return this.bannerSlots.createItem(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/banner-slots/:slotId/items/:itemId')
+  updateBannerItem(
+    @Param('slotId') slotId: string,
+    @Param('itemId') itemId: string,
+    @Body() body: unknown,
+  ) {
+    return this.bannerSlots.updateItem(slotId, itemId, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/banner-slots/:slotId/items/:itemId')
+  deleteBannerItem(@Param('slotId') slotId: string, @Param('itemId') itemId: string) {
+    return this.bannerSlots.deleteItem(slotId, itemId);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/banner-slots/:id/reorder-items')
+  reorderBannerItems(@Param('id') id: string, @Body() body: unknown) {
+    return this.bannerSlots.reorderItems(id, body);
+  }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/blogs') adminBlogs(@Query('q') q?: string) {
     return this.cms.listAllBlogs(q);

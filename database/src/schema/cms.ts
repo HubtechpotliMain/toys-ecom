@@ -15,6 +15,7 @@ import { relations, sql } from 'drizzle-orm';
 import { id, timestamps, softDelete } from './_shared';
 import { categories, tags } from './catalog';
 
+/** @deprecated Legacy flat banners — prefer banner_slots + banner_items */
 export const banners = pgTable(
   'banners',
   {
@@ -32,6 +33,94 @@ export const banners = pgTable(
   },
   (table) => [index('idx_banners_active').on(table.isActive, table.sortOrder)],
 );
+
+/** Homepage banner slot (position + layout + train sync). Items hold creatives. */
+export const bannerSlots = pgTable(
+  'banner_slots',
+  {
+    id: id(),
+    name: varchar('name', { length: 255 }).notNull(),
+    position: varchar('position', { length: 64 }).notNull().default('hero'),
+    customPosition: integer('custom_position'),
+    layout: varchar('layout', { length: 32 }).notNull().default('single'),
+    priority: integer('priority').notNull().default(0),
+    sortOrder: integer('sort_order').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
+    enableTrainSync: boolean('enable_train_sync').notNull().default(false),
+    delayAfterTrainMs: integer('delay_after_train_ms').notNull().default(0),
+    sliderSettings: jsonb('slider_settings').notNull().default({}),
+    deviceVisibility: jsonb('device_visibility')
+      .notNull()
+      .default({ desktop: true, tablet: true, mobile: true }),
+    displayRules: jsonb('display_rules').notNull().default({}),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    index('idx_banner_slots_status_position').on(table.status, table.position, table.sortOrder),
+    index('idx_banner_slots_priority').on(table.priority),
+  ],
+);
+
+export const bannerItems = pgTable(
+  'banner_items',
+  {
+    id: id(),
+    slotId: uuid('slot_id')
+      .notNull()
+      .references(() => bannerSlots.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 255 }),
+    subtitle: varchar('subtitle', { length: 500 }),
+    description: text('description'),
+    badge: varchar('badge', { length: 100 }),
+    offerTag: varchar('offer_tag', { length: 100 }),
+    discountLabel: varchar('discount_label', { length: 100 }),
+    desktopImageUrl: text('desktop_image_url').notNull(),
+    tabletImageUrl: text('tablet_image_url'),
+    mobileImageUrl: text('mobile_image_url'),
+    desktopAssetId: uuid('desktop_asset_id'),
+    tabletAssetId: uuid('tablet_asset_id'),
+    mobileAssetId: uuid('mobile_asset_id'),
+    button1Text: varchar('button1_text', { length: 100 }),
+    button1Link: text('button1_link'),
+    button2Text: varchar('button2_text', { length: 100 }),
+    button2Link: text('button2_link'),
+    linkType: varchar('link_type', { length: 32 }).notNull().default('custom'),
+    linkTargetId: uuid('link_target_id'),
+    linkUrl: text('link_url'),
+    openInNewTab: boolean('open_in_new_tab').notNull().default(false),
+    textColor: varchar('text_color', { length: 32 }),
+    overlayColor: varchar('overlay_color', { length: 32 }),
+    overlayOpacity: numeric('overlay_opacity', { precision: 4, scale: 2 }).default('0.35'),
+    textAlign: varchar('text_align', { length: 20 }).default('center'),
+    verticalAlign: varchar('vertical_align', { length: 20 }).default('center'),
+    ctaStyle: varchar('cta_style', { length: 32 }).default('primary'),
+    animation: varchar('animation', { length: 32 }).default('fade'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    impressionCount: integer('impression_count').notNull().default(0),
+    clickCount: integer('click_count').notNull().default(0),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    index('idx_banner_items_slot_order').on(table.slotId, table.sortOrder),
+    index('idx_banner_items_status').on(table.status),
+  ],
+);
+
+export const bannerSlotsRelations = relations(bannerSlots, ({ many }) => ({
+  items: many(bannerItems),
+}));
+
+export const bannerItemsRelations = relations(bannerItems, ({ one }) => ({
+  slot: one(bannerSlots, {
+    fields: [bannerItems.slotId],
+    references: [bannerSlots.id],
+  }),
+}));
 
 export const heroSections = pgTable('hero_sections', {
   id: id(),

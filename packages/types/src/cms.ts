@@ -8,6 +8,234 @@ export const createBannerSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+export const BANNER_POSITIONS = [
+  'hero',
+  'after_hero_animation',
+  'after_train_arrival',
+  'before_categories',
+  'after_categories',
+  'before_featured_products',
+  'after_featured_products',
+  'before_collections',
+  'after_collections',
+  'before_brands',
+  'after_brands',
+  'footer',
+  'custom',
+] as const;
+
+export type BannerPosition = (typeof BANNER_POSITIONS)[number];
+
+export const BANNER_LAYOUTS = [
+  'single',
+  'two_column',
+  'three_column',
+  'four_grid',
+  'masonry',
+  'slider',
+  'carousel',
+  'auto_scroll',
+] as const;
+
+export type BannerLayout = (typeof BANNER_LAYOUTS)[number];
+
+export const BANNER_LINK_TYPES = [
+  'product',
+  'category',
+  'subcategory',
+  'brand',
+  'collection',
+  'custom',
+  'external',
+] as const;
+
+export type BannerLinkType = (typeof BANNER_LINK_TYPES)[number];
+
+export const BANNER_ANIMATIONS = [
+  'none',
+  'fade',
+  'slide_left',
+  'slide_right',
+  'zoom',
+  'scale',
+  'rotate',
+  'parallax',
+] as const;
+
+export type BannerAnimation = (typeof BANNER_ANIMATIONS)[number];
+
+export const bannerSliderSettingsSchema = z.object({
+  autoplay: z.boolean().default(true),
+  loop: z.boolean().default(true),
+  delay: z.number().int().min(1000).max(30000).default(5000),
+  transitionSpeed: z.number().int().min(100).max(3000).default(500),
+  pagination: z.boolean().default(true),
+  navigation: z.boolean().default(true),
+  touchSwipe: z.boolean().default(true),
+  pauseOnHover: z.boolean().default(true),
+  keyboard: z.boolean().default(true),
+});
+
+export type BannerSliderSettings = z.infer<typeof bannerSliderSettingsSchema>;
+
+export const DEFAULT_SLIDER_SETTINGS: BannerSliderSettings = {
+  autoplay: true,
+  loop: true,
+  delay: 5000,
+  transitionSpeed: 500,
+  pagination: true,
+  navigation: true,
+  touchSwipe: true,
+  pauseOnHover: true,
+  keyboard: true,
+};
+
+export const bannerDeviceVisibilitySchema = z.object({
+  desktop: z.boolean().default(true),
+  tablet: z.boolean().default(true),
+  mobile: z.boolean().default(true),
+});
+
+export type BannerDeviceVisibility = z.infer<typeof bannerDeviceVisibilitySchema>;
+
+export const bannerDisplayRulesSchema = z.object({
+  country: z.array(z.string().length(2)).optional(),
+  userType: z.enum(['all', 'guest', 'logged_in']).default('all'),
+});
+
+export type BannerDisplayRules = z.infer<typeof bannerDisplayRulesSchema>;
+
+export const createBannerSlotSchema = z.object({
+  name: z.string().min(1).max(255),
+  position: z.enum(BANNER_POSITIONS).default('hero'),
+  customPosition: z.number().int().nullable().optional(),
+  layout: z.enum(BANNER_LAYOUTS).default('single'),
+  priority: z.number().int().default(0),
+  sortOrder: z.number().int().default(0),
+  status: z.enum(['active', 'inactive']).default('active'),
+  enableTrainSync: z.boolean().default(false),
+  delayAfterTrainMs: z
+    .union([z.literal(0), z.literal(500), z.literal(1000), z.literal(2000)])
+    .default(0),
+  sliderSettings: bannerSliderSettingsSchema.partial().optional(),
+  deviceVisibility: bannerDeviceVisibilitySchema.partial().optional(),
+  displayRules: bannerDisplayRulesSchema.partial().optional(),
+});
+
+export const updateBannerSlotSchema = createBannerSlotSchema.partial();
+
+export const createBannerItemSchema = z.object({
+  title: z.string().max(255).nullable().optional(),
+  subtitle: z.string().max(500).nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  badge: z.string().max(100).nullable().optional(),
+  offerTag: z.string().max(100).nullable().optional(),
+  discountLabel: z.string().max(100).nullable().optional(),
+  desktopImageUrl: z.string().min(1),
+  tabletImageUrl: z.string().nullable().optional(),
+  mobileImageUrl: z.string().nullable().optional(),
+  desktopAssetId: z.string().uuid().nullable().optional(),
+  tabletAssetId: z.string().uuid().nullable().optional(),
+  mobileAssetId: z.string().uuid().nullable().optional(),
+  button1Text: z.string().max(100).nullable().optional(),
+  button1Link: z.string().max(2000).nullable().optional(),
+  button2Text: z.string().max(100).nullable().optional(),
+  button2Link: z.string().max(2000).nullable().optional(),
+  linkType: z.enum(BANNER_LINK_TYPES).default('custom'),
+  linkTargetId: z.string().uuid().nullable().optional(),
+  linkUrl: z.string().max(2000).nullable().optional(),
+  openInNewTab: z.boolean().default(false),
+  textColor: z.string().max(32).nullable().optional(),
+  overlayColor: z.string().max(32).nullable().optional(),
+  overlayOpacity: z.coerce.number().min(0).max(1).nullable().optional(),
+  textAlign: z.enum(['left', 'center', 'right']).default('center'),
+  verticalAlign: z.enum(['top', 'center', 'bottom']).default('center'),
+  ctaStyle: z.enum(['primary', 'secondary', 'outline', 'ghost']).default('primary'),
+  animation: z.enum(BANNER_ANIMATIONS).default('fade'),
+  sortOrder: z.number().int().default(0),
+  status: z.enum(['active', 'inactive']).default('active'),
+  startsAt: z.coerce.date().nullable().optional(),
+  endsAt: z.coerce.date().nullable().optional(),
+});
+
+export const updateBannerItemSchema = createBannerItemSchema.partial();
+
+export const reorderBannerItemsSchema = z.object({
+  itemIds: z.array(z.string().uuid()).min(1),
+});
+
+export type CreateBannerSlotInput = z.infer<typeof createBannerSlotSchema>;
+export type UpdateBannerSlotInput = z.infer<typeof updateBannerSlotSchema>;
+export type CreateBannerItemInput = z.infer<typeof createBannerItemSchema>;
+export type UpdateBannerItemInput = z.infer<typeof updateBannerItemSchema>;
+
+export interface BannerItemDto {
+  id: string;
+  slotId: string;
+  title: string | null;
+  subtitle: string | null;
+  description: string | null;
+  badge: string | null;
+  offerTag: string | null;
+  discountLabel: string | null;
+  desktopImageUrl: string;
+  tabletImageUrl: string | null;
+  mobileImageUrl: string | null;
+  desktopAssetId: string | null;
+  tabletAssetId: string | null;
+  mobileAssetId: string | null;
+  button1Text: string | null;
+  button1Link: string | null;
+  button2Text: string | null;
+  button2Link: string | null;
+  linkType: BannerLinkType | string;
+  linkTargetId: string | null;
+  linkUrl: string | null;
+  openInNewTab: boolean;
+  textColor: string | null;
+  overlayColor: string | null;
+  overlayOpacity: number | null;
+  textAlign: string | null;
+  verticalAlign: string | null;
+  ctaStyle: string | null;
+  animation: BannerAnimation | string | null;
+  sortOrder: number;
+  status: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  impressionCount?: number;
+  clickCount?: number;
+}
+
+export interface BannerSlotDto {
+  id: string;
+  name: string;
+  position: BannerPosition | string;
+  customPosition: number | null;
+  layout: BannerLayout | string;
+  priority: number;
+  sortOrder: number;
+  status: string;
+  enableTrainSync: boolean;
+  delayAfterTrainMs: number;
+  sliderSettings: BannerSliderSettings | Record<string, unknown>;
+  deviceVisibility: BannerDeviceVisibility | Record<string, unknown>;
+  displayRules: BannerDisplayRules | Record<string, unknown>;
+  items: BannerItemDto[];
+  itemCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface HomepageBannersPayload {
+  slots: BannerSlotDto[];
+  byPosition: Record<string, BannerSlotDto[]>;
+  trainAnimation: {
+    enabled: boolean;
+    defaultDelayMs: number;
+  };
+}
+
 export const createBlogSchema = z.object({
   title: z.string().min(1).max(255),
   slug: z.string().min(1).max(255).optional(),
@@ -156,4 +384,5 @@ export interface HomepageData {
   featuredReviews: FeaturedReview[];
   announcements: string[];
   shopByCategory: ShopByCategoryPayload | null;
+  bannerSlots?: HomepageBannersPayload;
 }

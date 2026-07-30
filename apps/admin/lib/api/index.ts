@@ -429,6 +429,22 @@ export const bannersApi = {
   delete: (id: string) => apiClient.delete(`/banners/${id}`),
 };
 
+export const bannerSlotsApi = {
+  list: (params?: { q?: string }) => apiClient.get('/banner-slots', params),
+  get: (id: string) => apiClient.get(`/banner-slots/${id}`),
+  create: (data: unknown) => apiClient.post('/banner-slots', data),
+  update: (id: string, data: unknown) => apiClient.patch(`/banner-slots/${id}`, data),
+  delete: (id: string) => apiClient.delete(`/banner-slots/${id}`),
+  duplicate: (id: string) => apiClient.post(`/banner-slots/${id}/duplicate`, {}),
+  createItem: (slotId: string, data: unknown) => apiClient.post(`/banner-slots/${slotId}/items`, data),
+  updateItem: (slotId: string, itemId: string, data: unknown) =>
+    apiClient.patch(`/banner-slots/${slotId}/items/${itemId}`, data),
+  deleteItem: (slotId: string, itemId: string) =>
+    apiClient.delete(`/banner-slots/${slotId}/items/${itemId}`),
+  reorderItems: (slotId: string, itemIds: string[]) =>
+    apiClient.post(`/banner-slots/${slotId}/reorder-items`, { itemIds }),
+};
+
 export const collectionsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/collections', params),
   create: (data: unknown) => apiClient.post('/collections', data),

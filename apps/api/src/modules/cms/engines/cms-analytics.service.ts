@@ -37,7 +37,9 @@ export class CmsAnalyticsService {
           ? 'cms.page_viewed'
           : input.eventType === 'banner_click'
             ? 'banner.clicked'
-            : null;
+            : input.eventType === 'banner_impression'
+              ? 'banner.impressed'
+              : null;
 
     if (eventName) {
       this.analyticsEvents.emit({
