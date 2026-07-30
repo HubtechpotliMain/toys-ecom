@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { CategoryDestinationCard } from './CategoryDestinationCard';
@@ -10,7 +11,7 @@ interface ShopByCategoryGridProps {
   categories: HomepageCategoryItem[];
   heading: string;
   subtitle?: string;
-  /** Kept for API compatibility — layout is fixed at 2 / 3 / 5 */
+  /** Kept for API compatibility */
   mobileColumns: number;
   tabletColumns: number;
   desktopColumns: number;
@@ -45,13 +46,11 @@ function filterCategories(
   const matched = categories.filter(
     (c) => chip.match!.test(c.name) || chip.match!.test(c.slug),
   );
-  // Never leave an empty shelf — fall back to full set for non-matching chips.
   return matched.length > 0 ? matched : categories;
 }
 
 /**
- * Header + filter chips + equal-size category grid (2 / 3 / 5).
- * CSS-only motion on cards; no Framer Motion.
+ * Header + scrollable chips + responsive category rail/grid + View All.
  */
 export function ShopByCategoryGrid({
   categories,
@@ -113,6 +112,16 @@ export function ShopByCategoryGrid({
           ))}
         </ul>
       )}
+
+      <div className={styles.footer}>
+        <div className={styles.footerRule} aria-hidden />
+        <Link href="/categories" className={styles.viewAll}>
+          View All Categories
+          <span className={styles.viewAllArrow} aria-hidden>
+            →
+          </span>
+        </Link>
+      </div>
     </div>
   );
 }

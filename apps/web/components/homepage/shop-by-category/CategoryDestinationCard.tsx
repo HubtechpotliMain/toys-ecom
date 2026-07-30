@@ -27,7 +27,12 @@ export function formatCategoryLabel(name: string): string {
     .join(' ');
 }
 
-/** Station-board chevron — single stroke, premium not playful. */
+function formatProductCount(count: number): string {
+  const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  return `${n.toLocaleString('en-IN')} ${n === 1 ? 'Product' : 'Products'}`;
+}
+
+/** Clean catalog chevron. */
 function StationArrow() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
@@ -42,27 +47,6 @@ function StationArrow() {
   );
 }
 
-/** Tiny platform / rail mark beside Explore. */
-function RailMark() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-      <path
-        d="M1.5 8.5h9M3 8.5V4.2c0-.4.3-.7.7-.7h4.6c.4 0 .7.3.7.7v4.3"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M4.25 3.5h3.5"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 function CategoryMedia({
   src,
   priority,
@@ -72,28 +56,30 @@ function CategoryMedia({
 }) {
   return (
     <div className={styles.imageWrap}>
-      {src ? (
-        <Image
-          src={src}
-          alt=""
-          fill
-          sizes="(max-width: 767px) 50vw, (max-width: 1023px) 40vw, (max-width: 1440px) 36vw, 420px"
-          className={styles.image}
-          loading={priority ? 'eager' : 'lazy'}
-          priority={priority}
-          placeholder="blur"
-          blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmY2ZiZjgiLz48L3N2Zz4="
-        />
-      ) : (
-        <div className={styles.imagePlaceholder} aria-hidden />
-      )}
+      <div className={styles.imageStage}>
+        {src ? (
+          <Image
+            src={src}
+            alt=""
+            fill
+            sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, (max-width: 1440px) 22vw, 320px"
+            className={styles.image}
+            loading={priority ? 'eager' : 'lazy'}
+            priority={priority}
+            placeholder="blur"
+            blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmY2ZiZjgiLz48L3N2Zz4="
+          />
+        ) : (
+          <div className={styles.imagePlaceholder} aria-hidden />
+        )}
+      </div>
     </div>
   );
 }
 
 /**
  * Entire card is one link — focus-visible mirrors hover.
- * Media is full-bleed to the top and sides; only the caption has padding.
+ * Catalog restraint: no railway chrome inside the card.
  */
 export function CategoryDestinationCard({
   category,
@@ -101,22 +87,21 @@ export function CategoryDestinationCard({
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
   const label = formatCategoryLabel(category.name);
+  const countLabel = formatProductCount(category.productCount ?? 0);
 
   return (
     <Link
       href={href}
-      aria-label={`Explore ${label} collection`}
+      aria-label={`Explore ${label} — ${countLabel}`}
       className={styles.card}
     >
       <CategoryMedia src={category.image} priority={priority} />
 
       <div className={styles.body}>
         <h3 className={styles.title}>{label}</h3>
+        <p className={styles.meta}>{countLabel}</p>
         <div className={styles.ctaRow}>
-          <span className={styles.railMark} aria-hidden>
-            <RailMark />
-          </span>
-          <p className={styles.cta}>Explore Collection</p>
+          <p className={styles.cta}>Explore</p>
           <span className={styles.arrow} aria-hidden>
             <StationArrow />
           </span>
