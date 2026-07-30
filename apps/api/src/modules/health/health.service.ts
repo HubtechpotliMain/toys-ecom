@@ -80,9 +80,8 @@ export class HealthService {
     return 'healthy';
   }
 
-  private async checkMeilisearch(): Promise<DepStatus> {
-    if (!this.config.searchEnabled || !this.config.meilisearchHost) return 'offline';
-    // Avoid hammering Meili while Redis circuit is unrelated — single short probe
+  private async checkMeilisearch(): Promise<DepStatus | 'disabled'> {
+    if (!this.config.searchEnabled || !this.config.meilisearchHost) return 'disabled';
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 3_000);

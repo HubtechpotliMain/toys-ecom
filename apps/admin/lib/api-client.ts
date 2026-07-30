@@ -94,8 +94,41 @@ function normalizeAdminPath(path: string): string {
   return path.startsWith('/') ? path : `/${path}`;
 }
 
+function classifyNetworkFailure(detail: string): { code: string; message: string } {
+  const lower = detail.toLowerCase();
+  if (lower.includes('timeout') || lower.includes('aborted')) {
+    return { code: 'FETCH_TIMEOUT', message: `Fetch timeout: ${detail}` };
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
+    return {
+      code: 'NETWORK_ERROR',
+      message: `Network error reaching ${getAdminApiBase()}: ${detail}. Often caused by proxy body/encoding mismatch or a dropped connection.`,
+    };
+  }
+  if (lower.includes('decompress') || lower.includes('encoding') || lower.includes('incorrect header check')) {
+    return {
+      code: 'RESPONSE_DECODE_ERROR',
+      message: `Response decode failed at ${getAdminApiBase()}: ${detail}. Proxy may have forwarded a bad Content-Encoding.`,
+    };
+  }
+  return {
+    code: 'NETWORK_ERROR',
+    message: `Cannot reach API at ${getAdminApiBase()} (${detail}).`,
+  };
+}
+
 async function parseJsonResponse<T>(response: Response): Promise<ApiResponse<T> | null> {
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Failed to read response body';
+    throw new ApiError(
+      `Response body unreadable from ${getAdminApiBase()} (${detail}). Likely proxy Content-Encoding mismatch or truncated body.`,
+      'RESPONSE_BODY_ERROR',
+      response.status || 502,
+    );
+  }
   if (!text) return null;
   try {
     return JSON.parse(text) as ApiResponse<T>;
@@ -242,11 +275,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
         level: 'error',
       });
       if (err instanceof ApiError) throw err;
-      throw new ApiError(
-        `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
-        'NETWORK_ERROR',
-        0,
-      );
+      const classified = classifyNetworkFailure(detail);
+      throw new ApiError(classified.message, classified.code, 0);
     }
   }
 

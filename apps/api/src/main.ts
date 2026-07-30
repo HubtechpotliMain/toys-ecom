@@ -98,6 +98,29 @@ async function bootstrap() {
   const server = await app.listen(config.apiPort);
   server.setTimeout(config.httpRequestTimeoutMs * 4);
 
+  const redis = app.get(RedisService);
+  const queues = app.get(QueueService);
+  const redisStatus = config.redisUrl
+    ? redis.usingMemoryFallback
+      ? 'memory-fallback'
+      : 'connected'
+    : 'not-configured';
+
+  console.log('[startup] Server started');
+  console.log(`[startup] PORT=${config.apiPort}`);
+  console.log(`[startup] NODE_ENV=${process.env.NODE_ENV ?? 'development'}`);
+  console.log(`[startup] API_URL=${config.apiUrl}`);
+  console.log(`[startup] Redis=${redisStatus}`);
+  console.log(`[startup] Database=configured`);
+  console.log(
+    `[startup] Meilisearch=${config.searchEnabled && config.meilisearchHost ? 'configured' : 'disabled'}`,
+  );
+  console.log(`[startup] Queues=${queues.enabled ? 'on' : 'off'}`);
+  console.log(`[startup] Health live=${config.apiUrl}/v1/health/live`);
+  console.log(`[startup] Health ready=${config.apiUrl}/v1/health/ready`);
+  console.log(`[startup] Debug runtime=${config.apiUrl}/v1/debug/runtime`);
+  console.log(`API running on ${config.apiUrl}/v1`);
+
   const shutdown = async (signal: string) => {
     console.log(`[shutdown] ${signal} — draining connections`);
     try {
@@ -110,10 +133,5 @@ async function bootstrap() {
   };
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
-
-  console.log(`API running on ${config.apiUrl}/v1`);
-  console.log(
-    `Redis: ${config.redisUrl ? (app.get(RedisService).usingMemoryFallback ? 'memory-fallback' : 'connected') : 'n/a'} | Search: ${config.searchEnabled ? 'enabled' : 'disabled'} | Queues: ${app.get(QueueService).enabled ? 'on' : 'off'}`,
-  );
 }
 bootstrap();
