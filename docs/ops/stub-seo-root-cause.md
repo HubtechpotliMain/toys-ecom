@@ -33,7 +33,7 @@ AI was “succeeding” — with fake data. Missing/failing live keys were maske
 3. `resolve()` no longer silently returns stub when no providers  
 4. `SeoAiService` requires a live OpenAI/Gemini provider; rejects stub strings  
 5. Product context enriched: brand, category, age, price  
-6. Prompt migration `0040_seo_prompt_enrich_disable_stub.sql` disables DB stub provider + enriches production prompt  
+6. Prompt migration `0051_seo_prompt_enrich_disable_stub.sql` disables DB stub provider + enriches production prompt  
 
 ## Railway (required)
 
