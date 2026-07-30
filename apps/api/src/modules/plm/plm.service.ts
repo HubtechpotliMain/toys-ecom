@@ -243,11 +243,24 @@ export class PlmService {
   }
 
   async upsertDraft(productId: string, step: string, data: Record<string, unknown>, adminUserId?: string) {
-    await this.catalog.getProduct(productId);
+    const started = Date.now();
+    // CRITICAL: never call catalog.getProduct() here — that builds the public PDP,
+    // increments view counts, and can exhaust the DB pool / exceed request timeout → 502.
+    await this.catalog.requireProductRow(productId);
     if (step === 'basic' || step === 'seo') {
       await this.syncCatalogFromWizard(productId, data, step);
     }
-    return this.repo.upsertDraft(productId, step, data, adminUserId);
+    const draft = await this.repo.upsertDraft(productId, step, data, adminUserId);
+    console.log(
+      JSON.stringify({
+        msg: 'plm.upsertDraft',
+        productId,
+        step,
+        durationMs: Date.now() - started,
+        status: 'ok',
+      }),
+    );
+    return draft;
   }
 
   async getDraft(productId: string, step: string) {
@@ -286,7 +299,7 @@ export class PlmService {
   /** Backfill default variant/inventory for older drafts missing them. */
   async ensureProductSkeleton(productId: string) {
     try {
-      const product = await this.catalog.getProduct(productId);
+      const product = await this.catalog.requireProductRow(productId);
       return await this.repo.ensureDefaultVariantAndInventory(productId, {
         price: product.basePrice,
         compareAtPrice: product.compareAtPrice,
@@ -351,7 +364,7 @@ export class PlmService {
   }
 
   async setClassifications(productId: string, items: Array<{ dimensionType: string; dimensionId: string }>) {
-    await this.catalog.getProduct(productId);
+    await this.catalog.requireProductRow(productId);
     return this.repo.setClassifications(productId, items);
   }
 
@@ -394,7 +407,7 @@ export class PlmService {
   }
 
   async upsertProductOption(productId: string, input: { code: string; name: string; sortOrder?: number }) {
-    await this.catalog.getProduct(productId);
+    await this.catalog.requireProductRow(productId);
     return this.repo.upsertProductOption(productId, input);
   }
 
@@ -407,12 +420,12 @@ export class PlmService {
   }
 
   async generateVariants(productId: string) {
-    await this.catalog.getProduct(productId);
+    await this.catalog.requireProductRow(productId);
     return this.repo.generateVariantsFromOptions(productId);
   }
 
   async setProductImages(productId: string, items: Array<{ url: string; alt?: string | null; variantId?: string | null }>) {
-    await this.catalog.getProduct(productId);
+    await this.catalog.requireProductRow(productId);
     const normalized = items.map((i, idx) => ({
       url: i.url,
       alt: i.alt ?? null,

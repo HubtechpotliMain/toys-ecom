@@ -19,7 +19,8 @@ export class RequestTimeoutInterceptor implements NestInterceptor {
     const isLongRunning =
       path.includes('/ai/') ||
       path.includes('/admin/media/upload') ||
-      path.includes('/plm/import');
+      path.includes('/plm/import') ||
+      path.includes('/plm/products/');
     const ms = isLongRunning ? this.config.httpRequestTimeoutMs * 4 : this.config.httpRequestTimeoutMs;
 
     return next.handle().pipe(

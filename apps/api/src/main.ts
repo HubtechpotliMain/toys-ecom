@@ -133,5 +133,17 @@ async function bootstrap() {
   };
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
+
+  // Side-effect promises (search sync, analytics) must never crash Railway mid-request.
+  // Log and continue — masking is not the goal; surviving optional failures is.
+  process.on('unhandledRejection', (reason) => {
+    console.error(
+      '[unhandledRejection]',
+      reason instanceof Error ? reason.stack ?? reason.message : reason,
+    );
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[uncaughtException]', err.stack ?? err.message);
+  });
 }
 bootstrap();

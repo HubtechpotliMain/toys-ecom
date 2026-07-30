@@ -45,8 +45,12 @@ export class ProductAnalyticsService implements OnModuleInit {
   }
 
   recordView(productId: string) {
-    void this.repo.recordView(productId);
-    void this.recommendationsRepo.bumpDailyView(productId);
+    void this.repo.recordView(productId).catch((err) => {
+      this.logger.warn(`recordView failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
+    void this.recommendationsRepo.bumpDailyView(productId).catch((err) => {
+      this.logger.warn(`bumpDailyView failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
   }
 
   async recordAddToCart(variantId: string) {

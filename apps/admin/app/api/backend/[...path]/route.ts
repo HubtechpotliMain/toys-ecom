@@ -230,8 +230,35 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
   }
 
   // Buffer body so we own uncompressed bytes and Content-Length stays consistent.
+  let buffer: Buffer;
   const bufferStarted = Date.now();
-  const buffer = Buffer.from(await res.arrayBuffer());
+  try {
+    buffer = Buffer.from(await res.arrayBuffer());
+  } catch (err) {
+    const classified = classifyProxyError(err);
+    console.error(
+      JSON.stringify({
+        msg: 'admin-proxy-body-error',
+        method,
+        target,
+        upstreamStatus: res.status,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    return NextResponse.json(
+      {
+        success: false,
+        data: null,
+        error: {
+          code: classified.code,
+          message: `Upstream response body failed after HTTP ${res.status}: ${classified.message}`,
+          incomingPath,
+          outgoingUrl: target,
+        },
+      },
+      { status: classified.status },
+    );
+  }
   const outHeaders = buildResponseHeaders(res);
   outHeaders.set('content-length', String(buffer.byteLength));
   outHeaders.set('x-admin-proxy-upstream', base);

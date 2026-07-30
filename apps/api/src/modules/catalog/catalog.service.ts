@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { PdpContent, ProductPagePayload } from '@repo/types';
 import {
   createBrandSchema,
@@ -37,6 +37,8 @@ const LEGACY_AGE_SLUGS: Record<string, { ageMin: number; ageMax: number }> = {
 
 @Injectable()
 export class CatalogService {
+  private readonly logger = new Logger(CatalogService.name);
+
   constructor(
     private readonly repo: CatalogRepository,
     private readonly catalogCache: CatalogCacheService,
@@ -48,6 +50,21 @@ export class CatalogService {
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
     private readonly cxEvents?: CxEventPublisher,
   ) {}
+
+  /** Lightweight existence check — never builds the public PDP (that path mutates views/analytics). */
+  async requireProductRow(id: string) {
+    const [product] = await this.repo.findProduct(id);
+    if (!product) throw new NotFoundException('Product not found');
+    return product;
+  }
+
+  private softSideEffect(label: string, work: Promise<unknown>) {
+    void work.catch((err) => {
+      this.logger.warn(
+        `[side-effect] ${label} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    });
+  }
 
   listCategories() {
     return this.catalogCache.getOrSet('categories', CACHE_TTL.LONG, () => this.repo.listCategories());
@@ -130,7 +147,7 @@ export class CatalogService {
     }
     const [c] = await this.repo.createCategory(payload);
     await this.catalogCache.onTaxonomyWrite('create_category');
-    void this.searchSync.publishUpsert('category', c!.id);
+    this.softSideEffect('category.create.search', this.searchSync.publishUpsert('category', c!.id));
     return c;
   }
 
@@ -184,7 +201,7 @@ export class CatalogService {
     const [c] = await this.repo.updateCategory(id, patch as never);
     if (!c) throw new NotFoundException('Category not found');
     await this.catalogCache.onTaxonomyWrite('update_category');
-    void this.searchSync.publishUpsert('category', id);
+    this.softSideEffect('category.update.search', this.searchSync.publishUpsert('category', id));
     return c;
   }
 
@@ -193,7 +210,7 @@ export class CatalogService {
     if (!current) throw new NotFoundException('Category not found');
     await this.repo.softDeleteCategory(id);
     await this.catalogCache.onTaxonomyWrite('delete_category');
-    void this.searchSync.publishDelete('category', id);
+    this.softSideEffect('category.delete.search', this.searchSync.publishDelete('category', id));
     return { message: 'Deleted' };
   }
 
@@ -291,8 +308,8 @@ export class CatalogService {
         metaTitle: parsed.metaTitle ?? null,
         metaDescription: parsed.metaDescription ?? null,
       } as never);
-      void this.catalogCache.onBrandOrCollectionWrite('create_brand');
-      void this.searchSync.publishUpsert('brand', b!.id);
+      this.softSideEffect('brand.create.cache', this.catalogCache.onBrandOrCollectionWrite('create_brand'));
+      this.softSideEffect('brand.create.search', this.searchSync.publishUpsert('brand', b!.id));
       return b;
     } catch (err) {
       if (err instanceof Error && /unique|duplicate/i.test(err.message)) {
@@ -314,7 +331,7 @@ export class CatalogService {
       const [b] = await this.repo.updateBrand(id, patch as never);
       if (!b) throw new NotFoundException('Brand not found');
       await this.catalogCache.onBrandOrCollectionWrite('update_brand');
-      void this.searchSync.publishUpsert('brand', id);
+      this.softSideEffect('brand.update.search', this.searchSync.publishUpsert('brand', id));
       return b;
     } catch (err) {
       if (err instanceof NotFoundException) throw err;
@@ -330,7 +347,7 @@ export class CatalogService {
     if (!existing) throw new NotFoundException('Brand not found');
     await this.repo.softDeleteBrand(id);
     await this.catalogCache.onBrandOrCollectionWrite('delete_brand');
-    void this.searchSync.publishDelete('brand', id);
+    this.softSideEffect('brand.delete.search', this.searchSync.publishDelete('brand', id));
     return { message: 'Deleted' };
   }
 
@@ -606,7 +623,7 @@ export class CatalogService {
     const slug = (data.slug as string) || slugify(data.name as string);
     const [row] = await this.repo.createCollection({ ...data, slug } as never);
     await this.catalogCache.onBrandOrCollectionWrite('create_collection');
-    void this.searchSync.publishUpsert('collection', row!.id);
+    this.softSideEffect('collection.create.search', this.searchSync.publishUpsert('collection', row!.id));
     return row;
   }
 
@@ -614,14 +631,14 @@ export class CatalogService {
     const [row] = await this.repo.updateCollection(id, data as never);
     if (!row) throw new NotFoundException('Collection not found');
     await this.catalogCache.onBrandOrCollectionWrite('update_collection');
-    void this.searchSync.publishUpsert('collection', id);
+    this.softSideEffect('collection.update.search', this.searchSync.publishUpsert('collection', id));
     return row;
   }
 
   async deleteCollection(id: string) {
     await this.repo.softDeleteCollection(id);
     await this.catalogCache.onBrandOrCollectionWrite('delete_collection');
-    void this.searchSync.publishDelete('collection', id);
+    this.softSideEffect('collection.delete.search', this.searchSync.publishDelete('collection', id));
     return { message: 'Deleted' };
   }
 
@@ -872,21 +889,28 @@ export class CatalogService {
         initialStock: typeof data.initialStock === 'number' ? data.initialStock : Number(data.initialStock) || 0,
       });
     }
-    void this.catalogCache.onProductWrite('create_product');
-    void this.searchSync.publishProductUpsert(p!.id);
+    // Cache/search must never block or crash the write path (Redis/Meili/queues optional).
+    this.softSideEffect('create_product.cache', this.catalogCache.onProductWrite('create_product'));
+    this.softSideEffect('create_product.search', this.searchSync.publishProductUpsert(p!.id));
     return p;
   }
   async updateProduct(id: string, data: Record<string, unknown>) {
+    const started = Date.now();
     const [p] = await this.repo.updateProduct(id, data as never);
     if (!p) throw new NotFoundException('Product not found');
-    await this.catalogCache.onProductWrite('update_product');
-    void this.searchSync.publishProductUpsert(id);
+    const sqlMs = Date.now() - started;
+    // Return after DB commit. Awaited Redis SCAN previously hung product updates → proxy 502.
+    this.softSideEffect('update_product.cache', this.catalogCache.onProductWrite('update_product'));
+    this.softSideEffect('update_product.search', this.searchSync.publishProductUpsert(id));
+    this.logger.log(
+      JSON.stringify({ msg: 'update_product', productId: id, sqlMs, status: 'ok' }),
+    );
     return p;
   }
   async deleteProduct(id: string) {
     await this.repo.softDeleteProduct(id);
-    await this.catalogCache.onProductWrite('delete_product');
-    void this.searchSync.publishProductDelete(id);
+    this.softSideEffect('delete_product.cache', this.catalogCache.onProductWrite('delete_product'));
+    this.softSideEffect('delete_product.search', this.searchSync.publishProductDelete(id));
     return { message: 'Deleted' };
   }
 
@@ -907,7 +931,7 @@ export class CatalogService {
     } as never);
     if (variant) {
       await this.repo.ensureDefaultVariantAndInventory(productId);
-      void this.searchSync.publishProductUpsert(productId);
+      this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     }
     return variant;
   }
@@ -917,7 +941,7 @@ export class CatalogService {
     if (!variants.some((v) => v.id === variantId)) throw new NotFoundException('Variant not found');
     const [variant] = await this.repo.updateVariant(variantId, data as never);
     if (!variant) throw new NotFoundException('Variant not found');
-    void this.searchSync.publishProductUpsert(productId);
+    this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     return variant;
   }
 
@@ -944,8 +968,8 @@ export class CatalogService {
       } as never);
       if (row) created.push(row);
     }
-    await this.catalogCache.onProductWrite('product_images');
-    void this.searchSync.publishProductUpsert(productId);
+    this.softSideEffect('product_images.cache', this.catalogCache.onProductWrite('product_images'));
+    this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     return created;
   }
 
@@ -954,8 +978,8 @@ export class CatalogService {
     if (!images.some((img) => img.id === imageId)) throw new NotFoundException('Image not found');
     const [deleted] = await this.repo.deleteImage(imageId);
     if (!deleted) throw new NotFoundException('Image not found');
-    await this.catalogCache.onProductWrite('product_images');
-    void this.searchSync.publishProductUpsert(productId);
+    this.softSideEffect('product_images.cache', this.catalogCache.onProductWrite('product_images'));
+    this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     return { message: 'Deleted' };
   }
 }

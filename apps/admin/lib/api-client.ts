@@ -40,7 +40,15 @@ export function getQueryErrorMessage(error: unknown): string {
       return 'You do not have permission for this action.';
     }
     if (error.status === 404) return error.message || 'Resource not found (404).';
-    if (error.status >= 500) return error.message || `Server error (${error.status}).`;
+    if (error.status >= 500) {
+      if (error.status === 502) {
+        return (
+          error.message ||
+          'Request failed (502). The admin proxy lost the Railway connection — often a backend restart or truncated response during product save.'
+        );
+      }
+      return error.message || `Server error (${error.status}).`;
+    }
     return error.message || `Request failed (${error.status}).`;
   }
   if (error instanceof Error && error.message) {
