@@ -17,9 +17,10 @@
   height: 100%;
   object-fit: cover;
   object-position: center right;
-  opacity: 0.22;
+  /* ~25% quieter than prior 0.22 so toys lead */
+  opacity: 0.14;
   transform: translateZ(0);
-  filter: blur(1px);
+  filter: blur(1.5px);
 }
 
 .overlay {
@@ -28,9 +29,9 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(250, 248, 245, 0.88) 0%,
-    rgba(250, 248, 245, 0.94) 55%,
-    rgba(250, 248, 245, 0.98) 100%
+    rgba(250, 248, 245, 0.92) 0%,
+    rgba(250, 248, 245, 0.96) 55%,
+    rgba(250, 248, 245, 0.99) 100%
   );
 }
 
@@ -62,7 +63,7 @@
 
 @media (max-width: 1023px) {
   .image {
-    opacity: 0.14;
+    opacity: 0.09;
     object-position: center center;
   }
 

@@ -11,11 +11,29 @@ interface CategoryDestinationCardProps {
   priority?: boolean;
 }
 
+/** Title Case for display — keeps & / and small connectors readable. */
+export function formatCategoryLabel(name: string): string {
+  const small = new Set(['and', 'or', 'of', 'the', 'a', 'an']);
+  const acronyms = new Set(['stem', 'rc', 'diy', 'lego', 'faq']);
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word, i) => {
+      if (word === '&') return '&';
+      const lower = word.toLowerCase();
+      if (acronyms.has(lower)) return lower.toUpperCase();
+      if (i > 0 && small.has(lower)) return lower;
+      if (/^[A-Z0-9]{2,}$/.test(word)) return word.toUpperCase();
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
+}
+
 function ArrowIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
       <path
-        d="M6.75 3.75 12 9l-5.25 5.25"
+        d="M6 3.5 10.5 8 6 12.5"
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
@@ -26,23 +44,20 @@ function ArrowIcon() {
 }
 
 /**
- * Entire card is one link — keyboard focus mirrors hover styles via :focus-visible.
+ * Entire card is one link — focus-visible mirrors hover.
+ * Inventory counts are omitted; CTA invites exploration.
  */
 export function CategoryDestinationCard({
   category,
   priority = false,
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
-  const showCount = category.productCount > 0;
-  const countLabel =
-    category.productCount === 1
-      ? '1 Product'
-      : `${category.productCount} Products`;
+  const label = formatCategoryLabel(category.name);
 
   return (
     <Link
       href={href}
-      aria-label={`Shop ${category.name}${showCount ? `, ${countLabel}` : ''}`}
+      aria-label={`Explore ${label}`}
       className={cn(styles.card)}
     >
       <div className={styles.imageWrap}>
@@ -66,13 +81,13 @@ export function CategoryDestinationCard({
       </div>
 
       <div className={styles.body}>
-        <div className={styles.text}>
-          <h3 className={styles.title}>{category.name}</h3>
-          {showCount ? <p className={styles.count}>{countLabel}</p> : null}
+        <h3 className={styles.title}>{label}</h3>
+        <div className={styles.ctaRow}>
+          <p className={styles.cta}>Explore</p>
+          <span className={styles.arrow} aria-hidden>
+            <ArrowIcon />
+          </span>
         </div>
-        <span className={styles.arrow} aria-hidden>
-          <ArrowIcon />
-        </span>
       </div>
     </Link>
   );

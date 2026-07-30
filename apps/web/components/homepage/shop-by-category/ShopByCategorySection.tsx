@@ -25,7 +25,7 @@ export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
           heading={data.heading}
           subtitle={
             data.subtitle ||
-            'Find toys for every age, interest and imagination.'
+            'Discover toys for every age and imagination.'
           }
           mobileColumns={data.mobileColumns}
           tabletColumns={data.tabletColumns}

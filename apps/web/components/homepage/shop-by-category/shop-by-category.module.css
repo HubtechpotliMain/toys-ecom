@@ -38,13 +38,7 @@
 }
 
 .header {
-  margin-bottom: 28px;
-}
-
-@media (min-width: 1024px) {
-  .header {
-    margin-bottom: 32px;
-  }
+  margin-bottom: 0;
 }
 
 .heading {
@@ -94,6 +88,7 @@
   -ms-overflow-style: none;
 }
 
+/* Space between chips and grid — let the section breathe */
 .chipRow::-webkit-scrollbar {
   display: none;
 }
@@ -145,7 +140,7 @@
 .grid {
   display: grid;
   list-style: none;
-  margin: 32px 0 0;
+  margin: 28px 0 0;
   padding: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -153,6 +148,7 @@
 
 @media (min-width: 768px) {
   .grid {
+    margin-top: 32px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
   }
