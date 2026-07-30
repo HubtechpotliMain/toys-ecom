@@ -9,7 +9,8 @@ interface ProductGridProps {
 
 /**
  * Responsive catalog grid:
- * mobile 2 · tablet 3 · desktop 5
+ * mobile 2 (tight) · tablet 3 · desktop 5
+ * Mobile cards omit ATC (CSS); tablet+ show full-width joy ATC.
  */
 export function ProductGrid({ products, variant = 'catalog' }: ProductGridProps) {
   if (!products?.length) {
@@ -17,7 +18,7 @@ export function ProductGrid({ products, variant = 'catalog' }: ProductGridProps)
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-5 lg:gap-6">
+    <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-5 lg:gap-6">
       {products.map((product, i) => (
         <ProductCard
           key={product.id}

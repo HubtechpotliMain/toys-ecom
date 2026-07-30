@@ -11,7 +11,7 @@ interface ProductCardActionsProps {
   className?: string;
 }
 
-/** Full-width joy-orange Add to Cart — listing hybrid CTA */
+/** Full-width joy-orange Add to Cart — hidden on mobile via CSS (tap-to-PDP) */
 export function ProductCardActions({
   onAddToCart,
   adding = false,

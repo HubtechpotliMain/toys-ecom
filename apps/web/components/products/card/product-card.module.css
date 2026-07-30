@@ -505,11 +505,18 @@
 }
 
 .actions {
-  display: grid;
+  display: none;
   grid-template-columns: 1fr;
   gap: 0;
   padding: 10px 12px 12px;
   margin-top: auto;
+}
+
+/* ATC only from tablet up — mobile is tap-to-PDP (space-critical 2-col) */
+@media (min-width: 768px) {
+  .actions {
+    display: grid;
+  }
 }
 
 .btnPrimary,
@@ -580,13 +587,102 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 640px) {
-  .actions {
-    grid-template-columns: 1fr;
+@media (max-width: 767px) {
+  .card {
+    min-height: 0;
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   }
 
   .media {
-    min-height: 170px;
+    flex: 0 0 auto;
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+  }
+
+  .body {
+    gap: 4px;
+    padding: 8px 10px 12px;
+  }
+
+  .brand {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--pc-ink);
+  }
+
+  .title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--pc-muted);
+    min-height: 0;
+    -webkit-line-clamp: 2;
+  }
+
+  .priceBlock {
+    gap: 4px 6px;
+  }
+
+  .priceCurrent {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--pc-ink);
+    order: 3;
+  }
+
+  .priceCompare {
+    font-size: 12px;
+    order: 2;
+  }
+
+  .priceDiscount {
+    height: auto;
+    padding: 0;
+    background: transparent;
+    font-size: 12px;
+    order: 1;
+  }
+
+  .rating {
+    min-height: 14px;
+  }
+
+  .star {
+    width: 11px;
+    height: 11px;
+  }
+
+  .ratingText {
+    font-size: 11px;
+  }
+
+  .dispatch,
+  .dispatchItem,
+  .dispatchText {
+    font-size: 11px;
+  }
+
+  .dispatchIcon {
+    width: 12px;
+    height: 12px;
+  }
+
+  .quickView {
+    display: none;
+  }
+
+  .wishlist {
+    width: 32px;
+    height: 32px;
+    opacity: 0.9;
+  }
+}
+
+@media (max-width: 640px) {
+  .media {
+    min-height: 0;
   }
 }
 
