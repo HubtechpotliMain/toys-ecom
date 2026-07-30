@@ -7,6 +7,7 @@ import type {
   AiProviderAdapter,
 } from '../gateway/gateway.types';
 import { buildGeminiGenerateParams } from './gemini.mapper';
+import { resolveModelForProvider } from './model-compat';
 
 type GeminiUsageMetadata = {
   promptTokenCount?: number;
@@ -28,10 +29,19 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     return Boolean(this.client);
   }
 
+  private resolveInput(input: AiCompletionInput): AiCompletionInput {
+    const model = resolveModelForProvider('gemini', input.model, {
+      openai: this.config.ai.openaiModel,
+      gemini: this.config.ai.geminiModel,
+    });
+    return { ...input, model };
+  }
+
   async complete(input: AiCompletionInput): Promise<AiCompletionResult> {
     if (!this.client) throw new Error('Gemini is not configured');
 
-    const params = buildGeminiGenerateParams(input, this.config.ai.geminiModel);
+    const normalized = this.resolveInput(input);
+    const params = buildGeminiGenerateParams(normalized, this.config.ai.geminiModel);
     const res = await Promise.race([
       this.client.models.generateContent(params),
       new Promise<never>((_, reject) =>
@@ -59,7 +69,8 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
   async *stream(input: AiCompletionInput): AsyncIterable<string> {
     if (!this.client) throw new Error('Gemini is not configured');
 
-    const params = buildGeminiGenerateParams(input, this.config.ai.geminiModel);
+    const normalized = this.resolveInput(input);
+    const params = buildGeminiGenerateParams(normalized, this.config.ai.geminiModel);
     const stream = await this.client.models.generateContentStream(params);
 
     for await (const chunk of stream) {

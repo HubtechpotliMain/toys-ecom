@@ -6,6 +6,7 @@ import type {
   AiCompletionResult,
   AiProviderAdapter,
 } from '../gateway/gateway.types';
+import { resolveModelForProvider } from './model-compat';
 
 @Injectable()
 export class OpenAiProviderAdapter implements AiProviderAdapter {
@@ -21,9 +22,16 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
     return Boolean(this.client);
   }
 
+  private modelFor(input: AiCompletionInput) {
+    return resolveModelForProvider('openai', input.model, {
+      openai: this.config.ai.openaiModel,
+      gemini: this.config.ai.geminiModel,
+    });
+  }
+
   async complete(input: AiCompletionInput): Promise<AiCompletionResult> {
     if (!this.client) throw new Error('OpenAI is not configured');
-    const model = input.model ?? this.config.ai.openaiModel;
+    const model = this.modelFor(input);
     const res = await this.client.chat.completions.create({
       model,
       messages: input.messages,
@@ -48,7 +56,7 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
 
   async *stream(input: AiCompletionInput): AsyncIterable<string> {
     if (!this.client) throw new Error('OpenAI is not configured');
-    const model = input.model ?? this.config.ai.openaiModel;
+    const model = this.modelFor(input);
     const res = await this.client.chat.completions.create({
       model,
       messages: input.messages,

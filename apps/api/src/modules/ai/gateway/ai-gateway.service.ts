@@ -20,6 +20,7 @@ import type {
   PreparedAiRequest,
 } from './gateway.types';
 import { AiConcurrencyGate } from './ai-concurrency.gate';
+import { resolveModelForProvider } from '../providers/model-compat';
 
 @Injectable()
 export class AiGatewayService {
@@ -125,9 +126,13 @@ export class AiGatewayService {
     for (const adapter of adapters) {
       try {
         let content = '';
+        const streamModel = resolveModelForProvider(adapter.code, prepared.model, {
+          openai: this.config.ai.openaiModel,
+          gemini: this.config.ai.geminiModel,
+        });
         const gen = adapter.stream!({
           messages: prepared.messages,
-          model: prepared.model,
+          model: streamModel,
           temperature: prepared.temperature ?? 0.4,
           maxTokens: prepared.maxTokens,
           responseFormat: prepared.responseFormat,
@@ -141,7 +146,7 @@ export class AiGatewayService {
         const completionTokens = Math.ceil(content.length / 4);
         const result: AiCompletionResult = {
           content,
-          model: prepared.model ?? adapter.code,
+          model: streamModel,
           provider: adapter.code,
           promptTokens,
           completionTokens,
@@ -249,10 +254,27 @@ export class AiGatewayService {
       temperature ??= Number(version.temperature);
       maxTokens ??= version.maxTokens ?? undefined;
       responseFormat = (version.responseFormat as 'json' | 'text') ?? responseFormat;
+      // Prefer DB provider only when that provider is actually live (Gemini-only installs
+      // must not stick to seeded "openai" + gpt-4o-mini).
       if (!preferredProvider && version.provider) {
-        preferredProvider = version.provider as typeof preferredProvider & string;
+        const candidate = version.provider as typeof preferredProvider & string;
+        const adapter = this.providers.get(candidate as never);
+        if (adapter?.isConfigured() && this.providers.isEnabled(candidate as never)) {
+          preferredProvider = candidate;
+        }
       }
-      model ??= version.model ?? undefined;
+      if (!model && version.model) {
+        const live = this.providers.resolveChain(preferredProvider, undefined, {
+          allowStub: false,
+        });
+        const active = live[0]?.code;
+        const incompatible =
+          (active === 'gemini' && /^(gpt-|o[0-9])/i.test(version.model)) ||
+          (active === 'openai' && /^gemini-/i.test(version.model));
+        if (!incompatible) {
+          model = version.model;
+        }
+      }
 
       messages = [
         { role: 'system', content: systemPrompt },
@@ -279,7 +301,17 @@ export class AiGatewayService {
       }
     }
 
-    model ??= this.config.ai.openaiModel;
+    // Default / remap model to whatever provider will actually run.
+    {
+      const live = this.providers.resolveChain(preferredProvider, undefined, {
+        allowStub: this.config.ai.allowStub,
+      });
+      const active = live[0]?.code ?? preferredProvider ?? this.config.ai.defaultProvider;
+      model = resolveModelForProvider(active, model, {
+        openai: this.config.ai.openaiModel,
+        gemini: this.config.ai.geminiModel,
+      });
+    }
     // Hash only — do not force stub when no live provider; completeWithFailover enforces that.
     let providerCode = preferredProvider ?? this.config.ai.defaultProvider;
     try {
@@ -356,9 +388,13 @@ export class AiGatewayService {
       }
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
+          const model = resolveModelForProvider(adapter.code, prepared.model, {
+            openai: this.config.ai.openaiModel,
+            gemini: this.config.ai.geminiModel,
+          });
           const result = await adapter.complete({
             messages: prepared.messages,
-            model: prepared.model,
+            model,
             temperature: prepared.temperature ?? 0.4,
             maxTokens: prepared.maxTokens,
             responseFormat: prepared.responseFormat,

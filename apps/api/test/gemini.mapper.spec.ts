@@ -57,4 +57,16 @@ describe('Gemini message mapper', () => {
       responseMimeType: 'application/json',
     });
   });
+
+  it('remaps OpenAI model ids to the Gemini default', () => {
+    const params = buildGeminiGenerateParams(
+      {
+        messages: [{ role: 'user', content: 'Generate SEO meta.' }],
+        model: 'gpt-4o-mini',
+        responseFormat: 'json',
+      },
+      'gemini-2.5-flash',
+    );
+    expect(params.model).toBe('gemini-2.5-flash');
+  });
 });

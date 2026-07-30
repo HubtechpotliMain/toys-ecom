@@ -53,7 +53,11 @@ export function buildGeminiGenerateParams(
   input: AiCompletionInput,
   defaultModel: string,
 ): GeminiGenerateParams {
-  const model = input.model ?? defaultModel;
+  // Never send OpenAI model IDs (e.g. gpt-4o-mini) to Gemini generateContent.
+  const raw = input.model ?? defaultModel;
+  const model = /^(gpt-|o[0-9]|chatgpt)/i.test(raw)
+    ? defaultModel
+    : raw.replace(/^models\//, '');
   const { systemInstruction, contents } = mapMessagesToGemini(input.messages);
 
   return {
