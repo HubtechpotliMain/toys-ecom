@@ -230,10 +230,10 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
   }
 
   // Buffer body so we own uncompressed bytes and Content-Length stays consistent.
-  let bodyBytes: Uint8Array;
+  let body: ArrayBuffer;
   const bufferStarted = Date.now();
   try {
-    bodyBytes = new Uint8Array(await res.arrayBuffer());
+    body = await res.arrayBuffer();
   } catch (err) {
     const classified = classifyProxyError(err);
     console.error(
@@ -260,11 +260,11 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
     );
   }
   const outHeaders = buildResponseHeaders(res);
-  outHeaders.set('content-length', String(bodyBytes.byteLength));
+  outHeaders.set('content-length', String(body.byteLength));
   outHeaders.set('x-admin-proxy-upstream', base);
   outHeaders.set('x-admin-proxy-body-ms', String(Date.now() - bufferStarted));
 
-  return new NextResponse(new Blob([bodyBytes]), { status: res.status, headers: outHeaders });
+  return new NextResponse(body, { status: res.status, headers: outHeaders });
 }
 
 export const GET = proxy;
