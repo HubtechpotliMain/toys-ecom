@@ -102,21 +102,14 @@ export function ShopByCategoryGrid({
         </p>
       ) : (
         <ul role="list" className={styles.grid}>
-          {visible.map((category, index) => {
-            const featured = index === 0;
-            return (
-              <li
-                key={category.id}
-                className={`${styles.gridItem}${featured ? ` ${styles.gridItemFeatured}` : ''}`}
-              >
-                <CategoryDestinationCard
-                  category={category}
-                  priority={index < 5}
-                  featured={featured}
-                />
-              </li>
-            );
-          })}
+          {visible.map((category, index) => (
+            <li key={category.id} className={styles.gridItem}>
+              <CategoryDestinationCard
+                category={category}
+                priority={index < 5}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </div>

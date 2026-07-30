@@ -164,13 +164,6 @@
   height: 100%;
 }
 
-/* Width rhythm only — media height stays identical to siblings */
-@media (min-width: 1024px) {
-  .gridItemFeatured {
-    grid-column: span 2;
-  }
-}
-
 .empty {
   margin: 40px 0 0;
   padding: 24px;

@@ -9,8 +9,6 @@ import type { HomepageCategoryItem } from './types';
 interface CategoryDestinationCardProps {
   category: HomepageCategoryItem;
   priority?: boolean;
-  /** Editorial accent — slightly larger media presence */
-  featured?: boolean;
 }
 
 /** Title Case for display — keeps & / and small connectors readable. */
@@ -81,12 +79,11 @@ function CategoryMedia({
 
 /**
  * Entire card is one link — focus-visible mirrors hover.
- * Featured only widens the card; media height matches siblings.
+ * All cards share equal grid width and media height.
  */
 export function CategoryDestinationCard({
   category,
   priority = false,
-  featured = false,
 }: CategoryDestinationCardProps) {
   const href = `/categories/${category.slug}`;
   const label = formatCategoryLabel(category.name);
@@ -95,7 +92,7 @@ export function CategoryDestinationCard({
     <Link
       href={href}
       aria-label={`Explore ${label} collection`}
-      className={cn(styles.card, featured && styles.featured)}
+      className={cn(styles.card)}
     >
       <CategoryMedia src={category.image} priority={priority} />
 
