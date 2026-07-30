@@ -10,8 +10,8 @@
 If login says **localhost:3001** or the dashboard fails after ~1s, the admin app cannot reach Railway.
 
 1. **Vercel → admin project env** (Production + Preview):
-   - `API_URL=https://api.khilonajunction.com/v1` *(preferred — server-only for `/api/backend` proxy)*
-   - `NEXT_PUBLIC_API_URL=https://api.khilonajunction.com/v1` *(optional; browser still uses same-origin `/api/backend`)*
+   - `API_URL=https://toy-junction-production.up.railway.app/v1` *(preferred — server-only for `/api/backend` proxy)*
+   - `NEXT_PUBLIC_API_URL=https://toy-junction-production.up.railway.app/v1` *(optional; browser still uses same-origin `/api/backend`)*
 2. **Redeploy** the admin app after setting env.
 3. **Railway API:** `CORS_ORIGINS` must include the admin origin(s), e.g. `https://admin.khilonajunction.com,https://*.vercel.app`.
 4. Confirm in DevTools Network: browser calls `/api/backend/admin/...` (same origin), upstream is Railway (not localhost), status 200.

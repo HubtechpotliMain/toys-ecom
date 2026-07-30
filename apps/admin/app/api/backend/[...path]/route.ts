@@ -35,7 +35,7 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
         error: {
           code: 'API_URL_MISCONFIGURED',
           message:
-            'Admin API proxy is pointed at localhost in production. Set API_URL (or NEXT_PUBLIC_API_URL) to https://api.khilonajunction.com/v1 in Vercel and redeploy.',
+            'Admin API proxy is pointed at localhost in production. Set API_URL (or NEXT_PUBLIC_API_URL) to https://toy-junction-production.up.railway.app/v1 in Vercel and redeploy.',
         },
       },
       { status: 503 },

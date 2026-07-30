@@ -1,8 +1,9 @@
 /** Same-origin path the admin browser uses; Next.js proxies it to Railway. */
 export const ADMIN_API_PROXY_PREFIX = '/api/backend';
 
-/** Canonical production Nest API (includes `/v1`). */
-export const PRODUCTION_API_UPSTREAM = 'https://api.khilonajunction.com/v1';
+/** Canonical production Nest API (includes `/v1`) — Railway public URL. */
+export const PRODUCTION_API_UPSTREAM =
+  'https://toy-junction-production.up.railway.app/v1';
 
 function normalizeUpstream(raw: string): string {
   let base = raw.trim().replace(/\/$/, '');
