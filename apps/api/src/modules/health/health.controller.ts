@@ -48,7 +48,11 @@ export class HealthController {
   @Public()
   @Get('ai')
   aiHealth(@Res({ passthrough: true }) res: Response) {
-    const geminiReady = Boolean(this.config.ai.geminiApiKey && this.config.ai.geminiModel);
+    const geminiReady = Boolean(
+      this.config.ai.geminiApiKey &&
+        this.config.ai.geminiFastModel &&
+        this.config.ai.geminiSmartModel,
+    );
     const openaiReady = Boolean(this.config.ai.openaiApiKey && this.config.ai.openaiModel);
     const defaultProvider = this.config.ai.defaultProvider;
     const connected =
@@ -64,12 +68,19 @@ export class HealthController {
     return {
       provider: defaultProvider === 'openai' ? 'OpenAI' : 'Gemini',
       model:
-        defaultProvider === 'openai' ? this.config.ai.openaiModel : this.config.ai.geminiModel,
+        defaultProvider === 'openai' ? this.config.ai.openaiModel : this.config.ai.geminiSmartModel,
+      fastModel: this.config.ai.geminiFastModel,
+      smartModel: this.config.ai.geminiSmartModel,
       fallbackModel: this.config.ai.geminiFallbackModel,
       status: connected ? 'connected' : 'failed',
+      routing: {
+        fast: 'seo, product content, marketing, translation, media (~80–90%)',
+        smart: 'shopping assistant, gift finder, support chat, NL search (~10–20%)',
+      },
       gemini: {
         enabled: this.config.ai.geminiEnabled,
-        model: this.config.ai.geminiModel,
+        fastModel: this.config.ai.geminiFastModel,
+        smartModel: this.config.ai.geminiSmartModel,
         fallbackModel: this.config.ai.geminiFallbackModel,
         apiKey: this.config.ai.geminiEnabled ? 'set' : 'missing',
       },

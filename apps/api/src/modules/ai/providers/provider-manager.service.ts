@@ -42,7 +42,7 @@ export class ProviderManagerService {
       `AI providers ready: ${configured.map((p) => p.code).join(', ') || 'NONE'} | allowStub=${this.config.ai.allowStub}`,
     );
     this.logger.log(
-      `[startup] Gemini model=${this.config.ai.geminiModel} fallback=${this.config.ai.geminiFallbackModel} key=${this.config.ai.geminiEnabled ? 'set' : 'MISSING'}`,
+      `[startup] Gemini fast=${this.config.ai.geminiFastModel} smart=${this.config.ai.geminiSmartModel} fallback=${this.config.ai.geminiFallbackModel} key=${this.config.ai.geminiEnabled ? 'set' : 'MISSING'}`,
     );
     this.logger.log(
       `[startup] OpenAI model=${this.config.ai.openaiModel} key=${this.config.ai.openaiEnabled ? 'set' : 'MISSING'}`,
@@ -54,8 +54,10 @@ export class ProviderManagerService {
           '[startup] AI_DEFAULT_PROVIDER=gemini but GEMINI_API_KEY / GOOGLE_API_KEY is missing. Set a key on Railway.',
         );
       }
-      if (!this.config.ai.geminiModel?.trim()) {
-        this.logger.error('[startup] GEMINI_MODEL is empty. Set GEMINI_MODEL (e.g. gemini-3.6-flash).');
+      if (!this.config.ai.geminiFastModel?.trim() || !this.config.ai.geminiSmartModel?.trim()) {
+        this.logger.error(
+          '[startup] GEMINI_FAST_MODEL / GEMINI_SMART_MODEL missing. Example: gemini-3.5-flash + gemini-3.6-flash.',
+        );
       }
     }
 

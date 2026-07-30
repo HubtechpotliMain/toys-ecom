@@ -3,7 +3,7 @@ const PRICE_PER_1M: Record<string, { input: number; output: number }> = {
   'gpt-4o-mini': { input: 0.15, output: 0.6 },
   'gpt-4o': { input: 2.5, output: 10 },
   'gemini-3.6-flash': { input: 0.1, output: 0.4 },
-  'gemini-3.5-flash': { input: 0.1, output: 0.4 },
+  'gemini-3.5-flash': { input: 0.08, output: 0.3 },
   'gemini-3.5-flash-lite': { input: 0.05, output: 0.2 },
   'gemini-3.1-flash-lite': { input: 0.05, output: 0.2 },
   'gemini-flash-latest': { input: 0.1, output: 0.4 },

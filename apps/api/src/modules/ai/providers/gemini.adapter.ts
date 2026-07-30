@@ -34,7 +34,6 @@ function isModelUnavailableError(err: unknown): boolean {
 
 function formatGeminiError(err: unknown, model: string): string {
   if (err instanceof Error) {
-    // Google GenAI often embeds JSON in message
     const match = err.message.match(/\{[\s\S]*"message"\s*:\s*"([^"]+)"/);
     if (match?.[1]) return `${match[1]} (model=${model})`;
     return `${err.message} (model=${model})`;
@@ -57,11 +56,21 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     return Boolean(this.client);
   }
 
-  private primaryModel(requested?: string) {
-    return resolveModelForProvider('gemini', requested, {
+  /** Candidate chain: requested → alternate tier → lite fallback. */
+  private modelChain(requested?: string): string[] {
+    const fast = this.config.ai.geminiFastModel;
+    const smart = this.config.ai.geminiSmartModel;
+    const lite = this.config.ai.geminiFallbackModel;
+    const primary = resolveModelForProvider('gemini', requested, {
       openai: this.config.ai.openaiModel,
-      gemini: this.config.ai.geminiModel,
+      gemini: requested?.startsWith('gemini-') ? requested : smart,
     });
+
+    const chain = [primary];
+    const alternate = primary === fast ? smart : fast;
+    if (alternate && !chain.includes(alternate)) chain.push(alternate);
+    if (lite && !chain.includes(lite)) chain.push(lite);
+    return chain;
   }
 
   private async generateOnce(
@@ -98,66 +107,56 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
   async complete(input: AiCompletionInput): Promise<AiCompletionResult> {
     if (!this.client) throw new Error('Gemini is not configured');
 
-    const primary = this.primaryModel(input.model);
-    const fallback = this.config.ai.geminiFallbackModel;
+    const chain = this.modelChain(input.model);
+    let lastError: unknown;
 
-    try {
-      return await this.generateOnce(input, primary);
-    } catch (err) {
-      const unavailable = isModelUnavailableError(err);
-      this.logger.error(
-        JSON.stringify({
-          msg: 'gemini.complete.failed',
-          provider: 'gemini',
-          model: primary,
-          fallbackModel: fallback,
-          retry: unavailable && fallback && fallback !== primary,
-          error: formatGeminiError(err, primary),
-        }),
-      );
-
-      if (unavailable && fallback && fallback !== primary) {
-        this.logger.warn(
-          `Gemini primary model unavailable (${primary}); retrying once with fallback ${fallback}`,
-        );
-        try {
-          const result = await this.generateOnce(input, fallback);
+    for (let i = 0; i < chain.length; i++) {
+      const model = chain[i]!;
+      try {
+        const result = await this.generateOnce(input, model);
+        if (i > 0) {
           this.logger.log(
             JSON.stringify({
               msg: 'gemini.complete.fallback_ok',
               provider: 'gemini',
-              model: fallback,
-              primaryFailed: primary,
+              model,
+              attempted: chain.slice(0, i),
             }),
           );
-          return result;
-        } catch (fallbackErr) {
-          this.logger.error(
-            JSON.stringify({
-              msg: 'gemini.complete.fallback_failed',
-              provider: 'gemini',
-              model: fallback,
-              error: formatGeminiError(fallbackErr, fallback),
-              retry: false,
-            }),
-          );
-          throw new Error(formatGeminiError(fallbackErr, fallback));
         }
+        return result;
+      } catch (err) {
+        lastError = err;
+        const unavailable = isModelUnavailableError(err);
+        this.logger.error(
+          JSON.stringify({
+            msg: 'gemini.complete.failed',
+            provider: 'gemini',
+            model,
+            error: formatGeminiError(err, model),
+            retry: unavailable && i < chain.length - 1,
+          }),
+        );
+        if (!unavailable || i === chain.length - 1) {
+          throw new Error(formatGeminiError(err, model));
+        }
+        this.logger.warn(
+          `Gemini model unavailable (${model}); retrying with ${chain[i + 1]}`,
+        );
       }
-
-      throw new Error(formatGeminiError(err, primary));
     }
+
+    throw new Error(formatGeminiError(lastError, chain[0] ?? 'unknown'));
   }
 
   async *stream(input: AiCompletionInput): AsyncIterable<string> {
     if (!this.client) throw new Error('Gemini is not configured');
 
-    const primary = this.primaryModel(input.model);
-    const fallback = this.config.ai.geminiFallbackModel;
-    const models = primary === fallback ? [primary] : [primary, fallback];
-
+    const chain = this.modelChain(input.model);
     let lastError: unknown;
-    for (const model of models) {
+
+    for (let i = 0; i < chain.length; i++) {
+      const model = chain[i]!;
       try {
         const params = buildGeminiGenerateParams({ ...input, model }, model);
         const stream = await this.client.models.generateContentStream(params);
@@ -168,13 +167,13 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
         return;
       } catch (err) {
         lastError = err;
-        if (!isModelUnavailableError(err) || model === fallback) break;
+        if (!isModelUnavailableError(err) || i === chain.length - 1) break;
         this.logger.warn(
-          `Gemini stream model unavailable (${model}); retrying with ${fallback}`,
+          `Gemini stream model unavailable (${model}); retrying with ${chain[i + 1]}`,
         );
       }
     }
 
-    throw new Error(formatGeminiError(lastError, primary));
+    throw new Error(formatGeminiError(lastError, chain[0] ?? 'unknown'));
   }
 }

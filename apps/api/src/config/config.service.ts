@@ -161,12 +161,21 @@ export class AppConfigService {
     const googleApiKey = this.config.get('GOOGLE_API_KEY', { infer: true });
     const geminiApiKey =
       googleApiKey ?? this.config.get('GEMINI_API_KEY', { infer: true });
+    const geminiFastModel = this.config.get('GEMINI_FAST_MODEL', { infer: true });
+    const legacyGeminiModel = this.config.get('GEMINI_MODEL', { infer: true });
+    const geminiSmartModel =
+      this.config.get('GEMINI_SMART_MODEL', { infer: true }) ||
+      legacyGeminiModel ||
+      'gemini-3.6-flash';
     return {
       openaiApiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
       openaiModel: this.config.get('OPENAI_MODEL', { infer: true }),
       openaiEnabled: Boolean(this.config.get('OPENAI_API_KEY', { infer: true })),
       geminiApiKey,
-      geminiModel: this.config.get('GEMINI_MODEL', { infer: true }),
+      /** Alias of smart model for backward compatibility with older call sites. */
+      geminiModel: geminiSmartModel,
+      geminiFastModel,
+      geminiSmartModel,
       geminiFallbackModel: this.config.get('GEMINI_FALLBACK_MODEL', { infer: true }),
       geminiEnabled: Boolean(geminiApiKey),
       defaultProvider: this.config.get('AI_DEFAULT_PROVIDER', { infer: true }),

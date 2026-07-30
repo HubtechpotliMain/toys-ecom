@@ -10,6 +10,8 @@ function makeConfig(overrides: Partial<AppConfigService['ai']> = {}) {
       openaiEnabled: false,
       geminiApiKey: undefined,
       geminiModel: 'gemini-3.6-flash',
+      geminiFastModel: 'gemini-3.5-flash',
+      geminiSmartModel: 'gemini-3.6-flash',
       geminiFallbackModel: 'gemini-3.5-flash-lite',
       geminiEnabled: false,
       defaultProvider: 'gemini' as const,

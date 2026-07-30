@@ -21,6 +21,7 @@ import type {
 } from './gateway.types';
 import { AiConcurrencyGate } from './ai-concurrency.gate';
 import { resolveModelForProvider } from '../providers/model-compat';
+import { resolveGeminiTier } from '../config/model-router';
 
 @Injectable()
 export class AiGatewayService {
@@ -128,7 +129,9 @@ export class AiGatewayService {
         let content = '';
         const streamModel = resolveModelForProvider(adapter.code, prepared.model, {
           openai: this.config.ai.openaiModel,
-          gemini: this.config.ai.geminiModel,
+          gemini: prepared.model?.startsWith('gemini-')
+            ? prepared.model
+            : this.config.ai.geminiSmartModel,
         });
         const gen = adapter.stream!({
           messages: prepared.messages,
@@ -302,15 +305,31 @@ export class AiGatewayService {
     }
 
     // Default / remap model to whatever provider will actually run.
+    // Gemini: pick fast vs smart from module/feature (content vs customer chat).
     {
       const live = this.providers.resolveChain(preferredProvider, undefined, {
         allowStub: this.config.ai.allowStub,
       });
       const active = live[0]?.code ?? preferredProvider ?? this.config.ai.defaultProvider;
+      const geminiTier = resolveGeminiTier(request.module, request.feature);
+      const geminiDefault =
+        geminiTier === 'smart'
+          ? this.config.ai.geminiSmartModel
+          : this.config.ai.geminiFastModel;
       model = resolveModelForProvider(active, model, {
         openai: this.config.ai.openaiModel,
-        gemini: this.config.ai.geminiModel,
+        gemini: geminiDefault,
       });
+      this.logger.log(
+        JSON.stringify({
+          msg: 'ai.model_route',
+          module: request.module,
+          feature: request.feature,
+          provider: active,
+          geminiTier: active === 'gemini' ? geminiTier : undefined,
+          model,
+        }),
+      );
     }
     // Hash only — do not force stub when no live provider; completeWithFailover enforces that.
     let providerCode = preferredProvider ?? this.config.ai.defaultProvider;
@@ -390,7 +409,10 @@ export class AiGatewayService {
         try {
           const model = resolveModelForProvider(adapter.code, prepared.model, {
             openai: this.config.ai.openaiModel,
-            gemini: this.config.ai.geminiModel,
+            // Prefer the model already chosen by tier routing in prepareRequest.
+            gemini: prepared.model?.startsWith('gemini-')
+              ? prepared.model
+              : this.config.ai.geminiSmartModel,
           });
           const result = await adapter.complete({
             messages: prepared.messages,
