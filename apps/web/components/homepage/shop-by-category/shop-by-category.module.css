@@ -1,6 +1,6 @@
 /**
  * Section chrome — Shop by Category catalog.
- * Mobile/tablet equal grids; desktop horizontal ~4.5-card peek scroll.
+ * Mobile 2-col / tablet 3-col / desktop equal 5-col (all categories visible).
  */
 
 .section {
@@ -168,37 +168,17 @@
   }
 }
 
-/** Desktop: horizontal track — ~4.5 equal cards visible */
+/** Desktop: equal 5-col grid — all ~10 categories visible (2 rows) */
 @media (min-width: 1024px) {
   .grid {
     --sbc-gap: 20px;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: var(--sbc-gap);
-    overflow-x: auto;
-    overflow-y: visible;
-    padding-bottom: 8px;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .grid::-webkit-scrollbar {
-    display: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
 .gridItem {
   min-width: 0;
   height: 100%;
-}
-
-@media (min-width: 1024px) {
-  .gridItem {
-    flex: 0 0 calc((100% - (3 * var(--sbc-gap))) / 4.5);
-    scroll-snap-align: start;
-  }
 }
 
 .footer {
