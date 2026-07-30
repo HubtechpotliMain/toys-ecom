@@ -71,7 +71,17 @@ DO $$
 DECLARE
   slot_uuid uuid;
   legacy_count integer;
+  banners_exist boolean;
 BEGIN
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'banners'
+  ) INTO banners_exist;
+
+  IF NOT banners_exist THEN
+    RETURN;
+  END IF;
+
   SELECT COUNT(*) INTO legacy_count FROM banners WHERE deleted_at IS NULL;
   IF legacy_count > 0 AND NOT EXISTS (SELECT 1 FROM banner_slots WHERE deleted_at IS NULL LIMIT 1) THEN
     INSERT INTO banner_slots (id, name, position, layout, sort_order, status, enable_train_sync)
