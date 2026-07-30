@@ -1,5 +1,5 @@
 /**
- * Section chrome: premium filter chips + quiet station backdrop.
+ * Section chrome — freeze baseline for Shop by Category.
  */
 
 .section {
@@ -7,12 +7,13 @@
   isolation: isolate;
   overflow: hidden;
   background: #faf8f5;
-  padding-block: 72px 80px;
+  /* Calm handoff into Featured Products */
+  padding-block: 72px 96px;
 }
 
 @media (min-width: 1024px) {
   .section {
-    padding-block: 96px 80px;
+    padding-block: 96px 96px;
   }
 }
 
@@ -65,7 +66,7 @@
 
 .subtitle {
   margin: 14px 0 0;
-  max-width: 36rem;
+  max-width: 38rem;
   font-size: 1rem;
   font-weight: 400;
   line-height: 1.55;
@@ -111,15 +112,15 @@
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    box-shadow 150ms ease;
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .chip:hover {
   background: #fcfbf8;
-  border-color: #e0dcd4;
+  border-color: #d9d4cb;
 }
 
 .chip:focus-visible {
@@ -163,6 +164,7 @@
   height: 100%;
 }
 
+/* Width rhythm only — media height stays identical to siblings */
 @media (min-width: 1024px) {
   .gridItemFeatured {
     grid-column: span 2;

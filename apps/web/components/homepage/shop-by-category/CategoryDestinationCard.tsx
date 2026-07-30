@@ -81,6 +81,7 @@ function CategoryMedia({
 
 /**
  * Entire card is one link — focus-visible mirrors hover.
+ * Featured only widens the card; media height matches siblings.
  */
 export function CategoryDestinationCard({
   category,
