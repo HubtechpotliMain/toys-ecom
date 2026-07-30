@@ -147,6 +147,7 @@ export default async function HomePage() {
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
 
+      {/* Browse flow: Hero → Journey → Categories → Products → Brands → New → Age → Best → Trust */}
       <Hero />
       <LazySection minHeight="20rem">
         <ChooseJourneySection />
@@ -160,19 +161,19 @@ export default async function HomePage() {
       />
       <LazyPersonalizedHomeRails />
       <LazySection>
-        <ShopByPassion interests={discovery?.interest ?? []} />
-      </LazySection>
-      <LazySection>
-        <ShopByAge />
-      </LazySection>
-      <LazySection>
         <BrandStrip brands={data.brands} />
       </LazySection>
       <LazySection>
         <FeaturedCollections collections={data.collections} />
       </LazySection>
-      <BestSellersCarousel products={data.bestSellers} />
       <NewArrivals products={data.newArrivals} />
+      <LazySection>
+        <ShopByAge />
+      </LazySection>
+      <LazySection>
+        <ShopByPassion interests={discovery?.interest ?? []} />
+      </LazySection>
+      <BestSellersCarousel products={data.bestSellers} />
       <LazySection>
         <TrendingProducts products={data.trendingProducts} />
       </LazySection>
@@ -180,6 +181,7 @@ export default async function HomePage() {
         <WhyKhilona />
       </LazySection>
       <TestimonialsCarousel reviews={data.featuredReviews} />
-      <NewsletterSection />    </>
+      <NewsletterSection />
+    </>
   );
 }

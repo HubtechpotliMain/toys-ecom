@@ -1,86 +1,117 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { useMemo, useState } from 'react';
 
-import { MOBILE_MAX_VISIBLE } from './constants';
 import { CategoryDestinationCard } from './CategoryDestinationCard';
-import {
-  sbcSectionVariants,
-  sbcHeadingVariants,
-  sbcSubtitleVariants,
-  sbcGridVariants,
-  sbcReducedVariants,
-} from './sbc-animations';
+import styles from './shop-by-category.module.css';
 import type { HomepageCategoryItem } from './types';
 
 interface ShopByCategoryGridProps {
   categories: HomepageCategoryItem[];
   heading: string;
   subtitle?: string;
-  /** Kept for API compatibility — presentation layout is fixed at 2 / 3 / 5 */
+  /** Kept for API compatibility — layout is fixed at 2 / 3 / 5 */
   mobileColumns: number;
   tabletColumns: number;
   desktopColumns: number;
 }
 
+type ChipId =
+  | 'all'
+  | 'trending'
+  | 'best'
+  | 'stem'
+  | 'outdoor'
+  | 'dolls'
+  | 'building';
+
+const CHIPS: Array<{ id: ChipId; label: string; match: RegExp | null }> = [
+  { id: 'all', label: 'All Categories', match: null },
+  { id: 'trending', label: 'Trending', match: /trend|popular|hot/i },
+  { id: 'best', label: 'Best Sellers', match: /best|seller|top/i },
+  { id: 'stem', label: 'STEM', match: /stem|edu|science|robot|learn/i },
+  { id: 'outdoor', label: 'Outdoor', match: /outdoor|sport|bike|play.?ground/i },
+  { id: 'dolls', label: 'Dolls', match: /doll|plush|soft.?toy|teddy/i },
+  { id: 'building', label: 'Building Blocks', match: /build|block|brick|lego|construct/i },
+];
+
+function filterCategories(
+  categories: HomepageCategoryItem[],
+  chipId: ChipId,
+): HomepageCategoryItem[] {
+  const chip = CHIPS.find((c) => c.id === chipId);
+  if (!chip?.match) return categories;
+
+  const matched = categories.filter(
+    (c) => chip.match!.test(c.name) || chip.match!.test(c.slug),
+  );
+  // Never leave an empty shelf — fall back to full set for non-matching chips.
+  return matched.length > 0 ? matched : categories;
+}
+
 /**
- * Client component: handles Framer Motion stagger entrance.
- * Grid is fixed at 2 / 3 / 5 for the premium gallery layout.
+ * Header + filter chips + equal-height category grid.
+ * CSS-only motion on cards; no Framer Motion.
  */
 export function ShopByCategoryGrid({
   categories,
   heading,
   subtitle,
-  mobileColumns: _m,
-  tabletColumns: _t,
-  desktopColumns: _d,
 }: ShopByCategoryGridProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const headingMotion = shouldReduceMotion ? sbcReducedVariants : sbcHeadingVariants;
-  const subtitleMotion = shouldReduceMotion ? sbcReducedVariants : sbcSubtitleVariants;
+  const [active, setActive] = useState<ChipId>('all');
+
+  const visible = useMemo(
+    () => filterCategories(categories, active),
+    [categories, active],
+  );
 
   return (
-    <motion.div
-      variants={sbcSectionVariants}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.12 }}
-    >
-      {/* ── Section header ── */}
-      <div className="mb-12 lg:mb-14">
-        <motion.h2
-          id="shop-by-category-heading"
-          variants={headingMotion}
-          className="font-display text-[clamp(1.75rem,4vw,2.75rem)] font-extrabold leading-tight tracking-[-0.03em] text-[#1f2937]"
-        >
+    <div>
+      <header className={styles.header}>
+        <h2 id="shop-by-category-heading" className={styles.heading}>
           {heading}
-        </motion.h2>
-        {subtitle ? (
-          <motion.p
-            variants={subtitleMotion}
-            className="mt-4 max-w-[650px] text-[1rem] leading-relaxed text-[#6b7280] lg:text-[1.0625rem]"
-          >
-            {subtitle}
-          </motion.p>
-        ) : null}
-      </div>
+        </h2>
+        {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
 
-      {/* ── Category gallery grid ── */}
-      <motion.ul
-        role="list"
-        variants={sbcGridVariants}
-        className="grid list-none grid-cols-2 gap-6 p-0 sm:gap-8 md:grid-cols-3 lg:grid-cols-5
-                   max-lg:[&>li:nth-child(n+10)]:hidden"
-      >
-        {categories.map((category, index) => (
-          <li key={category.id} className="h-full">
-            <CategoryDestinationCard
-              category={category}
-              priority={index < Math.min(5, MOBILE_MAX_VISIBLE)}
-            />
-          </li>
-        ))}
-      </motion.ul>
-    </motion.div>
+        <div
+          className={styles.chipRow}
+          role="tablist"
+          aria-label="Filter categories"
+        >
+          {CHIPS.map((chip) => {
+            const isActive = active === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`${styles.chip}${isActive ? ` ${styles.chipActive}` : ''}`}
+                onClick={() => setActive(chip.id)}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {visible.length === 0 ? (
+        <p className={styles.empty} role="status">
+          No categories available right now.
+        </p>
+      ) : (
+        <ul role="list" className={styles.grid}>
+          {visible.map((category, index) => (
+            <li key={category.id} className={styles.gridItem}>
+              <CategoryDestinationCard
+                category={category}
+                priority={index < 5}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

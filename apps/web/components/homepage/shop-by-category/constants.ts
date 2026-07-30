@@ -1,4 +1,4 @@
-/** Safe Tailwind grid column classes keyed by column count */
+/** Kept for admin column API compatibility (presentation layout is fixed 2 / 3 / 5). */
 export const COLUMN_CLASS: Record<number, string> = {
   2: 'grid-cols-2',
   3: 'grid-cols-3',
@@ -21,6 +21,3 @@ export const DESKTOP_COLUMN_CLASS: Record<number, string> = {
   5: 'lg:grid-cols-5',
   6: 'lg:grid-cols-6',
 };
-
-/** Hide 10th+ cards on mobile (max 9) */
-export const MOBILE_MAX_VISIBLE = 9;

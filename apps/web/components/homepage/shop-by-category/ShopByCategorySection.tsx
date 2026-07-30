@@ -1,13 +1,11 @@
 import { ShopByCategoryBackground } from './ShopByCategoryBackground';
 import { ShopByCategoryGrid } from './ShopByCategoryGrid';
+import styles from './shop-by-category.module.css';
 import type { ShopByCategorySectionProps } from './types';
 
 /**
- * Shop by Category — admin-driven homepage section (Server Component shell).
- * Returns null when disabled or when no categories are selected.
- *
- * Background: unchanged station artwork.
- * Grid + cards: client gallery with Framer entrance (ShopByCategoryGrid).
+ * Shop by Category — admin-driven homepage section.
+ * Station backdrop stays subtle; category cards carry the focus.
  */
 export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
   if (!data?.enabled || data.categories.length === 0) {
@@ -17,15 +15,18 @@ export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
   return (
     <section
       aria-labelledby="shop-by-category-heading"
-      className="relative isolate -mt-px overflow-hidden bg-[#eee5d7] pt-16 pb-24 lg:pt-24 lg:pb-24"
+      className={styles.section}
     >
       <ShopByCategoryBackground />
 
-      <div className="relative z-10 container mx-auto px-4 pt-12 lg:pt-12">
+      <div className={styles.inner}>
         <ShopByCategoryGrid
           categories={data.categories}
           heading={data.heading}
-          subtitle={data.subtitle}
+          subtitle={
+            data.subtitle ||
+            'Find toys for every age, interest and imagination.'
+          }
           mobileColumns={data.mobileColumns}
           tabletColumns={data.tabletColumns}
           desktopColumns={data.desktopColumns}
