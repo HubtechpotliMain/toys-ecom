@@ -41,6 +41,24 @@ export class ProviderManagerService {
     this.logger.log(
       `AI providers ready: ${configured.map((p) => p.code).join(', ') || 'NONE'} | allowStub=${this.config.ai.allowStub}`,
     );
+    this.logger.log(
+      `[startup] Gemini model=${this.config.ai.geminiModel} fallback=${this.config.ai.geminiFallbackModel} key=${this.config.ai.geminiEnabled ? 'set' : 'MISSING'}`,
+    );
+    this.logger.log(
+      `[startup] OpenAI model=${this.config.ai.openaiModel} key=${this.config.ai.openaiEnabled ? 'set' : 'MISSING'}`,
+    );
+
+    if (this.config.ai.defaultProvider === 'gemini') {
+      if (!this.config.ai.geminiApiKey) {
+        this.logger.error(
+          '[startup] AI_DEFAULT_PROVIDER=gemini but GEMINI_API_KEY / GOOGLE_API_KEY is missing. Set a key on Railway.',
+        );
+      }
+      if (!this.config.ai.geminiModel?.trim()) {
+        this.logger.error('[startup] GEMINI_MODEL is empty. Set GEMINI_MODEL (e.g. gemini-3.6-flash).');
+      }
+    }
+
     if (!configured.some((p) => p.code === 'openai' || p.code === 'gemini')) {
       this.logger.error(
         'No live AI provider configured. Set OPENAI_API_KEY and/or GEMINI_API_KEY (GOOGLE_API_KEY). Stub SEO is blocked.',

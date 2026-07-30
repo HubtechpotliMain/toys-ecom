@@ -39,7 +39,10 @@ export const envSchema = z.object({
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   GEMINI_API_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  /** Primary Gemini model — never hardcode in adapters; override via env. */
+  GEMINI_MODEL: z.string().default('gemini-3.6-flash'),
+  /** Used automatically when primary returns 404 / NOT_FOUND / MODEL_NOT_FOUND. */
+  GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.5-flash-lite'),
   AI_DEFAULT_PROVIDER: z.enum(['openai', 'gemini', 'claude', 'deepseek', 'openrouter', 'stub']).default('openai'),
   AI_ALLOW_STUB: z.string().optional(),
   AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),

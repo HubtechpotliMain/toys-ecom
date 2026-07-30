@@ -2,6 +2,8 @@ import type { AiProviderCode } from '../gateway/gateway.types';
 
 const OPENAI_MODEL_RE = /^(gpt-|o[0-9]|text-embedding|davinci|chatgpt)/i;
 const GEMINI_MODEL_RE = /^(gemini-|models\/gemini)/i;
+/** Models Google has retired / blocked for new API users — always remap to env primary. */
+const DEPRECATED_GEMINI_RE = /gemini-(1\.5|2\.0|2\.5)(-|$)/i;
 
 export function isOpenAiModel(model?: string | null): boolean {
   return Boolean(model && OPENAI_MODEL_RE.test(model.trim()));
@@ -14,8 +16,8 @@ export function isGeminiModel(model?: string | null): boolean {
 }
 
 /**
- * Prompt versions often hardcode gpt-4o-mini. When the live adapter is Gemini
- * (or OpenAI), remap to a model that provider actually supports.
+ * Prompt versions often hardcode gpt-4o-mini or deprecated gemini-2.5-*.
+ * When the live adapter is Gemini (or OpenAI), remap to a model that provider supports.
  */
 export function resolveModelForProvider(
   provider: AiProviderCode | string,
@@ -23,10 +25,14 @@ export function resolveModelForProvider(
   defaults: { openai: string; gemini: string },
 ): string {
   if (provider === 'gemini') {
-    if (!requested || isOpenAiModel(requested) || !isGeminiModel(requested)) {
+    if (
+      !requested ||
+      isOpenAiModel(requested) ||
+      !isGeminiModel(requested) ||
+      DEPRECATED_GEMINI_RE.test(requested)
+    ) {
       return defaults.gemini;
     }
-    // Google GenAI SDK accepts "gemini-2.5-flash" or "models/gemini-..."
     return requested.replace(/^models\//, '');
   }
 

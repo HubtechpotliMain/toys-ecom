@@ -9,7 +9,8 @@ function makeConfig(overrides: Partial<AppConfigService['ai']> = {}) {
       openaiModel: 'gpt-4o-mini',
       openaiEnabled: false,
       geminiApiKey: undefined,
-      geminiModel: 'gemini-2.5-flash',
+      geminiModel: 'gemini-3.6-flash',
+      geminiFallbackModel: 'gemini-3.5-flash-lite',
       geminiEnabled: false,
       defaultProvider: 'gemini' as const,
       allowStub: true,
@@ -19,6 +20,7 @@ function makeConfig(overrides: Partial<AppConfigService['ai']> = {}) {
       cacheTtlSeconds: 3600,
       streamEnabled: true,
       jobConcurrency: 2,
+      maxConcurrent: 12,
       ...overrides,
     },
   } as AppConfigService;

@@ -167,6 +167,7 @@ export class AppConfigService {
       openaiEnabled: Boolean(this.config.get('OPENAI_API_KEY', { infer: true })),
       geminiApiKey,
       geminiModel: this.config.get('GEMINI_MODEL', { infer: true }),
+      geminiFallbackModel: this.config.get('GEMINI_FALLBACK_MODEL', { infer: true }),
       geminiEnabled: Boolean(geminiApiKey),
       defaultProvider: this.config.get('AI_DEFAULT_PROVIDER', { infer: true }),
       allowStub,

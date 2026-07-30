@@ -46,10 +46,10 @@ describe('Gemini message mapper', () => {
         maxTokens: 512,
         responseFormat: 'json',
       },
-      'gemini-2.5-flash',
+      'gemini-3.6-flash',
     );
 
-    expect(params.model).toBe('gemini-2.5-flash');
+    expect(params.model).toBe('gemini-3.6-flash');
     expect(params.config).toEqual({
       systemInstruction: 'Return JSON only.',
       temperature: 0.2,
@@ -65,8 +65,8 @@ describe('Gemini message mapper', () => {
         model: 'gpt-4o-mini',
         responseFormat: 'json',
       },
-      'gemini-2.5-flash',
+      'gemini-3.6-flash',
     );
-    expect(params.model).toBe('gemini-2.5-flash');
+    expect(params.model).toBe('gemini-3.6-flash');
   });
 });

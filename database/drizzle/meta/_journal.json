@@ -365,6 +365,13 @@
       "when": 1753851600000,
       "tag": "0052_ai_prompt_provider_agnostic",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1753855200000,
+      "tag": "0053_gemini_3x_default_model",
+      "breakpoints": true
     }
   ]
 }

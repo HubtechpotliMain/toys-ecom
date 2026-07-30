@@ -43,6 +43,43 @@ export class HealthController {
     }
     return body;
   }
+
+  /** AI provider/model readiness (does not call the remote API). */
+  @Public()
+  @Get('ai')
+  aiHealth(@Res({ passthrough: true }) res: Response) {
+    const geminiReady = Boolean(this.config.ai.geminiApiKey && this.config.ai.geminiModel);
+    const openaiReady = Boolean(this.config.ai.openaiApiKey && this.config.ai.openaiModel);
+    const defaultProvider = this.config.ai.defaultProvider;
+    const connected =
+      (defaultProvider === 'gemini' && geminiReady) ||
+      (defaultProvider === 'openai' && openaiReady) ||
+      geminiReady ||
+      openaiReady;
+
+    if (!connected) {
+      res.status(503);
+    }
+
+    return {
+      provider: defaultProvider === 'openai' ? 'OpenAI' : 'Gemini',
+      model:
+        defaultProvider === 'openai' ? this.config.ai.openaiModel : this.config.ai.geminiModel,
+      fallbackModel: this.config.ai.geminiFallbackModel,
+      status: connected ? 'connected' : 'failed',
+      gemini: {
+        enabled: this.config.ai.geminiEnabled,
+        model: this.config.ai.geminiModel,
+        fallbackModel: this.config.ai.geminiFallbackModel,
+        apiKey: this.config.ai.geminiEnabled ? 'set' : 'missing',
+      },
+      openai: {
+        enabled: this.config.ai.openaiEnabled,
+        model: this.config.ai.openaiModel,
+        apiKey: this.config.ai.openaiEnabled ? 'set' : 'missing',
+      },
+    };
+  }
 }
 
 @ApiTags('debug')
@@ -80,6 +117,7 @@ export class DebugController {
         live: '/v1/health/live',
         ready: '/v1/health/ready',
         full: '/v1/health',
+        ai: '/v1/health/ai',
       },
       timestamp: new Date().toISOString(),
     };
