@@ -4,8 +4,11 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { FOOTER_COLORS } from './footer-data';
 import { TrainWatermark } from './FooterDecor';
+import { useSiteChrome } from './SiteChromeContext';
 
 export function FooterCta() {
+  const chrome = useSiteChrome();
+
   return (
     <section
       className="relative overflow-hidden px-4 py-14 md:py-16"
@@ -17,14 +20,14 @@ export function FooterCta() {
           className="font-display text-3xl font-bold tracking-tight md:text-5xl"
           style={{ color: FOOTER_COLORS.ink }}
         >
-          Ready for your next adventure?
+          {chrome.ctaTitle}
         </p>
         <p className="mx-auto mt-3 max-w-xl text-base md:text-lg" style={{ color: FOOTER_COLORS.muted }}>
-          Discover thousands of toys loved by kids across India.
+          {chrome.ctaSubtitle}
         </p>
         <motion.div className="mt-8 inline-block" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.98 }}>
           <Link
-            href="/products"
+            href={chrome.ctaButtonHref}
             className="inline-flex rounded-full px-8 py-3.5 text-sm font-semibold tracking-wide transition-colors"
             style={{
               backgroundColor: FOOTER_COLORS.ink,
@@ -37,7 +40,7 @@ export function FooterCta() {
               e.currentTarget.style.backgroundColor = FOOTER_COLORS.ink;
             }}
           >
-            Shop Now
+            {chrome.ctaButtonLabel}
           </Link>
         </motion.div>
       </div>

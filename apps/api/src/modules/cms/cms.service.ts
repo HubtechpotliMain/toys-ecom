@@ -1,14 +1,19 @@
 import { forwardRef, Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   DEFAULT_SHOP_BY_CATEGORY_CONFIG,
+  DEFAULT_SITE_CHROME,
+  SITE_CHROME_SETTING_KEY,
   replaceShopByCategorySchema,
   shopByCategoryConfigSchema,
+  siteChromeSchema,
   type ShopByCategoryConfig,
   type ShopByCategoryPayload,
+  type SiteChromeConfig,
 } from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogService } from '../catalog/catalog.service';
 import { ReviewsService } from '../reviews/reviews.service';
+import { SettingsService } from '../settings/settings.service';
 import { CmsRepository } from './cms.repository';
 import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher.service';
 import { PageEngineService } from './engines/page-engine.service';
@@ -60,6 +65,7 @@ export class CmsService {
     private readonly previewTokens: PreviewTokenService,
     private readonly analytics: CmsAnalyticsService,
     private readonly cacheInvalidation: CmsCacheInvalidationService,
+    private readonly settings: SettingsService,
   ) {}
 
   private bumpCache(source: string, actorId?: string) {
@@ -628,6 +634,43 @@ export class CmsService {
     const [b] = await this.repo.findBlogById(id);
     if (!b) throw new NotFoundException('Blog not found');
     return b;
+  }
+
+  async getSiteChrome(): Promise<SiteChromeConfig> {
+    const raw = await this.settings.getSettingValue(SITE_CHROME_SETTING_KEY);
+    if (!raw) return { ...DEFAULT_SITE_CHROME };
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return siteChromeSchema.parse({
+        ...DEFAULT_SITE_CHROME,
+        ...parsed,
+        columns: parsed.columns?.length ? parsed.columns : DEFAULT_SITE_CHROME.columns,
+        brands: parsed.brands?.length ? parsed.brands : DEFAULT_SITE_CHROME.brands,
+        payments: parsed.payments?.length ? parsed.payments : DEFAULT_SITE_CHROME.payments,
+        social: parsed.social?.length ? parsed.social : DEFAULT_SITE_CHROME.social,
+        newsletterBenefits: parsed.newsletterBenefits?.length
+          ? parsed.newsletterBenefits
+          : DEFAULT_SITE_CHROME.newsletterBenefits,
+      });
+    } catch {
+      return { ...DEFAULT_SITE_CHROME };
+    }
+  }
+
+  async upsertSiteChrome(body: unknown): Promise<SiteChromeConfig> {
+    const parsed = siteChromeSchema.parse({
+      ...DEFAULT_SITE_CHROME,
+      ...(typeof body === 'object' && body ? body : {}),
+    });
+    await this.settings.upsertSetting({
+      key: SITE_CHROME_SETTING_KEY,
+      value: JSON.stringify(parsed),
+      type: 'json',
+      description: 'Footer & site chrome (CTA, newsletter, columns, brands, payments, social, contact)',
+      isPublic: true,
+    });
+    this.bumpCache('upsert_site_chrome');
+    return parsed;
   }
 
   subscribeNewsletter(email: string) {

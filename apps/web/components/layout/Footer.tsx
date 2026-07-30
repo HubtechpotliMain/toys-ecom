@@ -10,13 +10,15 @@ import { FooterBrands } from './footer/FooterBrands';
 import { FooterPayments } from './footer/FooterPayments';
 import { FooterSocial } from './footer/FooterSocial';
 import { FooterBottom } from './footer/FooterBottom';
+import { useSiteChrome } from './footer/SiteChromeContext';
 
 export function Footer() {
+  const chrome = useSiteChrome();
+
   return (
     <footer className="mt-auto" style={{ color: FOOTER_COLORS.ink }}>
       <FooterTrainMarquee />
 
-      {/* Brand masthead */}
       <div
         className="relative overflow-hidden border-b px-4 py-8 text-center"
         style={{
@@ -30,7 +32,7 @@ export function Footer() {
             className="mt-3 font-display text-lg font-semibold tracking-tight md:text-xl"
             style={{ color: FOOTER_COLORS.ink }}
           >
-            Where every toy begins a journey
+            {chrome.brandTagline}
           </p>
         </div>
       </div>

@@ -2,16 +2,22 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { FOOTER_BRAND_PILLS, FOOTER_COLORS } from './footer-data';
+import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
+import { useSiteChrome } from './SiteChromeContext';
 
 export function FooterBrands() {
+  const chrome = useSiteChrome();
+  const brands = chrome.brands.filter((b) => b.enabled);
+
+  if (!brands.length) return null;
+
   return (
     <section className="px-4 py-10">
       <div className="container mx-auto max-w-6xl">
         <StationSign label="Brands" />
         <div className="flex flex-wrap gap-2.5">
-          {FOOTER_BRAND_PILLS.map((brand) => (
+          {brands.map((brand) => (
             <motion.div key={brand.name} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.98 }}>
               <Link
                 href={brand.href}

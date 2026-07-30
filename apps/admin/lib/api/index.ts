@@ -519,6 +519,8 @@ export const cmsExperienceApi = {
   createPolicy: (data: unknown) => apiClient.post('/cms/policies', data),
   updatePolicy: (id: string, data: unknown) => apiClient.patch(`/cms/policies/${id}`, data),
   deletePolicy: (id: string) => apiClient.delete(`/cms/policies/${id}`),
+  getSiteChrome: () => apiClient.get('/cms/site-chrome'),
+  updateSiteChrome: (data: unknown) => apiClient.put('/cms/site-chrome', data),
   // 14.4–14.6
   createTemplate: (data: unknown) => apiClient.post('/cms/templates', data),
   createPageFromTemplate: (templateId: string, data?: unknown) =>

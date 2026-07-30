@@ -7,10 +7,14 @@ import { LazyMiniCartDrawer } from '@/components/cart/LazyMiniCartDrawer';
 import { LazyCompareDrawer } from '@/components/compare/LazyCompareDrawer';
 import { LazyNotificationDrawer } from '@/components/notifications/LazyNotificationDrawer';
 import { ScrollProgress } from '@repo/ui/patterns/scroll-progress';
+import { SiteChromeContext } from '@/components/layout/footer/SiteChromeContext';
+import { fetchSiteChrome } from '@/lib/site-chrome';
 
-export function SiteChrome({ children }: { children: React.ReactNode }) {
+export async function SiteChrome({ children }: { children: React.ReactNode }) {
+  const chrome = await fetchSiteChrome();
+
   return (
-    <>
+    <SiteChromeContext.Provider value={chrome}>
       <SkipLink />
       <ScrollProgress />
       <div className="flex min-h-screen flex-col">
@@ -25,6 +29,6 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       <LazyNotificationDrawer />
       <LazyCompareDrawer />
       <SearchOverlayHost />
-    </>
+    </SiteChromeContext.Provider>
   );
 }

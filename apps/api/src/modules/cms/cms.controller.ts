@@ -129,6 +129,13 @@ export class CmsController {
   }
 
   @Public()
+  @Get('cms/site-chrome')
+  @ApiOperation({ summary: 'Public footer & site chrome config' })
+  siteChrome() {
+    return this.cms.getSiteChrome();
+  }
+
+  @Public()
   @Get('cms/widgets/active')
   activeWidgets() {
     return this.cms.listActiveWidgets();
@@ -441,6 +448,20 @@ export class CmsController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
   @Delete('admin/cms/policies/:id')
   deletePolicy(@Param('id') id: string) { return this.cms.deletePolicy(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/cms/site-chrome')
+  @ApiOperation({ summary: 'Admin: get footer & site chrome' })
+  adminGetSiteChrome() {
+    return this.cms.getSiteChrome();
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Put('admin/cms/site-chrome')
+  @ApiOperation({ summary: 'Admin: update footer & site chrome' })
+  adminUpsertSiteChrome(@Body() body: unknown) {
+    return this.cms.upsertSiteChrome(body);
+  }
 
   // Blog detail for editor
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')

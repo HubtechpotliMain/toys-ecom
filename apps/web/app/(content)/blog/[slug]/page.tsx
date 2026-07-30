@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { cmsApi } from '@/lib/api';
-import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { blogPostingJsonLd } from '@/lib/json-ld';
 import { blogMeta, fallbackMeta } from '@/lib/seo-engine';
+import { ContentPageShell } from '@/components/content/page-kit';
+import { COMPANY_RELATED } from '@/components/content/page-kit/related';
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -47,7 +48,17 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   if (!post) notFound();
 
   return (
-    <article className="container mx-auto px-4 py-6 sm:py-8">
+    <ContentPageShell
+      eyebrow="Journal"
+      title={post.title}
+      description={
+        [post.authorName ? `By ${post.authorName}` : null, post.publishedAt ? formatDate(post.publishedAt) : null]
+          .filter(Boolean)
+          .join(' · ') || (post.excerpt ?? 'A story from Khilona Junction.')
+      }
+      breadcrumbLabel={post.title}
+      related={COMPANY_RELATED.filter((l) => l.href !== '/blog')}
+    >
       <JsonLd
         data={blogPostingJsonLd({
           title: post.title,
@@ -57,23 +68,22 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           publishedAt: post.publishedAt ?? null,
         })}
       />
-      <Breadcrumbs items={[{ label: 'Blog', href: '/blog' }, { label: post.title }]} />
-      {post.coverImageUrl && (
-        <div className="relative mb-8 aspect-[21/9] overflow-hidden rounded-lg bg-muted">
-          <Image src={post.coverImageUrl} alt={post.title} fill className="object-cover" sizes="100vw" priority />
+      {post.coverImageUrl ? (
+        <div className="relative mb-8 aspect-[21/9] overflow-hidden rounded-3xl border border-black/5 bg-muted shadow-soft">
+          <Image
+            src={post.coverImageUrl}
+            alt={post.title}
+            fill
+            className="object-cover"
+            sizes="100vw"
+            priority
+          />
         </div>
-      )}
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold sm:text-4xl">{post.title}</h1>
-        <div className="mt-3 flex items-center gap-3 text-sm text-muted-foreground">
-          {post.authorName && <span>By {post.authorName}</span>}
-          {post.publishedAt && <span>{formatDate(post.publishedAt)}</span>}
-        </div>
-      </header>
+      ) : null}
       <div
-        className="prose prose-sm max-w-none sm:prose-base"
+        className="prose prose-sm max-w-none rounded-3xl border border-black/5 bg-white/80 p-6 shadow-soft backdrop-blur-sm sm:prose-base md:p-10"
         dangerouslySetInnerHTML={{ __html: post.content }}
       />
-    </article>
+    </ContentPageShell>
   );
 }

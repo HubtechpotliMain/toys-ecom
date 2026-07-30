@@ -245,6 +245,7 @@ export const queryKeys = {
       list: (params?: Record<string, unknown>) => ['cms', 'policies', 'list', params] as const,
       detail: (id: string) => ['cms', 'policies', id] as const,
     },
+    siteChrome: ['cms', 'site-chrome'] as const,
     analytics: (days?: number) => ['cms', 'analytics', days] as const,
     audit: (params?: Record<string, unknown>) => ['cms', 'audit', params] as const,
     translations: (pageId: string) => ['cms', 'translations', pageId] as const,

@@ -5,10 +5,10 @@ import { motion } from 'framer-motion';
 import { cmsApi } from '@/lib/api';
 import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
-
-const PERKS = ['Exclusive Offers', 'Early Access', 'Birthday Coupons', 'New Arrivals'] as const;
+import { useSiteChrome } from './SiteChromeContext';
 
 export function FooterNewsletter() {
+  const chrome = useSiteChrome();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
@@ -35,13 +35,13 @@ export function FooterNewsletter() {
               className="font-display text-2xl font-bold tracking-tight md:text-3xl"
               style={{ color: FOOTER_COLORS.ink }}
             >
-              Join Khilona Junction Club
+              {chrome.newsletterTitle}
             </h2>
             <p className="mt-2 text-sm md:text-base" style={{ color: FOOTER_COLORS.muted }}>
-              Get station updates delivered to your inbox.
+              {chrome.newsletterSubtitle}
             </p>
             <ul className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {PERKS.map((perk) => (
+              {chrome.newsletterBenefits.map((perk) => (
                 <li
                   key={perk}
                   className="flex items-center gap-2 text-sm font-medium"
@@ -62,13 +62,13 @@ export function FooterNewsletter() {
 
           <form onSubmit={handleSubscribe} className="space-y-3">
             <label className="sr-only" htmlFor="footer-newsletter-email">
-              Email address
+              {chrome.newsletterPlaceholder}
             </label>
             <input
               id="footer-newsletter-email"
               type="email"
               required
-              placeholder="Email address"
+              placeholder={chrome.newsletterPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="h-12 w-full rounded-xl border-2 bg-white px-4 text-sm outline-none transition focus:ring-2"
@@ -90,11 +90,11 @@ export function FooterNewsletter() {
                   'polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%)',
               }}
             >
-              {status === 'loading' ? 'Boarding…' : 'Subscribe'}
+              {status === 'loading' ? 'Boarding…' : chrome.newsletterButtonLabel}
             </motion.button>
             {status === 'success' ? (
               <p className="text-xs font-medium" style={{ color: FOOTER_COLORS.ink }}>
-                You&apos;re on the train — welcome aboard!
+                {chrome.newsletterSuccessMessage}
               </p>
             ) : null}
             {status === 'error' ? (

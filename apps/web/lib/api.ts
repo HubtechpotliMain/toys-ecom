@@ -713,6 +713,8 @@ export const cmsApi = {
 
   getPreview: (token: string) => apiFetch<CmsPage>(`/cms/preview/${token}`),
 
+  getSiteChrome: () => apiFetch<import('@repo/types').SiteChromeConfig>('/cms/site-chrome'),
+
   trackEvent: (data: Record<string, unknown>) =>
     apiFetch<null>('/cms/events', { method: 'POST', body: data }),
 

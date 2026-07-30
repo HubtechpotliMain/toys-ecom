@@ -34,6 +34,7 @@ export default function CmsHubPage() {
     { label: 'Blogs', value: data?.blogs?.total ?? 0, href: '/blogs', icon: FileText },
     { label: 'FAQs', value: data?.faqs?.total ?? 0, href: '/cms/faqs', icon: HelpCircle },
     { label: 'Policies', value: data?.policies?.total ?? 0, href: '/cms/policies', icon: Shield },
+    { label: 'Footer & Chrome', value: 'Edit', href: '/cms/site-chrome', icon: LayoutTemplate },
     { label: 'Menus', value: data?.menus?.total ?? 0, href: '/cms/menus', icon: ListOrdered },
     { label: 'Widgets', value: data?.widgets?.total ?? 0, href: '/cms/widgets', icon: Puzzle },
     { label: 'Banners', value: data?.banners?.total ?? 0, href: '/banners', icon: Image },

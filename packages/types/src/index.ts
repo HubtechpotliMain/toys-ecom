@@ -5,6 +5,7 @@ export * from './catalog';
 export * from './commerce';
 export * from './common';
 export * from './cms';
+export * from './site-chrome';
 export * from './discovery';
 export * from './product-page';
 export * from './notifications';

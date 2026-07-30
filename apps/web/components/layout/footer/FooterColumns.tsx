@@ -3,26 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
-import {
-  FOOTER_COLORS,
-  FOOTER_COMPANY_LINKS,
-  FOOTER_HELP_LINKS,
-  FOOTER_LEGAL_LINKS,
-  FOOTER_SHOP_LINKS,
-} from './footer-data';
+import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
+import { useSiteChrome } from './SiteChromeContext';
 
 type Col = {
   title: string;
-  links: readonly { href: string; label: string }[];
+  links: { href: string; label: string }[];
 };
-
-const COLUMNS: Col[] = [
-  { title: 'Shop', links: FOOTER_SHOP_LINKS },
-  { title: 'Help', links: FOOTER_HELP_LINKS },
-  { title: 'Company', links: FOOTER_COMPANY_LINKS },
-  { title: 'Policies', links: FOOTER_LEGAL_LINKS },
-];
 
 function LinkList({ links }: { links: Col['links'] }) {
   return (
@@ -73,21 +61,25 @@ function AccordionColumn({ title, links }: Col) {
 }
 
 export function FooterColumns() {
+  const chrome = useSiteChrome();
+  const columns: Col[] = chrome.columns.map((col) => ({
+    title: col.title,
+    links: col.links.map((l) => ({ href: l.href, label: l.label })),
+  }));
+
   return (
     <section className="px-4 py-10 md:py-12">
       <div className="container mx-auto max-w-6xl">
-        {/* Desktop */}
-        <div className="hidden gap-8 md:grid md:grid-cols-4">
-          {COLUMNS.map((col) => (
+        <div className="hidden gap-8 md:grid md:grid-cols-2 lg:grid-cols-4">
+          {columns.map((col) => (
             <div key={col.title}>
               <StationSign label={col.title} />
               <LinkList links={col.links} />
             </div>
           ))}
         </div>
-        {/* Mobile accordion */}
         <div className="md:hidden">
-          {COLUMNS.map((col) => (
+          {columns.map((col) => (
             <AccordionColumn key={col.title} {...col} />
           ))}
         </div>

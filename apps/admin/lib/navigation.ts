@@ -197,6 +197,7 @@ export const navigation: NavGroup[] = [
       { title: 'Menus', href: '/cms/menus', icon: ListOrdered, permission: 'cms:read' },
       { title: 'Widgets', href: '/cms/widgets', icon: Puzzle, permission: 'cms:read' },
       { title: 'Policies', href: '/cms/policies', icon: Shield, permission: 'cms:read' },
+      { title: 'Footer & Chrome', href: '/cms/site-chrome', icon: Palette, permission: 'cms:read' },
       { title: 'CMS AI', href: '/cms/ai', icon: Sparkles, permission: 'cms:write' },
       { title: 'CMS Analytics', href: '/cms/analytics', icon: BarChart3, permission: 'cms:read' },
     ],

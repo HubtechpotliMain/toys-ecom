@@ -17,6 +17,12 @@ export class SettingsService {
   }
 
   listSettings() { return this.repo.listSettings(); }
+
+  async getSettingValue(key: string): Promise<string | null> {
+    const [row] = await this.repo.findSetting(key);
+    return row?.value ?? null;
+  }
+
   async upsertSetting(data: Record<string, unknown>) {
     const row = await this.repo.upsertSetting(data as never);
     await this.redis.del('settings:public');

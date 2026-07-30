@@ -1,8 +1,9 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { FOOTER_COLORS, FOOTER_SOCIAL } from './footer-data';
+import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
+import { useSiteChrome } from './SiteChromeContext';
 
 function SocialIcon({ name }: { name: string }) {
   const common = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true as const };
@@ -48,12 +49,17 @@ function SocialIcon({ name }: { name: string }) {
 }
 
 export function FooterSocial() {
+  const chrome = useSiteChrome();
+  const social = chrome.social.filter((s) => s.enabled);
+
+  if (!social.length) return null;
+
   return (
     <section className="px-4 py-10">
       <div className="container mx-auto max-w-6xl">
         <StationSign label="Social" />
         <div className="flex flex-wrap gap-3">
-          {FOOTER_SOCIAL.map((item) => (
+          {social.map((item) => (
             <motion.a
               key={item.label}
               href={item.href}
