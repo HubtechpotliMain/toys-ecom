@@ -4,11 +4,18 @@
   gap: 10px;
 }
 
-/** Desktop: show in normal flow under hero (hero no longer embeds toolbar) */
+/** Desktop sticky Sort / Filter under site header */
 .desktopSlot {
   display: none;
   justify-content: flex-end;
-  margin: 20px 0 0;
+  position: sticky;
+  top: 4rem;
+  z-index: 30;
+  margin: 8px 0 0;
+  padding: 10px 0;
+  background: rgba(250, 248, 244, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
 }
 
 @media (min-width: 1024px) {
@@ -21,8 +28,8 @@
   position: sticky;
   top: 4rem;
   z-index: 30;
-  margin: 16px -16px 20px;
-  padding: 10px 16px;
+  margin: 10px -16px 12px;
+  padding: 8px 16px;
   background: rgba(250, 248, 244, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(0, 0, 0, 0.05);
@@ -52,7 +59,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: 12px 28px;
   border-radius: 999px;
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -82,7 +89,7 @@
 
 .filterBtn {
   border-radius: 999px !important;
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .badge {

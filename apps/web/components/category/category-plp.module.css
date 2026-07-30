@@ -1,0 +1,48 @@
+/**
+ * Category PLP page shell — density + subtle CSS-only atmosphere.
+ */
+
+.page {
+  min-height: 50vh;
+  background:
+    radial-gradient(ellipse 70% 45% at 100% 0%, rgba(249, 115, 22, 0.035) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 40% at 0% 100%, rgba(15, 23, 42, 0.025) 0%, transparent 50%),
+    #faf8f4;
+}
+
+.inner {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 16px 16px 48px;
+}
+
+@media (min-width: 640px) {
+  .inner {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .inner {
+    padding: 24px 40px 64px;
+  }
+}
+
+.crumbs {
+  margin-bottom: 8px;
+}
+
+.crumbs :global(nav) {
+  margin-bottom: 0;
+}
+
+.gridWrap {
+  margin-top: 12px;
+}
+
+@media (min-width: 1024px) {
+  .gridWrap {
+    margin-top: 16px;
+  }
+}

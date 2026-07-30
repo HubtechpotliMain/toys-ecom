@@ -17,6 +17,8 @@ interface CategoryHeroProps {
   imageUrl?: string | null;
   subcategories?: CategoryHeroSubcategory[];
   categorySlug: string;
+  /** From existing category row when present — no extra API call */
+  isFeatured?: boolean;
 }
 
 export function CategoryHero({
@@ -25,6 +27,7 @@ export function CategoryHero({
   productCount,
   imageUrl,
   subcategories = [],
+  isFeatured = false,
 }: CategoryHeroProps) {
   const countLabel = `${productCount.toLocaleString('en-IN')} ${productCount === 1 ? 'Product' : 'Products'}`;
 
@@ -32,16 +35,22 @@ export function CategoryHero({
     <header className={styles.hero}>
       {imageUrl ? (
         <div className={styles.accent} aria-hidden>
-          <Image src={imageUrl} alt="" fill className={styles.accentImage} unoptimized />
+          <Image src={imageUrl} alt="" fill className={styles.accentImage} unoptimized sizes="360px" />
         </div>
       ) : null}
 
       <div className={styles.row}>
         <div className={styles.copy}>
+          {isFeatured ? (
+            <p className={styles.badge}>
+              <span aria-hidden>★</span> Collection
+            </p>
+          ) : null}
           <h1 className={styles.title}>{name}</h1>
           <p className={styles.count}>{countLabel}</p>
           {description ? <p className={styles.subtitle}>{description}</p> : null}
         </div>
+        <div className={styles.artSpacer} aria-hidden />
       </div>
 
       {subcategories.length > 0 ? (

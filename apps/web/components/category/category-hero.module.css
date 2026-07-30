@@ -1,5 +1,5 @@
 /**
- * Category PLP hero — editorial, calm paper, no railway mural.
+ * Category PLP hero — compact editorial, calm paper.
  */
 
 .hero {
@@ -8,24 +8,32 @@
   overflow: hidden;
   border-radius: 14px;
   background: #faf8f4;
-  padding: 28px 20px 24px;
+  padding: 16px 16px 14px;
 }
 
 @media (min-width: 1024px) {
   .hero {
-    padding: 48px 40px 36px;
+    padding: 28px 32px 24px;
   }
 }
 
 .accent {
   position: absolute;
-  inset-block: 0;
+  inset-block: 8px;
   right: 0;
-  width: min(42%, 360px);
-  opacity: 0.12;
+  width: min(40%, 320px);
+  opacity: 0.15;
   pointer-events: none;
-  mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 40%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%);
+}
+
+@media (max-width: 1023px) {
+  .accent {
+    width: min(55%, 220px);
+    opacity: 0.1;
+    inset-block: 4px;
+  }
 }
 
 .accentImage {
@@ -37,19 +45,49 @@
   position: relative;
   z-index: 1;
   display: flex;
-  flex-direction: column;
-  gap: 20px;
+  align-items: flex-start;
+  gap: 16px;
 }
 
 .copy {
   min-width: 0;
-  max-width: 40rem;
+  flex: 1 1 58%;
+  max-width: 36rem;
+}
+
+.artSpacer {
+  display: none;
+  flex: 0 0 36%;
+  max-width: 280px;
+  min-height: 0;
+}
+
+@media (min-width: 1024px) {
+  .artSpacer {
+    display: block;
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.1);
+  color: #c2410c;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
 }
 
 .title {
   margin: 0;
   font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
-  font-size: 1.625rem;
+  font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -58,26 +96,33 @@
 
 @media (min-width: 1024px) {
   .title {
-    font-size: 2.25rem;
+    font-size: 1.875rem;
   }
 }
 
 .count {
-  margin: 8px 0 0;
-  font-size: 0.9375rem;
+  margin: 6px 0 0;
+  font-size: 0.875rem;
   font-weight: 500;
   color: #6b7280;
 }
 
 .subtitle {
-  margin: 12px 0 0;
-  font-size: 1rem;
-  line-height: 1.55;
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   color: #6b7280;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .subtitle {
+    -webkit-line-clamp: 3;
+    font-size: 1rem;
+  }
 }
 
 .chips {
@@ -85,7 +130,7 @@
   z-index: 1;
   display: flex;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 12px;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -99,7 +144,7 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  height: 36px;
+  min-height: 44px;
   padding-inline: 14px;
   border-radius: 999px;
   border: 1px solid rgba(0, 0, 0, 0.08);

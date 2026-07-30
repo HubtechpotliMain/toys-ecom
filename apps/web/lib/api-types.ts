@@ -54,6 +54,7 @@ export interface Category {
   description: string | null;
   imageUrl: string | null;
   productCount?: number;
+  isFeatured?: boolean;
 }
 
 export interface CategoryDetail extends Category {

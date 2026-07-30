@@ -11,6 +11,7 @@ import { categoryJsonLd } from '@/lib/json-ld';
 import type { ProductFilter, ProductListItem } from '@repo/types';
 import type { CategoryDetail } from '@/lib/api-types';
 import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
+import plpStyles from '@/components/category/category-plp.module.css';
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -120,17 +121,19 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   }
 
   return (
-    <div className="min-h-[50vh] bg-[#faf8f4]">
-      <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 sm:px-6 lg:px-10 lg:pb-20 lg:pt-10">
+    <div className={plpStyles.page}>
+      <div className={plpStyles.inner}>
         {jsonLd ? <JsonLd data={jsonLd} /> : null}
-        <Breadcrumbs
-          items={[
-            { label: 'Categories', href: '/categories' },
-            { label: category.name },
-          ]}
-        />
+        <div className={plpStyles.crumbs}>
+          <Breadcrumbs
+            items={[
+              { label: 'Categories', href: '/categories' },
+              { label: category.name },
+            ]}
+          />
+        </div>
         {category.exploreCanonicalPath ? (
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-3 text-sm text-muted-foreground">
             Curated experience:{' '}
             <Link
               href={category.exploreCanonicalPath}
@@ -148,17 +151,18 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           imageUrl={category.imageUrl}
           subcategories={category.subcategories}
           categorySlug={category.slug}
+          isFeatured={Boolean(category.isFeatured)}
         />
 
-        <Suspense fallback={<div className="mb-5 h-12" aria-hidden />}>
+        <Suspense fallback={<div className="mb-3 h-11" aria-hidden />}>
           <PlpToolbar facets={facets} />
         </Suspense>
 
-        <div className="mt-6 lg:mt-10">
+        <div className={plpStyles.gridWrap}>
           {products.length > 0 ? (
             <ProductGrid products={products} variant="catalog" />
           ) : (
-            <p className="rounded-xl border border-dashed border-border/70 bg-white py-16 text-center text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-border/70 bg-white py-12 text-center text-muted-foreground">
               No products match these filters. Try clearing filters or browse another category.
             </p>
           )}
