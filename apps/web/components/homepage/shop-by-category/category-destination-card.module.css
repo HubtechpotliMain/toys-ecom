@@ -1,6 +1,6 @@
 /**
- * Shop by Category — flagship gallery card (10/10 polish).
- * Soft border/shadow, 4:3 media stage, 220ms premium easing.
+ * Shop by Category — curated gallery card.
+ * Fixed 240px media stage, contain + equal padding, soft premium hover.
  */
 
 .card {
@@ -10,9 +10,9 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgba(20, 20, 20, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.05);
   background: #ffffff;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.05);
   cursor: pointer;
   text-decoration: none;
   color: inherit;
@@ -33,29 +33,42 @@
   outline-offset: 3px;
 }
 
-/* Uniform 4:3 canvas — every category same visual weight */
+/**
+ * Fixed media canvas — every category same height / same visual weight.
+ * contain + padding so transparent cutouts and packed shots both read as equal.
+ */
 .imageWrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 200px;
   flex-shrink: 0;
   overflow: hidden;
-  background: #fafafa;
+  background: linear-gradient(180deg, #fffdf9 0%, #fbf8f3 100%);
+}
+
+@media (min-width: 768px) {
+  .imageWrap {
+    height: 220px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .imageWrap {
+    height: 240px;
+  }
 }
 
 .imageStage {
   position: absolute;
-  inset: 6%;
+  inset: 20px;
   overflow: hidden;
   border-radius: 8px;
-  background: #ffffff;
 }
 
-/* Cover + mild zoom so sparse white-bg assets still fill the stage */
 .image {
-  object-fit: cover;
+  object-fit: contain;
   object-position: center center;
-  transform: scale(1.06);
+  transform: scale(1);
   transition: transform 220ms var(--sbc-ease);
 }
 
@@ -63,20 +76,19 @@
   position: absolute;
   inset: 0;
   border-radius: 8px;
-  background: #f3f4f6;
+  background: #f5f2ec;
 }
 
 .card:hover .image,
 .card:focus-visible .image {
-  transform: scale(1.1);
+  transform: scale(1.03);
 }
 
-/* Whitespace only */
 .body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px 14px;
+  padding: 12px 16px 16px;
 }
 
 .title {
@@ -108,7 +120,7 @@
 .ctaRow {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -143,12 +155,24 @@
 .card:hover .arrow,
 .card:focus-visible .arrow {
   color: #f97316;
-  transform: translateX(4px);
+  transform: translateX(6px);
 }
 
-/* Featured (editorial rhythm) — slightly roomier media inset */
-.featured .imageStage {
-  inset: 5%;
+/* Featured: slightly taller media for editorial rhythm */
+.featured .imageWrap {
+  height: 220px;
+}
+
+@media (min-width: 768px) {
+  .featured .imageWrap {
+    height: 240px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .featured .imageWrap {
+    height: 280px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -165,13 +189,9 @@
     transform: none;
   }
 
-  .image {
-    transform: scale(1.06);
-  }
-
   .card:hover .image,
   .card:focus-visible .image {
-    transform: scale(1.06);
+    transform: none;
   }
 
   .card:hover .arrow,

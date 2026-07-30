@@ -46,8 +46,8 @@ function ArrowIcon() {
 }
 
 /**
- * Uniform category media: fixed 4:3 stage, cover + center focal point,
- * mild zoom so white-padded uploads still fill the canvas.
+ * Uniform category media: fixed-height stage, contain + 20px padding,
+ * warm ivory canvas so every card reads with equal visual weight.
  */
 function CategoryMedia({
   src,
@@ -69,7 +69,7 @@ function CategoryMedia({
             loading={priority ? 'eager' : 'lazy'}
             priority={priority}
             placeholder="blur"
-            blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmM2Y0ZjYiLz48L3N2Zz4="
+            blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmY2ZiZjgiLz48L3N2Zz4="
           />
         ) : (
           <div className={styles.imagePlaceholder} aria-hidden />
@@ -93,7 +93,7 @@ export function CategoryDestinationCard({
   return (
     <Link
       href={href}
-      aria-label={`Explore ${label}`}
+      aria-label={`Explore ${label} collection`}
       className={cn(styles.card, featured && styles.featured)}
     >
       <CategoryMedia src={category.image} priority={priority} />
@@ -101,7 +101,7 @@ export function CategoryDestinationCard({
       <div className={styles.body}>
         <h3 className={styles.title}>{label}</h3>
         <div className={styles.ctaRow}>
-          <p className={styles.cta}>Explore</p>
+          <p className={styles.cta}>Explore Collection</p>
           <span className={styles.arrow} aria-hidden>
             <ArrowIcon />
           </span>
