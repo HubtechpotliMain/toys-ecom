@@ -328,19 +328,19 @@ export type ReplaceTrustedBrandsInput = z.infer<typeof replaceTrustedBrandsSchem
 export const DEFAULT_TRUSTED_BRANDS_CONFIG: TrustedBrandsConfig = {
   enabled: true,
   heading: 'Trusted Toy Brands',
-  subtitle: "Explore toys from the world's favourite brands.",
+  subtitle: "Discover toys from the world's favourite brands.",
   theme: 'cream',
   dualRow: true,
   row1Direction: 'left',
   row2Direction: 'right',
-  speedSeconds: 40,
+  speedSeconds: 42,
   pauseOnHover: true,
-  gap: 20,
-  cardWidth: 200,
-  showBadge: true,
+  gap: 16,
+  cardWidth: 220,
+  showBadge: false,
   showCta: true,
   showDecorations: true,
-  padding: 'py-16 md:py-24',
+  padding: 'py-24',
 };
 
 export interface TrustedBrandCard {
