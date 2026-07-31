@@ -151,6 +151,116 @@ async function ensureCriticalSchema(client) {
     )
     ON CONFLICT ("key") DO NOTHING;
   `);
+
+  // CMS Experience Platform (migration 0036) — pages list/admin require these columns.
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "page_type" varchar(50) DEFAULT 'custom' NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "status" varchar(30) DEFAULT 'draft' NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "locale" varchar(10) DEFAULT 'en' NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "blocks" jsonb DEFAULT '[]'::jsonb NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "template_id" uuid;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "excerpt" text;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "cover_image_url" text;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "cover_asset_id" uuid;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "version" integer DEFAULT 1 NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "scheduled_at" timestamptz;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "created_by" uuid;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "updated_by" uuid;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "locked_by" uuid;`);
+  await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "locked_at" timestamptz;`);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_pages_type_status" ON "pages" ("page_type", "status");`);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_pages_locale" ON "pages" ("locale");`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "blocks" jsonb DEFAULT '[]'::jsonb NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "status" varchar(30);`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "meta_title" varchar(255);`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "meta_description" text;`);
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "cms_templates" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "name" varchar(255) NOT NULL,
+      "slug" varchar(255) NOT NULL UNIQUE,
+      "description" text,
+      "page_type" varchar(50) DEFAULT 'custom' NOT NULL,
+      "blocks" jsonb DEFAULT '[]'::jsonb NOT NULL,
+      "is_active" boolean DEFAULT true NOT NULL,
+      "created_at" timestamptz DEFAULT now() NOT NULL,
+      "updated_at" timestamptz DEFAULT now() NOT NULL,
+      "deleted_at" timestamptz
+    );
+  `);
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "cms_menus" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "name" varchar(255) NOT NULL,
+      "slug" varchar(255) NOT NULL UNIQUE,
+      "location" varchar(50) NOT NULL,
+      "locale" varchar(10) DEFAULT 'en' NOT NULL,
+      "is_active" boolean DEFAULT true NOT NULL,
+      "created_at" timestamptz DEFAULT now() NOT NULL,
+      "updated_at" timestamptz DEFAULT now() NOT NULL,
+      "deleted_at" timestamptz
+    );
+  `);
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "cms_menu_items" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "menu_id" uuid NOT NULL REFERENCES "cms_menus"("id") ON DELETE CASCADE,
+      "parent_id" uuid,
+      "label" varchar(255) NOT NULL,
+      "url" text,
+      "page_id" uuid REFERENCES "pages"("id") ON DELETE SET NULL,
+      "open_in_new_tab" boolean DEFAULT false NOT NULL,
+      "sort_order" integer DEFAULT 0 NOT NULL,
+      "is_active" boolean DEFAULT true NOT NULL,
+      "created_at" timestamptz DEFAULT now() NOT NULL,
+      "updated_at" timestamptz DEFAULT now() NOT NULL
+    );
+  `);
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "cms_widgets" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "name" varchar(255) NOT NULL,
+      "slug" varchar(255) NOT NULL UNIQUE,
+      "widget_type" varchar(50) NOT NULL,
+      "config" jsonb DEFAULT '{}'::jsonb NOT NULL,
+      "placement" varchar(50) DEFAULT 'global' NOT NULL,
+      "sort_order" integer DEFAULT 0 NOT NULL,
+      "is_active" boolean DEFAULT true NOT NULL,
+      "starts_at" timestamptz,
+      "ends_at" timestamptz,
+      "created_at" timestamptz DEFAULT now() NOT NULL,
+      "updated_at" timestamptz DEFAULT now() NOT NULL,
+      "deleted_at" timestamptz
+    );
+  `);
+
+  // Trusted Brands Junction (migration 0056)
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "logo_dark_url" text;`);
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "logo_light_url" text;`);
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "banner_url" text;`);
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "brand_color" varchar(32);`);
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "category_badge" varchar(40);`);
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "is_official_partner" boolean DEFAULT false NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "show_on_homepage" boolean DEFAULT false NOT NULL;`);
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "homepage_brand_items" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "section_id" uuid NOT NULL REFERENCES "homepage_sections"("id") ON DELETE CASCADE,
+      "brand_id" uuid NOT NULL REFERENCES "brands"("id") ON DELETE CASCADE,
+      "row" integer DEFAULT 1 NOT NULL,
+      "sort_order" integer DEFAULT 0 NOT NULL,
+      "is_active" boolean DEFAULT true NOT NULL,
+      "created_at" timestamptz DEFAULT now() NOT NULL,
+      "updated_at" timestamptz DEFAULT now() NOT NULL
+    );
+  `);
+  await client.unsafe(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "uq_homepage_brand_items_section_brand"
+      ON "homepage_brand_items" ("section_id", "brand_id");
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_homepage_brand_items_section_row"
+      ON "homepage_brand_items" ("section_id", "row", "sort_order");
+  `);
 }
 
 async function main() {
@@ -171,7 +281,7 @@ async function main() {
   await migrate(db, { migrationsFolder });
   console.log('[migrate] Drizzle migrations complete');
 
-  console.log('[migrate] Ensuring critical schema (brands + banner_slots)');
+  console.log('[migrate] Ensuring critical schema (brands + banners + cms pages + trusted brands)');
   await ensureCriticalSchema(client);
   console.log('[migrate] Critical schema ensure complete');
 

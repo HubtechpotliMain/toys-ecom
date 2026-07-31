@@ -181,6 +181,20 @@
   .animate-marquee {
     animation: marquee 30s linear infinite;
   }
+  @keyframes trusted-marquee-left {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+  @keyframes trusted-marquee-right {
+    from { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+  .animate-trusted-marquee-left {
+    animation: trusted-marquee-left 50s linear infinite;
+  }
+  .animate-trusted-marquee-right {
+    animation: trusted-marquee-right 50s linear infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

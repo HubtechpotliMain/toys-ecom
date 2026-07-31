@@ -2,13 +2,18 @@ import { forwardRef, Inject, Injectable, BadRequestException, NotFoundException 
 import {
   DEFAULT_SHOP_BY_CATEGORY_CONFIG,
   DEFAULT_SITE_CHROME,
+  DEFAULT_TRUSTED_BRANDS_CONFIG,
   SITE_CHROME_SETTING_KEY,
   replaceShopByCategorySchema,
+  replaceTrustedBrandsSchema,
   shopByCategoryConfigSchema,
   siteChromeSchema,
+  trustedBrandsConfigSchema,
   type ShopByCategoryConfig,
   type ShopByCategoryPayload,
   type SiteChromeConfig,
+  type TrustedBrandsConfig,
+  type TrustedBrandsPayload,
 } from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogService } from '../catalog/catalog.service';
@@ -35,6 +40,7 @@ const DEFAULT_ANNOUNCEMENTS = [
 ];
 
 const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
+const TRUSTED_BRANDS_TYPE = 'trusted_brands';
 
 function parseShopByCategoryConfig(raw: string | null | undefined): ShopByCategoryConfig {
   try {
@@ -45,6 +51,18 @@ function parseShopByCategoryConfig(raw: string | null | undefined): ShopByCatego
     });
   } catch {
     return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG };
+  }
+}
+
+function parseTrustedBrandsConfig(raw: string | null | undefined): TrustedBrandsConfig {
+  try {
+    const parsed = raw ? JSON.parse(raw) : {};
+    return trustedBrandsConfigSchema.parse({
+      ...DEFAULT_TRUSTED_BRANDS_CONFIG,
+      ...parsed,
+    });
+  } catch {
+    return { ...DEFAULT_TRUSTED_BRANDS_CONFIG };
   }
 }
 
@@ -141,6 +159,7 @@ export class CmsService {
 
     // Isolated so CMS/mapping failures never blank the whole homepage
     const shopByCategory = await this.getShopByCategory();
+    const trustedBrands = await this.getTrustedBrands();
 
     // Isolate brands: missing sort_order (or brands query failure) must not
     // take down categories / product rails via Promise.all.
@@ -188,6 +207,7 @@ export class CmsService {
       featuredReviews,
       announcements,
       shopByCategory,
+      trustedBrands,
     };
   }
 
@@ -257,6 +277,170 @@ export class CmsService {
     await this.repo.replaceHomepageCategoryItems(section.id, limitedIds);
     this.bumpCache('homepage_categories');
     return this.getAdminShopByCategory();
+  }
+
+  async getTrustedBrands(): Promise<TrustedBrandsPayload> {
+    try {
+      return await this.loadTrustedBrands();
+    } catch (err) {
+      console.error('[cms] getTrustedBrands failed', err);
+      return { ...DEFAULT_TRUSTED_BRANDS_CONFIG, enabled: false, row1: [], row2: [] };
+    }
+  }
+
+  private mapTrustedCard(row: {
+    id: string;
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    logoDarkUrl: string | null;
+    logoLightUrl: string | null;
+    brandColor: string | null;
+    categoryBadge: string | null;
+    isOfficialPartner: boolean;
+    sortOrder: number;
+  }) {
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      logoUrl: row.logoUrl,
+      logoDarkUrl: row.logoDarkUrl,
+      logoLightUrl: row.logoLightUrl,
+      brandColor: row.brandColor,
+      categoryBadge: row.categoryBadge,
+      isOfficialPartner: Boolean(row.isOfficialPartner),
+      sortOrder: row.sortOrder,
+    };
+  }
+
+  private async loadTrustedBrands(): Promise<TrustedBrandsPayload> {
+    let [section] = await this.repo.findHomepageSectionByType(TRUSTED_BRANDS_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: TRUSTED_BRANDS_TYPE,
+        title: DEFAULT_TRUSTED_BRANDS_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_TRUSTED_BRANDS_CONFIG),
+        sortOrder: 40,
+        isActive: true,
+      });
+      section = created!;
+    }
+
+    const config = parseTrustedBrandsConfig(section.config);
+    if (!config.enabled || !section.isActive) {
+      return { ...config, enabled: false, row1: [], row2: [] };
+    }
+
+    let rows = await this.repo.listTrustedBrandItems(section.id);
+
+    if (rows.length === 0) {
+      const brands = await this.catalog.listBrands().catch(() => []);
+      const featured = brands.filter((b: { showOnHomepage?: boolean }) => b.showOnHomepage);
+      const pool = (featured.length > 0 ? featured : brands).slice(0, 12);
+      if (pool.length > 0) {
+        const mid = Math.ceil(pool.length / 2);
+        await this.repo.replaceHomepageBrandItems(section.id, [
+          ...pool.slice(0, mid).map((b: { id: string }, i: number) => ({
+            brandId: b.id,
+            row: 1,
+            sortOrder: i,
+          })),
+          ...pool.slice(mid).map((b: { id: string }, i: number) => ({
+            brandId: b.id,
+            row: 2,
+            sortOrder: i,
+          })),
+        ]);
+        rows = await this.repo.listTrustedBrandItems(section.id);
+      }
+    }
+
+    const row1 = rows.filter((r) => r.row === 1).map((r) => this.mapTrustedCard(r));
+    const row2 = config.dualRow
+      ? rows.filter((r) => r.row === 2).map((r) => this.mapTrustedCard(r))
+      : [];
+
+    return { ...config, enabled: true, row1, row2 };
+  }
+
+  async getAdminTrustedBrands() {
+    let [section] = await this.repo.findHomepageSectionByType(TRUSTED_BRANDS_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: TRUSTED_BRANDS_TYPE,
+        title: DEFAULT_TRUSTED_BRANDS_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_TRUSTED_BRANDS_CONFIG),
+        sortOrder: 40,
+        isActive: true,
+      });
+      section = created!;
+    }
+
+    const config = parseTrustedBrandsConfig(section.config);
+    const brands = await this.repo.listAllBrandsWithTrustedSelection(section.id);
+
+    const sorted = [...brands].sort((a, b) => {
+      const aSel = a.selectedRow != null ? 1 : 0;
+      const bSel = b.selectedRow != null ? 1 : 0;
+      if (aSel && bSel) {
+        if ((a.selectedRow ?? 0) !== (b.selectedRow ?? 0)) {
+          return (a.selectedRow ?? 0) - (b.selectedRow ?? 0);
+        }
+        return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      }
+      if (aSel) return -1;
+      if (bSel) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return {
+      sectionId: section.id,
+      config,
+      brands: sorted.map((b) => ({
+        id: b.id,
+        name: b.name,
+        slug: b.slug,
+        logoUrl: b.logoUrl,
+        categoryBadge: b.categoryBadge,
+        isOfficialPartner: Boolean(b.isOfficialPartner),
+        showOnHomepage: Boolean(b.showOnHomepage),
+        selectedRow: (b.selectedRow === 1 || b.selectedRow === 2 ? b.selectedRow : 0) as 0 | 1 | 2,
+        sortOrder: b.sortOrder == null ? null : Number(b.sortOrder),
+      })),
+    };
+  }
+
+  async replaceTrustedBrands(body: unknown) {
+    const input = replaceTrustedBrandsSchema.parse(body);
+    let [section] = await this.repo.findHomepageSectionByType(TRUSTED_BRANDS_TYPE);
+
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: TRUSTED_BRANDS_TYPE,
+        title: input.config.heading,
+        config: JSON.stringify(input.config),
+        sortOrder: 40,
+        isActive: input.config.enabled,
+      });
+      section = created!;
+    } else {
+      await this.repo.updateHomepage(section.id, {
+        title: input.config.heading,
+        config: JSON.stringify(input.config),
+        isActive: input.config.enabled,
+      });
+    }
+
+    const items = [
+      ...input.row1BrandIds.map((brandId, sortOrder) => ({ brandId, row: 1, sortOrder })),
+      ...input.row2BrandIds.map((brandId, sortOrder) => ({ brandId, row: 2, sortOrder })),
+    ];
+    await this.repo.replaceHomepageBrandItems(section.id, items);
+    this.bumpCache('homepage_trusted_brands');
+    return this.getAdminTrustedBrands();
   }
 
   listBlogs() { return this.repo.listBlogs(); }

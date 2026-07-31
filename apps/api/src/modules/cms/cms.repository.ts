@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import {
   banners,
   blogs,
+  brands,
   categories,
   cmsContentEvents,
   cmsMenus,
@@ -17,6 +18,7 @@ import {
   faqs,
   heroSections,
   homepageCategoryItems,
+  homepageBrandItems,
   homepageSections,
   newsletterSubscribers,
   pages,
@@ -122,6 +124,87 @@ export class CmsRepository {
     if (categoryIds.length === 0) return;
     await this.db.insert(homepageCategoryItems).values(
       categoryIds.map((categoryId, sortOrder) => ({ sectionId, categoryId, sortOrder })),
+    );
+  }
+
+  listTrustedBrandItems(sectionId: string) {
+    return this.db
+      .select({
+        id: brands.id,
+        name: brands.name,
+        slug: brands.slug,
+        logoUrl: brands.logoUrl,
+        logoDarkUrl: brands.logoDarkUrl,
+        logoLightUrl: brands.logoLightUrl,
+        brandColor: brands.brandColor,
+        categoryBadge: brands.categoryBadge,
+        isOfficialPartner: brands.isOfficialPartner,
+        row: homepageBrandItems.row,
+        sortOrder: homepageBrandItems.sortOrder,
+      })
+      .from(homepageBrandItems)
+      .innerJoin(brands, eq(brands.id, homepageBrandItems.brandId))
+      .where(
+        and(
+          eq(homepageBrandItems.sectionId, sectionId),
+          eq(homepageBrandItems.isActive, true),
+          isNull(brands.deletedAt),
+          eq(brands.isActive, true),
+        ),
+      )
+      .orderBy(asc(homepageBrandItems.row), asc(homepageBrandItems.sortOrder));
+  }
+
+  listAllBrandsWithTrustedSelection(sectionId: string | null) {
+    return this.db
+      .select({
+        id: brands.id,
+        name: brands.name,
+        slug: brands.slug,
+        logoUrl: brands.logoUrl,
+        categoryBadge: brands.categoryBadge,
+        isOfficialPartner: brands.isOfficialPartner,
+        showOnHomepage: brands.showOnHomepage,
+        selectedRow: sql<number | null>`min(${homepageBrandItems.row})`,
+        sortOrder: sql<number | null>`min(${homepageBrandItems.sortOrder})`,
+      })
+      .from(brands)
+      .leftJoin(
+        homepageBrandItems,
+        sectionId
+          ? and(
+              eq(homepageBrandItems.brandId, brands.id),
+              eq(homepageBrandItems.sectionId, sectionId),
+            )
+          : sql`false`,
+      )
+      .where(and(isNull(brands.deletedAt), eq(brands.isActive, true)))
+      .groupBy(
+        brands.id,
+        brands.name,
+        brands.slug,
+        brands.logoUrl,
+        brands.categoryBadge,
+        brands.isOfficialPartner,
+        brands.showOnHomepage,
+      )
+      .orderBy(asc(brands.sortOrder), asc(brands.name));
+  }
+
+  async replaceHomepageBrandItems(
+    sectionId: string,
+    rows: Array<{ brandId: string; row: number; sortOrder: number }>,
+  ) {
+    await this.db.delete(homepageBrandItems).where(eq(homepageBrandItems.sectionId, sectionId));
+    if (rows.length === 0) return;
+    await this.db.insert(homepageBrandItems).values(
+      rows.map((r) => ({
+        sectionId,
+        brandId: r.brandId,
+        row: r.row,
+        sortOrder: r.sortOrder,
+        isActive: true,
+      })),
     );
   }
 

@@ -65,7 +65,7 @@ export default function CmsPagesPage() {
   const qc = useQueryClient();
   const router = useRouter();
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: queryKeys.cms.pages.list({ q: search }),
     queryFn: async () => {
       const res = await cmsExperienceApi.listPages({ q: search || undefined, limit: 50 });
@@ -120,7 +120,7 @@ export default function CmsPagesPage() {
         <SearchInput value={search} onChange={setSearch} placeholder="Search pages..." />
       </div>
       {isError ? (
-        <ErrorState onRetry={() => refetch()} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
         <DataTable
           columns={[

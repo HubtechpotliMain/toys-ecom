@@ -120,6 +120,13 @@ export const createBrandSchema = z.object({
     .transform((v) => (v === '' || v === undefined ? undefined : v)),
   description: z.string().max(5000).optional().nullable(),
   logoUrl: optionalImageUrl,
+  logoDarkUrl: optionalImageUrl,
+  logoLightUrl: optionalImageUrl,
+  bannerUrl: optionalImageUrl,
+  brandColor: z.string().max(32).optional().nullable(),
+  categoryBadge: z.string().max(40).optional().nullable(),
+  isOfficialPartner: z.boolean().default(false),
+  showOnHomepage: z.boolean().default(false),
   websiteUrl: z
     .union([z.string().url().max(2000), z.literal(''), z.null()])
     .optional()
@@ -156,6 +163,13 @@ export interface AdminBrandDetail {
   slug: string;
   description: string | null;
   logoUrl: string | null;
+  logoDarkUrl: string | null;
+  logoLightUrl: string | null;
+  bannerUrl: string | null;
+  brandColor: string | null;
+  categoryBadge: string | null;
+  isOfficialPartner: boolean;
+  showOnHomepage: boolean;
   websiteUrl: string | null;
   sortOrder: number;
   isActive: boolean;

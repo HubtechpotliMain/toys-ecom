@@ -155,6 +155,7 @@ export interface HomepageData {
   featuredReviews: FeaturedReview[];
   announcements: string[];
   shopByCategory: ShopByCategoryPayload | null;
+  trustedBrands: import('@repo/types').TrustedBrandsPayload | null;
 }
 
 export interface HomepageCategoryItem {

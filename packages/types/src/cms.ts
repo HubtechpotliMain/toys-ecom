@@ -295,6 +295,90 @@ export const DEFAULT_SHOP_BY_CATEGORY_CONFIG: ShopByCategoryConfig = {
   background: 'bg-background',
 };
 
+export const trustedBrandsConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  heading: z.string().min(1).max(120).default('Trusted Toy Brands'),
+  subtitle: z
+    .string()
+    .max(300)
+    .default("Discover toys from the world's most loved brands."),
+  theme: z.enum(['cream', 'light', 'yellow', 'dark', 'auto']).default('cream'),
+  dualRow: z.boolean().default(true),
+  row1Direction: z.enum(['left', 'right']).default('left'),
+  row2Direction: z.enum(['left', 'right']).default('right'),
+  speedSeconds: z.coerce.number().min(20).max(120).default(50),
+  pauseOnHover: z.boolean().default(true),
+  gap: z.coerce.number().int().min(8).max(48).default(16),
+  cardWidth: z.coerce.number().int().min(120).max(280).default(180),
+  showBadge: z.boolean().default(true),
+  showCta: z.boolean().default(true),
+  showDecorations: z.boolean().default(true),
+  padding: z.string().max(80).default('py-14 md:py-20'),
+});
+
+export const replaceTrustedBrandsSchema = z.object({
+  config: trustedBrandsConfigSchema,
+  row1BrandIds: z.array(z.string().uuid()).max(24),
+  row2BrandIds: z.array(z.string().uuid()).max(24),
+});
+
+export type TrustedBrandsConfig = z.infer<typeof trustedBrandsConfigSchema>;
+export type ReplaceTrustedBrandsInput = z.infer<typeof replaceTrustedBrandsSchema>;
+
+export const DEFAULT_TRUSTED_BRANDS_CONFIG: TrustedBrandsConfig = {
+  enabled: true,
+  heading: 'Trusted Toy Brands',
+  subtitle: "Discover toys from the world's most loved brands.",
+  theme: 'cream',
+  dualRow: true,
+  row1Direction: 'left',
+  row2Direction: 'right',
+  speedSeconds: 50,
+  pauseOnHover: true,
+  gap: 16,
+  cardWidth: 180,
+  showBadge: true,
+  showCta: true,
+  showDecorations: true,
+  padding: 'py-14 md:py-20',
+};
+
+export interface TrustedBrandCard {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  logoDarkUrl: string | null;
+  logoLightUrl: string | null;
+  brandColor: string | null;
+  categoryBadge: string | null;
+  isOfficialPartner: boolean;
+  sortOrder: number;
+}
+
+export interface TrustedBrandsPayload extends TrustedBrandsConfig {
+  row1: TrustedBrandCard[];
+  row2: TrustedBrandCard[];
+}
+
+export interface AdminTrustedBrandRow {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  categoryBadge: string | null;
+  isOfficialPartner: boolean;
+  showOnHomepage: boolean;
+  selectedRow: 0 | 1 | 2;
+  sortOrder: number | null;
+}
+
+export interface AdminTrustedBrandsPayload {
+  sectionId: string | null;
+  config: TrustedBrandsConfig;
+  brands: AdminTrustedBrandRow[];
+}
+
 export interface HeroSection {
   id: string;
   title: string;
@@ -384,5 +468,6 @@ export interface HomepageData {
   featuredReviews: FeaturedReview[];
   announcements: string[];
   shopByCategory: ShopByCategoryPayload | null;
+  trustedBrands: TrustedBrandsPayload | null;
   bannerSlots?: HomepageBannersPayload;
 }

@@ -117,6 +117,7 @@ export const queryKeys = {
   homepage: {
     config: ['homepage', 'config'] as const,
     shopByCategory: ['homepage', 'shop-by-category'] as const,
+    trustedBrands: ['homepage', 'trusted-brands'] as const,
   },
   blogs: {
     all: ['blogs'] as const,

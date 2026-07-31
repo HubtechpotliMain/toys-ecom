@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { id, timestamps, softDelete } from './_shared';
-import { categories, tags } from './catalog';
+import { brands, categories, tags } from './catalog';
 
 /** @deprecated Legacy flat banners — prefer banner_slots + banner_items */
 export const banners = pgTable(
@@ -170,8 +170,31 @@ export const homepageCategoryItems = pgTable(
   ],
 );
 
+/** Selected brands for homepage Trusted Brands Junction */
+export const homepageBrandItems = pgTable(
+  'homepage_brand_items',
+  {
+    id: id(),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => homepageSections.id, { onDelete: 'cascade' }),
+    brandId: uuid('brand_id')
+      .notNull()
+      .references(() => brands.id, { onDelete: 'cascade' }),
+    row: integer('row').notNull().default(1),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_homepage_brand_items_section_brand').on(table.sectionId, table.brandId),
+    index('idx_homepage_brand_items_section_row').on(table.sectionId, table.row, table.sortOrder),
+  ],
+);
+
 export const homepageSectionsRelations = relations(homepageSections, ({ many }) => ({
   categoryItems: many(homepageCategoryItems),
+  brandItems: many(homepageBrandItems),
 }));
 
 export const homepageCategoryItemsRelations = relations(homepageCategoryItems, ({ one }) => ({
@@ -182,6 +205,17 @@ export const homepageCategoryItemsRelations = relations(homepageCategoryItems, (
   category: one(categories, {
     fields: [homepageCategoryItems.categoryId],
     references: [categories.id],
+  }),
+}));
+
+export const homepageBrandItemsRelations = relations(homepageBrandItems, ({ one }) => ({
+  section: one(homepageSections, {
+    fields: [homepageBrandItems.sectionId],
+    references: [homepageSections.id],
+  }),
+  brand: one(brands, {
+    fields: [homepageBrandItems.brandId],
+    references: [brands.id],
   }),
 }));
 

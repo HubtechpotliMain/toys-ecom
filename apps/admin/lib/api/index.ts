@@ -466,6 +466,8 @@ export const homepageApi = {
   update: (data: unknown) => apiClient.put('/homepage', data),
   getShopByCategory: () => apiClient.get('/homepage/categories'),
   updateShopByCategory: (data: unknown) => apiClient.put('/homepage/categories', data),
+  getTrustedBrands: () => apiClient.get('/homepage/trusted-brands'),
+  updateTrustedBrands: (data: unknown) => apiClient.put('/homepage/trusted-brands', data),
 };
 
 export const blogsApi = {

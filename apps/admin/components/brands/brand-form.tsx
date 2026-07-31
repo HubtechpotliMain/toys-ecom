@@ -15,6 +15,13 @@ export const brandFormSchema = z.object({
   slug: z.string().max(255).optional(),
   description: z.string().max(5000).optional(),
   logoUrl: z.string().max(2000).optional(),
+  logoDarkUrl: z.string().max(2000).optional(),
+  logoLightUrl: z.string().max(2000).optional(),
+  bannerUrl: z.string().max(2000).optional(),
+  brandColor: z.string().max(32).optional(),
+  categoryBadge: z.string().max(40).optional(),
+  isOfficialPartner: z.boolean(),
+  showOnHomepage: z.boolean(),
   websiteUrl: z
     .string()
     .max(2000)
@@ -35,6 +42,13 @@ export const DEFAULT_BRAND_FORM: BrandFormValues = {
   slug: '',
   description: '',
   logoUrl: '',
+  logoDarkUrl: '',
+  logoLightUrl: '',
+  bannerUrl: '',
+  brandColor: '',
+  categoryBadge: '',
+  isOfficialPartner: false,
+  showOnHomepage: false,
   websiteUrl: '',
   sortOrder: 0,
   isActive: true,
@@ -47,6 +61,20 @@ function slugify(text: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
+}
+
+async function uploadImage(
+  files: File[],
+  setValue: (name: keyof BrandFormValues, value: string) => void,
+  field: keyof BrandFormValues,
+) {
+  const file = files[0];
+  if (!file) return;
+  const res = await mediaApi.upload(file);
+  const asset = (res.data ?? res) as { publicUrl?: string; url?: string };
+  const url = asset.publicUrl ?? asset.url;
+  if (!url) throw new Error('Upload succeeded but no URL returned');
+  setValue(field, url);
 }
 
 interface BrandFormProps {
@@ -109,26 +137,31 @@ export function BrandForm({
           <FormTextarea control={control} name="description" label="Description" />
           <FormInput control={control} name="websiteUrl" label="Website URL" placeholder="https://" />
           <FormInput control={control} name="sortOrder" label="Sort order" type="number" />
+          <FormInput
+            control={control}
+            name="categoryBadge"
+            label="Category badge"
+            placeholder="Educational, Licensed, Premium…"
+          />
+          <FormInput control={control} name="brandColor" label="Brand color" placeholder="#FFD400" />
           <FormCheckbox control={control} name="isActive" label="Active (visible on storefront)" />
+          <FormCheckbox control={control} name="isOfficialPartner" label="Official partner badge" />
+          <FormCheckbox control={control} name="showOnHomepage" label="Feature on homepage (fallback pool)" />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Logo</CardTitle>
+          <CardTitle className="text-lg">Logos & banner</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormInput control={control} name="logoUrl" label="Logo URL" />
+          <FormInput control={control} name="logoUrl" label="Primary logo URL" />
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt=""
-              className="h-24 w-24 rounded-md border bg-muted/30 object-contain"
-            />
+            <img src={logoUrl} alt="" className="h-24 w-24 rounded-md border bg-muted/30 object-contain" />
           ) : null}
           <div className="rounded-md border bg-muted/30 p-3">
-            <p className="mb-2 text-sm font-medium">Upload logo</p>
+            <p className="mb-2 text-sm font-medium">Upload primary logo</p>
             <FileUpload
               accept="image/*"
               multiple={false}
@@ -148,6 +181,39 @@ export function BrandForm({
               }}
             />
           </div>
+          <FormInput control={control} name="logoDarkUrl" label="Dark logo URL" />
+          <div className="rounded-md border bg-muted/30 p-3">
+            <p className="mb-2 text-sm font-medium">Upload dark logo</p>
+            <FileUpload
+              accept="image/*"
+              multiple={false}
+              onFiles={(files) =>
+                uploadImage(files, (f, v) => setValue(f, v, { shouldDirty: true }), 'logoDarkUrl')
+              }
+            />
+          </div>
+          <FormInput control={control} name="logoLightUrl" label="Light logo URL" />
+          <div className="rounded-md border bg-muted/30 p-3">
+            <p className="mb-2 text-sm font-medium">Upload light logo</p>
+            <FileUpload
+              accept="image/*"
+              multiple={false}
+              onFiles={(files) =>
+                uploadImage(files, (f, v) => setValue(f, v, { shouldDirty: true }), 'logoLightUrl')
+              }
+            />
+          </div>
+          <FormInput control={control} name="bannerUrl" label="Banner URL" />
+          <div className="rounded-md border bg-muted/30 p-3">
+            <p className="mb-2 text-sm font-medium">Upload banner</p>
+            <FileUpload
+              accept="image/*"
+              multiple={false}
+              onFiles={(files) =>
+                uploadImage(files, (f, v) => setValue(f, v, { shouldDirty: true }), 'bannerUrl')
+              }
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -161,9 +227,7 @@ export function BrandForm({
         </CardContent>
       </Card>
 
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
+      {errorMessage ? <p className="text-sm text-destructive">{errorMessage}</p> : null}
 
       <Button type="submit" disabled={pending}>
         {pending ? 'Saving…' : submitLabel}

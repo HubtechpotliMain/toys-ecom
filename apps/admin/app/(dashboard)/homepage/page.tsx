@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, LayoutGrid } from 'lucide-react';
+import { ArrowRight, LayoutGrid, TrainFront } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
@@ -13,6 +13,13 @@ const HOMEPAGE_SECTIONS = [
       'Enable the section, edit heading and layout, select categories, and drag to reorder.',
     href: '/homepage/sections/shop-by-category',
     icon: LayoutGrid,
+  },
+  {
+    title: 'Trusted Brands Junction',
+    description:
+      'Premium dual-row brand marquee with cream/gold theme, scroll speed, badges, and CTA cards.',
+    href: '/homepage/sections/trusted-brands',
+    icon: TrainFront,
   },
 ] as const;
 

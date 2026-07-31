@@ -20,7 +20,6 @@ const ShopByPassion = dynamic(() =>
   import('@/components/home/ShopByPassion').then((m) => m.ShopByPassion),
 );
 const ShopByAge = dynamic(() => import('@/components/home/ShopByAge').then((m) => m.ShopByAge));
-const BrandStrip = dynamic(() => import('@/components/home/BrandStrip').then((m) => m.BrandStrip));
 const FeaturedCollections = dynamic(() =>
   import('@/components/home/FeaturedCollections').then((m) => m.FeaturedCollections),
 );
@@ -38,8 +37,8 @@ const TrendingProducts = dynamic(() =>
 const TestimonialsCarousel = dynamic(() =>
   import('@/components/home/TestimonialsCarousel').then((m) => m.TestimonialsCarousel),
 );
-const NewsletterSection = dynamic(() =>
-  import('@/components/home/NewsletterSection').then((m) => m.NewsletterSection),
+const TrustedBrandsJunction = dynamic(() =>
+  import('@/components/home/TrustedBrandsJunction').then((m) => m.TrustedBrandsJunction),
 );
 
 export const revalidate = 60;
@@ -82,7 +81,6 @@ export default async function HomePage() {
       'brand_strip',
       'featured_collections',
       'testimonials',
-      'newsletter',
     ]);
     const visualBlocks = cmsBlocks.filter((b) => !composition.has(b.componentKey));
 
@@ -131,7 +129,7 @@ export default async function HomePage() {
             {
               key: 'brands',
               node: cmsBlocks.some((b) => b.componentKey === 'brand_strip') ? (
-                <BrandStrip brands={data.brands} />
+                <TrustedBrandsJunction data={data.trustedBrands ?? null} />
               ) : null,
             },
             {
@@ -144,12 +142,6 @@ export default async function HomePage() {
               key: 'testimonials',
               node: cmsBlocks.some((b) => b.componentKey === 'testimonials') ? (
                 <TestimonialsCarousel reviews={data.featuredReviews} />
-              ) : null,
-            },
-            {
-              key: 'newsletter',
-              node: cmsBlocks.some((b) => b.componentKey === 'newsletter') ? (
-                <NewsletterSection />
               ) : null,
             },
           ]}
@@ -229,7 +221,7 @@ export default async function HomePage() {
             key: 'brands',
             node: (
               <LazySection>
-                <BrandStrip brands={data.brands} />
+                <TrustedBrandsJunction data={data.trustedBrands ?? null} />
               </LazySection>
             ),
           },
@@ -284,10 +276,6 @@ export default async function HomePage() {
           {
             key: 'testimonials',
             node: <TestimonialsCarousel reviews={data.featuredReviews} />,
-          },
-          {
-            key: 'newsletter',
-            node: <NewsletterSection />,
           },
         ]}
       />

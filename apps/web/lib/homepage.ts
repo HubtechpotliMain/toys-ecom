@@ -22,6 +22,7 @@ const EMPTY_HOMEPAGE: HomepageData = {
     'Same day dispatch on select items',
   ],
   shopByCategory: null,
+  trustedBrands: null,
 };
 
 const EMPTY_BANNERS: HomepageBannersPayload = {
@@ -39,6 +40,7 @@ export async function getHomepageData(): Promise<HomepageData> {
       ...EMPTY_HOMEPAGE,
       ...data,
       shopByCategory: data.shopByCategory ?? null,
+      trustedBrands: data.trustedBrands ?? null,
     };
   } catch {
     return EMPTY_HOMEPAGE;
