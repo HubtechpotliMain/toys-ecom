@@ -1,48 +1,49 @@
 import Link from 'next/link';
-import { PremiumTrackDivider } from '@/components/content/premium-theme';
 import { cn } from '@/lib/utils';
-import { PromiseDecor, PromiseIllustration } from './promise/PromiseDecor';
+import {
+  PromiseDecor,
+  PromiseIllustration,
+  PromiseRailTransition,
+} from './promise/PromiseDecor';
 import { PromisePlatforms } from './promise/PromisePlatforms';
-import { PromiseTimeline } from './promise/PromiseTimeline';
+import { PromiseStatIcon } from './promise/PromiseIcons';
 import { PROMISE_COPY, PROMISE_STATS } from './promise/promise-data';
 
 /**
- * The Khilona Junction Promise — final trust storytelling before testimonials / newsletter.
- * Static content; no CMS fetch. Kept as WhyKhilona for HomeSectionRenderer key stability.
+ * The Khilona Junction Promise — compressed trust storytelling before testimonials.
+ * Static; export kept as WhyKhilona for HomeSectionRenderer key stability.
  */
 export function WhyKhilona() {
   return (
     <section
       aria-labelledby="khilona-promise-heading"
-      className="relative overflow-hidden border-y border-black/[0.04]"
+      className="relative overflow-hidden"
       style={{
-        background: 'linear-gradient(180deg, #FFFBE8 0%, #FFF8DC 42%, #FFFBE8 100%)',
+        background: 'linear-gradient(180deg, #FFFBE8 0%, #FFF8DC 50%, #FFFBE8 100%)',
         color: '#0B1220',
       }}
     >
-      {/* Soft golden radial */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 65% 40% at 50% 18%, rgba(255,212,0,0.14), transparent 70%)',
+            'radial-gradient(ellipse 55% 35% at 50% 12%, rgba(255,212,0,0.12), transparent 68%)',
         }}
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute -right-20 top-1/3 h-64 w-64 rounded-full bg-spark-500/20 blur-3xl"
+        className="pointer-events-none absolute -right-24 top-1/4 h-56 w-56 rounded-full bg-spark-500/10 blur-3xl"
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute -left-16 bottom-1/4 h-56 w-56 rounded-full bg-spark-600/15 blur-3xl"
+        className="pointer-events-none absolute -left-20 bottom-1/3 h-48 w-48 rounded-full bg-spark-500/10 blur-3xl"
         aria-hidden
       />
 
       <PromiseDecor />
 
-      <div className="relative z-[1] container mx-auto px-4 py-16 md:py-24">
-        <PremiumTrackDivider className="mb-10 opacity-20 md:mb-12" />
-
+      <div className="relative z-[1] container mx-auto px-4 py-12 md:py-16 lg:py-20">
+        {/* Title + illustration as one composition */}
         <header className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             <span className="mr-1.5 inline-block" aria-hidden>
@@ -57,47 +58,43 @@ export function WhyKhilona() {
           </p>
           <h2
             id="khilona-promise-heading"
-            className="mt-3 font-display text-3xl font-bold tracking-tight text-foreground md:text-4xl lg:text-[2.75rem]"
+            className="mt-2.5 font-display text-3xl font-bold tracking-tight text-foreground md:text-4xl lg:text-[2.65rem]"
           >
             {PROMISE_COPY.heading}
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground md:text-lg">
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground md:text-lg">
             {PROMISE_COPY.subtitle}
           </p>
         </header>
 
-        <PromiseIllustration className="mx-auto mt-10 max-w-xl md:mt-12" />
+        <PromiseIllustration className="mx-auto mt-6 max-w-3xl md:mt-8" />
 
-        {/* Trust stats — typography-led, rule-separated */}
-        <dl className="mx-auto mt-12 grid max-w-3xl grid-cols-2 sm:grid-cols-4">
-          {PROMISE_STATS.map((stat, i) => (
-            <div
-              key={stat.label}
-              className={cn(
-                'flex flex-col items-center px-3 py-5 text-center sm:px-5',
-                i > 0 && 'sm:border-l sm:border-black/[0.08]',
-                i % 2 === 1 && 'border-l border-black/[0.08]',
-                i >= 2 && 'border-t border-black/[0.08] sm:border-t-0',
-              )}
-            >
-              <dt className="order-2 mt-1 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                {stat.label}
-              </dt>
-              <dd className="order-1 font-display text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+        {/* Trust stats — icon + value + label, whitespace not rules */}
+        <dl className="mx-auto mt-10 grid max-w-3xl grid-cols-2 gap-6 sm:grid-cols-4 sm:gap-4 md:mt-12">
+          {PROMISE_STATS.map((stat) => (
+            <div key={stat.label} className="flex flex-col items-center text-center">
+              <span className="mb-2 flex h-9 w-9 items-center justify-center text-foreground">
+                <PromiseStatIcon id={stat.icon} className="h-7 w-7" />
+              </span>
+              <dd className="font-display text-2xl font-bold tracking-tight text-foreground md:text-[1.75rem]">
                 {stat.value}
               </dd>
+              <dt className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                {stat.label}
+              </dt>
             </div>
           ))}
         </dl>
 
         <PromisePlatforms />
 
-        <PromiseTimeline />
-
         {/* Final CTA */}
-        <div className="mt-14 flex flex-col items-center text-center md:mt-16">
+        <div className="mt-12 flex flex-col items-center text-center md:mt-14">
           <p className="font-display text-xl font-bold tracking-tight text-foreground md:text-2xl">
             {PROMISE_COPY.ctaHeading}
+          </p>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
+            {PROMISE_COPY.ctaSubtitle}
           </p>
           <Link
             href={PROMISE_COPY.ctaHref}
@@ -113,7 +110,7 @@ export function WhyKhilona() {
           </Link>
         </div>
 
-        <PremiumTrackDivider className="mt-12 opacity-20 md:mt-14" />
+        <PromiseRailTransition />
       </div>
     </section>
   );

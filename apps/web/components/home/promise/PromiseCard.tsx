@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import type { PromisePlatform } from './promise-data';
@@ -21,85 +20,67 @@ function MiniTrain({ className }: { className?: string }) {
 export function PromiseCard({
   platform,
   index,
+  className,
 }: {
   platform: PromisePlatform;
   index: number;
+  className?: string;
 }) {
   const reduced = useReducedMotion() === true;
 
   const body = (
     <article
       className={cn(
-        'group relative flex h-full w-[240px] shrink-0 snap-center flex-col',
-        'rounded-2xl border border-black/[0.06] bg-surface-snow/90 p-5',
+        'group relative flex h-full min-h-0 w-[220px] shrink-0 snap-center flex-col',
+        'rounded-2xl border border-black/[0.06] bg-surface-snow/95 px-4 py-4',
         'shadow-soft transition-[transform,box-shadow,border-color] duration-300 ease-out',
-        'hover:border-spark-500/70 hover:shadow-lift motion-safe:hover:-translate-y-1.5',
-        'focus-within:border-spark-500/70 focus-within:shadow-lift',
-        'md:w-auto',
+        'hover:border-spark-500/70 hover:shadow-lift motion-safe:hover:-translate-y-1',
+        'md:w-auto md:min-h-[200px] md:max-h-[220px]',
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        {platform.platform}
-      </p>
-
       <span
         className={cn(
-          'mt-4 flex h-12 w-12 items-center justify-center rounded-xl',
+          'flex h-10 w-10 items-center justify-center rounded-xl',
           'bg-surface-cream text-foreground',
-          'transition-transform duration-300 ease-out group-hover:scale-105',
+          'transition-transform duration-300 ease-out motion-safe:group-hover:scale-105',
         )}
       >
-        <PromisePlatformIcon id={platform.icon} className="h-7 w-7" />
+        <PromisePlatformIcon id={platform.icon} className="h-6 w-6" />
       </span>
 
       <span
-        className="relative mt-4 block h-3 overflow-hidden text-foreground/50 opacity-50 transition-opacity duration-300 group-hover:opacity-90"
+        className="relative mt-3 block h-2.5 overflow-hidden text-foreground/45 opacity-40 transition-opacity duration-300 group-hover:opacity-80"
         aria-hidden
       >
         <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-current" />
-        <span className="absolute inset-x-0 top-[70%] h-px bg-current opacity-60" />
         <MiniTrain
           className={cn(
-            'absolute top-0 h-3 w-7',
+            'absolute top-0 h-2.5 w-6',
             reduced
               ? 'left-1'
-              : '-left-8 transition-transform duration-500 ease-out group-hover:translate-x-[calc(100%+5.5rem)]',
+              : '-left-7 transition-transform duration-500 ease-out group-hover:translate-x-[calc(100%+4.5rem)]',
           )}
         />
       </span>
 
-      <h3 className="mt-3 font-display text-lg font-bold tracking-tight text-foreground">
+      <h3 className="mt-2.5 font-display text-base font-bold tracking-tight text-foreground md:text-[1.05rem]">
         {platform.title}
       </h3>
-      <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">
-        {platform.description}
-      </p>
-
-      <Link
-        href={platform.href}
-        className={cn(
-          'mt-4 inline-flex w-fit items-center gap-1 text-sm font-semibold text-foreground',
-          'underline-offset-4 transition-colors hover:underline',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2',
-        )}
-      >
-        {platform.linkLabel}
-        <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
-          →
-        </span>
-      </Link>
+      <p className="mt-1 text-sm leading-snug text-muted-foreground">{platform.description}</p>
     </article>
   );
 
-  if (reduced) return body;
+  if (reduced) {
+    return <div className={cn('h-full', className)}>{body}</div>;
+  }
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.45, delay: index * 0.08, ease: 'easeOut' }}
-      className="h-full"
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.4, delay: index * 0.06, ease: 'easeOut' }}
+      className={cn('h-full', className)}
     >
       {body}
     </motion.div>
