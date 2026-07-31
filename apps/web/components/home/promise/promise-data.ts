@@ -1,8 +1,21 @@
+export type PromiseAccent = {
+  /** Solid accent for borders / icon fill */
+  solid: string;
+  /** Soft tint for icon circle / hover glow */
+  soft: string;
+  /** Glow rgba for hover */
+  glow: string;
+};
+
 export type PromisePlatform = {
   id: string;
-  title: string;
+  station: string;
+  titleLine1: string;
+  titleLine2: string;
   description: string;
+  checks: [string, string];
   icon: PromiseIconId;
+  accent: PromiseAccent;
 };
 
 export type PromiseStat = {
@@ -42,38 +55,86 @@ export const PROMISE_STATS: PromiseStat[] = [
 export const PROMISE_PLATFORMS: PromisePlatform[] = [
   {
     id: 'quality',
-    title: 'Premium Quality',
-    description: 'Every toy is carefully selected from trusted brands.',
+    station: 'Quality Station',
+    titleLine1: 'Premium',
+    titleLine2: 'Quality',
+    description: 'Handpicked toys from brands parents trust.',
+    checks: ['Trusted Brands', 'Safety Tested'],
     icon: 'quality',
+    accent: {
+      solid: '#C9A227',
+      soft: '#FFF6D6',
+      glow: 'rgba(201,162,39,0.28)',
+    },
   },
   {
     id: 'safe',
-    title: 'Safe & Authentic',
-    description: 'Certified toys only — never counterfeits.',
+    station: 'Safety Station',
+    titleLine1: 'Safe &',
+    titleLine2: 'Authentic',
+    description: 'Genuine products with verified safety standards.',
+    checks: ['Safety Tested', 'Genuine Products'],
     icon: 'safe',
+    accent: {
+      solid: '#059669',
+      soft: '#ECFDF5',
+      glow: 'rgba(5,150,105,0.28)',
+    },
   },
   {
     id: 'delivery',
-    title: 'Fast Delivery',
-    description: 'Express shipping that reaches families nationwide.',
+    station: 'Express Station',
+    titleLine1: 'Fast',
+    titleLine2: 'Delivery',
+    description: 'Packed with care and shipped quickly across India.',
+    checks: ['Fast Dispatch', 'Nationwide'],
     icon: 'delivery',
+    accent: {
+      solid: '#1D4ED8',
+      soft: '#EFF6FF',
+      glow: 'rgba(29,78,216,0.26)',
+    },
   },
   {
     id: 'returns',
-    title: 'Easy Returns',
-    description: 'Hassle-free exchanges when play plans change.',
+    station: 'Return Station',
+    titleLine1: 'Easy',
+    titleLine2: 'Returns',
+    description: 'Simple exchanges if plans change.',
+    checks: ['Hassle-free', 'Easy Process'],
     icon: 'returns',
+    accent: {
+      solid: '#EA580C',
+      soft: '#FFF7ED',
+      glow: 'rgba(234,88,12,0.26)',
+    },
   },
   {
     id: 'support',
-    title: 'Parent Support',
-    description: 'Real people helping families every day.',
+    station: 'Care Station',
+    titleLine1: 'Parent',
+    titleLine2: 'Support',
+    description: 'Friendly experts ready to help every day.',
+    checks: ['Real People', 'Family First'],
     icon: 'support',
+    accent: {
+      solid: '#E11D48',
+      soft: '#FFF1F2',
+      glow: 'rgba(225,29,72,0.24)',
+    },
   },
   {
     id: 'curated',
-    title: 'Curated Collection',
-    description: 'Only carefully selected toys make the cut.',
+    station: 'Discovery Station',
+    titleLine1: 'Curated',
+    titleLine2: 'Collection',
+    description: "Only toys we'd proudly recommend to our own families.",
+    checks: ['Hand Selected', 'Parent Approved'],
     icon: 'curated',
+    accent: {
+      solid: '#7C3AED',
+      soft: '#F5F3FF',
+      glow: 'rgba(124,58,237,0.26)',
+    },
   },
 ];

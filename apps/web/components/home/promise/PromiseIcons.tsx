@@ -1,33 +1,46 @@
 import type { PromiseIconId, PromiseStatIconId } from './promise-data';
 
-const stroke = 'currentColor';
+/** Two-tone station icons — ink outline + accent fill. */
+export function PromisePlatformIcon({
+  id,
+  accent,
+  className,
+}: {
+  id: PromiseIconId;
+  accent: string;
+  className?: string;
+}) {
+  const ink = '#0B1220';
 
-export function PromisePlatformIcon({ id, className }: { id: PromiseIconId; className?: string }) {
   switch (id) {
     case 'quality':
       return (
         <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
+          <circle cx="20" cy="20" r="16" fill={accent} opacity="0.22" />
           <path
-            d="M20 4l3.2 9.8H34l-8.4 6.1 3.2 9.8L20 23.6 11.2 29.7l3.2-9.8L6 13.8h10.8L20 4z"
-            stroke={stroke}
-            strokeWidth="1.75"
+            d="M20 8l2.6 8H31l-6.8 4.8 2.6 8L20 24.8 13.2 28.8l2.6-8L9 16h8.4L20 8z"
+            fill={accent}
+            stroke={ink}
+            strokeWidth="1.4"
             strokeLinejoin="round"
           />
-          <circle cx="20" cy="18" r="3" fill="#FFD400" opacity="0.85" />
         </svg>
       );
     case 'safe':
       return (
         <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
+          <circle cx="20" cy="20" r="16" fill={accent} opacity="0.2" />
           <path
-            d="M20 5l12 5v9c0 7.5-5.2 12.8-12 15-6.8-2.2-12-7.5-12-15V10l12-5z"
-            stroke={stroke}
-            strokeWidth="1.75"
+            d="M20 7l11 4.5v8c0 6.8-4.7 11.6-11 13.5-6.3-1.9-11-6.7-11-13.5v-8L20 7z"
+            fill={accent}
+            opacity="0.55"
+            stroke={ink}
+            strokeWidth="1.4"
             strokeLinejoin="round"
           />
           <path
             d="M14.5 19.5l3.8 3.8 7.2-7.2"
-            stroke={stroke}
+            stroke={ink}
             strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -37,64 +50,59 @@ export function PromisePlatformIcon({ id, className }: { id: PromiseIconId; clas
     case 'delivery':
       return (
         <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
-          <rect x="4" y="12" width="22" height="14" rx="2" stroke={stroke} strokeWidth="1.75" />
-          <path d="M26 16h6l4 5v5h-10V16z" stroke={stroke} strokeWidth="1.75" strokeLinejoin="round" />
-          <circle cx="12" cy="28" r="3" stroke={stroke} strokeWidth="1.75" />
-          <circle cx="30" cy="28" r="3" stroke={stroke} strokeWidth="1.75" />
-          <path d="M8 12V9h10v3" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" />
-          <rect x="28" y="18" width="4" height="3" fill="#FFD400" opacity="0.9" />
+          <circle cx="20" cy="20" r="16" fill={accent} opacity="0.18" />
+          <rect x="5" y="13" width="18" height="12" rx="2" fill={accent} opacity="0.45" stroke={ink} strokeWidth="1.4" />
+          <path d="M23 16h6l4 4.5V25H23V16z" fill="#FFD400" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" />
+          <circle cx="11" cy="28" r="2.8" fill="#FFFBE8" stroke={ink} strokeWidth="1.4" />
+          <circle cx="21" cy="28" r="2.8" fill="#FFFBE8" stroke={ink} strokeWidth="1.4" />
+          <circle cx="30" cy="28" r="2.2" fill="#FFFBE8" stroke={ink} strokeWidth="1.4" />
         </svg>
       );
     case 'returns':
       return (
         <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
+          <circle cx="20" cy="20" r="16" fill={accent} opacity="0.2" />
           <path
-            d="M12 16H8a2 2 0 00-2 2v12a2 2 0 002 2h24a2 2 0 002-2V18a2 2 0 00-2-2h-4"
-            stroke={stroke}
-            strokeWidth="1.75"
+            d="M28 16a8 8 0 10-2.8 6.1"
+            stroke={ink}
+            strokeWidth="1.6"
             strokeLinecap="round"
+            fill="none"
           />
-          <path
-            d="M14 10l6-5 6 5v8H14V10z"
-            stroke={stroke}
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M28 22a6 6 0 11-2.2-4.7"
-            stroke={stroke}
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-          <path d="M26 14v4h4" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M28 12v5h-5" stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="20" cy="20" r="3" fill={accent} />
         </svg>
       );
     case 'support':
       return (
         <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
-          <circle cx="20" cy="14" r="5" stroke={stroke} strokeWidth="1.75" />
+          <circle cx="20" cy="20" r="16" fill={accent} opacity="0.18" />
+          <circle cx="15" cy="14" r="4" fill={accent} opacity="0.55" stroke={ink} strokeWidth="1.4" />
+          <circle cx="25" cy="15" r="3.2" fill="#FFFBE8" stroke={ink} strokeWidth="1.4" />
           <path
-            d="M10 32c1.5-5.5 5-8 10-8s8.5 2.5 10 8"
-            stroke={stroke}
-            strokeWidth="1.75"
+            d="M8 30c1.2-5 4-7.5 7.5-7.5S21.5 25 23 30"
+            stroke={ink}
+            strokeWidth="1.5"
             strokeLinecap="round"
+            fill="none"
           />
           <path
-            d="M7 18a4 4 0 018 0M25 18a4 4 0 018 0"
-            stroke={stroke}
-            strokeWidth="1.75"
+            d="M20 30c.7-3.8 2.5-5.5 5-5.5s4 1.8 4.6 5.5"
+            stroke={ink}
+            strokeWidth="1.5"
             strokeLinecap="round"
+            fill="none"
           />
-          <circle cx="32" cy="12" r="2" fill="#FFD400" />
         </svg>
       );
     case 'curated':
       return (
         <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
-          <rect x="6" y="8" width="12" height="12" rx="1.5" stroke={stroke} strokeWidth="1.75" />
-          <rect x="22" y="8" width="12" height="12" rx="1.5" stroke={stroke} strokeWidth="1.75" />
-          <rect x="14" y="20" width="12" height="12" rx="1.5" stroke={stroke} strokeWidth="1.75" />
-          <path d="M10 14h4M26 14h4M18 26h4" stroke="#FFD400" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="20" cy="20" r="16" fill={accent} opacity="0.18" />
+          <rect x="11" y="14" width="18" height="14" rx="2" fill={accent} opacity="0.5" stroke={ink} strokeWidth="1.4" />
+          <path d="M11 19h18" stroke={ink} strokeWidth="1.4" />
+          <path d="M20 14v14" stroke={ink} strokeWidth="1.4" />
+          <path d="M16 14c0-2.5 1.8-4 4-4s4 1.5 4 4" stroke={ink} strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       );
     default:
@@ -103,15 +111,12 @@ export function PromisePlatformIcon({ id, className }: { id: PromiseIconId; clas
 }
 
 export function PromiseStatIcon({ id, className }: { id: PromiseStatIconId; className?: string }) {
+  const stroke = 'currentColor';
   switch (id) {
     case 'brands':
       return (
         <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden>
-          <path
-            d="M8 10h16v14a2 2 0 01-2 2H10a2 2 0 01-2-2V10z"
-            stroke={stroke}
-            strokeWidth="1.6"
-          />
+          <path d="M8 10h16v14a2 2 0 01-2 2H10a2 2 0 01-2-2V10z" stroke={stroke} strokeWidth="1.6" />
           <path d="M12 10V8a4 4 0 018 0v2" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
           <circle cx="16" cy="18" r="2.5" fill="#FFD400" opacity="0.9" />
         </svg>
@@ -121,18 +126,8 @@ export function PromiseStatIcon({ id, className }: { id: PromiseStatIconId; clas
         <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden>
           <circle cx="11" cy="11" r="3.5" stroke={stroke} strokeWidth="1.6" />
           <circle cx="21" cy="12" r="3" stroke={stroke} strokeWidth="1.6" />
-          <path
-            d="M4 26c1-5 3.5-7.5 7-7.5S17 21 18 26"
-            stroke={stroke}
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-          <path
-            d="M16 26c.8-4 2.8-6 5-6s4 2 4.8 6"
-            stroke={stroke}
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
+          <path d="M4 26c1-5 3.5-7.5 7-7.5S17 21 18 26" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M16 26c.8-4 2.8-6 5-6s4 2 4.8 6" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       );
     case 'toys':

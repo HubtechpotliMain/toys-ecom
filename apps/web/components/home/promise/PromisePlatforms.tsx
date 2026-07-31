@@ -1,38 +1,72 @@
 'use client';
 
-import { cn } from '@/lib/utils';
+import { Fragment } from 'react';
 import { PROMISE_PLATFORMS } from './promise-data';
-import { PromiseCard } from './PromiseCard';
+import {
+  PromiseCard,
+  PromiseRailConnector,
+  PromiseVerticalRail,
+} from './PromiseCard';
 
 /**
- * Mobile: horizontal snap rail (no grid).
- * Desktop: editorial asymmetric 12-col — 3 equal, then wide+medium, then centered.
+ * Desktop (lg+): one connected horizontal railway of 6 station tickets.
+ * Mobile/tablet: vertical metro timeline — all visible, no horizontal scroll.
  */
 export function PromisePlatforms() {
-  const [a, b, c, d, e, f] = PROMISE_PLATFORMS;
-
   return (
     <div className="mt-10 md:mt-12">
-      <div
-        className={cn(
-          '-mx-4 flex gap-3 overflow-x-auto px-4 pb-1',
-          'snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          'md:hidden',
-        )}
-      >
+      {/* Mobile / tablet — vertical railway */}
+      <ol className="mx-auto flex max-w-md flex-col lg:hidden">
         {PROMISE_PLATFORMS.map((platform, index) => (
-          <PromiseCard key={platform.id} platform={platform} index={index} />
+          <li key={platform.id} className="flex flex-col">
+            <PromiseCard platform={platform} index={index} layout="mobile" />
+            {index < PROMISE_PLATFORMS.length - 1 ? <PromiseVerticalRail /> : null}
+          </li>
         ))}
-      </div>
+      </ol>
 
-      <div className="hidden md:grid md:grid-cols-12 md:gap-4 lg:gap-5">
-        {a ? <PromiseCard platform={a} index={0} className="md:col-span-4" /> : null}
-        {b ? <PromiseCard platform={b} index={1} className="md:col-span-4" /> : null}
-        {c ? <PromiseCard platform={c} index={2} className="md:col-span-4" /> : null}
-        {d ? <PromiseCard platform={d} index={3} className="md:col-span-7" /> : null}
-        {e ? <PromiseCard platform={e} index={4} className="md:col-span-5" /> : null}
-        {f ? <PromiseCard platform={f} index={5} className="md:col-span-6 md:col-start-4" /> : null}
+      {/* Desktop — single connected row */}
+      <div className="hidden lg:block">
+        <div className="mb-3 flex items-center justify-between px-1" aria-hidden>
+          <svg className="h-3.5 w-7 text-foreground/35" viewBox="0 0 28 12" fill="none">
+            <rect x="1" y="2" width="16" height="7" rx="1.5" fill="currentColor" />
+            <path d="M17 4h5l3 3v2H17V4z" fill="#FFD400" stroke="currentColor" strokeWidth="0.8" />
+            <circle cx="6" cy="10" r="1.6" fill="currentColor" />
+            <circle cx="13" cy="10" r="1.6" fill="currentColor" />
+            <circle cx="22" cy="10" r="1.3" fill="currentColor" />
+          </svg>
+          <div
+            className="mx-3 h-[2px] flex-1"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(90deg, rgba(11,18,32,0.18) 0 4px, transparent 4px 9px)',
+            }}
+          />
+          <svg className="h-3.5 w-7 text-foreground/35" viewBox="0 0 28 12" fill="none">
+            <rect x="1" y="2" width="16" height="7" rx="1.5" fill="currentColor" />
+            <path d="M17 4h5l3 3v2H17V4z" fill="#FFD400" stroke="currentColor" strokeWidth="0.8" />
+            <circle cx="6" cy="10" r="1.6" fill="currentColor" />
+            <circle cx="13" cy="10" r="1.6" fill="currentColor" />
+            <circle cx="22" cy="10" r="1.3" fill="currentColor" />
+          </svg>
+        </div>
+
+        <ul className="flex w-full items-stretch gap-0">
+          {PROMISE_PLATFORMS.map((platform, index) => (
+            <Fragment key={platform.id}>
+              <li className="min-w-0 flex-1">
+                <PromiseCard platform={platform} index={index} layout="desktop" />
+              </li>
+              {index < PROMISE_PLATFORMS.length - 1 ? (
+                <li className="flex shrink-0 list-none" aria-hidden>
+                  <PromiseRailConnector />
+                </li>
+              ) : null}
+            </Fragment>
+          ))}
+        </ul>
       </div>
     </div>
   );
 }
+
