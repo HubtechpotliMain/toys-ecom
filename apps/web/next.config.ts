@@ -17,12 +17,11 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
-    optimizePackageImports: ['lucide-react', 'framer-motion', '@tanstack/react-query'],
-  },
-  modularizeImports: {
-    'lucide-react': {
-      transform: 'lucide-react/dist/esm/icons/{{kebabCase member}}',
-    },
+    // Do not include framer-motion — optimizePackageImports breaks `motion.*`
+    // (renders as undefined → prerender "Element type is invalid").
+    // Do not also use modularizeImports for lucide-react — it conflicts with this
+    // and can leave icons undefined at prerender time.
+    optimizePackageImports: ['lucide-react', '@tanstack/react-query'],
   },
   async headers() {
     return [
