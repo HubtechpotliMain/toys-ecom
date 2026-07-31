@@ -3,16 +3,14 @@ import { Card, CardContent, CardHeader } from '@repo/ui/card';
 
 export function StatCardSkeleton() {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-4 w-4" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-8 w-32" />
-        <Skeleton className="mt-2 h-3 w-20" />
-      </CardContent>
-    </Card>
+    <div className="rounded-[10px] border border-black/[0.04] bg-card p-5 shadow-soft">
+      <div className="mb-3 flex items-center justify-between">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-8 w-8 rounded-lg" />
+      </div>
+      <Skeleton className="h-9 w-20" />
+      <Skeleton className="mt-2 h-3 w-16" />
+    </div>
   );
 }
 

@@ -36,7 +36,6 @@ export function Sidebar() {
     }
   }, [isError, error, router]);
 
-  // Prefer live /auth/me; fall back to cached permissions so nav never blanks during load.
   const effectiveAdmin = admin ?? cachedProfile;
   const permissionsReady = Boolean(admin) || (profileHydrated && Boolean(cachedProfile));
   const permissions = effectiveAdmin?.permissions ?? [];
@@ -50,11 +49,11 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        'flex h-screen flex-col border-r bg-card transition-all duration-300',
+        'm-3 flex h-[calc(100vh-1.5rem)] flex-col rounded-[10px] bg-[var(--admin-sidebar-bg,#FFFBEA)] shadow-soft transition-all duration-300',
         collapsed ? 'w-16' : 'w-64',
       )}
     >
-      <div className="flex h-16 items-center justify-between border-b px-4">
+      <div className="flex h-16 items-center justify-between px-4">
         <Link href="/dashboard" className="flex items-center gap-2 overflow-hidden">
           <BrandLogo variant={collapsed ? 'mark' : 'full'} className={collapsed ? 'h-8' : 'h-9'} />
         </Link>
@@ -68,17 +67,16 @@ export function Sidebar() {
         </Button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3">
+      <nav className="flex-1 overflow-y-auto px-3 pb-3">
         {!permissionsReady && !collapsed ? (
           <div className="space-y-3 px-3 py-2">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-8 animate-pulse rounded-md bg-muted" />
+              <div key={i} className="h-8 animate-pulse rounded-md bg-black/[0.04]" />
             ))}
           </div>
         ) : (
           navigation.map((group) => {
             const items = group.items.filter((item) =>
-              // Until profile is known, show ungated items only; once known, apply RBAC.
               !permissionsReady
                 ? !item.permission
                 : canAccessNavItem(item, permissions, role),
@@ -102,14 +100,19 @@ export function Sidebar() {
                           href={item.href}
                           title={collapsed ? item.title : undefined}
                           className={cn(
-                            'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                             isActive
-                              ? 'bg-joy-700 text-white'
-                              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:bg-black/[0.04] hover:text-foreground',
                             collapsed && 'justify-center px-2',
                           )}
                         >
-                          <Icon className="h-4 w-4 shrink-0" />
+                          <Icon
+                            className={cn(
+                              'h-4 w-4 shrink-0',
+                              isActive ? 'text-primary-foreground' : 'text-muted-foreground',
+                            )}
+                          />
                           {!collapsed && <span>{item.title}</span>}
                         </Link>
                       </li>
@@ -122,7 +125,7 @@ export function Sidebar() {
         )}
       </nav>
 
-      <div className="border-t p-3">
+      <div className="px-3 pb-3">
         {!collapsed && effectiveAdmin && (
           <div className="mb-3 px-3">
             <p className="truncate text-sm font-medium">

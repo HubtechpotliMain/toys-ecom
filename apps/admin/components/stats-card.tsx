@@ -1,2 +1,2 @@
-export { StatCard as StatsCard } from '@repo/ui/stat-card';
-export type { StatCardProps as StatsCardProps } from '@repo/ui/stat-card';
+export { SoftStatCard as StatsCard } from '@/components/soft-stat-card';
+export type { SoftStatCardProps as StatsCardProps } from '@/components/soft-stat-card';

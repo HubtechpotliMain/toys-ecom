@@ -1,0 +1,77 @@
+/**
+ * Admin-only enterprise theme. Overrides shared storefront tokens.
+ * Scoped to html[data-app="admin"] so apps/web is unaffected.
+ */
+
+html[data-app='admin'] {
+  /* Surfaces */
+  --surface-cloud: 220 14% 98%; /* #F8F9FB */
+  --surface-snow: 0 0% 100%; /* #FFFFFF */
+  --surface-mist: 220 13% 95%; /* soft gray */
+  --surface-ink: 220 39% 11%; /* #111827 */
+  --surface-ink-muted: 220 9% 46%; /* #6B7280 */
+
+  /* Accent yellow #FFD400 */
+  --admin-accent: 50 100% 50%;
+  --admin-sidebar: 48 100% 95%; /* #FFFBEA */
+
+  --background: 220 14% 98%;
+  --foreground: 220 39% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 220 39% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 220 39% 11%;
+
+  /* Yellow primary with dark text for contrast */
+  --primary: 50 100% 50%;
+  --primary-foreground: 220 39% 11%;
+
+  --secondary: 220 13% 95%;
+  --secondary-foreground: 220 39% 11%;
+  --muted: 220 13% 95%;
+  --muted-foreground: 220 9% 46%;
+  --accent: 48 100% 95%;
+  --accent-foreground: 220 39% 11%;
+
+  --destructive: 0 84% 60%; /* #EF4444 */
+  --destructive-foreground: 0 0% 100%;
+  --success: 142 71% 45%; /* #22C55E */
+  --success-foreground: 0 0% 100%;
+  --warning: 38 92% 50%; /* #F59E0B */
+  --warning-foreground: 0 0% 10%;
+  --info: 217 91% 60%; /* #3B82F6 */
+  --info-foreground: 0 0% 100%;
+
+  /* Near-invisible borders + soft surfaces */
+  --border: 0 0% 92%; /* #EAEAEA */
+  --input: 0 0% 92%;
+  --ring: 50 100% 50%;
+
+  --radius-friendly: 0.625rem; /* 10px */
+  --radius-button: 0.5rem;
+  --radius: 0.5rem;
+  --kj-radius-card: 0.625rem;
+  --kj-radius-button: 0.5rem;
+
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --shadow-lift: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-floating: 0 12px 28px rgba(0, 0, 0, 0.08);
+
+  --admin-sidebar-bg: #fffbea;
+}
+
+html[data-app='admin'] body {
+  background-color: #f8f9fb;
+  color: #111827;
+}
+
+/* Soft cards: barely-there border + soft shadow */
+html[data-app='admin'] .rounded-card,
+html[data-app='admin'] [class*='rounded-card'] {
+  border-color: rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-soft);
+}
+
+html[data-app='admin'] .shadow-soft {
+  box-shadow: var(--shadow-soft);
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Manrope } from 'next/font/google';
 import '@repo/ui/globals.css';
+import './admin-theme.css';
 import { Providers } from './providers';
 
 const display = Manrope({ subsets: ['latin'], variable: '--font-display' });
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-app="admin" suppressHydrationWarning>
       <body className={`${display.variable} ${inter.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
       </body>
