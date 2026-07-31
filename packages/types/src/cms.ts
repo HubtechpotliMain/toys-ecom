@@ -380,6 +380,88 @@ export interface AdminTrustedBrandsPayload {
   brands: AdminTrustedBrandRow[];
 }
 
+/** Choose Your Adventure — lifestyle campaign cards */
+export const adventureSectionConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  heading: z.string().min(1).max(120).default('Choose Your Adventure'),
+  subtitle: z
+    .string()
+    .max(300)
+    .default('Discover toys that match every imagination.'),
+  viewAllLabel: z.string().max(40).default('View All'),
+  viewAllHref: z.string().max(500).default('/explore'),
+  showDecorations: z.boolean().default(true),
+});
+
+export const adventureCampaignInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  desktopImageUrl: z.string().max(2000).nullable().optional(),
+  mobileImageUrl: z.string().max(2000).nullable().optional(),
+  title: z.string().min(1).max(120),
+  subtitle: z.string().max(200).nullable().optional(),
+  badge: z.string().max(40).nullable().optional(),
+  ctaLabel: z.string().max(40).default('Explore'),
+  href: z.string().max(500).nullable().optional(),
+  collectionId: z.string().uuid().nullable().optional(),
+  sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+  isActive: z.boolean().default(true),
+  startsAt: z.string().nullable().optional(),
+  endsAt: z.string().nullable().optional(),
+  overlayOpacity: z.coerce.number().min(0).max(1).default(0.7),
+  textPosition: z.enum(['top', 'center', 'bottom']).default('bottom'),
+  accentColor: z.string().max(32).nullable().optional(),
+});
+
+export const replaceAdventureSectionSchema = z.object({
+  config: adventureSectionConfigSchema,
+  campaigns: z.array(adventureCampaignInputSchema).max(24),
+});
+
+export type AdventureSectionConfig = z.infer<typeof adventureSectionConfigSchema>;
+export type AdventureCampaignInput = z.infer<typeof adventureCampaignInputSchema>;
+export type ReplaceAdventureSectionInput = z.infer<typeof replaceAdventureSectionSchema>;
+
+export const DEFAULT_ADVENTURE_SECTION_CONFIG: AdventureSectionConfig = {
+  enabled: true,
+  heading: 'Choose Your Adventure',
+  subtitle: 'Discover toys that match every imagination.',
+  viewAllLabel: 'View All',
+  viewAllHref: '/explore',
+  showDecorations: true,
+};
+
+export interface AdventureCampaignCard {
+  id: string;
+  desktopImageUrl: string | null;
+  mobileImageUrl: string | null;
+  title: string;
+  subtitle: string | null;
+  badge: string | null;
+  ctaLabel: string;
+  href: string;
+  collectionId: string | null;
+  sortOrder: number;
+  overlayOpacity: number;
+  textPosition: 'top' | 'center' | 'bottom';
+  accentColor: string | null;
+}
+
+export interface AdventureSectionPayload extends AdventureSectionConfig {
+  campaigns: AdventureCampaignCard[];
+}
+
+export interface AdminAdventureCampaignRow extends AdventureCampaignCard {
+  isActive: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface AdminAdventureSectionPayload {
+  sectionId: string | null;
+  config: AdventureSectionConfig;
+  campaigns: AdminAdventureCampaignRow[];
+}
+
 export interface HeroSection {
   id: string;
   title: string;
@@ -470,5 +552,6 @@ export interface HomepageData {
   announcements: string[];
   shopByCategory: ShopByCategoryPayload | null;
   trustedBrands: TrustedBrandsPayload | null;
+  chooseYourAdventure: AdventureSectionPayload | null;
   bannerSlots?: HomepageBannersPayload;
 }

@@ -19,6 +19,7 @@ export class CmsController {
   @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
   @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
   @Public() @Get('homepage/trusted-brands') homepageTrustedBrands() { return this.cms.getTrustedBrands(); }
+  @Public() @Get('homepage/choose-your-adventure') homepageAdventure() { return this.cms.getChooseYourAdventure(); }
 
   @Public()
   @OptionalAuth()
@@ -173,6 +174,12 @@ export class CmsController {
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/trusted-brands') updateTrustedBrands(@Body() body: unknown) {
     return this.cms.replaceTrustedBrands(body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/homepage/choose-your-adventure') adminAdventure() {
+    return this.cms.getAdminChooseYourAdventure();
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/choose-your-adventure') updateAdventure(@Body() body: unknown) {
+    return this.cms.replaceChooseYourAdventure(body);
   }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/banners') adminBanners(@Query('q') q?: string) {

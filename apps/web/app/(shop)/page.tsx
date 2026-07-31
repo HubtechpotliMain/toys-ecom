@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
-import { getHomepageData, getDiscoveryNav, getHomepageBanners } from '@/lib/homepage';
+import { getHomepageData, getHomepageBanners } from '@/lib/homepage';
 import { cmsApi } from '@/lib/api';
 import { Hero } from '@/components/hero/Hero';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
@@ -13,11 +13,8 @@ import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeR
 import { HomeSectionRenderer } from '@/components/banners/HomeSectionRenderer';
 import { HomepageBannerProvider } from '@/components/banners/HomepageBannerProvider';
 
-const ChooseJourneySection = dynamic(() =>
-  import('@/components/homepage/choose-journey').then((m) => m.ChooseJourneySection),
-);
-const ShopByPassion = dynamic(() =>
-  import('@/components/home/ShopByPassion').then((m) => m.ShopByPassion),
+const ChooseYourAdventure = dynamic(() =>
+  import('@/components/home/ChooseYourAdventure').then((m) => m.ChooseYourAdventure),
 );
 const ShopByAge = dynamic(() => import('@/components/home/ShopByAge').then((m) => m.ShopByAge));
 const FeaturedCollections = dynamic(() =>
@@ -62,9 +59,8 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [data, discovery, cmsHome, banners] = await Promise.all([
+  const [data, cmsHome, banners] = await Promise.all([
     getHomepageData(),
-    getDiscoveryNav(),
     cmsApi.getCmsHomepage().catch(() => ({ data: null })),
     getHomepageBanners(),
   ]);
@@ -195,14 +191,6 @@ export default async function HomePage() {
             node: replaceHeroWithBanners ? null : <Hero />,
           },
           {
-            key: 'journey',
-            node: (
-              <LazySection minHeight="20rem">
-                <ChooseJourneySection />
-              </LazySection>
-            ),
-          },
-          {
             key: 'categories',
             node: <ShopByCategorySection data={data.shopByCategory} />,
           },
@@ -252,10 +240,10 @@ export default async function HomePage() {
             ),
           },
           {
-            key: 'shop_by_passion',
+            key: 'choose_your_adventure',
             node: (
               <LazySection>
-                <ShopByPassion interests={discovery?.interest ?? []} />
+                <ChooseYourAdventure data={data.chooseYourAdventure ?? null} />
               </LazySection>
             ),
           },

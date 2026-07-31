@@ -1,14 +1,19 @@
 import { forwardRef, Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import {
+  DEFAULT_ADVENTURE_SECTION_CONFIG,
   DEFAULT_SHOP_BY_CATEGORY_CONFIG,
   DEFAULT_SITE_CHROME,
   DEFAULT_TRUSTED_BRANDS_CONFIG,
   SITE_CHROME_SETTING_KEY,
+  adventureSectionConfigSchema,
+  replaceAdventureSectionSchema,
   replaceShopByCategorySchema,
   replaceTrustedBrandsSchema,
   shopByCategoryConfigSchema,
   siteChromeSchema,
   trustedBrandsConfigSchema,
+  type AdventureSectionConfig,
+  type AdventureSectionPayload,
   type ShopByCategoryConfig,
   type ShopByCategoryPayload,
   type SiteChromeConfig,
@@ -41,6 +46,15 @@ const DEFAULT_ANNOUNCEMENTS = [
 
 const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
 const TRUSTED_BRANDS_TYPE = 'trusted_brands';
+const ADVENTURE_TYPE = 'choose_your_adventure';
+
+const DEFAULT_ADVENTURE_SEED = [
+  { title: 'BUILD\nTHE\nFUTURE', href: '/explore/interest/building-blocks', ctaLabel: 'Explore' },
+  { title: 'RACE\nTO\nWIN', href: '/explore/interest/cars-vehicles', ctaLabel: 'Explore' },
+  { title: 'CREATE\nWITHOUT\nLIMITS', href: '/explore/interest/arts-crafts', ctaLabel: 'Explore' },
+  { title: 'DISCOVER\nSCIENCE', href: '/explore/interest/stem-learning', ctaLabel: 'Explore' },
+  { title: 'OUTDOOR\nADVENTURES', href: '/explore/interest/outdoor-play', ctaLabel: 'Explore' },
+] as const;
 
 function parseShopByCategoryConfig(raw: string | null | undefined): ShopByCategoryConfig {
   try {
@@ -63,6 +77,18 @@ function parseTrustedBrandsConfig(raw: string | null | undefined): TrustedBrands
     });
   } catch {
     return { ...DEFAULT_TRUSTED_BRANDS_CONFIG };
+  }
+}
+
+function parseAdventureConfig(raw: string | null | undefined): AdventureSectionConfig {
+  try {
+    const parsed = raw ? JSON.parse(raw) : {};
+    return adventureSectionConfigSchema.parse({
+      ...DEFAULT_ADVENTURE_SECTION_CONFIG,
+      ...parsed,
+    });
+  } catch {
+    return { ...DEFAULT_ADVENTURE_SECTION_CONFIG };
   }
 }
 
@@ -160,6 +186,7 @@ export class CmsService {
     // Isolated so CMS/mapping failures never blank the whole homepage
     const shopByCategory = await this.getShopByCategory();
     const trustedBrands = await this.getTrustedBrands();
+    const chooseYourAdventure = await this.getChooseYourAdventure();
 
     // Isolate brands: missing sort_order (or brands query failure) must not
     // take down categories / product rails via Promise.all.
@@ -208,6 +235,7 @@ export class CmsService {
       announcements,
       shopByCategory,
       trustedBrands,
+      chooseYourAdventure,
     };
   }
 
@@ -447,6 +475,174 @@ export class CmsService {
     await this.repo.replaceHomepageBrandItems(section.id, items);
     this.bumpCache('homepage_trusted_brands');
     return this.getAdminTrustedBrands();
+  }
+
+  async getChooseYourAdventure(): Promise<AdventureSectionPayload> {
+    try {
+      return await this.loadChooseYourAdventure();
+    } catch (err) {
+      console.error('[cms] getChooseYourAdventure failed', err);
+      return { ...DEFAULT_ADVENTURE_SECTION_CONFIG, enabled: false, campaigns: [] };
+    }
+  }
+
+  private resolveAdventureHref(row: {
+    href: string | null;
+    collectionId: string | null;
+    collectionSlug: string | null;
+  }): string {
+    if (row.collectionId && row.collectionSlug) {
+      return `/collections/${row.collectionSlug}`;
+    }
+    if (row.href?.trim()) return row.href.trim();
+    return '/explore';
+  }
+
+  private isAdventureLive(row: {
+    isActive: boolean;
+    startsAt: Date | null;
+    endsAt: Date | null;
+  }, now = new Date()): boolean {
+    if (!row.isActive) return false;
+    if (row.startsAt && row.startsAt > now) return false;
+    if (row.endsAt && row.endsAt < now) return false;
+    return true;
+  }
+
+  private mapAdventureCard(row: {
+    id: string;
+    desktopImageUrl: string | null;
+    mobileImageUrl: string | null;
+    title: string;
+    subtitle: string | null;
+    badge: string | null;
+    ctaLabel: string;
+    href: string | null;
+    collectionId: string | null;
+    collectionSlug: string | null;
+    sortOrder: number;
+    overlayOpacity: number;
+    textPosition: string;
+    accentColor: string | null;
+  }) {
+    const textPosition =
+      row.textPosition === 'top' || row.textPosition === 'center' || row.textPosition === 'bottom'
+        ? row.textPosition
+        : 'bottom';
+    return {
+      id: row.id,
+      desktopImageUrl: row.desktopImageUrl,
+      mobileImageUrl: row.mobileImageUrl,
+      title: row.title,
+      subtitle: row.subtitle,
+      badge: row.badge,
+      ctaLabel: row.ctaLabel || 'Explore',
+      href: this.resolveAdventureHref(row),
+      collectionId: row.collectionId,
+      sortOrder: row.sortOrder,
+      overlayOpacity: Math.min(1, Math.max(0, (row.overlayOpacity ?? 70) / 100)),
+      textPosition: textPosition as 'top' | 'center' | 'bottom',
+      accentColor: row.accentColor,
+    };
+  }
+
+  private async ensureAdventureSection() {
+    let [section] = await this.repo.findHomepageSectionByType(ADVENTURE_TYPE);
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: ADVENTURE_TYPE,
+        title: DEFAULT_ADVENTURE_SECTION_CONFIG.heading,
+        config: JSON.stringify(DEFAULT_ADVENTURE_SECTION_CONFIG),
+        sortOrder: 35,
+        isActive: true,
+      });
+      section = created!;
+    }
+    return section;
+  }
+
+  private async loadChooseYourAdventure(): Promise<AdventureSectionPayload> {
+    const section = await this.ensureAdventureSection();
+    const config = parseAdventureConfig(section.config);
+    if (!config.enabled || !section.isActive) {
+      return { ...config, enabled: false, campaigns: [] };
+    }
+
+    let rows = await this.repo.listAdventureItems(section.id);
+    if (rows.length === 0) {
+      await this.repo.replaceAdventureItems(
+        section.id,
+        DEFAULT_ADVENTURE_SEED.map((seed, sortOrder) => ({
+          title: seed.title,
+          ctaLabel: seed.ctaLabel,
+          href: seed.href,
+          sortOrder,
+          isActive: true,
+          overlayOpacity: 70,
+          textPosition: 'bottom',
+        })),
+      );
+      rows = await this.repo.listAdventureItems(section.id);
+    }
+
+    const now = new Date();
+    const campaigns = rows
+      .filter((r) => this.isAdventureLive(r, now))
+      .map((r) => this.mapAdventureCard(r));
+
+    return { ...config, enabled: true, campaigns };
+  }
+
+  async getAdminChooseYourAdventure() {
+    const section = await this.ensureAdventureSection();
+    const config = parseAdventureConfig(section.config);
+    const rows = await this.repo.listAdventureItems(section.id);
+
+    return {
+      sectionId: section.id,
+      config,
+      campaigns: rows.map((r) => ({
+        ...this.mapAdventureCard(r),
+        isActive: Boolean(r.isActive),
+        startsAt: r.startsAt ? r.startsAt.toISOString() : null,
+        endsAt: r.endsAt ? r.endsAt.toISOString() : null,
+      })),
+    };
+  }
+
+  async replaceChooseYourAdventure(body: unknown) {
+    const input = replaceAdventureSectionSchema.parse(body);
+    const section = await this.ensureAdventureSection();
+
+    await this.repo.updateHomepage(section.id, {
+      title: input.config.heading,
+      config: JSON.stringify(input.config),
+      isActive: input.config.enabled,
+    });
+
+    await this.repo.replaceAdventureItems(
+      section.id,
+      input.campaigns.map((c, index) => ({
+        desktopImageUrl: c.desktopImageUrl ?? null,
+        mobileImageUrl: c.mobileImageUrl ?? null,
+        title: c.title,
+        subtitle: c.subtitle ?? null,
+        badge: c.badge ?? null,
+        ctaLabel: c.ctaLabel || 'Explore',
+        href: c.href ?? null,
+        collectionId: c.collectionId ?? null,
+        sortOrder: c.sortOrder ?? index,
+        isActive: c.isActive ?? true,
+        startsAt: c.startsAt ? new Date(c.startsAt) : null,
+        endsAt: c.endsAt ? new Date(c.endsAt) : null,
+        overlayOpacity: Math.round((c.overlayOpacity ?? 0.7) * 100),
+        textPosition: c.textPosition ?? 'bottom',
+        accentColor: c.accentColor ?? null,
+      })),
+    );
+
+    this.bumpCache('homepage_choose_your_adventure');
+    return this.getAdminChooseYourAdventure();
   }
 
   listBlogs() { return this.repo.listBlogs(); }

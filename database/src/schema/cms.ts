@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { id, timestamps, softDelete } from './_shared';
-import { brands, categories, tags } from './catalog';
+import { brands, categories, collections, tags } from './catalog';
 
 /** @deprecated Legacy flat banners — prefer banner_slots + banner_items */
 export const banners = pgTable(
@@ -192,9 +192,40 @@ export const homepageBrandItems = pgTable(
   ],
 );
 
+/** Lifestyle campaign cards for Choose Your Adventure */
+export const homepageAdventureItems = pgTable(
+  'homepage_adventure_items',
+  {
+    id: id(),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => homepageSections.id, { onDelete: 'cascade' }),
+    desktopImageUrl: text('desktop_image_url'),
+    mobileImageUrl: text('mobile_image_url'),
+    title: varchar('title', { length: 120 }).notNull(),
+    subtitle: varchar('subtitle', { length: 200 }),
+    badge: varchar('badge', { length: 40 }),
+    ctaLabel: varchar('cta_label', { length: 40 }).notNull().default('Explore'),
+    href: text('href'),
+    collectionId: uuid('collection_id').references(() => collections.id, { onDelete: 'set null' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    overlayOpacity: integer('overlay_opacity').notNull().default(70),
+    textPosition: varchar('text_position', { length: 16 }).notNull().default('bottom'),
+    accentColor: varchar('accent_color', { length: 32 }),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_homepage_adventure_items_section_order').on(table.sectionId, table.sortOrder),
+  ],
+);
+
 export const homepageSectionsRelations = relations(homepageSections, ({ many }) => ({
   categoryItems: many(homepageCategoryItems),
   brandItems: many(homepageBrandItems),
+  adventureItems: many(homepageAdventureItems),
 }));
 
 export const homepageCategoryItemsRelations = relations(homepageCategoryItems, ({ one }) => ({
@@ -216,6 +247,17 @@ export const homepageBrandItemsRelations = relations(homepageBrandItems, ({ one 
   brand: one(brands, {
     fields: [homepageBrandItems.brandId],
     references: [brands.id],
+  }),
+}));
+
+export const homepageAdventureItemsRelations = relations(homepageAdventureItems, ({ one }) => ({
+  section: one(homepageSections, {
+    fields: [homepageAdventureItems.sectionId],
+    references: [homepageSections.id],
+  }),
+  collection: one(collections, {
+    fields: [homepageAdventureItems.collectionId],
+    references: [collections.id],
   }),
 }));
 

@@ -4,14 +4,13 @@ import { BannerRenderer } from './BannerRenderer';
 
 export type HomeSectionKey =
   | 'hero'
-  | 'journey'
   | 'categories'
   | 'featured_products'
   | 'brands'
   | 'collections'
   | 'new_arrivals'
   | 'shop_by_age'
-  | 'shop_by_passion'
+  | 'choose_your_adventure'
   | 'best_sellers'
   | 'trending'
   | 'why_khilona'

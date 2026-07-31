@@ -23,6 +23,7 @@ const EMPTY_HOMEPAGE: HomepageData = {
   ],
   shopByCategory: null,
   trustedBrands: null,
+  chooseYourAdventure: null,
 };
 
 const EMPTY_BANNERS: HomepageBannersPayload = {
@@ -41,6 +42,7 @@ export async function getHomepageData(): Promise<HomepageData> {
       ...data,
       shopByCategory: data.shopByCategory ?? null,
       trustedBrands: data.trustedBrands ?? null,
+      chooseYourAdventure: data.chooseYourAdventure ?? null,
     };
   } catch {
     return EMPTY_HOMEPAGE;

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, LayoutGrid, TrainFront } from 'lucide-react';
+import { ArrowRight, Compass, LayoutGrid, TrainFront } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
@@ -13,6 +13,13 @@ const HOMEPAGE_SECTIONS = [
       'Enable the section, edit heading and layout, select categories, and drag to reorder.',
     href: '/homepage/sections/shop-by-category',
     icon: LayoutGrid,
+  },
+  {
+    title: 'Choose Your Adventure',
+    description:
+      'Lifestyle campaign cards — upload images, stacked titles, collection links, schedule, and reorder.',
+    href: '/homepage/sections/choose-your-adventure',
+    icon: Compass,
   },
   {
     title: 'Trusted Brands Junction',

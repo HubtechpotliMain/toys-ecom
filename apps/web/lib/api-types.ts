@@ -156,6 +156,7 @@ export interface HomepageData {
   announcements: string[];
   shopByCategory: ShopByCategoryPayload | null;
   trustedBrands: import('@repo/types').TrustedBrandsPayload | null;
+  chooseYourAdventure: import('@repo/types').AdventureSectionPayload | null;
 }
 
 export interface HomepageCategoryItem {

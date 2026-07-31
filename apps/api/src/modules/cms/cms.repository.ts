@@ -19,7 +19,9 @@ import {
   heroSections,
   homepageCategoryItems,
   homepageBrandItems,
+  homepageAdventureItems,
   homepageSections,
+  collections,
   newsletterSubscribers,
   pages,
   pageVersions,
@@ -205,6 +207,77 @@ export class CmsRepository {
         row: r.row,
         sortOrder: r.sortOrder,
         isActive: true,
+      })),
+    );
+  }
+
+  listAdventureItems(sectionId: string) {
+    return this.db
+      .select({
+        id: homepageAdventureItems.id,
+        desktopImageUrl: homepageAdventureItems.desktopImageUrl,
+        mobileImageUrl: homepageAdventureItems.mobileImageUrl,
+        title: homepageAdventureItems.title,
+        subtitle: homepageAdventureItems.subtitle,
+        badge: homepageAdventureItems.badge,
+        ctaLabel: homepageAdventureItems.ctaLabel,
+        href: homepageAdventureItems.href,
+        collectionId: homepageAdventureItems.collectionId,
+        collectionSlug: collections.slug,
+        sortOrder: homepageAdventureItems.sortOrder,
+        isActive: homepageAdventureItems.isActive,
+        startsAt: homepageAdventureItems.startsAt,
+        endsAt: homepageAdventureItems.endsAt,
+        overlayOpacity: homepageAdventureItems.overlayOpacity,
+        textPosition: homepageAdventureItems.textPosition,
+        accentColor: homepageAdventureItems.accentColor,
+      })
+      .from(homepageAdventureItems)
+      .leftJoin(collections, eq(collections.id, homepageAdventureItems.collectionId))
+      .where(eq(homepageAdventureItems.sectionId, sectionId))
+      .orderBy(asc(homepageAdventureItems.sortOrder));
+  }
+
+  async replaceAdventureItems(
+    sectionId: string,
+    rows: Array<{
+      desktopImageUrl?: string | null;
+      mobileImageUrl?: string | null;
+      title: string;
+      subtitle?: string | null;
+      badge?: string | null;
+      ctaLabel: string;
+      href?: string | null;
+      collectionId?: string | null;
+      sortOrder: number;
+      isActive: boolean;
+      startsAt?: Date | null;
+      endsAt?: Date | null;
+      overlayOpacity: number;
+      textPosition: string;
+      accentColor?: string | null;
+    }>,
+  ) {
+    await this.db.delete(homepageAdventureItems).where(eq(homepageAdventureItems.sectionId, sectionId));
+    if (rows.length === 0) return;
+    await this.db.insert(homepageAdventureItems).values(
+      rows.map((r) => ({
+        sectionId,
+        desktopImageUrl: r.desktopImageUrl ?? null,
+        mobileImageUrl: r.mobileImageUrl ?? null,
+        title: r.title,
+        subtitle: r.subtitle ?? null,
+        badge: r.badge ?? null,
+        ctaLabel: r.ctaLabel || 'Explore',
+        href: r.href ?? null,
+        collectionId: r.collectionId ?? null,
+        sortOrder: r.sortOrder,
+        isActive: r.isActive,
+        startsAt: r.startsAt ?? null,
+        endsAt: r.endsAt ?? null,
+        overlayOpacity: r.overlayOpacity,
+        textPosition: r.textPosition,
+        accentColor: r.accentColor ?? null,
       })),
     );
   }
