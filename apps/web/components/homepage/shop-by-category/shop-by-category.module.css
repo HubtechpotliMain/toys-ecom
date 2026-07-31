@@ -9,9 +9,9 @@
   overflow-x: clip;
   overflow-y: visible;
   background:
-    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(249, 115, 22, 0.04) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 45% at 0% 100%, rgba(15, 23, 42, 0.035) 0%, transparent 50%),
-    linear-gradient(180deg, #ffffff 0%, #faf8f5 48%, #f7f4ef 100%);
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(255, 212, 0, 0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 45% at 0% 100%, rgba(17, 24, 39, 0.03) 0%, transparent 50%),
+    linear-gradient(180deg, #ffffff 0%, #faf6ee 48%, #fff8dc 100%);
   padding-block: 72px 96px;
 }
 

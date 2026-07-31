@@ -1,6 +1,8 @@
 # Khilona Junction — Enterprise Design System
 
-The EDS powers every application in this monorepo: customer storefront, admin panel, and future seller/mobile surfaces.
+> **Constitution (supersedes conflicts):** [`docs/design/KHILONA_DESIGN_CONSTITUTION.md`](../design/KHILONA_DESIGN_CONSTITUTION.md)
+
+The EDS powers every application in this monorepo. **Storefront** and **admin** share tokens and typography but use **intentionally different** visual systems (see constitution — Dual design systems).
 
 ## Principles
 
@@ -8,6 +10,7 @@ The EDS powers every application in this monorepo: customer storefront, admin pa
 - **Token-first** — no hardcoded colors or arbitrary spacing in apps
 - **Accessible** — WCAG AA contrast, 44px touch targets, keyboard navigation
 - **Consistent** — Apple polish, Stripe clarity, Linear motion discipline
+- **Anti-template** — never ship default shadcn chrome or identical card grids
 
 ## Quick start
 
@@ -17,7 +20,9 @@ import { Button } from '@repo/ui/button';
 import { ThemeProvider } from '@repo/ui/theme-provider';
 ```
 
-Tokens live in [`packages/config/tokens/`](../../packages/config/tokens/). Brand brief: [`docs/design/design-language.md`](../design/design-language.md).
+Tokens live in [`packages/config/tokens/`](../../packages/config/tokens/). Brand brief: [`docs/design/KHILONA_DESIGN_CONSTITUTION.md`](../design/KHILONA_DESIGN_CONSTITUTION.md).
+
+Admin theme override: [`apps/admin/app/admin-theme.css`](../../apps/admin/app/admin-theme.css).
 
 ## Documentation
 

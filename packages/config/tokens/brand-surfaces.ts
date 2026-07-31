@@ -2,11 +2,15 @@ import { neutral, semanticDark, semanticLight } from './colors';
 
 export const surfaces = {
   light: {
-    cloud: neutral[50],
+    /** Warm cream page background (storefront) */
+    cloud: '#FAF6EE',
+    /** Soft cream band / premium moments */
+    cream: '#FFF8DC',
+    creamMuted: '#FFF7CC',
     snow: '#FFFFFF',
-    mist: neutral[100],
-    ink: neutral[900],
-    inkMuted: neutral[500],
+    mist: '#F5F1E8',
+    ink: '#111827',
+    inkMuted: '#6B7280',
     border: neutral[200],
     glass: semanticLight.glass,
   },

@@ -4,7 +4,7 @@
 **Version:** 1.0 (legacy brief)  
 **Last updated:** July 6, 2026
 
-> **Current source of truth:** [`docs/brand/README.md`](../brand/README.md) — named brand tokens (joy, trust, cloud) and full design language v2.
+> **Current source of truth:** [`KHILONA_DESIGN_CONSTITUTION.md`](./KHILONA_DESIGN_CONSTITUTION.md) — dual systems, anti-AI rules, quality checklist. Brand token details: [`docs/brand/README.md`](../brand/README.md).
 
 Premium visual identity for Khilona Junction. This system must **not** look like a generic AI-generated or default Tailwind template.
 

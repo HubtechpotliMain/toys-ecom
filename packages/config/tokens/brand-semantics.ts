@@ -39,8 +39,8 @@ function scaleToCssVars(scale: ColorScale, prefix: string): Record<string, strin
 
 /** shadcn compatibility: brand → semantic CSS variable mapping */
 export const shadcnAliases = {
-  primary: 'var(--color-joy-700)',
-  accent: 'var(--color-trust-500)',
+  primary: 'var(--color-spark-500)',
+  accent: 'var(--surface-cream)',
   success: 'var(--color-forest-500)',
   warning: 'var(--color-sunrise-500)',
   destructive: 'var(--color-ember-500)',
@@ -58,6 +58,7 @@ export const brandCssVarMap = {
   sky: scaleToCssVars(sky, 'sky'),
   surfaces: {
     '--surface-cloud': hexToHsl(surfaces.light.cloud),
+    '--surface-cream': hexToHsl(surfaces.light.cream),
     '--surface-snow': '0 0% 100%',
     '--surface-mist': hexToHsl(surfaces.light.mist),
     '--surface-ink': hexToHsl(surfaces.light.ink),

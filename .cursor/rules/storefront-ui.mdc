@@ -1,0 +1,33 @@
+---
+description: Storefront UI — cream, Khilona Yellow accent, editorial retail, CMS-first
+globs: apps/web/**/*.{tsx,ts,css},packages/ui/src/patterns/**/*.{tsx,ts}
+alwaysApply: false
+---
+
+# Storefront UI
+
+Follow `docs/design/KHILONA_DESIGN_CONSTITUTION.md`.
+
+## Look
+
+- Backgrounds: warm cream / off-white / soft neutral
+- Cards: white + subtle elevation (not heavy borders)
+- Accent: Khilona Yellow `#FFD400` — emphasis only
+- Text: near black; secondary warm gray
+- Joy orange: supporting / sale energy — not default chrome
+- Railway identity where it fits the story; never cartoonish
+
+## Layout
+
+- Unique layout per section — no clone grids
+- Product rails must differ (editorial vs dense carousel vs campaign)
+- Brand-first heroes; full-bleed when promotional
+- Generous whitespace; editorial typography (max two headline lines)
+
+## CMS
+
+Marketing copy/images/CTAs come from admin/CMS when fields exist. Do not hardcode replaceable content.
+
+## Motion
+
+Communicate, don’t decorate. Prefer Framer Motion / CSS. GPU transforms. No scroll listener spam.

@@ -25,18 +25,21 @@
     --color-sunrise-500: 40 78% 51%;
     --color-ember-500: 0 65% 55%;
     --color-sky-500: 211 84% 53%;
-    /* Bright sale yellow ≈ #FACC15 — secondary accent only (never primary ATC) */
-    --color-spark-400: 48 96% 53%;
-    --color-spark-500: 45 93% 47%;
-    --color-spark-600: 41 90% 40%;
+    /* Khilona Yellow #FFD400 — retail accent (emphasis, never everywhere) */
+    --color-spark-50: 48 100% 96%;
+    --color-spark-100: 48 100% 85%;
+    --color-spark-400: 50 100% 60%;
+    --color-spark-500: 50 100% 50%;
+    --color-spark-600: 48 100% 45%;
     --color-wonder-500: 258 90% 66%;
 
-    /* Brand surfaces */
-    --surface-cloud: 60 14% 98%;
+    /* Brand surfaces — warm cream storefront */
+    --surface-cloud: 40 33% 96%; /* #FAF6EE */
+    --surface-cream: 48 100% 93%; /* #FFF8DC */
     --surface-snow: 0 0% 100%;
-    --surface-mist: 60 7% 96%;
-    --surface-ink: 0 0% 10%;
-    --surface-ink-muted: 0 0% 42%;
+    --surface-mist: 40 25% 94%; /* #F5F1E8 */
+    --surface-ink: 220 39% 11%; /* #111827 */
+    --surface-ink-muted: 220 9% 46%; /* #6B7280 */
 
     --radius-friendly: 0.75rem;
     --radius-button: 0.5rem;
@@ -51,14 +54,15 @@
     --card-foreground: var(--surface-ink);
     --popover: var(--surface-snow);
     --popover-foreground: var(--surface-ink);
-    --primary: var(--color-joy-700);
-    --primary-foreground: 0 0% 100%;
+    /* Storefront primary = Khilona Yellow accent with dark text */
+    --primary: var(--color-spark-500);
+    --primary-foreground: var(--surface-ink);
     --secondary: var(--surface-mist);
     --secondary-foreground: var(--surface-ink);
     --muted: var(--surface-mist);
     --muted-foreground: var(--surface-ink-muted);
-    --accent: 214 100% 97%;
-    --accent-foreground: var(--color-trust-700);
+    --accent: var(--surface-cream);
+    --accent-foreground: var(--surface-ink);
     --destructive: var(--color-ember-500);
     --destructive-foreground: 0 0% 100%;
     --success: var(--color-forest-500);
@@ -67,9 +71,9 @@
     --warning-foreground: 0 0% 10%;
     --info: var(--color-sky-500);
     --info-foreground: 0 0% 100%;
-    --border: 60 7% 91%;
-    --input: 60 7% 91%;
-    --ring: var(--color-joy-500);
+    --border: 40 12% 88%;
+    --input: 40 12% 88%;
+    --ring: var(--color-spark-500);
     --radius: var(--radius-button);
     --kj-radius-card: var(--radius-friendly);
     --kj-radius-button: var(--radius-button);
@@ -91,7 +95,7 @@
     --card-foreground: var(--surface-ink);
     --popover: var(--surface-snow);
     --popover-foreground: var(--surface-ink);
-    --primary: var(--color-joy-700);
+    --primary: var(--color-spark-500);
     --primary-foreground: 0 0% 10%;
     --secondary: 0 0% 14%;
     --secondary-foreground: var(--surface-ink);
@@ -102,7 +106,7 @@
     --destructive: 0 62% 45%;
     --border: 0 0% 16%;
     --input: 0 0% 16%;
-    --ring: var(--color-joy-500);
+    --ring: var(--color-spark-500);
   }
 }
 
@@ -153,7 +157,7 @@
     font-size: 1rem;
     line-height: 1.2;
     font-weight: 700;
-    @apply text-joy-700;
+    @apply text-foreground;
   }
   .text-price-compare {
     font-size: 0.75rem;

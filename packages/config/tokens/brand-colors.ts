@@ -7,8 +7,25 @@ export const joy: ColorScale = primary;
 /** Navy trust blue — parent confidence, logo-aligned */
 export const trust: ColorScale = accent;
 
-/** Energetic highlights — promos, badges */
-export const spark: ColorScale = warning;
+/**
+ * Khilona Yellow — retail accent (#FFD400).
+ * Use for emphasis, CTAs highlights, badges — never wash entire UI.
+ */
+export const spark: ColorScale = {
+  50: '#FFFBEA',
+  100: '#FFF4B3',
+  200: '#FFEE99',
+  300: '#FFE566',
+  400: '#FFDC33',
+  500: '#FFD400',
+  600: '#E6BF00',
+  700: '#B89400',
+  800: '#8A7000',
+  900: '#5C4A00',
+};
+
+/** @deprecated Prefer `spark` — alias for Khilona Yellow retail accent */
+export const khilonaYellow = spark;
 
 /** Soft violet — featured, premium moments */
 export const wonder: ColorScale = {

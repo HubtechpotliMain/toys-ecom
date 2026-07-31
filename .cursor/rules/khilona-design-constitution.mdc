@@ -1,0 +1,42 @@
+---
+description: Khilona Junction Design Constitution — dual systems, anti-AI UI, quality checklist
+alwaysApply: true
+---
+
+# Khilona Junction Design Constitution
+
+Full document: `docs/design/KHILONA_DESIGN_CONSTITUTION.md` (supersedes conflicting brand/EDS docs).
+
+## Dual systems (mandatory)
+
+- **Storefront** (`apps/web`): warm cream, Khilona Yellow accent, railway editorial retail, emotion-driven.
+- **Admin** (`apps/admin`): enterprise SaaS, neutral gray/white, yellow accent only, data-first, **no** railway theme.
+
+Do not make admin look like the storefront or vice versa.
+
+## Never ship AI-template UI
+
+No three identical feature cards, empty white cards, purple meshes, random gradients, glass everywhere, glowing blobs, center-everything, decorative pills, generic CTAs, or repeated identical section grids.
+
+## Before completing any UI
+
+Verify: handcrafted? matches constitution? unnecessary decoration? better layout than a grid? meaningful motion? fast? premium? modern retail (not template)?
+
+If no → redesign before finishing.
+
+## Performance
+
+Server Components by default. Lazy below-fold. `next/image`. Target Lighthouse 95+, LCP &lt; 2.5s, CLS &lt; 0.1.
+
+## Skill workflow (inspirations → project skills)
+
+Do **not** blindly copy external frameworks. Use project skills:
+
+| Inspiration | Project skills |
+|-------------|----------------|
+| Emil Kowalski | `emil-design-eng`, `review-animations`, `improve-animations` |
+| Apple Design | `apple-design` |
+| Taste Skill v2 | `design-taste-frontend`, `output-skill`, `redesign-skill` |
+| Impeccable | `impeccable-workflow` → `/audit` `/polish` `/optimize` `/harden` |
+
+Always bound by `docs/design/KHILONA_DESIGN_CONSTITUTION.md`.

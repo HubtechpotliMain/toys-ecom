@@ -1,0 +1,25 @@
+---
+description: Homepage CMS contracts — preserve admin configurability
+globs: apps/web/app/(shop)/page.tsx,apps/web/components/home/**/*,apps/web/components/homepage/**/*,apps/web/components/hero/**/*,apps/web/components/banners/**
+alwaysApply: false
+---
+
+# Homepage + CMS
+
+## Preserve
+
+- `HomeSectionRenderer` banner before/after injection points
+- CMS composition keys (`shop_by_category`, `product_rail`, `brand_strip`, `featured_collections`, `testimonials`)
+- Admin-managed props: titles, images (breakpoints), CTAs, order, visibility, scheduling
+- Data hooks (`getHomepageData`, banners, PLM/CMS APIs)
+
+## Polish rules
+
+- Redesign layout/typography/motion freely
+- Do **not** hardcode marketing copy that belongs in CMS
+- Differentiate product rails — never four identical carousels
+- Keep `dynamic()` + `LazySection` for below-fold CWV
+
+## Checklist per section
+
+Purpose? Emotion? Action? Railway fit? Premium? Handcrafted? Better layout? Whitespace? Meaningful motion? Performant?

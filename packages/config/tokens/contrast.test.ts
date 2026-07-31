@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { joy, trust } from './brand-colors';
+import { joy, trust, spark } from './brand-colors';
 import { surfaces } from './brand-surfaces';
-import { primary, neutral, semanticLight } from './colors';
+import { primary } from './colors';
 
 function luminance(hex: string): number {
   const n = hex.replace('#', '');
@@ -21,12 +21,16 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe('color contrast (WCAG AA)', () => {
+  it('dark ink on Khilona Yellow (spark-500) meets AA for primary CTA', () => {
+    expect(contrastRatio(surfaces.light.ink, spark[500])).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('joy button text on joy-700 meets AA', () => {
     expect(contrastRatio('#FFFFFF', joy[700])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('body text on cloud surface meets AA', () => {
-    expect(contrastRatio(semanticLight.text, surfaces.light.cloud)).toBeGreaterThanOrEqual(4.5);
+  it('body text on cream cloud surface meets AA', () => {
+    expect(contrastRatio(surfaces.light.ink, surfaces.light.cloud)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('trust-600 on cloud meets AA for large text', () => {

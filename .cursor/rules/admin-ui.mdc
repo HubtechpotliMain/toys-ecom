@@ -1,0 +1,29 @@
+---
+description: Admin UI — enterprise SaaS, neutral surfaces, yellow accent only
+globs: apps/admin/**/*.{tsx,ts,css}
+alwaysApply: false
+---
+
+# Admin UI
+
+Follow dual-system rules in `docs/design/KHILONA_DESIGN_CONSTITUTION.md`.
+
+## Look
+
+- Theme override: `apps/admin/app/admin-theme.css` (`html[data-app="admin"]`)
+- Background: `#FAFAFA` / `#F8F9FB`
+- Cards: white soft surfaces, near-invisible border + soft shadow
+- Sidebar: light cream `#FFFBEA`; active item Khilona Yellow
+- Yellow only for: active nav, primary buttons, chart accents, highlights
+- **No** railway theme, playful illustrations, or storefront emotional chrome
+
+## Patterns
+
+- Data-first density; clear hierarchy
+- Soft StatCards / spacing over heavy boxed borders
+- Productivity over brand spectacle
+
+## Do not
+
+- Import storefront premium doodles / railway hero patterns into admin
+- Wash entire UI yellow

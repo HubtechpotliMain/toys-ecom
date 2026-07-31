@@ -17,15 +17,16 @@ interface ProductRailProps {
   products: ProductListItem[];
   fillFrom?: ProductListItem[][];
   viewAllHref: string;
-  showBrowseFilters?: boolean;
+  /** Visual rhythm — keep rails from looking identical */
+  variant?: 'default' | 'editorial' | 'band';
 }
 
-const BROWSE_FILTERS: { id: BrowseChipId; label: string; emoji: string; href: string }[] = [
-  { id: 'trending', label: 'Trending', emoji: '🔥', href: '/products?sort=popular' },
-  { id: 'bestsellers', label: 'Best Sellers', emoji: '⭐', href: '/collections/best-sellers' },
-  { id: 'new', label: 'New Arrival', emoji: '🆕', href: '/collections/new-arrivals' },
-  { id: 'gifts', label: 'Gifts', emoji: '🎁', href: '/collections/gifts' },
-  { id: 'deals', label: 'Deals', emoji: '⚡', href: '/products?onSale=true' },
+const BROWSE_FILTERS: { id: BrowseChipId; label: string; href: string }[] = [
+  { id: 'trending', label: 'Trending', href: '/products?sort=popular' },
+  { id: 'bestsellers', label: 'Best Sellers', href: '/collections/best-sellers' },
+  { id: 'new', label: 'New Arrival', href: '/collections/new-arrivals' },
+  { id: 'gifts', label: 'Gifts', href: '/collections/gifts' },
+  { id: 'deals', label: 'Deals', href: '/products?onSale=true' },
 ];
 
 function mergeUnique(...lists: ProductListItem[][]): ProductListItem[] {
@@ -47,7 +48,7 @@ function ViewAllLink({ href }: { href: string }) {
     <Button
       asChild
       variant="ghost"
-      className="group font-semibold text-joy-700 hover:bg-transparent hover:text-[#ff7a00]"
+      className="group font-semibold text-foreground hover:bg-transparent hover:text-foreground"
     >
       <Link href={href}>
         View all
@@ -63,11 +64,12 @@ export function ProductRail({
   products,
   fillFrom,
   viewAllHref,
+  variant = 'default',
 }: ProductRailProps) {
   if (!products.length && !(fillFrom?.some((list) => list.length))) return null;
 
-  return (
-    <section className="container mx-auto px-4 py-16 md:py-24">
+  const inner = (
+    <>
       <SectionHeader
         title={title}
         subtitle={subtitle}
@@ -75,13 +77,40 @@ export function ProductRail({
         className="mb-6"
       />
       <ProductCarousel products={products} fillFrom={fillFrom} />
-    </section>
+    </>
   );
+
+  if (variant === 'editorial') {
+    return (
+      <section className="bg-surface-cream/60 py-16 md:py-24">
+        <div className="container mx-auto px-4">
+          <div className="mb-8 max-w-xl">
+            <p className="text-sm font-medium text-muted-foreground">Just arrived</p>
+            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">{title}</h2>
+            {subtitle ? <p className="mt-3 text-base text-muted-foreground">{subtitle}</p> : null}
+            <div className="mt-4">
+              <ViewAllLink href={viewAllHref} />
+            </div>
+          </div>
+          <ProductCarousel products={products} fillFrom={fillFrom} />
+        </div>
+      </section>
+    );
+  }
+
+  if (variant === 'band') {
+    return (
+      <section className="bg-surface-mist/50 py-16 md:py-24">
+        <div className="container mx-auto px-4">{inner}</div>
+      </section>
+    );
+  }
+
+  return <section className="container mx-auto px-4 py-16 md:py-24">{inner}</section>;
 }
 
 /**
- * Featured rail with in-place chip switching (fade + slide) — does not navigate away.
- * Pads sparse featured lists from sibling catalogs so desktop can show 4 + peek.
+ * Featured rail with in-place chip switching — does not navigate away.
  */
 export function FeaturedProducts({
   products,
@@ -93,7 +122,6 @@ export function FeaturedProducts({
   bestSellers?: ProductListItem[];
   newArrivals?: ProductListItem[];
   trending?: ProductListItem[];
-  /** @deprecated use named catalog props */
   fillFrom?: ProductListItem[][];
 }) {
   const catalogs = useMemo(() => {
@@ -150,15 +178,14 @@ export function FeaturedProducts({
                 aria-pressed={isActive}
                 onClick={() => switchChip(filter.id)}
                 className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium',
-                  'border border-transparent transition-all duration-200 ease-out',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7a00]/40',
+                  'inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium',
+                  'transition-colors duration-200 ease-out',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500/50',
                   isActive
-                    ? 'bg-[#ff7a00] text-white shadow-sm'
-                    : 'bg-black/[0.04] text-muted-foreground hover:-translate-y-px hover:bg-black/[0.06] hover:text-foreground',
+                    ? 'bg-primary text-primary-foreground shadow-soft'
+                    : 'bg-black/[0.04] text-muted-foreground hover:bg-black/[0.06] hover:text-foreground',
                 )}
               >
-                <span aria-hidden>{filter.emoji}</span>
                 {filter.label}
               </button>
             );
@@ -169,9 +196,7 @@ export function FeaturedProducts({
       <div
         className={cn(
           'mt-7 transition-all duration-200 ease-out',
-          visible && !pending
-            ? 'translate-y-0 opacity-100'
-            : 'translate-y-2 opacity-0',
+          visible && !pending ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
         )}
       >
         <ProductCarousel products={activeProducts} minItems={8} />
@@ -187,6 +212,7 @@ export function BestSellersCarousel({ products }: { products: ProductListItem[] 
       subtitle="Loved by kids and parents alike"
       products={products}
       viewAllHref="/collections/best-sellers"
+      variant="default"
     />
   );
 }
@@ -198,6 +224,7 @@ export function NewArrivals({ products }: { products: ProductListItem[] }) {
       subtitle="Fresh from the arrival board — just landed at the station"
       products={products}
       viewAllHref="/collections/new-arrivals"
+      variant="editorial"
     />
   );
 }
@@ -206,16 +233,12 @@ export function TrendingProducts({ products }: { products: ProductListItem[] }) 
   if (!products.length) return null;
 
   return (
-    <section className="bg-surface-mist/30 py-16 md:py-24">
-      <div className="container mx-auto px-4">
-        <SectionHeader
-          title="Trending Now"
-          subtitle="What everyone is playing with"
-          action={<ViewAllLink href="/products?sort=popular" />}
-          className="mb-6"
-        />
-        <ProductCarousel products={products} />
-      </div>
-    </section>
+    <ProductRail
+      title="Trending Now"
+      subtitle="What everyone is playing with"
+      products={products}
+      viewAllHref="/products?sort=popular"
+      variant="band"
+    />
   );
 }

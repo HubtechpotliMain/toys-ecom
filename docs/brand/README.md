@@ -1,6 +1,8 @@
 # Khilona Junction — Brand Design Language
 
-The official visual identity for our premium toy ecommerce platform. This is the **source of truth** for brand decisions; implementation details live in [`docs/design-system/`](../design-system/).
+> **Constitution (supersedes conflicts):** [`docs/design/KHILONA_DESIGN_CONSTITUTION.md`](../design/KHILONA_DESIGN_CONSTITUTION.md)
+
+The official visual identity for our premium toy ecommerce platform. Implementation details live in [`docs/design-system/`](../design-system/).
 
 ## Philosophy
 
@@ -16,10 +18,15 @@ We synthesize the best of world-class product design — without copying any of 
 
 **Parents trust us. Children love us.**
 
+## Dual systems
+
+- **Storefront** — warm cream, Khilona Yellow accents, railway editorial retail
+- **Admin** — separate enterprise SaaS theme (`apps/admin/app/admin-theme.css`)
+
 ## Principles
 
 1. Whitespace is our signature — every screen must breathe
-2. Named brand tokens (`joy`, `trust`, `cloud`) — not generic `primary-500`
+2. Named brand tokens (`joy`, `trust`, `spark` / Khilona Yellow, `cloud`) — not generic `primary-500`
 3. Motion is intentional, never excessive
 4. Photography and product imagery lead; chrome stays minimal
 5. Never look like generic Tailwind, shadcn, Bootstrap, or Themeforest
@@ -28,6 +35,7 @@ We synthesize the best of world-class product design — without copying any of 
 
 | Doc | Topic |
 |-----|-------|
+| [KHILONA_DESIGN_CONSTITUTION.md](../design/KHILONA_DESIGN_CONSTITUTION.md) | **Source of truth** |
 | [identity.md](./identity.md) | Personality, voice, trust + delight |
 | [color-system.md](./color-system.md) | joy, trust, spark, wonder, surfaces |
 | [typography.md](./typography.md) | Scale + commerce roles (price, product-name) |
@@ -38,8 +46,6 @@ We synthesize the best of world-class product design — without copying any of 
 | [photography.md](./photography.md) | Lifestyle, quality bar |
 | [illustrations.md](./illustrations.md) | Empty-state style |
 | [micro-interactions.md](./micro-interactions.md) | Product card choreography |
-| [ux-principles.md](./ux-principles.md) | Checkout, search, admin, mobile |
-| [developer-guide.md](./developer-guide.md) | Token naming, imports |
-| [migration.md](./migration.md) | Generic → brand migration |
-
-Legacy brief: [`docs/design/design-language.md`](../design/design-language.md) (v1).
+| [ux-principles.md](./ux-principles.md) | UX principles |
+| [developer-guide.md](./developer-guide.md) | Implementation notes |
+| [migration.md](./migration.md) | Migration notes |

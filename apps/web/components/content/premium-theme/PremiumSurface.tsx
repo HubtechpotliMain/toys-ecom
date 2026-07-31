@@ -3,17 +3,17 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Official Khilona Junction informational surface — matches premium footer. */
+/** Official Khilona Junction informational surface — maps to design tokens (cream + spark). */
 export const PREMIUM_THEME = {
-  ink: '#0B1220',
-  muted: '#394150',
-  cream: '#FFF7CC',
-  creamAlt: '#FFF4B3',
-  creamHero: '#FFF8DC',
-  gold: '#FFD400',
-  goldHover: '#FFC400',
-  white: '#FFFFFF',
-  navy: '#0B1220',
+  ink: 'hsl(var(--surface-ink))',
+  muted: 'hsl(var(--surface-ink-muted))',
+  cream: 'hsl(var(--surface-cream))',
+  creamAlt: 'hsl(var(--color-spark-100, 48 100% 85%))',
+  creamHero: 'hsl(var(--surface-cream))',
+  gold: 'hsl(var(--color-spark-500))',
+  goldHover: 'hsl(var(--color-spark-600))',
+  white: 'hsl(var(--surface-snow))',
+  navy: 'hsl(var(--surface-ink))',
 } as const;
 
 export function PremiumDoodles({ className }: { className?: string }) {
@@ -68,11 +68,11 @@ export function PremiumRadialGlows() {
   return (
     <>
       <div
-        className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-[#FFD400]/35 blur-3xl"
+        className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-spark-500/35 blur-3xl"
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#FFC400]/25 blur-3xl"
+        className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-spark-600/25 blur-3xl"
         aria-hidden
       />
       <div

@@ -84,6 +84,7 @@ const config: Config = {
         wonder: scaleColors('wonder'),
         surface: {
           cloud: 'hsl(var(--surface-cloud))',
+          cream: 'hsl(var(--surface-cream, var(--surface-cloud)))',
           snow: 'hsl(var(--surface-snow))',
           mist: 'hsl(var(--surface-mist))',
           ink: 'hsl(var(--surface-ink))',

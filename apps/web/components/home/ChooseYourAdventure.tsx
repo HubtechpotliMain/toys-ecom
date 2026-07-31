@@ -68,10 +68,10 @@ function CampaignCard({ campaign }: { campaign: AdventureCampaignCard }) {
       href={campaign.href || '/explore'}
       aria-label={lines.join(' ') || 'Explore adventure'}
       className={cn(
-        'group relative flex aspect-[4/5] w-[72vw] max-w-[280px] shrink-0 snap-center flex-col overflow-hidden rounded-[24px]',
-        'shadow-[0_8px_24px_rgba(11,18,32,0.08)] transition-[transform,box-shadow] duration-300 ease-out',
-        'hover:-translate-y-1.5 hover:shadow-[0_18px_40px_rgba(11,18,32,0.16)]',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD400] focus-visible:ring-offset-2',
+        'group relative flex aspect-[4/5] w-[72vw] max-w-[280px] shrink-0 snap-center flex-col overflow-hidden rounded-[12px]',
+        'shadow-soft transition-[transform,box-shadow] duration-300 ease-out',
+        'hover:-translate-y-1 hover:shadow-lift',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
         'md:w-auto md:max-w-none',
       )}
     >
