@@ -298,8 +298,13 @@ export class CmsService {
     brandColor: string | null;
     categoryBadge: string | null;
     isOfficialPartner: boolean;
+    description?: string | null;
     sortOrder: number;
   }) {
+    const raw = (row.description ?? '').replace(/<[^>]+>/g, ' ').trim();
+    const tagline =
+      raw.split(/[.!?]/).map((s) => s.trim()).find((s) => s.length > 0)?.slice(0, 60) ??
+      (row.isOfficialPartner ? 'Official Partner' : 'Play favourites');
     return {
       id: row.id,
       name: row.name,
@@ -310,6 +315,7 @@ export class CmsService {
       brandColor: row.brandColor,
       categoryBadge: row.categoryBadge,
       isOfficialPartner: Boolean(row.isOfficialPartner),
+      tagline,
       sortOrder: row.sortOrder,
     };
   }

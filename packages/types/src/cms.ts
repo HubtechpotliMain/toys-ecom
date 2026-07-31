@@ -308,12 +308,12 @@ export const trustedBrandsConfigSchema = z.object({
   row2Direction: z.enum(['left', 'right']).default('right'),
   speedSeconds: z.coerce.number().min(20).max(120).default(50),
   pauseOnHover: z.boolean().default(true),
-  gap: z.coerce.number().int().min(8).max(48).default(16),
-  cardWidth: z.coerce.number().int().min(120).max(280).default(180),
+  gap: z.coerce.number().int().min(8).max(48).default(20),
+  cardWidth: z.coerce.number().int().min(140).max(320).default(200),
   showBadge: z.boolean().default(true),
   showCta: z.boolean().default(true),
   showDecorations: z.boolean().default(true),
-  padding: z.string().max(80).default('py-14 md:py-20'),
+  padding: z.string().max(80).default('py-16 md:py-24'),
 });
 
 export const replaceTrustedBrandsSchema = z.object({
@@ -328,19 +328,19 @@ export type ReplaceTrustedBrandsInput = z.infer<typeof replaceTrustedBrandsSchem
 export const DEFAULT_TRUSTED_BRANDS_CONFIG: TrustedBrandsConfig = {
   enabled: true,
   heading: 'Trusted Toy Brands',
-  subtitle: "Discover toys from the world's most loved brands.",
+  subtitle: "Explore toys from the world's favourite brands.",
   theme: 'cream',
   dualRow: true,
   row1Direction: 'left',
   row2Direction: 'right',
-  speedSeconds: 50,
+  speedSeconds: 40,
   pauseOnHover: true,
-  gap: 16,
-  cardWidth: 180,
+  gap: 20,
+  cardWidth: 200,
   showBadge: true,
   showCta: true,
   showDecorations: true,
-  padding: 'py-14 md:py-20',
+  padding: 'py-16 md:py-24',
 };
 
 export interface TrustedBrandCard {
@@ -353,6 +353,7 @@ export interface TrustedBrandCard {
   brandColor: string | null;
   categoryBadge: string | null;
   isOfficialPartner: boolean;
+  tagline: string | null;
   sortOrder: number;
 }
 

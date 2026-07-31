@@ -190,10 +190,10 @@
     to { transform: translate3d(0, 0, 0); }
   }
   .animate-trusted-marquee-left {
-    animation: trusted-marquee-left 50s linear infinite;
+    animation: trusted-marquee-left 40s linear infinite;
   }
   .animate-trusted-marquee-right {
-    animation: trusted-marquee-right 50s linear infinite;
+    animation: trusted-marquee-right 55s linear infinite;
   }
 }
 

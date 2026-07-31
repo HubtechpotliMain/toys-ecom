@@ -129,7 +129,10 @@ export default async function HomePage() {
             {
               key: 'brands',
               node: cmsBlocks.some((b) => b.componentKey === 'brand_strip') ? (
-                <TrustedBrandsJunction data={data.trustedBrands ?? null} />
+                <TrustedBrandsJunction
+                  data={data.trustedBrands ?? null}
+                  fallbackBrands={data.brands}
+                />
               ) : null,
             },
             {
@@ -221,7 +224,10 @@ export default async function HomePage() {
             key: 'brands',
             node: (
               <LazySection>
-                <TrustedBrandsJunction data={data.trustedBrands ?? null} />
+                <TrustedBrandsJunction
+                  data={data.trustedBrands ?? null}
+                  fallbackBrands={data.brands}
+                />
               </LazySection>
             ),
           },

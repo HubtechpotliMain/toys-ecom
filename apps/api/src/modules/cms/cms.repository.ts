@@ -139,6 +139,7 @@ export class CmsRepository {
         brandColor: brands.brandColor,
         categoryBadge: brands.categoryBadge,
         isOfficialPartner: brands.isOfficialPartner,
+        description: brands.description,
         row: homepageBrandItems.row,
         sortOrder: homepageBrandItems.sortOrder,
       })
