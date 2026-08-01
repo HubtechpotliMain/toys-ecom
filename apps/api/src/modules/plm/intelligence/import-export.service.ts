@@ -197,19 +197,19 @@ export class ImportExportService implements OnModuleInit {
 
   async startExport(filters: Record<string, unknown>, productIds: string[] | undefined, ctx: GovernanceContext) {
     const products = productIds?.length
-      ? await Promise.all(productIds.map((id) => this.catalog.getProduct(id).catch(() => null)))
+      ? await Promise.all(productIds.map((id) => this.catalog.getProductView(id).catch(() => null)))
       : [];
     const rows = products.filter(Boolean).map((p) => ({
-      name: p!.name,
+      name: p!.general.name,
       slug: p!.slug,
-      description: p!.description ?? '',
-      short_description: p!.shortDescription ?? '',
-      base_price: p!.basePrice ?? '',
-      category_id: p!.category?.id ?? '',
-      brand_id: p!.brand?.id ?? '',
+      description: p!.general.description ?? '',
+      short_description: p!.general.shortDescription ?? '',
+      base_price: p!.pricing.sellingPrice ?? '',
+      category_id: p!.general.category?.id ?? '',
+      brand_id: p!.general.brand?.id ?? '',
       status: p!.status ?? 'draft',
-      meta_title: p!.metaTitle ?? '',
-      meta_description: p!.metaDescription ?? '',
+      meta_title: p!.seo?.metaTitle ?? '',
+      meta_description: p!.seo?.metaDescription ?? '',
     }));
     const csv = stringify(rows, { header: true });
     const [job] = await this.repo.create({

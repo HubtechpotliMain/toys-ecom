@@ -19,7 +19,8 @@ interface WishlistCardProps {
 }
 
 export function WishlistCard({ item, onMoveToCart, onRemove }: WishlistCardProps) {
-  const discount = calculateDiscount(item.price, item.compareAtPrice);
+  const { card } = item;
+  const discount = calculateDiscount(card.pricing.sellingPrice, card.pricing.compareAtPrice);
 
   return (
     <motion.article
@@ -28,50 +29,58 @@ export function WishlistCard({ item, onMoveToCart, onRemove }: WishlistCardProps
       whileHover="hover"
       className="group flex flex-col overflow-hidden rounded-friendly border bg-card shadow-soft transition-shadow hover:shadow-lift"
     >
-      <Link href={`/products/${item.productSlug}`} className="relative block aspect-square bg-muted">
-        {item.imageUrl ? (
-          <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="(max-width:640px) 50vw, 25vw" />
+      <Link href={`/products/${card.slug}`} className="relative block aspect-square bg-muted">
+        {card.thumbnailUrl ? (
+          <Image
+            src={card.thumbnailUrl}
+            alt={card.name}
+            fill
+            className="object-cover"
+            sizes="(max-width:640px) 50vw, 25vw"
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-muted-foreground">No image</div>
         )}
         {discount != null && discount > 0 && (
           <Badge className="absolute left-2 top-2" variant="destructive">-{discount}%</Badge>
         )}
-        {!item.inStock && (
+        {!card.inStock && (
           <Badge className="absolute right-2 top-2" variant="secondary">Out of stock</Badge>
         )}
-        {item.lowStock && item.inStock && (
+        {item.lowStock && card.inStock && (
           <Badge className="absolute right-2 top-2 bg-sunrise-500">Low stock</Badge>
         )}
         <WishlistPriceDropBadge item={item} className="absolute bottom-2 left-2" />
       </Link>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        {item.brandName && <p className="text-xs text-muted-foreground">{item.brandName}</p>}
-        <Link href={`/products/${item.productSlug}`} className="font-medium leading-snug hover:text-primary">
-          {item.productName}
+        {card.brand?.name && <p className="text-xs text-muted-foreground">{card.brand.name}</p>}
+        <Link href={`/products/${card.slug}`} className="font-medium leading-snug hover:text-primary">
+          {card.name}
         </Link>
-        {item.rating != null && item.reviewCount > 0 && (
+        {card.averageRating != null && card.reviewCount > 0 && (
           <div className="flex items-center gap-1">
-            <RatingStars rating={item.rating} size="sm" />
-            <span className="text-xs text-muted-foreground">({item.reviewCount})</span>
+            <RatingStars rating={card.averageRating} size="sm" />
+            <span className="text-xs text-muted-foreground">({card.reviewCount})</span>
           </div>
         )}
         <div className="flex items-baseline gap-2">
-          <span className="font-semibold text-primary">{formatPrice(item.price)}</span>
-          {item.compareAtPrice && (
-            <span className="text-sm text-muted-foreground line-through">{formatPrice(item.compareAtPrice)}</span>
+          <span className="font-semibold text-primary">{formatPrice(card.pricing.sellingPrice)}</span>
+          {card.pricing.compareAtPrice && (
+            <span className="text-sm text-muted-foreground line-through">
+              {formatPrice(card.pricing.compareAtPrice)}
+            </span>
           )}
         </div>
         <p className="text-xs text-muted-foreground">
           Added {new Date(item.addedAt).toLocaleDateString('en-IN')}
         </p>
         <div className="mt-auto flex gap-2 pt-2">
-          <Button size="sm" className="min-h-11 flex-1" disabled={!item.inStock} onClick={onMoveToCart}>
+          <Button size="sm" className="min-h-11 flex-1" disabled={!card.inStock} onClick={onMoveToCart}>
             <ShoppingCart className="mr-1 h-4 w-4" /> Move to cart
           </Button>
           <Button size="icon" variant="outline" className="min-h-11 min-w-11" asChild>
-            <Link href={`/products/${item.productSlug}`} aria-label="Quick view">
+            <Link href={`/products/${card.slug}`} aria-label="Quick view">
               <Eye className="h-4 w-4" />
             </Link>
           </Button>

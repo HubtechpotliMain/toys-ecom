@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { CatalogRepository } from '../../catalog/catalog.repository';
 import { CmsRepository } from '../../cms/cms.repository';
 import { DiscoveryRepository } from '../../discovery/discovery.repository';
+import { PimRepository } from '../../pim/pim.repository';
 import { SEARCH_INDEXES } from '../search.constants';
 import { SearchRepository } from '../search.repository';
 import { SearchGatewayService } from './search-gateway.service';
@@ -16,6 +17,7 @@ export class IndexManagerService {
     private readonly cms: CmsRepository,
     private readonly discovery: DiscoveryRepository,
     private readonly repo: SearchRepository,
+    private readonly pimRepo: PimRepository,
   ) {}
 
   async syncProduct(productId: string) {
@@ -25,12 +27,13 @@ export class IndexManagerService {
       return;
     }
 
-    const [variants, images, dimensions, brandList, categoryList] = await Promise.all([
+    const [variants, images, dimensions, brandList, categoryList, searchMeta] = await Promise.all([
       this.catalog.getVariants(productId),
       this.catalog.getImages(productId),
       this.discovery.listDimensionSlugsForProduct(productId),
       product.brandId ? this.catalog.findBrand(product.brandId) : Promise.resolve([]),
       this.catalog.findCategory(product.categoryId),
+      this.pimRepo.getSearchMeta(productId),
     ]);
 
     const brand = brandList[0];
@@ -66,6 +69,10 @@ export class IndexManagerService {
       popularityScore: product.popularityScore ? parseFloat(product.popularityScore) : 0,
       trendingScore: product.trendingScore ? parseFloat(product.trendingScore) : 0,
       publishedAt: product.publishedAt ? new Date(product.publishedAt).getTime() : null,
+      keywords: searchMeta?.keywords ?? [],
+      synonyms: searchMeta?.synonyms ?? [],
+      hiddenKeywords: searchMeta?.hiddenKeywords ?? [],
+      boost: searchMeta?.boost ?? 0,
     }]);
   }
 

@@ -160,4 +160,12 @@ export class InventoryService {
       outOfStockCount: 0,
     };
   }
+
+  async updateSettings(variantId: string, patch: { lowStockThreshold?: number }) {
+    const [row] = await this.repo.findByVariant(variantId);
+    if (!row) throw new NotFoundException('Inventory not found');
+    const [updated] = await this.repo.updateSettings(variantId, patch);
+    if (!updated) throw new NotFoundException('Inventory not found');
+    return { ...updated, available: updated.quantity - updated.reservedQuantity };
+  }
 }

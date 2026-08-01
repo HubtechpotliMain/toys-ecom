@@ -64,8 +64,8 @@ export function BoardingPassProductCard({
     showQuickView ?? (isCatalog || Boolean(onQuickView));
 
   const discount = useMemo(
-    () => calculateDiscount(product.basePrice, product.compareAtPrice),
-    [product.basePrice, product.compareAtPrice],
+    () => calculateDiscount(product.pricing.sellingPrice, product.pricing.compareAtPrice),
+    [product.pricing.sellingPrice, product.pricing.compareAtPrice],
   );
   const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
@@ -74,13 +74,18 @@ export function BoardingPassProductCard({
   const handleWishlist = useCallback(() => {
     toggleWishlist({
       variantId,
-      productId: product.id,
-      productName: product.name,
-      productSlug: product.slug,
-      price: product.basePrice,
-      compareAtPrice: product.compareAtPrice,
-      imageUrl: product.imageUrl,
-      brandName: product.brandName,
+      card: {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        brand: product.brand,
+        thumbnailUrl: product.thumbnailUrl,
+        pricing: product.pricing,
+        inStock: product.inStock,
+        flags: product.flags,
+        averageRating: product.averageRating,
+        reviewCount: product.reviewCount,
+      },
     });
   }, [product, toggleWishlist, variantId]);
 
@@ -89,8 +94,8 @@ export function BoardingPassProductCard({
       productId: product.id,
       slug: product.slug,
       name: product.name,
-      imageUrl: product.imageUrl,
-      basePrice: product.basePrice,
+      imageUrl: product.thumbnailUrl,
+      basePrice: product.pricing.sellingPrice,
     });
   }, [product, toggleCompare]);
 
@@ -122,10 +127,10 @@ export function BoardingPassProductCard({
       <div className={styles.media}>
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>
-            {product.imageUrl ? (
+            {product.thumbnailUrl ? (
               <span className={styles.imageFrame}>
                 <OptimizedImage
-                  src={product.imageUrl}
+                  src={product.thumbnailUrl}
                   alt={product.name}
                   fill
                   sizes={IMAGE_SIZE_PRESETS.productCard}
@@ -182,7 +187,7 @@ export function BoardingPassProductCard({
       </div>
 
       <div className={styles.body}>
-        {product.brandName ? <p className={styles.brand}>{product.brandName}</p> : null}
+        {product.brand?.name ? <p className={styles.brand}>{product.brand.name}</p> : null}
 
         <h3 className={styles.title}>
           <Link href={href} className={styles.titleLink}>
@@ -195,8 +200,8 @@ export function BoardingPassProductCard({
         ) : null}
 
         <ProductPrice
-          price={product.basePrice}
-          compareAtPrice={product.compareAtPrice}
+          price={product.pricing.sellingPrice}
+          compareAtPrice={product.pricing.compareAtPrice}
           discountPercent={discount}
         />
 

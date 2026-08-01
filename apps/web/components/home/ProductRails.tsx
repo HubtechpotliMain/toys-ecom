@@ -6,7 +6,7 @@ import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { Button } from '@repo/ui/button';
 import { ArrowRight } from 'lucide-react';
 import { ProductCarousel } from '@/components/products/ProductCarousel';
-import type { ProductListItem } from '@repo/types';
+import type { CardView } from '@repo/types';
 import { cn } from '@/lib/utils';
 
 type BrowseChipId = 'trending' | 'bestsellers' | 'new' | 'gifts' | 'deals';
@@ -14,8 +14,8 @@ type BrowseChipId = 'trending' | 'bestsellers' | 'new' | 'gifts' | 'deals';
 interface ProductRailProps {
   title: string;
   subtitle?: string;
-  products: ProductListItem[];
-  fillFrom?: ProductListItem[][];
+  products: CardView[];
+  fillFrom?: CardView[][];
   viewAllHref: string;
   /** Visual rhythm — keep rails from looking identical */
   variant?: 'default' | 'editorial' | 'band';
@@ -29,9 +29,9 @@ const BROWSE_FILTERS: { id: BrowseChipId; label: string; href: string }[] = [
   { id: 'deals', label: 'Deals', href: '/products?onSale=true' },
 ];
 
-function mergeUnique(...lists: ProductListItem[][]): ProductListItem[] {
+function mergeUnique(...lists: CardView[][]): CardView[] {
   const seen = new Set<string>();
-  const out: ProductListItem[] = [];
+  const out: CardView[] = [];
   for (const list of lists) {
     for (const product of list) {
       if (seen.has(product.id)) continue;
@@ -118,17 +118,17 @@ export function FeaturedProducts({
   newArrivals = [],
   trending = [],
 }: {
-  products: ProductListItem[];
-  bestSellers?: ProductListItem[];
-  newArrivals?: ProductListItem[];
-  trending?: ProductListItem[];
-  fillFrom?: ProductListItem[][];
+  products: CardView[];
+  bestSellers?: CardView[];
+  newArrivals?: CardView[];
+  trending?: CardView[];
+  fillFrom?: CardView[][];
 }) {
   const catalogs = useMemo(() => {
     const all = mergeUnique(products, trending, bestSellers, newArrivals);
     const deals = all.filter((p) => {
-      const compare = Number(p.compareAtPrice);
-      const price = Number(p.basePrice);
+      const compare = Number(p.pricing.compareAtPrice);
+      const price = Number(p.pricing.sellingPrice);
       return Number.isFinite(compare) && compare > price;
     });
     return {
@@ -137,7 +137,7 @@ export function FeaturedProducts({
       new: mergeUnique(newArrivals, products, trending, bestSellers),
       gifts: mergeUnique(newArrivals, bestSellers, products, trending),
       deals: deals.length ? deals : mergeUnique(products, trending, bestSellers),
-    } satisfies Record<BrowseChipId, ProductListItem[]>;
+    } satisfies Record<BrowseChipId, CardView[]>;
   }, [products, bestSellers, newArrivals, trending]);
 
   const [active, setActive] = useState<BrowseChipId>('trending');
@@ -205,7 +205,7 @@ export function FeaturedProducts({
   );
 }
 
-export function BestSellersCarousel({ products }: { products: ProductListItem[] }) {
+export function BestSellersCarousel({ products }: { products: CardView[] }) {
   return (
     <ProductRail
       title="Best Sellers"
@@ -217,7 +217,7 @@ export function BestSellersCarousel({ products }: { products: ProductListItem[] 
   );
 }
 
-export function NewArrivals({ products }: { products: ProductListItem[] }) {
+export function NewArrivals({ products }: { products: CardView[] }) {
   return (
     <ProductRail
       title="New Arrivals"
@@ -229,7 +229,7 @@ export function NewArrivals({ products }: { products: ProductListItem[] }) {
   );
 }
 
-export function TrendingProducts({ products }: { products: ProductListItem[] }) {
+export function TrendingProducts({ products }: { products: CardView[] }) {
   if (!products.length) return null;
 
   return (

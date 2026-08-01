@@ -1,4 +1,4 @@
-import type { ProductListItem } from '@repo/types';
+import type { CardView } from '@repo/types';
 
 export type ProductCardSize = 'sm' | 'md' | 'lg';
 
@@ -12,17 +12,13 @@ export type ProductCardBadgeKind =
   | 'limited'
   | string;
 
-export type ProductCardProduct = ProductListItem & {
-  /** Average rating 0–5 */
-  rating?: number | null;
-  averageRating?: number | null;
-  reviewCount?: number | null;
-  /** Explicit badge override; otherwise derived from isFeatured */
+/** CardView plus optional storefront UI overrides */
+export type ProductCardProduct = CardView & {
+  /** Explicit badge override; otherwise derived from flags / pricing */
   badge?: ProductCardBadgeKind | null;
   /** e.g. "Tomorrow", "Today", "2 Days" */
   dispatchEta?: string | null;
   freeDelivery?: boolean;
-  inStock?: boolean;
   categoryName?: string | null;
 };
 
@@ -46,16 +42,18 @@ export interface ProductCardProps {
 }
 
 export function resolveRating(product: ProductCardProduct): number | null {
-  const value = product.rating ?? product.averageRating;
+  const value = product.averageRating;
   if (value == null || Number.isNaN(Number(value))) return null;
   return Math.max(0, Math.min(5, Number(value)));
 }
 
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {
   if (product.badge) return product.badge;
-  if (product.isFeatured) return 'bestseller';
-  const price = Number(product.basePrice);
-  const compare = product.compareAtPrice != null ? Number(product.compareAtPrice) : NaN;
+  if (product.flags.featured || product.flags.bestSeller) return 'bestseller';
+  if (product.flags.newArrival) return 'new_arrival';
+  const price = Number(product.pricing.sellingPrice);
+  const compare =
+    product.pricing.compareAtPrice != null ? Number(product.pricing.compareAtPrice) : NaN;
   if (Number.isFinite(price) && Number.isFinite(compare) && compare > price) {
     return 'sale';
   }

@@ -18,45 +18,51 @@ interface CartItemRowProps {
 }
 
 export function CartItemRow({ item, onUpdate, onRemove, onSaveForLater, compact = false }: CartItemRowProps) {
-  const discount = calculateDiscount(item.price, item.compareAtPrice);
+  const { product } = item;
+  const discount = calculateDiscount(
+    product.pricing.sellingPrice,
+    product.pricing.compareAtPrice,
+  );
   const atMax = item.quantity >= item.maxQuantity;
 
   return (
     <div className={cn('flex gap-4 border-b py-4 last:border-0', compact && 'py-3')}>
       <Link
-        href={`/products/${item.productSlug}`}
+        href={`/products/${product.slug}`}
         className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-muted"
       >
-        {item.imageUrl ? (
-          <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="96px" />
+        {product.thumbnailUrl ? (
+          <Image src={product.thumbnailUrl} alt={product.name} fill className="object-cover" sizes="96px" />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No img</div>
         )}
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <Link href={`/products/${item.productSlug}`} className="font-medium hover:text-primary">
-            {item.productName}
+          <Link href={`/products/${product.slug}`} className="font-medium hover:text-primary">
+            {product.name}
           </Link>
-          {!item.inStock && (
+          {!product.inventory.inStock && (
             <Badge variant="destructive" className="text-xs">
               Out of stock
             </Badge>
           )}
-          {item.inStock && item.lowStock && (
+          {product.inventory.inStock && item.lowStock && (
             <Badge variant="secondary" className="text-xs">
-              Only {item.stockQty} left
+              Only {product.inventory.quantity} left
             </Badge>
           )}
         </div>
-        {Object.keys(item.variantAttributes).length > 0 && (
-          <p className="text-sm text-muted-foreground">{variantLabel(item.variantAttributes)}</p>
+        {Object.keys(product.attributes).length > 0 && (
+          <p className="text-sm text-muted-foreground">{variantLabel(product.attributes)}</p>
         )}
         <div className="mt-1 flex flex-wrap items-baseline gap-2">
-          <span className="font-semibold">{formatPrice(item.lineTotal ?? item.price)}</span>
-          {item.compareAtPrice && discount && (
+          <span className="font-semibold">{formatPrice(item.lineTotal ?? product.pricing.sellingPrice)}</span>
+          {product.pricing.compareAtPrice && discount && (
             <>
-              <span className="text-sm text-muted-foreground line-through">{formatPrice(item.compareAtPrice)}</span>
+              <span className="text-sm text-muted-foreground line-through">
+                {formatPrice(product.pricing.compareAtPrice)}
+              </span>
               <span className="text-xs font-medium text-joy-700">-{discount}%</span>
             </>
           )}

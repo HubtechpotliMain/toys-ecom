@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module';
+import { PimModule } from '../pim/pim.module';
 import { PerformanceModule } from '../performance/performance.module';
 import { CmsModule } from '../cms/cms.module';
 import { DiscoveryModule } from '../discovery/discovery.module';
@@ -21,6 +22,7 @@ import { CxModule } from '../cx/cx.module';
   imports: [
     PerformanceModule,
     forwardRef(() => CatalogModule),
+    forwardRef(() => PimModule),
     DiscoveryModule,
     forwardRef(() => CmsModule),
     forwardRef(() => AnalyticsModule),

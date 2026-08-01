@@ -6,12 +6,12 @@ import { SearchShopByPassion } from '@/components/search/overlay/SearchShopByPas
 import { SearchByAge } from '@/components/search/overlay/SearchByAge';
 import { BrandSuggestions } from '@/components/search/overlay/BrandSuggestions';
 import { RecentlyViewedSection } from '@/components/search/overlay/RecentlyViewedSection';
-import type { ProductListItem } from '@repo/types';
+import type { CardView } from '@repo/types';
 
 interface EmptyStateProps {
   trending: string[];
   recentSearches: string[];
-  recentlyViewed: ProductListItem[];
+  recentlyViewed: CardView[];
   activeId: string | null;
   onSelectQuery: (query: string) => void;
   onRecentChange: (items: string[]) => void;

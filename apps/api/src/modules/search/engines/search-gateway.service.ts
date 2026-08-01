@@ -11,6 +11,7 @@ export interface MeiliSearchOptions {
   attributesToHighlight?: string[];
   attributesToCrop?: string[];
   cropLength?: number;
+  facets?: string[];
 }
 
 export interface MeiliSearchHit {
@@ -116,6 +117,7 @@ export class SearchGatewayService {
       limit: opts.limit ?? 20,
       offset: opts.offset ?? 0,
       sort: opts.sort,
+      facets: opts.facets,
       attributesToHighlight: opts.attributesToHighlight ?? ['name', 'title', 'description'],
       attributesToCrop: opts.attributesToCrop ?? ['description', 'excerpt'],
       cropLength: opts.cropLength ?? 80,
@@ -124,6 +126,7 @@ export class SearchGatewayService {
       hits: result.hits,
       total: result.estimatedTotalHits ?? result.hits.length,
       processingTimeMs: result.processingTimeMs,
+      facetDistribution: result.facetDistribution ?? {},
     };
   }
 

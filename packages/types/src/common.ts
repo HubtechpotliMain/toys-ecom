@@ -19,6 +19,7 @@ export const apiErrorSchema = z.object({
       }),
     )
     .optional(),
+  meta: z.record(z.unknown()).optional(),
 });
 
 export const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>

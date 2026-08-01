@@ -6,7 +6,8 @@ import { ShopContainer } from '@/components/layout/ShopContainer';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { cxApi } from '@/lib/api';
 import { ProductCard } from '@/components/products/ProductCard';
-import type { ProductListItem } from '@repo/types';
+import type { SearchView } from '@repo/types';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 
 export default function SmartCollectionsPage() {
   const { data: collections } = useQuery({
@@ -47,8 +48,8 @@ export default function SmartCollectionsPage() {
           <div className="mt-10">
             <h2 className="text-lg font-semibold mb-4">Preview: {collections?.[0]?.name}</h2>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {featured.slice(0, 8).map((p: ProductListItem) => (
-                <ProductCard key={p.id} product={p} />
+              {featured.slice(0, 8).map((p: SearchView) => (
+                <ProductCard key={p.id} product={toProductCardProduct(p)} />
               ))}
             </div>
           </div>

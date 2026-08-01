@@ -1,0 +1,28 @@
+import { forwardRef, Module } from '@nestjs/common';
+import { SearchModule } from '../search/search.module';
+import { PimController } from './pim.controller';
+import { PimService } from './pim.service';
+import { PimRepository } from './pim.repository';
+import { DynamicFormService } from './dynamic-form.service';
+import { ProductIntelligenceService } from './product-intelligence.service';
+import { CatalogRulesService } from './catalog-rules.service';
+import { ProductViewAssembler } from './product-view.assembler';
+import { PimDualWriteService } from './pim-dual-write.service';
+import { ProductLifecycleEvents } from './product-lifecycle.events';
+
+@Module({
+  imports: [forwardRef(() => SearchModule)],
+  controllers: [PimController],
+  providers: [
+    PimService,
+    PimRepository,
+    DynamicFormService,
+    ProductIntelligenceService,
+    CatalogRulesService,
+    ProductViewAssembler,
+    PimDualWriteService,
+    ProductLifecycleEvents,
+  ],
+  exports: [PimService, PimRepository, ProductIntelligenceService, DynamicFormService, CatalogRulesService, ProductViewAssembler],
+})
+export class PimModule {}

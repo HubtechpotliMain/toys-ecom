@@ -104,6 +104,7 @@ export interface ProductTrustBullet {
 }
 
 export interface ProductPagePayload extends ProductDetail {
+  /** @deprecated Phase 2 — storefront uses StorefrontPdpResponse / PDPView */
   brand: BrandRef | null;
   category: CategoryRef;
   collections: CollectionRef[];

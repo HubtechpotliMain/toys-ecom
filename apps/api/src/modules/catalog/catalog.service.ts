@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import type { PdpContent, ProductPagePayload } from '@repo/types';
+﻿import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import type { CardView, PDPView, ProductListItem, SearchView, StorefrontPdpResponse } from '@repo/types';
+import { toPDPView } from '@repo/types';
 import {
   createBrandSchema,
   createCategorySchema,
@@ -18,13 +19,7 @@ import { SettingsService } from '../settings/settings.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
 import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher.service';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
-
-const TRUST_BULLETS = [
-  { icon: 'shield-check', title: '100% Genuine Products', description: 'Sourced from authorized brands and distributors' },
-  { icon: 'rotate-ccw', title: 'Easy Returns', description: '7-day hassle-free return policy on eligible items' },
-  { icon: 'lock', title: 'Secure Payments', description: 'UPI, cards, and wallets protected with encryption' },
-  { icon: 'truck', title: 'Fast Delivery', description: 'Pan-India shipping with real-time tracking' },
-];
+import { ProductViewAssembler } from '../pim/product-view.assembler';
 
 const LEGACY_AGE_SLUGS: Record<string, { ageMin: number; ageMax: number }> = {
   '0-2': { ageMin: 0, ageMax: 24 },
@@ -47,11 +42,12 @@ export class CatalogService {
     private readonly pricing: PricingService,
     private readonly settings: SettingsService,
     private readonly analytics: ProductAnalyticsService,
+    private readonly productView: ProductViewAssembler,
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
     private readonly cxEvents?: CxEventPublisher,
   ) {}
 
-  /** Lightweight existence check — never builds the public PDP (that path mutates views/analytics). */
+  /** Lightweight existence check â€” never builds the public PDP (that path mutates views/analytics). */
   async requireProductRow(id: string) {
     const [product] = await this.repo.findProduct(id);
     if (!product) throw new NotFoundException('Product not found');
@@ -428,7 +424,7 @@ export class CatalogService {
       ageMinMonths,
       ageMaxMonths,
     });
-    const data = await this.repo.mapToProductListItems(rows);
+    const data = await this.repo.mapToSearchViews(rows);
     const countResult = await this.repo.countProducts({
       categoryId,
       brandId,
@@ -445,7 +441,7 @@ export class CatalogService {
     });
   }
 
-  /** Admin catalog list — includes inactive/draft products. */
+  /** Admin catalog list â€” includes inactive/draft products. */
   async adminListProducts(query: {
     category?: string;
     brand?: string;
@@ -495,6 +491,7 @@ export class CatalogService {
     return { data, meta: { page, limit, total: Number(count) } };
   }
 
+  /** @deprecated storefront — use listCardViews or listSearchViews */
   async listProductListItems(opts: {
     limit: number;
     sort?: string;
@@ -511,6 +508,38 @@ export class CatalogService {
     return this.repo.mapToProductListItems(rows);
   }
 
+  async listCardViews(opts: {
+    limit: number;
+    sort?: string;
+    featured?: boolean;
+    productIds?: string[];
+  }): Promise<CardView[]> {
+    const rows = await this.repo.listProducts({
+      limit: opts.limit,
+      offset: 0,
+      sort: opts.sort,
+      featured: opts.featured,
+      productIds: opts.productIds,
+    });
+    return this.repo.mapToCardViews(rows);
+  }
+
+  async listSearchViews(opts: {
+    limit: number;
+    sort?: string;
+    featured?: boolean;
+    productIds?: string[];
+  }): Promise<SearchView[]> {
+    const rows = await this.repo.listProducts({
+      limit: opts.limit,
+      offset: 0,
+      sort: opts.sort,
+      featured: opts.featured,
+      productIds: opts.productIds,
+    });
+    return this.repo.mapToSearchViews(rows);
+  }
+
   listCollections(limit?: number) {
     const key = `collections:${limit ?? 'all'}`;
     return this.catalogCache.getOrSet(key, CACHE_TTL.MEDIUM, () => this.repo.listCollections(limit));
@@ -523,14 +552,14 @@ export class CatalogService {
     const links = await this.repo.listCollectionProductIds(collection.id, limit);
     const productIds = links.map((l) => l.productId);
     const products = productIds.length
-      ? await this.listProductListItems({ limit: productIds.length, productIds })
+      ? await this.listCardViews({ limit: productIds.length, productIds })
       : [];
     return { ...collection, products };
     });
   }
 
   async getFeaturedProducts(limit = 12) {
-    const featured = await this.listProductListItems({
+    const featured = await this.listCardViews({
       limit,
       featured: true,
       sort: 'newest',
@@ -538,7 +567,7 @@ export class CatalogService {
     // Sparse featured flags leave homepage rails empty — pad with newest active SKUs.
     if (featured.length >= Math.min(8, limit)) return featured;
 
-    const newest = await this.listProductListItems({ limit, sort: 'newest' });
+    const newest = await this.listCardViews({ limit, sort: 'newest' });
     const seen = new Set(featured.map((p) => p.id));
     const merged = [...featured];
     for (const product of newest) {
@@ -551,11 +580,11 @@ export class CatalogService {
   }
 
   getNewArrivals(limit = 12) {
-    return this.listProductListItems({ limit, sort: 'newest' });
+    return this.listCardViews({ limit, sort: 'newest' });
   }
 
   getTrendingProducts(limit = 12) {
-    return this.listProductListItems({ limit, sort: 'popular' });
+    return this.listCardViews({ limit, sort: 'popular' });
   }
 
   async getBestSellers(limit = 12) {
@@ -564,7 +593,7 @@ export class CatalogService {
     const links = await this.repo.listCollectionProductIds(collection.id, limit);
     const productIds = links.map((l) => l.productId);
     if (!productIds.length) return this.getTrendingProducts(limit);
-    return this.listProductListItems({ limit, productIds });
+    return this.listCardViews({ limit, productIds });
   }
 
   async getCategory(
@@ -620,7 +649,7 @@ export class CatalogService {
       ageMaxMonths,
     };
     const rows = await this.repo.listProducts(listFilters);
-    const products = await this.repo.mapToProductListItems(rows);
+    const products = await this.repo.mapToSearchViews(rows);
     const countResult = await this.repo.countProducts({
       categoryId: category.id,
       brandId,
@@ -652,7 +681,7 @@ export class CatalogService {
     const [brand] = await this.repo.findBrandBySlug(slug);
     if (!brand) throw new NotFoundException('Brand not found');
     const rows = await this.repo.listProducts({ brandId: brand.id, limit, offset: 0 });
-    const products = await this.repo.mapToProductListItems(rows);
+    const products = await this.repo.mapToSearchViews(rows);
     return { ...brand, products };
     });
   }
@@ -701,212 +730,111 @@ export class CatalogService {
     return { message: 'Updated' };
   }
 
-  async getProduct(slugOrId: string, userId?: string, guestId?: string): Promise<ProductPagePayload> {
-    return this.buildProductPagePayload(slugOrId, userId, guestId);
+  /**
+   * Internal/admin ProductView read — no analytics / recently-viewed side effects.
+   * Prefer this over getProduct() for PLM validation, quality, and exports.
+   */
+  async getProductView(slugOrId: string): Promise<PDPView> {
+    const view = await this.productView.assembleBySlugOrId(slugOrId, { includeCost: false });
+    return toPDPView(view);
   }
 
-  private async buildProductPagePayload(slugOrId: string, userId?: string, guestId?: string): Promise<ProductPagePayload> {
-    let [product] = await this.repo.findProductBySlug(slugOrId);
-    if (!product) [product] = await this.repo.findProduct(slugOrId);
-    if (!product) throw new NotFoundException('Product not found');
+  async getProduct(slugOrId: string, userId?: string, guestId?: string): Promise<StorefrontPdpResponse> {
+    const view = await this.productView.assembleBySlugOrId(slugOrId, { includeCost: false });
+    const productId = view.id;
 
-    await this.repo.incrementViewCount(product.id);
-    this.analytics.recordView(product.id);
-    await this.repo.upsertRecentlyViewed(product.id, userId, guestId);
+    await this.repo.incrementViewCount(productId);
+    this.analytics.recordView(productId);
+    await this.repo.upsertRecentlyViewed(productId, userId, guestId);
     this.cxEvents?.emit({
       eventType: 'product.viewed',
       userId,
       guestId,
-      brandId: product.brandId ?? undefined,
+      brandId: view.general.brand?.id,
       payload: {
-        productId: product.id,
-        categoryId: product.categoryId,
-        brandId: product.brandId,
-        slug: product.slug,
-        label: product.name,
+        productId,
+        categoryId: view.general.category.id,
+        brandId: view.general.brand?.id ?? null,
+        slug: view.slug,
+        label: view.general.name,
       },
     });
 
-    const variants = await this.repo.getVariants(product.id);
-    const variantIds = variants.map((v) => v.id);
+    const pdp: PDPView = toPDPView(view);
 
-    const [
-      images,
-      videos,
-      specifications,
-      documents,
-      categoryRow,
-      brandRow,
-      collections,
-      invMap,
-      effectivePrices,
-      reviewRows,
-      reviewBreakdown,
-      recentlyViewed,
-      activeCoupons,
-      publicSettings,
-    ] = await Promise.all([
-      this.repo.getImages(product.id),
-      this.repo.getVideos(product.id),
-      this.repo.getSpecifications(product.id),
-      this.repo.getDocuments(product.id),
-      this.repo.findCategory(product.categoryId),
-      product.brandId ? this.repo.findBrand(product.brandId) : Promise.resolve([]),
-      this.repo.getCollectionsForProduct(product.id),
-      this.repo.getVariantInventory(variantIds),
-      this.pricing.getEffectiveVariantPrices(variantIds),
-      this.repo.listReviewsByProduct(product.id, 10, 0, 'newest'),
-      this.repo.getReviewBreakdown(product.id),
-      this.repo.listRecentlyViewed(product.id, userId, guestId),
+    // Enrich recommendations from catalog relations as CardView projections
+    const relationTypes = ['similar', 'also_bought', 'complete_the_set', 'age_progression'] as const;
+    const relationCards: Record<string, CardView[]> = {};
+    for (const type of relationTypes) {
+      const relIds = await this.repo.getRelatedProductIds(productId, type);
+      if (relIds.length) {
+        const relProducts = await this.repo.listProducts({
+          productIds: relIds.map((r) => r.relatedProductId),
+          limit: 8,
+          offset: 0,
+        });
+        relationCards[type] = await this.repo.mapToCardViews(relProducts);
+      } else {
+        relationCards[type] = [];
+      }
+    }
+    if (!relationCards.similar?.length) {
+      const similar = await this.repo.findSimilarProducts(view.general.category.id, productId, 8);
+      relationCards.similar = await this.repo.mapToCardViews(similar);
+    }
+    if (!relationCards.age_progression?.length && view.general.ageMax != null) {
+      const ageProg = await this.repo.findAgeProgressionProducts(
+        view.general.ageMin,
+        view.general.ageMax,
+        productId,
+        8,
+      );
+      relationCards.age_progression = await this.repo.mapToCardViews(ageProg);
+    }
+
+    const listToProductList = (cards: CardView[]): ProductListItem[] =>
+      cards.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        basePrice: c.pricing.sellingPrice,
+        compareAtPrice: c.pricing.compareAtPrice,
+        imageUrl: c.thumbnailUrl,
+        brandName: c.brand?.name ?? null,
+        isFeatured: c.flags.featured || c.flags.bestSeller,
+      }));
+
+    pdp.recommendations = {
+      related: listToProductList(relationCards.similar ?? []),
+      frequentlyBoughtTogether: listToProductList(relationCards.also_bought ?? []),
+      accessories: listToProductList(relationCards.complete_the_set ?? []),
+      upsell: [],
+      crossSell: [],
+      sameBrand: [],
+      ageProgression: listToProductList(relationCards.age_progression ?? []),
+    };
+
+    // Reviews hydrate (assembler stubs empty items)
+    const [reviewRows, reviewBreakdown, recentlyViewedRows, activeCoupons, publicSettings] = await Promise.all([
+      this.repo.listReviewsByProduct(productId, 10, 0, 'newest'),
+      this.repo.getReviewBreakdown(productId),
+      this.repo.listRecentlyViewed(productId, userId, guestId),
       this.pricing.listActiveCoupons(5),
       this.settings.getPublicSettings(),
     ]);
-
-    const enrichedVariants = variants.map((v) => {
-      const inv = invMap.get(v.id);
-      const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : 0;
-      const threshold = inv?.lowStockThreshold ?? 5;
-      const effective = effectivePrices.get(v.id);
-      return {
-        id: v.id,
-        sku: v.sku,
-        price: effective?.price ?? v.price,
-        compareAtPrice: effective?.compareAtPrice ?? v.compareAtPrice,
-        mrp: v.mrp,
-        costPrice: v.costPrice,
-        attributes: (v.attributes ?? {}) as Record<string, string>,
-        inStock: available > 0,
-        stockQty: available,
-        lowStock: available > 0 && available <= threshold,
-        weightGrams: v.weightGrams,
-        isDefault: v.isDefault,
-      };
-    });
-
-    const defaultVariant = enrichedVariants.find((v) => v.isDefault) ?? enrichedVariants[0];
-    const imageUrl = images[0]?.url ?? null;
-    const brand = brandRow[0] ?? null;
-    const category = categoryRow[0];
-    if (!category) throw new NotFoundException('Category not found');
-
-    const relationTypes = ['similar', 'also_bought', 'complete_the_set', 'age_progression'] as const;
-    const relationResults: Record<string, Awaited<ReturnType<CatalogRepository['mapToProductListItems']>>> = {};
-    for (const type of relationTypes) {
-      const relIds = await this.repo.getRelatedProductIds(product.id, type);
-      if (relIds.length) {
-        const relProducts = await this.repo.listProducts({ productIds: relIds.map((r) => r.relatedProductId), limit: 8, offset: 0 });
-        relationResults[type] = await this.repo.mapToProductListItems(relProducts);
-      } else {
-        relationResults[type] = [];
-      }
-    }
-
-    if (!relationResults.similar?.length) {
-      const similar = await this.repo.findSimilarProducts(product.categoryId, product.id, 8);
-      relationResults.similar = await this.repo.mapToProductListItems(similar);
-    }
-    if (!relationResults.age_progression?.length && product.ageMax != null) {
-      const ageProg = await this.repo.findAgeProgressionProducts(product.ageMin, product.ageMax, product.id, 8);
-      relationResults.age_progression = await this.repo.mapToProductListItems(ageProg);
-    }
-
     const reviewImageMap = await this.repo.getReviewImages(reviewRows.map((r) => r.id));
     const breakdown: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     for (const row of reviewBreakdown) {
       const rating = row.rating as 1 | 2 | 3 | 4 | 5;
       if (rating >= 1 && rating <= 5) breakdown[rating] = Number(row.count);
     }
-
-    const reviewCount = product.reviewCount ?? 0;
-    const avgRating = product.averageRating ? parseFloat(product.averageRating) : 0;
-    const pdpContent = (product.pdpContent ?? null) as PdpContent | null;
-    const freeShippingThreshold = publicSettings && typeof publicSettings === 'object' && 'free_shipping_threshold' in publicSettings
-      ? Number((publicSettings as Record<string, string>).free_shipping_threshold)
-      : null;
-
-    const inStock = enrichedVariants.some((v) => v.inStock);
-    const totalWeightGrams = defaultVariant?.weightGrams ?? null;
-
-    return {
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      status: product.status,
-      isActive: product.isActive,
-      basePrice: product.basePrice,
-      compareAtPrice: product.compareAtPrice,
-      imageUrl,
-      brandName: brand?.name ?? null,
-      isFeatured: product.isFeatured,
-      description: product.description,
-      shortDescription: product.shortDescription,
-      metaTitle: product.metaTitle,
-      metaDescription: product.metaDescription,
-      brand: brand ? { id: brand.id, name: brand.name, slug: brand.slug, logoUrl: brand.logoUrl } : null,
-      category: { id: category.id, name: category.name, slug: category.slug },
-      collections,
-      hsnCode: product.hsnCode,
-      gstRate: product.gstRate,
-      ageMin: product.ageMin,
-      ageMax: product.ageMax,
-      safetyCertifications: product.safetyCertifications,
-      averageRating: product.averageRating,
-      reviewCount,
-      canonicalUrl: product.canonicalUrl,
-      ogImageUrl: product.ogImageUrl,
-      variants: enrichedVariants,
-      images: images.map((img) => ({
-        id: img.id,
-        url: img.url,
-        alt: img.alt,
-        sortOrder: img.sortOrder,
-        blurHash: img.blurHash,
-        width: img.width,
-        height: img.height,
-        variantId: img.variantId,
-      })),
-      videos: videos.map((v) => ({
-        id: v.id,
-        url: v.url,
-        thumbnailUrl: v.thumbnailUrl,
-        title: v.title,
-        sortOrder: v.sortOrder,
-      })),
-      specifications: specifications.map((s) => ({
-        key: s.specKey,
-        value: s.specValue,
-        sortOrder: s.sortOrder,
-      })),
-      documents: documents.map((d) => ({
-        id: d.id,
-        title: d.title,
-        url: d.url,
-        documentType: d.documentType,
-      })),
-      pdpContent,
-      offers: {
-        freeShippingThreshold,
-        coupons: activeCoupons.map((c) => ({
-          code: c.code,
-          description: c.description ?? c.code,
-          discountType: c.type,
-          discountValue: c.value,
-        })),
-      },
-      trust: TRUST_BULLETS,
-      relations: {
-        similar: relationResults.similar ?? [],
-        alsoBought: relationResults.also_bought ?? [],
-        completeTheSet: relationResults.complete_the_set ?? [],
-        ageProgression: relationResults.age_progression ?? [],
-      },
-      recentlyViewed,
-      reviewSummary: {
-        averageRating: avgRating,
-        reviewCount,
+    pdp.reviews = {
+      summary: {
+        averageRating: Number(view.reviews.summary.averageRating ?? 0),
+        reviewCount: view.reviews.summary.reviewCount ?? 0,
         breakdown,
       },
-      reviews: reviewRows.map((r) => ({
+      items: reviewRows.map((r) => ({
         id: r.id,
         rating: r.rating,
         title: r.title,
@@ -916,9 +844,25 @@ export class CatalogService {
         authorName: r.authorName,
         images: reviewImageMap.get(r.id) ?? [],
       })),
-      defaultSku: defaultVariant?.sku ?? null,
-      totalWeightGrams,
-      inStock,
+    };
+
+    const freeShippingThreshold =
+      publicSettings && typeof publicSettings === 'object' && 'free_shipping_threshold' in publicSettings
+        ? Number((publicSettings as Record<string, string>).free_shipping_threshold)
+        : null;
+
+    return {
+      product: pdp,
+      offers: {
+        freeShippingThreshold,
+        coupons: activeCoupons.map((c) => ({
+          code: c.code,
+          description: c.description ?? c.code,
+          discountType: c.type,
+          discountValue: c.value,
+        })),
+      },
+      recentlyViewed: recentlyViewedRows,
     };
   }
 
@@ -952,7 +896,7 @@ export class CatalogService {
     const [p] = await this.repo.updateProduct(id, data as never);
     if (!p) throw new NotFoundException('Product not found');
     const sqlMs = Date.now() - started;
-    // Return after DB commit. Awaited Redis SCAN previously hung product updates → proxy 502.
+    // Return after DB commit. Awaited Redis SCAN previously hung product updates â†’ proxy 502.
     this.softSideEffect('update_product.cache', this.catalogCache.onProductWrite('update_product'));
     this.softSideEffect('update_product.search', this.searchSync.publishProductUpsert(id));
     this.logger.log(
@@ -992,10 +936,62 @@ export class CatalogService {
   async updateProductVariant(productId: string, variantId: string, data: Record<string, unknown>) {
     const variants = await this.repo.getVariants(productId);
     if (!variants.some((v) => v.id === variantId)) throw new NotFoundException('Variant not found');
-    const [variant] = await this.repo.updateVariant(variantId, data as never);
-    if (!variant) throw new NotFoundException('Variant not found');
-    this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
-    return variant;
+
+    const sku = typeof data.sku === 'string' ? data.sku.trim() : '';
+    if (sku) {
+      const conflict = await this.repo.findVariantBySku(sku);
+      if (conflict && conflict.variantId !== variantId) {
+        throw new ConflictException({
+          message: 'SKU already exists.',
+          error: 'SKU_CONFLICT',
+          details: [{ field: 'sku', message: 'SKU already exists.' }],
+          meta: {
+            sku,
+            softDeletedProductId: conflict.productDeletedAt ? conflict.productId : null,
+            softDeletedProductName: conflict.productDeletedAt ? conflict.productName : conflict.productName,
+            softDeleted: Boolean(conflict.productDeletedAt || conflict.variantDeletedAt),
+            conflictingProductId: conflict.productId,
+          },
+        });
+      }
+    }
+
+    const barcode = typeof data.barcode === 'string' ? data.barcode.trim() : '';
+    if (barcode) {
+      const conflict = await this.repo.findVariantByBarcode(barcode);
+      if (conflict && conflict.variantId !== variantId) {
+        throw new ConflictException({
+          message: 'Barcode already exists.',
+          error: 'BARCODE_CONFLICT',
+          details: [{ field: 'barcode', message: 'Barcode already exists.' }],
+          meta: {
+            barcode,
+            softDeletedProductId: conflict.productDeletedAt ? conflict.productId : null,
+            softDeletedProductName: conflict.productName,
+            softDeleted: Boolean(conflict.productDeletedAt || conflict.variantDeletedAt),
+            conflictingProductId: conflict.productId,
+          },
+        });
+      }
+    }
+
+    try {
+      const [variant] = await this.repo.updateVariant(variantId, data as never);
+      if (!variant) throw new NotFoundException('Variant not found');
+      this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
+      return variant;
+    } catch (err) {
+      if (err instanceof ConflictException || err instanceof NotFoundException) throw err;
+      if (err instanceof Error && /unique|duplicate/i.test(err.message)) {
+        throw new ConflictException({
+          message: 'SKU or barcode already exists.',
+          error: 'SKU_CONFLICT',
+          details: [{ field: 'sku', message: 'SKU or barcode already exists.' }],
+          meta: { sku: sku || null },
+        });
+      }
+      throw err;
+    }
   }
 
   listProductImages(productId: string) {

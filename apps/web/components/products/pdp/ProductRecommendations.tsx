@@ -1,10 +1,10 @@
 'use client';
 
-import type { ProductPagePayload } from '@repo/types';
+import type { PDPView } from '@repo/types';
 import { RecommendationCarousel } from '@/components/recommendations/RecommendationCarousel';
 
 interface ProductRecommendationsProps {
-  product: ProductPagePayload;
+  product: PDPView;
 }
 
 export function ProductRecommendations({ product }: ProductRecommendationsProps) {

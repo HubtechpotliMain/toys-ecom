@@ -4,24 +4,25 @@ import { useMemo, useState } from 'react';
 import { Carousel, CarouselItem } from '@repo/ui/carousel';
 import { ProductQuickView } from '@repo/ui/patterns/product-quick-view';
 import { ProductCard } from '@/components/products/ProductCard';
-import type { ProductListItem } from '@repo/types';
+import type { CardView } from '@repo/types';
 import { formatPrice } from '@/lib/format';
 import { trackRecommendationClick } from '@/hooks/use-recommendations';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 
 interface ProductCarouselProps {
-  products: ProductListItem[];
-  fillFrom?: ProductListItem[][];
+  products: CardView[];
+  fillFrom?: CardView[][];
   recommendationBlock?: string;
   surface?: string;
   minItems?: number;
 }
 
 function mergeUnique(
-  primary: ProductListItem[],
-  fillFrom: ProductListItem[][] = [],
-): ProductListItem[] {
+  primary: CardView[],
+  fillFrom: CardView[][] = [],
+): CardView[] {
   const seen = new Set<string>();
-  const out: ProductListItem[] = [];
+  const out: CardView[] = [];
 
   for (const list of [primary, ...fillFrom]) {
     for (const product of list) {
@@ -63,7 +64,7 @@ export function ProductCarousel({
   surface = 'carousel',
   minItems = 10,
 }: ProductCarouselProps) {
-  const [quickView, setQuickView] = useState<ProductListItem | null>(null);
+  const [quickView, setQuickView] = useState<CardView | null>(null);
   const items = useMemo(() => {
     const merged = mergeUnique(products, fillFrom);
     void minItems;
@@ -71,7 +72,7 @@ export function ProductCarousel({
   }, [products, fillFrom, minItems]);
   const basis = slideBasisClass(items.length);
 
-  const onProductEngage = (product: ProductListItem, position: number) => {
+  const onProductEngage = (product: CardView, position: number) => {
     if (recommendationBlock) {
       trackRecommendationClick(recommendationBlock, product.id, position, surface);
     }
@@ -100,7 +101,7 @@ export function ProductCarousel({
                 }}
               >
                 <ProductCard
-                  product={product}
+                  product={toProductCardProduct(product)}
                   priority={i < 4}
                   showQuickView
                   onQuickView={() => {
@@ -118,10 +119,12 @@ export function ProductCarousel({
           open={!!quickView}
           onOpenChange={(open) => !open && setQuickView(null)}
           name={quickView.name}
-          price={formatPrice(quickView.basePrice)}
-          comparePrice={quickView.compareAtPrice ? formatPrice(quickView.compareAtPrice) : null}
-          imageUrl={quickView.imageUrl}
-          brandName={quickView.brandName}
+          price={formatPrice(quickView.pricing.sellingPrice)}
+          comparePrice={
+            quickView.pricing.compareAtPrice ? formatPrice(quickView.pricing.compareAtPrice) : null
+          }
+          imageUrl={quickView.thumbnailUrl}
+          brandName={quickView.brand?.name ?? null}
           href={`/products/${quickView.slug}`}
         />
       )}

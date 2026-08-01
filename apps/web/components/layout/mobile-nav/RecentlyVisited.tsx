@@ -5,11 +5,11 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { mobileNavFade } from '@/components/layout/mobile-nav/MobileNavMotion';
 import { formatPrice } from '@/lib/format';
-import type { ProductListItem } from '@repo/types';
+import type { CardView } from '@repo/types';
 import { cn } from '@/lib/utils';
 
 interface RecentlyVisitedProps {
-  products: ProductListItem[];
+  products: CardView[];
   onNavigate: () => void;
 }
 
@@ -39,13 +39,13 @@ export function RecentlyVisited({ products, onNavigate }: RecentlyVisitedProps) 
               )}
             >
               <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
-                {product.imageUrl ? (
-                  <Image src={product.imageUrl} alt="" fill className="object-cover" sizes="48px" loading="lazy" />
+                {product.thumbnailUrl ? (
+                  <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="48px" loading="lazy" />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-surface-ink">{product.name}</p>
-                <p className="text-xs text-joy-700">{formatPrice(product.basePrice)}</p>
+                <p className="text-xs text-joy-700">{formatPrice(product.pricing.sellingPrice)}</p>
               </div>
             </Link>
           </li>

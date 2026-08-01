@@ -28,8 +28,8 @@ export function ResultCard({ item, isActive, onSelect }: ResultCardProps) {
         )}
       >
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
-          {product.imageUrl ? (
-            <Image src={product.imageUrl} alt="" fill className="object-cover" sizes="64px" loading="lazy" />
+          {product.thumbnailUrl ? (
+            <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="64px" loading="lazy" />
           ) : null}
         </div>
         <div className="min-w-0 flex-1">
@@ -41,10 +41,10 @@ export function ResultCard({ item, isActive, onSelect }: ResultCardProps) {
               </span>
             ) : null}
           </div>
-          {product.brandName ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">{product.brandName}</p>
+          {product.brand?.name ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">{product.brand.name}</p>
           ) : null}
-          <p className="mt-1 text-sm font-bold text-joy-700">{formatPrice(product.basePrice)}</p>
+          <p className="mt-1 text-sm font-bold text-joy-700">{formatPrice(product.pricing.sellingPrice)}</p>
         </div>
       </Link>
     );

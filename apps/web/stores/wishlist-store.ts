@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { WishlistItem } from '@repo/types';
+import type { CardView, WishlistItem } from '@repo/types';
 
 interface WishlistUIState {
   isOpen: boolean;
@@ -10,13 +10,7 @@ interface WishlistUIState {
 
 export interface GuestWishlistItem {
   variantId: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  price: string;
-  compareAtPrice: string | null;
-  imageUrl: string | null;
-  brandName: string | null;
+  card: CardView;
 }
 
 interface WishlistGuestState {
@@ -54,24 +48,15 @@ export const useWishlistStore = create<WishlistGuestState>()(
       clearGuest: () => set({ guestItems: [], recentlyAdded: [] }),
       isGuestWishlisted: (variantId) => get().guestItems.some((g) => g.variantId === variantId),
       toWishlistItems: () =>
-        get().guestItems.map((g, i) => ({
+        get().guestItems.map((g) => ({
           id: `guest-${g.variantId}`,
           variantId: g.variantId,
-          productId: g.productId,
-          productName: g.productName,
-          productSlug: g.productSlug,
-          price: g.price,
-          compareAtPrice: g.compareAtPrice,
           variantAttributes: {},
-          imageUrl: g.imageUrl,
-          brandName: g.brandName,
-          inStock: true,
-          lowStock: false,
-          rating: null,
-          reviewCount: 0,
           addedAt: new Date().toISOString(),
-          priceAtAdd: g.price,
+          priceAtAdd: g.card.pricing.sellingPrice,
           offerBadge: null,
+          lowStock: false,
+          card: g.card,
         })),
     }),
     { name: 'toy-wishlist-guest' },
