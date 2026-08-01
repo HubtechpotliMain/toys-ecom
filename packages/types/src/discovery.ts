@@ -51,7 +51,7 @@ export interface DiscoveryDimensionDetail {
 
 export interface DiscoveryLandingPayload {
   dimension: DiscoveryDimensionDetail;
-  products: import('./catalog').ProductListItem[];
+  products: import('./product-view').SearchView[];
   meta: { page: number; limit: number; total: number };
 }
 

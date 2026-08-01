@@ -124,7 +124,7 @@ export class DiscoveryService {
     const relatedDimensions = relatedRows.map(mapNavItem);
 
     const trendingRows = await this.catalogRepo.listProducts({ limit: 8, offset: 0, sort: 'popular' });
-    const trendingProducts = await this.catalogRepo.mapToProductListItems(trendingRows);
+    const trendingProducts = await this.catalogRepo.mapToCardViews(trendingRows);
 
     const payload = {
       dimension,

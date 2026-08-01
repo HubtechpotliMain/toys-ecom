@@ -517,33 +517,144 @@ export class CatalogRepository {
       brandId: string | null;
     }>,
   ) {
-    if (!rows.length) return [];
+    const views = await this.mapToSearchViews(rows);
+    /** @deprecated bridge — prefer mapToSearchViews / mapToCardViews */
+    return views.map((v) => ({
+      id: v.id,
+      name: v.name,
+      slug: v.slug,
+      basePrice: v.pricing.sellingPrice,
+      compareAtPrice: v.pricing.compareAtPrice,
+      imageUrl: v.thumbnailUrl,
+      brandName: v.brand?.name ?? null,
+      isFeatured: v.flags.featured || v.flags.bestSeller,
+    }));
+  }
+
+  /** Phase 2 — SearchView / CardView projections for PLP, rails, search hydrate */
+  async mapToSearchViews(
+    rows: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      basePrice: string;
+      compareAtPrice: string | null;
+      isFeatured: boolean;
+      brandId: string | null;
+      categoryId?: string | null;
+      averageRating?: string | null;
+      reviewCount?: number | null;
+      ageMin?: number | null;
+      ageMax?: number | null;
+    }>,
+  ) {
+    if (!rows.length) return [] as import('@repo/types').SearchView[];
     const ids = rows.map((r) => r.id);
     const brandIds = [...new Set(rows.map((r) => r.brandId).filter(Boolean))] as string[];
-    const [images, brandRows] = await Promise.all([
+    const categoryIds = [...new Set(rows.map((r) => r.categoryId).filter(Boolean))] as string[];
+    const [images, brandRows, categoryRows, variantRows] = await Promise.all([
       this.db
         .select({ productId: productImages.productId, url: productImages.url })
         .from(productImages)
         .where(inArray(productImages.productId, ids))
         .orderBy(asc(productImages.sortOrder)),
       brandIds.length
-        ? this.db.select({ id: brands.id, name: brands.name }).from(brands).where(inArray(brands.id, brandIds))
+        ? this.db
+            .select({ id: brands.id, name: brands.name, slug: brands.slug })
+            .from(brands)
+            .where(inArray(brands.id, brandIds))
         : Promise.resolve([]),
+      categoryIds.length
+        ? this.db
+            .select({ id: categories.id, name: categories.name, slug: categories.slug })
+            .from(categories)
+            .where(inArray(categories.id, categoryIds))
+        : Promise.resolve([]),
+      this.db
+        .select({
+          productId: productVariants.productId,
+          id: productVariants.id,
+        })
+        .from(productVariants)
+        .where(inArray(productVariants.productId, ids)),
     ]);
     const imageByProduct = new Map<string, string>();
     for (const img of images) {
       if (!imageByProduct.has(img.productId)) imageByProduct.set(img.productId, img.url);
     }
-    const brandById = new Map(brandRows.map((b) => [b.id, b.name]));
-    return rows.map((p) => ({
-      id: p.id,
-      name: p.name,
-      slug: p.slug,
-      basePrice: p.basePrice,
-      compareAtPrice: p.compareAtPrice,
-      imageUrl: imageByProduct.get(p.id) ?? null,
-      brandName: p.brandId ? (brandById.get(p.brandId) ?? null) : null,
-      isFeatured: p.isFeatured,
+    const brandById = new Map(brandRows.map((b) => [b.id, b]));
+    const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
+    const hasVariant = new Set(variantRows.map((v) => v.productId));
+
+    return rows.map((p) => {
+      const brand = p.brandId ? brandById.get(p.brandId) : undefined;
+      const category = p.categoryId ? categoryById.get(p.categoryId) : undefined;
+      const compare = p.compareAtPrice;
+      const price = p.basePrice;
+      const discount =
+        compare && Number(compare) > Number(price)
+          ? Math.round(((Number(compare) - Number(price)) / Number(compare)) * 100)
+          : null;
+      return {
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        brand: brand ? { id: brand.id, name: brand.name, slug: brand.slug } : null,
+        category: category
+          ? { id: category.id, name: category.name, slug: category.slug }
+          : { id: p.categoryId ?? '', name: 'Category', slug: 'category' },
+        thumbnailUrl: imageByProduct.get(p.id) ?? null,
+        pricing: {
+          sellingPrice: price,
+          mrp: compare,
+          compareAtPrice: compare,
+          currency: 'INR' as const,
+          discountPercent: discount,
+        },
+        inStock: hasVariant.has(p.id),
+        flags: {
+          featured: p.isFeatured,
+          trending: false,
+          newArrival: false,
+          bestSeller: p.isFeatured,
+          recommended: false,
+        },
+        averageRating: p.averageRating != null ? Number(p.averageRating) : null,
+        reviewCount: p.reviewCount ?? 0,
+        ageMin: p.ageMin ?? null,
+        ageMax: p.ageMax ?? null,
+      };
+    });
+  }
+
+  async mapToCardViews(
+    rows: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      basePrice: string;
+      compareAtPrice: string | null;
+      isFeatured: boolean;
+      brandId: string | null;
+      categoryId?: string | null;
+      averageRating?: string | null;
+      reviewCount?: number | null;
+      ageMin?: number | null;
+      ageMax?: number | null;
+    }>,
+  ) {
+    const search = await this.mapToSearchViews(rows);
+    return search.map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      name: s.name,
+      brand: s.brand,
+      thumbnailUrl: s.thumbnailUrl,
+      pricing: s.pricing,
+      inStock: s.inStock,
+      flags: s.flags,
+      averageRating: s.averageRating,
+      reviewCount: s.reviewCount,
     }));
   }
 
@@ -563,6 +674,44 @@ export class CatalogRepository {
   createVariant(d: typeof productVariants.$inferInsert) { return this.db.insert(productVariants).values(d).returning(); }
   updateVariant(id: string, d: Partial<typeof productVariants.$inferInsert>) {
     return this.db.update(productVariants).set({ ...d, updatedAt: new Date() }).where(eq(productVariants.id, id)).returning();
+  }
+
+  /** Includes soft-deleted products/variants — used for SKU conflict UX. */
+  async findVariantBySku(sku: string) {
+    const rows = await this.db
+      .select({
+        variantId: productVariants.id,
+        sku: productVariants.sku,
+        productId: products.id,
+        productName: products.name,
+        productSlug: products.slug,
+        productDeletedAt: products.deletedAt,
+        variantDeletedAt: productVariants.deletedAt,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(productVariants.sku, sku))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findVariantByBarcode(barcode: string) {
+    const rows = await this.db
+      .select({
+        variantId: productVariants.id,
+        sku: productVariants.sku,
+        barcode: productVariants.barcode,
+        productId: products.id,
+        productName: products.name,
+        productSlug: products.slug,
+        productDeletedAt: products.deletedAt,
+        variantDeletedAt: productVariants.deletedAt,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(productVariants.barcode, barcode))
+      .limit(1);
+    return rows[0] ?? null;
   }
   deleteImage(id: string) { return this.db.delete(productImages).where(eq(productImages.id, id)).returning(); }
 
@@ -687,7 +836,7 @@ export class CatalogRepository {
       .select()
       .from(products)
       .where(and(inArray(products.id, rows.map((r) => r.productId)), eq(products.isActive, true), isNull(products.deletedAt)));
-    return this.mapToProductListItems(productRows);
+    return this.mapToCardViews(productRows);
   }
 
   listReviewsByProduct(productId: string, limit = 10, offset = 0, sort: 'newest' | 'helpful' | 'rating_desc' | 'rating_asc' = 'newest') {

@@ -6,6 +6,7 @@ import {
   brands,
   categories,
   collectionProducts,
+  mediaAssets,
   productImages,
   productSpecifications,
   productVariants,
@@ -41,6 +42,23 @@ export class ProductViewAssembler {
 
   private get db() {
     return this.drizzle.db;
+  }
+
+  async assembleBySlugOrId(slugOrId: string, opts?: { includeCost?: boolean }): Promise<ProductView> {
+    let [row] = await this.db
+      .select({ id: products.id })
+      .from(products)
+      .where(and(eq(products.slug, slugOrId), isNull(products.deletedAt)))
+      .limit(1);
+    if (!row) {
+      [row] = await this.db
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.id, slugOrId), isNull(products.deletedAt)))
+        .limit(1);
+    }
+    if (!row) throw new NotFoundException('Product not found');
+    return this.assemble(row.id, opts);
   }
 
   async assemble(productId: string, opts?: { includeCost?: boolean }): Promise<ProductView> {
@@ -116,15 +134,34 @@ export class ProductViewAssembler {
 
     const media =
       mediaRows.length > 0
-        ? mediaRows.map((m) => ({
-            id: m.id,
-            productId: m.productId,
-            assetId: m.assetId,
-            role: m.role,
-            variantId: m.variantId,
-            sortOrder: m.sortOrder,
-            url: undefined as string | undefined,
-          }))
+        ? await (async () => {
+            const assetIds = [...new Set(mediaRows.map((m) => m.assetId))];
+            const assets =
+              assetIds.length > 0
+                ? await this.db
+                    .select({
+                      id: mediaAssets.id,
+                      publicUrl: mediaAssets.publicUrl,
+                      altText: mediaAssets.altText,
+                    })
+                    .from(mediaAssets)
+                    .where(inArray(mediaAssets.id, assetIds))
+                : [];
+            const assetById = new Map(assets.map((a) => [a.id, a]));
+            return mediaRows.map((m) => {
+              const asset = assetById.get(m.assetId);
+              return {
+                id: m.id,
+                productId: m.productId,
+                assetId: m.assetId,
+                role: m.role,
+                variantId: m.variantId,
+                sortOrder: m.sortOrder,
+                url: asset?.publicUrl,
+                alt: asset?.altText ?? null,
+              };
+            });
+          })()
         : images.map((img, i) => ({
             id: img.id,
             productId,
@@ -133,6 +170,7 @@ export class ProductViewAssembler {
             variantId: img.variantId,
             sortOrder: img.sortOrder,
             url: img.url,
+            alt: img.alt ?? null,
           }));
 
     const attributesView: ProductViewAttribute[] = attrValues.map((a) => {
@@ -159,6 +197,7 @@ export class ProductViewAssembler {
         id: v.id,
         sku: v.sku,
         barcode: v.barcode,
+        mpn: (v as { mpn?: string | null }).mpn ?? null,
         isDefault: v.isDefault,
         status: 'active',
         attributes: attrs,
@@ -251,7 +290,12 @@ export class ProductViewAssembler {
       media,
       variants: viewVariants,
       attributes: attributesView,
-      specifications: specs.map((s) => ({ key: s.specKey, value: s.specValue, sortOrder: s.sortOrder })),
+      specifications: specs.map((s) => ({
+        key: s.specKey,
+        value: s.specValue,
+        sortOrder: s.sortOrder,
+        group: (s as { specGroup?: string | null }).specGroup ?? null,
+      })),
       content,
       seo: seo
         ? {

@@ -5,7 +5,7 @@ import { RecommendationCarousel } from '@/components/recommendations/Recommendat
 
 export function CartRecommendations() {
   const { cart } = useCart();
-  const firstProductId = cart?.items[0]?.productId;
+  const firstProductId = cart?.items[0]?.product.id;
 
   return (
     <div className="mt-8 space-y-10">

@@ -23,6 +23,6 @@ import { ProductLifecycleEvents } from './product-lifecycle.events';
     PimDualWriteService,
     ProductLifecycleEvents,
   ],
-  exports: [PimService, ProductIntelligenceService, DynamicFormService, CatalogRulesService, ProductViewAssembler],
+  exports: [PimService, PimRepository, ProductIntelligenceService, DynamicFormService, CatalogRulesService, ProductViewAssembler],
 })
 export class PimModule {}

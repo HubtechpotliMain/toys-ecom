@@ -320,6 +320,8 @@ export const productVariants = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     sku: varchar('sku', { length: 100 }).notNull().unique(),
     barcode: varchar('barcode', { length: 100 }),
+    /** Manufacturer part number — ADR-011 */
+    mpn: varchar('mpn', { length: 100 }),
     price: numeric('price', { precision: 12, scale: 2 }).notNull(),
     compareAtPrice: numeric('compare_at_price', { precision: 12, scale: 2 }),
     mrp: numeric('mrp', { precision: 12, scale: 2 }),
@@ -520,6 +522,8 @@ export const productSpecifications = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     specKey: varchar('spec_key', { length: 100 }).notNull(),
     specValue: text('spec_value').notNull(),
+    /** Optional display group — ADR-011 */
+    specGroup: varchar('spec_group', { length: 100 }),
     sortOrder: integer('sort_order').notNull().default(0),
     ...timestamps,
   },

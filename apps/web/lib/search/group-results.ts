@@ -21,9 +21,9 @@ export function groupSearchResults(results: SearchResult, query: string): Search
         type: 'product',
         label: p.name,
         href: `/products/${p.slug}`,
-        subtitle: p.brandName ?? undefined,
+        subtitle: p.brand?.name ?? undefined,
         product: p,
-        badge: p.isFeatured ? 'bestseller' : undefined,
+        badge: p.flags.featured || p.flags.bestSeller ? 'bestseller' : undefined,
       })),
       viewAllHref: `/search?q=${encodeURIComponent(q)}`,
     });

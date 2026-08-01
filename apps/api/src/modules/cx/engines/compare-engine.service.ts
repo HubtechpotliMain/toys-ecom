@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
+import type { SearchView } from '@repo/types';
 import { CatalogRepository } from '../../catalog/catalog.repository';
 import { CxRepository } from '../cx.repository';
 import { CX_COMPARE_MAX_ITEMS } from '../cx.constants';
@@ -32,7 +33,7 @@ export class CompareEngineService {
       return { sessionId: session.id, shareToken: session.shareToken, products: [], differences: [] };
     }
     const rows = await this.catalog.listProducts({ productIds, limit: productIds.length, offset: 0 });
-    const products = await this.catalog.mapToProductListItems(rows);
+    const products = await this.catalog.mapToSearchViews(rows);
     const order = new Map(productIds.map((id, i) => [id, i]));
     products.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 
@@ -91,20 +92,25 @@ export class CompareEngineService {
         id: p.id,
         name: p.name,
         slug: p.slug,
-        price: p.basePrice,
-        brand: p.brandName,
-        featured: p.isFeatured,
+        price: p.pricing.sellingPrice,
+        brand: p.brand?.name ?? null,
+        featured: p.flags.featured || p.flags.bestSeller,
       })),
       differences: data.differences,
     };
   }
 
-  private highlightDifferences(products: Array<Record<string, unknown>>) {
+  private highlightDifferences(products: SearchView[]) {
     if (products.length < 2) return [];
-    const fields = ['basePrice', 'brandName', 'compareAtPrice', 'isFeatured'] as const;
+    const fields = ['sellingPrice', 'brandName', 'compareAtPrice', 'featured'] as const;
     const diffs: Array<{ field: string; values: unknown[] }> = [];
     for (const field of fields) {
-      const values = products.map((p) => p[field]);
+      const values = products.map((p) => {
+        if (field === 'sellingPrice') return p.pricing.sellingPrice;
+        if (field === 'compareAtPrice') return p.pricing.compareAtPrice;
+        if (field === 'brandName') return p.brand?.name ?? null;
+        return p.flags.featured || p.flags.bestSeller;
+      });
       const unique = new Set(values.map((v) => JSON.stringify(v)));
       if (unique.size > 1) diffs.push({ field, values });
     }

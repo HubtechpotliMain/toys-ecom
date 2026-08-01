@@ -27,25 +27,34 @@ export const productWriterPrompt = {
   slug: 'product.writer',
   version: PIM_PROMPT_VERSION,
   system: `You write structured toy product content for Indian parents. Warm, trustworthy, never hype.
-Output ONE JSON object only.`,
+Output ONE compact JSON object only. No markdown fences.`,
   userTemplate: `Product: {{productName}}
 Brand: {{brandName}}
+Category: {{categoryName}}
 Type: {{productType}}
 Attributes: {{attributesJson}}
 Specs: {{specsJson}}
 Age: {{ageGroup}}
-Theme: {{theme}}
+Price INR: {{priceInr}}
+Short: {{shortDescription}}
+Description: {{description}}
 
 Return JSON with keys:
-summary (string),
+title (string, ≤80 chars),
+subtitle (string, ≤200 chars — shortDescription),
+description (string, 300-500 chars),
+summary (string, 2-3 sentences),
 key_features (string[]),
 learning_benefits (Array<{title,description}>),
 why_parents_love (string[]),
 safety (string[]),
-whats_included (Array<{name,quantity?}>),
 care (string[]),
+whats_included (Array<{name,quantity?}>),
 warranty (string),
-faqs (Array<{question,answer}>)`,
+faqs (Array<{question,answer}>),
+specifications (Array<{key,value}>),
+search_keywords ({keywords:string[],synonyms:string[],hiddenKeywords:string[]}),
+seo ({metaTitle,metaDescription,ogTitle,ogDescription,focusKeyword})`,
 };
 
 export const faqPrompt = {

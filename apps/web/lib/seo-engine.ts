@@ -48,6 +48,7 @@ export interface SeoContext {
   };
   /** Twitter card extras */
   twitter?: {
+    card?: string | null;
     title?: string | null;
     description?: string | null;
     image?: string | null;
@@ -163,6 +164,14 @@ export function buildMetadata(
   const twitterTitle = ctx.twitter?.title ?? ogTitle;
   const twitterDescription = ctx.twitter?.description ?? ogDescription;
   const twitterImage = ctx.twitter?.image ?? ogImage;
+  const twitterCardRaw = ctx.twitter?.card?.trim();
+  const twitterCard: 'summary' | 'summary_large_image' | 'player' | 'app' =
+    twitterCardRaw === 'summary' ||
+    twitterCardRaw === 'summary_large_image' ||
+    twitterCardRaw === 'player' ||
+    twitterCardRaw === 'app'
+      ? twitterCardRaw
+      : 'summary_large_image';
 
   const robotsDirective = ctx.noindex
     ? 'noindex,nofollow'
@@ -189,7 +198,7 @@ export function buildMetadata(
       }),
     },
     twitter: {
-      card: 'summary_large_image',
+      card: twitterCard,
       title: twitterTitle,
       description: twitterDescription,
       images: [twitterImage],
@@ -212,6 +221,12 @@ export function productMeta(product: {
   metaDescription?: string | null;
   canonicalUrl?: string | null;
   ogImageUrl?: string | null;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  robots?: string | null;
+  focusKeyword?: string | null;
+  keywords?: string | null;
+  twitterCard?: string | null;
   imageUrl?: string | null;
   shortDescription?: string | null;
   description?: string | null;
@@ -220,6 +235,10 @@ export function productMeta(product: {
   ageMin?: number | null;
   ageMax?: number | null;
 }): Metadata {
+  const keywords =
+    product.keywords ??
+    (product.focusKeyword ? product.focusKeyword : null);
+
   return buildMetadata(
     {
       pageType: 'product',
@@ -227,7 +246,19 @@ export function productMeta(product: {
       description: product.metaDescription ?? product.shortDescription,
       canonicalPath: product.canonicalUrl ?? `/products/${product.slug}`,
       ogImageUrl: product.ogImageUrl ?? product.imageUrl,
-      og: { type: 'product' },
+      robots: product.robots,
+      keywords,
+      og: {
+        type: 'product',
+        title: product.ogTitle ?? product.metaTitle,
+        description: product.ogDescription ?? product.metaDescription ?? product.shortDescription,
+      },
+      twitter: {
+        card: product.twitterCard,
+        title: product.ogTitle ?? product.metaTitle,
+        description: product.ogDescription ?? product.metaDescription ?? product.shortDescription,
+        image: product.ogImageUrl ?? product.imageUrl,
+      },
     },
     {
       name: product.name,

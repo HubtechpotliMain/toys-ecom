@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Button } from '@repo/ui/button';
 import { ProductCard } from '@/components/products/ProductCard';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 import { discoveryApi } from '@/lib/api';
-import type { Brand, ProductListItem } from '@/lib/api-types';
+import type { Brand, SearchView } from '@/lib/api-types';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest' },
@@ -24,7 +25,7 @@ const PRICE_CHIPS = [
 interface DiscoveryProductSectionProps {
   type: string;
   slug: string;
-  initialProducts: ProductListItem[];
+  initialProducts: SearchView[];
   total: number;
   brands: Brand[];
 }
@@ -180,7 +181,7 @@ export function DiscoveryProductSection({
                   style={{ transform: `translateY(${virtualRow.start}px)` }}
                 >
                   {rowProducts.map((product, i) => (
-                    <ProductCard key={product.id} product={product} priority={virtualRow.index === 0 && i < 2} />
+                    <ProductCard key={product.id} product={toProductCardProduct(product)} priority={virtualRow.index === 0 && i < 2} />
                   ))}
                 </div>
               );
@@ -190,7 +191,7 @@ export function DiscoveryProductSection({
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {products.map((product, i) => (
-            <ProductCard key={product.id} product={product} priority={i < 4} />
+            <ProductCard key={product.id} product={toProductCardProduct(product)} priority={i < 4} />
           ))}
         </div>
       )}

@@ -16,7 +16,7 @@ export class ProductValidationService {
 
   async validate(productId: string, canOverride = false): Promise<ProductValidationResult> {
     const readiness = await this.quality.evaluate(productId);
-    const product = await this.catalog.getProduct(productId);
+    const product = await this.catalog.getProductView(productId);
     const [sig] = await this.repo.qualitySignals(productId);
 
     const slug = product.slug?.trim() ?? '';
@@ -37,8 +37,12 @@ export class ProductValidationService {
     );
     const duplicateBarcode = barcodeConflicts.some(Boolean);
 
-    const hasBrand = Boolean(product.brand?.id);
-    const hasBasePrice = Number(product.basePrice) > 0;
+    const hasBrand = Boolean(product.general.brand?.id);
+    const hasBasePrice = Number(product.pricing.sellingPrice) > 0;
+    const hasFaqs = product.content.some((c) => c.section === 'faqs' && Array.isArray(c.items) && c.items.length > 0);
+    const hasLearning = product.content.some((c) =>
+      ['learning_benefits', 'development_benefits'].includes(c.section),
+    );
 
     const extraChecks = [
       { key: 'slug', label: 'URL slug', section: 'Product Information', severity: 'critical' as const, ok: Boolean(slug) },
@@ -47,22 +51,22 @@ export class ProductValidationService {
       { key: 'duplicate_sku', label: 'Duplicate SKU', section: 'Variants', severity: 'critical' as const, ok: !duplicateSku },
       { key: 'duplicate_barcode', label: 'Duplicate barcode', section: 'Variants', severity: 'critical' as const, ok: !duplicateBarcode },
       { key: 'base_price', label: 'Base price', section: 'Pricing', severity: 'critical' as const, ok: hasBasePrice },
-      { key: 'collection', label: 'Collection', section: 'Product Information', severity: 'warning' as const, ok: (product.collections?.length ?? 0) > 0 },
+      { key: 'collection', label: 'Collection', section: 'Product Information', severity: 'warning' as const, ok: (product.general.collectionIds?.length ?? 0) > 0 },
       { key: 'mrp', label: 'MRP', section: 'Pricing', severity: 'warning' as const, ok: product.variants.every((v) => {
-        const mrpRaw = (v as { mrp?: string | null }).mrp;
+        const mrpRaw = v.pricing.mrp;
         if (mrpRaw == null || String(mrpRaw).trim() === '') return true;
         const mrp = Number(mrpRaw);
-        const price = Number(v.price);
+        const price = Number(v.pricing.sellingPrice);
         return Number.isFinite(mrp) && Number.isFinite(price) && mrp >= price;
       }) },
       { key: 'primary_image', label: 'Primary image', section: 'Images', severity: 'critical' as const, ok: (sig?.image_count ?? 0) > 0 },
       { key: 'gallery', label: 'Image gallery', section: 'Images', severity: 'critical' as const, ok: (sig?.image_count ?? 0) >= 1 },
-      { key: 'meta_keywords', label: 'Meta keywords', section: 'SEO', severity: 'warning' as const, ok: Boolean((product as { metaKeywords?: string }).metaKeywords?.trim()) },
-      { key: 'faqs', label: 'FAQs', section: 'AI Content', severity: 'warning' as const, ok: Boolean((product.pdpContent as { faqs?: unknown[] } | undefined)?.faqs?.length) },
-      { key: 'safety', label: 'Safety information', section: 'AI Content', severity: 'warning' as const, ok: Boolean(product.safetyCertifications) },
-      { key: 'learning_benefits', label: 'Learning benefits', section: 'AI Content', severity: 'warning' as const, ok: Boolean((product.pdpContent as { learningBenefits?: string } | undefined)?.learningBenefits) },
-      { key: 'return_policy', label: 'Return policy', section: 'Product Information', severity: 'warning' as const, ok: Boolean((product.pdpContent as { returnPolicy?: string } | undefined)?.returnPolicy) },
-      { key: 'gift_info', label: 'Gift information', section: 'Product Information', severity: 'warning' as const, ok: Boolean((product.pdpContent as { giftInfo?: string } | undefined)?.giftInfo) },
+      { key: 'meta_keywords', label: 'Meta keywords', section: 'SEO', severity: 'warning' as const, ok: Boolean(product.seo?.focusKeyword?.trim()) },
+      { key: 'faqs', label: 'FAQs', section: 'AI Content', severity: 'warning' as const, ok: hasFaqs },
+      { key: 'safety', label: 'Safety information', section: 'AI Content', severity: 'warning' as const, ok: Boolean(product.compliance?.safetyWarning || product.compliance?.bisNumber) },
+      { key: 'learning_benefits', label: 'Learning benefits', section: 'AI Content', severity: 'warning' as const, ok: hasLearning },
+      { key: 'return_policy', label: 'Return policy', section: 'Product Information', severity: 'warning' as const, ok: Boolean(product.compliance?.returnPolicy) },
+      { key: 'gift_info', label: 'Gift information', section: 'Product Information', severity: 'warning' as const, ok: Boolean(product.gifting) },
       { key: 'safety_cert', label: 'Safety certificate', section: 'AI Content', severity: 'warning' as const, ok: (sig?.doc_count ?? 0) > 0 },
     ];
 

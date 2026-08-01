@@ -40,14 +40,22 @@ export class OrdersService {
       discount = parseMoney(applied.discount);
       couponId = applied.couponId;
     }
-    const items = cart.items.map((i) => ({ price: parseMoney(i.price), quantity: i.quantity, gstRate: 18 }));
+    const items = cart.items.map((i) => ({
+      price: parseMoney(i.product.pricing.sellingPrice),
+      quantity: i.quantity,
+      gstRate: parseMoney(i.product.pricing.gstRate),
+    }));
     const totals = calculateOrderTotals(items, discount, 0, false);
-    const stock = await this.inventory.getStockBatch(cart.items.map((i) => i.variantId));
+    const stock = await this.inventory.getStockBatch(cart.items.map((i) => i.product.variantId));
     for (const item of cart.items) {
-      const row = stock.get(item.variantId);
+      const row = stock.get(item.product.variantId);
       if (!row) throw new BadRequestException('Inventory not found');
       if (row.available < item.quantity) {
-        throw new BadRequestException({ message: 'Insufficient stock', variantId: item.variantId, available: row.available });
+        throw new BadRequestException({
+          message: 'Insufficient stock',
+          variantId: item.product.variantId,
+          available: row.available,
+        });
       }
     }
     return { cart, totals, discount: discount.toFixed(2), couponId, shippingAddress: input.shippingAddress, valid: true };
@@ -62,7 +70,9 @@ export class OrdersService {
     const [countRow] = await this.repo.countAll();
     const orderNumber = generateOrderNumber((countRow?.count ?? 0) + 1);
 
-    await this.inventory.reserveStockBatch(cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })));
+    await this.inventory.reserveStockBatch(
+      cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity })),
+    );
 
     const [order] = await this.repo.create({
       orderNumber, userId, status: 'pending', paymentStatus: 'pending', fulfillmentStatus: 'unfulfilled',
@@ -76,16 +86,22 @@ export class OrdersService {
     } as never);
 
     const orderItemsData = [];
-    const variants = await this.repo.getVariants(cart.items.map((i) => i.variantId));
+    const variants = await this.repo.getVariants(cart.items.map((i) => i.product.variantId));
     const variantMap = new Map(variants.map((v) => [v.variant.id, v]));
     for (const item of cart.items) {
-      const v = variantMap.get(item.variantId);
+      const v = variantMap.get(item.product.variantId);
       if (!v) throw new BadRequestException('Invalid cart item');
       orderItemsData.push({
-        orderId: order!.id, variantId: item.variantId, productName: v!.product.name,
-        variantSku: v!.variant.sku, variantAttributes: v!.variant.attributes,
-        quantity: item.quantity, unitPrice: item.price, totalPrice: roundMoney(parseMoney(item.price) * item.quantity).toFixed(2),
-        gstRate: v!.product.gstRate ?? '18.00', hsnCode: v!.product.hsnCode,
+        orderId: order!.id,
+        variantId: item.product.variantId,
+        productName: v!.product.name,
+        variantSku: v!.variant.sku,
+        variantAttributes: v!.variant.attributes,
+        quantity: item.quantity,
+        unitPrice: item.product.pricing.sellingPrice,
+        totalPrice: roundMoney(parseMoney(item.product.pricing.sellingPrice) * item.quantity).toFixed(2),
+        gstRate: item.product.pricing.gstRate,
+        hsnCode: item.product.pricing.hsnCode,
         reservedQuantity: item.quantity,
       });
     }

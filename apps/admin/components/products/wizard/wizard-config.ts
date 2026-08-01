@@ -45,6 +45,7 @@ export const WIZARD_STEP_LABELS: Record<WizardStepId, string> = {
 export const AI_ACTIONS_BY_STEP: Partial<Record<WizardStepId, Array<{ id: string; label: string }>>> = {
   media: [{ id: 'alt_text', label: 'Generate Alt Text' }],
   content: [
+    { id: 'generate_complete', label: 'Generate Complete Product' },
     { id: 'description', label: 'Generate Description' },
     { id: 'highlights', label: 'Generate Highlights' },
     { id: 'faqs', label: 'Generate FAQ' },

@@ -8,7 +8,7 @@ import { CategoryHero, PlpToolbar } from '@/components/category';
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd } from '@/lib/json-ld';
-import type { ProductFilter, ProductListItem } from '@repo/types';
+import type { ProductFilter, SearchView } from '@repo/types';
 import type { CategoryDetail } from '@/lib/api-types';
 import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
 import plpStyles from '@/components/category/category-plp.module.css';
@@ -104,7 +104,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const sp = await searchParams;
 
   const [category, facets] = await Promise.all([loadCategory(slug, sp), loadFacets()]);
-  const products: ProductListItem[] = Array.isArray(category.products) ? category.products : [];
+  const products: SearchView[] = Array.isArray(category.products) ? category.products : [];
   const total = category.meta?.total ?? products.length;
 
   let jsonLd: Record<string, unknown> | null = null;

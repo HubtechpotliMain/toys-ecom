@@ -139,6 +139,13 @@ export const plmApi = {
   upsertRelationshipRule: (data: unknown) => apiClient.post('/plm/relationship-rules', data),
   deleteRelationshipRule: (id: string) => apiClient.delete(`/plm/relationship-rules/${id}`),
   regenerateRelationships: (id: string) => apiClient.post(`/plm/products/${id}/relationships/regenerate`, {}),
+  listOptions: (productId: string) => apiClient.get(`/plm/products/${productId}/options`),
+  upsertOption: (productId: string, data: { code: string; name: string; sortOrder?: number }) =>
+    apiClient.post(`/plm/products/${productId}/options`, data),
+  listOptionValues: (optionId: string) => apiClient.get(`/plm/options/${optionId}/values`),
+  upsertOptionValue: (optionId: string, data: { value: string; sortOrder?: number }) =>
+    apiClient.post(`/plm/options/${optionId}/values`, data),
+  generateVariants: (productId: string) => apiClient.post(`/plm/products/${productId}/variants/generate`, {}),
   startImport: (data: { content: string; format?: string }) => apiClient.post('/plm/import', data),
   mapImport: (jobId: string, mapping: Record<string, string>) => apiClient.post(`/plm/import/${jobId}/map`, { mapping }),
   previewImport: (jobId: string) => apiClient.post(`/plm/import/${jobId}/preview`, {}),
@@ -206,6 +213,21 @@ export const pimApi = {
   attributeValues: (productId: string) => apiClient.get(`/pim/products/${productId}/attributes`),
   saveAttributeValue: (productId: string, attributeId: string, data: unknown) =>
     apiClient.put(`/pim/products/${productId}/attributes/${attributeId}`, data),
+  families: () => apiClient.get('/pim/families'),
+  specifications: (productId: string) => apiClient.get(`/pim/products/${productId}/specifications`),
+  replaceSpecifications: (productId: string, data: { rows: Array<{ key: string; value: string; sortOrder?: number; group?: string | null }> }) =>
+    apiClient.put(`/pim/products/${productId}/specifications`, data),
+  setCollections: (productId: string, collectionIds: string[]) =>
+    apiClient.put(`/pim/products/${productId}/collections`, { collectionIds }),
+  media: (productId: string) => apiClient.get(`/pim/products/${productId}/media`),
+  replaceMedia: (productId: string, data: { items: Array<{ assetId: string; role: string; variantId?: string | null; sortOrder?: number }> }) =>
+    apiClient.put(`/pim/products/${productId}/media`, data),
+  addMedia: (productId: string, data: { assetId: string; role: string; variantId?: string | null; sortOrder?: number }) =>
+    apiClient.post(`/pim/products/${productId}/media`, data),
+  removeMedia: (productId: string, mediaId: string) => apiClient.delete(`/pim/products/${productId}/media/${mediaId}`),
+  searchMeta: (productId: string) => apiClient.get(`/pim/products/${productId}/search-meta`),
+  upsertSearchMeta: (productId: string, data: { synonyms?: string[]; keywords?: string[]; hiddenKeywords?: string[]; boost?: number }) =>
+    apiClient.put(`/pim/products/${productId}/search-meta`, data),
 };
 
 const AI_REQUEST_OPTS = { timeoutMs: 90_000 } as const;
@@ -251,6 +273,8 @@ export const aiApi = {
   cancelJob: (id: string) => apiClient.post(`/ai/jobs/${id}/cancel`, {}),
   productContent: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/product/content', data),
+  generateCompleteProduct: (data: { productId: string }) =>
+    apiClient.post('/ai/services/product/generate-complete', data, AI_REQUEST_OPTS),
   seoProductMeta: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/seo/product-meta', data, AI_REQUEST_OPTS),
   bulkSeoProductMeta: (data: { productIds: string[]; fields: string[] }) =>
@@ -461,6 +485,8 @@ export const inventoryApi = {
   history: (variantId: string) => apiClient.get(`/inventory/${variantId}/history`),
   adjust: (variantId: string, change: number, changeType: string, notes?: string) =>
     apiClient.patch(`/inventory/${variantId}`, { change, changeType, notes }),
+  updateSettings: (variantId: string, data: { lowStockThreshold?: number }) =>
+    apiClient.patch(`/inventory/${variantId}/settings`, data),
 };
 
 export const warehouseApi = {

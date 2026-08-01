@@ -36,7 +36,10 @@ export const useCartStore = create<CartDataState>()(
         if (!current) return;
         const items = updater(current.items);
         const subtotal = items
-          .reduce((sum, item) => sum + parseFloat(item.price) * item.quantity, 0)
+          .reduce(
+            (sum, item) => sum + parseFloat(item.product.pricing.sellingPrice) * item.quantity,
+            0,
+          )
           .toFixed(2);
         set({
           cart: {

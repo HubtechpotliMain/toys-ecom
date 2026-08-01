@@ -1,17 +1,17 @@
-import type { ProductPagePayload } from '@repo/types';
+import type { PDPView } from '@repo/types';
 import { parseMoney } from '@/lib/format';
 
-export function pickCompareWinners(products: ProductPagePayload[]) {
+export function pickCompareWinners(products: PDPView[]) {
   if (!products.length) return {};
   let bestValue = products[0]!;
   let bestRating = products[0]!;
   let bestAge = products[0]!;
 
   for (const p of products) {
-    if (parseMoney(p.basePrice) < parseMoney(bestValue.basePrice)) bestValue = p;
-    if ((p.reviewSummary?.averageRating ?? 0) > (bestRating.reviewSummary?.averageRating ?? 0)) bestRating = p;
-    const age = p.ageMax ?? 0;
-    const bestAgeVal = bestAge.ageMax ?? 0;
+    if (parseMoney(p.pricing.sellingPrice) < parseMoney(bestValue.pricing.sellingPrice)) bestValue = p;
+    if ((p.reviews.summary.averageRating ?? 0) > (bestRating.reviews.summary.averageRating ?? 0)) bestRating = p;
+    const age = p.general.ageMax ?? 0;
+    const bestAgeVal = bestAge.general.ageMax ?? 0;
     if (age > bestAgeVal) bestAge = p;
   }
 

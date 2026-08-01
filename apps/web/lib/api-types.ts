@@ -1,7 +1,8 @@
 import type {
-  ProductListItem,
+  SearchView,
+  CardView,
   ProductDetail,
-  ProductPagePayload,
+  StorefrontPdpResponse,
   ProductReviewItem,
   Cart,
   CartItem,
@@ -67,7 +68,7 @@ export interface CategoryDetail extends Category {
     slug: string;
     imageUrl: string | null;
   }>;
-  products: ProductListItem[];
+  products: SearchView[];
   meta?: { page: number; limit: number; total: number };
 }
 
@@ -87,7 +88,7 @@ export interface Collection {
   slug: string;
   description: string | null;
   imageUrl: string | null;
-  products?: ProductListItem[];
+  products?: SearchView[];
 }
 
 export interface BlogPost {
@@ -148,10 +149,10 @@ export interface HomepageData {
   categories: Category[];
   brands: Brand[];
   collections: Collection[];
-  featuredProducts: ProductListItem[];
-  bestSellers: ProductListItem[];
-  newArrivals: ProductListItem[];
-  trendingProducts: ProductListItem[];
+  featuredProducts: CardView[];
+  bestSellers: CardView[];
+  newArrivals: CardView[];
+  trendingProducts: CardView[];
   featuredReviews: FeaturedReview[];
   announcements: string[];
   shopByCategory: ShopByCategoryPayload | null;
@@ -254,7 +255,7 @@ export interface UserProfile extends AuthUser {
 export type { CheckoutValidation } from '@repo/types';
 
 export interface SearchResult {
-  products: ProductListItem[];
+  products: SearchView[];
   categories: Category[];
   brands: Brand[];
   collections?: Array<{ id: string; name: string; slug: string; description: string | null }>;
@@ -330,20 +331,21 @@ export interface DiscoveryDimensionDetail {
 
 export interface DiscoveryLandingPayload {
   dimension: DiscoveryDimensionDetail;
-  products: ProductListItem[];
+  products: SearchView[];
   meta: { page: number; limit: number; total: number };
   relatedDimensions?: DiscoveryDimensionNavItem[];
-  trendingProducts?: ProductListItem[];
+  trendingProducts?: CardView[];
 }
 
 export interface BrandDetail extends Brand {
-  products: ProductListItem[];
+  products: SearchView[];
 }
 
 export type {
-  ProductListItem,
+  SearchView,
+  CardView,
   ProductDetail,
-  ProductPagePayload,
+  StorefrontPdpResponse,
   ProductReviewItem,
   Cart,
   CartItem,

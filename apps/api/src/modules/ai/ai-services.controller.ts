@@ -1,10 +1,11 @@
 import { Body, Controller, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { ProductAiService } from './services/product-ai.service';
+import { ProductCompleteService } from './services/product-complete.service';
 import { SeoAiService } from './services/seo-ai.service';
 import { AiJobService } from './jobs/ai-job.service';
 import { MarketingAiService } from './services/marketing-ai.service';
@@ -14,6 +15,10 @@ import { ImageAiService } from './services/image-ai.service';
 class ProductGenerateDto {
   @IsUUID() productId!: string;
   @IsArray() @IsString({ each: true }) fields!: string[];
+}
+
+class ProductCompleteDto {
+  @IsUUID() productId!: string;
 }
 
 class SeoProductMetaDto {
@@ -69,6 +74,9 @@ class ImageProductAltDto {
   @IsUUID() imageId!: string;
   @IsOptional() @IsString() productName?: string;
   @IsOptional() @IsString() productSlug?: string;
+  @IsOptional() @IsInt() @Min(1) imageIndex?: number;
+  @IsOptional() @IsString() @MaxLength(40) imageRole?: string;
+  @IsOptional() @IsString() imageUrl?: string;
 }
 
 class ImageMediaMetadataDto {
@@ -87,6 +95,7 @@ class ImageMediaMetadataDto {
 export class AiServicesController {
   constructor(
     private readonly product: ProductAiService,
+    private readonly productComplete: ProductCompleteService,
     private readonly seo: SeoAiService,
     private readonly marketing: MarketingAiService,
     private readonly translation: TranslationAiService,
@@ -102,6 +111,12 @@ export class AiServicesController {
       dto.fields as never,
       admin.sub,
     );
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('product/generate-complete')
+  generateCompleteProduct(@Body() dto: ProductCompleteDto, @CurrentUser() admin: JwtPayload) {
+    return this.productComplete.generateComplete(dto.productId, admin.sub);
   }
 
   @RequirePermissions('ai:seo:write')

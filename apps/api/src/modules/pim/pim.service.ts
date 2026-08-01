@@ -29,6 +29,8 @@ import {
   type UpsertGiftingDto,
   type UpsertSearchMetaDto,
   type UpsertSeoDto,
+  type ReplaceSpecificationsDto,
+  type ReplaceMediaDto,
 } from './dto/pim-write.dto';
 
 @Injectable()
@@ -196,6 +198,7 @@ export class PimService {
     });
     await this.dualWrite.syncContentToProduct(productId);
     this.lifecycle.emit('content.updated', productId);
+    void this.intelligence.compute(productId);
     return row;
   }
   compliance(productId: string) {
@@ -204,10 +207,51 @@ export class PimService {
   async upsertCompliance(productId: string, data: UpsertComplianceDto) {
     const row = await this.repo.upsertCompliance(productId, pickDefined(data) as never);
     this.lifecycle.emit('compliance.updated', productId);
+    void this.intelligence.compute(productId);
     return row;
   }
   media(productId: string) {
     return this.repo.getMedia(productId);
+  }
+  async replaceMedia(productId: string, data: ReplaceMediaDto) {
+    const rows = await this.repo.replaceMedia(productId, data.items ?? []);
+    this.lifecycle.emit('media.updated', productId);
+    return rows;
+  }
+  async addMediaItem(
+    productId: string,
+    body: { assetId: string; role: string; variantId?: string | null; sortOrder?: number },
+  ) {
+    const row = await this.repo.addMedia(productId, body.assetId, body.role, body.variantId, body.sortOrder ?? 0);
+    this.lifecycle.emit('media.updated', productId);
+    return row;
+  }
+  async removeMediaItem(mediaId: string, productId: string) {
+    await this.repo.removeMedia(mediaId);
+    this.lifecycle.emit('media.updated', productId);
+    return { ok: true };
+  }
+  specifications(productId: string) {
+    return this.repo.getSpecifications(productId);
+  }
+  async replaceSpecifications(productId: string, data: ReplaceSpecificationsDto) {
+    const rows = await this.repo.replaceSpecifications(
+      productId,
+      (data.rows ?? []).map((r) => ({
+        key: r.key,
+        value: r.value,
+        sortOrder: r.sortOrder,
+        group: r.group,
+      })),
+    );
+    this.lifecycle.emit('product.updated', productId);
+    void this.intelligence.compute(productId);
+    return rows;
+  }
+  async setProductCollections(productId: string, collectionIds: string[]) {
+    const result = await this.repo.setProductCollections(productId, collectionIds);
+    this.lifecycle.emit('product.updated', productId);
+    return result;
   }
   seo(productId: string) {
     return this.repo.getSeo(productId);
@@ -222,6 +266,7 @@ export class PimService {
       ogImageUrl: data.ogImageUrl,
     });
     this.lifecycle.emit('seo.updated', productId);
+    void this.intelligence.compute(productId);
     return row;
   }
   gifting(productId: string) {
@@ -238,6 +283,7 @@ export class PimService {
   async upsertSearchMeta(productId: string, data: UpsertSearchMetaDto) {
     const row = await this.repo.upsertSearchMeta(productId, pickDefined(data) as never);
     this.lifecycle.emit('product.updated', productId);
+    void this.intelligence.compute(productId);
     return row;
   }
   attributeValues(productId: string) {

@@ -26,6 +26,8 @@ import {
   productTypes,
   catalogRules,
   brandPimDefaults,
+  productSpecifications,
+  collectionProducts,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -233,6 +235,68 @@ export class PimRepository {
   async removeMedia(id: string) {
     await this.db.delete(productMedia).where(eq(productMedia.id, id));
     return { ok: true };
+  }
+
+  async replaceMedia(
+    productId: string,
+    items: Array<{ assetId: string; role: string; variantId?: string | null; sortOrder?: number }>,
+  ) {
+    await this.db.delete(productMedia).where(eq(productMedia.productId, productId));
+    if (!items.length) return [];
+    return this.db
+      .insert(productMedia)
+      .values(
+        items.map((m, i) => ({
+          productId,
+          assetId: m.assetId,
+          role: m.role,
+          variantId: m.variantId ?? null,
+          sortOrder: m.sortOrder ?? i,
+        })),
+      )
+      .returning();
+  }
+
+  // ── Specifications ─────────────────────────────────────────────────────────
+  async getSpecifications(productId: string) {
+    return this.db
+      .select()
+      .from(productSpecifications)
+      .where(eq(productSpecifications.productId, productId))
+      .orderBy(asc(productSpecifications.sortOrder));
+  }
+
+  async replaceSpecifications(
+    productId: string,
+    rows: Array<{ key: string; value: string; sortOrder?: number; group?: string | null }>,
+  ) {
+    await this.db.delete(productSpecifications).where(eq(productSpecifications.productId, productId));
+    if (!rows.length) return [];
+    return this.db
+      .insert(productSpecifications)
+      .values(
+        rows.map((r, i) => ({
+          productId,
+          specKey: r.key,
+          specValue: r.value,
+          specGroup: r.group ?? null,
+          sortOrder: r.sortOrder ?? i,
+        })),
+      )
+      .returning();
+  }
+
+  async setProductCollections(productId: string, collectionIds: string[]) {
+    await this.db.delete(collectionProducts).where(eq(collectionProducts.productId, productId));
+    if (!collectionIds.length) return { ok: true, count: 0 };
+    await this.db.insert(collectionProducts).values(
+      collectionIds.map((collectionId, i) => ({
+        collectionId,
+        productId,
+        sortOrder: i,
+      })),
+    );
+    return { ok: true, count: collectionIds.length };
   }
 
   // ── SEO ────────────────────────────────────────────────────────────────────

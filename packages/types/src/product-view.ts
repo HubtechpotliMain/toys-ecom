@@ -79,6 +79,8 @@ export interface ProductViewVariant {
   id: string;
   sku: string;
   barcode: string | null;
+  /** Manufacturer part number — ProductView v1.1 (ADR-011) */
+  mpn?: string | null;
   isDefault: boolean;
   status: 'active' | 'inactive' | 'discontinued';
   attributes: Record<string, string>;
@@ -165,7 +167,7 @@ export interface ProductView {
   media: ProductMedia[];
   variants: ProductViewVariant[];
   attributes: ProductViewAttribute[];
-  specifications: Array<{ key: string; value: string; sortOrder: number }>;
+  specifications: Array<{ key: string; value: string; sortOrder: number; group?: string | null }>;
   content: ProductContent[];
   seo: ProductSeo | null;
   compliance: ProductCompliance | null;
@@ -326,4 +328,137 @@ export function toCardView(v: ProductView): CardView {
     averageRating: s.averageRating,
     reviewCount: s.reviewCount,
   };
+}
+
+export function toCheckoutView(
+  v: ProductView,
+  variantId: string,
+): CheckoutView {
+  const variant = v.variants.find((x) => x.id === variantId) ?? v.variants.find((x) => x.isDefault) ?? v.variants[0];
+  if (!variant) {
+    throw new Error(`toCheckoutView: no variant for product ${v.id}`);
+  }
+  const { costPrice: _c, ...pricing } = variant.pricing;
+  const thumb = v.media.find((m) => m.role === 'thumbnail') ?? v.media[0];
+  return {
+    id: v.id,
+    slug: v.slug,
+    name: v.general.name,
+    variantId: variant.id,
+    sku: variant.sku,
+    thumbnailUrl: thumb?.url ?? null,
+    pricing: {
+      sellingPrice: pricing.sellingPrice,
+      mrp: pricing.mrp,
+      compareAtPrice: pricing.compareAtPrice,
+      currency: pricing.currency,
+      gstRate: pricing.gstRate,
+      hsnCode: pricing.hsnCode,
+    },
+    inventory: {
+      inStock: variant.inventory.inStock,
+      quantity: variant.inventory.quantity,
+      minOrderQty: variant.inventory.minOrderQty,
+      maxOrderQty: variant.inventory.maxOrderQty,
+    },
+    weightGrams: variant.weightGrams,
+    attributes: variant.attributes,
+  };
+}
+
+/** Derive legacy PdpContent section blob from ProductView content[] — UI section props only */
+export function contentSectionsToPdpContent(
+  content: ProductView['content'],
+): {
+  perfectFor?: string[];
+  developmentBenefits?: Array<{ title: string; description: string; icon?: string }>;
+  sizeComparison?: { label: string; description: string; imageUrl?: string };
+  boxContents?: Array<{ name: string; quantity?: number; imageUrl?: string }>;
+  parentHighlights?: string[];
+  highlights?: Array<{ title: string; description: string; icon?: string }>;
+  faqs?: Array<{ question: string; answer: string }>;
+  care?: string[];
+  careInstructions?: string[];
+} {
+  const out: ReturnType<typeof contentSectionsToPdpContent> = {};
+  for (const row of content) {
+    const items = row.items;
+    switch (row.section) {
+      case 'perfect_for':
+        out.perfectFor = asStringList(items);
+        break;
+      case 'learning_benefits':
+      case 'development_benefits':
+        out.developmentBenefits = asHighlights(items);
+        break;
+      case 'why_parents_love':
+      case 'parent_highlights':
+        out.parentHighlights = asStringList(items);
+        break;
+      case 'key_features':
+      case 'highlights':
+        out.highlights = asHighlights(items);
+        break;
+      case 'whats_included':
+      case 'box_contents':
+        out.boxContents = asBox(items);
+        break;
+      case 'faqs':
+        out.faqs = asFaqs(items);
+        break;
+      case 'care':
+      case 'care_instructions':
+        out.careInstructions = asStringList(items);
+        break;
+      case 'size_comparison':
+        if (items && typeof items === 'object' && !Array.isArray(items)) {
+          out.sizeComparison = items as { label: string; description: string; imageUrl?: string };
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+/** Public storefront PDP envelope — product is PDPView only; companions are not product payloads */
+export interface StorefrontPdpResponse {
+  product: PDPView;
+  offers: {
+    freeShippingThreshold: number | null;
+    coupons: Array<{ code: string; description: string; discountType: string; discountValue: string }>;
+  };
+  recentlyViewed: CardView[];
+}
+
+function asStringList(items: unknown): string[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((x) => (typeof x === 'string' ? x : String((x as { text?: string })?.text ?? ''))).filter(Boolean);
+}
+
+function asHighlights(items: unknown): Array<{ title: string; description: string; icon?: string }> {
+  if (!Array.isArray(items)) return [];
+  return items.map((x) => {
+    if (typeof x === 'string') return { title: x, description: '' };
+    const o = x as { title?: string; description?: string; icon?: string; text?: string };
+    return { title: o.title ?? o.text ?? '', description: o.description ?? '', icon: o.icon };
+  });
+}
+
+function asBox(items: unknown): Array<{ name: string; quantity?: number; imageUrl?: string }> {
+  if (!Array.isArray(items)) return [];
+  return items.map((x) => {
+    if (typeof x === 'string') return { name: x };
+    const o = x as { name?: string; quantity?: number; imageUrl?: string; text?: string };
+    return { name: o.name ?? o.text ?? '', quantity: o.quantity, imageUrl: o.imageUrl };
+  });
+}
+
+function asFaqs(items: unknown): Array<{ question: string; answer: string }> {
+  if (!Array.isArray(items)) return [];
+  return items.map((x) => {
+    const o = x as { question?: string; answer?: string; q?: string; a?: string };
+    return { question: o.question ?? o.q ?? '', answer: o.answer ?? o.a ?? '' };
+  });
 }

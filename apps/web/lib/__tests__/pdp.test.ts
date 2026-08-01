@@ -45,8 +45,8 @@ describe('faqJsonLd', () => {
 describe('pdp utils', () => {
   it('calculates display price from variant', () => {
     const result = getDisplayPrice(
-      { basePrice: '500', compareAtPrice: '600' } as never,
-      { price: '450', compareAtPrice: '550' } as never,
+      { pricing: { sellingPrice: '500', compareAtPrice: '600' } } as never,
+      { pricing: { sellingPrice: '450', compareAtPrice: '550' } } as never,
     );
     expect(result.price).toBe('450');
     expect(result.discount).toBeGreaterThan(0);

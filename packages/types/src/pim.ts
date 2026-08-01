@@ -178,6 +178,8 @@ export interface ProductMedia {
   variantId?: string | null;
   sortOrder: number;
   url?: string;
+  /** Image alt text — from product_images.alt or DAM asset altText */
+  alt?: string | null;
 }
 
 export interface ProductSeo {

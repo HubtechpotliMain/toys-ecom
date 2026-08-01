@@ -1,8 +1,9 @@
-import type { ProductListItem } from '@repo/types';
+import type { SearchView } from '@repo/types';
 import { ProductCard } from './ProductCard';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 
 interface ProductGridProps {
-  products: ProductListItem[];
+  products: SearchView[];
   /** Default `catalog` for PLP density; use `boarding` for homepage rails with CTAs. */
   variant?: 'boarding' | 'catalog';
 }
@@ -22,7 +23,7 @@ export function ProductGrid({ products, variant = 'catalog' }: ProductGridProps)
       {products.map((product, i) => (
         <ProductCard
           key={product.id}
-          product={product}
+          product={toProductCardProduct(product)}
           variant={variant}
           priorityImage={i < 5}
           showWishlist

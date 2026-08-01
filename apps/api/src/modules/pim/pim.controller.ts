@@ -26,6 +26,9 @@ import {
   UpsertGiftingDto,
   UpsertSearchMetaDto,
   UpsertSeoDto,
+  ReplaceSpecificationsDto,
+  ReplaceMediaDto,
+  MediaItemDto,
 } from './dto/pim-write.dto';
 
 /**
@@ -312,6 +315,48 @@ export class PimController {
   @Put('products/:id/gifting')
   upsertGifting(@Param('id') id: string, @Body() body: UpsertGiftingDto) {
     return this.pim.upsertGifting(id, body);
+  }
+
+  @RequirePermissions('plm:read')
+  @Get('products/:id/specifications')
+  specifications(@Param('id') id: string) {
+    return this.pim.specifications(id);
+  }
+
+  @RequirePermissions('plm:write')
+  @Put('products/:id/specifications')
+  replaceSpecifications(@Param('id') id: string, @Body() body: ReplaceSpecificationsDto) {
+    return this.pim.replaceSpecifications(id, body);
+  }
+
+  @RequirePermissions('plm:write')
+  @Put('products/:id/collections')
+  setCollections(@Param('id') id: string, @Body() body: { collectionIds: string[] }) {
+    return this.pim.setProductCollections(id, body.collectionIds ?? []);
+  }
+
+  @RequirePermissions('plm:read')
+  @Get('products/:id/media')
+  listMedia(@Param('id') id: string) {
+    return this.pim.media(id);
+  }
+
+  @RequirePermissions('plm:write')
+  @Put('products/:id/media')
+  replaceMedia(@Param('id') id: string, @Body() body: ReplaceMediaDto) {
+    return this.pim.replaceMedia(id, body);
+  }
+
+  @RequirePermissions('plm:write')
+  @Post('products/:id/media')
+  addMedia(@Param('id') id: string, @Body() body: MediaItemDto) {
+    return this.pim.addMediaItem(id, body);
+  }
+
+  @RequirePermissions('plm:write')
+  @Delete('products/:id/media/:mediaId')
+  removeMedia(@Param('id') id: string, @Param('mediaId') mediaId: string) {
+    return this.pim.removeMediaItem(mediaId, id);
   }
 
   @RequirePermissions('plm:read')

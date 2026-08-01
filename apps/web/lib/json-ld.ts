@@ -3,7 +3,7 @@
  * All schema types used across the platform are defined here.
  * Never define schema markup inline in page files.
  */
-import type { ProductListItem, ProductPagePayload } from '@repo/types';
+import type { SearchView } from '@repo/types';
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { absoluteUrl } from '@/lib/format';
 
@@ -90,7 +90,8 @@ export function breadcrumbJsonLd(items: Array<{ name: string; href: string }>) {
 
 // ─── Product ─────────────────────────────────────────────────────────────────
 
-export function productJsonLd(product: ProductPagePayload | {
+/** Accepts a minimal PDP-derived shape (not ProductPagePayload). */
+export function productJsonLd(product: {
   name: string;
   slug: string;
   description: string | null;
@@ -180,7 +181,7 @@ export function categoryJsonLd(category: {
   slug: string;
   description: string | null;
   imageUrl?: string | null;
-  products?: ProductListItem[];
+  products?: SearchView[];
 }) {
   return {
     '@context': 'https://schema.org',
@@ -205,7 +206,7 @@ export function collectionJsonLd(collection: {
   name: string;
   slug: string;
   description: string | null;
-  products?: ProductListItem[];
+  products?: SearchView[];
 }) {
   return {
     '@context': 'https://schema.org',
@@ -233,7 +234,7 @@ export function brandJsonLd(brand: {
   description: string | null;
   logoUrl?: string | null;
   websiteUrl?: string | null;
-  products?: ProductListItem[];
+  products?: SearchView[];
 }) {
   return {
     '@context': 'https://schema.org',
@@ -320,7 +321,7 @@ export function discoveryJsonLd(
     canonicalPath: string | null;
     faq?: Array<{ question: string; answer: string }>;
   },
-  products: ProductListItem[],
+  products: SearchView[],
 ) {
   const url = absoluteUrl(dimension.canonicalPath ?? `/explore/${dimension.type}/${dimension.slug}`);
   const collectionSchema = {

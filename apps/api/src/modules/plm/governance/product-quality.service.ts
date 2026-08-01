@@ -13,24 +13,24 @@ export class ProductQualityService {
   ) {}
 
   async evaluate(productId: string): Promise<ProductReadiness> {
-    const product = await this.catalog.getProduct(productId);
+    const product = await this.catalog.getProductView(productId);
     const [sig] = await this.repo.qualitySignals(productId);
 
-    const hasName = Boolean(product.name?.trim());
-    const hasDesc = Boolean(product.shortDescription?.trim()) && Boolean(product.description?.trim());
-    const hasCategory = Boolean(product.category?.id);
-    const hasBrand = Boolean(product.brand?.id);
+    const hasName = Boolean(product.general.name?.trim());
+    const hasDesc = Boolean(product.general.shortDescription?.trim()) && Boolean(product.general.description?.trim());
+    const hasCategory = Boolean(product.general.category?.id);
+    const hasBrand = Boolean(product.general.brand?.id);
     const imageCount = sig?.image_count ?? 0;
     const altCoverage = imageCount > 0 ? (sig?.alt_count ?? 0) / imageCount : 0;
     const hasVariants = (sig?.variant_count ?? 0) > 0;
     const hasInventory = (sig?.inventory_rows ?? 0) > 0;
-    const hasSeo = Boolean(product.metaTitle?.trim()) && Boolean(product.metaDescription?.trim());
+    const hasSeo = Boolean(product.seo?.metaTitle?.trim()) && Boolean(product.seo?.metaDescription?.trim());
     const hasSpecs = (sig?.spec_count ?? 0) > 0;
-    const hasAge = product.ageMin != null || product.ageMax != null;
+    const hasAge = product.general.ageMin != null || product.general.ageMax != null;
     const hasVideo = (sig?.doc_count ?? 0) > 0;
     const defaultVariant = product.variants?.[0];
-    const hasPricing = hasVariants && defaultVariant != null && Number(defaultVariant.price) > 0;
-    const hasShipping = Boolean(defaultVariant?.weightGrams) || Boolean((defaultVariant as { lengthCm?: string })?.lengthCm);
+    const hasPricing = hasVariants && defaultVariant != null && Number(defaultVariant.pricing.sellingPrice) > 0;
+    const hasShipping = Boolean(defaultVariant?.weightGrams) || Boolean(defaultVariant?.dimensions?.lengthCm);
 
     const checklist: ProductReadiness['checklist'] = [
       { key: 'name', label: 'Product name', status: hasName ? 'ok' : 'missing', suggestion: hasName ? undefined : 'Add a clear product name' },

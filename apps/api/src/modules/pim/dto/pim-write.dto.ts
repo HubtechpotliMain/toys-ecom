@@ -76,6 +76,28 @@ export class UpsertSearchMetaDto {
   @IsOptional() @IsInt() boost?: number;
 }
 
+export class SpecRowDto {
+  @IsString() @MaxLength(100) key!: string;
+  @IsString() value!: string;
+  @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+  @IsOptional() @IsString() @MaxLength(100) group?: string | null;
+}
+
+export class ReplaceSpecificationsDto {
+  @IsArray() rows!: SpecRowDto[];
+}
+
+export class MediaItemDto {
+  @IsUUID() assetId!: string;
+  @IsString() @MaxLength(40) role!: string;
+  @IsOptional() @IsUUID() variantId?: string | null;
+  @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+}
+
+export class ReplaceMediaDto {
+  @IsArray() items!: MediaItemDto[];
+}
+
 export class SaveAttributeValueDto {
   @IsUUID() attributeId!: string;
   @IsOptional() @IsString() @MaxLength(10) locale?: string;

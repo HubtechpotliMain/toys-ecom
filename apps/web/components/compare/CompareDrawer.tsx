@@ -38,9 +38,9 @@ export function CompareDrawer() {
             <ul className="space-y-3">
               {items.map((item) => {
                 const detail = productById.get(item.productId);
-                const name = detail?.name ?? item.name;
-                const imageUrl = detail?.imageUrl ?? item.imageUrl;
-                const price = detail?.basePrice ?? item.basePrice;
+                const name = detail?.general.name ?? item.name;
+                const imageUrl = detail ? (detail.media.find((m) => m.url)?.url ?? null) : item.imageUrl;
+                const price = detail?.pricing.sellingPrice ?? item.basePrice;
                 return (
                   <li key={item.productId} className="flex items-center gap-3 rounded-friendly border p-2">
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">

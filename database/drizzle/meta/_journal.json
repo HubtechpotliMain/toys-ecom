@@ -421,6 +421,20 @@
       "when": 1785574000000,
       "tag": "0060_pim_patch0_indexes_attribute_code",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1785575000000,
+      "tag": "0061_upload_completeness_mpn_spec_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1785576000000,
+      "tag": "0062_product_writer_prompt",
+      "breakpoints": true
     }
   ]
 }

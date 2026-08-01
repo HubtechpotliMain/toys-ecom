@@ -14,10 +14,15 @@ export class ImageAiService {
       imageId: string;
       productName?: string;
       productSlug?: string;
+      imageIndex?: number;
+      imageRole?: string;
+      imageUrl?: string;
     },
     adminUserId: string,
   ) {
     const productName = input.productName ?? 'Product';
+    const imageIndex = input.imageIndex ?? 1;
+    const imageRole = input.imageRole ?? 'gallery';
     const result = await this.gateway.complete({
       module: 'image',
       feature: 'product_alt',
@@ -25,14 +30,25 @@ export class ImageAiService {
       variables: {
         productName,
         slug: input.productSlug ?? '',
+        imageId: input.imageId,
+        imageIndex: String(imageIndex),
+        imageRole,
+        imageUrl: input.imageUrl ?? '',
+        instruction:
+          'Write a unique alt text for THIS specific image only. Do not reuse the product name alone. Mention angle/role (e.g. packaging, lifestyle, detail) when relevant.',
       },
       userId: adminUserId,
-      metadata: { entityType: 'product_image', entityId: input.imageId },
+      metadata: { entityType: 'product_image', entityId: input.imageId, imageIndex, imageRole },
     });
 
     const parsed = (result.parsed ?? {}) as Record<string, string>;
-    const alt = (parsed.alt_text ?? '').trim();
+    let alt = (parsed.alt_text ?? '').trim();
     if (!alt) throw new BadRequestException('Empty alt text');
+
+    // Guard against identical product-name-only stubs across a gallery
+    if (alt.toLowerCase() === productName.toLowerCase() || alt.length < 12) {
+      alt = `${productName} — ${imageRole} view ${imageIndex}`;
+    }
 
     const [draft] = await this.content.createDraft({
       entityType: 'product_image',

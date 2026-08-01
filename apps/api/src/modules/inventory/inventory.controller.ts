@@ -9,6 +9,10 @@ import { Transform } from 'class-transformer';
 
 class AdjustStockDto { @IsInt() change!: number; @IsString() changeType!: string; @IsOptional() @IsString() notes?: string; }
 
+class UpdateInventorySettingsDto {
+  @IsOptional() @IsInt() lowStockThreshold?: number;
+}
+
 class ListInventoryQuery {
   @IsOptional() @IsString() q?: string;
   @IsOptional() @IsString() warehouseId?: string;
@@ -53,5 +57,11 @@ export class InventoryController {
   @Patch(':variantId')
   adjust(@Param('variantId') variantId: string, @Body() dto: AdjustStockDto, @CurrentUser() user: JwtPayload) {
     return this.inventory.adjustStock(variantId, dto.change, dto.changeType, dto.notes, user.sub);
+  }
+
+  @RequirePermissions('inventory:write')
+  @Patch(':variantId/settings')
+  updateSettings(@Param('variantId') variantId: string, @Body() dto: UpdateInventorySettingsDto) {
+    return this.inventory.updateSettings(variantId, dto);
   }
 }
