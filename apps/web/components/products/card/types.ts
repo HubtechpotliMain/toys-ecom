@@ -49,11 +49,11 @@ export function resolveRating(product: ProductCardProduct): number | null {
 
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {
   if (product.badge) return product.badge;
-  if (product.flags.featured || product.flags.bestSeller) return 'bestseller';
-  if (product.flags.newArrival) return 'new_arrival';
-  const price = Number(product.pricing.sellingPrice);
+  if (product.flags?.featured || product.flags?.bestSeller) return 'bestseller';
+  if (product.flags?.newArrival) return 'new_arrival';
+  const price = Number(product.pricing?.sellingPrice);
   const compare =
-    product.pricing.compareAtPrice != null ? Number(product.pricing.compareAtPrice) : NaN;
+    product.pricing?.compareAtPrice != null ? Number(product.pricing.compareAtPrice) : NaN;
   if (Number.isFinite(price) && Number.isFinite(compare) && compare > price) {
     return 'sale';
   }
