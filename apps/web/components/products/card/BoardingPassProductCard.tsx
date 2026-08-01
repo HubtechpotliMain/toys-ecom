@@ -95,7 +95,7 @@ export function BoardingPassProductCard({
       slug: product.slug,
       name: product.name,
       imageUrl: product.thumbnailUrl,
-      basePrice: product.pricing.sellingPrice,
+      basePrice: product.pricing?.sellingPrice ?? '0',
     });
   }, [product, toggleCompare]);
 
@@ -200,8 +200,8 @@ export function BoardingPassProductCard({
         ) : null}
 
         <ProductPrice
-          price={product.pricing.sellingPrice}
-          compareAtPrice={product.pricing.compareAtPrice}
+          price={product.pricing?.sellingPrice ?? '0'}
+          compareAtPrice={product.pricing?.compareAtPrice}
           discountPercent={discount}
         />
 
