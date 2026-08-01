@@ -11,6 +11,7 @@ import { seedOrders } from './07-orders';
 import { seedWarehouse } from './08-warehouse';
 import { seedDiscovery } from './09-discovery';
 import { seedPdpContent } from './10-pdp-content';
+import { seedPim, seedCatalogRules } from './11-pim';
 
 async function seed() {
   const connectionString = getDatabaseUrl();
@@ -37,6 +38,10 @@ async function seed() {
   await seedWarehouse(ctx);
   console.log('[seed] pdp-content');
   await seedPdpContent(ctx);
+  console.log('[seed] pim');
+  await seedPim(ctx);
+  console.log('[seed] catalog-rules');
+  await seedCatalogRules(ctx);
   console.log('[seed] orders');
   await seedOrders(ctx);
 

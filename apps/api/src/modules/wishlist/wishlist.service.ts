@@ -3,6 +3,7 @@ import type { WishlistItem } from '@repo/types';
 import { parseMoney } from '@repo/utils';
 import { WishlistRepository } from './wishlist.repository';
 import { CartService } from '../cart/cart.service';
+import { CatalogRepository } from '../catalog/catalog.repository';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 
@@ -10,6 +11,7 @@ import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 export class WishlistService {
   constructor(
     private readonly repo: WishlistRepository,
+    private readonly catalog: CatalogRepository,
     private readonly cart: CartService,
     private readonly analytics: ProductAnalyticsService,
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
@@ -39,41 +41,40 @@ export class WishlistService {
     return { available, lowStock: available > 0 && available <= threshold, inStock: available > 0 };
   }
 
-  private async mapItem(row: Awaited<ReturnType<WishlistRepository['getItems']>>[number]): Promise<WishlistItem> {
+  private async mapItem(
+    row: Awaited<ReturnType<WishlistRepository['getItems']>>[number],
+    cardByProductId: Map<string, Awaited<ReturnType<CatalogRepository['mapToCardViews']>>[number]>,
+  ): Promise<WishlistItem> {
     const stock = await this.stockInfo(row.variant.id);
-    const [img] = await this.repo.getProductImage(row.product.id);
-    const rating = row.product.averageRating ? parseFloat(row.product.averageRating) : null;
     const price = parseMoney(row.variant.price);
     const priceAtAdd = row.item.priceAtAdd ? parseMoney(row.item.priceAtAdd) : null;
     let offerBadge: string | null = null;
     if (priceAtAdd != null && price < priceAtAdd) {
       offerBadge = `Price dropped ₹${Math.round(priceAtAdd - price)}`;
     }
+    const card = cardByProductId.get(row.product.id);
+    if (!card) {
+      throw new Error(`Wishlist card projection missing for product ${row.product.id}`);
+    }
     return {
       id: row.item.id,
       variantId: row.variant.id,
-      productId: row.product.id,
-      productName: row.product.name,
-      productSlug: row.product.slug,
-      price: row.variant.price,
-      compareAtPrice: row.variant.compareAtPrice ?? row.product.compareAtPrice,
       variantAttributes: (row.variant.attributes ?? {}) as Record<string, string>,
-      imageUrl: img?.url ?? null,
-      brandName: row.brand?.name ?? null,
-      inStock: stock.inStock,
-      lowStock: stock.lowStock,
-      rating,
-      reviewCount: row.product.reviewCount ?? 0,
       addedAt: row.item.createdAt?.toISOString() ?? new Date().toISOString(),
       priceAtAdd: row.item.priceAtAdd,
       offerBadge,
+      lowStock: stock.lowStock,
+      card,
     };
   }
 
   async list(userId?: string, guestId?: string) {
     const w = await this.getWishlist(userId, guestId);
     const rows = await this.repo.getItems(w.id);
-    return Promise.all(rows.map((r) => this.mapItem(r)));
+    if (!rows.length) return [];
+    const cards = await this.catalog.mapToCardViews(rows.map((r) => r.product));
+    const cardByProductId = new Map(cards.map((c) => [c.id, c]));
+    return Promise.all(rows.map((r) => this.mapItem(r, cardByProductId)));
   }
 
   async add(variantId: string, userId?: string, guestId?: string) {
@@ -155,6 +156,9 @@ export class WishlistService {
     const [w] = await this.repo.findByShareToken(token);
     if (!w) throw new NotFoundException('Wishlist not found');
     const rows = await this.repo.getItems(w.id);
-    return Promise.all(rows.map((r) => this.mapItem(r)));
+    if (!rows.length) return [];
+    const cards = await this.catalog.mapToCardViews(rows.map((r) => r.product));
+    const cardByProductId = new Map(cards.map((c) => [c.id, c]));
+    return Promise.all(rows.map((r) => this.mapItem(r, cardByProductId)));
   }
 }

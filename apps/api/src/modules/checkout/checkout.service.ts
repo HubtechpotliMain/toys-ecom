@@ -148,8 +148,8 @@ export class CheckoutService {
     if (!cart.items.length) throw new BadRequestException('Cart is empty');
 
     for (const item of cart.items) {
-      if (!item.inStock || item.quantity > item.stockQty) {
-        throw new BadRequestException(`Insufficient stock for ${item.productName}`);
+      if (!item.product.inventory.inStock || item.quantity > item.product.inventory.quantity) {
+        throw new BadRequestException(`Insufficient stock for ${item.product.name}`);
       }
     }
 
@@ -248,26 +248,26 @@ export class CheckoutService {
       notes: input.notes ?? null,
     } as never);
 
-    const items = cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity }));
+    const items = cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity }));
     const orderExpiresAt = await this.inventoryLock.reserveForOrder(order!.id, items);
 
     const orderItemsData = [];
-    const variants = await this.orders.getVariants(cart.items.map((i) => i.variantId));
+    const variants = await this.orders.getVariants(cart.items.map((i) => i.product.variantId));
     const variantMap = new Map(variants.map((v) => [v.variant.id, v]));
     for (const item of cart.items) {
-      const v = variantMap.get(item.variantId);
+      const v = variantMap.get(item.product.variantId);
       if (!v) throw new BadRequestException('Invalid cart item');
       orderItemsData.push({
         orderId: order!.id,
-        variantId: item.variantId,
+        variantId: item.product.variantId,
         productName: v!.product.name,
         variantSku: v!.variant.sku,
         variantAttributes: v!.variant.attributes,
         quantity: item.quantity,
-        unitPrice: item.price,
+        unitPrice: item.product.pricing.sellingPrice,
         totalPrice: item.lineTotal,
-        gstRate: v!.product.gstRate ?? '18.00',
-        hsnCode: v!.product.hsnCode,
+        gstRate: item.product.pricing.gstRate,
+        hsnCode: item.product.pricing.hsnCode,
         reservedQuantity: item.quantity,
       });
     }

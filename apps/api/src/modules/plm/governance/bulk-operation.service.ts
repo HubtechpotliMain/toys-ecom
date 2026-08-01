@@ -150,7 +150,7 @@ export class BulkOperationService implements OnModuleInit {
         await this.catalog.updateProduct(productId, { brandId: (params.brandId as string | null) ?? null });
         break;
       case 'pricing': {
-        const product = await this.catalog.getProduct(productId);
+        const product = await this.catalog.getProductView(productId);
         const vid = product.variants[0]?.id;
         if (vid) {
           await this.pricing.bulkUpdateVariantPricing(
@@ -162,8 +162,8 @@ export class BulkOperationService implements OnModuleInit {
       }
       case 'inventory_adjust': {
         const change = Number(params.change ?? 0);
-        const variants = await this.catalog.getProduct(productId);
-        const vid = variants.variants[0]?.id;
+        const product = await this.catalog.getProductView(productId);
+        const vid = product.variants[0]?.id;
         if (vid) await this.inventory.adjustStock(vid, change, 'bulk_adjustment', 'Bulk operation', ctx.adminUserId);
         break;
       }

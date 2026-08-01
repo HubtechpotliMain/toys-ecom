@@ -1,0 +1,50 @@
+---
+description: Product mode — Build→Measure→Learn; Growth 70 / Platform 20 / Innovation 10
+alwaysApply: true
+---
+
+# Khilona Junction — Product Mode
+
+After smoke test + `architecture-freeze-v1`, KJ is a **product**, not a construction project.
+
+## Opening question
+
+Which business metric are we trying to improve, **and how will we know if we succeeded?**
+
+## Capacity
+
+- **Growth 70%** — Discover / Decide / Purchase / Delight  
+- **Platform 20%** — reliability, ADR-gated, intentionally boring  
+- **Innovation 10%** — time-boxed spikes only  
+
+## Growth definition of done (ADR-010)
+
+Hypothesis → Design → Build → Release → **Measure** → **Decision** (Scale / Iterate / Rollback).
+
+Merge ≠ complete. Use `docs/business/SPRINT_CHARTER.md`.
+
+## Locked rules
+
+- ADR-008: schema only with ADR · ProductView v1 contract · name a KPI  
+- ADR-009: CX goals + pillars · Phase 3 = Decision Experience  
+- ADR-010: measure before calling Growth work done  
+- Obsess: **search success rate** unless another drop-off clearly dominates  
+
+## Do not
+
+- Foundation churn / bypass ProductView  
+- Ship Growth work with no baseline, target, or measurement window  
+- Invent funnel event names (`docs/business/FUNNEL_EVENTS.md`)  
+- Write new Growth features before three-persona smoke + `architecture-freeze-v1`  
+
+## Canonical docs
+
+- `docs/business/CTO_HANDOVER_V1.md` — **V1 exit + product-mode handover**
+- `docs/business/ENGINEERING_PRINCIPLE.md` — one-sentence standard
+- `docs/business/BUSINESS_KPI_PLAYBOOK.md`
+- `docs/business/FOUNDER_DASHBOARD.md`
+- `docs/business/SPRINT_CHARTER.md`
+- `docs/business/GROWTH_ROADMAP.md`
+- `docs/business/PLATFORM_ROADMAP.md`
+- `docs/business/V2_WISHLIST.md` — after freeze only
+- `docs/pim/PRODUCTION_SMOKE_TEST.md` — **three personas before V1 tag; no new Growth code until green**

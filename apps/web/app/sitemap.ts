@@ -7,13 +7,14 @@ type Frequency = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 
 function url(
   path: string,
-  opts: { freq?: Frequency; priority?: number; lastmod?: string } = {},
+  opts: { freq?: Frequency; priority?: number; lastmod?: string; images?: string[] } = {},
 ): MetadataRoute.Sitemap[number] {
   return {
     url: `${SITE}${path}`,
     ...(opts.freq && { changeFrequency: opts.freq }),
     ...(opts.priority != null && { priority: opts.priority }),
     ...(opts.lastmod && { lastModified: opts.lastmod }),
+    ...(opts.images?.length ? { images: opts.images } : {}),
   };
 }
 
@@ -96,6 +97,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             url(`/products/${p.slug}`, {
               freq: 'weekly',
               priority: 0.8,
+              ...(p.thumbnailUrl ? { images: [p.thumbnailUrl.startsWith('http') ? p.thumbnailUrl : `${SITE}${p.thumbnailUrl}`] } : {}),
             }),
           );
         }

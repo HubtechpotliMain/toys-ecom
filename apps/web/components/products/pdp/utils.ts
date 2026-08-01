@@ -1,9 +1,9 @@
-import type { ProductPagePayload, ProductVariantDetail } from '@repo/types';
+import type { PDPView, ProductViewVariant } from '@repo/types';
 import { calculateDiscount, formatPrice } from '@/lib/format';
 
-export function getDisplayPrice(product: ProductPagePayload, variant?: ProductVariantDetail | null) {
-  const price = variant?.price ?? product.basePrice;
-  const compareAt = variant?.compareAtPrice ?? product.compareAtPrice;
+export function getDisplayPrice(product: PDPView, variant?: ProductViewVariant | null) {
+  const price = variant?.pricing.sellingPrice ?? product.pricing.sellingPrice;
+  const compareAt = variant?.pricing.compareAtPrice ?? product.pricing.compareAtPrice;
   const discount = calculateDiscount(price, compareAt);
   const savings = compareAt ? parseFloat(compareAt) - parseFloat(price) : 0;
   return { price, compareAt, discount, savings: savings > 0 ? savings : 0 };
@@ -19,4 +19,8 @@ export function formatAgeRange(ageMin: number | null, ageMax: number | null): st
 
 export function formatSavings(amount: number) {
   return formatPrice(amount);
+}
+
+export function variantInStock(v: ProductViewVariant | undefined | null) {
+  return Boolean(v?.inventory.inStock);
 }

@@ -1,11 +1,15 @@
 import dynamic from 'next/dynamic';
-import type { ProductPagePayload } from '@repo/types';
+import type { StorefrontPdpResponse } from '@repo/types';
 import { ProductHero } from './ProductHero';
 import { ProductTrustStrip } from './ProductTrustStrip';
 import { ProductOffers } from './ProductOffers';
 import { ProductShippingPincode } from './ProductShippingPincode';
 import { ProductReturnPolicy } from './ProductReturnPolicy';
+import { ProductComplianceBlock } from './ProductComplianceBlock';
+import { ProductGiftSection } from './ProductGiftSection';
+import { ProductFaqsSection } from './ProductFaqsSection';
 import { LazySection } from '@/components/performance/LazySection';
+import { pdpContentSections, pdpDefaultVariant, pdpTrustBullets } from '@/lib/product-view/adapters';
 
 const ProductPerfectFor = dynamic(() => import('./ProductPerfectFor').then((m) => m.ProductPerfectFor));
 const ProductDevelopmentBenefits = dynamic(() =>
@@ -29,19 +33,20 @@ const ProductToyAssistant = dynamic(() => import('./ProductToyAssistant').then((
 });
 
 interface ProductPageLayoutProps {
-  product: ProductPagePayload;
+  data: StorefrontPdpResponse;
 }
 
-export function ProductPageLayout({ product }: ProductPageLayoutProps) {
-  const pdp = product.pdpContent;
-  const defaultVariant = product.variants.find((v) => v.isDefault) ?? product.variants[0];
+export function ProductPageLayout({ data }: ProductPageLayoutProps) {
+  const { product, offers } = data;
+  const pdp = pdpContentSections(product);
+  const defaultVariant = pdpDefaultVariant(product);
 
   const sidebar = (
     <>
-      <ProductTrustStrip items={product.trust} />
-      <ProductOffers offers={product.offers} />
-      <ProductShippingPincode weightGrams={defaultVariant?.weightGrams ?? product.totalWeightGrams} />
-      <ProductReturnPolicy />
+      <ProductTrustStrip items={pdpTrustBullets(product)} />
+      <ProductOffers offers={offers} />
+      <ProductShippingPincode weightGrams={defaultVariant?.weightGrams ?? null} />
+      <ProductReturnPolicy returnPolicy={product.compliance?.returnPolicy} />
     </>
   );
 
@@ -61,7 +66,10 @@ export function ProductPageLayout({ product }: ProductPageLayoutProps) {
         </LazySection>
         <LazySection minHeight="8rem">
           {pdp?.parentHighlights && (
-            <ProductWhyParentsLove highlights={pdp.parentHighlights} reviewCount={product.reviewCount} />
+            <ProductWhyParentsLove
+              highlights={pdp.parentHighlights}
+              reviewCount={product.reviews.summary.reviewCount}
+            />
           )}
         </LazySection>
         <LazySection minHeight="10rem">
@@ -73,6 +81,17 @@ export function ProductPageLayout({ product }: ProductPageLayoutProps) {
         <LazySection minHeight="12rem">
           <ProductTabs product={product} />
         </LazySection>
+        {pdp.faqs?.length ? (
+          <LazySection minHeight="8rem">
+            <ProductFaqsSection faqs={pdp.faqs} />
+          </LazySection>
+        ) : null}
+        <LazySection minHeight="8rem">
+          <ProductComplianceBlock compliance={product.compliance} />
+        </LazySection>
+        <LazySection minHeight="6rem">
+          <ProductGiftSection gifting={product.gifting} />
+        </LazySection>
         <LazySection minHeight="12rem">
           <ProductReviews product={product} />
         </LazySection>
@@ -80,7 +99,7 @@ export function ProductPageLayout({ product }: ProductPageLayoutProps) {
           <ProductQA productId={product.id} />
         </LazySection>
         <LazySection minHeight="10rem">
-          <ProductToyAssistant productId={product.id} productName={product.name} />
+          <ProductToyAssistant productId={product.id} productName={product.general.name} />
         </LazySection>
         <LazySection minHeight="14rem">
           <ProductRecommendations product={product} />

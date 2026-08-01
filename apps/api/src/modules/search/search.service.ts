@@ -107,6 +107,7 @@ export class SearchService implements OnModuleInit {
     let productIds: string[] = [];
     let total = 0;
     let processingTimeMs = 0;
+    let facetDistribution: Record<string, Record<string, number>> = {};
 
     try {
       const result = await this.gateway.search(SEARCH_INDEXES.products, query, {
@@ -115,10 +116,12 @@ export class SearchService implements OnModuleInit {
         offset,
         sort,
         attributesToHighlight: ['name', 'description'],
+        facets: ['categoryId', 'brandId', 'basePrice'],
       });
       productIds = result.hits.map((h) => h.id);
       total = result.total;
       processingTimeMs = result.processingTimeMs;
+      facetDistribution = result.facetDistribution ?? {};
     } catch {
       const rows = await this.catalog.listProducts({
         q: query,
@@ -147,7 +150,7 @@ export class SearchService implements OnModuleInit {
     const productRows = productIds.length
       ? await this.catalog.listProducts({ productIds, limit: productIds.length, offset: 0 })
       : [];
-    const products = await this.catalog.mapToProductListItems(productRows);
+    const products = await this.catalog.mapToSearchViews(productRows);
 
     // Multi-index entity search (categories, brands, collections, blogs)
     const qLower = query.toLowerCase();
@@ -231,6 +234,7 @@ export class SearchService implements OnModuleInit {
       total,
       latencyMs,
       processingTimeMs,
+      facetDistribution,
     };
 
     await this.cache.set('results', cacheKey, response);

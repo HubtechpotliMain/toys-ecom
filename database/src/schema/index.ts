@@ -29,3 +29,4 @@ export * from './security';
 export * from './security-ext';
 export * from './quality';
 export * from './ops';
+export * from './pim';

@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart, Zap } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import type { ProductPagePayload } from '@repo/types';
+import type { PDPView } from '@repo/types';
 import { useCart } from '@/hooks/use-cart';
 import { formatPrice } from '@/lib/format';
-import { getDisplayPrice } from './utils';
+import { getDisplayPrice, variantInStock } from './utils';
 
 interface ProductStickyBarProps {
-  product: ProductPagePayload;
+  product: PDPView;
   selectedVariantId: string;
 }
 
@@ -34,7 +34,7 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
     return () => observer.disconnect();
   }, []);
 
-  if (!visible || !variant?.inStock) return null;
+  if (!visible || !variantInStock(variant)) return null;
 
   const handleAdd = () => {
     addItem({ variantId: selectedVariantId, quantity: 1 });
@@ -49,7 +49,7 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
     <div className="fixed inset-x-0 bottom-0 z-sticky border-t bg-background/95 p-3 shadow-lg backdrop-blur md:hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto flex max-w-lg items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{product.name}</p>
+          <p className="truncate text-sm font-medium">{product.general.name}</p>
           <p className="text-lg font-bold text-primary">{formatPrice(price)}</p>
         </div>
         <Button
@@ -62,7 +62,7 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
           Cart
         </Button>
         <Button
-          className="min-h-11 shrink-0 bg-spark-400 text-surface-ink hover:bg-spark-500 border-transparent"
+          className="min-h-11 shrink-0 border-transparent bg-spark-400 text-surface-ink hover:bg-spark-500"
           onClick={handleBuyNow}
           disabled={isAdding}
         >

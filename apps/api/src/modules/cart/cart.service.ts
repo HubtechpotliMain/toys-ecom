@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Inject, forwardRef } from '@nestjs/common';
-import type { Cart, CartItem, CartPreviewInput, CartTotals, SavedCartItem } from '@repo/types';
+import type { Cart, CartItem, CartPreviewInput, CartTotals, CheckoutView, SavedCartItem } from '@repo/types';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
 import { PricingService } from '../pricing/pricing.service';
@@ -46,32 +46,60 @@ export class CartService {
     return { available, lowStock: available > 0 && available <= threshold, inStock: available > 0 };
   }
 
+  private buildCheckoutView(
+    row: {
+      variant: Awaited<ReturnType<CartRepository['getItems']>>[number]['variant'];
+      product: Awaited<ReturnType<CartRepository['getItems']>>[number]['product'];
+    },
+    inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
+    imageByProductId: Map<string, { url: string }>,
+  ): CheckoutView {
+    const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
+    const img = imageByProductId.get(row.product.id) ?? null;
+    const compareAtPrice = row.variant.compareAtPrice ?? row.product.compareAtPrice;
+    return {
+      id: row.product.id,
+      slug: row.product.slug,
+      name: row.product.name,
+      variantId: row.variant.id,
+      sku: row.variant.sku,
+      thumbnailUrl: img?.url ?? null,
+      pricing: {
+        sellingPrice: row.variant.price,
+        mrp: compareAtPrice,
+        compareAtPrice,
+        currency: 'INR',
+        gstRate: row.product.gstRate ?? '18.00',
+        hsnCode: row.product.hsnCode ?? null,
+      },
+      inventory: {
+        inStock: stock.inStock,
+        quantity: stock.available,
+        minOrderQty: 1,
+        maxOrderQty: null,
+      },
+      weightGrams: row.variant.weightGrams ?? null,
+      attributes: (row.variant.attributes ?? {}) as Record<string, string>,
+    };
+  }
+
   private async mapCartItem(
     row: Awaited<ReturnType<CartRepository['getItems']>>[number],
     inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
     imageByProductId: Map<string, { url: string }>,
   ): Promise<CartItem> {
-    const price = parseMoney(row.variant.price);
+    const product = this.buildCheckoutView(row, inventoryByVariantId, imageByProductId);
+    const price = parseMoney(product.pricing.sellingPrice);
     const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
-    const img = imageByProductId.get(row.product.id) ?? null;
     const maxQuantity = Math.min(MAX_QTY, stock.available || MAX_QTY);
     return {
       id: row.item.id,
-      variantId: row.variant.id,
-      productId: row.product.id,
-      productName: row.product.name,
-      productSlug: row.product.slug,
-      variantAttributes: (row.variant.attributes ?? {}) as Record<string, string>,
-      price: row.variant.price,
-      compareAtPrice: row.variant.compareAtPrice ?? row.product.compareAtPrice,
       quantity: row.item.quantity,
-      imageUrl: img?.url ?? null,
-      brandName: row.brand?.name ?? null,
-      inStock: stock.inStock,
-      stockQty: stock.available,
-      lowStock: stock.lowStock,
-      maxQuantity,
       lineTotal: roundMoney(price * row.item.quantity).toFixed(2),
+      maxQuantity,
+      lowStock: stock.lowStock,
+      brandName: row.brand?.name ?? null,
+      product,
     };
   }
 
@@ -80,20 +108,10 @@ export class CartService {
     inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
     imageByProductId: Map<string, { url: string }>,
   ): Promise<SavedCartItem> {
-    const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
-    const img = imageByProductId.get(row.product.id) ?? null;
     return {
       id: row.item.id,
-      variantId: row.variant.id,
-      productId: row.product.id,
-      productName: row.product.name,
-      productSlug: row.product.slug,
-      variantAttributes: (row.variant.attributes ?? {}) as Record<string, string>,
-      price: row.variant.price,
-      compareAtPrice: row.variant.compareAtPrice ?? row.product.compareAtPrice,
       quantity: row.item.quantity,
-      imageUrl: img?.url ?? null,
-      inStock: stock.inStock,
+      product: this.buildCheckoutView(row, inventoryByVariantId, imageByProductId),
     };
   }
 
@@ -111,9 +129,11 @@ export class CartService {
     let mrp = 0;
     let subtotal = 0;
     for (const item of items) {
-      const linePrice = parseMoney(item.price) * item.quantity;
+      const linePrice = parseMoney(item.product.pricing.sellingPrice) * item.quantity;
       subtotal += linePrice;
-      const compare = item.compareAtPrice ? parseMoney(item.compareAtPrice) * item.quantity : linePrice;
+      const compare = item.product.pricing.compareAtPrice
+        ? parseMoney(item.product.pricing.compareAtPrice) * item.quantity
+        : linePrice;
       mrp += compare;
     }
     mrp = roundMoney(mrp);
@@ -132,7 +152,11 @@ export class CartService {
     }
 
     const giftWrapFee = cart.giftWrap ? GIFT_WRAP_FEE : 0;
-    const orderItems = items.map((i) => ({ price: parseMoney(i.price), quantity: i.quantity, gstRate: 18 }));
+    const orderItems = items.map((i) => ({
+      price: parseMoney(i.product.pricing.sellingPrice),
+      quantity: i.quantity,
+      gstRate: parseMoney(i.product.pricing.gstRate),
+    }));
     const totals = calculateOrderTotals(orderItems, couponDiscount, 0, false);
     let shipping = 0;
     if (freeShippingThreshold != null && subtotal - couponDiscount < freeShippingThreshold) {

@@ -1,6 +1,7 @@
 import { apiFetch } from './api-client';
 import type {
-  ProductListItem,
+  SearchView,
+  CardView,
   ProductDetail,
   ProductFilter,
   Cart,
@@ -38,7 +39,7 @@ import type {
   DiscoveryNavTree,
   DiscoveryDimensionNavItem,
   DiscoveryLandingPayload,
-  ProductPagePayload,
+  StorefrontPdpResponse,
   ProductReviewItem,
   BrandDetail,
   PaginatedOrders,
@@ -66,11 +67,11 @@ export const catalogApi = {
   getHomepageCategories: () => apiFetch<import('./api-types').ShopByCategoryPayload>('/homepage/categories'),
 
   getProducts: (filters?: ProductFilter & { featured?: boolean }, token?: string | null) =>
-    apiFetch<ProductListItem[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),
+    apiFetch<SearchView[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),
 
   getProduct: (slug: string, token?: string | null, guestId?: string | null) =>
     withAuth(
-      (t, g) => apiFetch<ProductPagePayload>(`/products/${slug}`, { token: t, guestId: g }),
+      (t, g) => apiFetch<StorefrontPdpResponse>(`/products/${slug}`, { token: t, guestId: g }),
       token,
       guestId,
     ),
@@ -134,7 +135,7 @@ export const discoveryApi = {
     slug: string,
     filters?: ProductFilter & { brand?: string; page?: number },
   ) =>
-    apiFetch<ProductListItem[]>(`/discovery/${type}/${slug}/products`, {
+    apiFetch<SearchView[]>(`/discovery/${type}/${slug}/products`, {
       params: filters as Record<string, string | number | undefined>,
     }),
 };
@@ -561,7 +562,7 @@ export const reviewsApi = {
 
 export const recommendationsApi = {
   getBlock: (block: string, params?: { productId?: string; limit?: number }, token?: string | null, guestId?: string | null) =>
-    apiFetch<{ block: string; products: ProductListItem[] }>(`/recommendations/${block}`, {
+    apiFetch<{ block: string; products: CardView[] }>(`/recommendations/${block}`, {
       params,
       token: token ?? undefined,
       guestId: guestId ?? undefined,
@@ -575,7 +576,7 @@ export const cxApi = {
   getHomepage: (token?: string | null, guestId?: string | null) =>
     apiFetch<{
       sections: string[];
-      sectionData: Record<string, { products?: ProductListItem[]; enabled?: boolean }>;
+      sectionData: Record<string, { products?: CardView[]; enabled?: boolean }>;
       profile: { engagementScore: number; personalizationScore: number; loyaltyTier: string } | null;
     }>('/cx/homepage', { token: token ?? undefined, guestId: guestId ?? undefined }),
   getRecommendations: (
@@ -584,7 +585,7 @@ export const cxApi = {
     token?: string | null,
     guestId?: string | null,
   ) =>
-    apiFetch<{ block: string; products: ProductListItem[]; source?: string }>(
+    apiFetch<{ block: string; products: CardView[]; source?: string }>(
       '/cx/recommendations',
       { params: { strategy, ...params }, token: token ?? undefined, guestId: guestId ?? undefined },
     ),
@@ -618,7 +619,7 @@ export const cxApi = {
     apiFetch<{
       explanation: string;
       chips: string[];
-      products: ProductListItem[];
+      products: SearchView[];
       total: number;
       correlationId: string;
     }>('/cx/gift-finder', {
@@ -649,7 +650,7 @@ export const cxApi = {
     }),
   smartCollections: () => apiFetch('/cx/smart-collections'),
   smartCollection: (slug: string, token?: string | null, guestId?: string | null) =>
-    apiFetch<{ products: ProductListItem[] }>(`/cx/smart-collections/${slug}`, {
+    apiFetch<{ products: SearchView[] }>(`/cx/smart-collections/${slug}`, {
       token: token ?? undefined,
       guestId: guestId ?? undefined,
     }),

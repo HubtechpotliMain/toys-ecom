@@ -9,7 +9,8 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/json-ld';
 import { getAccessToken, ensureGuestId } from '@/lib/auth-server';
 import { productMeta, fallbackMeta } from '@/lib/seo-engine';
-import type { ProductPagePayload } from '@repo/types';
+import type { StorefrontPdpResponse } from '@repo/types';
+import { pdpContentSections, pdpMediaImages } from '@/lib/product-view/adapters';
 
 export const revalidate = 60;
 
@@ -23,21 +24,29 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     const guestId = await ensureGuestId();
     const token = await getAccessToken();
     const res = await catalogApi.getProduct(slug, token, guestId);
-    const product = res.data;
-    if (!product) return fallbackMeta('Product Not Found');
+    const data = res.data;
+    if (!data?.product) return fallbackMeta('Product Not Found');
+    const product = data.product;
+    const thumb = pdpMediaImages(product)[0]?.url ?? null;
     return productMeta({
-      name: product.name,
+      name: product.general.name,
       slug: product.slug,
-      metaTitle: product.metaTitle,
-      metaDescription: product.metaDescription,
-      canonicalUrl: product.canonicalUrl,
-      ogImageUrl: product.ogImageUrl ?? product.imageUrl ?? product.images[0]?.url,
-      shortDescription: product.shortDescription,
-      description: product.description,
-      brand: product.brand,
-      basePrice: product.basePrice,
-      ageMin: product.ageMin,
-      ageMax: product.ageMax,
+      metaTitle: product.seo?.metaTitle ?? null,
+      metaDescription: product.seo?.metaDescription ?? null,
+      canonicalUrl: product.seo?.canonicalUrl ?? null,
+      ogImageUrl: product.seo?.ogImageUrl ?? thumb,
+      ogTitle: product.seo?.ogTitle ?? null,
+      ogDescription: product.seo?.ogDescription ?? null,
+      robots: product.seo?.robots ?? null,
+      focusKeyword: product.seo?.focusKeyword ?? null,
+      twitterCard: product.seo?.twitterCard ?? null,
+      imageUrl: thumb,
+      shortDescription: product.general.shortDescription ?? null,
+      description: product.general.description ?? null,
+      brand: product.general.brand,
+      basePrice: product.pricing.sellingPrice,
+      ageMin: product.general.ageMin,
+      ageMax: product.general.ageMax,
     });
   } catch {
     return fallbackMeta('Product Not Found');
@@ -49,57 +58,94 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const guestId = await ensureGuestId();
   const token = await getAccessToken();
 
-  let product: ProductPagePayload | undefined;
+  let data: StorefrontPdpResponse | undefined;
   try {
     const res = await catalogApi.getProduct(slug, token, guestId);
-    product = res.data ?? undefined;
+    data = res.data ?? undefined;
   } catch {
     notFound();
   }
 
-  if (!product) notFound();
+  if (!data?.product) notFound();
+  const product = data.product;
+  const sections = pdpContentSections(product);
+  const thumb = pdpMediaImages(product)[0]?.url ?? null;
 
   const breadcrumbItems = [
     { label: 'Home', href: '/' },
     { label: 'Categories', href: '/categories' },
-    ...(product.category?.slug
-      ? [{ label: product.category.name, href: `/categories/${product.category.slug}` }]
+    ...(product.general.category?.slug
+      ? [{ label: product.general.category.name, href: `/categories/${product.general.category.slug}` }]
       : []),
-    { label: product.name },
+    { label: product.general.name },
   ];
 
   const breadcrumbLd = breadcrumbJsonLd([
     { name: 'Home', href: '/' },
     { name: 'Categories', href: '/categories' },
-    ...(product.category?.slug
-      ? [{ name: product.category.name, href: `/categories/${product.category.slug}` }]
+    ...(product.general.category?.slug
+      ? [{ name: product.general.category.name, href: `/categories/${product.general.category.slug}` }]
       : []),
-    { name: product.name, href: `/products/${slug}` },
+    { name: product.general.name, href: `/products/${slug}` },
   ]);
 
-  const faqs = product.pdpContent?.faqs;
+  const faqs = sections.faqs;
 
   return (
     <div className="pb-8">
-    <ShopContainer>
-      <JsonLd data={productJsonLd(product)} />
-      <JsonLd data={breadcrumbLd} />
-      {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
-      <Breadcrumbs items={breadcrumbItems} />
-      <RecentlyViewedTracker
-        product={{
-          id: product.id,
-          name: product.name,
-          slug: product.slug,
-          basePrice: product.basePrice,
-          compareAtPrice: product.compareAtPrice,
-          imageUrl: product.imageUrl,
-          brandName: product.brand?.name ?? null,
-          isFeatured: product.isFeatured,
-        }}
-      />
-      <ProductPageLayout product={product} />
-    </ShopContainer>
+      <ShopContainer>
+        <JsonLd
+          data={productJsonLd({
+            name: product.general.name,
+            slug: product.slug,
+            description: product.general.description ?? null,
+            shortDescription: product.general.shortDescription ?? null,
+            imageUrl: thumb,
+            images: pdpMediaImages(product),
+            brand: product.general.brand,
+            basePrice: product.pricing.sellingPrice,
+            compareAtPrice: product.pricing.compareAtPrice,
+            averageRating: product.reviews.summary.averageRating,
+            reviewCount: product.reviews.summary.reviewCount,
+            reviews: product.reviews.items?.map((r) => ({
+              rating: r.rating,
+              comment: r.comment,
+              authorName: r.authorName,
+            })),
+            inStock: product.variants.some((v) => v.inventory.inStock),
+          })}
+        />
+        <JsonLd data={breadcrumbLd} />
+        {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
+        <Breadcrumbs items={breadcrumbItems} />
+        <RecentlyViewedTracker
+          product={{
+            id: product.id,
+            slug: product.slug,
+            name: product.general.name,
+            brand: product.general.brand
+              ? {
+                  id: product.general.brand.id,
+                  name: product.general.brand.name,
+                  slug: product.general.brand.slug,
+                }
+              : null,
+            thumbnailUrl: thumb,
+            pricing: {
+              sellingPrice: product.pricing.sellingPrice,
+              mrp: product.pricing.mrp,
+              compareAtPrice: product.pricing.compareAtPrice,
+              currency: 'INR',
+              discountPercent: product.pricing.discountPercent,
+            },
+            inStock: product.variants.some((v) => v.inventory.inStock),
+            flags: product.general.flags,
+            averageRating: product.reviews.summary.averageRating || null,
+            reviewCount: product.reviews.summary.reviewCount,
+          }}
+        />
+        <ProductPageLayout data={data} />
+      </ShopContainer>
     </div>
   );
 }

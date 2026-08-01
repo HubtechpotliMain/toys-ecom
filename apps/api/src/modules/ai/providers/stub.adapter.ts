@@ -86,7 +86,17 @@ export class StubProviderAdapter implements AiProviderAdapter {
           body: 'Stub email body for toy lovers.',
         });
       } else if (user.includes('alt_text') && !user.includes('caption')) {
-        content = JSON.stringify({ alt_text: 'Colorful toy product photo' });
+        const idMatch = user.match(/imageId["\s:=]+([a-f0-9-]{8,})/i);
+        const idxMatch = user.match(/imageIndex["\s:=]+(\d+)/i);
+        const roleMatch = user.match(/imageRole["\s:=]+([a-z0-9_]+)/i);
+        const nameMatch = user.match(/productName["\s:=]+([^"\n,}]+)/i);
+        const shortId = (idMatch?.[1] ?? 'img').slice(0, 8);
+        const idx = idxMatch?.[1] ?? '1';
+        const role = roleMatch?.[1] ?? 'gallery';
+        const pname = (nameMatch?.[1] ?? 'Toy product').trim();
+        content = JSON.stringify({
+          alt_text: `${pname} ${role} photo ${idx} (${shortId})`,
+        });
       } else if (user.includes('seo_filename') || user.includes('accessibility_description')) {
         content = JSON.stringify({
           alt_text: 'Toy product image',

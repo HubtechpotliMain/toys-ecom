@@ -41,7 +41,7 @@ export class RecommendationsService implements OnModuleInit {
     if (!ids.length) return [];
     const rows = await this.catalog.listProducts({ productIds: ids, limit: ids.length, offset: 0 });
     const order = new Map(ids.map((id, i) => [id, i]));
-    return (await this.catalog.mapToProductListItems(rows)).sort(
+    return (await this.catalog.mapToCardViews(rows)).sort(
       (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
     );
   }

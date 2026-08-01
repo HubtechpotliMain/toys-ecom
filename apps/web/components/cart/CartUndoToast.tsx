@@ -18,7 +18,7 @@ export function CartUndoToast({ item, onUndo }: CartUndoToastProps) {
       role="status"
       aria-live="polite"
     >
-      <span className="truncate text-sm">Removed {item.productName}</span>
+      <span className="truncate text-sm">Removed {item.product.name}</span>
       <Button type="button" size="sm" variant="outline" className="shrink-0 gap-1" onClick={onUndo}>
         <Undo2 className="h-3.5 w-3.5" />
         Undo

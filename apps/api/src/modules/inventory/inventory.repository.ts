@@ -122,4 +122,16 @@ export class InventoryRepository {
   findExpiredReservations(before: Date) {
     return this.db.select().from(reservedStock).where(lt(reservedStock.expiresAt, before));
   }
+
+  updateSettings(variantId: string, patch: { lowStockThreshold?: number }) {
+    const values: Partial<typeof inventory.$inferInsert> = { updatedAt: new Date() };
+    if (patch.lowStockThreshold !== undefined) {
+      values.lowStockThreshold = patch.lowStockThreshold;
+    }
+    return this.db
+      .update(inventory)
+      .set(values)
+      .where(eq(inventory.variantId, variantId))
+      .returning();
+  }
 }

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   aiGeneratedContent,
   aiSeoHistory,
@@ -78,6 +78,14 @@ export class AiRepository {
       .set({ alt, updatedAt: new Date() })
       .where(eq(productImages.id, imageId))
       .returning();
+  }
+
+  listProductImages(productId: string) {
+    return this.db
+      .select()
+      .from(productImages)
+      .where(eq(productImages.productId, productId))
+      .orderBy(asc(productImages.sortOrder));
   }
 
   async replaceProductTags(productId: string, csv: string) {

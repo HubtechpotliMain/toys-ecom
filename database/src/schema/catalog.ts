@@ -320,6 +320,8 @@ export const productVariants = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     sku: varchar('sku', { length: 100 }).notNull().unique(),
     barcode: varchar('barcode', { length: 100 }),
+    /** Manufacturer part number — ADR-011 */
+    mpn: varchar('mpn', { length: 100 }),
     price: numeric('price', { precision: 12, scale: 2 }).notNull(),
     compareAtPrice: numeric('compare_at_price', { precision: 12, scale: 2 }),
     mrp: numeric('mrp', { precision: 12, scale: 2 }),
@@ -339,12 +341,18 @@ export const productVariants = pgTable(
   (table) => [index('idx_variants_product').on(table.productId)],
 );
 
-export const attributes = pgTable('attributes', {
-  id: id(),
-  name: varchar('name', { length: 100 }).notNull().unique(),
-  type: varchar('type', { length: 20 }).notNull().default('select'),
-  ...timestamps,
-});
+export const attributes = pgTable(
+  'attributes',
+  {
+    id: id(),
+    /** Canonical identifier — only code used in rules, forms, search, AI, APIs. No aliases. */
+    code: varchar('code', { length: 80 }).notNull(),
+    name: varchar('name', { length: 100 }).notNull().unique(),
+    type: varchar('type', { length: 20 }).notNull().default('select'),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex('uq_attributes_code').on(table.code)],
+);
 
 export const attributeValues = pgTable(
   'attribute_values',
@@ -357,7 +365,10 @@ export const attributeValues = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...timestamps,
   },
-  (table) => [index('idx_attribute_values_attr').on(table.attributeId)],
+  (table) => [
+    index('idx_attribute_values_attr').on(table.attributeId),
+    uniqueIndex('uq_attribute_values_attr_value').on(table.attributeId, table.value),
+  ],
 );
 
 export const productAttributes = pgTable(
@@ -511,6 +522,8 @@ export const productSpecifications = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     specKey: varchar('spec_key', { length: 100 }).notNull(),
     specValue: text('spec_value').notNull(),
+    /** Optional display group — ADR-011 */
+    specGroup: varchar('spec_group', { length: 100 }),
     sortOrder: integer('sort_order').notNull().default(0),
     ...timestamps,
   },

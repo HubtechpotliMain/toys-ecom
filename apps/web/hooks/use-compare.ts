@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import type { ProductPagePayload } from '@repo/types';
+import type { PDPView } from '@repo/types';
 import { catalogApi } from '@/lib/api';
 import { useCompareStore, useCompareUI, type CompareEntry } from '@/stores/compare-store';
 
@@ -16,10 +16,10 @@ export function useCompare() {
       const results = await Promise.all(
         slugs.map(async (slug) => {
           const res = await catalogApi.getProduct(slug);
-          return res.data;
+          return res.data?.product ?? null;
         }),
       );
-      return results.filter(Boolean) as ProductPagePayload[];
+      return results.filter((p): p is PDPView => Boolean(p));
     },
     enabled: slugs.length > 0,
   });

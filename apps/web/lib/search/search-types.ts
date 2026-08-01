@@ -1,4 +1,4 @@
-import type { ProductListItem } from '@repo/types';
+import type { CardView, SearchView } from '@repo/types';
 import type { SearchResult } from '@/lib/api-types';
 
 /** Unified navigable item for keyboard traversal */
@@ -20,7 +20,7 @@ export interface SearchNavItem {
   label: string;
   href: string;
   subtitle?: string;
-  product?: ProductListItem;
+  product?: SearchView | CardView;
   badge?: 'new' | 'bestseller';
 }
 

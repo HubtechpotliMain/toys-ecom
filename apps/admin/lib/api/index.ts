@@ -139,6 +139,13 @@ export const plmApi = {
   upsertRelationshipRule: (data: unknown) => apiClient.post('/plm/relationship-rules', data),
   deleteRelationshipRule: (id: string) => apiClient.delete(`/plm/relationship-rules/${id}`),
   regenerateRelationships: (id: string) => apiClient.post(`/plm/products/${id}/relationships/regenerate`, {}),
+  listOptions: (productId: string) => apiClient.get(`/plm/products/${productId}/options`),
+  upsertOption: (productId: string, data: { code: string; name: string; sortOrder?: number }) =>
+    apiClient.post(`/plm/products/${productId}/options`, data),
+  listOptionValues: (optionId: string) => apiClient.get(`/plm/options/${optionId}/values`),
+  upsertOptionValue: (optionId: string, data: { value: string; sortOrder?: number }) =>
+    apiClient.post(`/plm/options/${optionId}/values`, data),
+  generateVariants: (productId: string) => apiClient.post(`/plm/products/${productId}/variants/generate`, {}),
   startImport: (data: { content: string; format?: string }) => apiClient.post('/plm/import', data),
   mapImport: (jobId: string, mapping: Record<string, string>) => apiClient.post(`/plm/import/${jobId}/map`, { mapping }),
   previewImport: (jobId: string) => apiClient.post(`/plm/import/${jobId}/preview`, {}),
@@ -149,6 +156,78 @@ export const plmApi = {
   exportTemplate: () => apiClient.get<{ csv: string }>('/plm/export/template'),
   validateProduct: (id: string) => apiClient.get(`/plm/products/${id}/validation`),
   validationDashboard: () => apiClient.get('/plm/validation/dashboard'),
+};
+
+/** Enterprise Catalog Management (PIM structure) — Phase 0.5 */
+export const pimApi = {
+  productTypes: () => apiClient.get('/pim/product-types'),
+  createProductType: (data: unknown) => apiClient.post('/pim/product-types', data),
+  updateProductType: (id: string, data: unknown) => apiClient.patch(`/pim/product-types/${id}`, data),
+  attributeGroups: () => apiClient.get('/pim/attribute-groups'),
+  createAttributeGroup: (data: unknown) => apiClient.post('/pim/attribute-groups', data),
+  updateAttributeGroup: (id: string, data: unknown) => apiClient.patch(`/pim/attribute-groups/${id}`, data),
+  attributes: () => apiClient.get('/pim/attributes'),
+  createAttribute: (data: unknown) => apiClient.post('/pim/attributes', data),
+  updateAttribute: (id: string, data: unknown) => apiClient.patch(`/pim/attributes/${id}`, data),
+  attributeSets: () => apiClient.get('/pim/attribute-sets'),
+  attributeSetDetail: (id: string) => apiClient.get(`/pim/attribute-sets/${id}`),
+  createAttributeSet: (data: unknown) => apiClient.post('/pim/attribute-sets', data),
+  updateAttributeSet: (id: string, data: unknown) => apiClient.patch(`/pim/attribute-sets/${id}`, data),
+  addSetAttribute: (setId: string, data: unknown) => apiClient.post(`/pim/attribute-sets/${setId}/attributes`, data),
+  removeSetAttribute: (setId: string, attributeId: string) =>
+    apiClient.delete(`/pim/attribute-sets/${setId}/attributes/${attributeId}`),
+  setBrandScopes: (setId: string, brandIds: string[]) =>
+    apiClient.put(`/pim/attribute-sets/${setId}/brands`, { brandIds }),
+  templates: () => apiClient.get('/pim/templates'),
+  template: (id: string) => apiClient.get(`/pim/templates/${id}`),
+  createTemplate: (data: unknown) => apiClient.post('/pim/templates', data),
+  updateTemplate: (id: string, data: unknown) => apiClient.patch(`/pim/templates/${id}`, data),
+  rules: () => apiClient.get('/pim/rules'),
+  resolveRules: (params?: { categoryId?: string; productTypeId?: string; brandId?: string }) =>
+    apiClient.get('/pim/rules/resolve', params),
+  createRule: (data: unknown) => apiClient.post('/pim/rules', data),
+  updateRule: (id: string, data: unknown) => apiClient.patch(`/pim/rules/${id}`, data),
+  deleteRule: (id: string) => apiClient.delete(`/pim/rules/${id}`),
+  form: (params?: { categoryId?: string; productTypeId?: string; brandId?: string; productId?: string }) =>
+    apiClient.get('/pim/form', params),
+  brandDefaults: (brandId: string) => apiClient.get(`/pim/brands/${brandId}/defaults`),
+  upsertBrandDefaults: (brandId: string, data: unknown) => apiClient.put(`/pim/brands/${brandId}/defaults`, data),
+  setCategoryProductType: (categoryId: string, productTypeId: string) =>
+    apiClient.put(`/pim/categories/${categoryId}/product-type`, { productTypeId }),
+  preview: (productId: string, viewport: 'desktop' | 'mobile' = 'desktop') =>
+    apiClient.get(`/pim/products/${productId}/preview`, { viewport }),
+  productView: (productId: string) => apiClient.get(`/pim/products/${productId}/view`),
+  intelligence: (productId: string) => apiClient.get(`/pim/products/${productId}/intelligence`),
+  computeIntelligence: (productId: string) => apiClient.post(`/pim/products/${productId}/intelligence/compute`, {}),
+  seo: (productId: string) => apiClient.get(`/pim/products/${productId}/seo`),
+  upsertSeo: (productId: string, data: unknown) => apiClient.put(`/pim/products/${productId}/seo`, data),
+  content: (productId: string) => apiClient.get(`/pim/products/${productId}/content`),
+  upsertContent: (productId: string, section: string, data: unknown) =>
+    apiClient.put(`/pim/products/${productId}/content/${section}`, data),
+  compliance: (productId: string) => apiClient.get(`/pim/products/${productId}/compliance`),
+  upsertCompliance: (productId: string, data: unknown) => apiClient.put(`/pim/products/${productId}/compliance`, data),
+  gifting: (productId: string) => apiClient.get(`/pim/products/${productId}/gifting`),
+  upsertGifting: (productId: string, data: unknown) => apiClient.put(`/pim/products/${productId}/gifting`, data),
+  extension: (productId: string) => apiClient.get(`/pim/products/${productId}/extension`),
+  upsertExtension: (productId: string, data: unknown) => apiClient.put(`/pim/products/${productId}/extension`, data),
+  attributeValues: (productId: string) => apiClient.get(`/pim/products/${productId}/attributes`),
+  saveAttributeValue: (productId: string, attributeId: string, data: unknown) =>
+    apiClient.put(`/pim/products/${productId}/attributes/${attributeId}`, data),
+  families: () => apiClient.get('/pim/families'),
+  specifications: (productId: string) => apiClient.get(`/pim/products/${productId}/specifications`),
+  replaceSpecifications: (productId: string, data: { rows: Array<{ key: string; value: string; sortOrder?: number; group?: string | null }> }) =>
+    apiClient.put(`/pim/products/${productId}/specifications`, data),
+  setCollections: (productId: string, collectionIds: string[]) =>
+    apiClient.put(`/pim/products/${productId}/collections`, { collectionIds }),
+  media: (productId: string) => apiClient.get(`/pim/products/${productId}/media`),
+  replaceMedia: (productId: string, data: { items: Array<{ assetId: string; role: string; variantId?: string | null; sortOrder?: number }> }) =>
+    apiClient.put(`/pim/products/${productId}/media`, data),
+  addMedia: (productId: string, data: { assetId: string; role: string; variantId?: string | null; sortOrder?: number }) =>
+    apiClient.post(`/pim/products/${productId}/media`, data),
+  removeMedia: (productId: string, mediaId: string) => apiClient.delete(`/pim/products/${productId}/media/${mediaId}`),
+  searchMeta: (productId: string) => apiClient.get(`/pim/products/${productId}/search-meta`),
+  upsertSearchMeta: (productId: string, data: { synonyms?: string[]; keywords?: string[]; hiddenKeywords?: string[]; boost?: number }) =>
+    apiClient.put(`/pim/products/${productId}/search-meta`, data),
 };
 
 const AI_REQUEST_OPTS = { timeoutMs: 90_000 } as const;
@@ -194,6 +273,8 @@ export const aiApi = {
   cancelJob: (id: string) => apiClient.post(`/ai/jobs/${id}/cancel`, {}),
   productContent: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/product/content', data),
+  generateCompleteProduct: (data: { productId: string }) =>
+    apiClient.post('/ai/services/product/generate-complete', data, AI_REQUEST_OPTS),
   seoProductMeta: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/seo/product-meta', data, AI_REQUEST_OPTS),
   bulkSeoProductMeta: (data: { productIds: string[]; fields: string[] }) =>
@@ -404,6 +485,8 @@ export const inventoryApi = {
   history: (variantId: string) => apiClient.get(`/inventory/${variantId}/history`),
   adjust: (variantId: string, change: number, changeType: string, notes?: string) =>
     apiClient.patch(`/inventory/${variantId}`, { change, changeType, notes }),
+  updateSettings: (variantId: string, data: { lowStockThreshold?: number }) =>
+    apiClient.patch(`/inventory/${variantId}/settings`, data),
 };
 
 export const warehouseApi = {

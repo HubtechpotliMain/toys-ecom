@@ -4,13 +4,14 @@ import { useState, FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
-import type { ProductListItem } from '@repo/types';
+import type { SearchView } from '@repo/types';
 import { ProductCard } from '@/components/products/ProductCard';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 
 type GiftResult = {
   explanation: string;
   chips: string[];
-  products: ProductListItem[];
+  products: SearchView[];
   total: number;
   correlationId: string;
 } | null;
@@ -157,7 +158,7 @@ export default function GiftFinderPage() {
             {result.products.length > 0 ? (
               <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {result.products.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={toProductCardProduct(product)} />
                 ))}
               </div>
             ) : (

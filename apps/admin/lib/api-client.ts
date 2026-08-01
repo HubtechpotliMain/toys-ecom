@@ -23,6 +23,7 @@ export class ApiError extends Error {
     public code: string,
     public status: number,
     public details?: { field: string; message: string }[],
+    public meta?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -335,6 +336,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
           retryJson?.error?.code ?? 'UNKNOWN_ERROR',
           retryRes.status,
           retryJson?.error?.details,
+          (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
         );
       }
       return retryJson;
@@ -358,6 +360,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
       json?.error?.code ?? 'UNKNOWN_ERROR',
       response.status,
       json?.error?.details,
+      (json?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
     );
   }
 

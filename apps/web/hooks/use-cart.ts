@@ -68,10 +68,10 @@ export function useCart() {
       const previous = cart ?? query.data ?? null;
       if (previous) {
         optimisticUpdate((items) => {
-          const existing = items.find((i) => i.variantId === input.variantId);
+          const existing = items.find((i) => i.product.variantId === input.variantId);
           if (existing) {
             return items.map((i) =>
-              i.variantId === input.variantId
+              i.product.variantId === input.variantId
                 ? { ...i, quantity: i.quantity + input.quantity }
                 : i,
             );
@@ -155,7 +155,7 @@ export function useCart() {
     const entry = undoRef.current;
     if (!entry) return;
     clearUndo();
-    addMutation.mutate({ variantId: entry.item.variantId, quantity: entry.item.quantity });
+    addMutation.mutate({ variantId: entry.item.product.variantId, quantity: entry.item.quantity });
   }, [addMutation, clearUndo]);
 
   const saveForLaterMutation = useMutation({

@@ -17,7 +17,16 @@ export const INDEX_CONFIG: Record<
   }
 > = {
   products: {
-    searchableAttributes: ['name', 'description', 'brandName', 'categoryName', 'shortDescription'],
+    searchableAttributes: [
+      'name',
+      'description',
+      'brandName',
+      'categoryName',
+      'shortDescription',
+      'keywords',
+      'synonyms',
+      'hiddenKeywords',
+    ],
     filterableAttributes: [
       'isActive',
       'categoryId',
@@ -33,6 +42,7 @@ export const INDEX_CONFIG: Record<
       'isFeatured',
       'hasDiscount',
       'averageRating',
+      'boost',
     ],
     sortableAttributes: [
       'basePrice',
@@ -41,6 +51,7 @@ export const INDEX_CONFIG: Record<
       'publishedAt',
       'averageRating',
       'reviewCount',
+      'boost',
     ],
   },
   categories: {

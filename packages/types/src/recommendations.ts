@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ProductListItem } from './catalog';
+import type { CardView } from './product-view';
 
 export const RECOMMENDATION_BLOCKS = [
   'also_bought',
@@ -41,7 +41,7 @@ export interface RecommendationRequest {
 
 export interface RecommendationResponse {
   block: RecommendationBlock;
-  products: ProductListItem[];
+  products: CardView[];
 }
 
 export const recommendationQuerySchema = z.object({

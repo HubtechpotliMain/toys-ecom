@@ -35,19 +35,41 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       const body = exception.getResponse();
+      let meta: Record<string, unknown> | undefined;
       if (typeof body === 'string') {
         message = body;
         code = HttpStatus[status] ?? 'HTTP_ERROR';
       } else if (typeof body === 'object' && body !== null) {
         const obj = body as Record<string, unknown>;
         message = (obj['message'] as string) ?? message;
-        code = (obj['error'] as string) ?? HttpStatus[status] ?? 'HTTP_ERROR';
+        code = (typeof obj['error'] === 'string' ? obj['error'] : undefined) ?? HttpStatus[status] ?? 'HTTP_ERROR';
         if (Array.isArray(obj['message'])) {
           details = (obj['message'] as string[]).map((m) => ({ field: 'general', message: m }));
           message = 'Validation failed';
           code = 'VALIDATION_ERROR';
         }
+        if (obj['meta'] && typeof obj['meta'] === 'object') {
+          meta = obj['meta'] as Record<string, unknown>;
+        }
+        if (Array.isArray(obj['details'])) {
+          details = obj['details'] as Array<{ field: string; message: string }>;
+        }
       }
+
+      const errorBody: ApiResponse<null> = {
+        success: false,
+        data: null,
+        error: { code, message, details, ...(meta ? { meta } : {}) },
+      };
+      this.errors?.track({
+        status,
+        code,
+        message,
+        path: request.originalUrl ?? request.url,
+        method: request.method,
+      });
+      response.status(status).json(errorBody);
+      return;
     } else if (isUniqueViolation(exception)) {
       status = HttpStatus.CONFLICT;
       code = 'CONFLICT';

@@ -18,6 +18,8 @@ interface MiniCartItemProps {
 }
 
 export const MiniCartItem = memo(function MiniCartItem({ item, onUpdate, onRemove }: MiniCartItemProps) {
+  const { product } = item;
+
   return (
     <motion.li
       layout
@@ -31,11 +33,11 @@ export const MiniCartItem = memo(function MiniCartItem({ item, onUpdate, onRemov
       )}
     >
       <Link
-        href={`/products/${item.productSlug}`}
+        href={`/products/${product.slug}`}
         className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-surface-mist"
       >
-        {item.imageUrl ? (
-          <Image src={item.imageUrl} alt="" fill className="object-cover" sizes="80px" loading="lazy" />
+        {product.thumbnailUrl ? (
+          <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="80px" loading="lazy" />
         ) : null}
       </Link>
 
@@ -44,13 +46,13 @@ export const MiniCartItem = memo(function MiniCartItem({ item, onUpdate, onRemov
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.brandName}</p>
         ) : null}
         <Link
-          href={`/products/${item.productSlug}`}
+          href={`/products/${product.slug}`}
           className="line-clamp-2 text-sm font-semibold text-surface-ink hover:text-joy-700"
         >
-          {item.productName}
+          {product.name}
         </Link>
-        {Object.keys(item.variantAttributes).length > 0 ? (
-          <p className="mt-0.5 text-xs text-muted-foreground">{variantLabel(item.variantAttributes)}</p>
+        {Object.keys(product.attributes).length > 0 ? (
+          <p className="mt-0.5 text-xs text-muted-foreground">{variantLabel(product.attributes)}</p>
         ) : null}
 
         <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2">
@@ -61,11 +63,13 @@ export const MiniCartItem = memo(function MiniCartItem({ item, onUpdate, onRemov
             onIncrease={() => onUpdate(item.id, item.quantity + 1)}
           />
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-joy-700">{formatPrice(item.lineTotal ?? item.price)}</span>
+            <span className="text-sm font-bold text-joy-700">
+              {formatPrice(item.lineTotal ?? product.pricing.sellingPrice)}
+            </span>
             <button
               type="button"
               onClick={() => onRemove(item.id)}
-              aria-label={`Remove ${item.productName}`}
+              aria-label={`Remove ${product.name}`}
               className={cn(
                 'flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground',
                 'transition-colors duration-swift hover:bg-surface-mist hover:text-destructive',

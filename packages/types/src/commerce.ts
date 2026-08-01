@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addressSchema } from './common';
+import type { CardView, CheckoutView } from './product-view';
 
 export const addToCartSchema = z.object({
   variantId: z.string().uuid(),
@@ -122,35 +123,18 @@ export interface CartTotals {
 
 export interface CartItem {
   id: string;
-  variantId: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  variantAttributes: Record<string, string>;
-  price: string;
-  compareAtPrice: string | null;
   quantity: number;
-  imageUrl: string | null;
-  brandName: string | null;
-  inStock: boolean;
-  stockQty: number;
-  lowStock: boolean;
-  maxQuantity: number;
   lineTotal: string;
+  maxQuantity: number;
+  lowStock: boolean;
+  brandName: string | null;
+  product: CheckoutView;
 }
 
 export interface SavedCartItem {
   id: string;
-  variantId: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  variantAttributes: Record<string, string>;
-  price: string;
-  compareAtPrice: string | null;
   quantity: number;
-  imageUrl: string | null;
-  inStock: boolean;
+  product: CheckoutView;
 }
 
 export interface Cart {
@@ -169,21 +153,12 @@ export interface Cart {
 export interface WishlistItem {
   id: string;
   variantId: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  price: string;
-  compareAtPrice: string | null;
   variantAttributes: Record<string, string>;
-  imageUrl: string | null;
-  brandName: string | null;
-  inStock: boolean;
-  lowStock: boolean;
-  rating: number | null;
-  reviewCount: number;
   addedAt: string;
   priceAtAdd: string | null;
   offerBadge: string | null;
+  lowStock: boolean;
+  card: CardView;
 }
 
 export interface CompareItem {

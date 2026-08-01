@@ -10,6 +10,7 @@ import { SettingsModule } from '../settings/settings.module';
 import { ProductAnalyticsModule } from '../plm/intelligence/product-analytics.module';
 import { SearchModule } from '../search/search.module';
 import { CxModule } from '../cx/cx.module';
+import { PimModule } from '../pim/pim.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { CxModule } from '../cx/cx.module';
     forwardRef(() => ProductAnalyticsModule),
     forwardRef(() => SearchModule),
     forwardRef(() => CxModule),
+    forwardRef(() => PimModule),
   ],
   controllers: [CatalogController],
   providers: [CatalogService, CatalogRepository, CatalogCacheService],

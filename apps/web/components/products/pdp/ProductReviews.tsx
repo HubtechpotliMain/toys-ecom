@@ -5,14 +5,14 @@ import Image from 'next/image';
 import { ReviewCard } from '@repo/ui/patterns/review-card';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
-import type { ProductPagePayload, ReviewSort } from '@repo/types';
+import type { PDPView, ReviewSort } from '@repo/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useProductReviews, useReviewVote } from '@/hooks/use-reviews';
 import { ReviewRatingSummary } from '@/components/reviews/ReviewRatingSummary';
 import { WriteReviewForm } from '@/components/reviews/WriteReviewForm';
 
 interface ProductReviewsProps {
-  product: ProductPagePayload;
+  product: PDPView;
 }
 
 const SORT_OPTIONS: { value: ReviewSort; label: string }[] = [
@@ -41,14 +41,14 @@ export function ProductReviews({ product }: ProductReviewsProps) {
 
   const { data, refetch } = useProductReviews(product.id, params);
   const vote = useReviewVote();
-  const reviews = data?.data ?? product.reviews;
+  const reviews = data?.data ?? product.reviews.items;
   const hasMore = data?.meta.hasMore ?? false;
 
   return (
     <section id="reviews" className="space-y-6">
       <h2 className="text-xl font-semibold">Customer reviews</h2>
 
-      <ReviewRatingSummary summary={product.reviewSummary} />
+      <ReviewRatingSummary summary={product.reviews.summary} />
 
       <div className="flex flex-wrap gap-2">
         {SORT_OPTIONS.map((opt) => (

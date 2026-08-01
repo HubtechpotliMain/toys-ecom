@@ -163,12 +163,17 @@ export const productVariants = pgTable(
   (table) => [index('idx_variants_product').on(table.productId)],
 );
 
-export const attributes = pgTable('attributes', {
-  id: id(),
-  name: varchar('name', { length: 100 }).notNull().unique(),
-  type: varchar('type', { length: 20 }).notNull().default('select'),
-  ...timestamps,
-});
+export const attributes = pgTable(
+  'attributes',
+  {
+    id: id(),
+    code: varchar('code', { length: 80 }).notNull(),
+    name: varchar('name', { length: 100 }).notNull().unique(),
+    type: varchar('type', { length: 20 }).notNull().default('select'),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex('uq_attributes_code').on(table.code)],
+);
 
 export const attributeValues = pgTable(
   'attribute_values',
