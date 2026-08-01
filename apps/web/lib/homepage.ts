@@ -2,6 +2,7 @@ import { catalogApi, discoveryApi, cmsApi } from './api';
 import type { HomepageData } from './api-types';
 import type { DiscoveryNavTree } from './api-types';
 import type { HomepageBannersPayload } from '@repo/types';
+import { coerceCardViews } from '@/lib/product-view/adapters';
 
 const EMPTY_HOMEPAGE: HomepageData = {
   banners: [],
@@ -40,6 +41,10 @@ export async function getHomepageData(): Promise<HomepageData> {
     return {
       ...EMPTY_HOMEPAGE,
       ...data,
+      featuredProducts: coerceCardViews(data.featuredProducts),
+      bestSellers: coerceCardViews(data.bestSellers),
+      newArrivals: coerceCardViews(data.newArrivals),
+      trendingProducts: coerceCardViews(data.trendingProducts),
       shopByCategory: data.shopByCategory ?? null,
       trustedBrands: data.trustedBrands ?? null,
       chooseYourAdventure: data.chooseYourAdventure ?? null,

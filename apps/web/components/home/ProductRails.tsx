@@ -33,7 +33,8 @@ function mergeUnique(...lists: CardView[][]): CardView[] {
   const seen = new Set<string>();
   const out: CardView[] = [];
   for (const list of lists) {
-    for (const product of list) {
+    for (const product of list ?? []) {
+      if (!product?.id || !product.pricing) continue;
       if (seen.has(product.id)) continue;
       seen.add(product.id);
       out.push(product);
@@ -127,9 +128,9 @@ export function FeaturedProducts({
   const catalogs = useMemo(() => {
     const all = mergeUnique(products, trending, bestSellers, newArrivals);
     const deals = all.filter((p) => {
-      const compare = Number(p.pricing.compareAtPrice);
-      const price = Number(p.pricing.sellingPrice);
-      return Number.isFinite(compare) && compare > price;
+      const compare = Number(p.pricing?.compareAtPrice);
+      const price = Number(p.pricing?.sellingPrice);
+      return Number.isFinite(compare) && Number.isFinite(price) && compare > price;
     });
     return {
       trending: mergeUnique(trending, products, bestSellers, newArrivals),

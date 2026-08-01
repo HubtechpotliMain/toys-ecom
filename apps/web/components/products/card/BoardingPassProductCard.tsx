@@ -64,8 +64,8 @@ export function BoardingPassProductCard({
     showQuickView ?? (isCatalog || Boolean(onQuickView));
 
   const discount = useMemo(
-    () => calculateDiscount(product.pricing.sellingPrice, product.pricing.compareAtPrice),
-    [product.pricing.sellingPrice, product.pricing.compareAtPrice],
+    () => calculateDiscount(product.pricing?.sellingPrice, product.pricing?.compareAtPrice),
+    [product.pricing?.sellingPrice, product.pricing?.compareAtPrice],
   );
   const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
