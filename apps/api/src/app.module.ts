@@ -37,6 +37,7 @@ import { LoyaltyModule } from './modules/loyalty/loyalty.module';
 import { ReturnsModule } from './modules/returns/returns.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { PlmModule } from './modules/plm/plm.module';
+import { PimModule } from './modules/pim/pim.module';
 import { AiModule } from './modules/ai/ai.module';
 import { WmsModule } from './modules/wms/wms.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
@@ -103,6 +104,7 @@ import { RequestTimeoutInterceptor } from './common/interceptors/request-timeout
     ReturnsModule,
     RecommendationsModule,
     PlmModule,
+    PimModule,
     AiModule,
     WmsModule,
     MarketingModule,

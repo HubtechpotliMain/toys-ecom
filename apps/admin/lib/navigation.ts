@@ -86,14 +86,25 @@ export const navigation: NavGroup[] = [
     ],
   },
   {
+    label: 'Catalog Management',
+    items: [
+      { title: 'Catalog Hub', href: '/catalog', icon: Layers, permission: 'plm:read' },
+      { title: 'Product Types', href: '/catalog/product-types', icon: Puzzle, permission: 'plm:read' },
+      { title: 'Attribute Groups', href: '/catalog/attribute-groups', icon: FolderTree, permission: 'plm:read' },
+      { title: 'Attributes', href: '/catalog/attributes', icon: Palette, permission: 'plm:read' },
+      { title: 'Attribute Sets', href: '/catalog/attribute-sets', icon: Boxes, permission: 'plm:read' },
+      { title: 'Templates', href: '/catalog/templates', icon: LayoutTemplate, permission: 'plm:read' },
+      { title: 'Catalog Rules', href: '/catalog/rules', icon: ClipboardList, permission: 'plm:read' },
+      { title: 'Brands', href: '/brands', icon: Store },
+      { title: 'Categories', href: '/categories', icon: FolderTree },
+    ],
+  },
+  {
     label: 'Product Management',
     items: [
       { title: 'Product Dashboard', href: '/product-dashboard', icon: LayoutDashboard },
       { title: 'Products', href: '/products', icon: Package },
-      { title: 'Categories', href: '/categories', icon: FolderTree },
-      { title: 'Brands', href: '/brands', icon: Store },
       { title: 'Collections', href: '/collections', icon: Boxes },
-      { title: 'Attributes', href: '/attributes', icon: Palette, permission: 'attributes:read' },
       { title: 'Variants', href: '/variants', icon: Layers, permission: 'variants:read' },
       { title: 'Reviews', href: '/reviews', icon: Star },
       { title: 'Product Approval', href: '/approval-queue', icon: Shield, permission: 'plm:approve' },

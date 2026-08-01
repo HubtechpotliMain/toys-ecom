@@ -1,17 +1,6 @@
-import { EnterpriseModulePage } from '@/components/enterprise-module-page';
+import { redirect } from 'next/navigation';
 
-export default function AttributesPage() {
-  return (
-    <EnterpriseModulePage
-      title="Attributes"
-      description="Enterprise attribute system for defining product facets, filters, and variant dimensions. Requires attributes:read permission."
-      emptyTitle="No attribute definitions yet"
-      emptyDescription="Attribute schemas (color, size, age range, material, etc.) will appear here once configured. Attributes drive category filters, variant matrices, and storefront faceted search."
-      primaryAction={{ href: '/products', label: 'Manage products' }}
-      related={[
-        { href: '/categories', label: 'Categories' },
-        { href: '/products', label: 'Products' },
-      ]}
-    />
-  );
+/** Legacy stub — catalog attributes live under Catalog Management. */
+export default function AttributesRedirectPage() {
+  redirect('/catalog/attributes');
 }

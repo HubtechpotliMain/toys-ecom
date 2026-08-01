@@ -400,6 +400,27 @@
       "when": 1753927200000,
       "tag": "0057_choose_your_adventure",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1785571963786,
+      "tag": "0058_pim_phase0",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1785573000000,
+      "tag": "0059_catalog_rules_brand_defaults",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1785574000000,
+      "tag": "0060_pim_patch0_indexes_attribute_code",
+      "breakpoints": true
     }
   ]
 }
