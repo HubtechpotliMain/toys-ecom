@@ -29,6 +29,11 @@ export function AiAssistantDrawer({
             <CardTitle className="text-sm">✨ AI Assistant</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
+            {busy ? (
+              <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                Generating… ≈ 15 sec
+              </p>
+            ) : null}
             {actions.length === 0 ? (
               <p className="text-xs text-muted-foreground">No AI actions for this step. Continue filling fields.</p>
             ) : (
@@ -51,8 +56,8 @@ export function AiAssistantDrawer({
           </CardContent>
         </Card>
       ) : null}
-      <Button type="button" className="rounded-full shadow-md" onClick={() => setOpen((v) => !v)}>
-        ✨ AI Assistant
+      <Button type="button" className="rounded-full shadow-md" onClick={() => setOpen((v) => !v)} disabled={busy}>
+        {busy ? 'Generating…' : '✨ AI Assistant'}
       </Button>
     </div>
   );

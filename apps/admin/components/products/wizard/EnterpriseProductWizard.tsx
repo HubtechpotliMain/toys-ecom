@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -8,18 +8,21 @@ import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Input } from '@repo/ui/input';
 import { Badge } from '@repo/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui/tabs';
-import { PageHeader } from '@/components/page-header';
+import { Tabs, TabsContent } from '@repo/ui/tabs';
 import { ErrorState } from '@/components/error-state';
 import { BrandCreateDialog } from '@/components/products/brand-create-dialog';
-import { generateSeoForProducts } from '@/lib/ai-seo-job';
+import { generateSeoForProducts, SEO_FULL_PACK } from '@/lib/ai-seo-job';
 import { aiApi, brandsApi, categoriesApi, collectionsApi, inventoryApi, mediaApi, pimApi, plmApi, pricingApi, productsApi, warehouseApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 import type { DynamicFormSchema, ProductIntelligence, ProductPreviewResponse, ProductTemplate } from '@repo/types';
-import { WIZARD_STEP_LABELS, WIZARD_STEPS, type WizardStepId } from './wizard-config';
-import { ProductHealthPanel } from './ProductHealthPanel';
+import {
+  nextStepId,
+  prevStepId,
+  stepsForMode,
+  type WizardStepId,
+} from './wizard-config';
 import { AiAssistantDrawer } from './AiAssistantDrawer';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
 import { ProductPreviewStep } from './ProductPreviewStep';
@@ -29,6 +32,29 @@ import { PublishChecklist, type PublishCheck } from './PublishChecklist';
 import { SkuConflictCard, type SkuConflictInfo } from './SkuConflictCard';
 import { COUNTRY_OPTIONS, toCountryCode } from '@/lib/countries';
 import { ApiError } from '@/lib/api-client';
+import { WizardLeftNav, type StepStatus } from './WizardLeftNav';
+import { StickyActionBar, type SaveIndicator } from './StickyActionBar';
+import { WizardHeader } from './WizardHeader';
+import { SummaryHealthRail } from './SummaryHealthRail';
+import { ChipMultiSelect } from './ChipMultiSelect';
+import { FieldLabel } from './FieldHelp';
+import { SectionCard } from './SectionCard';
+import { WizardCommandPalette } from './WizardCommandPalette';
+import { WizardOnboarding } from './WizardOnboarding';
+import { PublishSuccessScreen, ReviewModePanel } from './ReviewModePanel';
+import { useRegisterUnsavedWork } from '@/lib/unsaved-work';
+import {
+  getWizardFavorites,
+  getWizardUiMode,
+  hasSeenOnboarding,
+  incrementPublishCount,
+  markOnboardingSeen,
+  setWizardUiMode,
+  toggleFavorite,
+  type WizardUiMode,
+} from './wizard-prefs';
+import { Star } from 'lucide-react';
+import { cn } from '@repo/ui/utils';
 
 const MEDIA_ROLES = [
   'thumbnail',
@@ -97,8 +123,44 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
-  const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewport, setViewport] = useState<'desktop' | 'mobile' | 'tablet'>('desktop');
   const [aiBusy, setAiBusy] = useState(false);
+  const [uiMode, setUiMode] = useState<WizardUiMode>('guided');
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saveIndicator, setSaveIndicator] = useState<SaveIndicator>('saved');
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [visitedSteps, setVisitedSteps] = useState<Set<WizardStepId>>(() => new Set([productId ? 'basic' : 'template']));
+  const [justCompleted, setJustCompleted] = useState<WizardStepId | null>(null);
+  const [exitWarn, setExitWarn] = useState<{ message: string; next: WizardStepId } | null>(null);
+  const [basicAccordion, setBasicAccordion] = useState<'identity' | 'classification' | 'commercial' | 'search'>('identity');
+  const [favorites, setFavorites] = useState(() => getWizardFavorites());
+  const [aiFieldFlags, setAiFieldFlags] = useState<Record<string, 'ai' | 'edited'>>({});
+  const [seoBefore, setSeoBefore] = useState<Record<string, string> | null>(null);
+  const [publishSuccess, setPublishSuccess] = useState(false);
+  const [collectionDialogOpen, setCollectionDialogOpen] = useState(false);
+  const [newCollectionName, setNewCollectionName] = useState('');
+
+  useEffect(() => {
+    setUiMode(getWizardUiMode());
+    if (!hasSeenOnboarding() && props.mode === 'create' && !productId) {
+      setShowOnboarding(true);
+    }
+  }, [props.mode, productId]);
+
+  useRegisterUnsavedWork('product-wizard', dirty);
+
+  const markDirty = useCallback(() => {
+    setDirty(true);
+    setSaveIndicator('unsaved');
+  }, []);
+
+  const markSaved = useCallback(() => {
+    setDirty(false);
+    setSaveIndicator('saved');
+    setLastSavedAt(Date.now());
+  }, []);
 
   // Basic fields (identity only — not toy-specific)
   const [name, setName] = useState('');
@@ -669,6 +731,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       setSuccess('Basic saved');
       setError(null);
       setSkuConflict(null);
+      markSaved();
       await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
       await qc.invalidateQueries({ queryKey: ['pim', 'intelligence', productId] });
     },
@@ -741,6 +804,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     onSuccess: () => {
       setSuccess('SEO saved');
       setError(null);
+      markSaved();
+      setSeoBefore(null);
     },
     onError: (e) => setError(msg(e, 'Could not save SEO')),
   });
@@ -837,7 +902,15 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   });
   const publishProduct = useMutation({
     mutationFn: () => plmApi.publish(productId!),
-    onSuccess: () => setSuccess('Published'),
+    onSuccess: async () => {
+      setSuccess('Published');
+      const n = incrementPublishCount();
+      if (n >= 5) {
+        setUiMode('quick');
+      }
+      setPublishSuccess(true);
+      await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
+    },
     onError: (e) => setError(msg(e, 'Publish blocked — fix Product Health issues first')),
   });
 
@@ -854,6 +927,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         const written = (res.data as { written?: string[] })?.written ?? [];
         await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId) });
         await qc.invalidateQueries({ queryKey: ['pim', 'intelligence', productId] });
+        setAiFieldFlags((prev) => {
+          const next = { ...prev };
+          for (const s of written.length ? written : DEFAULT_CONTENT_SECTIONS) {
+            next[`content:${s}`] = 'ai';
+          }
+          return next;
+        });
         setSuccess(
           written.length
             ? `AI drafted ${written.length} sections — review before publishing`
@@ -896,14 +976,45 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         setSuccess(`Unique alt text generated for ${generated}/${imageList.length} image(s) — review in Media`);
         setStep('media');
       } else if (actionId === 'seo' || actionId === 'improve_seo') {
-        const [result] = await generateSeoForProducts([productId]);
+        setSeoBefore({
+          metaTitle,
+          metaDescription,
+          focusKeyword,
+          canonicalUrl,
+          ogTitle,
+          ogDescription,
+          robots,
+          twitterCard,
+        });
+        const [result] = await generateSeoForProducts([productId], SEO_FULL_PACK);
         if (!result?.ok) {
           setError(result?.message ?? 'AI SEO failed');
           return;
         }
         if (result.metaTitle) setMetaTitle(result.metaTitle);
         if (result.metaDescription) setMetaDescription(result.metaDescription);
-        setSuccess('AI SEO drafted — review and Save SEO');
+        if (result.focusKeyword) setFocusKeyword(result.focusKeyword);
+        if (result.canonicalUrl) setCanonicalUrl(result.canonicalUrl);
+        else if (slug) setCanonicalUrl(`/products/${slug}`);
+        if (result.ogTitle) setOgTitle(result.ogTitle);
+        else if (result.metaTitle) setOgTitle(result.metaTitle);
+        if (result.ogDescription) setOgDescription(result.ogDescription);
+        else if (result.metaDescription) setOgDescription(result.metaDescription);
+        if (result.robots) setRobots(result.robots);
+        if (result.twitterCard) setTwitterCard(result.twitterCard);
+        setAiFieldFlags((prev) => ({
+          ...prev,
+          metaTitle: 'ai',
+          metaDescription: 'ai',
+          focusKeyword: 'ai',
+          canonicalUrl: 'ai',
+          ogTitle: 'ai',
+          ogDescription: 'ai',
+          robots: 'ai',
+          twitterCard: 'ai',
+        }));
+        markDirty();
+        setSuccess('Full SEO pack generated — review before save (≈ done)');
         setStep('seo');
       } else {
         // Route section-specific AI actions through Generate Complete Product
@@ -926,27 +1037,194 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   };
 
   const status = productQ.data?.status ?? 'draft';
-  const overall = healthQ.data?.overallScore ?? previewMetaQ.data?.completenessPercent ?? 0;
+  const stepList = stepsForMode(Boolean(productId));
+  const completedCount = stepList.filter((s) => visitedSteps.has(s) && s !== step).length + (visitedSteps.has(step) ? 1 : 0);
+  const nextIncomplete = stepList.find((s) => !visitedSteps.has(s) && s !== step) ?? nextStepId(step, Boolean(productId));
+
+  const brandName = brandsQ.data?.find((b) => b.id === brandId)?.name;
+  const categoryName = categoriesQ.data?.find((c) => c.id === categoryId)?.name;
+
+  const youSave = useMemo(() => {
+    const mrp = Number(compareAt || 0);
+    const sell = Number(basePrice || 0);
+    if (!mrp || !sell || mrp <= sell) return null;
+    const amount = Math.round(mrp - sell);
+    const pct = Math.round((amount / mrp) * 100);
+    return { amount, pct };
+  }, [basePrice, compareAt]);
+
+  const statusOf = useCallback(
+    (id: WizardStepId): StepStatus => {
+      if (id !== 'template' && id !== 'basic' && !productId) return 'locked';
+      if (id === step) return 'current';
+      if (visitedSteps.has(id)) return 'done';
+      return 'todo';
+    },
+    [productId, step, visitedSteps],
+  );
+
+  const validateStep = useCallback(
+    (id: WizardStepId): string | null => {
+      if (id === 'basic' && productId) {
+        if (!name.trim()) return 'Product name is missing.';
+        if (!basePrice.trim()) return 'Selling price is missing.';
+      }
+      if (id === 'pricing' && productId && variantPricing.some((v) => !String(v.price ?? '').trim())) {
+        return 'Selling price missing on a variant.';
+      }
+      return null;
+    },
+    [name, basePrice, productId, variantPricing],
+  );
+
+  const goToStep = useCallback(
+    (next: WizardStepId, opts?: { force?: boolean }) => {
+      if (!opts?.force) {
+        const warn = validateStep(step);
+        if (warn) {
+          setExitWarn({ message: warn, next });
+          return;
+        }
+      }
+      setJustCompleted(step);
+      window.setTimeout(() => setJustCompleted(null), 600);
+      setVisitedSteps((prev) => new Set(prev).add(step).add(next));
+      setStep(next);
+      setExitWarn(null);
+    },
+    [step, validateStep],
+  );
+
+  const runSaveForStep = useCallback(async () => {
+    setSaveIndicator('saving');
+    try {
+      if (!productId) {
+        if (step === 'basic' || step === 'template') {
+          await createProduct.mutateAsync();
+          return;
+        }
+      }
+      if (step === 'basic') await saveBasic.mutateAsync();
+      else if (step === 'attributes') await saveAttributes.mutateAsync();
+      else if (step === 'seo') await saveSeo.mutateAsync();
+      else if (step === 'compliance') await saveCompliance.mutateAsync();
+      else if (step === 'gifting') await saveGifting.mutateAsync();
+      else if (step === 'specifications') await saveSpecs.mutateAsync();
+      else if (step === 'content') await saveContent.mutateAsync();
+      else markSaved();
+    } catch {
+      setSaveIndicator(dirty ? 'unsaved' : 'saved');
+    }
+  }, [
+    productId,
+    step,
+    createProduct,
+    saveBasic,
+    saveAttributes,
+    saveSeo,
+    saveCompliance,
+    saveGifting,
+    saveSpecs,
+    saveContent,
+    markSaved,
+    dirty,
+  ]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const meta = e.metaKey || e.ctrlKey;
+      if (meta && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+      if (meta && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void runSaveForStep();
+      }
+      if (e.key === 'Enter' && e.shiftKey) {
+        e.preventDefault();
+        const n = nextStepId(step, Boolean(productId));
+        if (n) goToStep(n);
+      }
+      if (e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const p = prevStepId(step, Boolean(productId));
+        if (p) goToStep(p, { force: true });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goToStep, productId, runSaveForStep, step]);
+
+  // Autosave debounce when dirty
+  useEffect(() => {
+    if (!dirty || !productId) return;
+    const t = window.setTimeout(() => {
+      void runSaveForStep();
+    }, 25_000);
+    return () => window.clearTimeout(t);
+  }, [dirty, productId, runSaveForStep]);
 
   if (productQ.isError) return <ErrorState onRetry={() => productQ.refetch()} />;
 
+  if (publishSuccess && productId) {
+    return (
+      <PublishSuccessScreen
+        productName={name}
+        viewHref={`/products/${productId}`}
+        onUploadAnother={() => {
+          router.push('/products/new');
+        }}
+      />
+    );
+  }
+
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" asChild>
-          <Link href="/products">Back to Products</Link>
-        </Button>
-        {productId ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{status}</Badge>
-            <Badge variant="outline">{overall}% complete</Badge>
-          </div>
-        ) : null}
-      </div>
+      <WizardOnboarding
+        open={showOnboarding}
+        onStart={() => {
+          markOnboardingSeen();
+          setWizardUiMode('guided');
+          setUiMode('guided');
+          setShowOnboarding(false);
+        }}
+        onSkipQuick={() => {
+          markOnboardingSeen();
+          setWizardUiMode('quick');
+          setUiMode('quick');
+          setShowOnboarding(false);
+        }}
+      />
 
-      <PageHeader
-        title={props.mode === 'create' ? 'Create product' : 'Edit product'}
-        description="Configuration-driven wizard — fields come from Templates, Types, Attribute Sets, and Catalog Rules."
+      <WizardCommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        steps={stepList}
+        onJumpStep={(id) => goToStep(id, { force: true })}
+        brands={brandsQ.data ?? []}
+        categories={categoriesQ.data ?? []}
+        collections={collectionsQ.data ?? []}
+        templates={(templatesQ.data ?? []).map((t) => ({ id: t.id, name: t.name }))}
+        onPickBrand={(id) => {
+          setBrandId(id);
+          markDirty();
+          goToStep('basic', { force: true });
+        }}
+        onPickCategory={(id) => {
+          setCategoryId(id);
+          markDirty();
+          goToStep('basic', { force: true });
+        }}
+        onPickCollection={(id) => {
+          setCollectionIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+          markDirty();
+          goToStep('basic', { force: true });
+        }}
+        onPickTemplate={(id) => {
+          const t = templatesQ.data?.find((x) => x.id === id);
+          if (t) applyTemplate(t);
+        }}
       />
 
       {error ? (
@@ -956,167 +1234,174 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         <div className="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <div>
-          <Tabs value={step} onValueChange={(v) => setStep(v as WizardStepId)}>
-            <TabsList className="mb-4 flex h-auto flex-wrap gap-1">
-              {WIZARD_STEPS.map((s) => (
-                <TabsTrigger key={s} value={s} disabled={s !== 'template' && s !== 'basic' && !productId}>
-                  {WIZARD_STEP_LABELS[s]}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+      {exitWarn ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <span>{exitWarn.message} Save anyway?</span>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setExitWarn(null)}>
+              Fix
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => goToStep(exitWarn.next, { force: true })}
+            >
+              Continue
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
+      <WizardHeader
+        mode={props.mode}
+        productName={name || undefined}
+        categoryName={categoryName}
+        status={status}
+        completedCount={Math.min(completedCount, stepList.length)}
+        totalCount={stepList.length}
+        nextStep={nextIncomplete}
+        uiMode={uiMode}
+        onUiModeChange={(m) => {
+          setUiMode(m);
+          setWizardUiMode(m);
+        }}
+        lastSavedAt={lastSavedAt}
+        autoSaved={saveIndicator === 'saved' && lastSavedAt != null}
+      />
+
+      <div className="flex gap-4">
+        <WizardLeftNav
+          steps={stepList}
+          current={step}
+          statusOf={statusOf}
+          onSelect={(id) => goToStep(id)}
+          quickMode={uiMode === 'quick'}
+          justCompleted={justCompleted}
+        />
+
+        <div className="min-w-0 flex-1">
+          <Tabs value={step} onValueChange={(v) => goToStep(v as WizardStepId)}>
             {/* TEMPLATE */}
             <TabsContent value="template">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Choose template</CardTitle>
+                  <CardTitle className="text-lg">Choose a starting point</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    One decision: start from a template or from scratch.
+                  </p>
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {(templatesQ.data ?? []).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => applyTemplate(t)}
-                      className={`rounded-lg border p-4 text-left transition-colors hover:border-primary/50 ${
-                        templateId === t.id ? 'border-primary bg-muted/40' : ''
-                      }`}
-                    >
-                      <p className="font-medium">{t.name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{t.code}</p>
-                    </button>
-                  ))}
+                  {(templatesQ.data ?? [])
+                    .slice()
+                    .sort((a, b) => {
+                      const fa = favorites.templates.includes(a.id) ? 0 : 1;
+                      const fb = favorites.templates.includes(b.id) ? 0 : 1;
+                      return fa - fb;
+                    })
+                    .map((t) => (
+                      <div key={t.id} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => applyTemplate(t)}
+                          className={`w-full rounded-lg border p-4 text-left transition-colors hover:border-primary/50 ${
+                            templateId === t.id ? 'border-primary bg-muted/40' : ''
+                          }`}
+                        >
+                          <p className="font-medium">{t.name}</p>
+                          <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                            {(t as { description?: string }).description || t.code}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          className="absolute right-2 top-2 rounded p-1 text-muted-foreground hover:text-amber-500"
+                          aria-label="Favorite template"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFavorites(toggleFavorite('templates', t.id));
+                          }}
+                        >
+                          <Star
+                            className={cn(
+                              'h-3.5 w-3.5',
+                              favorites.templates.includes(t.id) && 'fill-amber-400 text-amber-500',
+                            )}
+                          />
+                        </button>
+                      </div>
+                    ))}
                   <button
                     type="button"
-                    className="rounded-lg border border-dashed p-4 text-left text-sm text-muted-foreground"
-                    onClick={() => setStep('basic')}
+                    className="rounded-lg border border-dashed p-4 text-left text-sm font-medium hover:border-primary/40"
+                    onClick={() => goToStep('basic', { force: true })}
                   >
-                    Skip — start blank
+                    Start from scratch
                   </button>
+                  {!(templatesQ.data ?? []).length ? (
+                    <a
+                      href="/catalog/templates"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-dashed p-4 text-left text-sm text-primary underline"
+                    >
+                      Create Template
+                    </a>
+                  ) : null}
                 </CardContent>
               </Card>
             </TabsContent>
 
             {/* BASIC */}
             <TabsContent value="basic">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Basic information</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <SectionCard
+                  title="Identity"
+                  description="What is this product?"
+                  open={basicAccordion === 'identity'}
+                  onToggle={() => setBasicAccordion('identity')}
+                >
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Product name *</label>
-                      <Input value={name} onChange={(e) => setName(e.target.value)} />
+                      <FieldLabel required>Product name</FieldLabel>
+                      <Input
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          markDirty();
+                        }}
+                      />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Short name</label>
-                      <Input value={shortName} onChange={(e) => setShortName(e.target.value)} />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium">Slug</label>
-                      <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="product-url-slug" />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium">Category *</label>
-                      <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
-                        value={categoryId}
-                        onChange={(e) => setCategoryId(e.target.value)}
-                      >
-                        <option value="">Select…</option>
-                        {(categoriesQ.data ?? []).map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium">Subcategory</label>
-                      <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
-                        value={subcategoryId}
-                        onChange={(e) => setSubcategoryId(e.target.value)}
-                        disabled={!categoryId}
-                      >
-                        <option value="">None</option>
-                        {(subcategoriesQ.data ?? []).map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium">Product type</label>
-                      <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
-                        value={productTypeId}
-                        onChange={(e) => setProductTypeId(e.target.value)}
-                      >
-                        <option value="">Select…</option>
-                        {(productTypesQ.data ?? []).map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium">Family</label>
-                      <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
-                        value={familyId}
-                        onChange={(e) => setFamilyId(e.target.value)}
-                      >
-                        <option value="">None</option>
-                        {(familiesQ.data ?? []).map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium">Visibility</label>
-                      <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
-                        value={visibility}
-                        onChange={(e) => setVisibility(e.target.value)}
-                      >
-                        <option value="catalog_search">Catalog + search</option>
-                        <option value="catalog">Catalog only</option>
-                        <option value="search">Search only</option>
-                        <option value="hidden">Hidden</option>
-                      </select>
+                      <FieldLabel help="Shown in compact lists and carts.">Short name</FieldLabel>
+                      <Input
+                        value={shortName}
+                        onChange={(e) => {
+                          setShortName(e.target.value);
+                          markDirty();
+                        }}
+                      />
                     </div>
                     <div className="space-y-1 md:col-span-2">
-                      <label className="text-xs font-medium">Collections</label>
-                      <select
-                        className="min-h-[80px] w-full rounded-md border px-3 py-2 text-sm"
-                        multiple
-                        value={collectionIds}
-                        onChange={(e) =>
-                          setCollectionIds(Array.from(e.target.selectedOptions, (o) => o.value))
-                        }
-                      >
-                        {(collectionsQ.data ?? []).map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="text-xs text-muted-foreground">Hold Ctrl/Cmd to select multiple. Assign in Collections admin if needed.</p>
+                      <FieldLabel help="URL path. Leave blank to auto-generate from name.">Slug</FieldLabel>
+                      <Input
+                        value={slug}
+                        onChange={(e) => {
+                          setSlug(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder="product-url-slug"
+                      />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Brand *</label>
+                      <FieldLabel required>Brand</FieldLabel>
                       <div className="flex gap-2">
                         <select
                           className="flex h-10 w-full rounded-md border px-3 text-sm"
                           value={brandId}
-                          onChange={(e) => setBrandId(e.target.value)}
+                          onChange={(e) => {
+                            setBrandId(e.target.value);
+                            markDirty();
+                          }}
                         >
                           <option value="">Select…</option>
                           {(brandsQ.data ?? []).map((b) => (
@@ -1130,33 +1415,247 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         </Button>
                       </div>
                     </div>
+                    <div className="space-y-1 md:col-span-2">
+                      <FieldLabel>Short description</FieldLabel>
+                      <textarea
+                        className="min-h-[60px] w-full rounded-md border px-3 py-2 text-sm"
+                        value={shortDesc}
+                        onChange={(e) => {
+                          setShortDesc(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </div>
+                  </div>
+                </SectionCard>
+
+                <SectionCard
+                  title="Classification"
+                  description="Where does it live in the catalog?"
+                  open={basicAccordion === 'classification'}
+                  onToggle={() => setBasicAccordion('classification')}
+                >
+                  <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Base price (₹) *</label>
-                      <Input type="number" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
+                      <FieldLabel
+                        required
+                        help="Storefront taxonomy. Collections are separate merchandising rails."
+                      >
+                        Category
+                      </FieldLabel>
+                      <div className="flex items-center gap-2">
+                        <select
+                          className="flex h-10 w-full rounded-md border px-3 text-sm"
+                          value={categoryId}
+                          onChange={(e) => {
+                            setCategoryId(e.target.value);
+                            markDirty();
+                          }}
+                        >
+                          <option value="">Select…</option>
+                          {(categoriesQ.data ?? [])
+                            .slice()
+                            .sort((a, b) => {
+                              const fa = favorites.categories.includes(a.id) ? 0 : 1;
+                              const fb = favorites.categories.includes(b.id) ? 0 : 1;
+                              return fa - fb;
+                            })
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {favorites.categories.includes(c.id) ? '★ ' : ''}
+                                {c.name}
+                              </option>
+                            ))}
+                        </select>
+                        {categoryId ? (
+                          <button
+                            type="button"
+                            className="p-1 text-muted-foreground hover:text-amber-500"
+                            aria-label="Favorite category"
+                            onClick={() => setFavorites(toggleFavorite('categories', categoryId))}
+                          >
+                            <Star
+                              className={cn(
+                                'h-4 w-4',
+                                favorites.categories.includes(categoryId) && 'fill-amber-400 text-amber-500',
+                              )}
+                            />
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Compare at (₹)</label>
-                      <Input type="number" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} />
+                      <FieldLabel>Subcategory</FieldLabel>
+                      <select
+                        className="flex h-10 w-full rounded-md border px-3 text-sm"
+                        value={subcategoryId}
+                        onChange={(e) => {
+                          setSubcategoryId(e.target.value);
+                          markDirty();
+                        }}
+                        disabled={!categoryId}
+                      >
+                        <option value="">None</option>
+                        {(subcategoriesQ.data ?? []).map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">HSN</label>
-                      <Input value={hsn} onChange={(e) => setHsn(e.target.value)} />
+                      <FieldLabel
+                        help="Drives attribute sets and templates — not the same as Category."
+                        helpTitle="Product Type"
+                      >
+                        Product type
+                      </FieldLabel>
+                      <select
+                        className="flex h-10 w-full rounded-md border px-3 text-sm"
+                        value={productTypeId}
+                        onChange={(e) => {
+                          setProductTypeId(e.target.value);
+                          markDirty();
+                        }}
+                      >
+                        <option value="">Select…</option>
+                        {(productTypesQ.data ?? []).map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                      {templateId && productTypeId ? (
+                        <p className="text-[11px] text-emerald-700">High confidence · from template</p>
+                      ) : productTypeId ? (
+                        <p className="text-[11px] text-muted-foreground">Manual selection</p>
+                      ) : (
+                        <p className="text-[11px] text-amber-700">Suggested: pick a type for attributes</p>
+                      )}
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">GST %</label>
-                      <Input type="number" value={gst} onChange={(e) => setGst(e.target.value)} />
+                      <FieldLabel>Family</FieldLabel>
+                      <select
+                        className="flex h-10 w-full rounded-md border px-3 text-sm"
+                        value={familyId}
+                        onChange={(e) => {
+                          setFamilyId(e.target.value);
+                          markDirty();
+                        }}
+                      >
+                        <option value="">None</option>
+                        {(familiesQ.data ?? []).map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1 md:col-span-2">
+                      <FieldLabel help="Merchandising rails (Best Sellers, Gifts). Not a category.">
+                        Collections
+                      </FieldLabel>
+                      <ChipMultiSelect
+                        options={(collectionsQ.data ?? []).map((c) => ({ id: c.id, label: c.name }))}
+                        value={collectionIds}
+                        onChange={(ids) => {
+                          setCollectionIds(ids);
+                          markDirty();
+                        }}
+                        suggestedIds={favorites.collections.slice(0, 6)}
+                        favoriteIds={favorites.collections}
+                        onToggleFavorite={(id) => setFavorites(toggleFavorite('collections', id))}
+                        onCreate={() => setCollectionDialogOpen(true)}
+                        createLabel="+ Create collection"
+                      />
+                    </div>
+                  </div>
+                </SectionCard>
+
+                <SectionCard
+                  title="Commercial"
+                  description="Price, tax, and identifiers"
+                  open={basicAccordion === 'commercial'}
+                  onToggle={() => setBasicAccordion('commercial')}
+                >
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-1">
+                      <FieldLabel required>Selling price (₹)</FieldLabel>
+                      <Input
+                        type="number"
+                        value={basePrice}
+                        onChange={(e) => {
+                          setBasePrice(e.target.value);
+                          markDirty();
+                        }}
+                      />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Default SKU</label>
-                      <Input value={defaultVariantSku} onChange={(e) => setDefaultVariantSku(e.target.value)} />
+                      <FieldLabel>MRP / Compare at (₹)</FieldLabel>
+                      <Input
+                        type="number"
+                        value={compareAt}
+                        onChange={(e) => {
+                          setCompareAt(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                      {youSave ? (
+                        <p className="text-xs font-medium text-emerald-700">
+                          You Save ₹{youSave.amount} ({youSave.pct}%)
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">Barcode / GTIN</label>
-                      <Input value={defaultBarcode} onChange={(e) => setDefaultBarcode(e.target.value)} />
+                      <FieldLabel help="Required for GST invoices in India.">HSN</FieldLabel>
+                      <Input
+                        value={hsn}
+                        onChange={(e) => {
+                          setHsn(e.target.value);
+                          markDirty();
+                        }}
+                      />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-medium">MPN</label>
-                      <Input value={defaultMpn} onChange={(e) => setDefaultMpn(e.target.value)} />
+                      <FieldLabel>GST %</FieldLabel>
+                      <Input
+                        type="number"
+                        value={gst}
+                        onChange={(e) => {
+                          setGst(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <FieldLabel>Default SKU</FieldLabel>
+                      <Input
+                        value={defaultVariantSku}
+                        onChange={(e) => {
+                          setDefaultVariantSku(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <FieldLabel>Barcode / GTIN</FieldLabel>
+                      <Input
+                        value={defaultBarcode}
+                        onChange={(e) => {
+                          setDefaultBarcode(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <FieldLabel>MPN</FieldLabel>
+                      <Input
+                        value={defaultMpn}
+                        onChange={(e) => {
+                          setDefaultMpn(e.target.value);
+                          markDirty();
+                        }}
+                      />
                     </div>
                     {skuConflict ? (
                       <div className="md:col-span-2">
@@ -1173,63 +1672,91 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         />
                       </div>
                     ) : null}
+                  </div>
+                </SectionCard>
+
+                <SectionCard
+                  title="Search & visibility"
+                  description="How customers discover this product"
+                  open={basicAccordion === 'search'}
+                  onToggle={() => setBasicAccordion('search')}
+                >
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-1">
+                      <FieldLabel>Visibility</FieldLabel>
+                      <select
+                        className="flex h-10 w-full rounded-md border px-3 text-sm"
+                        value={visibility}
+                        onChange={(e) => {
+                          setVisibility(e.target.value);
+                          markDirty();
+                        }}
+                      >
+                        <option value="catalog_search">Catalog + search</option>
+                        <option value="catalog">Catalog only</option>
+                        <option value="search">Search only</option>
+                        <option value="hidden">Hidden</option>
+                      </select>
+                    </div>
                     <div className="space-y-1 md:col-span-2">
-                      <label className="text-xs font-medium">Search keywords</label>
+                      <FieldLabel>Search keywords</FieldLabel>
                       <Input
                         value={searchKeywords}
-                        onChange={(e) => setSearchKeywords(e.target.value)}
+                        onChange={(e) => {
+                          setSearchKeywords(e.target.value);
+                          markDirty();
+                        }}
                         placeholder="comma-separated synonyms for search"
                       />
                     </div>
+                    <div className="space-y-1 md:col-span-2">
+                      <FieldLabel>Description</FieldLabel>
+                      <textarea
+                        className="min-h-[120px] w-full rounded-md border px-3 py-2 text-sm"
+                        value={description}
+                        onChange={(e) => {
+                          setDescription(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={featured}
+                        onChange={(e) => {
+                          setFeatured(e.target.checked);
+                          markDirty();
+                        }}
+                      />
+                      Featured
+                    </label>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium">Short description</label>
-                    <textarea
-                      className="min-h-[60px] w-full rounded-md border px-3 py-2 text-sm"
-                      value={shortDesc}
-                      onChange={(e) => setShortDesc(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium">Description</label>
-                    <textarea
-                      className="min-h-[120px] w-full rounded-md border px-3 py-2 text-sm"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                    />
-                  </div>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
-                    Featured
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {!productId ? (
-                      <Button
-                        disabled={!name || !categoryId || !brandId || !basePrice || createProduct.isPending}
-                        onClick={() => createProduct.mutate()}
-                      >
-                        Create draft
-                      </Button>
-                    ) : (
-                      <>
-                        <Button disabled={saveBasic.isPending} onClick={() => saveBasic.mutate()}>
-                          Save
-                        </Button>
-                        <Button variant="outline" onClick={() => setStep('media')}>
-                          Continue
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                </SectionCard>
+
+                <div className="flex flex-wrap gap-2">
+                  {!productId ? (
+                    <Button
+                      disabled={!name || !categoryId || !brandId || !basePrice || createProduct.isPending}
+                      onClick={() => createProduct.mutate()}
+                    >
+                      Create draft
+                    </Button>
+                  ) : (
+                    <Button disabled={saveBasic.isPending} onClick={() => saveBasic.mutate()}>
+                      Save Product Details
+                    </Button>
+                  )}
+                </div>
+              </div>
             </TabsContent>
 
             {/* MEDIA — keep simple; DAM roles expand later */}
             <TabsContent value="media">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Media</CardTitle>
+                  <CardTitle className="text-lg">Photos & Videos</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: how should it look?</p>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-sm text-muted-foreground">
@@ -1365,9 +1892,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     >
                       Save media roles
                     </Button>
-                    <Button variant="outline" onClick={() => setStep('attributes')}>
-                      Continue
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -1377,25 +1901,41 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <TabsContent value="attributes">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Attributes</CardTitle>
+                  <CardTitle className="text-lg">Features & Attributes</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: what features define this product?</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <p className="text-xs text-muted-foreground">
-                    Rendered from attribute sets + catalog rules for this category/brand. No hardcoded fields.
-                  </p>
-                  <DynamicAttributeForm
-                    groups={formQ.data?.groups ?? []}
-                    values={attrValues}
-                    onChange={(id, value) => setAttrValues((prev) => ({ ...prev, [id]: value }))}
-                  />
-                  <div className="flex gap-2">
-                    <Button disabled={!productId || saveAttributes.isPending} onClick={() => saveAttributes.mutate()}>
-                      Save attributes
-                    </Button>
-                    <Button variant="outline" onClick={() => setStep('variants')}>
-                      Continue
-                    </Button>
-                  </div>
+                  {(formQ.data?.groups ?? []).length === 0 ? (
+                    <div className="rounded-lg border border-dashed p-6 text-center space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        No attribute set assigned for this category / product type yet.
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button type="button" variant="outline" asChild>
+                          <a href="/catalog/attribute-sets" target="_blank" rel="noreferrer">
+                            Assign Existing Attribute Set
+                          </a>
+                        </Button>
+                        <Button type="button" asChild>
+                          <a href="/catalog/attribute-sets" target="_blank" rel="noreferrer">
+                            Create Attribute Set
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <DynamicAttributeForm
+                      groups={formQ.data?.groups ?? []}
+                      values={attrValues}
+                      onChange={(id, value) => {
+                        setAttrValues((prev) => ({ ...prev, [id]: value }));
+                        markDirty();
+                      }}
+                    />
+                  )}
+                  <Button disabled={!productId || saveAttributes.isPending} onClick={() => saveAttributes.mutate()}>
+                    Save attributes
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1405,22 +1945,26 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg">Variants</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: what versions exist?</p>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="text-sm text-muted-foreground">
-                    Variant axes come from attribute set flags. Define options below, then generate the variant matrix.
-                  </p>
-                  <ul className="divide-y rounded-md border text-sm">
-                    {productOptions.map((o) => (
-                      <li key={o.id} className="p-3">
-                        <span className="font-medium">{o.name}</span>
-                        <span className="ml-2 text-xs text-muted-foreground">({o.code})</span>
-                      </li>
-                    ))}
-                    {!productOptions.length ? (
-                      <li className="p-3 text-muted-foreground">No options defined yet.</li>
-                    ) : null}
-                  </ul>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Options</p>
+                    <div className="flex flex-wrap gap-2">
+                      {productOptions.map((o) => (
+                        <span
+                          key={o.id}
+                          className="inline-flex items-center rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium"
+                        >
+                          {o.name}
+                          <span className="ml-1 text-muted-foreground">({o.code})</span>
+                        </span>
+                      ))}
+                      {!productOptions.length ? (
+                        <span className="text-sm text-muted-foreground">No options yet — add Color, Size, etc.</span>
+                      ) : null}
+                    </div>
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -1429,10 +1973,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       onClick={async () => {
                         if (!productId) return;
                         const code = prompt('Option code (e.g. color)');
-                        const name = prompt('Option name (e.g. Color)');
-                        if (!code || !name) return;
+                        const nameOpt = prompt('Option name (e.g. Color)');
+                        if (!code || !nameOpt) return;
                         try {
-                          await plmApi.upsertOption(productId, { code, name });
+                          await plmApi.upsertOption(productId, { code, name: nameOpt });
                           const res = await plmApi.listOptions(productId);
                           setProductOptions((res.data ?? []) as Array<{ id: string; name: string; code: string }>);
                           setSuccess('Option added');
@@ -1457,25 +2001,27 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         }
                       }}
                     >
-                      Generate variants
+                      Generate matrix
                     </Button>
                   </div>
-                  <ul className="divide-y rounded-md border">
-                    {variantPricing.map((v) => (
-                      <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                        <div>
-                          <p className="font-medium">{v.sku}</p>
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Variant matrix</p>
+                    <div className="flex flex-wrap gap-2">
+                      {variantPricing.map((v) => (
+                        <div
+                          key={v.id}
+                          className="min-w-[140px] rounded-lg border border-border px-3 py-2 text-sm"
+                        >
+                          <p className="font-mono text-xs font-medium">{v.sku}</p>
+                          <p className="mt-1">₹{v.price}</p>
+                          <p className="text-xs text-muted-foreground">Stock {v.stockQty ?? 0}</p>
                         </div>
-                        <div className="text-right text-xs">
-                          <p>₹{v.price}</p>
-                          <p className="text-muted-foreground">Stock {v.stockQty ?? 0}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button variant="outline" onClick={() => setStep('pricing')}>
-                    Continue to pricing
-                  </Button>
+                      ))}
+                      {!variantPricing.length ? (
+                        <p className="text-sm text-muted-foreground">No variants yet.</p>
+                      ) : null}
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1485,8 +2031,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg">Pricing</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: how much does it cost?</p>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  {youSave ? (
+                    <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                      Customer sees You Save ₹{youSave.amount} ({youSave.pct}%) when MRP &gt; sell.
+                    </div>
+                  ) : null}
                   <p className="text-sm text-muted-foreground">Per-variant MRP / sell / cost — edit and save.</p>
                   {variantPricing.map((v, i) => (
                     <div key={v.id} className="space-y-3 rounded border p-3">
@@ -1537,6 +2089,18 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                           }
                         />
                       </div>
+                      {(() => {
+                        const mrp = Number(v.mrp || v.compareAtPrice || 0);
+                        const sell = Number(v.price || 0);
+                        if (!mrp || !sell || mrp <= sell) return null;
+                        const amount = Math.round(mrp - sell);
+                        const pct = Math.round((amount / mrp) * 100);
+                        return (
+                          <p className="text-xs font-medium text-emerald-700">
+                            You Save ₹{amount} ({pct}%)
+                          </p>
+                        );
+                      })()}
                       <div className="grid gap-2 border-t pt-3 md:grid-cols-4">
                         <p className="col-span-full text-xs font-medium text-muted-foreground">Scheduled price</p>
                         <Input
@@ -1620,9 +2184,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   >
                     Save pricing
                   </Button>
-                  <Button variant="outline" onClick={() => setStep('inventory')}>
-                    Continue
-                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1632,17 +2193,24 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg">Inventory</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: how many do we have?</p>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  {warehouseQ.data ? (
-                    <p className="text-xs text-muted-foreground">
-                      Stock adjusts in default warehouse: <span className="font-medium">{warehouseQ.data.name}</span>
+                <CardContent className="space-y-4">
+                  <div className="rounded-lg border border-border bg-muted/30 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Warehouse</p>
+                    <p className="mt-1 text-sm font-medium">
+                      {warehouseQ.data?.name ?? 'Default warehouse'}
                     </p>
-                  ) : null}
-                  {/* safetyStock is managed via Inventory module list page; lowStockThreshold editable below */}
+                    <p className="text-xs text-muted-foreground">Stock adjusts here when you edit quantities below.</p>
+                  </div>
                   {variantPricing.map((v, i) => (
-                    <div key={v.id} className="space-y-2 rounded border p-3">
-                      <span className="font-mono text-xs">{v.sku}</span>
+                    <div key={v.id} className="space-y-2 rounded-lg border border-border p-4 shadow-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-medium">{v.sku}</span>
+                        <Badge variant={(v.stockQty ?? 0) > 0 ? 'secondary' : 'outline'}>
+                          {(v.stockQty ?? 0) > 0 ? 'In stock' : 'Out of stock'}
+                        </Badge>
+                      </div>
                       <div className="grid gap-2 md:grid-cols-4">
                         <Input
                           className="w-full"
@@ -1787,9 +2355,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       </div>
                     </div>
                   ))}
-                  <Button variant="outline" onClick={() => setStep('content')}>
-                    Continue
-                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1798,13 +2363,35 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <TabsContent value="content">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Structured content</CardTitle>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <CardTitle className="text-lg">Content</CardTitle>
+                      <p className="text-sm text-muted-foreground">One decision: why should customers buy it?</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!productId || aiBusy}
+                      onClick={() => void onAiAction('generate_complete')}
+                    >
+                      {aiBusy ? 'Generating… ≈ 15 sec' : 'Generate All Content'}
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <p className="text-xs text-muted-foreground">
-                    Sections come from template content seeds / catalog rules. One line per bullet; FAQs as
-                    `question|answer`.
-                  </p>
+                  <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                    {[
+                      { label: 'Key features', ok: Boolean(contentDraft.key_features?.trim()) },
+                      { label: 'Why parents love', ok: Boolean(contentDraft.why_parents_love?.trim()) },
+                      { label: 'FAQs', ok: Boolean(contentDraft.faqs?.trim()) },
+                    ].map((t) => (
+                      <div key={t.label} className="rounded border px-2 py-1.5">
+                        <span className={t.ok ? 'text-emerald-600' : 'text-amber-600'}>{t.ok ? '✓' : '⚠'}</span>{' '}
+                        {t.label}
+                      </div>
+                    ))}
+                  </div>
                   {Object.keys(contentDraft).length === 0 ? (
                     <Button
                       type="button"
@@ -1820,22 +2407,28 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   ) : null}
                   {Object.entries(contentDraft).map(([section, text]) => (
                     <div key={section} className="space-y-1">
-                      <label className="text-xs font-medium capitalize">{section.replace(/_/g, ' ')}</label>
+                      <div className="flex items-center gap-1">
+                        <label className="text-xs font-medium capitalize">{section.replace(/_/g, ' ')}</label>
+                        <AiAttrBadge flag={aiFieldFlags[`content:${section}`]} />
+                      </div>
                       <textarea
                         className="min-h-[80px] w-full rounded-md border px-3 py-2 text-sm"
                         value={text}
-                        onChange={(e) => setContentDraft((p) => ({ ...p, [section]: e.target.value }))}
+                        onChange={(e) => {
+                          setContentDraft((p) => ({ ...p, [section]: e.target.value }));
+                          setAiFieldFlags((prev) =>
+                            prev[`content:${section}`] === 'ai'
+                              ? { ...prev, [`content:${section}`]: 'edited' }
+                              : prev,
+                          );
+                          markDirty();
+                        }}
                       />
                     </div>
                   ))}
-                  <div className="flex gap-2">
-                    <Button disabled={saveContent.isPending} onClick={() => saveContent.mutate()}>
-                      Save content
-                    </Button>
-                    <Button variant="outline" onClick={() => setStep('specifications')}>
-                      Continue
-                    </Button>
-                  </div>
+                  <Button disabled={saveContent.isPending} onClick={() => saveContent.mutate()}>
+                    Save content
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1844,15 +2437,19 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <TabsContent value="specifications">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Specifications</CardTitle>
+                  <CardTitle className="text-lg">Technical Specifications</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: what are the specs? Group rows like metafields.</p>
                 </CardHeader>
                 <CardContent>
                   <SpecificationsStep
                     rows={specRows}
-                    onChange={setSpecRows}
+                    onChange={(rows) => {
+                      setSpecRows(rows);
+                      markDirty();
+                    }}
                     onSave={() => saveSpecs.mutate()}
                     saving={saveSpecs.isPending}
-                    onContinue={() => setStep('compliance')}
+                    onContinue={() => goToStep('compliance')}
                   />
                 </CardContent>
               </Card>
@@ -1862,9 +2459,22 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <TabsContent value="compliance">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Compliance</CardTitle>
+                  <CardTitle className="text-lg">Safety & Legal</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: is it compliant?</p>
                 </CardHeader>
-                <CardContent className="grid gap-3 md:grid-cols-2">
+                <CardContent className="space-y-4">
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <Badge variant={compliance.bisNumber ? 'secondary' : 'outline'}>
+                      {compliance.bisNumber ? '✓ BIS' : 'BIS missing'}
+                    </Badge>
+                    <Badge variant={compliance.countryOfOrigin ? 'secondary' : 'outline'}>
+                      {compliance.countryOfOrigin ? '✓ Origin' : 'Origin missing'}
+                    </Badge>
+                    <Badge variant={compliance.manufacturer ? 'secondary' : 'outline'}>
+                      {compliance.manufacturer ? '✓ Manufacturer' : 'Manufacturer missing'}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
                   {[
                     'manufacturer',
                     'importer',
@@ -1879,7 +2489,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       <label className="text-xs font-medium capitalize">{key.replace(/([A-Z])/g, ' $1')}</label>
                       <Input
                         value={compliance[key] ?? ''}
-                        onChange={(e) => setCompliance((p) => ({ ...p, [key]: e.target.value }))}
+                        onChange={(e) => {
+                          setCompliance((p) => ({ ...p, [key]: e.target.value }));
+                          markDirty();
+                        }}
                       />
                     </div>
                   ))}
@@ -1948,15 +2561,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     <label className="text-xs font-medium">Age warning</label>
                     <Input value={ageWarning} onChange={(e) => setAgeWarning(e.target.value)} />
                   </div>
-                  {productId ? <RelationshipsPanel productId={productId} /> : null}
-                  <div className="col-span-full flex gap-2">
-                    <Button disabled={saveCompliance.isPending} onClick={() => saveCompliance.mutate()}>
-                      Save compliance
-                    </Button>
-                    <Button variant="outline" onClick={() => setStep('gifting')}>
-                      Continue
-                    </Button>
                   </div>
+                  {productId ? <RelationshipsPanel productId={productId} /> : null}
+                  <Button disabled={saveCompliance.isPending} onClick={() => saveCompliance.mutate()}>
+                    Save compliance
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1965,26 +2574,62 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <TabsContent value="gifting">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Gifting & trust</CardTitle>
+                  <CardTitle className="text-lg">Gift Options</CardTitle>
+                  <p className="text-sm text-muted-foreground">One decision: how is it gifted?</p>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-medium">Occasions (comma-separated)</label>
+                    <label className="text-xs font-medium">Occasions</label>
+                    <div className="flex flex-wrap gap-2">
+                      {['birthday', 'rakhi', 'diwali', 'christmas', 'anniversary'].map((occ) => {
+                        const selected = giftOccasions
+                          .split(',')
+                          .map((s) => s.trim().toLowerCase())
+                          .filter(Boolean)
+                          .includes(occ);
+                        return (
+                          <button
+                            key={occ}
+                            type="button"
+                            className={cn(
+                              'rounded-full border px-3 py-1 text-xs capitalize',
+                              selected
+                                ? 'border-primary bg-primary/10 font-medium'
+                                : 'border-border text-muted-foreground hover:bg-muted/60',
+                            )}
+                            onClick={() => {
+                              const cur = giftOccasions
+                                .split(',')
+                                .map((s) => s.trim())
+                                .filter(Boolean);
+                              const next = selected
+                                ? cur.filter((x) => x.toLowerCase() !== occ)
+                                : [...cur, occ];
+                              setGiftOccasions(next.join(', '));
+                              markDirty();
+                            }}
+                          >
+                            {occ}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <Input
+                      className="mt-2"
                       value={giftOccasions}
-                      onChange={(e) => setGiftOccasions(e.target.value)}
-                      placeholder="birthday, rakhi, christmas"
+                      onChange={(e) => {
+                        setGiftOccasions(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="or type custom occasions, comma-separated"
                     />
                   </div>
-                  <p className="text-xs text-muted-foreground">Trust badges (Genuine, BIS, Returns…) auto-compute from compliance.</p>
-                  <div className="flex gap-2">
-                    <Button disabled={saveGifting.isPending} onClick={() => saveGifting.mutate()}>
-                      Save gifting
-                    </Button>
-                    <Button variant="outline" onClick={() => setStep('seo')}>
-                      Continue
-                    </Button>
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Trust badges (Genuine, BIS, Returns…) auto-compute from compliance.
+                  </p>
+                  <Button disabled={saveGifting.isPending} onClick={() => saveGifting.mutate()}>
+                    Save gifting
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -1993,7 +2638,21 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <TabsContent value="seo">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">SEO</CardTitle>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <CardTitle className="text-lg">Google & Search</CardTitle>
+                      <p className="text-sm text-muted-foreground">One decision: how will customers find it?</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!productId || aiBusy}
+                      onClick={() => void onAiAction('seo')}
+                    >
+                      {aiBusy ? 'Generating… ≈ 15 sec' : 'Generate All SEO'}
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="rounded-md border bg-muted/30 p-4">
@@ -2002,89 +2661,243 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     <p className="text-xs text-emerald-700">khilona.com/products/…</p>
                     <p className="mt-1 text-sm text-muted-foreground">{metaDescription || 'Meta description…'}</p>
                   </div>
+
+                  {seoBefore ? (
+                    <div className="rounded-lg border border-border p-3 space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Review Panel · before vs after AI
+                      </p>
+                      {(['metaTitle', 'metaDescription', 'focusKeyword'] as const).map((k) => (
+                        <div key={k} className="grid gap-1 text-xs sm:grid-cols-2">
+                          <div>
+                            <span className="text-muted-foreground">Before · {k}</span>
+                            <p className="truncate">{seoBefore[k] || '—'}</p>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">After</span>
+                            <p className="truncate font-medium">
+                              {k === 'metaTitle'
+                                ? metaTitle
+                                : k === 'metaDescription'
+                                  ? metaDescription
+                                  : focusKeyword || '—'}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                    {[
+                      {
+                        label: 'Google',
+                        ok: metaTitle.length >= 30 && metaTitle.length <= 60 && metaDescription.length >= 70,
+                      },
+                      { label: 'Social / OG', ok: Boolean(ogTitle.trim() || metaTitle.trim()) },
+                      { label: 'Robots', ok: Boolean(robots.trim()) },
+                    ].map((c) => (
+                      <div key={c.label} className="rounded border px-2 py-1.5">
+                        <span className={c.ok ? 'text-emerald-600' : 'text-amber-600'}>{c.ok ? '✓' : '⚠'}</span>{' '}
+                        {c.label} channel
+                      </div>
+                    ))}
+                  </div>
+
                   <div className="space-y-1">
-                    <label className="text-xs font-medium">Meta title ({metaTitle.length}/60)</label>
-                    <Input value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} maxLength={255} />
+                    <div className="flex items-center">
+                      <label className="text-xs font-medium">Meta title ({metaTitle.length}/60)</label>
+                      <AiAttrBadge flag={aiFieldFlags.metaTitle} />
+                    </div>
+                    <Input
+                      value={metaTitle}
+                      onChange={(e) => {
+                        setMetaTitle(e.target.value);
+                        setAiFieldFlags((p) => (p.metaTitle === 'ai' ? { ...p, metaTitle: 'edited' } : p));
+                        markDirty();
+                      }}
+                      maxLength={255}
+                    />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-medium">Meta description ({metaDescription.length}/160)</label>
+                    <div className="flex items-center">
+                      <label className="text-xs font-medium">Meta description ({metaDescription.length}/160)</label>
+                      <AiAttrBadge flag={aiFieldFlags.metaDescription} />
+                    </div>
                     <textarea
                       className="min-h-[80px] w-full rounded-md border px-3 py-2 text-sm"
                       value={metaDescription}
-                      onChange={(e) => setMetaDescription(e.target.value)}
+                      onChange={(e) => {
+                        setMetaDescription(e.target.value);
+                        setAiFieldFlags((p) =>
+                          p.metaDescription === 'ai' ? { ...p, metaDescription: 'edited' } : p,
+                        );
+                        markDirty();
+                      }}
                       maxLength={500}
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-medium">Focus keyword</label>
-                    <Input value={focusKeyword} onChange={(e) => setFocusKeyword(e.target.value)} />
+                    <div className="flex items-center">
+                      <label className="text-xs font-medium">Focus keyword</label>
+                      <AiAttrBadge flag={aiFieldFlags.focusKeyword} />
+                    </div>
+                    <Input
+                      value={focusKeyword}
+                      onChange={(e) => {
+                        setFocusKeyword(e.target.value);
+                        setAiFieldFlags((p) => (p.focusKeyword === 'ai' ? { ...p, focusKeyword: 'edited' } : p));
+                        markDirty();
+                      }}
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium">Canonical URL</label>
-                    <Input value={canonicalUrl} onChange={(e) => setCanonicalUrl(e.target.value)} placeholder="/products/slug" />
+                    <Input
+                      value={canonicalUrl}
+                      onChange={(e) => {
+                        setCanonicalUrl(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="/products/slug"
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium">OG title</label>
-                    <Input value={ogTitle} onChange={(e) => setOgTitle(e.target.value)} />
+                    <Input
+                      value={ogTitle}
+                      onChange={(e) => {
+                        setOgTitle(e.target.value);
+                        markDirty();
+                      }}
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium">OG description</label>
                     <textarea
                       className="min-h-[60px] w-full rounded-md border px-3 py-2 text-sm"
                       value={ogDescription}
-                      onChange={(e) => setOgDescription(e.target.value)}
+                      onChange={(e) => {
+                        setOgDescription(e.target.value);
+                        markDirty();
+                      }}
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium">Robots</label>
-                    <Input value={robots} onChange={(e) => setRobots(e.target.value)} placeholder="index,follow" />
+                    <Input
+                      value={robots}
+                      onChange={(e) => {
+                        setRobots(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder="index,follow"
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium">Twitter card</label>
                     <select
                       className="flex h-10 w-full rounded-md border px-3 text-sm"
                       value={twitterCard}
-                      onChange={(e) => setTwitterCard(e.target.value)}
+                      onChange={(e) => {
+                        setTwitterCard(e.target.value);
+                        markDirty();
+                      }}
                     >
                       <option value="summary_large_image">summary_large_image</option>
                       <option value="summary">summary</option>
                     </select>
                   </div>
-                  <div className="flex gap-2">
-                    <Button disabled={saveSeo.isPending} onClick={() => saveSeo.mutate()}>
-                      Save SEO
-                    </Button>
-                    <Button variant="outline" onClick={() => setStep('preview')}>
-                      Continue to preview
-                    </Button>
-                  </div>
+                  <Button disabled={saveSeo.isPending} onClick={() => saveSeo.mutate()}>
+                    Save SEO
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
 
-            {/* PREVIEW */}
+            {/* CUSTOMER VIEW */}
             <TabsContent value="preview">
               {productId ? (
                 <div className="space-y-4">
                   <ProductPreviewStep productId={productId} viewport={viewport} onViewportChange={setViewport} />
-                  <Button onClick={() => setStep('approval')}>Continue to approval</Button>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">Create a draft first.</p>
               )}
             </TabsContent>
 
-            {/* APPROVAL */}
+            {/* REVIEW */}
+            <TabsContent value="review">
+              <ReviewModePanel
+                items={[
+                  {
+                    step: 'basic',
+                    label: 'Identity',
+                    status: name.trim() && brandId && categoryId ? 'ok' : 'missing',
+                    detail: name || undefined,
+                  },
+                  {
+                    step: 'pricing',
+                    label: 'Pricing',
+                    status: basePrice.trim() || variantPricing.some((v) => String(v.price).trim()) ? 'ok' : 'missing',
+                    detail: basePrice ? `₹${basePrice}` : undefined,
+                  },
+                  {
+                    step: 'inventory',
+                    label: 'Inventory',
+                    status: variantPricing.some((v) => (v.stockQty ?? 0) > 0) ? 'ok' : 'warn',
+                    detail: variantPricing.some((v) => (v.stockQty ?? 0) > 0) ? 'In stock' : 'No stock yet',
+                  },
+                  {
+                    step: 'seo',
+                    label: 'SEO',
+                    status: metaTitle.trim() && metaDescription.trim() ? 'ok' : 'warn',
+                  },
+                  {
+                    step: 'compliance',
+                    label: 'Compliance',
+                    status:
+                      compliance.manufacturer || compliance.countryOfOrigin || compliance.bisNumber
+                        ? 'ok'
+                        : 'warn',
+                    detail: compliance.bisNumber ? 'BIS set' : undefined,
+                  },
+                  {
+                    step: 'content',
+                    label: 'Content',
+                    status: Object.values(contentDraft).some((v) => String(v ?? '').trim().length > 8)
+                      ? 'ok'
+                      : 'warn',
+                  },
+                  {
+                    step: 'media',
+                    label: 'Photos',
+                    status:
+                      mediaRows.length + (productQ.data?.images?.length ?? 0) >= 4
+                        ? 'ok'
+                        : mediaRows.length + (productQ.data?.images?.length ?? 0) > 0
+                          ? 'warn'
+                          : 'missing',
+                    detail: `${mediaRows.length + (productQ.data?.images?.length ?? 0)} images`,
+                  },
+                ]}
+                onJump={(id) => goToStep(id, { force: true })}
+                onPublish={() => goToStep('approval', { force: true })}
+                publishDisabled={!productId}
+              />
+            </TabsContent>
+
+            {/* PUBLISH */}
             <TabsContent value="approval">
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Approval & publish</CardTitle>
+                    <CardTitle className="text-lg">Publish</CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      One decision: is this ready for customers?
+                    </p>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <p className="text-sm text-muted-foreground">
-                      Flow: Preview → Submit → Approve → Publish. Use the checklist before going live.
-                    </p>
                     <div className="flex flex-wrap gap-2">
                       <Button disabled={submitApproval.isPending} onClick={() => submitApproval.mutate()}>
                         Submit for approval
@@ -2115,10 +2928,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     const hasSeo = Boolean((metaTitle ?? '').trim() && (metaDescription ?? '').trim());
                     const hasContent = Object.values(contentDraft).some((v) => String(v ?? '').trim().length > 8);
                     const hasCompliance = Boolean(
-                      (compliance.bisNumber || compliance.manufacturer || compliance.countryOfOrigin)?.trim?.() ||
-                        compliance.bisNumber ||
-                        compliance.manufacturer ||
-                        compliance.countryOfOrigin,
+                      compliance.bisNumber || compliance.manufacturer || compliance.countryOfOrigin,
                     );
                     const hasSpecs = specRows.some((r) => (r.key ?? '').trim() && (r.value ?? '').trim());
                     const hasVariants = variantPricing.length > 0;
@@ -2131,7 +2941,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         hint: imageCount ? `${imageCount} uploaded` : 'Add gallery photos',
                       },
                       { key: 'seo', label: 'SEO', ok: hasSeo, hint: 'Meta title + description' },
-                      { key: 'content', label: 'AI / content sections', ok: hasContent, hint: 'Fill content or Generate Complete' },
+                      { key: 'content', label: 'Content', ok: hasContent, hint: 'Fill content or Generate All' },
                       { key: 'compliance', label: 'Compliance', ok: hasCompliance, hint: 'COO / BIS / manufacturer' },
                       { key: 'variants', label: 'Variants', ok: hasVariants, hint: 'Default variant required' },
                       { key: 'inventory', label: 'Inventory', ok: hasInventory, hint: 'Stock > 0' },
@@ -2142,19 +2952,47 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 />
               </div>
             </TabsContent>
+
+            <StickyActionBar
+              indicator={saveIndicator}
+              lastSavedLabel={
+                lastSavedAt == null
+                  ? null
+                  : (() => {
+                      const sec = Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000));
+                      if (sec < 5) return 'just now';
+                      if (sec < 60) return `${sec} sec ago`;
+                      return `${Math.floor(sec / 60)} min ago`;
+                    })()
+              }
+              onPrevious={() => {
+                const p = prevStepId(step, Boolean(productId));
+                if (p) goToStep(p, { force: true });
+              }}
+              onSave={() => void runSaveForStep()}
+              onContinue={() => {
+                const n = nextStepId(step, Boolean(productId));
+                if (n) goToStep(n);
+              }}
+              previousDisabled={!prevStepId(step, Boolean(productId))}
+              continueDisabled={!nextStepId(step, Boolean(productId))}
+              continueLabel={step === 'review' ? 'Go to Publish' : step === 'approval' ? 'Done' : 'Continue'}
+            />
           </Tabs>
         </div>
 
-        {/* Persistent health rail */}
-        <aside className="hidden xl:block">
-          <div className="sticky top-20">
-            <ProductHealthPanel
-              status={status}
-              health={healthQ.data}
-              conversion={previewMetaQ.data?.conversionReadiness}
-            />
-          </div>
-        </aside>
+        <SummaryHealthRail
+          brandName={brandName}
+          categoryName={categoryName}
+          priceLabel={basePrice ? `₹${basePrice}` : undefined}
+          variantCount={variantPricing.length}
+          imageCount={mediaRows.length + (productQ.data?.images?.length ?? 0)}
+          seoScore={healthQ.data?.seoScore ?? null}
+          health={healthQ.data}
+          status={status}
+          quickMode={uiMode === 'quick'}
+          onJump={(id) => goToStep(id, { force: true })}
+        />
       </div>
 
       <AiAssistantDrawer step={step} onAction={onAiAction} busy={aiBusy} />
@@ -2166,6 +3004,66 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           void brandsQ.refetch();
         }}
       />
+
+      {collectionDialogOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Create collection</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Input
+                value={newCollectionName}
+                onChange={(e) => setNewCollectionName(e.target.value)}
+                placeholder="Collection name"
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setCollectionDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={!newCollectionName.trim()}
+                  onClick={async () => {
+                    try {
+                      const res = await collectionsApi.create({
+                        name: newCollectionName.trim(),
+                        slug: newCollectionName
+                          .trim()
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/(^-|-$)/g, ''),
+                      });
+                      const created = res.data as { id?: string };
+                      await collectionsQ.refetch();
+                      if (created?.id) {
+                        setCollectionIds((prev) => [...prev, created.id!]);
+                        markDirty();
+                      }
+                      setNewCollectionName('');
+                      setCollectionDialogOpen(false);
+                      setSuccess('Collection created');
+                    } catch (e) {
+                      setError(msg(e, 'Could not create collection'));
+                    }
+                  }}
+                >
+                  Create
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
     </>
+  );
+}
+
+function AiAttrBadge({ flag }: { flag?: 'ai' | 'edited' }) {
+  if (!flag) return null;
+  return (
+    <Badge variant="secondary" className="ml-1 text-[10px] font-normal">
+      {flag === 'ai' ? 'Generated by AI' : 'Edited by Employee'}
+    </Badge>
   );
 }

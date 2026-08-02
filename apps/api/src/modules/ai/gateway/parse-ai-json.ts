@@ -115,6 +115,12 @@ export function parseAiJson<T = unknown>(raw: string): T {
 export function normalizeSeoMetaFields(parsed: Record<string, unknown>): {
   meta_title?: string;
   meta_description?: string;
+  focus_keyword?: string;
+  canonical_url?: string;
+  og_title?: string;
+  og_description?: string;
+  robots?: string;
+  twitter_card?: string;
 } {
   const pick = (...keys: string[]) => {
     for (const key of keys) {
@@ -133,5 +139,11 @@ export function normalizeSeoMetaFields(parsed: Record<string, unknown>): {
       'seo_description',
       'seoDescription',
     ),
+    focus_keyword: pick('focus_keyword', 'focusKeyword', 'keyword', 'primary_keyword'),
+    canonical_url: pick('canonical_url', 'canonicalUrl', 'canonical'),
+    og_title: pick('og_title', 'ogTitle'),
+    og_description: pick('og_description', 'ogDescription'),
+    robots: pick('robots', 'robots_directive'),
+    twitter_card: pick('twitter_card', 'twitterCard'),
   };
 }

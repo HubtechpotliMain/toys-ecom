@@ -1,7 +1,26 @@
 import { aiApi } from './api';
 import { getQueryErrorMessage } from './api-client';
 
-export type SeoMetaField = 'meta_title' | 'meta_description';
+export type SeoMetaField =
+  | 'meta_title'
+  | 'meta_description'
+  | 'focus_keyword'
+  | 'canonical_url'
+  | 'og_title'
+  | 'og_description'
+  | 'robots'
+  | 'twitter_card';
+
+export const SEO_FULL_PACK: SeoMetaField[] = [
+  'meta_title',
+  'meta_description',
+  'focus_keyword',
+  'canonical_url',
+  'og_title',
+  'og_description',
+  'robots',
+  'twitter_card',
+];
 
 export type SeoGenerationResult = {
   productId: string;
@@ -9,19 +28,37 @@ export type SeoGenerationResult = {
   message: string;
   metaTitle?: string;
   metaDescription?: string;
+  focusKeyword?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  robots?: string;
+  twitterCard?: string;
 };
 
 type JobOutput = { key: string; ok: boolean; error?: string; result?: unknown };
 
-function metaFromSyncPayload(data: unknown): { metaTitle?: string; metaDescription?: string } {
+function metaFromSyncPayload(data: unknown): Omit<SeoGenerationResult, 'productId' | 'ok' | 'message'> {
   const payload = data as {
     history?: { metaTitle?: string | null; metaDescription?: string | null };
     metaTitle?: string;
     metaDescription?: string;
+    focusKeyword?: string;
+    canonicalUrl?: string;
+    ogTitle?: string;
+    ogDescription?: string;
+    robots?: string;
+    twitterCard?: string;
   } | null;
   return {
     metaTitle: payload?.history?.metaTitle ?? payload?.metaTitle ?? undefined,
     metaDescription: payload?.history?.metaDescription ?? payload?.metaDescription ?? undefined,
+    focusKeyword: payload?.focusKeyword ?? undefined,
+    canonicalUrl: payload?.canonicalUrl ?? undefined,
+    ogTitle: payload?.ogTitle ?? undefined,
+    ogDescription: payload?.ogDescription ?? undefined,
+    robots: payload?.robots ?? undefined,
+    twitterCard: payload?.twitterCard ?? undefined,
   };
 }
 
@@ -46,8 +83,7 @@ async function pollBulkSeoJob(jobId: string, productIds: string[]): Promise<SeoG
             message: row.ok
               ? 'Draft generated — pending human approval'
               : row.error ?? 'Generation failed',
-            metaTitle: meta.metaTitle,
-            metaDescription: meta.metaDescription,
+            ...meta,
           };
         }
         return { productId, ok: false, message: 'No result returned for this product' };
@@ -59,12 +95,11 @@ async function pollBulkSeoJob(jobId: string, productIds: string[]): Promise<SeoG
 
 /**
  * Generate SEO drafts for one or more products.
- * Uses async bulk job (fast enqueue, no Vercel proxy timeout) for 2+ products;
- * single-product tries sync first, then falls back to job queue.
+ * Default: full SEO pack (title, description, focus, OG, twitter, robots, canonical).
  */
 export async function generateSeoForProducts(
   productIds: string[],
-  fields: SeoMetaField[] = ['meta_title', 'meta_description'],
+  fields: SeoMetaField[] = SEO_FULL_PACK,
 ): Promise<SeoGenerationResult[]> {
   if (!productIds.length) return [];
 
@@ -72,16 +107,15 @@ export async function generateSeoForProducts(
     const productId = productIds[0]!;
     try {
       const res = await aiApi.seoProductMeta({ productId, fields });
-      const { metaTitle, metaDescription } = metaFromSyncPayload(res.data);
-      if (!metaTitle && !metaDescription) {
+      const meta = metaFromSyncPayload(res.data);
+      if (!meta.metaTitle && !meta.metaDescription) {
         return [{ productId, ok: false, message: 'AI returned empty SEO fields. Check API keys and try again.' }];
       }
       return [{
         productId,
         ok: true,
-        message: 'Draft generated — pending human approval',
-        metaTitle: metaTitle ?? undefined,
-        metaDescription: metaDescription ?? undefined,
+        message: 'Full SEO pack generated — review before save',
+        ...meta,
       }];
     } catch (syncErr) {
       try {

@@ -107,25 +107,24 @@ Products, Categories, Brands, Collections, Orders, Customers, Inventory, Reviews
 ## Future Improvements
 
 - AI content review queue (Phase 4)
-- Bulk product operations
+- Bulk product operations / Bulk Upload
 - Dashboard real-time order notifications
-- Product Wizard autosave (every 20–30s, on step change, before hard logout) — see authentication.md roadmap
-- Keyboard shortcuts for power users
+- Analytics, Search quality, Decision Experience, Merchandising (not further Product Wizard redesign — see `product-os.md` freeze note)
 
 ---
 
 ## Known Limitations
 
 - Most admin pages show errors due to API route/shape mismatches
-- Image upload UI not wired to R2 presign
-- Product create/edit missing variant and image flows
+- Image upload UI not wired to R2 presign in all flows
 
 ---
 
 ## Testing Strategy
 
 - Playwright E2E for login → product create (planned Phase 7)
-- Manual QA checklist per admin section
+- Manual QA: `/products/new` shell (left nav, sticky bar, Review → Publish), Guided/Quick, Ctrl+K / Ctrl+S
+- Smoke after wizard changes: create draft → Photos → Content Generate → SEO Generate → Customer View → Review → Publish celebration
 
 ---
 

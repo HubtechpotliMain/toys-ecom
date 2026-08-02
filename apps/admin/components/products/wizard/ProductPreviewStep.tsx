@@ -17,15 +17,16 @@ export function ProductPreviewStep({
   onViewportChange,
 }: {
   productId: string;
-  viewport: 'desktop' | 'mobile';
-  onViewportChange: (v: 'desktop' | 'mobile') => void;
+  viewport: 'desktop' | 'mobile' | 'tablet';
+  onViewportChange: (v: 'desktop' | 'mobile' | 'tablet') => void;
 }) {
   const storeUrl = process.env.NEXT_PUBLIC_STOREFRONT_URL?.replace(/\/$/, '');
+  const apiViewport: 'desktop' | 'mobile' = viewport === 'mobile' ? 'mobile' : 'desktop';
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['pim', 'preview', productId, viewport],
+    queryKey: ['pim', 'preview', productId, apiViewport],
     queryFn: async () => {
-      const res = await pimApi.preview(productId, viewport);
+      const res = await pimApi.preview(productId, apiViewport);
       return res.data as ProductPreviewResponse;
     },
   });
@@ -37,12 +38,15 @@ export function ProductPreviewStep({
     null;
   const storePreviewHref = product && storeUrl ? `${storeUrl}/products/${product.slug}` : null;
 
+  const frameMax =
+    viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-[768px]' : 'max-w-5xl';
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold text-slate-900">Customer preview</h3>
-          <p className="text-sm text-slate-500">Same ProductView payload the storefront will consume (v1).</p>
+          <h3 className="text-lg font-semibold text-slate-900">Customer View</h3>
+          <p className="text-sm text-slate-500">Does it look right on the storefront?</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -52,6 +56,14 @@ export function ProductPreviewStep({
             onClick={() => onViewportChange('desktop')}
           >
             Desktop
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={viewport === 'tablet' ? 'default' : 'outline'}
+            onClick={() => onViewportChange('tablet')}
+          >
+            Tablet
           </Button>
           <Button
             type="button"
@@ -84,12 +96,9 @@ export function ProductPreviewStep({
 
       {product ? (
         <div
-          className={`mx-auto overflow-hidden rounded-xl border border-[#e8e0d4] ${
-            viewport === 'mobile' ? 'max-w-[390px]' : 'max-w-5xl'
-          }`}
+          className={`mx-auto overflow-hidden rounded-xl border border-[#e8e0d4] ${frameMax}`}
           style={{ background: '#F7F3EB' }}
         >
-          {/* Cream storefront frame — mirrors apps/web cream surface */}
           <div className={`grid gap-6 p-5 ${viewport === 'desktop' ? 'md:grid-cols-2' : ''}`}>
             <div className="relative aspect-square overflow-hidden rounded-lg bg-[#ebe4d8]">
               {hero ? (
@@ -162,7 +171,7 @@ export function ProductPreviewStep({
                 title="Storefront PDP preview"
                 src={`${storeUrl}/products/${product.slug}`}
                 className={`w-full rounded-md border border-[#e8e0d4] bg-white ${
-                  viewport === 'mobile' ? 'h-[640px]' : 'h-[720px]'
+                  viewport === 'mobile' ? 'h-[640px]' : viewport === 'tablet' ? 'h-[700px]' : 'h-[720px]'
                 }`}
                 sandbox="allow-same-origin allow-scripts allow-forms"
               />

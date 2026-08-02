@@ -5,7 +5,26 @@ import { normalizeSeoMetaFields } from '../gateway/parse-ai-json';
 import { AiContentService } from './ai-content.service';
 import { ProviderManagerService } from '../providers/provider-manager.service';
 
-export type SeoMetaField = 'meta_title' | 'meta_description';
+export type SeoMetaField =
+  | 'meta_title'
+  | 'meta_description'
+  | 'focus_keyword'
+  | 'canonical_url'
+  | 'og_title'
+  | 'og_description'
+  | 'robots'
+  | 'twitter_card';
+
+export const SEO_FULL_PACK_FIELDS: SeoMetaField[] = [
+  'meta_title',
+  'meta_description',
+  'focus_keyword',
+  'canonical_url',
+  'og_title',
+  'og_description',
+  'robots',
+  'twitter_card',
+];
 
 function ageLabel(ageMin: number | null | undefined, ageMax: number | null | undefined): string {
   if (ageMin == null && ageMax == null) return '';
@@ -70,7 +89,7 @@ export class SeoAiService {
 
     const inlinePrompt = `You are an expert e-commerce SEO specialist for an Indian toy store (Khilona Junction).
 Generate UNIQUE, compelling SEO metadata for THIS specific product. Never use generic toy-store filler.
-Return ONLY valid JSON with keys: meta_title, meta_description.
+Return ONLY valid JSON with keys among: meta_title, meta_description, focus_keyword, canonical_url, og_title, og_description, robots, twitter_card.
 
 Product Name: ${variables.productName}
 Brand: ${variables.brandName || 'N/A'}
@@ -85,10 +104,15 @@ Fields to generate: ${fieldList}
 Rules:
 - meta_title: 50-60 chars, MUST include distinctive product/brand words from the name above
 - meta_description: 140-160 chars, specific benefits for THIS product, India-focused, end with a soft CTA
+- focus_keyword: 1-3 word primary search phrase for THIS product
+- canonical_url: path only like /products/${variables.slug} (no domain)
+- og_title / og_description: social-optimized; may match meta with slight rewrite
+- robots: usually "index,follow"
+- twitter_card: usually "summary_large_image"
 - Do not invent unrelated brands or categories
 - Write in English
-- Output ONE compact JSON object only. Keep strings short. No markdown fences. No extra keys.
-Example: {"meta_title":"...","meta_description":"..."}`;
+- Output ONE compact JSON object only. Keep strings short. No markdown fences.
+Example: {"meta_title":"...","meta_description":"...","focus_keyword":"...","canonical_url":"/products/...","og_title":"...","og_description":"...","robots":"index,follow","twitter_card":"summary_large_image"}`;
 
     const runComplete = (opts: {
       promptSlug?: string;
@@ -155,6 +179,18 @@ Example: {"meta_title":"...","meta_description":"..."}`;
     const metaDescription = fields.includes('meta_description')
       ? normalized.meta_description
       : undefined;
+    const focusKeyword = fields.includes('focus_keyword') ? normalized.focus_keyword : undefined;
+    const canonicalUrl =
+      fields.includes('canonical_url')
+        ? normalized.canonical_url || (variables.slug ? `/products/${variables.slug}` : undefined)
+        : undefined;
+    const ogTitle =
+      fields.includes('og_title') ? normalized.og_title || metaTitle : undefined;
+    const ogDescription =
+      fields.includes('og_description') ? normalized.og_description || metaDescription : undefined;
+    const robots = fields.includes('robots') ? normalized.robots || 'index,follow' : undefined;
+    const twitterCard =
+      fields.includes('twitter_card') ? normalized.twitter_card || 'summary_large_image' : undefined;
 
     const needsTitle = fields.includes('meta_title');
     const needsDescription = fields.includes('meta_description');
@@ -231,6 +267,14 @@ Example: {"meta_title":"...","meta_description":"..."}`;
       correlationId: result.correlationId,
       provider: result.provider,
       model: result.model,
+      metaTitle,
+      metaDescription,
+      focusKeyword,
+      canonicalUrl,
+      ogTitle,
+      ogDescription,
+      robots,
+      twitterCard,
     };
   }
 
