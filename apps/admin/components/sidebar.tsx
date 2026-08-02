@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { BrandLogo } from '@repo/ui/patterns/brand-logo';
@@ -15,11 +14,12 @@ import { useAdminAuthStore } from '@/lib/auth-store';
 import { isAuthFailure } from '@/lib/api-client';
 import { sessionManager } from '@/lib/session-manager';
 import { unsavedWorkRegistry } from '@/lib/unsaved-work';
+import { useAdminShell } from '@/lib/admin-shell-context';
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
+  const { collapsed, toggleCollapsed } = useAdminShell();
   const cachedProfile = useAdminAuthStore((s) => s.profile);
   const profileHydrated = useAdminAuthStore((s) => s.profileHydrated);
 
@@ -63,7 +63,7 @@ export function Sidebar() {
           variant="ghost"
           size="icon"
           className="h-8 w-8"
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={() => toggleCollapsed()}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </Button>

@@ -30,7 +30,7 @@ export function StickyActionBar({
   continueLabel?: string;
 }) {
   return (
-    <div className="sticky bottom-0 z-20 -mx-1 mt-6 border-t border-border bg-background/95 px-1 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <div className="sticky bottom-0 z-20 -mx-1 mt-8 border-t border-border bg-background/95 px-2 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs">
           <span
@@ -64,13 +64,13 @@ export function StickyActionBar({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onPrevious} disabled={previousDisabled}>
+          <Button type="button" variant="ghost" size="sm" className="h-9" onClick={onPrevious} disabled={previousDisabled}>
             ← Previous
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={onSave} disabled={saveDisabled}>
+          <Button type="button" variant="outline" size="sm" className="h-9" onClick={onSave} disabled={saveDisabled}>
             {saveLabel}
           </Button>
-          <Button type="button" size="sm" onClick={onContinue} disabled={continueDisabled}>
+          <Button type="button" size="sm" className="h-9 px-4" onClick={onContinue} disabled={continueDisabled}>
             {continueLabel} →
           </Button>
         </div>

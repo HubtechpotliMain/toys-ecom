@@ -5,6 +5,7 @@ import { ThemeProvider } from '@repo/ui/theme-provider';
 import { getQueryClient } from '@/lib/query-client';
 import { useEffect } from 'react';
 import { hydrateAuthFromStorage } from '@/lib/api-client';
+import { AdminShellProvider } from '@/lib/admin-shell-context';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
@@ -13,7 +14,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <AdminShellProvider>{children}</AdminShellProvider>
+      </QueryClientProvider>
     </ThemeProvider>
   );
 }

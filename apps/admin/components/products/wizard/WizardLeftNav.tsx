@@ -16,7 +16,6 @@ export function WizardLeftNav({
   current,
   statusOf,
   onSelect,
-  quickMode,
   justCompleted,
 }: {
   steps: WizardStepId[];
@@ -28,10 +27,10 @@ export function WizardLeftNav({
 }) {
   return (
     <nav
-      className="sticky top-4 flex max-h-[calc(100vh-6rem)] w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-border bg-card p-3"
+      className="sticky top-6 hidden max-h-[calc(100vh-5rem)] w-[200px] shrink-0 flex-col gap-0.5 self-start overflow-y-auto rounded-lg border border-border bg-card p-2 lg:flex"
       aria-label="Product wizard steps"
     >
-      <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="mb-2 px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
         {WIZARD_NAV_GROUP}
       </p>
       {steps.map((id) => {
@@ -45,7 +44,7 @@ export function WizardLeftNav({
             disabled={st === 'locked'}
             onClick={() => onSelect(id)}
             className={cn(
-              'flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors',
+              'flex min-h-[44px] w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors',
               isCurrent && 'bg-primary/10 text-foreground',
               !isCurrent && st !== 'locked' && 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               st === 'locked' && 'cursor-not-allowed opacity-45',
@@ -53,7 +52,7 @@ export function WizardLeftNav({
           >
             <span
               className={cn(
-                'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px]',
+                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px]',
                 showCheck && 'border-emerald-500 bg-emerald-500 text-white',
                 justCompleted === id && 'motion-safe:animate-pulse',
                 isCurrent && !showCheck && 'border-primary bg-primary text-primary-foreground',
@@ -64,7 +63,7 @@ export function WizardLeftNav({
             </span>
             <span className="min-w-0">
               <span className="block font-medium leading-tight">{WIZARD_STEP_LABELS[id]}</span>
-              {!quickMode ? (
+              {isCurrent ? (
                 <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">
                   {WIZARD_STEP_HINTS[id]}
                 </span>

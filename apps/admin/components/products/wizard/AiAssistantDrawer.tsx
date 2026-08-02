@@ -26,7 +26,7 @@ export function AiAssistantDrawer({
       {open ? (
         <Card className="w-72 shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">✨ AI Assistant</CardTitle>
+            <CardTitle className="text-sm">✨ AI</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {busy ? (
@@ -56,8 +56,15 @@ export function AiAssistantDrawer({
           </CardContent>
         </Card>
       ) : null}
-      <Button type="button" className="rounded-full shadow-md" onClick={() => setOpen((v) => !v)} disabled={busy}>
-        {busy ? 'Generating…' : '✨ AI Assistant'}
+      <Button
+        type="button"
+        size="sm"
+        className="h-9 rounded-full px-3 text-xs shadow-md"
+        onClick={() => setOpen((v) => !v)}
+        disabled={busy}
+        aria-label="AI"
+      >
+        {busy ? '…' : '✨ AI'}
       </Button>
     </div>
   );

@@ -1,6 +1,7 @@
 import { Sidebar } from '@/components/sidebar';
 import { Topbar } from '@/components/topbar';
 import { AuthHealthBoundary } from '@/components/auth/AuthHealthBoundary';
+import { DashboardMain } from '@/components/dashboard-main';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,7 +11,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar />
           <main className="flex-1 overflow-y-auto">
-            <div className="container mx-auto max-w-7xl p-6 lg:p-8">{children}</div>
+            <DashboardMain>{children}</DashboardMain>
           </main>
         </div>
       </div>

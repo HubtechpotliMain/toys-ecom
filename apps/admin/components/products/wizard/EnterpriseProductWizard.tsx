@@ -43,6 +43,7 @@ import { WizardCommandPalette } from './WizardCommandPalette';
 import { WizardOnboarding } from './WizardOnboarding';
 import { PublishSuccessScreen, ReviewModePanel } from './ReviewModePanel';
 import { useRegisterUnsavedWork } from '@/lib/unsaved-work';
+import { useAdminShell } from '@/lib/admin-shell-context';
 import {
   getWizardFavorites,
   getWizardUiMode,
@@ -134,7 +135,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [visitedSteps, setVisitedSteps] = useState<Set<WizardStepId>>(() => new Set([productId ? 'basic' : 'template']));
   const [justCompleted, setJustCompleted] = useState<WizardStepId | null>(null);
   const [exitWarn, setExitWarn] = useState<{ message: string; next: WizardStepId } | null>(null);
-  const [basicAccordion, setBasicAccordion] = useState<'identity' | 'classification' | 'commercial' | 'search'>('identity');
+  const [basicOpen, setBasicOpen] = useState<Set<string>>(() => new Set(['identity']));
   const [favorites, setFavorites] = useState(() => getWizardFavorites());
   const [aiFieldFlags, setAiFieldFlags] = useState<Record<string, 'ai' | 'edited'>>({});
   const [seoBefore, setSeoBefore] = useState<Record<string, string> | null>(null);
@@ -142,12 +143,24 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
 
+  const { applyWizardFirstVisitCollapse } = useAdminShell();
+
   useEffect(() => {
     setUiMode(getWizardUiMode());
     if (!hasSeenOnboarding() && props.mode === 'create' && !productId) {
       setShowOnboarding(true);
     }
-  }, [props.mode, productId]);
+    applyWizardFirstVisitCollapse();
+  }, [props.mode, productId, applyWizardFirstVisitCollapse]);
+
+  const toggleBasicSection = useCallback((key: string) => {
+    setBasicOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
 
   useRegisterUnsavedWork('product-wizard', dirty);
 
@@ -1038,8 +1051,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
   const status = productQ.data?.status ?? 'draft';
   const stepList = stepsForMode(Boolean(productId));
-  const completedCount = stepList.filter((s) => visitedSteps.has(s) && s !== step).length + (visitedSteps.has(step) ? 1 : 0);
-  const nextIncomplete = stepList.find((s) => !visitedSteps.has(s) && s !== step) ?? nextStepId(step, Boolean(productId));
+  // stepIndex / next for header derived at render
 
   const brandName = brandsQ.data?.find((b) => b.id === brandId)?.name;
   const categoryName = categoriesQ.data?.find((c) => c.id === categoryId)?.name;
@@ -1257,9 +1269,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         productName={name || undefined}
         categoryName={categoryName}
         status={status}
-        completedCount={Math.min(completedCount, stepList.length)}
+        stepIndex={Math.max(1, stepList.indexOf(step) + 1)}
         totalCount={stepList.length}
-        nextStep={nextIncomplete}
+        currentStep={step}
+        nextStep={nextStepId(step, Boolean(productId))}
         uiMode={uiMode}
         onUiModeChange={(m) => {
           setUiMode(m);
@@ -1269,7 +1282,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         autoSaved={saveIndicator === 'saved' && lastSavedAt != null}
       />
 
-      <div className="flex gap-4">
+      <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-5">
         <WizardLeftNav
           steps={stepList}
           current={step}
@@ -1353,35 +1366,37 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
             {/* BASIC */}
             <TabsContent value="basic">
-              <div className="space-y-3">
+              <div className="space-y-6">
                 <SectionCard
                   title="Identity"
                   description="What is this product?"
-                  open={basicAccordion === 'identity'}
-                  onToggle={() => setBasicAccordion('identity')}
+                  open={basicOpen.has('identity')}
+                  onToggle={() => toggleBasicSection('identity')}
                 >
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-1">
-                      <FieldLabel required>Product name</FieldLabel>
-                      <Input
-                        value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          markDirty();
-                        }}
-                      />
+                  <div className="space-y-6">
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <FieldLabel required>Product name</FieldLabel>
+                        <Input
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            markDirty();
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <FieldLabel help="Shown in compact lists and carts.">Short name</FieldLabel>
+                        <Input
+                          value={shortName}
+                          onChange={(e) => {
+                            setShortName(e.target.value);
+                            markDirty();
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <FieldLabel help="Shown in compact lists and carts.">Short name</FieldLabel>
-                      <Input
-                        value={shortName}
-                        onChange={(e) => {
-                          setShortName(e.target.value);
-                          markDirty();
-                        }}
-                      />
-                    </div>
-                    <div className="space-y-1 md:col-span-2">
+                    <div className="space-y-1.5">
                       <FieldLabel help="URL path. Leave blank to auto-generate from name.">Slug</FieldLabel>
                       <Input
                         value={slug}
@@ -1392,7 +1407,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         placeholder="product-url-slug"
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel required>Brand</FieldLabel>
                       <div className="flex gap-2">
                         <select
@@ -1415,13 +1430,24 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         </Button>
                       </div>
                     </div>
-                    <div className="space-y-1 md:col-span-2">
+                    <div className="space-y-1.5">
                       <FieldLabel>Short description</FieldLabel>
                       <textarea
-                        className="min-h-[60px] w-full rounded-md border px-3 py-2 text-sm"
+                        className="min-h-[72px] w-full rounded-md border px-3 py-2 text-sm"
                         value={shortDesc}
                         onChange={(e) => {
                           setShortDesc(e.target.value);
+                          markDirty();
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <FieldLabel>Description</FieldLabel>
+                      <textarea
+                        className="min-h-[140px] w-full rounded-md border px-3 py-2 text-sm"
+                        value={description}
+                        onChange={(e) => {
+                          setDescription(e.target.value);
                           markDirty();
                         }}
                       />
@@ -1432,78 +1458,80 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 <SectionCard
                   title="Classification"
                   description="Where does it live in the catalog?"
-                  open={basicAccordion === 'classification'}
-                  onToggle={() => setBasicAccordion('classification')}
+                  open={basicOpen.has('classification')}
+                  onToggle={() => toggleBasicSection('classification')}
                 >
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-1">
-                      <FieldLabel
-                        required
-                        help="Storefront taxonomy. Collections are separate merchandising rails."
-                      >
-                        Category
-                      </FieldLabel>
-                      <div className="flex items-center gap-2">
+                  <div className="space-y-6">
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <FieldLabel
+                          required
+                          help="Storefront taxonomy. Collections are separate merchandising rails."
+                        >
+                          Category
+                        </FieldLabel>
+                        <div className="flex items-center gap-2">
+                          <select
+                            className="flex h-10 w-full rounded-md border px-3 text-sm"
+                            value={categoryId}
+                            onChange={(e) => {
+                              setCategoryId(e.target.value);
+                              markDirty();
+                            }}
+                          >
+                            <option value="">Select…</option>
+                            {(categoriesQ.data ?? [])
+                              .slice()
+                              .sort((a, b) => {
+                                const fa = favorites.categories.includes(a.id) ? 0 : 1;
+                                const fb = favorites.categories.includes(b.id) ? 0 : 1;
+                                return fa - fb;
+                              })
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {favorites.categories.includes(c.id) ? '★ ' : ''}
+                                  {c.name}
+                                </option>
+                              ))}
+                          </select>
+                          {categoryId ? (
+                            <button
+                              type="button"
+                              className="p-1 text-muted-foreground hover:text-amber-500"
+                              aria-label="Favorite category"
+                              onClick={() => setFavorites(toggleFavorite('categories', categoryId))}
+                            >
+                              <Star
+                                className={cn(
+                                  'h-4 w-4',
+                                  favorites.categories.includes(categoryId) && 'fill-amber-400 text-amber-500',
+                                )}
+                              />
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <FieldLabel>Subcategory</FieldLabel>
                         <select
                           className="flex h-10 w-full rounded-md border px-3 text-sm"
-                          value={categoryId}
+                          value={subcategoryId}
                           onChange={(e) => {
-                            setCategoryId(e.target.value);
+                            setSubcategoryId(e.target.value);
                             markDirty();
                           }}
+                          disabled={!categoryId}
                         >
-                          <option value="">Select…</option>
-                          {(categoriesQ.data ?? [])
-                            .slice()
-                            .sort((a, b) => {
-                              const fa = favorites.categories.includes(a.id) ? 0 : 1;
-                              const fb = favorites.categories.includes(b.id) ? 0 : 1;
-                              return fa - fb;
-                            })
-                            .map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {favorites.categories.includes(c.id) ? '★ ' : ''}
-                                {c.name}
-                              </option>
-                            ))}
+                          <option value="">None</option>
+                          {(subcategoriesQ.data ?? []).map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
                         </select>
-                        {categoryId ? (
-                          <button
-                            type="button"
-                            className="p-1 text-muted-foreground hover:text-amber-500"
-                            aria-label="Favorite category"
-                            onClick={() => setFavorites(toggleFavorite('categories', categoryId))}
-                          >
-                            <Star
-                              className={cn(
-                                'h-4 w-4',
-                                favorites.categories.includes(categoryId) && 'fill-amber-400 text-amber-500',
-                              )}
-                            />
-                          </button>
-                        ) : null}
                       </div>
                     </div>
-                    <div className="space-y-1">
-                      <FieldLabel>Subcategory</FieldLabel>
-                      <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
-                        value={subcategoryId}
-                        onChange={(e) => {
-                          setSubcategoryId(e.target.value);
-                          markDirty();
-                        }}
-                        disabled={!categoryId}
-                      >
-                        <option value="">None</option>
-                        {(subcategoriesQ.data ?? []).map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel
                         help="Drives attribute sets and templates — not the same as Category."
                         helpTitle="Product Type"
@@ -1533,7 +1561,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         <p className="text-[11px] text-amber-700">Suggested: pick a type for attributes</p>
                       )}
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel>Family</FieldLabel>
                       <select
                         className="flex h-10 w-full rounded-md border px-3 text-sm"
@@ -1551,7 +1579,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         ))}
                       </select>
                     </div>
-                    <div className="space-y-1 md:col-span-2">
+                    <div className="space-y-1.5">
                       <FieldLabel help="Merchandising rails (Best Sellers, Gifts). Not a category.">
                         Collections
                       </FieldLabel>
@@ -1563,10 +1591,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                           markDirty();
                         }}
                         suggestedIds={favorites.collections.slice(0, 6)}
-                        favoriteIds={favorites.collections}
-                        onToggleFavorite={(id) => setFavorites(toggleFavorite('collections', id))}
                         onCreate={() => setCollectionDialogOpen(true)}
-                        createLabel="+ Create collection"
+                        createLabel="+ Add Collection"
                       />
                     </div>
                   </div>
@@ -1575,11 +1601,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 <SectionCard
                   title="Commercial"
                   description="Price, tax, and identifiers"
-                  open={basicAccordion === 'commercial'}
-                  onToggle={() => setBasicAccordion('commercial')}
+                  open={basicOpen.has('commercial')}
+                  onToggle={() => toggleBasicSection('commercial')}
                 >
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-1">
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    <div className="space-y-1.5">
                       <FieldLabel required>Selling price (₹)</FieldLabel>
                       <Input
                         type="number"
@@ -1590,7 +1616,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         }}
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel>MRP / Compare at (₹)</FieldLabel>
                       <Input
                         type="number"
@@ -1606,7 +1632,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         </p>
                       ) : null}
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel help="Required for GST invoices in India.">HSN</FieldLabel>
                       <Input
                         value={hsn}
@@ -1616,7 +1642,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         }}
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel>GST %</FieldLabel>
                       <Input
                         type="number"
@@ -1627,7 +1653,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         }}
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel>Default SKU</FieldLabel>
                       <Input
                         value={defaultVariantSku}
@@ -1637,7 +1663,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         }}
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel>Barcode / GTIN</FieldLabel>
                       <Input
                         value={defaultBarcode}
@@ -1647,7 +1673,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         }}
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <FieldLabel>MPN</FieldLabel>
                       <Input
                         value={defaultMpn}
@@ -1658,7 +1684,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       />
                     </div>
                     {skuConflict ? (
-                      <div className="md:col-span-2">
+                      <div className="lg:col-span-2">
                         <SkuConflictCard
                           conflict={skuConflict}
                           restorePending={restoreConflictProduct.isPending}
@@ -1678,14 +1704,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 <SectionCard
                   title="Search & visibility"
                   description="How customers discover this product"
-                  open={basicAccordion === 'search'}
-                  onToggle={() => setBasicAccordion('search')}
+                  open={basicOpen.has('search')}
+                  onToggle={() => toggleBasicSection('search')}
                 >
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-1">
+                  <div className="space-y-6">
+                    <div className="space-y-1.5">
                       <FieldLabel>Visibility</FieldLabel>
                       <select
-                        className="flex h-10 w-full rounded-md border px-3 text-sm"
+                        className="flex h-10 w-full max-w-md rounded-md border px-3 text-sm"
                         value={visibility}
                         onChange={(e) => {
                           setVisibility(e.target.value);
@@ -1698,7 +1724,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         <option value="hidden">Hidden</option>
                       </select>
                     </div>
-                    <div className="space-y-1 md:col-span-2">
+                    <div className="space-y-1.5">
                       <FieldLabel>Search keywords</FieldLabel>
                       <Input
                         value={searchKeywords}
@@ -1707,17 +1733,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                           markDirty();
                         }}
                         placeholder="comma-separated synonyms for search"
-                      />
-                    </div>
-                    <div className="space-y-1 md:col-span-2">
-                      <FieldLabel>Description</FieldLabel>
-                      <textarea
-                        className="min-h-[120px] w-full rounded-md border px-3 py-2 text-sm"
-                        value={description}
-                        onChange={(e) => {
-                          setDescription(e.target.value);
-                          markDirty();
-                        }}
                       />
                     </div>
                     <label className="flex items-center gap-2 text-sm">
@@ -1734,7 +1749,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   </div>
                 </SectionCard>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 pt-2">
                   {!productId ? (
                     <Button
                       disabled={!name || !categoryId || !brandId || !basePrice || createProduct.isPending}
@@ -2990,7 +3005,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           seoScore={healthQ.data?.seoScore ?? null}
           health={healthQ.data}
           status={status}
-          quickMode={uiMode === 'quick'}
+          inventoryOk={variantPricing.some((v) => (v.stockQty ?? 0) > 0)}
           onJump={(id) => goToStep(id, { force: true })}
         />
       </div>
