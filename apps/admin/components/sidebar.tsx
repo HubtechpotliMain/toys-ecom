@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { BrandLogo } from '@repo/ui/patterns/brand-logo';
@@ -12,7 +12,9 @@ import { navigation, canAccessNavItem } from '@/lib/navigation';
 import { getCurrentAdmin, logoutAdmin } from '@/lib/auth';
 import { queryKeys } from '@/lib/query-keys';
 import { useAdminAuthStore } from '@/lib/auth-store';
-import { ApiError } from '@/lib/api-client';
+import { isAuthFailure } from '@/lib/api-client';
+import { sessionManager } from '@/lib/session-manager';
+import { unsavedWorkRegistry } from '@/lib/unsaved-work';
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -21,20 +23,15 @@ export function Sidebar() {
   const cachedProfile = useAdminAuthStore((s) => s.profile);
   const profileHydrated = useAdminAuthStore((s) => s.profileHydrated);
 
-  const { data: admin, isError, error } = useQuery({
+  const { data: admin } = useQuery({
     queryKey: queryKeys.auth.me,
     queryFn: getCurrentAdmin,
     staleTime: 60_000,
-    retry: 1,
+    retry: (count, error) => {
+      if (isAuthFailure(error)) return false;
+      return count < 1;
+    },
   });
-
-  useEffect(() => {
-    if (!isError) return;
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      useAdminAuthStore.getState().clear();
-      router.replace('/login');
-    }
-  }, [isError, error, router]);
 
   const effectiveAdmin = admin ?? cachedProfile;
   const permissionsReady = Boolean(admin) || (profileHydrated && Boolean(cachedProfile));
@@ -42,7 +39,12 @@ export function Sidebar() {
   const role = effectiveAdmin?.role;
 
   const handleLogout = async () => {
+    if (unsavedWorkRegistry.hasDirty()) {
+      const ok = window.confirm('Are you sure you want to sign out?\n\nYou may have unsaved changes.');
+      if (!ok) return;
+    }
     await logoutAdmin();
+    sessionManager.reset();
     router.push('/login');
   };
 

@@ -75,8 +75,8 @@ export function SpecificationsStep({ rows, onChange, onSave, saving, onContinue 
         ) : (
           rows.map((row, i) => (
             <div key={i} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1fr_1fr_120px_auto]">
-              <Input placeholder="Key" value={row.key} onChange={(e) => updateRow(i, { key: e.target.value })} />
-              <Input placeholder="Value" value={row.value} onChange={(e) => updateRow(i, { value: e.target.value })} />
+              <Input placeholder="Key" value={row.key ?? ''} onChange={(e) => updateRow(i, { key: e.target.value })} />
+              <Input placeholder="Value" value={row.value ?? ''} onChange={(e) => updateRow(i, { value: e.target.value })} />
               <Input
                 placeholder="Group (optional)"
                 value={row.group ?? ''}

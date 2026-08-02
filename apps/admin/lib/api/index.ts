@@ -936,7 +936,9 @@ export const mediaApi = {
       const fallback =
         res.status === 413
           ? 'File is too large for upload. Use a PNG/WebP under ~40MB (recommended 1000×1000).'
-          : `Upload failed (${res.status})`;
+          : res.status === 404
+            ? `Upload failed (404) at ${API_BASE}/admin/media/upload. Set NEXT_PUBLIC_API_URL to a real API URL (e.g. https://api.khilonajunction.com/v1), not a placeholder.`
+            : `Upload failed (${res.status}) at ${API_BASE}`;
       throw new ApiError(
         json?.error?.message ?? fallback,
         json?.error?.code ?? (res.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'UPLOAD_FAILED'),

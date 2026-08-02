@@ -115,7 +115,7 @@ export function toProductCardProduct(v: SearchView | CardView): ProductCardProdu
 }
 
 export function pdpMediaImages(product: PDPView) {
-  return product.media
+  return (product.media ?? [])
     .filter((m) => m.role !== 'video' && m.url)
     .map((m, i) => ({
       id: m.id,
@@ -130,7 +130,7 @@ export function pdpMediaImages(product: PDPView) {
 }
 
 export function pdpMediaVideos(product: PDPView) {
-  return product.media
+  return (product.media ?? [])
     .filter((m) => m.role === 'video' && m.url)
     .map((m, i) => ({
       id: m.id,
@@ -142,11 +142,11 @@ export function pdpMediaVideos(product: PDPView) {
 }
 
 export function pdpContentSections(product: PDPView) {
-  return contentSectionsToPdpContent(product.content);
+  return contentSectionsToPdpContent(product.content ?? []);
 }
 
 export function pdpDefaultVariant(product: PDPView): ProductViewVariant | undefined {
-  return product.variants.find((v) => v.isDefault) ?? product.variants[0];
+  return product.variants?.find((v) => v.isDefault) ?? product.variants?.[0];
 }
 
 const TRUST_DESCRIPTIONS: Record<string, string> = {
@@ -158,7 +158,7 @@ const TRUST_DESCRIPTIONS: Record<string, string> = {
 };
 
 export function pdpTrustBullets(product: PDPView) {
-  return product.trust.map((t) => ({
+  return (product.trust ?? []).map((t) => ({
     icon: t.icon ?? 'shield',
     title: t.label,
     description: TRUST_DESCRIPTIONS[t.code] ?? '',

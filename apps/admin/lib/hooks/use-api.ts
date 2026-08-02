@@ -8,6 +8,8 @@ import {
 } from '@tanstack/react-query';
 import { getRetryDelay, MAX_AUTO_RETRIES } from '../api/retry';
 import { unwrapApiData } from '../api/safe-result';
+import { shouldRetryQuery } from '../query-client';
+import { isAuthFailure } from '../api-client';
 import type { ApiResponse } from '@repo/types';
 
 export const DEFAULT_STALE_TIME = 30_000;
@@ -29,7 +31,7 @@ export interface UseApiOptions<TData, TSelected = TData>
 
 /**
  * Standard TanStack Query wrapper for admin API calls.
- * - Automatic retries with 1s / 2s / 5s backoff
+ * - Automatic retries with 1s / 2s / 5s backoff (never retries auth failures)
  * - AbortController via query signal
  * - Sensible cache defaults
  */
@@ -50,7 +52,13 @@ export function useApi<TData, TSelected = TData>(
     queryFn: ({ signal }) => queryFn({ signal }),
     staleTime,
     gcTime,
-    retry: maxRetries,
+    retry: (failureCount, error) => {
+      if (isAuthFailure(error)) return false;
+      if (maxRetries !== MAX_AUTO_RETRIES) {
+        return failureCount < maxRetries;
+      }
+      return shouldRetryQuery(failureCount, error);
+    },
     retryDelay: getRetryDelay,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,

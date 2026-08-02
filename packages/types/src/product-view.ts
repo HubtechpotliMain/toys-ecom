@@ -381,7 +381,7 @@ export function contentSectionsToPdpContent(
   careInstructions?: string[];
 } {
   const out: ReturnType<typeof contentSectionsToPdpContent> = {};
-  for (const row of content) {
+  for (const row of content ?? []) {
     const items = row.items;
     switch (row.section) {
       case 'perfect_for':

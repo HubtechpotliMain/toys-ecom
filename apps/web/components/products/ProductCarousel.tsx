@@ -114,20 +114,23 @@ export function ProductCarousel({
           ))}
         </Carousel>
       </div>
-      {quickView && (
-        <ProductQuickView
-          open={!!quickView}
-          onOpenChange={(open) => !open && setQuickView(null)}
-          name={quickView.name}
-          price={formatPrice(quickView.pricing.sellingPrice)}
-          comparePrice={
-            quickView.pricing.compareAtPrice ? formatPrice(quickView.pricing.compareAtPrice) : null
-          }
-          imageUrl={quickView.thumbnailUrl}
-          brandName={quickView.brand?.name ?? null}
-          href={`/products/${quickView.slug}`}
-        />
-      )}
+      {quickView && (() => {
+        const card = toProductCardProduct(quickView);
+        return (
+          <ProductQuickView
+            open={!!quickView}
+            onOpenChange={(open) => !open && setQuickView(null)}
+            name={card.name}
+            price={formatPrice(card.pricing.sellingPrice)}
+            comparePrice={
+              card.pricing.compareAtPrice ? formatPrice(card.pricing.compareAtPrice) : null
+            }
+            imageUrl={card.thumbnailUrl}
+            brandName={card.brand?.name ?? null}
+            href={`/products/${card.slug}`}
+          />
+        );
+      })()}
     </>
   );
 }

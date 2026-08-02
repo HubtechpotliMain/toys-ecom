@@ -13,6 +13,8 @@ import { BrandLogo } from '@repo/ui/patterns/brand-logo';
 import { FormInput } from '@/components/forms';
 import { loginAdmin } from '@/lib/auth';
 import { ApiError } from '@/lib/api-client';
+import { sanitizeAdminRedirect } from '@/lib/auth/safe-redirect';
+import { sessionManager } from '@/lib/session-manager';
 
 type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 
@@ -20,6 +22,7 @@ export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const sessionExpired = searchParams.get('reason') === 'session_expired';
 
   const {
     control,
@@ -34,7 +37,10 @@ export default function LoginForm() {
     setError(null);
     try {
       await loginAdmin(data.email, data.password);
-      const redirect = searchParams.get('redirect') ?? '/dashboard';
+      sessionManager.reset();
+      const redirect = sanitizeAdminRedirect(
+        searchParams.get('redirect') ?? sessionManager.getReturnTo(),
+      );
       router.push(redirect);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -68,6 +74,14 @@ export default function LoginForm() {
           <p className="text-sm text-muted-foreground">Sign in to manage your store</p>
         </CardHeader>
         <CardContent>
+          {sessionExpired ? (
+            <div
+              className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+              data-testid="session-expired-login-banner"
+            >
+              Your session expired for security reasons. Sign in again to continue where you left off.
+            </div>
+          ) : null}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <FormInput
               control={control}

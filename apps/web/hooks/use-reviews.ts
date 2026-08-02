@@ -11,7 +11,11 @@ export function useProductReviews(productId: string, params?: Record<string, unk
     queryKey: queryKeys.reviews(productId, params),
     queryFn: async () => {
       const res = await reviewsApi.list(productId, params as never, token ?? undefined);
-      return res.data;
+      const items = Array.isArray(res.data) ? res.data : [];
+      return {
+        data: items,
+        meta: res.meta ?? { page: 1, limit: items.length, total: items.length, hasMore: false },
+      };
     },
     enabled: !!productId,
   });

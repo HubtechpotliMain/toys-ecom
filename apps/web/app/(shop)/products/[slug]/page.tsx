@@ -105,14 +105,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
             brand: product.general.brand,
             basePrice: product.pricing.sellingPrice,
             compareAtPrice: product.pricing.compareAtPrice,
-            averageRating: product.reviews.summary.averageRating,
-            reviewCount: product.reviews.summary.reviewCount,
+            averageRating: product.reviews?.summary?.averageRating,
+            reviewCount: product.reviews?.summary?.reviewCount,
             reviews: product.reviews.items?.map((r) => ({
               rating: r.rating,
               comment: r.comment,
               authorName: r.authorName,
             })),
-            inStock: product.variants.some((v) => v.inventory.inStock),
+            inStock: product.variants.some((v) => v.inventory?.inStock),
           })}
         />
         <JsonLd data={breadcrumbLd} />
@@ -138,10 +138,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
               currency: 'INR',
               discountPercent: product.pricing.discountPercent,
             },
-            inStock: product.variants.some((v) => v.inventory.inStock),
+            inStock: product.variants.some((v) => v.inventory?.inStock),
             flags: product.general.flags,
-            averageRating: product.reviews.summary.averageRating || null,
-            reviewCount: product.reviews.summary.reviewCount,
+            averageRating: product.reviews?.summary?.averageRating || null,
+            reviewCount: product.reviews?.summary?.reviewCount ?? 0,
           }}
         />
         <ProductPageLayout data={data} />

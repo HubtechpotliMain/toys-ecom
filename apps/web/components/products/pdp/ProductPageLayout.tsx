@@ -68,7 +68,7 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
           {pdp?.parentHighlights && (
             <ProductWhyParentsLove
               highlights={pdp.parentHighlights}
-              reviewCount={product.reviews.summary.reviewCount}
+          reviewCount={product.reviews?.summary?.reviewCount ?? 0}
             />
           )}
         </LazySection>

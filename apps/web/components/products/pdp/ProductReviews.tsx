@@ -41,14 +41,14 @@ export function ProductReviews({ product }: ProductReviewsProps) {
 
   const { data, refetch } = useProductReviews(product.id, params);
   const vote = useReviewVote();
-  const reviews = data?.data ?? product.reviews.items;
-  const hasMore = data?.meta.hasMore ?? false;
+  const reviews = data?.data ?? product.reviews?.items ?? [];
+  const hasMore = Boolean(data?.meta?.hasMore);
 
   return (
     <section id="reviews" className="space-y-6">
       <h2 className="text-xl font-semibold">Customer reviews</h2>
 
-      <ReviewRatingSummary summary={product.reviews.summary} />
+      <ReviewRatingSummary summary={product.reviews?.summary ?? { averageRating: 0, reviewCount: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }} />
 
       <div className="flex flex-wrap gap-2">
         {SORT_OPTIONS.map((opt) => (

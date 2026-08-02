@@ -9,7 +9,7 @@ export function ProductGiftSection({ gifting }: ProductGiftSectionProps) {
   if (!gifting) return null;
 
   const hasContent =
-    gifting.occasions.length > 0 ||
+    (gifting.occasions?.length ?? 0) > 0 ||
     gifting.giftWrap ||
     gifting.giftMessage ||
     gifting.giftNote;
@@ -21,9 +21,9 @@ export function ProductGiftSection({ gifting }: ProductGiftSectionProps) {
       <h2 className="flex items-center gap-2 font-semibold">
         <Gift className="h-4 w-4 text-primary" /> Gifting
       </h2>
-      {gifting.occasions.length > 0 ? (
+      {(gifting.occasions?.length ?? 0) > 0 ? (
         <p className="text-muted-foreground">
-          Perfect for: {gifting.occasions.join(', ')}
+          Perfect for: {gifting.occasions!.join(', ')}
         </p>
       ) : null}
       <ul className="list-inside list-disc space-y-1 text-muted-foreground">

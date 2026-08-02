@@ -46,7 +46,7 @@ export function ProductTabs({ product }: ProductTabsProps) {
     ),
     Specs: (() => {
       const grouped = new Map<string, typeof product.specifications>();
-      for (const s of product.specifications) {
+      for (const s of product.specifications ?? []) {
         const key = s.group?.trim() || '';
         const list = grouped.get(key) ?? [];
         list.push(s);

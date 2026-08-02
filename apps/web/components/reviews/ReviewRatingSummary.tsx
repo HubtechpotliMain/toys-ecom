@@ -1,8 +1,8 @@
 import type { ProductViewReviewSummary } from '@repo/types';
 
 export function ReviewRatingSummary({ summary }: { summary: ProductViewReviewSummary }) {
-  const avg = summary.averageRating;
-  const total = summary.reviewCount;
+  const avg = Number(summary?.averageRating ?? 0);
+  const total = summary?.reviewCount ?? 0;
   return (
     <div className="flex flex-wrap items-end gap-4">
       <div>
@@ -11,7 +11,7 @@ export function ReviewRatingSummary({ summary }: { summary: ProductViewReviewSum
       </div>
       <div className="min-w-[12rem] flex-1 space-y-1">
         {([5, 4, 3, 2, 1] as const).map((star) => {
-          const count = summary.breakdown[star] ?? 0;
+          const count = summary?.breakdown?.[star] ?? 0;
           const pct = total > 0 ? Math.round((count / total) * 100) : 0;
           return (
             <div key={star} className="flex items-center gap-2 text-xs">

@@ -2,8 +2,8 @@ import type { PDPView, ProductViewVariant } from '@repo/types';
 import { calculateDiscount, formatPrice } from '@/lib/format';
 
 export function getDisplayPrice(product: PDPView, variant?: ProductViewVariant | null) {
-  const price = variant?.pricing.sellingPrice ?? product.pricing.sellingPrice;
-  const compareAt = variant?.pricing.compareAtPrice ?? product.pricing.compareAtPrice;
+  const price = variant?.pricing?.sellingPrice ?? product.pricing?.sellingPrice ?? '0';
+  const compareAt = variant?.pricing?.compareAtPrice ?? product.pricing?.compareAtPrice ?? null;
   const discount = calculateDiscount(price, compareAt);
   const savings = compareAt ? parseFloat(compareAt) - parseFloat(price) : 0;
   return { price, compareAt, discount, savings: savings > 0 ? savings : 0 };
@@ -22,5 +22,5 @@ export function formatSavings(amount: number) {
 }
 
 export function variantInStock(v: ProductViewVariant | undefined | null) {
-  return Boolean(v?.inventory.inStock);
+  return Boolean(v?.inventory?.inStock);
 }

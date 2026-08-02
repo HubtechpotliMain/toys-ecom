@@ -231,8 +231,18 @@ export class PimService {
     this.lifecycle.emit('media.updated', productId);
     return { ok: true };
   }
-  specifications(productId: string) {
-    return this.repo.getSpecifications(productId);
+  async specifications(productId: string) {
+    const rows = await this.repo.getSpecifications(productId);
+    return rows.map((r) => ({
+      id: r.id,
+      productId: r.productId,
+      key: r.specKey,
+      value: r.specValue,
+      group: r.specGroup,
+      sortOrder: r.sortOrder,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+    }));
   }
   async replaceSpecifications(productId: string, data: ReplaceSpecificationsDto) {
     const rows = await this.repo.replaceSpecifications(

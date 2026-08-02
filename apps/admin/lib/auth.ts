@@ -1,6 +1,8 @@
 import type { AdminUser, AuthTokens } from '@repo/types';
 import { apiClient, clearAuthToken, setAuthToken } from './api-client';
 import { useAdminAuthStore } from './auth-store';
+import { getQueryClient } from './query-client';
+import { sessionManager } from './session-manager';
 
 export interface LoginResponse {
   user: AdminUser;
@@ -14,6 +16,16 @@ interface AdminLoginApiResponse {
     sessionToken?: string;
     expiresIn: number;
   };
+}
+
+function wipeReactQueryCache(): void {
+  try {
+    const qc = getQueryClient();
+    void qc.cancelQueries();
+    qc.clear();
+  } catch {
+    // ignore
+  }
 }
 
 export async function loginAdmin(email: string, password: string): Promise<LoginResponse> {
@@ -33,6 +45,7 @@ export async function loginAdmin(email: string, password: string): Promise<Login
     role: payload.admin.role,
     permissions: payload.admin.permissions ?? [],
   });
+  sessionManager.reset();
 
   return {
     user: payload.admin,
@@ -49,7 +62,9 @@ export async function logoutAdmin(): Promise<void> {
     // Prefer cookie-based logout so it still works when access token expired/missing.
     await apiClient.post('/auth/logout-cookie');
   } finally {
+    wipeReactQueryCache();
     clearAuthToken();
+    sessionManager.reset();
   }
 }
 

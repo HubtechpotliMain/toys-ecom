@@ -31,8 +31,8 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const { toggle: toggleCompare, hasItem: inCompare } = useCompare();
   const buyBoxRef = useRef<HTMLDivElement>(null);
   const defaultVariant =
-    product.variants.find((v) => v.isDefault && v.inventory.inStock) ??
-    product.variants.find((v) => v.inventory.inStock) ??
+    product.variants.find((v) => v.isDefault && v.inventory?.inStock) ??
+    product.variants.find((v) => v.inventory?.inStock) ??
     product.variants[0];
   const [selectedVariantId, setSelectedVariantId] = useState(defaultVariant?.id ?? '');
   const [quantity, setQuantity] = useState(1);
@@ -75,18 +75,18 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
           : null,
         thumbnailUrl: thumb,
         pricing: {
-          sellingPrice: selectedVariant.pricing.sellingPrice,
-          mrp: selectedVariant.pricing.mrp,
+          sellingPrice: selectedVariant.pricing?.sellingPrice ?? product.pricing?.sellingPrice ?? '0',
+          mrp: selectedVariant.pricing?.mrp ?? product.pricing?.mrp ?? null,
           compareAtPrice:
-            selectedVariant.pricing.compareAtPrice ?? product.pricing.compareAtPrice,
+            selectedVariant.pricing?.compareAtPrice ?? product.pricing?.compareAtPrice ?? null,
           currency: 'INR' as const,
           discountPercent:
-            selectedVariant.pricing.discountPercent ?? product.pricing.discountPercent,
+            selectedVariant.pricing?.discountPercent ?? product.pricing?.discountPercent ?? null,
         },
-        inStock: selectedVariant.inventory.inStock,
+        inStock: Boolean(selectedVariant.inventory?.inStock),
         flags: product.general.flags,
-        averageRating: product.reviews.summary.averageRating || null,
-        reviewCount: product.reviews.summary.reviewCount,
+        averageRating: product.reviews?.summary?.averageRating || null,
+        reviewCount: product.reviews?.summary?.reviewCount ?? 0,
       },
     });
   };

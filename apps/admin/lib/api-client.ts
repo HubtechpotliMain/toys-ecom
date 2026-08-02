@@ -2,10 +2,16 @@ import type { ApiResponse } from '@repo/types';
 import { getAdminApiBase } from './api-base';
 import { createRequestId, logApiRequest } from './api/logger';
 import { getAdminAccessToken, hydrateAdminAuthStore, useAdminAuthStore } from './auth-store';
+import { currentAdminReturnPath } from './auth/safe-redirect';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_GET_RETRIES = 2;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+/** Matches API `ADMIN_SESSION_TTL_MS` (8h). Presence cookie is a UX hint, not auth. */
+export const ADMIN_PRESENCE_MAX_AGE_SEC = 8 * 3600;
+export const ADMIN_PRESENCE_COOKIE = 'admin_presence';
+const LEGACY_SESSION_COOKIE = 'admin_session';
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -30,13 +36,21 @@ export class ApiError extends Error {
   }
 }
 
+export function isAuthFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status === 401) return true;
+  if (error.code === 'SESSION_EXPIRED') return true;
+  return false;
+}
+
 /** Human-readable message for React Query / ErrorState. */
 export function getQueryErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 0) return error.message;
-    if (error.status === 401) return 'Session expired — please sign in again.';
+    if (error.status === 401 || error.code === 'SESSION_EXPIRED') {
+      return 'Session expired — please sign in again.';
+    }
     if (error.status === 403) {
-      // Prefer API detail (CSRF, self-approve, missing role permission, etc.)
       if (error.message && !/^request failed/i.test(error.message)) return error.message;
       return 'You do not have permission for this action.';
     }
@@ -61,16 +75,27 @@ export function getQueryErrorMessage(error: unknown): string {
   return 'Something went wrong.';
 }
 
+function clearLegacySessionCookie(): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${LEGACY_SESSION_COOKIE}=; path=/; max-age=0`;
+}
+
 export function setAuthToken(token: string): void {
   useAdminAuthStore.getState().setAccessToken(token);
   if (typeof window !== 'undefined') window.localStorage.setItem('admin_access_token', token);
-  document.cookie = `admin_session=1; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+  if (typeof document !== 'undefined') {
+    clearLegacySessionCookie();
+    document.cookie = `${ADMIN_PRESENCE_COOKIE}=1; path=/; max-age=${ADMIN_PRESENCE_MAX_AGE_SEC}; SameSite=Lax`;
+  }
 }
 
 export function clearAuthToken(): void {
   useAdminAuthStore.getState().clear();
   if (typeof window !== 'undefined') window.localStorage.removeItem('admin_access_token');
-  document.cookie = 'admin_session=; path=/; max-age=0';
+  if (typeof document !== 'undefined') {
+    document.cookie = `${ADMIN_PRESENCE_COOKIE}=; path=/; max-age=0`;
+    clearLegacySessionCookie();
+  }
 }
 
 export function hydrateAuthFromStorage(): void {
@@ -101,6 +126,17 @@ function normalizeAdminPath(path: string): string {
     return path.slice('/admin'.length) || '/';
   }
   return path.startsWith('/') ? path : `/${path}`;
+}
+
+function isAuthBootstrapPath(normalizedPath: string): boolean {
+  return (
+    normalizedPath === '/auth/login' ||
+    normalizedPath === '/auth/refresh' ||
+    normalizedPath === '/auth/logout' ||
+    normalizedPath === '/auth/logout-cookie' ||
+    normalizedPath.startsWith('/auth/login?') ||
+    normalizedPath.startsWith('/auth/refresh?')
+  );
 }
 
 function classifyNetworkFailure(detail: string): { code: string; message: string } {
@@ -146,7 +182,9 @@ async function parseJsonResponse<T>(response: Response): Promise<ApiResponse<T> 
   }
 }
 
-async function refreshAdminToken(): Promise<string | null> {
+let refreshPromise: Promise<string | null> | null = null;
+
+async function doRefreshAdminToken(): Promise<string | null> {
   try {
     const url = new URL(`${getAdminApiBase()}${ADMIN_PREFIX}/auth/refresh`, window.location.origin);
     const res = await fetch(url.toString(), {
@@ -164,6 +202,32 @@ async function refreshAdminToken(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Shared refresh mutex — concurrent 401s share one refresh call. */
+export function refreshAdminAccessToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (!refreshPromise) {
+    refreshPromise = doRefreshAdminToken().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+/** @internal test helper */
+export function _resetRefreshMutexForTests(): void {
+  refreshPromise = null;
+}
+
+function notifySessionExpired(): void {
+  if (typeof window === 'undefined') return;
+  void import('./session-manager').then(({ sessionManager }) => {
+    sessionManager.forceExpired({
+      reason: 'unauthorized',
+      returnTo: currentAdminReturnPath(),
+    });
+  });
 }
 
 function linkAbortSignals(primary: AbortController, external?: AbortSignal | null): void {
@@ -297,49 +361,72 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
 
   // If access token expired but refresh cookie exists, auto-refresh once and retry.
   if (response.status === 401) {
-    const refreshed = await refreshAdminToken();
-    if (refreshed) {
-      const retryHeaders: HeadersInit = { ...headers, Authorization: `Bearer ${refreshed}` } as never;
-      let retryRes: Response;
-      try {
-        retryRes = await fetchWithTimeout(
-          url.toString(),
-          {
-            ...fetchInit,
-            headers: retryHeaders,
-          },
-          timeoutMs,
-          signal,
-        );
-      } catch (err) {
-        const detail = err instanceof Error ? err.message : 'Network error';
-        if (err instanceof ApiError) throw err;
-        throw new ApiError(
-          `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
-          'NETWORK_ERROR',
-          0,
-        );
+    if (isAuthBootstrapPath(normalizedPath)) {
+      // login/refresh failures must not trip sessionManager
+    } else {
+      const refreshed = await refreshAdminAccessToken();
+      if (refreshed) {
+        const retryHeaders: HeadersInit = { ...headers, Authorization: `Bearer ${refreshed}` } as never;
+        let retryRes: Response;
+        try {
+          retryRes = await fetchWithTimeout(
+            url.toString(),
+            {
+              ...fetchInit,
+              headers: retryHeaders,
+            },
+            timeoutMs,
+            signal,
+          );
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : 'Network error';
+          if (err instanceof ApiError) throw err;
+          throw new ApiError(
+            `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
+            'NETWORK_ERROR',
+            0,
+          );
+        }
+        const retryJson = await parseJsonResponse<T>(retryRes);
+        const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+        logApiRequest({
+          url: url.toString(),
+          method,
+          status: retryRes.status,
+          durationMs,
+          requestId,
+          error: !retryRes.ok || !retryJson?.success ? retryJson?.error?.message : undefined,
+        });
+        if (retryRes.status === 401) {
+          notifySessionExpired();
+          throw new ApiError(
+            retryJson?.error?.message ?? 'Session expired',
+            'SESSION_EXPIRED',
+            401,
+            retryJson?.error?.details,
+            (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
+          );
+        }
+        if (!retryRes.ok || !retryJson?.success) {
+          throw new ApiError(
+            retryJson?.error?.message ?? `Request failed (${retryRes.status})`,
+            retryJson?.error?.code ?? 'UNKNOWN_ERROR',
+            retryRes.status,
+            retryJson?.error?.details,
+            (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
+          );
+        }
+        return retryJson;
       }
-      const retryJson = await parseJsonResponse<T>(retryRes);
-      const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
-      logApiRequest({
-        url: url.toString(),
-        method,
-        status: retryRes.status,
-        durationMs,
-        requestId,
-        error: !retryRes.ok || !retryJson?.success ? retryJson?.error?.message : undefined,
-      });
-      if (!retryRes.ok || !retryJson?.success) {
-        throw new ApiError(
-          retryJson?.error?.message ?? `Request failed (${retryRes.status})`,
-          retryJson?.error?.code ?? 'UNKNOWN_ERROR',
-          retryRes.status,
-          retryJson?.error?.details,
-          (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
-        );
-      }
-      return retryJson;
+
+      notifySessionExpired();
+      throw new ApiError(
+        json?.error?.message ?? 'Session expired',
+        'SESSION_EXPIRED',
+        401,
+        json?.error?.details,
+        (json?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
+      );
     }
   }
 

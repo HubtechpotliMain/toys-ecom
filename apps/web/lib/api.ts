@@ -528,10 +528,10 @@ export const reviewsApi = {
     params?: { page?: number; limit?: number; sort?: string; rating?: number; verified?: boolean; withPhotos?: boolean; search?: string },
     token?: string,
   ) =>
-    apiFetch<{ data: ProductReviewItem[]; meta: { page: number; limit: number; total: number; hasMore: boolean } }>(
-      `/products/${productId}/reviews`,
-      { params: params as Record<string, string | number | boolean | undefined>, token },
-    ),
+    apiFetch<ProductReviewItem[]>(`/products/${productId}/reviews`, {
+      params: params as Record<string, string | number | boolean | undefined>,
+      token,
+    }),
 
   mine: (token: string) =>
     apiFetch<Array<{ id: string; productId: string; productName: string; rating: number; status: string; createdAt: string }>>(

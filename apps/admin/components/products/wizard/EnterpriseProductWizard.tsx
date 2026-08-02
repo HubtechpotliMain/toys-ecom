@@ -488,8 +488,23 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       if (m?.keywords?.length) setSearchKeywords(m.keywords.join(', '));
     });
     void pimApi.specifications(productId).then((res) => {
-      const rows = (res.data ?? []) as SpecRow[];
-      setSpecRows(rows.map((r, i) => ({ ...r, sortOrder: r.sortOrder ?? i })));
+      const rows = (res.data ?? []) as Array<{
+        key?: string;
+        value?: string;
+        specKey?: string;
+        specValue?: string;
+        specGroup?: string | null;
+        group?: string | null;
+        sortOrder?: number | null;
+      }>;
+      setSpecRows(
+        rows.map((r, i) => ({
+          key: r.key ?? r.specKey ?? '',
+          value: r.value ?? r.specValue ?? '',
+          group: r.group ?? r.specGroup ?? undefined,
+          sortOrder: r.sortOrder ?? i,
+        })),
+      );
     });
     void pimApi.media(productId).then((res) => {
       const rows = (res.data ?? []) as MediaRow[];
@@ -770,10 +785,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       if (!productId) throw new Error('Missing product');
       await pimApi.replaceSpecifications(productId, {
         rows: specRows
-          .filter((r) => r.key.trim())
+          .filter((r) => (r.key ?? '').trim())
           .map((r, i) => ({
-            key: r.key.trim(),
-            value: r.value,
+            key: (r.key ?? '').trim(),
+            value: r.value ?? '',
             sortOrder: r.sortOrder ?? i,
             group: r.group?.trim() || null,
           })),
@@ -2097,7 +2112,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         ? ((productQ.data as { images: unknown[] }).images?.length ?? 0)
                         : 0,
                     );
-                    const hasSeo = Boolean(metaTitle.trim() && metaDescription.trim());
+                    const hasSeo = Boolean((metaTitle ?? '').trim() && (metaDescription ?? '').trim());
                     const hasContent = Object.values(contentDraft).some((v) => String(v ?? '').trim().length > 8);
                     const hasCompliance = Boolean(
                       (compliance.bisNumber || compliance.manufacturer || compliance.countryOfOrigin)?.trim?.() ||
@@ -2105,7 +2120,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         compliance.manufacturer ||
                         compliance.countryOfOrigin,
                     );
-                    const hasSpecs = specRows.some((r) => r.key.trim() && r.value.trim());
+                    const hasSpecs = specRows.some((r) => (r.key ?? '').trim() && (r.value ?? '').trim());
                     const hasVariants = variantPricing.length > 0;
                     const hasInventory = variantPricing.some((v) => (v.stockQty ?? 0) > 0);
                     const checks: PublishCheck[] = [

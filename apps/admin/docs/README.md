@@ -11,7 +11,8 @@ If login says **localhost:3001** or the dashboard fails after ~1s, the admin app
 
 1. **Vercel → admin project env** (Production + Preview):
    - `API_URL=https://toy-junction-production.up.railway.app/v1` *(preferred — server-only for `/api/backend` proxy)*
-   - `NEXT_PUBLIC_API_URL=https://toy-junction-production.up.railway.app/v1` *(optional; browser still uses same-origin `/api/backend`)*
+   - `NEXT_PUBLIC_API_URL=https://toy-junction-production.up.railway.app/v1` *(or `https://api.khilonajunction.com/v1`; used for direct media uploads)*
+   - Never set `NEXT_PUBLIC_API_URL` to a placeholder (`[SENSITIVE]`), the admin host, or `/api/backend` — that yields **Upload failed (404)** for product/media images.
 2. **Redeploy** the admin app after setting env.
 3. **Railway API:** `CORS_ORIGINS` must include the admin origin(s), e.g. `https://admin.khilonajunction.com,https://*.vercel.app`.
 4. Confirm in DevTools Network: browser calls `/api/backend/admin/...` (same origin), upstream is Railway (not localhost), status 200.
@@ -85,10 +86,11 @@ Products, Categories, Brands, Collections, Orders, Customers, Inventory, Reviews
 ## Security Considerations
 
 - Separate admin JWT (`JWT_ADMIN_SECRET`)
-- Middleware redirects unauthenticated users to `/login`
+- Middleware redirects unauthenticated users to `/login` (uses `admin_refresh_token` or UX-only `admin_presence` hint — see [authentication.md](./authentication.md))
 - RBAC permissions checked server-side on every mutation
 - Session tracking in `admin_sessions` table
 - Audit log for all admin mutations
+- Hard session expiry clears React Query cache + tokens via `sessionManager` (no infinite skeletons)
 
 ---
 
@@ -98,6 +100,7 @@ Products, Categories, Brands, Collections, Orders, Customers, Inventory, Reviews
 - Confirm destructive actions with dialog
 - Show toast feedback for all mutations
 - Never expose admin routes to search engines (`noindex`)
+- Opt forms into `useRegisterUnsavedWork` so Stage 1 Sign Out can confirm dirty state
 
 ---
 
@@ -106,6 +109,7 @@ Products, Categories, Brands, Collections, Orders, Customers, Inventory, Reviews
 - AI content review queue (Phase 4)
 - Bulk product operations
 - Dashboard real-time order notifications
+- Product Wizard autosave (every 20–30s, on step change, before hard logout) — see authentication.md roadmap
 - Keyboard shortcuts for power users
 
 ---
