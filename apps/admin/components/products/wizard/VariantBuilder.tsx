@@ -5,7 +5,7 @@
  * Future changes require evidence from live catalog operators (same bar as Product Wizard freeze).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Badge } from '@repo/ui/badge';
@@ -59,6 +59,38 @@ function msg(e: unknown, fallback: string) {
   return getQueryErrorMessage(e) || fallback;
 }
 
+/** Collapse duplicate option axes (same code) into one — defensive against bad data / races. */
+function dedupeOptionsByCode(options: DraftOption[]): DraftOption[] {
+  const byCode = new Map<string, DraftOption>();
+  for (const o of options) {
+    const code = o.code.trim().toLowerCase();
+    const existing = byCode.get(code);
+    if (!existing) {
+      byCode.set(code, { ...o, code, values: [...o.values] });
+      continue;
+    }
+    const seen = new Set(existing.values.map((v) => compareKey(v.value)));
+    for (const v of o.values) {
+      if (seen.has(compareKey(v.value))) continue;
+      seen.add(compareKey(v.value));
+      existing.values.push(v);
+    }
+    existing.values.sort((a, b) => naturalValueSort(a.value, b.value, code));
+    // Prefer the option that already has the most server values / stable id
+    if ((o.values.length > existing.values.length && !o.id.startsWith('draft:')) || existing.id.startsWith('draft:')) {
+      existing.id = o.id;
+      existing.name = o.name || existing.name;
+    }
+  }
+  return [...byCode.values()].sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export type VariantBuilderHandle = {
+  /** Persist pending chip/config changes and create missing variants. Returns false on failure. */
+  applyPending: () => Promise<boolean>;
+  hasPending: () => boolean;
+};
+
 function HealthBadge({ health }: { health?: LifecycleVariant['health'] }) {
   if (health === 'missing_price') {
     return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Missing Price</Badge>;
@@ -95,17 +127,16 @@ function Swatch({ value }: { value: string }) {
   );
 }
 
-export function VariantBuilder({
-  productId,
-  basePrice,
-  onOpenMedia,
-  onToast,
-}: {
-  productId: string;
-  basePrice?: string;
-  onOpenMedia?: (variantId: string) => void;
-  onToast?: (kind: 'success' | 'error', message: string) => void;
-}) {
+export const VariantBuilder = forwardRef<
+  VariantBuilderHandle,
+  {
+    productId: string;
+    basePrice?: string;
+    onOpenMedia?: (variantId: string) => void;
+    onToast?: (kind: 'success' | 'error', message: string) => void;
+    onDirtyChange?: (dirty: boolean) => void;
+  }
+>(function VariantBuilder({ productId, basePrice, onOpenMedia, onToast, onDirtyChange }, ref) {
   const [liveOptions, setLiveOptions] = useState<DraftOption[]>([]);
   const [draftOptions, setDraftOptions] = useState<DraftOption[]>([]);
   const [variants, setVariants] = useState<LifecycleVariant[]>([]);
@@ -122,6 +153,7 @@ export function VariantBuilder({
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [undoDisable, setUndoDisable] = useState<{ id: string; until: number } | null>(null);
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const addingRef = useRef(false);
 
   const toast = useCallback(
     (kind: 'success' | 'error', message: string) => {
@@ -164,8 +196,8 @@ export function VariantBuilder({
           };
         }),
       );
-      setLiveOptions(withValues);
-      setDraftOptions(structuredClone(withValues));
+      setLiveOptions(dedupeOptionsByCode(withValues));
+      setDraftOptions(structuredClone(dedupeOptionsByCode(withValues)));
       setVariants((varRes.data ?? []) as LifecycleVariant[]);
       setActivity((actRes.data ?? []) as ActivityItem[]);
       setSelected(new Set());
@@ -207,21 +239,28 @@ export function VariantBuilder({
   const hasDraftChanges =
     diff.renames.length > 0 || diff.adds.length > 0 || diff.removes.length > 0 || previewCombos.length > 0;
 
+  useEffect(() => {
+    onDirtyChange?.(hasDraftChanges);
+  }, [hasDraftChanges, onDirtyChange]);
+
   const addVariation = async (code: string, name: string) => {
-    if (!productId) return;
-    if (draftOptions.some((o) => o.code === code)) {
+    if (!productId || addingRef.current) return;
+    const normalized = code.trim().toLowerCase();
+    if (draftOptions.some((o) => o.code.trim().toLowerCase() === normalized)) {
       toast('error', `${name} is already added`);
       return;
     }
+    addingRef.current = true;
     setBusy(true);
     try {
-      await plmApi.upsertOption(productId, { code, name, sortOrder: draftOptions.length });
+      await plmApi.upsertOption(productId, { code: normalized, name, sortOrder: draftOptions.length });
       await reload();
       toast('success', `${name} added`);
     } catch (e) {
       toast('error', msg(e, 'Could not add variation'));
     } finally {
       setBusy(false);
+      addingRef.current = false;
     }
   };
 
@@ -311,14 +350,47 @@ export function VariantBuilder({
     );
   };
 
-  const applyChanges = async () => {
-    if (!productId || !hasDraftChanges) return;
+  const applyChanges = useCallback(async (): Promise<boolean> => {
+    if (!productId) return true;
+
+    let working = draftOptions.map((o) => ({ ...o, values: [...o.values] }));
+    for (const [optionId, raw] of Object.entries(chipInputs)) {
+      const value = raw?.trim();
+      if (!value) continue;
+      working = working.map((o) => {
+        if (o.id !== optionId) return o;
+        const exists = o.values.some((v) => !v.removed && compareKey(v.value) === compareKey(value));
+        if (exists) return o;
+        return {
+          ...o,
+          values: [
+            ...o.values,
+            {
+              id: `draft:${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`}`,
+              value,
+              sortOrder: o.values.length,
+              isNew: true,
+            },
+          ],
+        };
+      });
+    }
+
+    const currentDiff = computeDraftDiff(liveOptions, working, variants);
+    const currentPreview = cartesianCombos(working).filter(
+      (c) => !existingComboKeys(variants).has(c.key),
+    );
+    const pending =
+      currentDiff.renames.length > 0 ||
+      currentDiff.adds.length > 0 ||
+      currentDiff.removes.length > 0 ||
+      currentPreview.length > 0;
+    if (!pending) return true;
+
     setBusy(true);
     try {
-      // Ensure brand-new draft options were already created via addVariation.
-      // Adds on existing options + renames + removes + missing creates.
       const addsForApi: Array<{ optionId: string; value: string }> = [];
-      for (const o of draftOptions) {
+      for (const o of working) {
         for (const v of o.values) {
           if (v.isNew && !v.removed && !o.id.startsWith('draft:')) {
             addsForApi.push({ optionId: o.id, value: v.value });
@@ -327,23 +399,35 @@ export function VariantBuilder({
       }
 
       const summary = await plmApi.applyVariantConfig(productId, {
-        renames: diff.renames.map((r) => ({ valueId: r.valueId, newValue: r.newValue })),
+        renames: currentDiff.renames.map((r) => ({ valueId: r.valueId, newValue: r.newValue })),
         adds: addsForApi,
-        removes: diff.removes.map((r) => ({ valueId: r.valueId })),
+        removes: currentDiff.removes.map((r) => ({ valueId: r.valueId })),
         createMissing: true,
       });
       const data = summary.data as { created?: number; renamed?: number; added?: number; disabled?: number };
+      setChipInputs({});
       await reload();
       toast(
         'success',
-        `Applied — ${data?.created ?? 0} new, ${data?.renamed ?? 0} renamed, ${data?.added ?? 0} values added`,
+        `Saved variants — ${data?.created ?? 0} new, ${data?.added ?? 0} values, ${data?.renamed ?? 0} renamed`,
       );
+      return true;
     } catch (e) {
-      toast('error', msg(e, 'Could not apply changes'));
+      toast('error', msg(e, 'Could not save variants'));
+      return false;
     } finally {
       setBusy(false);
     }
-  };
+  }, [chipInputs, draftOptions, liveOptions, productId, reload, toast, variants]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      applyPending: () => applyChanges(),
+      hasPending: () => hasDraftChanges,
+    }),
+    [applyChanges, hasDraftChanges],
+  );
 
   const scheduleSave = (variantId: string, patch: Record<string, unknown>, alsoPrice?: boolean) => {
     if (saveTimers.current[variantId]) clearTimeout(saveTimers.current[variantId]);
@@ -623,9 +707,15 @@ export function VariantBuilder({
                           {opt.code === 'color' ? <Swatch value={v.value} /> : null}
                           <input
                             className="w-20 bg-transparent outline-none"
-                            value={v.value}
-                            onChange={(e) => renameChip(opt.id, v.id, e.target.value)}
+                            defaultValue={v.value}
+                            key={`${v.id}:${v.value}`}
                             onBlur={(e) => renameChip(opt.id, v.id, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                (e.target as HTMLInputElement).blur();
+                              }
+                            }}
                           />
                           <button
                             type="button"
@@ -733,6 +823,10 @@ export function VariantBuilder({
                   {busy ? 'Working…' : ctaLabel}
                 </Button>
               </div>
+            ) : draftOptions.some((o) => o.values.some((v) => !v.removed)) && previewCombos.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                All combinations already exist. Edit prices/stock below, or add more values to create new variants.
+              </p>
             ) : null}
 
             {showReview && hasDraftChanges ? (
@@ -1016,4 +1110,4 @@ export function VariantBuilder({
       </section>
     </div>
   );
-}
+});

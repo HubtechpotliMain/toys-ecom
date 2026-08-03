@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -54,7 +54,7 @@ import {
   toggleFavorite,
   type WizardUiMode,
 } from './wizard-prefs';
-import { VariantBuilder } from './VariantBuilder';
+import { VariantBuilder, type VariantBuilderHandle } from './VariantBuilder';
 import { Star } from 'lucide-react';
 import { cn } from '@repo/ui/utils';
 
@@ -143,6 +143,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [publishSuccess, setPublishSuccess] = useState(false);
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
+  const variantBuilderRef = useRef<VariantBuilderHandle>(null);
 
   const { applyWizardFirstVisitCollapse } = useAdminShell();
 
@@ -1120,7 +1121,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       else if (step === 'gifting') await saveGifting.mutateAsync();
       else if (step === 'specifications') await saveSpecs.mutateAsync();
       else if (step === 'content') await saveContent.mutateAsync();
-      else markSaved();
+      else if (step === 'variants') {
+        const ok = await variantBuilderRef.current?.applyPending();
+        if (ok === false) {
+          setSaveIndicator('unsaved');
+          return;
+        }
+        markSaved();
+      } else markSaved();
     } catch {
       setSaveIndicator(dirty ? 'unsaved' : 'saved');
     }
@@ -1152,8 +1160,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       }
       if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault();
-        const n = nextStepId(step, Boolean(productId));
-        if (n) goToStep(n);
+        void (async () => {
+          if (step === 'variants') {
+            const ok = await variantBuilderRef.current?.applyPending();
+            if (ok === false) return;
+          }
+          const n = nextStepId(step, Boolean(productId));
+          if (n) goToStep(n);
+        })();
       }
       if (e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -1966,6 +1980,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     <p className="text-sm text-muted-foreground">Save the product draft first, then manage variants here.</p>
                   ) : (
                     <VariantBuilder
+                      ref={variantBuilderRef}
                       productId={productId}
                       basePrice={basePrice}
                       onOpenMedia={(variantId) => {
@@ -1977,10 +1992,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         setStep('media');
                         setSuccess('Open Media — assign an image to this variant when ready');
                       }}
+                      onDirtyChange={(d) => {
+                        if (d) markDirty();
+                      }}
                       onToast={(kind, message) => {
                         if (kind === 'success') {
                           setSuccess(message);
                           setError(null);
+                          markSaved();
                         } else {
                           setError(message);
                         }
@@ -2939,8 +2958,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               }}
               onSave={() => void runSaveForStep()}
               onContinue={() => {
-                const n = nextStepId(step, Boolean(productId));
-                if (n) goToStep(n);
+                void (async () => {
+                  if (step === 'variants') {
+                    const ok = await variantBuilderRef.current?.applyPending();
+                    if (ok === false) return;
+                  }
+                  const n = nextStepId(step, Boolean(productId));
+                  if (n) goToStep(n);
+                })();
               }}
               previousDisabled={!prevStepId(step, Boolean(productId))}
               continueDisabled={!nextStepId(step, Boolean(productId))}

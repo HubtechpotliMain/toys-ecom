@@ -469,9 +469,12 @@ export class PlmRepository {
       arr.push({ id: v.id, value: v.value });
       valuesByOption.set(v.optionId, arr);
     }
-    for (const o of options) {
-      if (!(valuesByOption.get(o.id)?.length)) return { created: 0 };
-    }
+    // Only axes with at least one value participate in the matrix.
+    // Empty Color/Size/Material options must not abort generation entirely.
+    const optList = options
+      .map((o) => ({ ...o, values: valuesByOption.get(o.id) ?? [] }))
+      .filter((o) => o.values.length > 0);
+    if (!optList.length) return { created: 0 };
 
     const existing = await this.db
       .select({
@@ -493,7 +496,6 @@ export class PlmRepository {
     for (const arr of keyByVariant.values()) existingKeys.add(arr.sort().join('|'));
 
     const combos: Array<Array<{ optionId: string; optionValueId: string; code: string; value: string }>> = [];
-    const optList = options.map((o) => ({ ...o, values: valuesByOption.get(o.id)! }));
 
     const walk = (idx: number, acc: Array<{ optionId: string; optionValueId: string; code: string; value: string }>) => {
       if (idx === optList.length) { combos.push(acc); return; }
