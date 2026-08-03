@@ -918,13 +918,21 @@ export class CatalogService {
   async createProductVariant(productId: string, data: Record<string, unknown>) {
     const [product] = await this.repo.findProduct(productId);
     if (!product) throw new NotFoundException('Product not found');
+    const label = typeof data.label === 'string' ? data.label.trim() : '';
+    const attributes =
+      (data.attributes as Record<string, unknown>) ??
+      (label ? { custom: label } : {});
     const [variant] = await this.repo.createVariant({
       productId,
-      sku: (data.sku as string) ?? `${product.slug}-var`.slice(0, 100),
+      sku: (data.sku as string) ?? `${product.slug}-${label || 'custom'}`.replace(/[^a-zA-Z0-9-]/g, '-').slice(0, 100),
       price: String(data.price ?? product.basePrice ?? '0'),
       compareAtPrice: data.compareAtPrice != null ? String(data.compareAtPrice) : null,
+      mrp: data.mrp != null ? String(data.mrp) : null,
+      barcode: typeof data.barcode === 'string' ? data.barcode : null,
       isDefault: Boolean(data.isDefault),
-      attributes: (data.attributes as Record<string, unknown>) ?? {},
+      attributes,
+      isActive: data.isActive === false ? false : true,
+      lifecycleStatus: typeof data.lifecycleStatus === 'string' ? data.lifecycleStatus : 'new',
     } as never);
     if (variant) {
       await this.repo.ensureDefaultVariantAndInventory(productId);
@@ -975,8 +983,40 @@ export class CatalogService {
       }
     }
 
+    const patch: Record<string, unknown> = {};
+    for (const key of [
+      'sku',
+      'barcode',
+      'mpn',
+      'price',
+      'compareAtPrice',
+      'mrp',
+      'costPrice',
+      'weightGrams',
+      'lengthCm',
+      'widthCm',
+      'heightCm',
+      'packageType',
+      'isFragile',
+      'codAvailable',
+      'attributes',
+      'isDefault',
+      'isActive',
+      'lifecycleStatus',
+    ] as const) {
+      if (key in data) patch[key] = data[key];
+    }
+    if (typeof patch.isActive === 'boolean') {
+      patch.lifecycleStatus =
+        patch.isActive === false
+          ? 'disabled'
+          : typeof patch.lifecycleStatus === 'string'
+            ? patch.lifecycleStatus
+            : 'active';
+    }
+
     try {
-      const [variant] = await this.repo.updateVariant(variantId, data as never);
+      const [variant] = await this.repo.updateVariant(variantId, patch as never);
       if (!variant) throw new NotFoundException('Variant not found');
       this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
       return variant;
@@ -992,6 +1032,28 @@ export class CatalogService {
       }
       throw err;
     }
+  }
+
+  async deleteProductVariant(productId: string, variantId: string) {
+    const variants = await this.repo.getVariants(productId);
+    const target = variants.find((v) => v.id === variantId);
+    if (!target) throw new NotFoundException('Variant not found');
+
+    const ordered = await this.repo.variantHasOrders(variantId);
+    if (ordered) {
+      throw new ConflictException({
+        message: 'This variant has orders and cannot be deleted. Disable it instead.',
+        error: 'VARIANT_LOCKED',
+      });
+    }
+
+    await this.repo.updateVariant(variantId, {
+      deletedAt: new Date(),
+      isActive: false,
+      lifecycleStatus: 'disabled',
+    } as never);
+    this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
+    return { message: 'Deleted' };
   }
 
   listProductImages(productId: string) {

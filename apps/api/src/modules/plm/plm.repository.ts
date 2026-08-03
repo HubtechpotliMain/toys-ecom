@@ -20,6 +20,7 @@ import {
   products,
   attributes,
   tags,
+  orderItems,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -504,6 +505,15 @@ export class PlmRepository {
     walk(0, []);
 
     let created = 0;
+    const [existingPrice] = await this.db
+      .select({ price: productVariants.price, mrp: productVariants.mrp })
+      .from(productVariants)
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)))
+      .orderBy(asc(productVariants.createdAt))
+      .limit(1);
+    const defaultPrice = existingPrice?.price ?? product.basePrice;
+    const defaultMrp = existingPrice?.mrp ?? null;
+
     await this.db.transaction(async (tx) => {
       for (const combo of combos) {
         const key = combo.map((c) => `${c.optionId}:${c.optionValueId}`).sort().join('|');
@@ -521,7 +531,16 @@ export class PlmRepository {
 
         const [variant] = await tx
           .insert(productVariants)
-          .values({ productId, sku, price: product.basePrice, attributes: attr, isDefault: false } as never)
+          .values({
+            productId,
+            sku,
+            price: defaultPrice,
+            mrp: defaultMrp,
+            attributes: attr,
+            isDefault: false,
+            isActive: true,
+            lifecycleStatus: 'new',
+          } as never)
           .returning();
         if (!variant) continue;
 
@@ -545,6 +564,244 @@ export class PlmRepository {
     });
 
     return { created };
+  }
+
+  async renameOptionValue(valueId: string, newValue: string) {
+    const trimmed = newValue.trim();
+    if (!trimmed) return null;
+
+    const [row] = await this.db
+      .select({
+        id: productOptionValues.id,
+        optionId: productOptionValues.optionId,
+        value: productOptionValues.value,
+        optionCode: productOptions.code,
+        productId: productOptions.productId,
+      })
+      .from(productOptionValues)
+      .innerJoin(productOptions, eq(productOptions.id, productOptionValues.optionId))
+      .where(eq(productOptionValues.id, valueId))
+      .limit(1);
+    if (!row) return null;
+
+    const oldValue = row.value;
+    if (oldValue === trimmed) return { id: row.id, value: trimmed, changed: false };
+
+    const [dup] = await this.db
+      .select({ id: productOptionValues.id })
+      .from(productOptionValues)
+      .where(
+        and(
+          eq(productOptionValues.optionId, row.optionId),
+          eq(productOptionValues.value, trimmed),
+          ne(productOptionValues.id, valueId),
+        ),
+      )
+      .limit(1);
+    if (dup) throw new Error('OPTION_VALUE_DUPLICATE');
+
+    await this.db
+      .update(productOptionValues)
+      .set({ value: trimmed, updatedAt: new Date() })
+      .where(eq(productOptionValues.id, valueId));
+
+    const linked = await this.db
+      .select({ variantId: variantOptionValues.variantId, attributes: productVariants.attributes })
+      .from(variantOptionValues)
+      .innerJoin(productVariants, eq(productVariants.id, variantOptionValues.variantId))
+      .where(and(eq(variantOptionValues.optionValueId, valueId), isNull(productVariants.deletedAt)));
+
+    for (const v of linked) {
+      const attrs = { ...((v.attributes as Record<string, unknown>) ?? {}) };
+      attrs[row.optionCode] = trimmed;
+      await this.db
+        .update(productVariants)
+        .set({ attributes: attrs, updatedAt: new Date() } as never)
+        .where(eq(productVariants.id, v.variantId));
+    }
+
+    return { id: row.id, value: trimmed, oldValue, productId: row.productId, changed: true, variantsUpdated: linked.length };
+  }
+
+  async optionValueUsage(valueId: string) {
+    const linked = await this.db
+      .select({
+        variantId: productVariants.id,
+        sku: productVariants.sku,
+        isActive: productVariants.isActive,
+        lifecycleStatus: productVariants.lifecycleStatus,
+      })
+      .from(variantOptionValues)
+      .innerJoin(productVariants, eq(productVariants.id, variantOptionValues.variantId))
+      .where(and(eq(variantOptionValues.optionValueId, valueId), isNull(productVariants.deletedAt)));
+
+    const variantIds = linked.map((v) => v.variantId);
+    let orderedIds = new Set<string>();
+    if (variantIds.length) {
+      const ordered = await this.db
+        .selectDistinct({ variantId: orderItems.variantId })
+        .from(orderItems)
+        .where(inArray(orderItems.variantId, variantIds));
+      orderedIds = new Set(ordered.map((r) => r.variantId));
+    }
+
+    return linked.map((v) => ({
+      ...v,
+      hasOrders: orderedIds.has(v.variantId),
+    }));
+  }
+
+  async removeOptionValueSafely(valueId: string) {
+    const usage = await this.optionValueUsage(valueId);
+    const ordered = usage.filter((u) => u.hasOrders);
+    const unlocked = usage.filter((u) => !u.hasOrders);
+
+    let disabled = 0;
+    let deleted = 0;
+
+    for (const v of ordered) {
+      await this.db
+        .update(productVariants)
+        .set({ isActive: false, lifecycleStatus: 'disabled', updatedAt: new Date() } as never)
+        .where(eq(productVariants.id, v.variantId));
+      disabled += 1;
+    }
+
+    for (const v of unlocked) {
+      await this.db
+        .update(productVariants)
+        .set({ deletedAt: new Date(), isActive: false, lifecycleStatus: 'disabled', updatedAt: new Date() } as never)
+        .where(eq(productVariants.id, v.variantId));
+      deleted += 1;
+    }
+
+    // Only delete the option value row when no ordered variants remain linked.
+    if (!ordered.length) {
+      await this.db.delete(productOptionValues).where(eq(productOptionValues.id, valueId));
+      return { removedValue: true, disabled, deleted, keptValue: false };
+    }
+
+    return { removedValue: false, disabled, deleted, keptValue: true };
+  }
+
+  async listVariantsLifecycle(productId: string) {
+    const variants = await this.db
+      .select({
+        id: productVariants.id,
+        sku: productVariants.sku,
+        barcode: productVariants.barcode,
+        price: productVariants.price,
+        compareAtPrice: productVariants.compareAtPrice,
+        mrp: productVariants.mrp,
+        costPrice: productVariants.costPrice,
+        attributes: productVariants.attributes,
+        isDefault: productVariants.isDefault,
+        isActive: productVariants.isActive,
+        lifecycleStatus: productVariants.lifecycleStatus,
+        createdAt: productVariants.createdAt,
+        updatedAt: productVariants.updatedAt,
+        stockQty: inventory.quantity,
+      })
+      .from(productVariants)
+      .leftJoin(inventory, eq(inventory.variantId, productVariants.id))
+      .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)))
+      .orderBy(asc(productVariants.createdAt));
+
+    const images = await this.db
+      .select({ variantId: productImages.variantId, url: productImages.url })
+      .from(productImages)
+      .where(and(eq(productImages.productId, productId), sql`${productImages.variantId} is not null`));
+
+    const imageByVariant = new Map<string, string>();
+    for (const img of images) {
+      if (img.variantId && !imageByVariant.has(img.variantId)) imageByVariant.set(img.variantId, img.url);
+    }
+
+    const ids = variants.map((v) => v.id);
+    let orderedIds = new Set<string>();
+    if (ids.length) {
+      const ordered = await this.db
+        .selectDistinct({ variantId: orderItems.variantId })
+        .from(orderItems)
+        .where(inArray(orderItems.variantId, ids));
+      orderedIds = new Set(ordered.map((r) => r.variantId));
+    }
+
+    return variants.map((v) => {
+      const priceNum = Number(v.price ?? 0);
+      const hasImage = imageByVariant.has(v.id);
+      const hasBarcode = Boolean(v.barcode?.trim());
+      const hasPrice = priceNum > 0;
+      let health: 'complete' | 'missing_price' | 'missing_barcode' | 'missing_image' = 'complete';
+      if (!hasPrice) health = 'missing_price';
+      else if (!hasBarcode) health = 'missing_barcode';
+      else if (!hasImage) health = 'missing_image';
+
+      return {
+        ...v,
+        imageUrl: imageByVariant.get(v.id) ?? null,
+        hasOrders: orderedIds.has(v.id),
+        locked: orderedIds.has(v.id),
+        health,
+      };
+    });
+  }
+
+  async promoteNewVariantsOnPublish(productId: string) {
+    await this.db
+      .update(productVariants)
+      .set({ lifecycleStatus: 'active', updatedAt: new Date() } as never)
+      .where(
+        and(
+          eq(productVariants.productId, productId),
+          eq(productVariants.lifecycleStatus, 'new'),
+          eq(productVariants.isActive, true),
+          isNull(productVariants.deletedAt),
+        ),
+      );
+  }
+
+  async applyVariantConfig(
+    productId: string,
+    input: {
+      renames?: Array<{ valueId: string; newValue: string }>;
+      adds?: Array<{ optionId: string; value: string; sortOrder?: number }>;
+      removes?: Array<{ valueId: string }>;
+      createMissing?: boolean;
+    },
+  ) {
+    const summary = {
+      renamed: 0,
+      added: 0,
+      removed: 0,
+      disabled: 0,
+      deletedVariants: 0,
+      created: 0,
+    };
+
+    for (const r of input.renames ?? []) {
+      const res = await this.renameOptionValue(r.valueId, r.newValue);
+      if (res?.changed) summary.renamed += 1;
+    }
+
+    for (const a of input.adds ?? []) {
+      await this.upsertOptionValue(a.optionId, { value: a.value.trim(), sortOrder: a.sortOrder });
+      summary.added += 1;
+    }
+
+    for (const rem of input.removes ?? []) {
+      const res = await this.removeOptionValueSafely(rem.valueId);
+      if (res.removedValue) summary.removed += 1;
+      summary.disabled += res.disabled;
+      summary.deletedVariants += res.deleted;
+    }
+
+    if (input.createMissing !== false) {
+      const gen = await this.generateVariantsFromOptions(productId);
+      summary.created = gen.created;
+    }
+
+    return summary;
   }
 
   async replaceProductImages(productId: string, items: Array<{ url: string; alt?: string | null; sortOrder: number; variantId?: string | null }>) {

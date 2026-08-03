@@ -145,6 +145,19 @@ export const plmApi = {
   listOptionValues: (optionId: string) => apiClient.get(`/plm/options/${optionId}/values`),
   upsertOptionValue: (optionId: string, data: { value: string; sortOrder?: number }) =>
     apiClient.post(`/plm/options/${optionId}/values`, data),
+  renameOptionValue: (valueId: string, data: { value: string }) =>
+    apiClient.patch(`/plm/option-values/${valueId}`, data),
+  removeOptionValue: (valueId: string) => apiClient.delete(`/plm/option-values/${valueId}`),
+  listVariantsLifecycle: (productId: string) => apiClient.get(`/plm/products/${productId}/variants`),
+  applyVariantConfig: (
+    productId: string,
+    data: {
+      renames?: Array<{ valueId: string; newValue: string }>;
+      adds?: Array<{ optionId: string; value: string; sortOrder?: number }>;
+      removes?: Array<{ valueId: string }>;
+      createMissing?: boolean;
+    },
+  ) => apiClient.post(`/plm/products/${productId}/variants/apply-config`, data),
   generateVariants: (productId: string) => apiClient.post(`/plm/products/${productId}/variants/generate`, {}),
   startImport: (data: { content: string; format?: string }) => apiClient.post('/plm/import', data),
   mapImport: (jobId: string, mapping: Record<string, string>) => apiClient.post(`/plm/import/${jobId}/map`, { mapping }),
@@ -365,6 +378,8 @@ export const productsApi = {
   createVariant: (id: string, data: unknown) => apiClient.post(`/products/${id}/variants`, data),
   updateVariant: (id: string, variantId: string, data: unknown) =>
     apiClient.patch(`/products/${id}/variants/${variantId}`, data),
+  deleteVariant: (id: string, variantId: string) =>
+    apiClient.delete(`/products/${id}/variants/${variantId}`),
   listImages: (id: string) => apiClient.get(`/products/${id}/images`),
   addImages: (id: string, images: Array<{ url: string; alt?: string | null }>) =>
     apiClient.post(`/products/${id}/images`, { images }),

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { BulkOperationType, PlmDashboardResponse, PlmSearchQuery, PlmSearchResponse, ProductHealthScore, ProductReadiness } from '@repo/types';
 import { PlmRepository } from './plm.repository';
 import { CatalogService } from '../catalog/catalog.service';
@@ -419,6 +419,47 @@ export class PlmService {
     return this.repo.upsertOptionValue(optionId, input);
   }
 
+  async renameOptionValue(valueId: string, newValue: string) {
+    try {
+      const res = await this.repo.renameOptionValue(valueId, newValue);
+      if (!res) throw new NotFoundException('Option value not found');
+      return res;
+    } catch (err) {
+      if (err instanceof Error && err.message === 'OPTION_VALUE_DUPLICATE') {
+        throw new ConflictException('That value already exists.');
+      }
+      throw err;
+    }
+  }
+
+  async removeOptionValue(valueId: string) {
+    return this.repo.removeOptionValueSafely(valueId);
+  }
+
+  listVariantsLifecycle(productId: string) {
+    return this.repo.listVariantsLifecycle(productId);
+  }
+
+  async applyVariantConfig(
+    productId: string,
+    body: {
+      renames?: Array<{ valueId: string; newValue: string }>;
+      adds?: Array<{ optionId: string; value: string; sortOrder?: number }>;
+      removes?: Array<{ valueId: string }>;
+      createMissing?: boolean;
+    },
+  ) {
+    await this.catalog.requireProductRow(productId);
+    try {
+      return await this.repo.applyVariantConfig(productId, body);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'OPTION_VALUE_DUPLICATE') {
+        throw new ConflictException('That value already exists.');
+      }
+      throw err;
+    }
+  }
+
   async generateVariants(productId: string) {
     await this.catalog.requireProductRow(productId);
     return this.repo.generateVariantsFromOptions(productId);
@@ -451,8 +492,10 @@ export class PlmService {
     return this.workflow.reject(productId, ctx, reason);
   }
 
-  publish(productId: string, ctx: GovernanceContext) {
-    return this.publishing.publishNow(productId, ctx);
+  async publish(productId: string, ctx: GovernanceContext) {
+    const result = await this.publishing.publishNow(productId, ctx);
+    await this.repo.promoteNewVariantsOnPublish(productId);
+    return result;
   }
 
   unpublish(productId: string, ctx: GovernanceContext) {

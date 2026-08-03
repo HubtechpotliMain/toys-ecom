@@ -137,6 +137,11 @@ export class CatalogController {
     @Param('variantId') variantId: string,
     @Body() body: Record<string, unknown>,
   ) { return this.catalog.updateProductVariant(id, variantId, body); }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Delete('admin/products/:id/variants/:variantId') deleteVariant(
+    @Param('id') id: string,
+    @Param('variantId') variantId: string,
+  ) { return this.catalog.deleteProductVariant(id, variantId); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/products/:id/images') listImages(@Param('id') id: string) { return this.catalog.listProductImages(id); }

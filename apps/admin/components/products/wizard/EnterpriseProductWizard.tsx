@@ -54,6 +54,7 @@ import {
   toggleFavorite,
   type WizardUiMode,
 } from './wizard-prefs';
+import { VariantBuilder } from './VariantBuilder';
 import { Star } from 'lucide-react';
 import { cn } from '@repo/ui/utils';
 
@@ -214,7 +215,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [mediaRows, setMediaRows] = useState<MediaRow[]>([]);
   const [variantPricing, setVariantPricing] = useState<VariantPricingRow[]>([]);
   const [scheduleDraft, setScheduleDraft] = useState<Record<string, ScheduleDraft>>({});
-  const [productOptions, setProductOptions] = useState<Array<{ id: string; name: string; code: string }>>([]);
   const [defaultVariantSku, setDefaultVariantSku] = useState('');
   const [defaultBarcode, setDefaultBarcode] = useState('');
   const [defaultMpn, setDefaultMpn] = useState('');
@@ -631,9 +631,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       setReturnPolicyText(c.returnPolicy ?? '');
       const aw = c.extra?.ageWarning;
       if (typeof aw === 'string') setAgeWarning(aw);
-    });
-    void plmApi.listOptions(productId).then((res) => {
-      setProductOptions((res.data ?? []) as Array<{ id: string; name: string; code: string }>);
     });
     void pimApi.attributeValues(productId).then((res) => {
       const rows = (res.data ?? []) as Array<{
@@ -1955,88 +1952,42 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               </Card>
             </TabsContent>
 
-            {/* VARIANTS preview */}
+            {/* VARIANTS — lifecycle manager */}
             <TabsContent value="variants">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Variants</CardTitle>
-                  <p className="text-sm text-muted-foreground">One decision: what versions exist?</p>
+                  <CardTitle className="text-lg">Product Variants</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Tell us how this product varies — Color, Size, or anything your team sells.
+                  </p>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">Options</p>
-                    <div className="flex flex-wrap gap-2">
-                      {productOptions.map((o) => (
-                        <span
-                          key={o.id}
-                          className="inline-flex items-center rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium"
-                        >
-                          {o.name}
-                          <span className="ml-1 text-muted-foreground">({o.code})</span>
-                        </span>
-                      ))}
-                      {!productOptions.length ? (
-                        <span className="text-sm text-muted-foreground">No options yet — add Color, Size, etc.</span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!productId}
-                      onClick={async () => {
-                        if (!productId) return;
-                        const code = prompt('Option code (e.g. color)');
-                        const nameOpt = prompt('Option name (e.g. Color)');
-                        if (!code || !nameOpt) return;
+                <CardContent>
+                  {!productId ? (
+                    <p className="text-sm text-muted-foreground">Save the product draft first, then manage variants here.</p>
+                  ) : (
+                    <VariantBuilder
+                      productId={productId}
+                      basePrice={basePrice}
+                      onOpenMedia={(variantId) => {
                         try {
-                          await plmApi.upsertOption(productId, { code, name: nameOpt });
-                          const res = await plmApi.listOptions(productId);
-                          setProductOptions((res.data ?? []) as Array<{ id: string; name: string; code: string }>);
-                          setSuccess('Option added');
-                        } catch (e) {
-                          setError(msg(e, 'Could not add option'));
+                          sessionStorage.setItem('wizard:focusVariantMedia', variantId);
+                        } catch {
+                          /* ignore */
                         }
+                        setStep('media');
+                        setSuccess('Open Media — assign an image to this variant when ready');
                       }}
-                    >
-                      Add option
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={!productId || !productOptions.length}
-                      onClick={async () => {
-                        if (!productId) return;
-                        try {
-                          await plmApi.generateVariants(productId);
-                          await productQ.refetch();
-                          setSuccess('Variants generated');
-                        } catch (e) {
-                          setError(msg(e, 'Generate failed'));
+                      onToast={(kind, message) => {
+                        if (kind === 'success') {
+                          setSuccess(message);
+                          setError(null);
+                        } else {
+                          setError(message);
                         }
+                        void productQ.refetch();
                       }}
-                    >
-                      Generate matrix
-                    </Button>
-                  </div>
-                  <div>
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">Variant matrix</p>
-                    <div className="flex flex-wrap gap-2">
-                      {variantPricing.map((v) => (
-                        <div
-                          key={v.id}
-                          className="min-w-[140px] rounded-lg border border-border px-3 py-2 text-sm"
-                        >
-                          <p className="font-mono text-xs font-medium">{v.sku}</p>
-                          <p className="mt-1">₹{v.price}</p>
-                          <p className="text-xs text-muted-foreground">Stock {v.stockQty ?? 0}</p>
-                        </div>
-                      ))}
-                      {!variantPricing.length ? (
-                        <p className="text-sm text-muted-foreground">No variants yet.</p>
-                      ) : null}
-                    </div>
-                  </div>
+                    />
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
@@ -2046,7 +1997,9 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg">Pricing</CardTitle>
-                  <p className="text-sm text-muted-foreground">One decision: how much does it cost?</p>
+                  <p className="text-sm text-muted-foreground">
+                    Schedules and advanced cost tools. Day-to-day MRP and selling prices live on Product Variants.
+                  </p>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {youSave ? (

@@ -10,6 +10,7 @@ import {
   discoveryDimensionProducts,
   discoveryDimensions,
   inventory,
+  orderItems,
   productDocuments,
   productImages,
   productRelations,
@@ -674,6 +675,15 @@ export class CatalogRepository {
   createVariant(d: typeof productVariants.$inferInsert) { return this.db.insert(productVariants).values(d).returning(); }
   updateVariant(id: string, d: Partial<typeof productVariants.$inferInsert>) {
     return this.db.update(productVariants).set({ ...d, updatedAt: new Date() }).where(eq(productVariants.id, id)).returning();
+  }
+
+  async variantHasOrders(variantId: string) {
+    const rows = await this.db
+      .select({ id: orderItems.id })
+      .from(orderItems)
+      .where(eq(orderItems.variantId, variantId))
+      .limit(1);
+    return rows.length > 0;
   }
 
   /** Includes soft-deleted products/variants — used for SKU conflict UX. */

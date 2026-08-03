@@ -153,6 +153,14 @@ async function ensureCriticalSchema(client) {
       ON "homepage_adventure_items" ("section_id", "sort_order");
   `);
 
+  // Variant lifecycle (migration 0063)
+  await client.unsafe(`
+    ALTER TABLE "product_variants" ADD COLUMN IF NOT EXISTS "is_active" boolean DEFAULT true NOT NULL;
+  `);
+  await client.unsafe(`
+    ALTER TABLE "product_variants" ADD COLUMN IF NOT EXISTS "lifecycle_status" varchar(20) DEFAULT 'new' NOT NULL;
+  `);
+
   await client.unsafe(`
     INSERT INTO "settings" ("id", "key", "value", "type", "description", "is_public", "created_at", "updated_at")
     VALUES (

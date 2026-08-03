@@ -435,6 +435,13 @@
       "when": 1785576000000,
       "tag": "0062_product_writer_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1785577000000,
+      "tag": "0063_variant_lifecycle",
+      "breakpoints": true
     }
   ]
 }

@@ -335,6 +335,35 @@ export class PlmController {
   }
 
   @RequirePermissions('variants:write')
+  @Patch('option-values/:valueId')
+  renameOptionValue(@Param('valueId') valueId: string, @Body() body: { value?: string }) {
+    return this.plm.renameOptionValue(valueId, String(body.value ?? ''));
+  }
+
+  @RequirePermissions('variants:write')
+  @Delete('option-values/:valueId')
+  removeOptionValue(@Param('valueId') valueId: string) {
+    return this.plm.removeOptionValue(valueId);
+  }
+
+  @RequirePermissions('variants:read')
+  @Get('products/:id/variants')
+  listVariantsLifecycle(@Param('id') id: string) {
+    return this.plm.listVariantsLifecycle(id);
+  }
+
+  @RequirePermissions('variants:write')
+  @Post('products/:id/variants/apply-config')
+  applyVariantConfig(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.plm.applyVariantConfig(id, {
+      renames: Array.isArray(body.renames) ? (body.renames as Array<{ valueId: string; newValue: string }>) : [],
+      adds: Array.isArray(body.adds) ? (body.adds as Array<{ optionId: string; value: string; sortOrder?: number }>) : [],
+      removes: Array.isArray(body.removes) ? (body.removes as Array<{ valueId: string }>) : [],
+      createMissing: body.createMissing !== false,
+    });
+  }
+
+  @RequirePermissions('variants:write')
   @Post('products/:id/variants/generate')
   generateVariants(@Param('id') id: string) {
     return this.plm.generateVariants(id);

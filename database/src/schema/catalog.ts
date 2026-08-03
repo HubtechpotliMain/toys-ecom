@@ -335,6 +335,10 @@ export const productVariants = pgTable(
     codAvailable: boolean('cod_available').notNull().default(true),
     attributes: jsonb('attributes').notNull().default({}),
     isDefault: boolean('is_default').notNull().default(false),
+    /** Catalog sellability — disabled variants stay listed but are not sellable. */
+    isActive: boolean('is_active').notNull().default(true),
+    /** new | active | disabled — New until product publish promotes to active. */
+    lifecycleStatus: varchar('lifecycle_status', { length: 20 }).notNull().default('new'),
     ...timestamps,
     ...softDelete,
   },
