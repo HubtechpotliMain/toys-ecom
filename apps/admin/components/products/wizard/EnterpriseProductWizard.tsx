@@ -44,11 +44,9 @@ import { WizardOnboarding } from './WizardOnboarding';
 import { PublishSuccessScreen, ReviewModePanel } from './ReviewModePanel';
 import {
   applyIfChanged,
-  forgetAiJob,
-  pollAiJob,
-  recallAiJob,
-  runProductCompleteJob,
+  useAiJob,
   useWizardSaveManager,
+  type AiJobRecord,
 } from './WizardSaveManager';
 import { useRegisterUnsavedWork } from '@/lib/unsaved-work';
 import { useAdminShell } from '@/lib/admin-shell-context';
@@ -134,9 +132,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [success, setSuccess] = useState<string | null>(null);
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
   const [viewport, setViewport] = useState<'desktop' | 'mobile' | 'tablet'>('desktop');
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiJobId, setAiJobId] = useState<string | null>(null);
-  const aiAbortRef = useRef<AbortController | null>(null);
   const [uiMode, setUiMode] = useState<WizardUiMode>('guided');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -172,6 +167,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     markSavedLocal: markSaved,
     run: runSave,
   } = saveManager;
+
+  const productCompleteAi = useAiJob(productId);
+  const [syncAiBusy, setSyncAiBusy] = useState(false);
+  const aiBusy = productCompleteAi.busy || syncAiBusy;
+  const aiJobId = productCompleteAi.jobId;
 
   useEffect(() => {
     setUiMode(getWizardUiMode());
@@ -545,6 +545,82 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     })();
   }, [productQ.data]);
 
+  const reloadContentDraft = useCallback(async (id: string) => {
+    const res = await pimApi.content(id);
+    const rows = (res.data ?? []) as Array<{ section: string; items: unknown }>;
+    if (!rows.length) return;
+    const draft: Record<string, string> = {};
+    for (const row of rows) {
+      if (row.section === 'faqs') {
+        const items = Array.isArray(row.items) ? row.items : [];
+        draft.faqs = items
+          .map((item) => {
+            const o = item as { question?: string; answer?: string };
+            return `${o.question ?? ''}|${o.answer ?? ''}`;
+          })
+          .join('\n');
+      } else {
+        const items = Array.isArray(row.items) ? row.items : [];
+        draft[row.section] = items
+          .map((item) => {
+            if (typeof item === 'string') return item;
+            const o = item as { title?: string; text?: string; description?: string };
+            return o.title ?? o.text ?? o.description ?? '';
+          })
+          .filter(Boolean)
+          .join('\n');
+      }
+    }
+    setContentDraft((prev) => ({
+      ...DEFAULT_CONTENT_SECTIONS.reduce<Record<string, string>>((acc, s) => ({ ...acc, [s]: prev[s] ?? '' }), {}),
+      ...draft,
+    }));
+  }, []);
+
+  const reloadSeoDraft = useCallback(async (id: string) => {
+    const res = await pimApi.seo(id);
+    const s = res.data as {
+      focusKeyword?: string | null;
+      metaTitle?: string | null;
+      metaDescription?: string | null;
+      canonicalUrl?: string | null;
+      ogTitle?: string | null;
+      ogDescription?: string | null;
+      robots?: string | null;
+      twitterCard?: string | null;
+    } | null;
+    if (!s) return;
+    if (s.focusKeyword) setFocusKeyword(s.focusKeyword);
+    if (s.metaTitle) setMetaTitle(s.metaTitle);
+    if (s.metaDescription) setMetaDescription(s.metaDescription);
+    if (s.canonicalUrl) setCanonicalUrl(s.canonicalUrl);
+    if (s.ogTitle) setOgTitle(s.ogTitle);
+    if (s.ogDescription) setOgDescription(s.ogDescription);
+    if (s.robots) setRobots(s.robots);
+    if (s.twitterCard) setTwitterCard(s.twitterCard);
+  }, []);
+
+  const reloadSpecsDraft = useCallback(async (id: string) => {
+    const res = await pimApi.specifications(id);
+    const rows = (res.data ?? []) as Array<{
+      key?: string;
+      value?: string;
+      specKey?: string;
+      specValue?: string;
+      specGroup?: string | null;
+      group?: string | null;
+      sortOrder?: number | null;
+    }>;
+    setSpecRows(
+      rows.map((r, i) => ({
+        key: r.key ?? r.specKey ?? '',
+        value: r.value ?? r.specValue ?? '',
+        group: r.group ?? r.specGroup ?? undefined,
+        sortOrder: r.sortOrder ?? i,
+      })),
+    );
+  }, []);
+
   useEffect(() => {
     if (!productId) return;
     void pimApi.seo(productId).then((res) => {
@@ -601,33 +677,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       const rows = (res.data ?? []) as MediaRow[];
       setMediaRows(rows.map((r, i) => ({ ...r, sortOrder: r.sortOrder ?? i })));
     });
-    void pimApi.content(productId).then((res) => {
-      const rows = (res.data ?? []) as Array<{ section: string; items: unknown }>;
-      if (!rows.length) return;
-      const draft: Record<string, string> = {};
-      for (const row of rows) {
-        if (row.section === 'faqs') {
-          const items = Array.isArray(row.items) ? row.items : [];
-          draft.faqs = items
-            .map((item) => {
-              const o = item as { question?: string; answer?: string };
-              return `${o.question ?? ''}|${o.answer ?? ''}`;
-            })
-            .join('\n');
-        } else {
-          const items = Array.isArray(row.items) ? row.items : [];
-          draft[row.section] = items
-            .map((item) => {
-              if (typeof item === 'string') return item;
-              const o = item as { title?: string; text?: string; description?: string };
-              return o.title ?? o.text ?? o.description ?? '';
-            })
-            .filter(Boolean)
-            .join('\n');
-        }
-      }
-      setContentDraft((prev) => ({ ...DEFAULT_CONTENT_SECTIONS.reduce<Record<string, string>>((acc, s) => ({ ...acc, [s]: prev[s] ?? '' }), {}), ...draft }));
-    });
+    void reloadContentDraft(productId);
     void pimApi.compliance(productId).then((res) => {
       const c = res.data as Record<string, string | null | undefined> & { extra?: Record<string, unknown> } | null;
       if (!c) return;
@@ -662,7 +712,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       }
       setAttrValues(next);
     });
-  }, [productId]);
+  }, [productId, reloadContentDraft]);
 
   const applyTemplate = (t: ProductTemplate) => {
     setTemplateId(t.id);
@@ -936,35 +986,33 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     onError: (e) => setError(msg(e, 'Publish blocked — fix Product Health issues first')),
   });
 
-  const cancelAiJob = useCallback(async () => {
-    const id = aiJobId;
-    aiAbortRef.current?.abort();
-    aiAbortRef.current = null;
-    if (id) {
-      try {
-        await aiApi.cancelJob(id);
-      } catch {
-        /* ignore */
-      }
-    }
-    if (productId) forgetAiJob(productId);
-    setAiJobId(null);
-    setAiBusy(false);
-    setSuccess('AI generation cancelled');
-  }, [aiJobId, productId]);
-
   const finishProductCompleteJob = useCallback(
-    async (job: { status: string; result?: unknown; error?: string | null }) => {
+    async (job: AiJobRecord) => {
       if (!productId) return;
       if (job.status === 'completed') {
         const written =
           (job.result as { written?: string[] })?.written ??
           ((job.result as { output?: { written?: string[] } })?.output?.written ?? []);
+        await reloadContentDraft(productId);
+        if (written.includes('seo') || written.some((w) => w.startsWith('seo'))) {
+          await reloadSeoDraft(productId);
+        }
+        if (written.includes('specifications')) {
+          await reloadSpecsDraft(productId);
+        }
         await saveManager.invalidateProductTargets(productId);
         setAiFieldFlags((prev) => {
           const next = { ...prev };
-          for (const s of written.length ? written : DEFAULT_CONTENT_SECTIONS) {
+          const contentKeys = written.filter((w) => w.startsWith('content:')).map((w) => w.replace('content:', ''));
+          for (const s of contentKeys.length ? contentKeys : DEFAULT_CONTENT_SECTIONS) {
             next[`content:${s}`] = 'ai';
+          }
+          if (written.includes('seo')) {
+            next.metaTitle = 'ai';
+            next.metaDescription = 'ai';
+            next.focusKeyword = 'ai';
+            next.ogTitle = 'ai';
+            next.ogDescription = 'ai';
           }
           return next;
         });
@@ -980,40 +1028,22 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         setError(job.error || 'AI generation failed. Retry');
       }
     },
-    [productId, saveManager],
+    [productId, reloadContentDraft, reloadSeoDraft, reloadSpecsDraft, saveManager],
   );
 
-  // Resume in-flight AI job after refresh / tab return (job lifecycle ≠ browser)
+  useEffect(() => {
+    productCompleteAi.setOnComplete(finishProductCompleteJob);
+    return () => productCompleteAi.setOnComplete(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setOnComplete is stable
+  }, [finishProductCompleteJob]);
+
+  // Resume in-flight AI job after refresh / tab return
   useEffect(() => {
     if (!productId) return;
-    const remembered = recallAiJob(productId);
-    if (!remembered) return;
-    let cancelled = false;
-    const ac = new AbortController();
-    aiAbortRef.current = ac;
-    setAiBusy(true);
-    setAiJobId(remembered);
-    void (async () => {
-      try {
-        const job = await pollAiJob(remembered, { signal: ac.signal });
-        if (cancelled) return;
-        forgetAiJob(productId);
-        setAiJobId(null);
-        await finishProductCompleteJob(job);
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') return;
-        if (!cancelled) setError(msg(e, 'Could not resume AI job'));
-      } finally {
-        if (!cancelled) {
-          setAiBusy(false);
-          setAiJobId(null);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-      ac.abort();
-    };
+    void productCompleteAi.resume().catch((e) => {
+      if ((e as Error)?.name === 'AbortError') return;
+      setError(msg(e, 'Could not resume AI job'));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- resume once per productId mount
   }, [productId]);
 
@@ -1022,30 +1052,24 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       setError('Create the product draft first');
       return;
     }
-    setAiBusy(true);
     setError(null);
-    const ac = new AbortController();
-    aiAbortRef.current = ac;
-    const started = Date.now();
+
+    if (actionId === 'generate_complete' || (actionId !== 'alt_text' && actionId !== 'seo' && actionId !== 'improve_seo')) {
+      try {
+        await productCompleteAi.startProductComplete();
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') {
+          setSuccess('AI generation cancelled');
+        } else {
+          setError(msg(e, 'AI action failed. Retry'));
+        }
+      }
+      return;
+    }
+
+    setSyncAiBusy(true);
     try {
-      if (actionId === 'generate_complete' || (actionId !== 'alt_text' && actionId !== 'seo' && actionId !== 'improve_seo')) {
-        const job = await runProductCompleteJob(productId, {
-          signal: ac.signal,
-          onTick: (j) => setAiJobId(j.id),
-        });
-        setAiJobId(null);
-        // eslint-disable-next-line no-console
-        console.info(
-          JSON.stringify({
-            msg: 'ai_job_client',
-            productId,
-            jobId: job.id,
-            status: job.status,
-            durationMs: Date.now() - started,
-          }),
-        );
-        await finishProductCompleteJob(job);
-      } else if (actionId === 'alt_text') {
+      if (actionId === 'alt_text') {
         const imagesRes = await productsApi.listImages(productId);
         const imageList = (imagesRes.data ?? []) as Array<{ id: string; url: string; alt?: string | null }>;
         if (!imageList.length) {
@@ -1123,15 +1147,9 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         setStep('seo');
       }
     } catch (e) {
-      if ((e as Error)?.name === 'AbortError') {
-        setSuccess('AI generation cancelled');
-      } else {
-        setError(msg(e, 'AI action failed. Retry'));
-      }
+      setError(msg(e, 'AI action failed. Retry'));
     } finally {
-      setAiBusy(false);
-      setAiJobId(null);
-      aiAbortRef.current = null;
+      setSyncAiBusy(false);
     }
   };
 
@@ -3087,9 +3105,22 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       <AiAssistantDrawer
         step={step}
         onAction={onAiAction}
-        onCancel={() => void cancelAiJob()}
+        onCancel={async () => {
+          await productCompleteAi.cancel();
+          setSuccess('AI generation cancelled');
+        }}
+        onRetry={() => {
+          setError(null);
+          void productCompleteAi.retry().catch((e) => {
+            if ((e as Error)?.name === 'AbortError') return;
+            setError(msg(e, 'AI retry failed'));
+          });
+        }}
         busy={aiBusy}
         activeJobId={aiJobId}
+        stageLabel={productCompleteAi.stageLabel}
+        stage={productCompleteAi.stage}
+        jobError={productCompleteAi.error ?? (productCompleteAi.stage === 'failed' || productCompleteAi.stage === 'stuck' ? error : null)}
       />
       <BrandCreateDialog
         open={brandDialogOpen}

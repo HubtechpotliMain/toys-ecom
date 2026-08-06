@@ -84,6 +84,7 @@ export function useWizardSaveManager(opts: {
         queryClient.invalidateQueries({ queryKey: ['pim', 'intelligence', id] }),
         queryClient.invalidateQueries({ queryKey: ['pim', 'form', id] }),
         queryClient.invalidateQueries({ queryKey: ['product-preview', id] }),
+        queryClient.invalidateQueries({ queryKey: ['pim', 'content', id] }),
       ]);
     },
     [queryClient],

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { AI_ACTIONS_BY_STEP, type WizardStepId } from './wizard-config';
+import type { AiJobStage } from './WizardSaveManager';
 
 /**
  * Floating AI Assistant — one panel for all steps.
@@ -13,17 +14,27 @@ export function AiAssistantDrawer({
   step,
   onAction,
   onCancel,
+  onRetry,
   busy,
   activeJobId,
+  stageLabel,
+  stage,
+  jobError,
 }: {
   step: WizardStepId;
   onAction: (actionId: string) => void | Promise<void>;
-  onCancel?: () => void;
+  onCancel?: () => void | Promise<void>;
+  onRetry?: () => void | Promise<void>;
   busy?: boolean;
   activeJobId?: string | null;
+  stageLabel?: string;
+  stage?: AiJobStage;
+  jobError?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const actions = AI_ACTIONS_BY_STEP[step] ?? [];
+  const showFailure = Boolean(jobError) || stage === 'failed' || stage === 'stuck';
+  const showProgress = Boolean(busy) && !showFailure;
 
   return (
     <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
@@ -33,13 +44,25 @@ export function AiAssistantDrawer({
             <CardTitle className="text-sm">✨ AI</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {busy ? (
+            {showProgress ? (
               <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
-                <p>Generating… (job running in background)</p>
-                {activeJobId ? <p className="font-mono text-[10px] opacity-70">Job {activeJobId.slice(0, 8)}…</p> : null}
+                <p>{stageLabel || 'Generating…'}</p>
+                {activeJobId ? (
+                  <p className="font-mono text-[10px] opacity-70">Job {activeJobId.slice(0, 8)}…</p>
+                ) : null}
                 {onCancel ? (
-                  <Button type="button" variant="outline" size="sm" className="h-7 w-full" onClick={() => onCancel()}>
+                  <Button type="button" variant="outline" size="sm" className="h-7 w-full" onClick={() => void onCancel()}>
                     Cancel
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {showFailure ? (
+              <div className="space-y-2 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-900">
+                <p>{stage === 'stuck' ? 'Job stuck — Retry' : jobError || 'AI generation failed. Retry'}</p>
+                {onRetry ? (
+                  <Button type="button" variant="outline" size="sm" className="h-7 w-full" onClick={() => void onRetry()}>
+                    Retry
                   </Button>
                 ) : null}
               </div>

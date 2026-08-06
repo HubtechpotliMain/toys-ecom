@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { QUEUE_NAMES } from '../../../common/constants';
@@ -17,9 +18,25 @@ import { SeoAiService } from '../services/seo-ai.service';
 import type { CreateAiJobInput, AiJobPayload } from './ai-job.types';
 import { ProductCompleteService } from '../services/product-complete.service';
 
+export type AiJobStage =
+  | 'queued'
+  | 'generating_content'
+  | 'generating_seo'
+  | 'generating_faqs'
+  | 'saving'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+/**
+ * Unified AI job dispatcher: BullMQ when Redis is healthy, otherwise LocalExecutor.
+ * Never awaits processJob inside the HTTP request lifecycle.
+ */
 @Injectable()
 export class AiJobService implements OnModuleInit {
   private readonly logger = new Logger(AiJobService.name);
+  private readonly localQueue: AiJobPayload[] = [];
+  private localRunning = false;
 
   constructor(
     private readonly repo: AiPlatformRepository,
@@ -58,8 +75,25 @@ export class AiJobService implements OnModuleInit {
       throw new BadRequestException('product_complete jobs require metadata.productId');
     }
 
+    // One active Product Complete job per product
+    if (input.jobType === 'product_complete') {
+      const productId = String(input.metadata!.productId);
+      const [active] = await this.repo.findActiveProductCompleteJob(productId);
+      if (active) {
+        this.logger.log(
+          JSON.stringify({
+            msg: 'ai_job.duplicate_suppressed',
+            productId,
+            jobId: active.id,
+            status: active.status,
+          }),
+        );
+        return active;
+      }
+    }
+
     const correlationId = randomUUID();
-    const [job] = await this.repo.createJob({
+    const [created] = await this.repo.createJob({
       jobType: input.jobType,
       status: 'pending',
       priority: input.priority ?? 100,
@@ -77,11 +111,14 @@ export class AiJobService implements OnModuleInit {
       scheduledAt: input.scheduledAt ?? null,
       correlationId,
       createdBy: input.userId ?? null,
-      metadata: input.metadata ?? {},
+      metadata: {
+        ...(input.metadata ?? {}),
+        stage: 'queued' satisfies AiJobStage,
+      },
     });
 
     const payload: AiJobPayload = {
-      jobId: job!.id,
+      jobId: created!.id,
       jobType: input.jobType,
       module: input.module,
       feature: input.feature,
@@ -93,17 +130,96 @@ export class AiJobService implements OnModuleInit {
       metadata: input.metadata,
     };
 
+    await this.dispatch(payload);
+
+    const [canonical] = await this.repo.findJobById(created!.id);
+    return canonical ?? created!;
+  }
+
+  /** BullMQ or LocalExecutor — never blocks the caller on processJob. */
+  private async dispatch(payload: AiJobPayload) {
     if (this.queue.enabled) {
-      await this.queue.addJob(QUEUE_NAMES.AI, input.jobType, payload, {
-        priority: input.priority ?? 100,
-        attempts: input.maxAttempts ?? 3,
+      const bullJob = await this.queue.addJob(QUEUE_NAMES.AI, payload.jobType, payload, {
+        priority: 100,
+        attempts: 3,
         backoff: { type: 'exponential', delay: 1000 },
       });
-    } else {
-      await this.processJob(payload);
+      if (!bullJob) {
+        this.logger.warn(
+          JSON.stringify({
+            msg: 'ai_job.enqueue_dropped',
+            jobId: payload.jobId,
+            jobType: payload.jobType,
+          }),
+        );
+        await this.repo.updateJob(payload.jobId, {
+          status: 'failed',
+          error: 'Queue unavailable (Redis degraded or circuit open)',
+          completedAt: new Date(),
+          metadata: {
+            ...(payload.metadata ?? {}),
+            stage: 'failed' satisfies AiJobStage,
+          },
+        });
+        throw new ServiceUnavailableException(
+          'AI queue is unavailable. Check Redis, then Retry.',
+        );
+      }
+      this.logger.log(
+        JSON.stringify({
+          msg: 'ai_job.dispatched',
+          transport: 'bull',
+          jobId: payload.jobId,
+          jobType: payload.jobType,
+        }),
+      );
+      return;
     }
 
-    return job;
+    this.logger.log(
+      JSON.stringify({
+        msg: 'ai_job.dispatched',
+        transport: 'local',
+        jobId: payload.jobId,
+        jobType: payload.jobType,
+      }),
+    );
+    this.enqueueLocal(payload);
+  }
+
+  private enqueueLocal(payload: AiJobPayload) {
+    this.localQueue.push(payload);
+    this.pumpLocal();
+  }
+
+  private pumpLocal() {
+    if (this.localRunning) return;
+    this.localRunning = true;
+    setImmediate(() => {
+      void this.runLocalNext();
+    });
+  }
+
+  private async runLocalNext() {
+    try {
+      while (this.localQueue.length > 0) {
+        const payload = this.localQueue.shift()!;
+        try {
+          await this.processJob(payload);
+        } catch (err) {
+          this.logger.error(
+            JSON.stringify({
+              msg: 'ai_job.local_executor_error',
+              jobId: payload.jobId,
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          );
+        }
+      }
+    } finally {
+      this.localRunning = false;
+      if (this.localQueue.length > 0) this.pumpLocal();
+    }
   }
 
   list(params: { status?: string; limit?: number; offset?: number }) {
@@ -125,8 +241,18 @@ export class AiJobService implements OnModuleInit {
     const [updated] = await this.repo.updateJob(id, {
       status: 'cancelled',
       completedAt: new Date(),
+      metadata: {
+        ...((job.metadata as Record<string, unknown>) ?? {}),
+        stage: 'cancelled' satisfies AiJobStage,
+      },
     });
     return updated;
+  }
+
+  private async setStage(jobId: string, existingMeta: Record<string, unknown> | null | undefined, stage: AiJobStage) {
+    await this.repo.updateJob(jobId, {
+      metadata: { ...(existingMeta ?? {}), stage },
+    });
   }
 
   private async processJob(data: AiJobPayload) {
@@ -134,24 +260,35 @@ export class AiJobService implements OnModuleInit {
     if (!existing || existing.status === 'cancelled') return;
 
     const attempts = (existing.attempts ?? 0) + 1;
+    const baseMeta = {
+      ...((existing.metadata as Record<string, unknown>) ?? {}),
+      ...(data.metadata ?? {}),
+    };
     await this.repo.updateJob(data.jobId, {
       status: 'processing',
       attempts,
       startedAt: existing.startedAt ?? new Date(),
+      metadata: { ...baseMeta, stage: 'generating_content' satisfies AiJobStage },
     });
 
     try {
       if (data.jobType === 'product_complete') {
-        const productId = String(data.metadata?.productId ?? '');
+        const productId = String(data.metadata?.productId ?? baseMeta.productId ?? '');
         if (!productId) throw new BadRequestException('product_complete missing productId');
         const started = Date.now();
-        const written = await this.productComplete.generateComplete(productId, data.userId ?? '');
+        const written = await this.productComplete.generateComplete(productId, data.userId ?? '', {
+          onStage: async (stage) => {
+            await this.setStage(data.jobId, { ...baseMeta, productId }, stage);
+          },
+        });
         this.logger.log(
           JSON.stringify({
-            msg: 'ai_job.product_complete',
+            msg: 'ai_job.completed',
             jobId: data.jobId,
             productId,
             durationMs: Date.now() - started,
+            sections: (written as { written?: string[] })?.written ?? [],
+            provider: (written as { provider?: string })?.provider ?? null,
             ok: true,
           }),
         );
@@ -161,6 +298,7 @@ export class AiJobService implements OnModuleInit {
           processedItems: 1,
           result: written,
           completedAt: new Date(),
+          metadata: { ...baseMeta, productId, stage: 'completed' satisfies AiJobStage },
         });
         return;
       }
@@ -287,6 +425,7 @@ export class AiJobService implements OnModuleInit {
         error: message,
         deadLetterReason: deadLetter ? message : null,
         completedAt: deadLetter ? new Date() : null,
+        metadata: { ...baseMeta, stage: 'failed' satisfies AiJobStage },
       });
       if (!deadLetter) throw err;
     }

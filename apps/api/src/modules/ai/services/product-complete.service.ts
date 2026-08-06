@@ -56,12 +56,19 @@ export class ProductCompleteService {
     private readonly providers: ProviderManagerService,
   ) {}
 
-  async generateComplete(productId: string, adminUserId: string) {
+  async generateComplete(
+    productId: string,
+    adminUserId: string,
+    opts?: { onStage?: (stage: 'generating_content' | 'generating_seo' | 'generating_faqs' | 'saving') => Promise<void> },
+  ) {
+    const onStage = opts?.onStage ?? (async () => undefined);
     if (!this.providers.hasLiveProvider()) {
       throw new BadRequestException(
         'No live AI provider configured. Set OPENAI_API_KEY or GEMINI_API_KEY.',
       );
     }
+
+    await onStage('generating_content');
 
     const [product] = await this.repo.findProducts([productId]);
     if (!product) throw new NotFoundException('Product not found');
@@ -172,6 +179,7 @@ ${productWriterPrompt.userTemplate
     }
 
     // Structured PIM content sections (draft rows — never publish)
+    await onStage('generating_faqs');
     const contentSections: Array<[string, unknown]> = [
       ['summary', parsed.summary ? [parsed.summary] : null],
       ['key_features', parsed.key_features?.length ? parsed.key_features : null],
@@ -179,10 +187,12 @@ ${productWriterPrompt.userTemplate
       ['why_parents_love', parsed.why_parents_love?.length ? parsed.why_parents_love : null],
       ['safety', parsed.safety?.length ? parsed.safety : null],
       ['care', parsed.care?.length ? parsed.care : null],
-      ['whats_included', parsed.whats_included?.length ? parsed.whats_included : null],
+      // Canonical wizard key — map AI whats_included → box_contents
+      ['box_contents', parsed.whats_included?.length ? parsed.whats_included : null],
       ['faqs', parsed.faqs?.length ? parsed.faqs : null],
     ];
 
+    await onStage('saving');
     for (const [section, items] of contentSections) {
       if (!items) continue;
       await this.pim.upsertContent(productId, { section, items, ...aiFlag });
@@ -202,6 +212,7 @@ ${productWriterPrompt.userTemplate
 
     const seo = parsed.seo;
     if (seo && (seo.metaTitle || seo.metaDescription || seo.focusKeyword || seo.ogTitle || seo.ogDescription)) {
+      await onStage('generating_seo');
       await this.pim.upsertSeo(productId, {
         metaTitle: seo.metaTitle ?? null,
         metaDescription: seo.metaDescription ?? null,
@@ -212,6 +223,7 @@ ${productWriterPrompt.userTemplate
         ...aiFlag,
       });
       written.push('seo');
+      await onStage('saving');
     }
 
     const images = await this.repo.listProductImages(productId);

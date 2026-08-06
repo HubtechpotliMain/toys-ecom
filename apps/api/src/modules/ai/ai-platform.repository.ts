@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, ne, sql, gte } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql, gte } from 'drizzle-orm';
 import {
   aiCostDaily,
   aiJobs,
@@ -162,6 +162,22 @@ export class AiPlatformRepository {
 
   findJobById(id: string) {
     return this.db.select().from(aiJobs).where(eq(aiJobs.id, id)).limit(1);
+  }
+
+  /** One-active lock helper — pending/processing product_complete for a product. */
+  findActiveProductCompleteJob(productId: string) {
+    return this.db
+      .select()
+      .from(aiJobs)
+      .where(
+        and(
+          eq(aiJobs.jobType, 'product_complete'),
+          inArray(aiJobs.status, ['pending', 'processing']),
+          sql`${aiJobs.metadata}->>'productId' = ${productId}`,
+        ),
+      )
+      .orderBy(desc(aiJobs.createdAt))
+      .limit(1);
   }
 
   listJobs(params: { status?: string; limit?: number; offset?: number }) {
