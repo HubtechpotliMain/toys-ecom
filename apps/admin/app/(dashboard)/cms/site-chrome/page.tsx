@@ -451,8 +451,15 @@ export default function SiteChromeAdminPage() {
                 <Field label="Support email" value={form.contactEmail} onChange={(v) => patch('contactEmail', v)} />
                 <Field label="Phone" value={form.contactPhone} onChange={(v) => patch('contactPhone', v)} />
                 <Field label="Address" value={form.contactAddress} onChange={(v) => patch('contactAddress', v)} className="md:col-span-2" />
+                <Field label="GSTIN" value={form.contactGstin} onChange={(v) => patch('contactGstin', v)} />
                 <Field label="Business hours" value={form.businessHours} onChange={(v) => patch('businessHours', v)} />
                 <Field label="Copyright text" value={form.copyrightText} onChange={(v) => patch('copyrightText', v)} />
+                <Field
+                  label="Legal entity line (footer)"
+                  value={form.legalEntityText}
+                  onChange={(v) => patch('legalEntityText', v)}
+                  className="md:col-span-2"
+                />
                 <Field label="Made in text" value={form.madeInText} onChange={(v) => patch('madeInText', v)} />
                 <Field label="Version text" value={form.versionText} onChange={(v) => patch('versionText', v)} />
               </CardContent>

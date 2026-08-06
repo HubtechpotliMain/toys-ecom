@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { COMPANY } from '@/lib/company';
 import {
   buildContentMetadata,
   ContentPageShell,
@@ -37,7 +38,10 @@ export default function InvestorPage() {
         <SectionHeading title="Contact IR" />
         <dl>
           <InfoRow label="Email" value="investors@khilonaJunction.in" />
-          <InfoRow label="HQ" value="Bengaluru, India" />
+          <InfoRow label="Registered office" value={COMPANY.addressLine} />
+          <InfoRow label="Legal entity" value={COMPANY.legalEntity} />
+          <InfoRow label="GSTIN" value={COMPANY.gstin} />
+          <InfoRow label="Phone" value={COMPANY.phoneDisplay} />
           <InfoRow label="Updates" value="Shareholder updates shared privately with approved parties" />
         </dl>
         <div className="mt-6">

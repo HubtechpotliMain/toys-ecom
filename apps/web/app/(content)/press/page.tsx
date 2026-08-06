@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { COMPANY } from '@/lib/company';
 import {
   buildContentMetadata,
   ContentPageShell,
@@ -37,6 +38,10 @@ export default function PressPage() {
         <SectionHeading title="Media kit" description="Request logos, product photography guidelines, and founder bios." />
         <dl>
           <InfoRow label="Press email" value="press@khilonaJunction.in" />
+          <InfoRow label="Legal entity" value={COMPANY.legalEntity} />
+          <InfoRow label="Registered office" value={COMPANY.addressLine} />
+          <InfoRow label="Phone" value={COMPANY.phoneDisplay} />
+          <InfoRow label="GSTIN" value={COMPANY.gstin} />
           <InfoRow label="Response time" value="Within 2 business days" />
           <InfoRow label="Spokespeople" value="Founders & Head of Brand available for interviews" />
         </dl>

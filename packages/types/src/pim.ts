@@ -161,6 +161,7 @@ export interface ProductCompliance {
 
 export type ProductMediaRole =
   | 'thumbnail'
+  | 'primary'
   | 'gallery'
   | 'lifestyle'
   | 'hover'

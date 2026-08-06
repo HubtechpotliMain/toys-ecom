@@ -398,6 +398,7 @@ export const VariantBuilder = forwardRef<
         }
       }
 
+      const started = Date.now();
       const summary = await plmApi.applyVariantConfig(productId, {
         renames: currentDiff.renames.map((r) => ({ valueId: r.valueId, newValue: r.newValue })),
         adds: addsForApi,
@@ -406,14 +407,34 @@ export const VariantBuilder = forwardRef<
       });
       const data = summary.data as { created?: number; renamed?: number; added?: number; disabled?: number };
       setChipInputs({});
-      await reload();
-      toast(
-        'success',
-        `Saved variants — ${data?.created ?? 0} new, ${data?.added ?? 0} values, ${data?.renamed ?? 0} renamed`,
+
+      // Persist succeeded — reload is best-effort (persist ≠ reload)
+      try {
+        await reload();
+        toast(
+          'success',
+          `Saved variants — ${data?.created ?? 0} new, ${data?.added ?? 0} values, ${data?.renamed ?? 0} renamed`,
+        );
+      } catch {
+        toast(
+          'error',
+          'Saved successfully. Couldn\'t refresh preview. Retry',
+        );
+      }
+
+      // eslint-disable-next-line no-console
+      console.info(
+        JSON.stringify({
+          msg: 'variant_apply',
+          productId,
+          ok: true,
+          durationMs: Date.now() - started,
+          created: data?.created ?? 0,
+        }),
       );
       return true;
     } catch (e) {
-      toast('error', msg(e, 'Could not save variants'));
+      toast('error', msg(e, 'Could not save variants. Retry'));
       return false;
     } finally {
       setBusy(false);

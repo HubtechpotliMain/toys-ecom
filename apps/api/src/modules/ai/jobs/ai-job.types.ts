@@ -1,4 +1,8 @@
-export type AiJobType = 'gateway_complete' | 'bulk_prompt' | 'bulk_seo_product_meta';
+export type AiJobType =
+  | 'gateway_complete'
+  | 'bulk_prompt'
+  | 'bulk_seo_product_meta'
+  | 'product_complete';
 
 export type AiJobStatus =
   | 'pending'

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { COMPANY } from '@/lib/company';
 import {
   buildContentMetadata,
   ContentPageShell,
@@ -45,8 +46,17 @@ export default function SupportPage() {
       <div className="mt-12 rounded-3xl border border-border/70 bg-white p-6 shadow-soft md:p-8">
         <SectionHeading title="Reach us" />
         <dl>
-          <InfoRow label="Email" value={<a href="mailto:care@khilonaJunction.in" className="underline-offset-4 hover:underline">care@khilonaJunction.in</a>} />
-          <InfoRow label="Phone" value="+91 1800-123-5466 (Mon–Sat, 10:00–19:00 IST)" />
+          <InfoRow label="Email" value={<a href={`mailto:${COMPANY.emailCare}`} className="underline-offset-4 hover:underline">{COMPANY.emailCare}</a>} />
+          <InfoRow
+            label="Phone"
+            value={
+              <a href={`tel:${COMPANY.phoneTel}`} className="underline-offset-4 hover:underline">
+                {COMPANY.phoneDisplay} ({COMPANY.hours})
+              </a>
+            }
+          />
+          <InfoRow label="Office" value={COMPANY.addressLine} />
+          <InfoRow label="GSTIN" value={COMPANY.gstin} />
           <InfoRow label="Average reply" value="Under 4 business hours on email" />
           <InfoRow
             label="Account help"

@@ -9,6 +9,7 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { cmsApi } from '@/lib/api';
+import { COMPANY } from '@/lib/company';
 import {
   ContentPageShell,
   SectionHeading,
@@ -97,13 +98,19 @@ export function ContactClient() {
           <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-soft">
             <SectionHeading title="Station details" />
             <dl>
-              <InfoRow label="Email" value="care@khilonaJunction.in" />
-              <InfoRow label="Phone" value="+91 1800-123-5466" />
+              <InfoRow label="Email" value={COMPANY.emailCare} />
               <InfoRow
-                label="Office"
-                value="Khilona Junction HQ, 4th Floor, Playhouse Hub, Bengaluru, Karnataka 560001"
+                label="Phone"
+                value={
+                  <a href={`tel:${COMPANY.phoneTel}`} className="underline-offset-4 hover:underline">
+                    {COMPANY.phoneDisplay}
+                  </a>
+                }
               />
-              <InfoRow label="Hours" value="Mon–Sat, 10:00–19:00 IST" />
+              <InfoRow label="Office" value={COMPANY.addressLine} />
+              <InfoRow label="GSTIN" value={COMPANY.gstin} />
+              <InfoRow label="Legal entity" value={COMPANY.legalEntity} />
+              <InfoRow label="Hours" value={COMPANY.hours} />
             </dl>
           </div>
           <FeatureCard

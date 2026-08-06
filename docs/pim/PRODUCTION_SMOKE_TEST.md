@@ -136,6 +136,8 @@ Charter: [`docs/business/SPRINT_CHARTER.md`](../business/SPRINT_CHARTER.md) · A
 
 ## Related
 
+- [`docs/pim/WIZARD_MEDIA_SMOKE.md`](./WIZARD_MEDIA_SMOKE.md) — MediaResolver + WizardSaveManager + AI jobs
+- [`docs/architecture/ADR-012-wizard-infrastructure-freeze.md`](../architecture/ADR-012-wizard-infrastructure-freeze.md)
 - [`docs/business/FOUNDER_DASHBOARD.md`](../business/FOUNDER_DASHBOARD.md)
 - [`docs/pim/POST_PLATFORM_ROADMAP.md`](./POST_PLATFORM_ROADMAP.md)
 - Principle: [`docs/business/ENGINEERING_PRINCIPLE.md`](../business/ENGINEERING_PRINCIPLE.md)

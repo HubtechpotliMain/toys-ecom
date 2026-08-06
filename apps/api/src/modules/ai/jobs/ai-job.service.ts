@@ -15,6 +15,7 @@ import { AiGatewayService } from '../gateway/ai-gateway.service';
 import type { SeoMetaField } from '../services/seo-ai.service';
 import { SeoAiService } from '../services/seo-ai.service';
 import type { CreateAiJobInput, AiJobPayload } from './ai-job.types';
+import { ProductCompleteService } from '../services/product-complete.service';
 
 @Injectable()
 export class AiJobService implements OnModuleInit {
@@ -24,6 +25,7 @@ export class AiJobService implements OnModuleInit {
     private readonly repo: AiPlatformRepository,
     private readonly gateway: AiGatewayService,
     private readonly seoAi: SeoAiService,
+    private readonly productComplete: ProductCompleteService,
     private readonly queue: QueueService,
     private readonly config: AppConfigService,
   ) {}
@@ -51,6 +53,9 @@ export class AiJobService implements OnModuleInit {
     }
     if (input.jobType === 'gateway_complete' && !input.promptSlug && !input.promptVersionId) {
       throw new BadRequestException('gateway_complete jobs require a prompt');
+    }
+    if (input.jobType === 'product_complete' && !input.metadata?.productId) {
+      throw new BadRequestException('product_complete jobs require metadata.productId');
     }
 
     const correlationId = randomUUID();
@@ -136,6 +141,30 @@ export class AiJobService implements OnModuleInit {
     });
 
     try {
+      if (data.jobType === 'product_complete') {
+        const productId = String(data.metadata?.productId ?? '');
+        if (!productId) throw new BadRequestException('product_complete missing productId');
+        const started = Date.now();
+        const written = await this.productComplete.generateComplete(productId, data.userId ?? '');
+        this.logger.log(
+          JSON.stringify({
+            msg: 'ai_job.product_complete',
+            jobId: data.jobId,
+            productId,
+            durationMs: Date.now() - started,
+            ok: true,
+          }),
+        );
+        await this.repo.updateJob(data.jobId, {
+          status: 'completed',
+          progress: 100,
+          processedItems: 1,
+          result: written,
+          completedAt: new Date(),
+        });
+        return;
+      }
+
       if (data.jobType === 'gateway_complete') {
         const result = await this.gateway.complete({
           module: data.module,

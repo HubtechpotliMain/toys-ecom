@@ -6,6 +6,7 @@ import {
   DEFAULT_TRUSTED_BRANDS_CONFIG,
   SITE_CHROME_SETTING_KEY,
   adventureSectionConfigSchema,
+  normalizeSiteChromeContact,
   replaceAdventureSectionSchema,
   replaceShopByCategorySchema,
   replaceTrustedBrandsSchema,
@@ -1027,17 +1028,19 @@ export class CmsService {
     if (!raw) return { ...DEFAULT_SITE_CHROME };
     try {
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      return siteChromeSchema.parse({
-        ...DEFAULT_SITE_CHROME,
-        ...parsed,
-        columns: parsed.columns?.length ? parsed.columns : DEFAULT_SITE_CHROME.columns,
-        brands: parsed.brands?.length ? parsed.brands : DEFAULT_SITE_CHROME.brands,
-        payments: parsed.payments?.length ? parsed.payments : DEFAULT_SITE_CHROME.payments,
-        social: parsed.social?.length ? parsed.social : DEFAULT_SITE_CHROME.social,
-        newsletterBenefits: parsed.newsletterBenefits?.length
-          ? parsed.newsletterBenefits
-          : DEFAULT_SITE_CHROME.newsletterBenefits,
-      });
+      return normalizeSiteChromeContact(
+        siteChromeSchema.parse({
+          ...DEFAULT_SITE_CHROME,
+          ...parsed,
+          columns: parsed.columns?.length ? parsed.columns : DEFAULT_SITE_CHROME.columns,
+          brands: parsed.brands?.length ? parsed.brands : DEFAULT_SITE_CHROME.brands,
+          payments: parsed.payments?.length ? parsed.payments : DEFAULT_SITE_CHROME.payments,
+          social: parsed.social?.length ? parsed.social : DEFAULT_SITE_CHROME.social,
+          newsletterBenefits: parsed.newsletterBenefits?.length
+            ? parsed.newsletterBenefits
+            : DEFAULT_SITE_CHROME.newsletterBenefits,
+        }),
+      );
     } catch {
       return { ...DEFAULT_SITE_CHROME };
     }

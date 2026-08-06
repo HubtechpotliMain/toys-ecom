@@ -57,13 +57,18 @@ export const siteChromeSchema = z.object({
   payments: z.array(siteChromePaymentSchema).max(20).default([]),
   social: z.array(siteChromeSocialSchema).max(12).default([]),
   contactEmail: z.string().max(120).default('care@khilonaJunction.in'),
-  contactPhone: z.string().max(60).default('+91 1800-123-5466'),
+  contactPhone: z.string().max(60).default('+91 94303 96688'),
   contactAddress: z
     .string()
     .max(300)
-    .default('Khilona Junction HQ, Bengaluru, Karnataka'),
+    .default('C-52A, LGF, Kalkaji, New Delhi 110019'),
+  contactGstin: z.string().max(20).default('07EPFK1839K1ZL'),
   businessHours: z.string().max(120).default('Mon–Sat, 10:00–19:00 IST'),
   copyrightText: z.string().max(200).default('Khilona Junction'),
+  legalEntityText: z
+    .string()
+    .max(200)
+    .default('Khilona Junction is under Matosia Infotech'),
   madeInText: z.string().max(120).default('Made with ♥ in India'),
   versionText: z.string().max(40).default('Version 1.0'),
 });
@@ -71,6 +76,37 @@ export const siteChromeSchema = z.object({
 export type SiteChromeConfig = z.infer<typeof siteChromeSchema>;
 
 export const SITE_CHROME_SETTING_KEY = 'site.chrome';
+
+/** Placeholder contact values from earlier demos — replace with current company identity. */
+const STALE_CONTACT_PHONES = new Set([
+  '+91 1800-123-5466',
+  '1800-123-5466',
+  '+9118001235466',
+]);
+const STALE_CONTACT_ADDRESSES = new Set([
+  'Khilona Junction HQ, Bengaluru, Karnataka',
+  'Khilona Junction HQ, 4th Floor, Playhouse Hub, Bengaluru, Karnataka 560001',
+]);
+const STALE_GSTINS = new Set(['29AAAAA0000A1Z5']);
+
+export function normalizeSiteChromeContact(chrome: SiteChromeConfig): SiteChromeConfig {
+  return {
+    ...chrome,
+    contactPhone: STALE_CONTACT_PHONES.has(chrome.contactPhone)
+      ? DEFAULT_SITE_CHROME.contactPhone
+      : chrome.contactPhone,
+    contactAddress: STALE_CONTACT_ADDRESSES.has(chrome.contactAddress)
+      ? DEFAULT_SITE_CHROME.contactAddress
+      : chrome.contactAddress,
+    contactGstin:
+      !chrome.contactGstin || STALE_GSTINS.has(chrome.contactGstin)
+        ? DEFAULT_SITE_CHROME.contactGstin
+        : chrome.contactGstin,
+    legalEntityText: chrome.legalEntityText?.trim()
+      ? chrome.legalEntityText
+      : DEFAULT_SITE_CHROME.legalEntityText,
+  };
+}
 
 export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
   brandTagline: 'Where every toy begins a journey',
@@ -166,10 +202,12 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     { label: 'Twitter', href: 'https://twitter.com/', icon: 'twitter', enabled: true },
   ],
   contactEmail: 'care@khilonaJunction.in',
-  contactPhone: '+91 1800-123-5466',
-  contactAddress: 'Khilona Junction HQ, Bengaluru, Karnataka',
+  contactPhone: '+91 94303 96688',
+  contactAddress: 'C-52A, LGF, Kalkaji, New Delhi 110019',
+  contactGstin: '07EPFK1839K1ZL',
   businessHours: 'Mon–Sat, 10:00–19:00 IST',
   copyrightText: 'Khilona Junction',
+  legalEntityText: 'Khilona Junction is under Matosia Infotech',
   madeInText: 'Made with ♥ in India',
   versionText: 'Version 1.0',
 };

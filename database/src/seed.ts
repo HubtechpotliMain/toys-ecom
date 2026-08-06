@@ -217,7 +217,7 @@ async function seed() {
     .values([
       { key: 'store_name', value: 'Toy E-com', type: 'string', isPublic: true },
       { key: 'store_email', value: 'support@toyecom.com', type: 'string', isPublic: true },
-      { key: 'gstin', value: '29AAAAA0000A1Z5', type: 'string', isPublic: false },
+      { key: 'gstin', value: '07EPFK1839K1ZL', type: 'string', isPublic: true },
       { key: 'free_shipping_threshold', value: '999', type: 'number', isPublic: true },
     ])
     .onConflictDoNothing();

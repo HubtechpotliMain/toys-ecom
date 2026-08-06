@@ -7,6 +7,7 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { SettingsModule } from '../settings/settings.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { RecommendationsModule } from '../recommendations/recommendations.module';
+import { PimModule } from '../pim/pim.module';
 import { PlmGovernanceRepository } from './governance/plm-governance.repository';
 import { AdminNotificationService } from './governance/admin-notification.service';
 import { ProductQualityService } from './governance/product-quality.service';
@@ -31,6 +32,7 @@ import { ProductValidationService } from './intelligence/product-validation.serv
     forwardRef(() => PricingModule),
     forwardRef(() => RecommendationsModule),
     forwardRef(() => ProductAnalyticsModule),
+    forwardRef(() => PimModule),
   ],
   controllers: [PlmController],
   providers: [

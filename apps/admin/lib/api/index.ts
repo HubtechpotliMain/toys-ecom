@@ -284,10 +284,14 @@ export const aiApi = {
   job: (id: string) => apiClient.get(`/ai/jobs/${id}`),
   createJob: (data: unknown) => apiClient.post('/ai/jobs', data),
   cancelJob: (id: string) => apiClient.post(`/ai/jobs/${id}/cancel`, {}),
+  /** Async product complete — returns { id, jobId, status, async: true }. Poll via job(). */
+  enqueueProductComplete: (data: { productId: string }) =>
+    apiClient.post('/ai/services/product/generate-complete', data),
+  /** @deprecated Prefer enqueueProductComplete + poll; kept as alias. */
+  generateCompleteProduct: (data: { productId: string }) =>
+    apiClient.post('/ai/services/product/generate-complete', data),
   productContent: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/product/content', data),
-  generateCompleteProduct: (data: { productId: string }) =>
-    apiClient.post('/ai/services/product/generate-complete', data, AI_REQUEST_OPTS),
   seoProductMeta: (data: { productId: string; fields: string[] }) =>
     apiClient.post('/ai/services/seo/product-meta', data, AI_REQUEST_OPTS),
   bulkSeoProductMeta: (data: { productIds: string[]; fields: string[] }) =>

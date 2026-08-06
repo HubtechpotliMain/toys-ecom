@@ -7,6 +7,7 @@ import { SettingsService } from '../settings/settings.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
 import { MarketingEventBusService } from '../marketing/events/marketing-event-bus.service';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
+import { MediaResolverService } from '../pim/media-resolver.service';
 
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
@@ -20,6 +21,7 @@ export class CartService {
     private readonly settings: SettingsService,
     private readonly analytics: ProductAnalyticsService,
     private readonly marketingBus: MarketingEventBusService,
+    private readonly mediaResolver: MediaResolverService,
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
     private readonly cxEvents?: CxEventPublisher,
   ) {}
@@ -190,9 +192,9 @@ export class CartService {
     const variantIds = Array.from(new Set([...rows.map((r) => r.variant.id), ...savedRows.map((r) => r.variant.id)]));
     const productIds = Array.from(new Set([...rows.map((r) => r.product.id), ...savedRows.map((r) => r.product.id)]));
 
-    const [inventories, images] = await Promise.all([
+    const [inventories, mediaByProduct] = await Promise.all([
       this.repo.getInventories(variantIds),
-      this.repo.getProductImages(productIds),
+      this.mediaResolver.resolveMedia(productIds),
     ]);
 
     const inventoryByVariantId = new Map(
@@ -200,8 +202,8 @@ export class CartService {
     );
 
     const imageByProductId = new Map<string, { url: string }>();
-    for (const img of images) {
-      if (!imageByProductId.has(img.productId)) imageByProductId.set(img.productId, { url: img.url });
+    for (const [productId, media] of mediaByProduct) {
+      if (media.thumbnail) imageByProductId.set(productId, { url: media.thumbnail });
     }
 
     const items = await Promise.all(rows.map((r) => this.mapCartItem(r, inventoryByVariantId, imageByProductId)));

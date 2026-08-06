@@ -5,7 +5,6 @@ import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { ProductAiService } from './services/product-ai.service';
-import { ProductCompleteService } from './services/product-complete.service';
 import { SeoAiService } from './services/seo-ai.service';
 import { AiJobService } from './jobs/ai-job.service';
 import { MarketingAiService } from './services/marketing-ai.service';
@@ -95,7 +94,6 @@ class ImageMediaMetadataDto {
 export class AiServicesController {
   constructor(
     private readonly product: ProductAiService,
-    private readonly productComplete: ProductCompleteService,
     private readonly seo: SeoAiService,
     private readonly marketing: MarketingAiService,
     private readonly translation: TranslationAiService,
@@ -115,8 +113,16 @@ export class AiServicesController {
 
   @RequirePermissions('ai:write')
   @Post('product/generate-complete')
-  generateCompleteProduct(@Body() dto: ProductCompleteDto, @CurrentUser() admin: JwtPayload) {
-    return this.productComplete.generateComplete(dto.productId, admin.sub);
+  async generateCompleteProduct(@Body() dto: ProductCompleteDto, @CurrentUser() admin: JwtPayload) {
+    const job = await this.jobs.enqueue({
+      jobType: 'product_complete',
+      module: 'product',
+      feature: 'complete_writer',
+      userId: admin.sub,
+      metadata: { productId: dto.productId },
+      maxAttempts: 2,
+    });
+    return { id: job!.id, jobId: job!.id, status: job!.status, async: true };
   }
 
   @RequirePermissions('ai:seo:write')

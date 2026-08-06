@@ -25,10 +25,14 @@ import {
   users,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
+import { MediaResolverService } from '../pim/media-resolver.service';
 
 @Injectable()
 export class CatalogRepository {
-  constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
+    private readonly mediaResolver: MediaResolverService,
+  ) {}
   private get db() { return this.drizzle.db; }
 
   listCategories() { return this.db.select().from(categories).where(and(isNull(categories.deletedAt), eq(categories.isActive, true))).orderBy(asc(categories.sortOrder)); }
@@ -553,12 +557,8 @@ export class CatalogRepository {
     const ids = rows.map((r) => r.id);
     const brandIds = [...new Set(rows.map((r) => r.brandId).filter(Boolean))] as string[];
     const categoryIds = [...new Set(rows.map((r) => r.categoryId).filter(Boolean))] as string[];
-    const [images, brandRows, categoryRows, variantRows] = await Promise.all([
-      this.db
-        .select({ productId: productImages.productId, url: productImages.url })
-        .from(productImages)
-        .where(inArray(productImages.productId, ids))
-        .orderBy(asc(productImages.sortOrder)),
+    const [mediaByProduct, brandRows, categoryRows, variantRows] = await Promise.all([
+      this.mediaResolver.resolveMedia(ids),
       brandIds.length
         ? this.db
             .select({ id: brands.id, name: brands.name, slug: brands.slug })
@@ -579,10 +579,6 @@ export class CatalogRepository {
         .from(productVariants)
         .where(inArray(productVariants.productId, ids)),
     ]);
-    const imageByProduct = new Map<string, string>();
-    for (const img of images) {
-      if (!imageByProduct.has(img.productId)) imageByProduct.set(img.productId, img.url);
-    }
     const brandById = new Map(brandRows.map((b) => [b.id, b]));
     const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
     const hasVariant = new Set(variantRows.map((v) => v.productId));
@@ -604,7 +600,7 @@ export class CatalogRepository {
         category: category
           ? { id: category.id, name: category.name, slug: category.slug }
           : { id: p.categoryId ?? '', name: 'Category', slug: 'category' },
-        thumbnailUrl: imageByProduct.get(p.id) ?? null,
+        thumbnailUrl: mediaByProduct.get(p.id)?.thumbnail ?? null,
         pricing: {
           sellingPrice: price,
           mrp: compare,

@@ -15,6 +15,7 @@ import { ProductRelationshipService } from './intelligence/product-relationship.
 import { ImportExportService } from './intelligence/import-export.service';
 import { ProductValidationService } from './intelligence/product-validation.service';
 import type { LeaderboardType } from '@repo/types';
+import { MediaResolverService } from '../pim/media-resolver.service';
 
 function computeHealth(input: {
   hasImages: boolean;
@@ -138,6 +139,7 @@ export class PlmService {
     private readonly relationships: ProductRelationshipService,
     private readonly importExport: ImportExportService,
     private readonly validation: ProductValidationService,
+    private readonly mediaResolver: MediaResolverService,
   ) {}
 
   async dashboard(): Promise<PlmDashboardResponse> {
@@ -202,9 +204,11 @@ export class PlmService {
     ]);
 
     const ids = rows.map((r) => r.id);
-    const images = await this.repo.primaryImages(ids);
+    const mediaByProduct = await this.mediaResolver.resolveMedia(ids);
     const imageByProduct = new Map<string, string>();
-    for (const img of images) if (!imageByProduct.has(img.productId)) imageByProduct.set(img.productId, img.url);
+    for (const [id, media] of mediaByProduct) {
+      if (media.thumbnail) imageByProduct.set(id, media.thumbnail);
+    }
 
     const data = await Promise.all(
       rows.map(async (r) => {

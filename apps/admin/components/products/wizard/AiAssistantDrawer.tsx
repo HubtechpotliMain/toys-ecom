@@ -12,11 +12,15 @@ import { AI_ACTIONS_BY_STEP, type WizardStepId } from './wizard-config';
 export function AiAssistantDrawer({
   step,
   onAction,
+  onCancel,
   busy,
+  activeJobId,
 }: {
   step: WizardStepId;
   onAction: (actionId: string) => void | Promise<void>;
+  onCancel?: () => void;
   busy?: boolean;
+  activeJobId?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const actions = AI_ACTIONS_BY_STEP[step] ?? [];
@@ -30,9 +34,15 @@ export function AiAssistantDrawer({
           </CardHeader>
           <CardContent className="space-y-2">
             {busy ? (
-              <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
-                Generating… ≈ 15 sec
-              </p>
+              <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                <p>Generating… (job running in background)</p>
+                {activeJobId ? <p className="font-mono text-[10px] opacity-70">Job {activeJobId.slice(0, 8)}…</p> : null}
+                {onCancel ? (
+                  <Button type="button" variant="outline" size="sm" className="h-7 w-full" onClick={() => onCancel()}>
+                    Cancel
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
             {actions.length === 0 ? (
               <p className="text-xs text-muted-foreground">No AI actions for this step. Continue filling fields.</p>
@@ -61,7 +71,6 @@ export function AiAssistantDrawer({
         size="sm"
         className="h-9 rounded-full px-3 text-xs shadow-md"
         onClick={() => setOpen((v) => !v)}
-        disabled={busy}
         aria-label="AI"
       >
         {busy ? '…' : '✨ AI'}

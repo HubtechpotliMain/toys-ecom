@@ -6,8 +6,6 @@ import {
   brands,
   categories,
   collectionProducts,
-  mediaAssets,
-  productImages,
   productSpecifications,
   productVariants,
   products,
@@ -26,6 +24,7 @@ import { toPDPView } from '@repo/types';
 import { DRIZZLE } from '../../common/constants';
 import { PimRepository } from './pim.repository';
 import { ProductIntelligenceService } from './product-intelligence.service';
+import { MediaResolverService } from './media-resolver.service';
 
 /**
  * Assembles ProductView from catalog + PIM tables.
@@ -38,6 +37,7 @@ export class ProductViewAssembler {
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
     private readonly repo: PimRepository,
     private readonly intelligence: ProductIntelligenceService,
+    private readonly mediaResolver: MediaResolverService,
   ) {}
 
   private get db() {
@@ -75,24 +75,24 @@ export class ProductViewAssembler {
       ? (await this.db.select().from(brands).where(eq(brands.id, p.brandId)).limit(1))[0] ?? null
       : null;
 
-    const [ext, seo, compliance, contentRows, gifting, searchMeta, mediaRows, attrValues, intel] = await Promise.all([
-      this.repo.getExtension(productId),
-      this.repo.getSeo(productId),
-      this.repo.getCompliance(productId),
-      this.repo.getContent(productId),
-      this.repo.getGifting(productId),
-      this.repo.getSearchMeta(productId),
-      this.repo.getMedia(productId),
-      this.repo.getAttributeValuesForProduct(productId),
-      this.repo.getIntelligence(productId),
-    ]);
+    const [ext, seo, compliance, contentRows, gifting, searchMeta, attrValues, intel, resolvedMediaMap] =
+      await Promise.all([
+        this.repo.getExtension(productId),
+        this.repo.getSeo(productId),
+        this.repo.getCompliance(productId),
+        this.repo.getContent(productId),
+        this.repo.getGifting(productId),
+        this.repo.getSearchMeta(productId),
+        this.repo.getAttributeValuesForProduct(productId),
+        this.repo.getIntelligence(productId),
+        this.mediaResolver.resolveMedia([productId]),
+      ]);
 
     const variants = await this.db.select().from(productVariants).where(eq(productVariants.productId, productId));
     const specs = await this.db
       .select()
       .from(productSpecifications)
       .where(eq(productSpecifications.productId, productId));
-    const images = await this.db.select().from(productImages).where(eq(productImages.productId, productId));
     const collections = await this.db
       .select({ collectionId: collectionProducts.collectionId })
       .from(collectionProducts)
@@ -132,46 +132,17 @@ export class ProductViewAssembler {
       discountPercent: discount,
     };
 
-    const media =
-      mediaRows.length > 0
-        ? await (async () => {
-            const assetIds = [...new Set(mediaRows.map((m) => m.assetId))];
-            const assets =
-              assetIds.length > 0
-                ? await this.db
-                    .select({
-                      id: mediaAssets.id,
-                      publicUrl: mediaAssets.publicUrl,
-                      altText: mediaAssets.altText,
-                    })
-                    .from(mediaAssets)
-                    .where(inArray(mediaAssets.id, assetIds))
-                : [];
-            const assetById = new Map(assets.map((a) => [a.id, a]));
-            return mediaRows.map((m) => {
-              const asset = assetById.get(m.assetId);
-              return {
-                id: m.id,
-                productId: m.productId,
-                assetId: m.assetId,
-                role: m.role,
-                variantId: m.variantId,
-                sortOrder: m.sortOrder,
-                url: asset?.publicUrl,
-                alt: asset?.altText ?? null,
-              };
-            });
-          })()
-        : images.map((img, i) => ({
-            id: img.id,
-            productId,
-            assetId: img.id,
-            role: i === 0 ? 'thumbnail' : 'gallery',
-            variantId: img.variantId,
-            sortOrder: img.sortOrder,
-            url: img.url,
-            alt: img.alt ?? null,
-          }));
+    const resolved = resolvedMediaMap.get(productId);
+    const media = (resolved?.items ?? []).map((m) => ({
+      id: m.id,
+      productId: m.productId,
+      assetId: m.assetId,
+      role: m.role,
+      variantId: m.variantId,
+      sortOrder: m.sortOrder,
+      url: m.url,
+      alt: m.alt,
+    }));
 
     const attributesView: ProductViewAttribute[] = attrValues.map((a) => {
       const def = attrById.get(a.attributeId);
@@ -246,8 +217,8 @@ export class ProductViewAssembler {
 
     const conversionReadiness = this.computeConversionReadiness({
       hasReviews: (p.reviewCount ?? 0) > 0,
-      hasVideo: media.some((m) => m.role === 'video'),
-      hasLifestyle: media.some((m) => m.role === 'lifestyle'),
+      hasVideo: resolved?.hasVideo ?? media.some((m) => m.role === 'video'),
+      hasLifestyle: (resolved?.lifestyle.length ?? 0) > 0 || media.some((m) => m.role === 'lifestyle'),
       hasRichContent: content.length >= 2,
       hasVariants: variants.length > 0,
       hasRelated: false,

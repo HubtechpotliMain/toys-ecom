@@ -21,10 +21,10 @@ const STORES = [
     hours: '11:00 – 21:30',
   },
   {
-    name: 'Khilona Junction — Connaught Place',
+    name: 'Khilona Junction — Kalkaji (Registered Office)',
     city: 'New Delhi',
-    address: 'Inner Circle, Connaught Place, New Delhi 110001',
-    hours: '10:30 – 21:00',
+    address: 'C-52A, LGF, Kalkaji, New Delhi 110019',
+    hours: 'Mon–Sat, 10:00 – 19:00',
   },
   {
     name: 'Khilona Junction — Jubilee Hills',

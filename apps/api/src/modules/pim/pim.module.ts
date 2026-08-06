@@ -9,6 +9,7 @@ import { CatalogRulesService } from './catalog-rules.service';
 import { ProductViewAssembler } from './product-view.assembler';
 import { PimDualWriteService } from './pim-dual-write.service';
 import { ProductLifecycleEvents } from './product-lifecycle.events';
+import { MediaResolverService } from './media-resolver.service';
 
 @Module({
   imports: [forwardRef(() => SearchModule)],
@@ -22,7 +23,16 @@ import { ProductLifecycleEvents } from './product-lifecycle.events';
     ProductViewAssembler,
     PimDualWriteService,
     ProductLifecycleEvents,
+    MediaResolverService,
   ],
-  exports: [PimService, PimRepository, ProductIntelligenceService, DynamicFormService, CatalogRulesService, ProductViewAssembler],
+  exports: [
+    PimService,
+    PimRepository,
+    ProductIntelligenceService,
+    DynamicFormService,
+    CatalogRulesService,
+    ProductViewAssembler,
+    MediaResolverService,
+  ],
 })
 export class PimModule {}

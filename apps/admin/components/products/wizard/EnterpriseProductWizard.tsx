@@ -33,7 +33,7 @@ import { SkuConflictCard, type SkuConflictInfo } from './SkuConflictCard';
 import { COUNTRY_OPTIONS, toCountryCode } from '@/lib/countries';
 import { ApiError } from '@/lib/api-client';
 import { WizardLeftNav, type StepStatus } from './WizardLeftNav';
-import { StickyActionBar, type SaveIndicator } from './StickyActionBar';
+import { StickyActionBar } from './StickyActionBar';
 import { WizardHeader } from './WizardHeader';
 import { SummaryHealthRail } from './SummaryHealthRail';
 import { ChipMultiSelect } from './ChipMultiSelect';
@@ -42,6 +42,14 @@ import { SectionCard } from './SectionCard';
 import { WizardCommandPalette } from './WizardCommandPalette';
 import { WizardOnboarding } from './WizardOnboarding';
 import { PublishSuccessScreen, ReviewModePanel } from './ReviewModePanel';
+import {
+  applyIfChanged,
+  forgetAiJob,
+  pollAiJob,
+  recallAiJob,
+  runProductCompleteJob,
+  useWizardSaveManager,
+} from './WizardSaveManager';
 import { useRegisterUnsavedWork } from '@/lib/unsaved-work';
 import { useAdminShell } from '@/lib/admin-shell-context';
 import {
@@ -127,12 +135,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
   const [viewport, setViewport] = useState<'desktop' | 'mobile' | 'tablet'>('desktop');
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiJobId, setAiJobId] = useState<string | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
   const [uiMode, setUiMode] = useState<WizardUiMode>('guided');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [saveIndicator, setSaveIndicator] = useState<SaveIndicator>('saved');
-  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [visitedSteps, setVisitedSteps] = useState<Set<WizardStepId>>(() => new Set([productId ? 'basic' : 'template']));
   const [justCompleted, setJustCompleted] = useState<WizardStepId | null>(null);
   const [exitWarn, setExitWarn] = useState<{ message: string; next: WizardStepId } | null>(null);
@@ -144,8 +151,27 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
   const variantBuilderRef = useRef<VariantBuilderHandle>(null);
+  const runSaveRef = useRef<() => Promise<void>>(async () => undefined);
 
   const { applyWizardFirstVisitCollapse } = useAdminShell();
+
+  const saveManager = useWizardSaveManager({
+    productId,
+    queryClient: qc,
+    onAutosave: async () => {
+      await runSaveRef.current();
+    },
+  });
+  const {
+    indicator: saveIndicator,
+    dirty,
+    lastSavedAt,
+    lastError: saveLastError,
+    markDirty,
+    markFieldDirty,
+    markSavedLocal: markSaved,
+    run: runSave,
+  } = saveManager;
 
   useEffect(() => {
     setUiMode(getWizardUiMode());
@@ -164,18 +190,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     });
   }, []);
 
-  useRegisterUnsavedWork('product-wizard', dirty);
-
-  const markDirty = useCallback(() => {
-    setDirty(true);
-    setSaveIndicator('unsaved');
-  }, []);
-
-  const markSaved = useCallback(() => {
-    setDirty(false);
-    setSaveIndicator('saved');
-    setLastSavedAt(Date.now());
-  }, []);
+  useRegisterUnsavedWork('product-wizard', dirty || saveManager.saving || aiBusy);
 
   // Basic fields (identity only — not toy-specific)
   const [name, setName] = useState('');
@@ -742,9 +757,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       setSuccess('Basic saved');
       setError(null);
       setSkuConflict(null);
-      markSaved();
-      await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
-      await qc.invalidateQueries({ queryKey: ['pim', 'intelligence', productId] });
     },
     onError: (e) => {
       if (e instanceof ApiError && (e.code === 'SKU_CONFLICT' || e.code === 'BARCODE_CONFLICT')) {
@@ -815,7 +827,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     onSuccess: () => {
       setSuccess('SEO saved');
       setError(null);
-      markSaved();
       setSeoBefore(null);
     },
     onError: (e) => setError(msg(e, 'Could not save SEO')),
@@ -925,19 +936,31 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     onError: (e) => setError(msg(e, 'Publish blocked — fix Product Health issues first')),
   });
 
-  const onAiAction = async (actionId: string) => {
-    if (!productId) {
-      setError('Create the product draft first');
-      return;
+  const cancelAiJob = useCallback(async () => {
+    const id = aiJobId;
+    aiAbortRef.current?.abort();
+    aiAbortRef.current = null;
+    if (id) {
+      try {
+        await aiApi.cancelJob(id);
+      } catch {
+        /* ignore */
+      }
     }
-    setAiBusy(true);
-    setError(null);
-    try {
-      if (actionId === 'generate_complete') {
-        const res = await aiApi.generateCompleteProduct({ productId });
-        const written = (res.data as { written?: string[] })?.written ?? [];
-        await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId) });
-        await qc.invalidateQueries({ queryKey: ['pim', 'intelligence', productId] });
+    if (productId) forgetAiJob(productId);
+    setAiJobId(null);
+    setAiBusy(false);
+    setSuccess('AI generation cancelled');
+  }, [aiJobId, productId]);
+
+  const finishProductCompleteJob = useCallback(
+    async (job: { status: string; result?: unknown; error?: string | null }) => {
+      if (!productId) return;
+      if (job.status === 'completed') {
+        const written =
+          (job.result as { written?: string[] })?.written ??
+          ((job.result as { output?: { written?: string[] } })?.output?.written ?? []);
+        await saveManager.invalidateProductTargets(productId);
         setAiFieldFlags((prev) => {
           const next = { ...prev };
           for (const s of written.length ? written : DEFAULT_CONTENT_SECTIONS) {
@@ -951,6 +974,77 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             : 'AI complete product draft ready — review content, SEO, and specs',
         );
         setStep('content');
+      } else if (job.status === 'cancelled') {
+        setSuccess('AI generation cancelled');
+      } else {
+        setError(job.error || 'AI generation failed. Retry');
+      }
+    },
+    [productId, saveManager],
+  );
+
+  // Resume in-flight AI job after refresh / tab return (job lifecycle ≠ browser)
+  useEffect(() => {
+    if (!productId) return;
+    const remembered = recallAiJob(productId);
+    if (!remembered) return;
+    let cancelled = false;
+    const ac = new AbortController();
+    aiAbortRef.current = ac;
+    setAiBusy(true);
+    setAiJobId(remembered);
+    void (async () => {
+      try {
+        const job = await pollAiJob(remembered, { signal: ac.signal });
+        if (cancelled) return;
+        forgetAiJob(productId);
+        setAiJobId(null);
+        await finishProductCompleteJob(job);
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+        if (!cancelled) setError(msg(e, 'Could not resume AI job'));
+      } finally {
+        if (!cancelled) {
+          setAiBusy(false);
+          setAiJobId(null);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      ac.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- resume once per productId mount
+  }, [productId]);
+
+  const onAiAction = async (actionId: string) => {
+    if (!productId) {
+      setError('Create the product draft first');
+      return;
+    }
+    setAiBusy(true);
+    setError(null);
+    const ac = new AbortController();
+    aiAbortRef.current = ac;
+    const started = Date.now();
+    try {
+      if (actionId === 'generate_complete' || (actionId !== 'alt_text' && actionId !== 'seo' && actionId !== 'improve_seo')) {
+        const job = await runProductCompleteJob(productId, {
+          signal: ac.signal,
+          onTick: (j) => setAiJobId(j.id),
+        });
+        setAiJobId(null);
+        // eslint-disable-next-line no-console
+        console.info(
+          JSON.stringify({
+            msg: 'ai_job_client',
+            productId,
+            jobId: job.id,
+            status: job.status,
+            durationMs: Date.now() - started,
+          }),
+        );
+        await finishProductCompleteJob(job);
       } else if (actionId === 'alt_text') {
         const imagesRes = await productsApi.listImages(productId);
         const imageList = (imagesRes.data ?? []) as Array<{ id: string; url: string; alt?: string | null }>;
@@ -1025,25 +1119,19 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           twitterCard: 'ai',
         }));
         markDirty();
-        setSuccess('Full SEO pack generated — review before save (≈ done)');
+        setSuccess('Full SEO pack generated — review before save');
         setStep('seo');
-      } else {
-        // Route section-specific AI actions through Generate Complete Product
-        const res = await aiApi.generateCompleteProduct({ productId });
-        const written = (res.data as { written?: string[] })?.written ?? [];
-        await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId) });
-        await qc.invalidateQueries({ queryKey: ['pim', 'intelligence', productId] });
-        setSuccess(
-          written.length
-            ? `AI drafted sections (via complete product) — review “${actionId}” before publishing`
-            : `AI ran for “${actionId}” — review content and SEO drafts`,
-        );
-        setStep('content');
       }
     } catch (e) {
-      setError(msg(e, 'AI action failed'));
+      if ((e as Error)?.name === 'AbortError') {
+        setSuccess('AI generation cancelled');
+      } else {
+        setError(msg(e, 'AI action failed. Retry'));
+      }
     } finally {
       setAiBusy(false);
+      setAiJobId(null);
+      aiAbortRef.current = null;
     }
   };
 
@@ -1105,36 +1193,38 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     [step, validateStep],
   );
 
-  const runSaveForStep = useCallback(async () => {
-    setSaveIndicator('saving');
+  const runSaveForStep = useCallback(async (): Promise<boolean> => {
     try {
-      if (!productId) {
-        if (step === 'basic' || step === 'template') {
-          await createProduct.mutateAsync();
-          return;
+      await runSave(async () => {
+        if (!productId) {
+          if (step === 'basic' || step === 'template') {
+            await createProduct.mutateAsync();
+            return;
+          }
+          throw new Error('Create the product draft first');
         }
-      }
-      if (step === 'basic') await saveBasic.mutateAsync();
-      else if (step === 'attributes') await saveAttributes.mutateAsync();
-      else if (step === 'seo') await saveSeo.mutateAsync();
-      else if (step === 'compliance') await saveCompliance.mutateAsync();
-      else if (step === 'gifting') await saveGifting.mutateAsync();
-      else if (step === 'specifications') await saveSpecs.mutateAsync();
-      else if (step === 'content') await saveContent.mutateAsync();
-      else if (step === 'variants') {
-        const ok = await variantBuilderRef.current?.applyPending();
-        if (ok === false) {
-          setSaveIndicator('unsaved');
-          return;
+        if (step === 'basic') await saveBasic.mutateAsync();
+        else if (step === 'attributes') await saveAttributes.mutateAsync();
+        else if (step === 'seo') await saveSeo.mutateAsync();
+        else if (step === 'compliance') await saveCompliance.mutateAsync();
+        else if (step === 'gifting') await saveGifting.mutateAsync();
+        else if (step === 'specifications') await saveSpecs.mutateAsync();
+        else if (step === 'content') await saveContent.mutateAsync();
+        else if (step === 'variants') {
+          const ok = await variantBuilderRef.current?.applyPending();
+          if (ok === false) {
+            throw new Error('Could not save variants. Retry');
+          }
         }
-        markSaved();
-      } else markSaved();
+      });
+      return true;
     } catch {
-      setSaveIndicator(dirty ? 'unsaved' : 'saved');
+      return false;
     }
   }, [
     productId,
     step,
+    runSave,
     createProduct,
     saveBasic,
     saveAttributes,
@@ -1143,9 +1233,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     saveGifting,
     saveSpecs,
     saveContent,
-    markSaved,
-    dirty,
   ]);
+
+  runSaveRef.current = async () => {
+    await runSaveForStep();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1178,15 +1270,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [goToStep, productId, runSaveForStep, step]);
-
-  // Autosave debounce when dirty
-  useEffect(() => {
-    if (!dirty || !productId) return;
-    const t = window.setTimeout(() => {
-      void runSaveForStep();
-    }, 25_000);
-    return () => window.clearTimeout(t);
-  }, [dirty, productId, runSaveForStep]);
 
   if (productQ.isError) return <ErrorState onRetry={() => productQ.refetch()} />;
 
@@ -1391,8 +1474,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         <Input
                           value={name}
                           onChange={(e) => {
-                            setName(e.target.value);
-                            markDirty();
+                            markFieldDirty(applyIfChanged(name, e.target.value, setName));
                           }}
                         />
                       </div>
@@ -1622,8 +1704,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         type="number"
                         value={basePrice}
                         onChange={(e) => {
-                          setBasePrice(e.target.value);
-                          markDirty();
+                          markFieldDirty(applyIfChanged(basePrice, e.target.value, setBasePrice));
                         }}
                       />
                     </div>
@@ -2699,9 +2780,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     <Input
                       value={metaTitle}
                       onChange={(e) => {
-                        setMetaTitle(e.target.value);
-                        setAiFieldFlags((p) => (p.metaTitle === 'ai' ? { ...p, metaTitle: 'edited' } : p));
-                        markDirty();
+                        const next = e.target.value;
+                        if (applyIfChanged(metaTitle, next, setMetaTitle)) {
+                          setAiFieldFlags((p) => (p.metaTitle === 'ai' ? { ...p, metaTitle: 'edited' } : p));
+                          markDirty();
+                        }
                       }}
                       maxLength={255}
                     />
@@ -2943,14 +3026,16 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             <StickyActionBar
               indicator={saveIndicator}
               lastSavedLabel={
-                lastSavedAt == null
-                  ? null
-                  : (() => {
-                      const sec = Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000));
-                      if (sec < 5) return 'just now';
-                      if (sec < 60) return `${sec} sec ago`;
-                      return `${Math.floor(sec / 60)} min ago`;
-                    })()
+                saveLastError
+                  ? saveLastError
+                  : lastSavedAt == null
+                    ? null
+                    : (() => {
+                        const sec = Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000));
+                        if (sec < 5) return 'just now';
+                        if (sec < 60) return `${sec} sec ago`;
+                        return `${Math.floor(sec / 60)} min ago`;
+                      })()
               }
               onPrevious={() => {
                 const p = prevStepId(step, Boolean(productId));
@@ -2959,16 +3044,27 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
               onSave={() => void runSaveForStep()}
               onContinue={() => {
                 void (async () => {
-                  if (step === 'variants') {
-                    const ok = await variantBuilderRef.current?.applyPending();
-                    if (ok === false) return;
+                  if (
+                    productId &&
+                    (step === 'basic' ||
+                      step === 'attributes' ||
+                      step === 'seo' ||
+                      step === 'compliance' ||
+                      step === 'gifting' ||
+                      step === 'specifications' ||
+                      step === 'content' ||
+                      step === 'variants')
+                  ) {
+                    const ok = await runSaveForStep();
+                    if (!ok) return;
                   }
                   const n = nextStepId(step, Boolean(productId));
                   if (n) goToStep(n);
                 })();
               }}
-              previousDisabled={!prevStepId(step, Boolean(productId))}
-              continueDisabled={!nextStepId(step, Boolean(productId))}
+              previousDisabled={!prevStepId(step, Boolean(productId)) || saveManager.saving}
+              continueDisabled={!nextStepId(step, Boolean(productId)) || saveManager.saving}
+              saveDisabled={saveManager.saving || (!productId && step !== 'basic' && step !== 'template')}
               continueLabel={step === 'review' ? 'Go to Publish' : step === 'approval' ? 'Done' : 'Continue'}
             />
           </Tabs>
@@ -2988,7 +3084,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         />
       </div>
 
-      <AiAssistantDrawer step={step} onAction={onAiAction} busy={aiBusy} />
+      <AiAssistantDrawer
+        step={step}
+        onAction={onAiAction}
+        onCancel={() => void cancelAiJob()}
+        busy={aiBusy}
+        activeJobId={aiJobId}
+      />
       <BrandCreateDialog
         open={brandDialogOpen}
         onOpenChange={setBrandDialogOpen}
