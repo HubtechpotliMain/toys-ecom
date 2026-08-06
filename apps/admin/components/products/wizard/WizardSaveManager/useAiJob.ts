@@ -339,10 +339,26 @@ export function useAiJob(productId: string | undefined) {
         { signal: ac.signal, timeoutMs: 90_000 },
       );
       const data = res.data as {
+        async?: boolean;
+        id?: string;
+        jobId?: string;
+        createdAt?: string;
         result?: { written?: string[] };
         written?: string[];
         status?: string;
       };
+
+      // Backward compat: older API always enqueues async even with ?mode=sync
+      if (data.async) {
+        const id = data.id ?? data.jobId;
+        if (!id) throw new Error('AI job did not return an id');
+        rememberStoredJob({ productId, jobId: id, jobType: 'product_complete' });
+        setJobId(id);
+        setStatus(data.status ?? 'pending');
+        setStage('queued');
+        return await watchJob(id, data.createdAt ?? null);
+      }
+
       const written = data.written ?? data.result?.written ?? [];
       const job: AiJobRecord = {
         id: 'sync',
@@ -364,7 +380,7 @@ export function useAiJob(productId: string | undefined) {
       setBusy(false);
       abortRef.current = null;
     }
-  }, [handleTerminal, productId, stopPolling]);
+  }, [handleTerminal, productId, stopPolling, watchJob]);
 
   const resume = useCallback(async () => {
     if (!productId) return null;
