@@ -8,16 +8,21 @@ interface ProductCardActionsProps {
   onAddToCart: () => void;
   adding?: boolean;
   disabled?: boolean;
+  /** Override label — max 2 words (e.g. Sold Out, Pre-order) */
+  label?: string;
   className?: string;
 }
 
-/** Full-width joy-orange Add to Cart — hidden on mobile via CSS (tap-to-PDP) */
+/** Spark yellow Add Cart — always visible (mobile + desktop), ≥44px touch */
 export function ProductCardActions({
   onAddToCart,
   adding = false,
   disabled = false,
+  label,
   className,
 }: ProductCardActionsProps) {
+  const text = label ?? (adding ? 'Adding' : 'Add Cart');
+
   return (
     <div className={cn(styles.actions, className)}>
       <button
@@ -29,10 +34,11 @@ export function ProductCardActions({
           onAddToCart();
         }}
         disabled={disabled || adding}
-        aria-label={adding ? 'Adding to cart' : 'Add to cart'}
+        aria-label={disabled ? text : adding ? 'Adding to cart' : 'Add to cart'}
+        aria-disabled={disabled || adding}
       >
-        <ShoppingCart className={styles.btnIcon} aria-hidden />
-        {adding ? 'Adding…' : 'Add to Cart'}
+        {!disabled ? <ShoppingCart className={styles.btnIcon} aria-hidden /> : null}
+        {text}
       </button>
     </div>
   );

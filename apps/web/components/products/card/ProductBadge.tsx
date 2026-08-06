@@ -1,23 +1,24 @@
 'use client';
 
-import { Flame, Sparkles, Trophy, Star, Tag } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProductCardBadgeKind } from './types';
 import styles from './product-card.module.css';
 
-const BADGE_META: Record<
-  string,
-  { label: string; Icon: LucideIcon; tone: 'bestseller' | 'new' | 'sale' | 'default' }
-> = {
-  bestseller: { label: 'Bestseller', Icon: Flame, tone: 'bestseller' },
-  ai_pick: { label: 'AI Pick', Icon: Sparkles, tone: 'default' },
-  new_arrival: { label: 'New', Icon: Star, tone: 'new' },
-  premium: { label: 'Premium', Icon: Trophy, tone: 'default' },
-  collector: { label: 'Collector', Icon: Star, tone: 'default' },
-  sale: { label: 'Sale', Icon: Tag, tone: 'sale' },
-  limited: { label: 'Limited', Icon: Tag, tone: 'sale' },
-};
+/** One-word sticker labels — future kinds map here without new chrome */
+const BADGE_META: Record<string, { label: string; tone: 'bestseller' | 'new' | 'sale' | 'default' }> =
+  {
+    bestseller: { label: 'Hot', tone: 'bestseller' },
+    ai_pick: { label: 'AI', tone: 'default' },
+    new_arrival: { label: 'New', tone: 'new' },
+    premium: { label: 'Premium', tone: 'default' },
+    collector: { label: 'Rare', tone: 'default' },
+    sale: { label: 'Sale', tone: 'sale' },
+    limited: { label: 'Limited', tone: 'sale' },
+    gift: { label: 'Gift', tone: 'default' },
+    gift_eligible: { label: 'Gift', tone: 'default' },
+    bundle: { label: 'Bundle', tone: 'default' },
+    personalization: { label: 'Yours', tone: 'default' },
+  };
 
 const TONE_CLASS: Record<string, string | undefined> = {
   bestseller: styles.badgeBestseller,
@@ -31,20 +32,21 @@ interface ProductBadgeProps {
   className?: string;
 }
 
-/** Compact pill — one badge max; tone by kind (sale yellow, new green, bestseller orange) */
+function oneWordLabel(raw: string): string {
+  const cleaned = raw.replace(/_/g, ' ').trim();
+  const first = cleaned.split(/\s+/)[0] ?? cleaned;
+  return first.slice(0, 12);
+}
+
+/** One badge max; sticker tone by kind (sale = joy, new = forest, default = ink) */
 export function ProductBadge({ kind, className }: ProductBadgeProps) {
   const key = String(kind).toLowerCase().replace(/\s+/g, '_');
   const meta = BADGE_META[key] ?? {
-    label: String(kind).replace(/_/g, ' '),
-    Icon: Flame,
+    label: oneWordLabel(String(kind)),
     tone: 'default' as const,
   };
-  const Icon = meta.Icon;
 
   return (
-    <span className={cn(styles.badge, TONE_CLASS[meta.tone], className)}>
-      <Icon className={styles.badgeIcon} aria-hidden />
-      <span>{meta.label}</span>
-    </span>
+    <span className={cn(styles.badge, TONE_CLASS[meta.tone], className)}>{meta.label}</span>
   );
 }

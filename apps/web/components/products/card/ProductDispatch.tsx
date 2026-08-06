@@ -1,33 +1,58 @@
 'use client';
 
-import { TrainFront, Truck } from 'lucide-react';
+import { TrainFront } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
 interface ProductDispatchProps {
   eta: string;
   freeDelivery?: boolean;
+  /** Stock / availability tone */
+  tone?: 'default' | 'oos' | 'muted';
   className?: string;
 }
 
-/** Monochrome outlined icons — catalogue-grade, not emoji stickers */
-export function ProductDispatch({ eta, freeDelivery = true, className }: ProductDispatchProps) {
-  const shipsLabel = eta.toLowerCase().startsWith('ship') ? eta : `Ships ${eta}`;
+const MAX_DISPATCH = 24;
+
+function clampDispatch(text: string): string {
+  const t = text.trim();
+  if (t.length <= MAX_DISPATCH) return t;
+  return `${t.slice(0, MAX_DISPATCH - 1)}…`;
+}
+
+/** Single whisper line — max 24 chars; free delivery as short text when space allows */
+export function ProductDispatch({
+  eta,
+  freeDelivery = false,
+  tone = 'default',
+  className,
+}: ProductDispatchProps) {
+  const raw = eta.trim();
+  if (!raw) return null;
+
+  const isStockState = /stock|sold|unavailable|coming|pre-?order/i.test(raw);
+  const shipsLabel = isStockState
+    ? clampDispatch(raw)
+    : clampDispatch(raw.toLowerCase().startsWith('ship') ? raw : `Ships ${raw}`);
+
+  const toneClass =
+    tone === 'oos' ? styles.dispatchOos : tone === 'muted' ? styles.dispatchMuted : undefined;
 
   return (
     <p className={cn(styles.dispatch, className)}>
-      <span className={styles.dispatchItem}>
-        <TrainFront className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
-        {shipsLabel}
+      <span className={cn(styles.dispatchItem, toneClass)}>
+        {!isStockState ? (
+          <TrainFront className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
+        ) : null}
+        <span className={styles.dispatchText}>{shipsLabel}</span>
       </span>
-      {freeDelivery ? (
+      {freeDelivery && !isStockState ? (
         <>
           <span className={styles.dispatchDot} aria-hidden>
-            •
+            ·
           </span>
           <span className={styles.dispatchItem}>
-            <Truck className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
-            Free Delivery
+            <span className={styles.dispatchText}>Free ship</span>
           </span>
         </>
       ) : null}

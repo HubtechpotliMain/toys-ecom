@@ -11,20 +11,26 @@ interface ProductPriceProps {
   className?: string;
 }
 
-/** Hierarchy: current → compare → OFF pill */
+/** Ink selling price; joy only for real discount — compare/discount omit when absent */
 export function ProductPrice({
   price,
   compareAtPrice,
   discountPercent,
   className,
 }: ProductPriceProps) {
+  const showCompare =
+    compareAtPrice != null &&
+    compareAtPrice !== '' &&
+    Number(compareAtPrice) > Number(price);
+  const showDiscount = showCompare && discountPercent != null && discountPercent > 0;
+
   return (
     <div className={cn(styles.priceBlock, className)}>
       <span className={styles.priceCurrent}>{formatPrice(price)}</span>
-      {compareAtPrice ? (
+      {showCompare ? (
         <span className={styles.priceCompare}>{formatPrice(compareAtPrice)}</span>
       ) : null}
-      {discountPercent != null && discountPercent > 0 ? (
+      {showDiscount ? (
         <span className={styles.priceDiscount}>{discountPercent}% OFF</span>
       ) : null}
     </div>

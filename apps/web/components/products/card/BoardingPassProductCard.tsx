@@ -30,10 +30,9 @@ function isRealVariantId(id?: string): id is string {
 }
 
 /**
- * Product Card V2 — refine, don't reinvent.
- * Hierarchy: image → brand → title → rating → price → dispatch → CTAs.
- * Railway lives only in the dispatch line; whitespace replaces decorative chrome.
- * Hover (lift / image scale / wishlist fade) is CSS — cheap in dense grids.
+ * Play Stage product card — boutique toy tile.
+ * Hierarchy: image → name → price → CTA → rating → brand → dispatch → badge.
+ * Railway lives only in the dispatch whisper.
  */
 export function BoardingPassProductCard({
   product,
@@ -60,8 +59,7 @@ export function BoardingPassProductCard({
   const compared = hasItem(product.id);
   const eager = priorityImage ?? priority;
   const isCatalog = variant === 'catalog';
-  const quickViewEnabled =
-    showQuickView ?? (isCatalog || Boolean(onQuickView));
+  const quickViewEnabled = showQuickView ?? (isCatalog || Boolean(onQuickView));
 
   const discount = useMemo(
     () => calculateDiscount(product.pricing?.sellingPrice, product.pricing?.compareAtPrice),
@@ -69,7 +67,7 @@ export function BoardingPassProductCard({
   );
   const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
-  const dispatchEta = useMemo(() => resolveDispatch(product), [product]);
+  const dispatch = useMemo(() => resolveDispatch(product), [product]);
 
   const handleWishlist = useCallback(() => {
     toggleWishlist({
@@ -100,6 +98,7 @@ export function BoardingPassProductCard({
   }, [product, toggleCompare]);
 
   const handleAddToCart = useCallback(() => {
+    if (dispatch.ctaDisabled) return;
     if (onQuickAdd) {
       onQuickAdd();
       return;
@@ -109,7 +108,7 @@ export function BoardingPassProductCard({
       return;
     }
     router.push(href);
-  }, [addItem, defaultVariantId, href, onQuickAdd, router]);
+  }, [addItem, defaultVariantId, dispatch.ctaDisabled, href, onQuickAdd, router]);
 
   const handleQuickView = useCallback(() => {
     if (onQuickView) {
@@ -121,6 +120,9 @@ export function BoardingPassProductCard({
 
   const sizeClass =
     size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
+
+  const showRating = rating != null && rating > 0;
+  const showCategoryMeta = !showRating && Boolean(product.categoryName?.trim());
 
   return (
     <article className={cn(styles.card, isCatalog && styles.cardCatalog, sizeClass)}>
@@ -195,8 +197,10 @@ export function BoardingPassProductCard({
           </Link>
         </h3>
 
-        {rating != null && rating > 0 ? (
+        {showRating ? (
           <ProductRating rating={rating} reviewCount={product.reviewCount} />
+        ) : showCategoryMeta ? (
+          <p className={styles.metaLine}>{product.categoryName}</p>
         ) : null}
 
         <ProductPrice
@@ -206,15 +210,17 @@ export function BoardingPassProductCard({
         />
 
         <ProductDispatch
-          eta={dispatchEta}
-          freeDelivery={product.freeDelivery !== false && product.inStock !== false}
+          eta={dispatch.label}
+          freeDelivery={dispatch.freeDelivery}
+          tone={dispatch.tone}
         />
       </div>
 
       <ProductCardActions
         onAddToCart={handleAddToCart}
         adding={isAdding}
-        disabled={product.inStock === false}
+        disabled={dispatch.ctaDisabled}
+        label={isAdding ? 'Adding' : dispatch.ctaLabel}
       />
     </article>
   );
