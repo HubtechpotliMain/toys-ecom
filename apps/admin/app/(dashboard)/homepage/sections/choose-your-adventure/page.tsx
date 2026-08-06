@@ -45,16 +45,16 @@ function newCampaign(sortOrder: number): AdminAdventureCampaignRow {
     id: crypto.randomUUID(),
     desktopImageUrl: null,
     mobileImageUrl: null,
-    title: 'NEW\nADVENTURE',
+    title: 'Race to Victory',
     subtitle: null,
-    badge: null,
+    badge: 'Explore',
     ctaLabel: 'Explore',
     href: '/explore',
     collectionId: null,
     sortOrder,
-    overlayOpacity: 0.7,
-    textPosition: 'bottom',
-    accentColor: null,
+    overlayOpacity: 0.55,
+    textPosition: 'top',
+    accentColor: '#FFD400',
     isActive: true,
     startsAt: null,
     endsAt: null,
@@ -247,7 +247,7 @@ export default function ChooseYourAdventureAdminPage() {
     <>
       <PageHeader
         title="Choose Your Adventure"
-        description="Lifestyle campaign cards — images, titles, links, schedule. Fully editable without code."
+        description="Adventure campaign posters — desktop/mobile images, headline, spark highlight, schedule, and drag-to-sort."
         actions={
           <Button asChild variant="outline">
             <Link href="/homepage">
@@ -397,12 +397,29 @@ export default function ChooseYourAdventureAdminPage() {
                   </div>
 
                   <label className="block space-y-1 text-sm">
-                    <span className="font-medium">Title (use new lines for stacked type)</span>
-                    <textarea
-                      className="min-h-[88px] w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    <span className="font-medium">Headline</span>
+                    <input
+                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                       value={selected.title}
                       onChange={(e) => patchSelected({ title: e.target.value })}
+                      placeholder="Race to Victory"
                     />
+                    <span className="text-xs text-muted-foreground">
+                      Multi-line titles still supported for legacy stacked type.
+                    </span>
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span className="font-medium">Highlight text (Spark Yellow)</span>
+                    <input
+                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                      value={selected.badge ?? ''}
+                      onChange={(e) => patchSelected({ badge: e.target.value || null })}
+                      placeholder="Speed"
+                      maxLength={40}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      One short keyword under the headline — not a pill badge.
+                    </span>
                   </label>
                   <label className="block space-y-1 text-sm">
                     <span className="font-medium">Subtitle</span>
@@ -410,25 +427,65 @@ export default function ChooseYourAdventureAdminPage() {
                       className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                       value={selected.subtitle ?? ''}
                       onChange={(e) => patchSelected({ subtitle: e.target.value || null })}
+                      placeholder="Track toys for little racers"
                     />
                   </label>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-sm">
-                      <span className="font-medium">Badge</span>
-                      <input
-                        className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                        value={selected.badge ?? ''}
-                        onChange={(e) => patchSelected({ badge: e.target.value || null })}
-                      />
-                    </label>
-                    <label className="block space-y-1 text-sm">
-                      <span className="font-medium">CTA label</span>
+                      <span className="font-medium">CTA label (a11y / analytics)</span>
                       <input
                         className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                         value={selected.ctaLabel}
                         onChange={(e) => patchSelected({ ctaLabel: e.target.value || 'Explore' })}
                       />
                     </label>
+                    <label className="block space-y-1 text-sm">
+                      <span className="font-medium">Accent color</span>
+                      <input
+                        className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                        value={selected.accentColor ?? '#FFD400'}
+                        onChange={(e) => patchSelected({ accentColor: e.target.value || '#FFD400' })}
+                        placeholder="#FFD400"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Live poster preview */}
+                  <div className="space-y-1 text-sm">
+                    <span className="font-medium">Preview</span>
+                    <div className="relative aspect-[3/4] max-w-[220px] overflow-hidden rounded-[20px] border bg-[#F5F1E8]">
+                      {(selected.desktopImageUrl || selected.mobileImageUrl) ? (
+                        <Image
+                          src={selected.desktopImageUrl || selected.mobileImageUrl || ''}
+                          alt=""
+                          fill
+                          className="object-cover"
+                        />
+                      ) : null}
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, transparent 42%, rgba(17,24,39,0.55) 78%, rgba(17,24,39,0.8) 100%)',
+                        }}
+                      />
+                      <div className="absolute inset-x-0 top-0 p-4">
+                        <p className="font-display text-xl font-bold uppercase leading-none text-white">
+                          {selected.title.replace(/\n/g, ' ')}
+                        </p>
+                        {selected.badge ? (
+                          <p
+                            className="mt-1 text-sm font-bold uppercase tracking-wide"
+                            style={{ color: selected.accentColor || '#FFD400' }}
+                          >
+                            {selected.badge}
+                          </p>
+                        ) : null}
+                        {selected.subtitle ? (
+                          <p className="mt-2 text-xs font-medium text-white/85">{selected.subtitle}</p>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
                   <label className="block space-y-1 text-sm">
                     <span className="font-medium">Custom URL</span>

@@ -50,11 +50,11 @@ const TRUSTED_BRANDS_TYPE = 'trusted_brands';
 const ADVENTURE_TYPE = 'choose_your_adventure';
 
 const DEFAULT_ADVENTURE_SEED = [
-  { title: 'BUILD\nTHE\nFUTURE', href: '/explore/interest/building-blocks', ctaLabel: 'Explore' },
-  { title: 'RACE\nTO\nWIN', href: '/explore/interest/cars-vehicles', ctaLabel: 'Explore' },
-  { title: 'CREATE\nWITHOUT\nLIMITS', href: '/explore/interest/arts-crafts', ctaLabel: 'Explore' },
-  { title: 'DISCOVER\nSCIENCE', href: '/explore/interest/stem-learning', ctaLabel: 'Explore' },
-  { title: 'OUTDOOR\nADVENTURES', href: '/explore/interest/outdoor-play', ctaLabel: 'Explore' },
+  { title: 'Build the Future', badge: 'Create', href: '/explore/interest/building-blocks', ctaLabel: 'Explore' },
+  { title: 'Race to Victory', badge: 'Speed', href: '/explore/interest/cars-vehicles', ctaLabel: 'Explore' },
+  { title: 'Creative Studio', badge: 'Imagine', href: '/explore/interest/arts-crafts', ctaLabel: 'Explore' },
+  { title: 'STEM Discovery', badge: 'Learn', href: '/explore/interest/stem-learning', ctaLabel: 'Explore' },
+  { title: 'Outdoor Adventure', badge: 'Play', href: '/explore/interest/outdoor-play', ctaLabel: 'Explore' },
 ] as const;
 
 function parseShopByCategoryConfig(raw: string | null | undefined): ShopByCategoryConfig {
@@ -575,12 +575,14 @@ export class CmsService {
         section.id,
         DEFAULT_ADVENTURE_SEED.map((seed, sortOrder) => ({
           title: seed.title,
+          badge: seed.badge,
           ctaLabel: seed.ctaLabel,
           href: seed.href,
           sortOrder,
           isActive: true,
-          overlayOpacity: 70,
-          textPosition: 'bottom',
+          overlayOpacity: 55,
+          textPosition: 'top',
+          accentColor: '#FFD400',
         })),
       );
       rows = await this.repo.listAdventureItems(section.id);
