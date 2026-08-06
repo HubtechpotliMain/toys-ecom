@@ -220,6 +220,25 @@ export class AiPlatformRepository {
       .returning();
   }
 
+  /** Atomic claim — only one runner (BullMQ, watchdog, local) may start a pending job. */
+  claimPendingJob(id: string) {
+    return this.db
+      .update(aiJobs)
+      .set({
+        status: 'processing',
+        startedAt: sql`COALESCE(${aiJobs.startedAt}, NOW())`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(aiJobs.id, id),
+          eq(aiJobs.status, 'pending'),
+          isNull(aiJobs.startedAt),
+        ),
+      )
+      .returning();
+  }
+
   async costDailyBreakdown(days = 30) {
     const from = new Date();
     from.setDate(from.getDate() - days);

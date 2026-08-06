@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
@@ -10,6 +10,7 @@ import { AiJobService } from './jobs/ai-job.service';
 import { MarketingAiService } from './services/marketing-ai.service';
 import { TranslationAiService } from './services/translation-ai.service';
 import { ImageAiService } from './services/image-ai.service';
+import { ProductCompleteService } from './services/product-complete.service';
 
 class ProductGenerateDto {
   @IsUUID() productId!: string;
@@ -99,6 +100,7 @@ export class AiServicesController {
     private readonly translation: TranslationAiService,
     private readonly image: ImageAiService,
     private readonly jobs: AiJobService,
+    private readonly productComplete: ProductCompleteService,
   ) {}
 
   @RequirePermissions('ai:write')
@@ -113,7 +115,23 @@ export class AiServicesController {
 
   @RequirePermissions('ai:write')
   @Post('product/generate-complete')
-  async generateCompleteProduct(@Body() dto: ProductCompleteDto, @CurrentUser() admin: JwtPayload) {
+  async generateCompleteProduct(
+    @Body() dto: ProductCompleteDto,
+    @Query('mode') mode: string | undefined,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    // Default sync — reliable wizard path (pre-async queue behavior)
+    if (mode !== 'async') {
+      await this.jobs.cancelActiveProductCompleteJobs(dto.productId);
+      const result = await this.productComplete.generateComplete(dto.productId, admin.sub);
+      return {
+        async: false,
+        status: 'completed',
+        result,
+        written: (result as { written?: string[] }).written ?? [],
+      };
+    }
+
     const job = await this.jobs.enqueue({
       jobType: 'product_complete',
       module: 'product',
@@ -123,6 +141,13 @@ export class AiServicesController {
       maxAttempts: 2,
     });
     return { id: job!.id, jobId: job!.id, status: job!.status, async: true, createdAt: job!.createdAt };
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('product/generate-complete/restart')
+  async restartProductComplete(@Body() dto: ProductCompleteDto, @CurrentUser() admin: JwtPayload) {
+    const job = await this.jobs.forceRestartProductComplete(dto.productId, admin.sub);
+    return { id: job.id, jobId: job.id, status: job.status, async: true, createdAt: job.createdAt };
   }
 
   @RequirePermissions('ai:read')

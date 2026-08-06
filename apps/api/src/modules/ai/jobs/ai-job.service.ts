@@ -17,9 +17,11 @@ import type { SeoMetaField } from '../services/seo-ai.service';
 import { SeoAiService } from '../services/seo-ai.service';
 import type { CreateAiJobInput, AiJobPayload, AiJobItem } from './ai-job.types';
 import { ProductCompleteService } from '../services/product-complete.service';
+import { ProviderManagerService } from '../providers/provider-manager.service';
 
 const ORPHAN_PENDING_MS = 90_000;
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
+const WATCHDOG_MS = 30_000;
 
 type JobRow = Awaited<ReturnType<AiPlatformRepository['findJobById']>>[0];
 
@@ -42,12 +44,14 @@ export class AiJobService implements OnModuleInit {
   private readonly logger = new Logger(AiJobService.name);
   private readonly localQueue: AiJobPayload[] = [];
   private localRunning = false;
+  private readonly watchdogScheduled = new Set<string>();
 
   constructor(
     private readonly repo: AiPlatformRepository,
     private readonly gateway: AiGatewayService,
     private readonly seoAi: SeoAiService,
     private readonly productComplete: ProductCompleteService,
+    private readonly providers: ProviderManagerService,
     private readonly queue: QueueService,
     private readonly config: AppConfigService,
   ) {}
@@ -69,10 +73,16 @@ export class AiJobService implements OnModuleInit {
     return active ?? null;
   }
 
-  private isOrphaned(job: Pick<JobRow, 'status' | 'startedAt' | 'createdAt'>): boolean {
+  private isOrphaned(job: Pick<JobRow, 'status' | 'startedAt' | 'createdAt' | 'metadata'>): boolean {
     if (job.status !== 'pending') return false;
     if (job.startedAt) return false;
-    const created = job.createdAt ? new Date(job.createdAt).getTime() : 0;
+    const meta = (job.metadata ?? {}) as Record<string, unknown>;
+    const dispatchedAt = meta.dispatchedAt ? Date.parse(String(meta.dispatchedAt)) : NaN;
+    const created = Number.isFinite(dispatchedAt)
+      ? dispatchedAt
+      : job.createdAt
+        ? new Date(job.createdAt).getTime()
+        : 0;
     return Date.now() - created > ORPHAN_PENDING_MS;
   }
 
@@ -97,6 +107,86 @@ export class AiJobService implements OnModuleInit {
       userId: job.createdBy ?? undefined,
       metadata: { ...meta, ...((stored.metadata as Record<string, unknown>) ?? {}) },
     };
+  }
+
+  /** Cancel pending/processing product_complete jobs so sync generate can run cleanly. */
+  async cancelActiveProductCompleteJobs(productId: string) {
+    const [active] = await this.repo.findActiveProductCompleteJob(productId);
+    if (!active) return;
+    if (this.isStaleProcessing(active)) {
+      await this.markStaleProcessingFailed(active.id);
+      return;
+    }
+    await this.repo.updateJob(active.id, {
+      status: 'cancelled',
+      completedAt: new Date(),
+      metadata: {
+        ...((active.metadata as Record<string, unknown>) ?? {}),
+        stage: 'cancelled' satisfies AiJobStage,
+      },
+    });
+  }
+
+  async forceFail(id: string) {
+    const [job] = await this.repo.findJobById(id);
+    if (!job) throw new NotFoundException('AI job not found');
+    if (['completed', 'failed', 'cancelled', 'dead_letter'].includes(job.status)) {
+      return job;
+    }
+    const [updated] = await this.repo.updateJob(id, {
+      status: 'failed',
+      error: 'Job cancelled by client — stuck or superseded',
+      completedAt: new Date(),
+      metadata: {
+        ...((job.metadata as Record<string, unknown>) ?? {}),
+        stage: 'failed' satisfies AiJobStage,
+      },
+    });
+    return updated;
+  }
+
+  async forceRestartProductComplete(productId: string, userId: string) {
+    await this.cancelActiveProductCompleteJobs(productId);
+    return this.enqueue({
+      jobType: 'product_complete',
+      module: 'product',
+      feature: 'complete_writer',
+      userId,
+      metadata: { productId },
+      maxAttempts: 2,
+    });
+  }
+
+  private scheduleExecutionWatchdog(payload: AiJobPayload) {
+    if (this.watchdogScheduled.has(payload.jobId)) return;
+    this.watchdogScheduled.add(payload.jobId);
+    setTimeout(() => {
+      this.watchdogScheduled.delete(payload.jobId);
+      void this.runExecutionWatchdog(payload);
+    }, WATCHDOG_MS);
+  }
+
+  private async runExecutionWatchdog(payload: AiJobPayload) {
+    const [job] = await this.repo.findJobById(payload.jobId);
+    if (!job || job.status !== 'pending' || job.startedAt) return;
+    this.logger.log(
+      JSON.stringify({
+        msg: 'ai_job.watchdog_execute',
+        jobId: payload.jobId,
+        jobType: payload.jobType,
+      }),
+    );
+    try {
+      await this.processJob(payload);
+    } catch (err) {
+      this.logger.warn(
+        JSON.stringify({
+          msg: 'ai_job.watchdog_error',
+          jobId: payload.jobId,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
   }
 
   private async markStaleProcessingFailed(jobId: string) {
@@ -131,11 +221,14 @@ export class AiJobService implements OnModuleInit {
     }
 
     const payload = this.payloadFromJob(job);
+    const meta = (job.metadata ?? {}) as Record<string, unknown>;
     await this.repo.updateJob(id, {
       status: 'pending',
       metadata: {
-        ...((job.metadata as Record<string, unknown>) ?? {}),
+        ...meta,
         stage: 'queued' satisfies AiJobStage,
+        dispatchedAt: new Date().toISOString(),
+        redispatchCount: (Number(meta.redispatchCount) || 0) + 1,
       },
     });
 
@@ -196,6 +289,12 @@ export class AiJobService implements OnModuleInit {
       throw new BadRequestException('product_complete jobs require metadata.productId');
     }
 
+    if (input.jobType === 'product_complete' && !this.providers.hasLiveProvider()) {
+      throw new ServiceUnavailableException(
+        'No live AI provider configured. Set GEMINI_API_KEY or OPENAI_API_KEY on Railway.',
+      );
+    }
+
     // One active Product Complete job per product
     if (input.jobType === 'product_complete') {
       const productId = String(input.metadata!.productId);
@@ -250,6 +349,7 @@ export class AiJobService implements OnModuleInit {
       metadata: {
         ...(input.metadata ?? {}),
         stage: 'queued' satisfies AiJobStage,
+        dispatchedAt: new Date().toISOString(),
       },
     });
 
@@ -309,6 +409,7 @@ export class AiJobService implements OnModuleInit {
           jobType: payload.jobType,
         }),
       );
+      this.scheduleExecutionWatchdog(payload);
       return;
     }
 
@@ -321,6 +422,7 @@ export class AiJobService implements OnModuleInit {
       }),
     );
     this.enqueueLocal(payload);
+    this.scheduleExecutionWatchdog(payload);
   }
 
   private enqueueLocal(payload: AiJobPayload) {
@@ -395,15 +497,22 @@ export class AiJobService implements OnModuleInit {
     const [existing] = await this.repo.findJobById(data.jobId);
     if (!existing || existing.status === 'cancelled') return;
 
-    const attempts = (existing.attempts ?? 0) + 1;
+    let job = existing;
+    if (existing.status === 'pending' && !existing.startedAt) {
+      const [claimed] = await this.repo.claimPendingJob(data.jobId);
+      if (!claimed) return;
+      job = claimed;
+    } else if (existing.status !== 'processing') {
+      return;
+    }
+
+    const attempts = (job.attempts ?? 0) + 1;
     const baseMeta = {
-      ...((existing.metadata as Record<string, unknown>) ?? {}),
+      ...((job.metadata as Record<string, unknown>) ?? {}),
       ...(data.metadata ?? {}),
     };
     await this.repo.updateJob(data.jobId, {
-      status: 'processing',
       attempts,
-      startedAt: existing.startedAt ?? new Date(),
       metadata: { ...baseMeta, stage: 'generating_content' satisfies AiJobStage },
     });
 

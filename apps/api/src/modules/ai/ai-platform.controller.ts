@@ -14,6 +14,8 @@ import { AiJobService } from './jobs/ai-job.service';
 import { AiCacheService } from './cache/ai-cache.service';
 import { AiCostService } from './cost/ai-cost.service';
 import { AiGatewayService } from './gateway/ai-gateway.service';
+import { QueueService } from '../../queue/queue.module';
+import { RedisService } from '../../redis/redis.module';
 class CreatePromptDto {
   @IsString() @MaxLength(100) slug!: string;
   @IsString() @MaxLength(150) name!: string;
@@ -107,6 +109,8 @@ export class AiPlatformController {
     private readonly cache: AiCacheService,
     private readonly cost: AiCostService,
     private readonly gateway: AiGatewayService,
+    private readonly queue: QueueService,
+    private readonly redis: RedisService,
   ) {}
 
   @RequirePermissions('ai:read')
@@ -116,11 +120,16 @@ export class AiPlatformController {
       gateway: 'ok',
       defaultProvider: this.config.ai.defaultProvider,
       openaiConfigured: this.config.ai.openaiEnabled,
+      geminiConfigured: this.config.ai.geminiEnabled,
+      hasLiveProvider: this.providers.hasLiveProvider(),
       stubAllowed: this.config.ai.allowStub,
       cacheEnabled: this.config.ai.cacheEnabled,
       cacheTtlSeconds: this.config.ai.cacheTtlSeconds,
       streamEnabled: this.config.ai.streamEnabled,
       jobConcurrency: this.config.ai.jobConcurrency,
+      queueEnabled: this.queue.enabled,
+      redisDegraded: this.redis.isDegraded,
+      executionMode: this.queue.enabled ? 'bull' : 'local',
       providers: this.providers.list(),
     };
   }
@@ -315,6 +324,12 @@ export class AiPlatformController {
   @Post('jobs/:id/redispatch')
   redispatchJob(@Param('id') id: string) {
     return this.jobs.redispatch(id);
+  }
+
+  @RequirePermissions('ai:write')
+  @Post('jobs/:id/force-fail')
+  forceFailJob(@Param('id') id: string) {
+    return this.jobs.forceFail(id);
   }
 
   @RequirePermissions('ai:write')

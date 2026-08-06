@@ -468,6 +468,24 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     },
   });
 
+  const aiHealthQ = useQuery({
+    queryKey: ['ai', 'health'],
+    queryFn: async () => {
+      const res = await aiApi.health();
+      return res.data as {
+        hasLiveProvider?: boolean;
+        geminiConfigured?: boolean;
+        openaiConfigured?: boolean;
+        queueEnabled?: boolean;
+        executionMode?: string;
+      };
+    },
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const aiProviderReady = aiHealthQ.data?.hasLiveProvider !== false;
+
   useEffect(() => {
     const p = productQ.data;
     if (!p) return;
@@ -2416,7 +2434,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={!productId || aiBusy}
+                      disabled={!productId || aiBusy || !aiProviderReady}
                       onClick={() => void onAiAction('generate_complete')}
                     >
                       {aiBusy ? productCompleteAi.stageLabel : 'Generate All Content'}
@@ -2424,6 +2442,12 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {!aiProviderReady && !aiHealthQ.isLoading ? (
+                    <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      AI provider is not configured or unavailable. Check API keys and provider settings before generating
+                      content.
+                    </div>
+                  ) : null}
                   <AiJobStatusStrip
                     busy={aiBusy}
                     stageLabel={productCompleteAi.stageLabel}

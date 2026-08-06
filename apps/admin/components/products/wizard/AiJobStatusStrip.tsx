@@ -42,7 +42,7 @@ export function AiJobStatusStrip({
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
       <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-500" aria-hidden />
       <span className="font-medium">{stageLabel || 'Generating…'}</span>
-      {jobId ? <span className="font-mono opacity-60">({jobId.slice(0, 8)}…)</span> : null}
+      {jobId && jobId !== 'sync' ? <span className="font-mono opacity-60">({jobId.slice(0, 8)}…)</span> : null}
       {onCancel ? (
         <Button type="button" variant="outline" size="sm" className="ml-auto h-7" onClick={() => void onCancel()}>
           Cancel

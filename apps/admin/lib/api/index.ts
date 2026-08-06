@@ -285,11 +285,23 @@ export const aiApi = {
   createJob: (data: unknown) => apiClient.post('/ai/jobs', data),
   cancelJob: (id: string) => apiClient.post(`/ai/jobs/${id}/cancel`, {}),
   redispatchJob: (id: string) => apiClient.post(`/ai/jobs/${id}/redispatch`, {}),
+  forceFailJob: (id: string) => apiClient.post(`/ai/jobs/${id}/force-fail`, {}),
   activeProductCompleteJob: (productId: string) =>
     apiClient.get(`/ai/services/product/${productId}/active-job`),
+  /** Sync product complete — default wizard path (awaits Gemini, no job queue). */
+  generateCompleteProductSync: (
+    data: { productId: string },
+    opts?: { signal?: AbortSignal; timeoutMs?: number },
+  ) =>
+    apiClient.post('/ai/services/product/generate-complete?mode=sync', data, {
+      ...AI_REQUEST_OPTS,
+      ...opts,
+    }),
+  restartProductComplete: (data: { productId: string }) =>
+    apiClient.post('/ai/services/product/generate-complete/restart', data),
   /** Async product complete — returns { id, jobId, status, async: true }. Poll via job(). */
   enqueueProductComplete: (data: { productId: string }) =>
-    apiClient.post('/ai/services/product/generate-complete', data),
+    apiClient.post('/ai/services/product/generate-complete?mode=async', data),
   /** @deprecated Prefer enqueueProductComplete + poll; kept as alias. */
   generateCompleteProduct: (data: { productId: string }) =>
     apiClient.post('/ai/services/product/generate-complete', data),
