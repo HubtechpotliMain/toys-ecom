@@ -15,8 +15,13 @@ import { AiPlatformRepository } from '../ai-platform.repository';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import type { SeoMetaField } from '../services/seo-ai.service';
 import { SeoAiService } from '../services/seo-ai.service';
-import type { CreateAiJobInput, AiJobPayload } from './ai-job.types';
+import type { CreateAiJobInput, AiJobPayload, AiJobItem } from './ai-job.types';
 import { ProductCompleteService } from '../services/product-complete.service';
+
+const ORPHAN_PENDING_MS = 90_000;
+const STALE_PROCESSING_MS = 15 * 60 * 1000;
+
+type JobRow = Awaited<ReturnType<AiPlatformRepository['findJobById']>>[0];
 
 export type AiJobStage =
   | 'queued'
@@ -48,13 +53,129 @@ export class AiJobService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await softModuleInit(this.logger, 'AiJobService', () => {
+    await softModuleInit(this.logger, 'AiJobService', async () => {
       this.queue.registerWorker<AiJobPayload>(
         QUEUE_NAMES.AI,
         async (job) => this.processJob(job.data),
         this.config.ai.jobConcurrency,
       );
+      await this.recoverOrphanedJobs();
     });
+  }
+
+  /** Server-side active job for product — used by admin resume without localStorage. */
+  async getActiveProductCompleteJob(productId: string) {
+    const [active] = await this.repo.findActiveProductCompleteJob(productId);
+    return active ?? null;
+  }
+
+  private isOrphaned(job: Pick<JobRow, 'status' | 'startedAt' | 'createdAt'>): boolean {
+    if (job.status !== 'pending') return false;
+    if (job.startedAt) return false;
+    const created = job.createdAt ? new Date(job.createdAt).getTime() : 0;
+    return Date.now() - created > ORPHAN_PENDING_MS;
+  }
+
+  private isStaleProcessing(job: Pick<JobRow, 'status' | 'updatedAt'>): boolean {
+    if (job.status !== 'processing') return false;
+    const updated = job.updatedAt ? new Date(job.updatedAt).getTime() : 0;
+    return Date.now() - updated > STALE_PROCESSING_MS;
+  }
+
+  private payloadFromJob(job: JobRow): AiJobPayload {
+    const stored = (job.payload ?? {}) as Record<string, unknown>;
+    const meta = (job.metadata ?? {}) as Record<string, unknown>;
+    return {
+      jobId: job.id,
+      jobType: job.jobType as AiJobPayload['jobType'],
+      module: job.module,
+      feature: job.feature,
+      promptSlug: job.promptSlug ?? undefined,
+      promptVersionId: stored.promptVersionId as string | undefined,
+      variables: stored.variables as Record<string, string> | undefined,
+      items: stored.items as AiJobItem[] | undefined,
+      userId: job.createdBy ?? undefined,
+      metadata: { ...meta, ...((stored.metadata as Record<string, unknown>) ?? {}) },
+    };
+  }
+
+  private async markStaleProcessingFailed(jobId: string) {
+    const [job] = await this.repo.findJobById(jobId);
+    if (!job) return;
+    await this.repo.updateJob(jobId, {
+      status: 'failed',
+      error: 'Job stuck in processing — marked failed. Retry to start again.',
+      completedAt: new Date(),
+      metadata: {
+        ...((job.metadata as Record<string, unknown>) ?? {}),
+        stage: 'failed' satisfies AiJobStage,
+      },
+    });
+  }
+
+  async redispatch(id: string) {
+    const [job] = await this.repo.findJobById(id);
+    if (!job) throw new NotFoundException('AI job not found');
+
+    if (['completed', 'failed', 'cancelled', 'dead_letter'].includes(job.status)) {
+      throw new BadRequestException(`Cannot redispatch job in status ${job.status}`);
+    }
+
+    if (this.isStaleProcessing(job)) {
+      await this.markStaleProcessingFailed(id);
+      throw new BadRequestException('Job was stuck in processing and marked failed. Retry to start a new job.');
+    }
+
+    if (job.status === 'processing' && !this.isStaleProcessing(job)) {
+      throw new BadRequestException('Job is already processing');
+    }
+
+    const payload = this.payloadFromJob(job);
+    await this.repo.updateJob(id, {
+      status: 'pending',
+      metadata: {
+        ...((job.metadata as Record<string, unknown>) ?? {}),
+        stage: 'queued' satisfies AiJobStage,
+      },
+    });
+
+    await this.dispatch(payload);
+
+    this.logger.log(
+      JSON.stringify({
+        msg: 'ai_job.redispatched',
+        jobId: id,
+        jobType: job.jobType,
+      }),
+    );
+
+    const [canonical] = await this.repo.findJobById(id);
+    return canonical ?? job;
+  }
+
+  private async recoverOrphanedJobs() {
+    const cutoff = new Date(Date.now() - ORPHAN_PENDING_MS);
+    const orphans = await this.repo.findOrphanedPendingJobs('product_complete', cutoff);
+    for (const job of orphans) {
+      try {
+        await this.redispatch(job.id);
+        this.logger.log(
+          JSON.stringify({
+            msg: 'ai_job.startup_recovery',
+            jobId: job.id,
+            jobType: job.jobType,
+          }),
+        );
+      } catch (err) {
+        this.logger.warn(
+          JSON.stringify({
+            msg: 'ai_job.startup_recovery_failed',
+            jobId: job.id,
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      }
+    }
   }
 
   async enqueue(input: CreateAiJobInput) {
@@ -80,15 +201,30 @@ export class AiJobService implements OnModuleInit {
       const productId = String(input.metadata!.productId);
       const [active] = await this.repo.findActiveProductCompleteJob(productId);
       if (active) {
-        this.logger.log(
-          JSON.stringify({
-            msg: 'ai_job.duplicate_suppressed',
-            productId,
-            jobId: active.id,
-            status: active.status,
-          }),
-        );
-        return active;
+        if (this.isStaleProcessing(active)) {
+          await this.markStaleProcessingFailed(active.id);
+        } else if (this.isOrphaned(active)) {
+          this.logger.log(
+            JSON.stringify({
+              msg: 'ai_job.duplicate_suppressed',
+              productId,
+              jobId: active.id,
+              status: active.status,
+              action: 'redispatch',
+            }),
+          );
+          return this.redispatch(active.id);
+        } else {
+          this.logger.log(
+            JSON.stringify({
+              msg: 'ai_job.duplicate_suppressed',
+              productId,
+              jobId: active.id,
+              status: active.status,
+            }),
+          );
+          return active;
+        }
       }
     }
 

@@ -312,6 +312,12 @@ export class AiPlatformController {
   }
 
   @RequirePermissions('ai:write')
+  @Post('jobs/:id/redispatch')
+  redispatchJob(@Param('id') id: string) {
+    return this.jobs.redispatch(id);
+  }
+
+  @RequirePermissions('ai:write')
   @Post('stream')
   async stream(@Body() dto: StreamDto, @Res() res: Response, @CurrentUser() admin: JwtPayload) {
     res.setHeader('Content-Type', 'text/event-stream');

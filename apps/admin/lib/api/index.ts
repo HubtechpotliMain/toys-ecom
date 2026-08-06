@@ -284,6 +284,9 @@ export const aiApi = {
   job: (id: string) => apiClient.get(`/ai/jobs/${id}`),
   createJob: (data: unknown) => apiClient.post('/ai/jobs', data),
   cancelJob: (id: string) => apiClient.post(`/ai/jobs/${id}/cancel`, {}),
+  redispatchJob: (id: string) => apiClient.post(`/ai/jobs/${id}/redispatch`, {}),
+  activeProductCompleteJob: (productId: string) =>
+    apiClient.get(`/ai/services/product/${productId}/active-job`),
   /** Async product complete — returns { id, jobId, status, async: true }. Poll via job(). */
   enqueueProductComplete: (data: { productId: string }) =>
     apiClient.post('/ai/services/product/generate-complete', data),

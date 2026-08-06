@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
@@ -122,7 +122,15 @@ export class AiServicesController {
       metadata: { productId: dto.productId },
       maxAttempts: 2,
     });
-    return { id: job!.id, jobId: job!.id, status: job!.status, async: true };
+    return { id: job!.id, jobId: job!.id, status: job!.status, async: true, createdAt: job!.createdAt };
+  }
+
+  @RequirePermissions('ai:read')
+  @Get('product/:productId/active-job')
+  async getActiveProductCompleteJob(@Param('productId') productId: string) {
+    const job = await this.jobs.getActiveProductCompleteJob(productId);
+    if (!job) return { job: null };
+    return { job: { id: job.id, status: job.status, createdAt: job.createdAt, metadata: job.metadata } };
   }
 
   @RequirePermissions('ai:seo:write')

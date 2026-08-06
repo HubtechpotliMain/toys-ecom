@@ -24,6 +24,8 @@ import {
   type WizardStepId,
 } from './wizard-config';
 import { AiAssistantDrawer } from './AiAssistantDrawer';
+import { AiJobStatusStrip } from './AiJobStatusStrip';
+import { MediaUploadZone } from './MediaUploadZone';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
 import { ProductPreviewStep } from './ProductPreviewStep';
 import { SpecificationsStep, type SpecRow } from './SpecificationsStep';
@@ -1939,61 +1941,17 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     ))}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      onClick={async () => {
-                        if (!productId) return;
-                        const input = document.createElement('input');
-                        input.type = 'file';
-                        input.accept = 'image/*';
-                        input.multiple = true;
-                        input.onchange = async () => {
-                          const files = Array.from(input.files ?? []);
-                          if (!files.length) return;
-                          try {
-                            const uploaded: MediaRow[] = [];
-                            const legacy: Array<{ url: string; alt?: string }> = [];
-                            for (const file of files) {
-                              const up = await mediaApi.upload(file);
-                              const asset = up.data as { publicUrl?: string; url?: string; id?: string };
-                              const url = asset.publicUrl ?? asset.url;
-                              const assetId = asset.id;
-                              if (assetId) {
-                                uploaded.push({
-                                  assetId,
-                                  role: 'gallery',
-                                  url,
-                                  sortOrder: mediaRows.length + uploaded.length,
-                                });
-                              } else if (url) {
-                                legacy.push({ url, alt: file.name.replace(/\.[^.]+$/, '') });
-                              }
-                            }
-                            if (uploaded.length) {
-                              for (const item of uploaded) {
-                                await pimApi.addMedia(productId, {
-                                  assetId: item.assetId,
-                                  role: item.role,
-                                  sortOrder: item.sortOrder,
-                                });
-                              }
-                              setMediaRows((prev) => [...prev, ...uploaded]);
-                            }
-                            if (legacy.length) {
-                              const existing = (productQ.data?.images ?? []).map((i) => ({ url: i.url, alt: i.alt }));
-                              await plmApi.setImages(productId, [...existing, ...legacy]);
-                              await productQ.refetch();
-                            }
-                            setSuccess('Images uploaded');
-                          } catch (e) {
-                            setError(msg(e, 'Upload failed'));
-                          }
-                        };
-                        input.click();
-                      }}
-                    >
-                      Upload images
-                    </Button>
+                    {productId ? (
+                      <MediaUploadZone
+                        productId={productId}
+                        mediaCount={mediaRows.length}
+                        legacyImages={productQ.data?.images ?? []}
+                        onMediaAdded={(rows) => setMediaRows((prev) => [...prev, ...rows])}
+                        onLegacyRefresh={() => void productQ.refetch()}
+                        onError={(m) => setError(m)}
+                        onSuccess={(m) => setSuccess(m)}
+                      />
+                    ) : null}
                     <Button
                       type="button"
                       variant="outline"
@@ -2461,11 +2419,32 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       disabled={!productId || aiBusy}
                       onClick={() => void onAiAction('generate_complete')}
                     >
-                      {aiBusy ? 'Generating… ≈ 15 sec' : 'Generate All Content'}
+                      {aiBusy ? productCompleteAi.stageLabel : 'Generate All Content'}
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  <AiJobStatusStrip
+                    busy={aiBusy}
+                    stageLabel={productCompleteAi.stageLabel}
+                    stage={productCompleteAi.stage}
+                    jobError={
+                      productCompleteAi.error ??
+                      (productCompleteAi.stage === 'failed' || productCompleteAi.stage === 'stuck' ? error : null)
+                    }
+                    jobId={aiJobId}
+                    onCancel={async () => {
+                      await productCompleteAi.cancel();
+                      setSuccess('AI generation cancelled');
+                    }}
+                    onRetry={() => {
+                      setError(null);
+                      void productCompleteAi.retry().catch((e) => {
+                        if ((e as Error)?.name === 'AbortError') return;
+                        setError(msg(e, 'AI retry failed'));
+                      });
+                    }}
+                  />
                   <div className="grid gap-2 sm:grid-cols-3 text-xs">
                     {[
                       { label: 'Key features', ok: Boolean(contentDraft.key_features?.trim()) },
@@ -2736,7 +2715,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       disabled={!productId || aiBusy}
                       onClick={() => void onAiAction('seo')}
                     >
-                      {aiBusy ? 'Generating… ≈ 15 sec' : 'Generate All SEO'}
+                      {syncAiBusy ? 'Generating SEO…' : 'Generate All SEO'}
                     </Button>
                   </div>
                 </CardHeader>
@@ -3121,6 +3100,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         stageLabel={productCompleteAi.stageLabel}
         stage={productCompleteAi.stage}
         jobError={productCompleteAi.error ?? (productCompleteAi.stage === 'failed' || productCompleteAi.stage === 'stuck' ? error : null)}
+        autoOpen={productCompleteAi.resumedFromMount && aiBusy}
+        onAutoOpenHandled={productCompleteAi.clearResumedFromMount}
       />
       <BrandCreateDialog
         open={brandDialogOpen}

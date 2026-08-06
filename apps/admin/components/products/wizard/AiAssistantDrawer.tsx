@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { AI_ACTIONS_BY_STEP, type WizardStepId } from './wizard-config';
@@ -20,6 +20,8 @@ export function AiAssistantDrawer({
   stageLabel,
   stage,
   jobError,
+  autoOpen,
+  onAutoOpenHandled,
 }: {
   step: WizardStepId;
   onAction: (actionId: string) => void | Promise<void>;
@@ -30,11 +32,31 @@ export function AiAssistantDrawer({
   stageLabel?: string;
   stage?: AiJobStage;
   jobError?: string | null;
+  autoOpen?: boolean;
+  onAutoOpenHandled?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const actions = AI_ACTIONS_BY_STEP[step] ?? [];
   const showFailure = Boolean(jobError) || stage === 'failed' || stage === 'stuck';
   const showProgress = Boolean(busy) && !showFailure;
+
+  useEffect(() => {
+    if (autoOpen) {
+      setOpen(true);
+      onAutoOpenHandled?.();
+    }
+  }, [autoOpen, onAutoOpenHandled]);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsedSec(0);
+      return;
+    }
+    const t0 = Date.now();
+    const id = setInterval(() => setElapsedSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
 
   return (
     <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
@@ -46,7 +68,10 @@ export function AiAssistantDrawer({
           <CardContent className="space-y-2">
             {showProgress ? (
               <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
-                <p>{stageLabel || 'Generating…'}</p>
+                <p>
+                  {stageLabel || 'Generating…'}
+                  {elapsedSec > 0 ? ` · ${elapsedSec}s` : ''}
+                </p>
                 {activeJobId ? (
                   <p className="font-mono text-[10px] opacity-70">Job {activeJobId.slice(0, 8)}…</p>
                 ) : null}

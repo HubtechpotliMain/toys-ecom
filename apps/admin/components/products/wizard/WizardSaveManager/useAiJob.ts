@@ -11,6 +11,8 @@ export type AiJobRecord = {
   progress?: number | null;
   metadata?: Record<string, unknown> | null;
   createdAt?: string;
+  startedAt?: string | null;
+  updatedAt?: string;
 };
 
 export type AiJobStage =
@@ -32,7 +34,9 @@ export type StoredAiJob = {
 };
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled', 'dead_letter']);
-const STUCK_MS = 10 * 60 * 1000;
+const ORPHAN_PENDING_MS = 90_000;
+const UX_STUCK_MS = 3 * 60 * 1000;
+const MAX_JOB_MS = 10 * 60 * 1000;
 
 function pollIntervalMs(elapsedMs: number): number {
   if (elapsedMs < 10_000) return 2_000;
@@ -55,7 +59,6 @@ export function rememberStoredJob(job: StoredAiJob) {
 export function forgetStoredJob(productId: string) {
   try {
     localStorage.removeItem(storageKey(productId));
-    // migrate away from v1 jobId-only key
     localStorage.removeItem(`kj:wizard-ai-job:${productId}`);
   } catch {
     /* ignore */
@@ -69,7 +72,6 @@ export function recallStoredJob(productId: string): StoredAiJob | null {
       const parsed = JSON.parse(raw) as StoredAiJob;
       if (parsed?.jobId && parsed.productId === productId) return parsed;
     }
-    // migrate v1
     const legacy = localStorage.getItem(`kj:wizard-ai-job:${productId}`);
     if (legacy) {
       return { productId, jobId: legacy, jobType: 'product_complete' };
@@ -116,28 +118,72 @@ function readStage(job: AiJobRecord): AiJobStage {
   return null;
 }
 
+function isClientOrphaned(job: AiJobRecord): boolean {
+  if (job.status !== 'pending') return false;
+  if (job.startedAt) return false;
+  const created = job.createdAt ? Date.parse(job.createdAt) : NaN;
+  if (!Number.isFinite(created)) return false;
+  return Date.now() - created > ORPHAN_PENDING_MS;
+}
+
+function isUxStuck(job: AiJobRecord, createdAt?: string | null): boolean {
+  if (job.status !== 'pending' || job.startedAt) return false;
+  const created = createdAt ? Date.parse(createdAt) : job.createdAt ? Date.parse(job.createdAt) : NaN;
+  if (!Number.isFinite(created)) return false;
+  return Date.now() - created > UX_STUCK_MS;
+}
+
+async function fetchJob(jobId: string): Promise<AiJobRecord> {
+  const res = await aiApi.job(jobId);
+  return res.data as AiJobRecord;
+}
+
 async function pollUntilTerminal(
   jobId: string,
   opts: {
     signal?: AbortSignal;
     onTick?: (job: AiJobRecord) => void;
     createdAt?: string | null;
+    onOrphan?: (job: AiJobRecord) => Promise<void>;
   },
 ): Promise<AiJobRecord> {
   const started = Date.now();
+  let redispatched = false;
+
   for (;;) {
     if (opts.signal?.aborted) {
       throw new DOMException('Polling aborted', 'AbortError');
     }
-    const res = await aiApi.job(jobId);
-    const job = res.data as AiJobRecord;
+
+    const job = await fetchJob(jobId);
     opts.onTick?.(job);
 
     if (TERMINAL.has(job.status)) return job;
 
-    const createdMs = opts.createdAt ? Date.parse(opts.createdAt) : started;
-    if (Date.now() - (Number.isFinite(createdMs) ? createdMs : started) > STUCK_MS) {
-      return { ...job, status: 'failed', error: 'Job stuck — took too long. Retry', metadata: { ...job.metadata, stage: 'stuck' } };
+    if (!redispatched && isClientOrphaned(job) && opts.onOrphan) {
+      redispatched = true;
+      await opts.onOrphan(job);
+      continue;
+    }
+
+    const createdMs = opts.createdAt ? Date.parse(opts.createdAt) : job.createdAt ? Date.parse(job.createdAt) : started;
+
+    if (isUxStuck(job, opts.createdAt ?? job.createdAt)) {
+      return {
+        ...job,
+        status: 'failed',
+        error: 'Job stuck — took too long. Retry',
+        metadata: { ...job.metadata, stage: 'stuck' },
+      };
+    }
+
+    if (Date.now() - (Number.isFinite(createdMs) ? createdMs : started) > MAX_JOB_MS) {
+      return {
+        ...job,
+        status: 'failed',
+        error: 'Job stuck — took too long. Retry',
+        metadata: { ...job.metadata, stage: 'stuck' },
+      };
     }
 
     const wait = pollIntervalMs(Date.now() - started);
@@ -155,6 +201,31 @@ async function pollUntilTerminal(
   }
 }
 
+async function resolveJobId(productId: string): Promise<{ jobId: string; createdAt?: string } | null> {
+  const stored = recallStoredJob(productId);
+  if (stored) {
+    try {
+      const job = await fetchJob(stored.jobId);
+      return { jobId: job.id, createdAt: job.createdAt };
+    } catch {
+      forgetStoredJob(productId);
+    }
+  }
+
+  try {
+    const res = await aiApi.activeProductCompleteJob(productId);
+    const data = res.data as { job?: { id: string; createdAt?: string } | null };
+    if (data?.job?.id) {
+      rememberStoredJob({ productId, jobId: data.job.id, jobType: 'product_complete' });
+      return { jobId: data.job.id, createdAt: data.job.createdAt };
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return null;
+}
+
 /**
  * Reusable AI job lifecycle: start / resume / cancel / retry with backoff poll.
  */
@@ -165,6 +236,7 @@ export function useAiJob(productId: string | undefined) {
   const [stage, setStage] = useState<AiJobStage>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<unknown>(null);
+  const [resumedFromMount, setResumedFromMount] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const onCompleteRef = useRef<((job: AiJobRecord) => void | Promise<void>) | null>(null);
 
@@ -180,28 +252,46 @@ export function useAiJob(productId: string | undefined) {
     setError(job.error ?? null);
   }, []);
 
+  const handleTerminal = useCallback(
+    async (job: AiJobRecord) => {
+      applyTick(job);
+      setLastResult(job.result ?? null);
+      if (productId && TERMINAL.has(job.status) && job.status !== 'cancelled') {
+        forgetStoredJob(productId);
+      }
+      if (onCompleteRef.current) {
+        await onCompleteRef.current(job);
+      }
+    },
+    [applyTick, productId],
+  );
+
+  const redispatchJob = useCallback(async (id: string) => {
+    await aiApi.redispatchJob(id);
+    // eslint-disable-next-line no-console
+    console.info(JSON.stringify({ msg: 'ai_job.client_redispatch', jobId: id, productId }));
+  }, [productId]);
+
   const watchJob = useCallback(
-    async (id: string, createdAt?: string | null) => {
+    async (id: string, createdAt?: string | null, fromResume = false) => {
       stopPolling();
       const ac = new AbortController();
       abortRef.current = ac;
       setBusy(true);
       setError(null);
       setJobId(id);
+      if (fromResume) setResumedFromMount(true);
+
       try {
         const job = await pollUntilTerminal(id, {
           signal: ac.signal,
           createdAt,
           onTick: applyTick,
+          onOrphan: async () => {
+            await redispatchJob(id);
+          },
         });
-        applyTick(job);
-        setLastResult(job.result ?? null);
-        if (productId && TERMINAL.has(job.status) && job.status !== 'cancelled') {
-          forgetStoredJob(productId);
-        }
-        if (onCompleteRef.current) {
-          await onCompleteRef.current(job);
-        }
+        await handleTerminal(job);
         return job;
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') throw e;
@@ -214,7 +304,7 @@ export function useAiJob(productId: string | undefined) {
         abortRef.current = null;
       }
     },
-    [applyTick, productId, stopPolling],
+    [applyTick, handleTerminal, redispatchJob, stopPolling],
   );
 
   const startProductComplete = useCallback(async () => {
@@ -222,6 +312,7 @@ export function useAiJob(productId: string | undefined) {
     setBusy(true);
     setError(null);
     setStage('queued');
+    setResumedFromMount(false);
     try {
       const created = await aiApi.enqueueProductComplete({ productId });
       const data = created.data as { id?: string; jobId?: string; status?: string; createdAt?: string };
@@ -243,12 +334,37 @@ export function useAiJob(productId: string | undefined) {
 
   const resume = useCallback(async () => {
     if (!productId) return null;
-    const stored = recallStoredJob(productId);
-    if (!stored) return null;
+
+    const resolved = await resolveJobId(productId);
+    if (!resolved) return null;
+
+    const { jobId: id, createdAt } = resolved;
+
     // eslint-disable-next-line no-console
-    console.info(JSON.stringify({ msg: 'ai_job.ui_resumed', productId, jobId: stored.jobId, jobType: stored.jobType }));
-    return watchJob(stored.jobId);
-  }, [productId, watchJob]);
+    console.info(JSON.stringify({ msg: 'ai_job.ui_resumed', productId, jobId: id, jobType: 'product_complete' }));
+
+    const current = await fetchJob(id);
+
+    if (current.status === 'completed') {
+      setResumedFromMount(true);
+      await handleTerminal(current);
+      return current;
+    }
+
+    if (TERMINAL.has(current.status)) {
+      forgetStoredJob(productId);
+      applyTick(current);
+      setStage(readStage(current));
+      setError(current.error ?? 'AI generation failed. Retry');
+      return current;
+    }
+
+    if (isClientOrphaned(current)) {
+      await redispatchJob(id);
+    }
+
+    return watchJob(id, createdAt ?? current.createdAt ?? null, true);
+  }, [applyTick, handleTerminal, productId, redispatchJob, watchJob]);
 
   const cancel = useCallback(async () => {
     const id = jobId;
@@ -265,16 +381,38 @@ export function useAiJob(productId: string | undefined) {
     setStage('cancelled');
     setStatus('cancelled');
     setJobId(null);
+    setResumedFromMount(false);
   }, [jobId, productId, stopPolling]);
 
   const retry = useCallback(async () => {
-    if (productId) forgetStoredJob(productId);
+    if (!productId) throw new Error('Create the product draft first');
+    setResumedFromMount(false);
+
+    const resolved = await resolveJobId(productId);
+    if (resolved) {
+      try {
+        const current = await fetchJob(resolved.jobId);
+        if (current.status === 'pending' && isClientOrphaned(current)) {
+          await redispatchJob(resolved.jobId);
+          return watchJob(resolved.jobId, resolved.createdAt ?? current.createdAt ?? null);
+        }
+        if (current.status === 'pending' || current.status === 'processing') {
+          return watchJob(resolved.jobId, resolved.createdAt ?? current.createdAt ?? null);
+        }
+      } catch {
+        /* fall through to fresh start */
+      }
+    }
+
+    forgetStoredJob(productId);
     return startProductComplete();
-  }, [productId, startProductComplete]);
+  }, [productId, redispatchJob, startProductComplete, watchJob]);
 
   const setOnComplete = useCallback((fn: ((job: AiJobRecord) => void | Promise<void>) | null) => {
     onCompleteRef.current = fn;
   }, []);
+
+  const clearResumedFromMount = useCallback(() => setResumedFromMount(false), []);
 
   useEffect(() => () => stopPolling(), [stopPolling]);
 
@@ -286,6 +424,8 @@ export function useAiJob(productId: string | undefined) {
     stageLabel: stageLabel(stage),
     error,
     lastResult,
+    resumedFromMount,
+    clearResumedFromMount,
     startProductComplete,
     resume,
     cancel,
@@ -294,7 +434,7 @@ export function useAiJob(productId: string | undefined) {
   };
 }
 
-/** @deprecated use useAiJob — kept for any residual imports */
+/** @deprecated use useAiJob */
 export async function runProductCompleteJob(
   productId: string,
   opts?: { signal?: AbortSignal; onTick?: (job: AiJobRecord) => void },
@@ -304,8 +444,9 @@ export async function runProductCompleteJob(
     ?? (created.data as { id?: string; jobId?: string })?.jobId;
   if (!jobId) throw new Error('AI job did not return an id');
   rememberStoredJob({ productId, jobId, jobType: 'product_complete' });
+  const createdAt = (created.data as { createdAt?: string })?.createdAt;
   try {
-    const job = await pollUntilTerminal(jobId, opts ?? {});
+    const job = await pollUntilTerminal(jobId, { ...opts, createdAt });
     if (TERMINAL.has(job.status) && job.status !== 'cancelled') {
       forgetStoredJob(productId);
     }
@@ -317,7 +458,7 @@ export async function runProductCompleteJob(
   }
 }
 
-export const pollAiJob = (jobId: string, opts?: { signal?: AbortSignal; onTick?: (job: AiJobRecord) => void }) =>
+export const pollAiJob = (jobId: string, opts?: { signal?: AbortSignal; onTick?: (job: AiJobRecord) => void; createdAt?: string | null }) =>
   pollUntilTerminal(jobId, opts ?? {});
 
 export const rememberAiJob = (productId: string, jobId: string) =>

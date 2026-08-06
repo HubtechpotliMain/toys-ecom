@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, ne, sql, gte } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, ne, sql, gte } from 'drizzle-orm';
 import {
   aiCostDaily,
   aiJobs,
@@ -178,6 +178,23 @@ export class AiPlatformRepository {
       )
       .orderBy(desc(aiJobs.createdAt))
       .limit(1);
+  }
+
+  /** Pending jobs never started — candidates for startup recovery / redispatch. */
+  findOrphanedPendingJobs(jobType: string, createdBefore: Date, limit = 50) {
+    return this.db
+      .select()
+      .from(aiJobs)
+      .where(
+        and(
+          eq(aiJobs.jobType, jobType),
+          eq(aiJobs.status, 'pending'),
+          isNull(aiJobs.startedAt),
+          lt(aiJobs.createdAt, createdBefore),
+        ),
+      )
+      .orderBy(desc(aiJobs.createdAt))
+      .limit(limit);
   }
 
   listJobs(params: { status?: string; limit?: number; offset?: number }) {
