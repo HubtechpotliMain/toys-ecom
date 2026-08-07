@@ -49,7 +49,7 @@ export function adventureImageSrc(
 }
 
 export const ADVENTURE_MOTION = {
-  duration: 0.3,
-  spring: { type: 'spring' as const, stiffness: 280, damping: 28, mass: 0.8 },
+  duration: 0.4,
+  spring: { type: 'spring' as const, stiffness: 180, damping: 32, mass: 0.9 },
   easeOut: [0.4, 0, 0.2, 1] as const,
 };

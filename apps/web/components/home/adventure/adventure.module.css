@@ -1,6 +1,6 @@
 /**
  * Choose Your Adventure — editorial campaign gallery
- * Pure sharp 0px corners · Desktop center emphasis · Mobile big-center peek
+ * Sharp 0px corners · full uploaded image · soft mobile peek
  */
 
 .section {
@@ -10,7 +10,7 @@
   --adv-spark: hsl(var(--color-spark-500));
   --adv-radius: 0;
   --adv-gap: 12px;
-  --adv-duration: 320ms;
+  --adv-duration: 400ms;
   --adv-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --adv-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
   --adv-shadow-hover: 0 20px 45px rgba(0, 0, 0, 0.14);
@@ -182,7 +182,7 @@
 }
 
 .posterHover:hover .image {
-  transform: scale(1.16);
+  transform: scale(1.03);
 }
 
 .posterHover:hover .cta {
@@ -212,8 +212,7 @@
   object-fit: cover;
   object-position: center;
   border-radius: 0 !important;
-  /* Campaign PNGs often have painted rounded corners — crop them out */
-  transform: scale(1.12);
+  transform: scale(1);
   transform-origin: center center;
   filter: brightness(0.98) contrast(1.05) saturate(1.08);
   transition: transform var(--adv-duration) var(--adv-ease);
@@ -318,8 +317,8 @@
   overflow: hidden;
   touch-action: pan-y;
   cursor: grab;
-  /* Room for middle card scale-up without clipping */
-  padding-block: 1.25rem 1.5rem;
+  /* Mild center scale — room without clipping peeks */
+  padding-block: 0.75rem 1rem;
 }
 
 .carouselViewport:active {
@@ -346,17 +345,17 @@
     opacity var(--adv-duration) var(--adv-ease);
 }
 
-/* Middle = clear focus; sides clearly smaller */
+/* Soft center focus — mild size change so peeks stay readable */
 .carouselSlideActive .carouselSlideInner {
   opacity: 1;
-  transform: scale(1.12);
+  transform: scale(1.03);
   box-shadow: var(--adv-shadow-active);
   z-index: 2;
 }
 
 .carouselSlideSide .carouselSlideInner {
-  opacity: 0.58;
-  transform: scale(0.78);
+  opacity: 0.78;
+  transform: scale(0.94);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -371,16 +370,8 @@
     transition: none !important;
   }
 
-  .posterHover:hover {
-    transform: none !important;
-  }
-
-  /* Keep artwork corner-crop scale (painted rounded edges) */
-  .image,
-  .posterHover:hover .image {
-    transform: scale(1.12) !important;
-  }
-
+  .posterHover:hover,
+  .posterHover:hover .image,
   .posterHover:hover .cta,
   .posterHover:hover .ctaArrow {
     transform: none !important;
@@ -390,12 +381,11 @@
     transform: none !important;
   }
 
-  /* Keep mobile size hierarchy even with reduced motion */
   .carouselSlideActive .carouselSlideInner {
-    transform: scale(1.1) !important;
+    transform: scale(1.02) !important;
   }
 
   .carouselSlideSide .carouselSlideInner {
-    transform: scale(0.8) !important;
+    transform: scale(0.96) !important;
   }
 }
