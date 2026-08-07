@@ -104,6 +104,7 @@ export function searchViewToCardView(v: SearchView): CardView {
 export function toProductCardProduct(v: SearchView | CardView): ProductCardProduct {
   const coerced = coerceCardView(v);
   const card = coerced ?? ('category' in v ? searchViewToCardView(v) : v);
+  const ageSource = 'ageMin' in v || 'ageMax' in v ? (v as SearchView) : null;
   return {
     ...card,
     badge: card.flags?.newArrival
@@ -111,6 +112,8 @@ export function toProductCardProduct(v: SearchView | CardView): ProductCardProdu
       : card.flags?.bestSeller
         ? 'bestseller'
         : null,
+    ageMin: ageSource?.ageMin ?? null,
+    ageMax: ageSource?.ageMax ?? null,
   };
 }
 

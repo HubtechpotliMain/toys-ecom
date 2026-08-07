@@ -39,14 +39,14 @@
   margin-inline: auto;
   border-radius: var(--pc-radius);
   background: #ffffff;
-  border: 1px solid rgba(26, 26, 26, 0.06);
+  border: 1px solid rgba(26, 26, 26, 0.07);
   box-shadow: var(--pc-shadow-rest);
   overflow: hidden;
   isolation: isolate;
   container-type: inline-size;
   height: 100%;
   /* Transform only — shadow swaps instantly (no animated box-shadow) */
-  transition: transform var(--pc-duration) var(--pc-ease);
+  transition: transform var(--pc-duration) var(--pc-ease), border-color var(--pc-duration) var(--pc-ease);
 }
 
 .cardCatalog {
@@ -58,6 +58,7 @@
   .card:focus-within {
     transform: translateY(-3px);
     box-shadow: var(--pc-shadow-hover);
+    border-color: rgba(26, 26, 26, 0.1);
   }
 
   .card:hover .image,
@@ -728,7 +729,7 @@
 /* ── Mobile: compact · 2-col friendly ── */
 @media (max-width: 639px) {
   .card {
-    border-radius: 14px;
+    border-radius: 0;
   }
 
   .media {

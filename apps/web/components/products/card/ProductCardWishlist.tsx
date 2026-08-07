@@ -1,6 +1,8 @@
 'use client';
 
 import { Heart } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { wishlistHeart } from '@repo/ui/motion';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
@@ -12,8 +14,10 @@ interface ProductCardWishlistProps {
 
 export function ProductCardWishlist({ active, onToggle, className }: ProductCardWishlistProps) {
   return (
-    <button
+    <motion.button
       type="button"
+      whileTap={wishlistHeart.tap}
+      transition={wishlistHeart.transition}
       className={cn(styles.wishlist, active && styles.wishlistActive, className)}
       aria-label={active ? 'Remove from wishlist' : 'Add to wishlist'}
       aria-pressed={active}
@@ -24,6 +28,6 @@ export function ProductCardWishlist({ active, onToggle, className }: ProductCard
       }}
     >
       <Heart className={cn(styles.wishlistIcon, active && styles.wishlistIconFilled)} aria-hidden />
-    </button>
+    </motion.button>
   );
 }
