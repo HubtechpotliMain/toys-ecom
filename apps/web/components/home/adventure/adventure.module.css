@@ -182,7 +182,7 @@
 }
 
 .posterHover:hover .image {
-  transform: scale(1.03);
+  transform: scale(1.16);
 }
 
 .posterHover:hover .cta {
@@ -212,6 +212,9 @@
   object-fit: cover;
   object-position: center;
   border-radius: 0 !important;
+  /* Campaign PNGs often have painted rounded corners — crop them out */
+  transform: scale(1.12);
+  transform-origin: center center;
   filter: brightness(0.98) contrast(1.05) saturate(1.08);
   transition: transform var(--adv-duration) var(--adv-ease);
 }
@@ -346,14 +349,14 @@
 /* Middle = clear focus; sides clearly smaller */
 .carouselSlideActive .carouselSlideInner {
   opacity: 1;
-  transform: scale(1.1);
+  transform: scale(1.12);
   box-shadow: var(--adv-shadow-active);
   z-index: 2;
 }
 
 .carouselSlideSide .carouselSlideInner {
-  opacity: 0.65;
-  transform: scale(0.82);
+  opacity: 0.58;
+  transform: scale(0.78);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -368,8 +371,16 @@
     transition: none !important;
   }
 
-  .posterHover:hover,
-  .posterHover:hover .image,
+  .posterHover:hover {
+    transform: none !important;
+  }
+
+  /* Keep artwork corner-crop scale (painted rounded edges) */
+  .image,
+  .posterHover:hover .image {
+    transform: scale(1.12) !important;
+  }
+
   .posterHover:hover .cta,
   .posterHover:hover .ctaArrow {
     transform: none !important;
@@ -381,10 +392,10 @@
 
   /* Keep mobile size hierarchy even with reduced motion */
   .carouselSlideActive .carouselSlideInner {
-    transform: scale(1.08) !important;
+    transform: scale(1.1) !important;
   }
 
   .carouselSlideSide .carouselSlideInner {
-    transform: scale(0.85) !important;
+    transform: scale(0.8) !important;
   }
 }
