@@ -18,6 +18,7 @@ import { ProductDispatch } from './ProductDispatch';
 import { ProductCardActions } from './ProductCardActions';
 import { ProductCardWishlist } from './ProductCardWishlist';
 import {
+  resolveAgeLabel,
   resolveBadge,
   resolveDispatch,
   resolveRating,
@@ -68,6 +69,7 @@ export function BoardingPassProductCard({
   const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
   const dispatch = useMemo(() => resolveDispatch(product), [product]);
+  const ageLabel = useMemo(() => resolveAgeLabel(product), [product]);
 
   const handleWishlist = useCallback(() => {
     toggleWishlist({
@@ -197,10 +199,15 @@ export function BoardingPassProductCard({
           </Link>
         </h3>
 
-        {showRating ? (
-          <ProductRating rating={rating} reviewCount={product.reviewCount} />
-        ) : showCategoryMeta ? (
-          <p className={styles.metaLine}>{product.categoryName}</p>
+        {showRating || showCategoryMeta || ageLabel ? (
+          <div className={styles.metaRow}>
+            {showRating ? (
+              <ProductRating rating={rating} reviewCount={product.reviewCount} />
+            ) : showCategoryMeta ? (
+              <p className={styles.metaLine}>{product.categoryName}</p>
+            ) : null}
+            {ageLabel ? <span className={styles.ageTag}>{ageLabel}</span> : null}
+          </div>
         ) : null}
 
         <ProductPrice

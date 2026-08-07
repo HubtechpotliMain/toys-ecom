@@ -16,14 +16,16 @@
   --pc-green: hsl(var(--color-forest-600, 152 48% 30%));
   --pc-stage: hsl(var(--surface-mist, 40 25% 94%));
   --pc-stage-deep: hsl(var(--surface-cloud, 40 33% 92%));
-  --pc-radius: 16px;
-  --pc-badge-radius: 6px;
-  --pc-ease: ease-out;
-  --pc-duration: 180ms;
-  --pc-shadow-rest: 0 2px 8px rgba(26, 26, 26, 0.06);
-  --pc-shadow-hover: 0 8px 24px rgba(26, 26, 26, 0.08);
+  /* Sharp, editorial corners — matches Adventure's photography treatment.
+     Interactive chrome (CTA/wishlist/badges) stays pill-shaped by contrast. */
+  --pc-radius: 0px;
+  --pc-badge-radius: 3px;
+  --pc-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --pc-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pc-duration: 220ms;
+  --pc-shadow-rest: 0 1px 2px rgba(26, 26, 26, 0.05), 0 1px 3px rgba(26, 26, 26, 0.04);
+  --pc-shadow-hover: 0 16px 32px -12px rgba(26, 26, 26, 0.16), 0 4px 10px rgba(26, 26, 26, 0.06);
   --pc-shadow-pressed: 0 2px 6px rgba(26, 26, 26, 0.06);
-  --pc-shadow-image: 0 4px 12px rgba(26, 26, 26, 0.08);
   --pc-focus: 0 0 0 3px color-mix(in srgb, var(--pc-spark) 55%, transparent);
 
   position: relative;
@@ -35,14 +37,14 @@
   margin-inline: auto;
   border-radius: var(--pc-radius);
   background: #ffffff;
-  border: 1px solid rgba(26, 26, 26, 0.06);
+  border: 1px solid rgba(26, 26, 26, 0.07);
   box-shadow: var(--pc-shadow-rest);
   overflow: hidden;
   isolation: isolate;
   container-type: inline-size;
   height: 100%;
   /* Transform only — shadow swaps instantly (no animated box-shadow) */
-  transition: transform var(--pc-duration) var(--pc-ease);
+  transition: transform var(--pc-duration) var(--pc-ease), border-color var(--pc-duration) var(--pc-ease);
 }
 
 .cardCatalog {
@@ -52,15 +54,27 @@
 @media (hover: hover) {
   .card:hover,
   .card:focus-within {
-    transform: translateY(-2px);
+    transform: translateY(-4px);
     box-shadow: var(--pc-shadow-hover);
+    border-color: rgba(26, 26, 26, 0.1);
   }
 
   .card:hover .image,
   .card:focus-within .image {
-    transform: scale(1.015);
+    transform: scale(1.045);
+  }
+}
+
+/* Touch feedback — coarse pointers get a tactile press instead of hover lift */
+@media (pointer: coarse) {
+  .card {
+    transition: transform 120ms var(--pc-ease), box-shadow 120ms var(--pc-ease);
   }
 
+  .card:active {
+    transform: scale(0.98);
+    box-shadow: var(--pc-shadow-pressed);
+  }
 }
 
 .card:active {
@@ -115,16 +129,14 @@
 .image {
   object-fit: contain !important;
   object-position: center !important;
-  border-radius: 4px;
-  /* Product pedestal only — not card chrome */
-  box-shadow: var(--pc-shadow-image);
+  border-radius: 0;
   transition: transform var(--pc-duration) var(--pc-ease);
 }
 
 .mediaPlaceholder {
   width: 56%;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--pc-stage-deep);
 }
 
@@ -401,6 +413,27 @@
   text-overflow: ellipsis;
 }
 
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.metaRow > :first-child {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ageTag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--pc-gray);
+  white-space: nowrap;
+}
+
 .priceBlock {
   display: flex;
   flex-wrap: wrap;
@@ -434,11 +467,16 @@
   line-height: 1.2;
 }
 
+/* Premium filled chip — not just colored text */
 .priceDiscount {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
-  font-weight: 700;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--pc-joy) 12%, transparent);
+  font-size: 11px;
+  font-weight: 800;
   color: var(--pc-joy);
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -599,10 +637,25 @@
   flex-shrink: 0;
 }
 
+/* CTA label swaps by card width via container query — no JS, no layout cost */
+.btnLabelShort {
+  display: none;
+}
+
+@container (max-width: 190px) {
+  .btnLabelFull {
+    display: none;
+  }
+
+  .btnLabelShort {
+    display: inline;
+  }
+}
+
 /* Mobile: compact · 2-col friendly */
 @media (max-width: 639px) {
   .card {
-    border-radius: 14px;
+    border-radius: 0;
   }
 
   .media {
@@ -700,6 +753,49 @@
 
   .actions {
     padding: 10px 12px 12px;
+  }
+}
+
+/* ── Loading skeleton — same geometry as the live card, zero CLS ── */
+.skeleton {
+  pointer-events: none;
+  box-shadow: var(--pc-shadow-rest);
+}
+
+.skeletonLine {
+  border-radius: 4px;
+  background: var(--pc-stage);
+}
+
+.skeletonShimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--pc-stage);
+}
+
+.skeletonShimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  animation: pcShimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes pcShimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonShimmer::after {
+    animation: none;
   }
 }
 

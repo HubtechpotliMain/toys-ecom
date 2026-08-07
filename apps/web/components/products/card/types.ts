@@ -24,6 +24,9 @@ export type ProductCardProduct = CardView & {
   dispatchEta?: string | null;
   freeDelivery?: boolean;
   categoryName?: string | null;
+  /** Recommended age range, e.g. ageMin: 3, ageMax: 6 → "Ages 3–6" */
+  ageMin?: number | null;
+  ageMax?: number | null;
   /** Explicit availability for empty states without schema change */
   availability?:
     | 'in_stock'
@@ -58,6 +61,16 @@ export function resolveRating(product: ProductCardProduct): number | null {
   const value = product.averageRating;
   if (value == null || Number.isNaN(Number(value))) return null;
   return Math.max(0, Math.min(5, Number(value)));
+}
+
+/** "Ages 3–6" / "Ages 8+" / "Ages up to 2" — omitted entirely when no age data */
+export function resolveAgeLabel(product: ProductCardProduct): string | null {
+  const min = product.ageMin;
+  const max = product.ageMax;
+  if (min == null && max == null) return null;
+  if (min != null && max != null) return min === max ? `Age ${min}` : `Ages ${min}–${max}`;
+  if (min != null) return `Ages ${min}+`;
+  return `Ages up to ${max}`;
 }
 
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {
