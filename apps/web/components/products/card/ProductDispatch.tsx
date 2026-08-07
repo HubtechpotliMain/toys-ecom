@@ -1,6 +1,6 @@
 'use client';
 
-import { TrainFront } from 'lucide-react';
+import { TrainFront, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
@@ -20,7 +20,10 @@ function clampDispatch(text: string): string {
   return `${t.slice(0, MAX_DISPATCH - 1)}…`;
 }
 
-/** Single whisper line — max 24 chars; free delivery as short text when space allows */
+/**
+ * Trust row — whisper line with train icon; free delivery gets truck + green accent.
+ * Max 24 chars for the ETA label; stock states never invent a second badge.
+ */
 export function ProductDispatch({
   eta,
   freeDelivery = false,
@@ -48,11 +51,10 @@ export function ProductDispatch({
       </span>
       {freeDelivery && !isStockState ? (
         <>
-          <span className={styles.dispatchDot} aria-hidden>
-            ·
-          </span>
-          <span className={styles.dispatchItem}>
-            <span className={styles.dispatchText}>Free ship</span>
+          <span className={styles.dispatchDot} aria-hidden>·</span>
+          <span className={cn(styles.dispatchItem, styles.dispatchFree)}>
+            <Truck className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
+            <span className={cn(styles.dispatchText, styles.dispatchFree)}>Free</span>
           </span>
         </>
       ) : null}
