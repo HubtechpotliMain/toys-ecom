@@ -13,6 +13,8 @@ import {
   motion,
   useMotionValue,
   useReducedMotion,
+  useTransform,
+  type MotionValue,
   type PanInfo,
 } from 'framer-motion';
 import type { AdventureCampaignCard } from '@repo/types';
@@ -22,16 +24,67 @@ import { cn } from '@/lib/utils';
 import styles from '@/components/home/adventure/adventure.module.css';
 
 const AUTOPLAY_MS = 5500;
-const GAP_PX = 12;
+const GAP_PX = 26;
+const ACTIVE_FRACTION = 0.76; // ~12% of each neighbor stays visible
 
 interface AdventureMobileCarouselProps {
   campaigns: AdventureCampaignCard[];
   autoplay?: boolean;
 }
 
+interface CarouselSlideItemProps {
+  campaign: AdventureCampaignCard;
+  x: MotionValue<number>;
+  offset: number;
+  stride: number;
+  width: number;
+  active: boolean;
+  priority: boolean;
+  ariaHidden: boolean;
+}
+
 /**
- * Peek carousel: active ~72% width so next/prev stay visible.
- * Infinite snap · soft center scale · no dots / no index.
+ * Scale/opacity/lift are driven continuously off the shared drag position
+ * (`x`), so the active card grows frame-by-frame while dragging instead of
+ * only snapping to size once the drag ends.
+ */
+function CarouselSlideItem({
+  campaign,
+  x,
+  offset,
+  stride,
+  width,
+  active,
+  priority,
+  ariaHidden,
+}: CarouselSlideItemProps) {
+  const range = [offset - stride, offset, offset + stride];
+  const scale = useTransform(x, range, [0.9, 1, 0.9], { clamp: true });
+  const opacity = useTransform(x, range, [0.72, 1, 0.72], { clamp: true });
+  const y = useTransform(x, range, [3, -3, 3], { clamp: true });
+
+  return (
+    <motion.div
+      className={cn(styles.carouselSlide, active && styles.carouselSlideActive)}
+      style={{ width, scale, opacity, y }}
+      aria-hidden={ariaHidden}
+    >
+      <div className={styles.carouselSlideInner}>
+        <AdventurePosterCard
+          campaign={campaign}
+          preferImage="mobile"
+          priority={priority}
+          enableHover={false}
+          sizes="80vw"
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+/**
+ * Peek carousel: active ~76% width so next/prev stay visible (~12% each side).
+ * Infinite snap · continuous scale interpolation while dragging · fraction indicator.
  */
 export function AdventureMobileCarousel({
   campaigns,
@@ -52,8 +105,7 @@ export function AdventureMobileCarousel({
   const measure = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    // ~72% active → clearer next/prev peeks on each side
-    setSlideWidth(Math.max(220, Math.round(vp.clientWidth * 0.72)));
+    setSlideWidth(Math.max(220, Math.round(vp.clientWidth * ACTIVE_FRACTION)));
   }, []);
 
   useLayoutEffect(() => {
@@ -145,6 +197,9 @@ export function AdventureMobileCarousel({
 
   if (count === 0) return null;
 
+  const logical = normalizePhysical(physical).logical;
+  const progressPct = count > 1 ? ((logical + 1) / count) * 100 : 100;
+
   return (
     <div
       className={styles.mobileShell}
@@ -176,32 +231,31 @@ export function AdventureMobileCarousel({
           }}
           onDragEnd={onDragEnd}
         >
-          {track.map((campaign, i) => {
-            const active = i === physical;
-            return (
-              <div
-                key={`${campaign.id}-${i}`}
-                className={cn(
-                  styles.carouselSlide,
-                  active ? styles.carouselSlideActive : styles.carouselSlideSide,
-                )}
-                style={{ width: slideWidth }}
-                aria-hidden={!active}
-              >
-                <div className={styles.carouselSlideInner}>
-                  <AdventurePosterCard
-                    campaign={campaign}
-                    preferImage="mobile"
-                    priority={i === (looping ? count : 0)}
-                    enableHover={false}
-                    sizes="80vw"
-                  />
-                </div>
-              </div>
-            );
-          })}
+          {track.map((campaign, i) => (
+            <CarouselSlideItem
+              key={`${campaign.id}-${i}`}
+              campaign={campaign}
+              x={x}
+              offset={offsetFor(i)}
+              stride={stride}
+              width={slideWidth}
+              active={i === physical}
+              priority={i === (looping ? count : 0)}
+              ariaHidden={i !== physical}
+            />
+          ))}
         </motion.div>
       </div>
+
+      {count > 1 ? (
+        <div className={styles.progress} aria-hidden>
+          <span className={styles.progressCurrent}>{String(logical + 1).padStart(2, '0')}</span>
+          <span className={styles.progressTrack}>
+            <span className={styles.progressFill} style={{ width: `${progressPct}%` }} />
+          </span>
+          <span>{String(count).padStart(2, '0')}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
