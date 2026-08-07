@@ -45,21 +45,27 @@ function newCampaign(sortOrder: number): AdminAdventureCampaignRow {
     id: crypto.randomUUID(),
     desktopImageUrl: null,
     mobileImageUrl: null,
-    title: 'Race to Victory',
+    title: `Banner ${sortOrder + 1}`,
     subtitle: null,
-    badge: 'Explore',
+    badge: null,
     ctaLabel: 'Explore',
     href: '/explore',
     collectionId: null,
     sortOrder,
-    overlayOpacity: 0.55,
-    textPosition: 'top',
+    overlayOpacity: 0.45,
+    textPosition: 'bottom',
     accentColor: '#FFD400',
     isActive: true,
     startsAt: null,
     endsAt: null,
   };
 }
+
+/** Upload size guide — keep artwork consistent across grid + carousel */
+const IMAGE_SIZE_GUIDE = {
+  desktop: { label: 'Desktop', width: 720, height: 960, ratio: '3:4' },
+  mobile: { label: 'Mobile', width: 750, height: 1000, ratio: '3:4' },
+} as const;
 
 function SortableCampaignRow({
   campaign,
@@ -96,8 +102,8 @@ function SortableCampaignRow({
         <GripVertical className="h-4 w-4" />
       </button>
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onSelect}>
-        <span className="block truncate text-sm font-medium whitespace-pre-line leading-tight">
-          {campaign.title.replace(/\n/g, ' · ')}
+        <span className="block truncate text-sm font-medium leading-tight">
+          {campaign.ctaLabel || campaign.title.replace(/\n/g, ' ')}
         </span>
         <span className="block truncate text-xs text-muted-foreground">{campaign.href}</span>
       </button>
@@ -163,9 +169,9 @@ export default function ChooseYourAdventureAdminPage() {
         campaigns: campaigns.map((c, i) => ({
           desktopImageUrl: c.desktopImageUrl,
           mobileImageUrl: c.mobileImageUrl,
-          title: c.title,
-          subtitle: c.subtitle,
-          badge: c.badge,
+          title: c.ctaLabel?.trim() || c.title || `Banner ${i + 1}`,
+          subtitle: null,
+          badge: null,
           ctaLabel: c.ctaLabel || 'Explore',
           href: c.href,
           collectionId: c.collectionId,
@@ -173,9 +179,9 @@ export default function ChooseYourAdventureAdminPage() {
           isActive: c.isActive,
           startsAt: c.startsAt,
           endsAt: c.endsAt,
-          overlayOpacity: c.overlayOpacity,
-          textPosition: c.textPosition,
-          accentColor: c.accentColor,
+          overlayOpacity: 0.45,
+          textPosition: 'bottom' as const,
+          accentColor: '#FFD400',
         })),
       });
       return res.data as AdminAdventureSectionPayload;
@@ -247,7 +253,7 @@ export default function ChooseYourAdventureAdminPage() {
     <>
       <PageHeader
         title="Choose Your Adventure"
-        description="Adventure campaign posters — desktop/mobile images, headline, spark highlight, schedule, and drag-to-sort."
+        description="Adventure banners — desktop/mobile images, CTA, schedule. Drag to sort."
         actions={
           <Button asChild variant="outline">
             <Link href="/homepage">
@@ -337,22 +343,45 @@ export default function ChooseYourAdventureAdminPage() {
                 <p className="text-sm text-muted-foreground">Select a campaign to edit.</p>
               ) : (
                 <>
+                  <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground">Image size guide</p>
+                    <ul className="mt-1.5 space-y-1">
+                      <li>
+                        <strong className="text-foreground">Desktop:</strong>{' '}
+                        {IMAGE_SIZE_GUIDE.desktop.width}×{IMAGE_SIZE_GUIDE.desktop.height}px (
+                        {IMAGE_SIZE_GUIDE.desktop.ratio}) — portrait for 5-up grid
+                      </li>
+                      <li>
+                        <strong className="text-foreground">Mobile:</strong>{' '}
+                        {IMAGE_SIZE_GUIDE.mobile.width}×{IMAGE_SIZE_GUIDE.mobile.height}px (
+                        {IMAGE_SIZE_GUIDE.mobile.ratio}) — portrait for peek carousel
+                      </li>
+                    </ul>
+                    <p className="mt-1.5">
+                      Export JPG/WebP · put headline text in the artwork · keep faces/toys in the center safe zone.
+                    </p>
+                  </div>
+
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-sm">
-                      <span className="font-medium">Desktop image</span>
-                      <div className="relative aspect-[4/5] overflow-hidden rounded-xl border bg-[#FFF7D6]">
+                      <span className="font-medium">Desktop banner</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {IMAGE_SIZE_GUIDE.desktop.width}×{IMAGE_SIZE_GUIDE.desktop.height}px ·{' '}
+                        {IMAGE_SIZE_GUIDE.desktop.ratio}
+                      </span>
+                      <div className="relative aspect-[3/4] overflow-hidden rounded-xl border bg-[#FFF7D6]">
                         {selected.desktopImageUrl ? (
                           <Image src={selected.desktopImageUrl} alt="" fill className="object-cover" />
                         ) : (
-                          <span className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                            No image
+                          <span className="flex h-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
+                            Upload {IMAGE_SIZE_GUIDE.desktop.width}×{IMAGE_SIZE_GUIDE.desktop.height}
                           </span>
                         )}
                       </div>
                       <Button type="button" size="sm" variant="outline" disabled={uploading === 'desktop'} asChild>
                         <label className="cursor-pointer">
                           <Upload className="mr-1 h-3.5 w-3.5" />
-                          {uploading === 'desktop' ? 'Uploading…' : 'Upload'}
+                          {uploading === 'desktop' ? 'Uploading…' : 'Upload desktop'}
                           <input
                             type="file"
                             accept="image/*"
@@ -367,20 +396,24 @@ export default function ChooseYourAdventureAdminPage() {
                       </Button>
                     </label>
                     <label className="block space-y-1 text-sm">
-                      <span className="font-medium">Mobile image (optional)</span>
-                      <div className="relative aspect-[4/5] overflow-hidden rounded-xl border bg-[#FFF7D6]">
+                      <span className="font-medium">Mobile banner</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {IMAGE_SIZE_GUIDE.mobile.width}×{IMAGE_SIZE_GUIDE.mobile.height}px ·{' '}
+                        {IMAGE_SIZE_GUIDE.mobile.ratio} · optional (falls back to desktop)
+                      </span>
+                      <div className="relative aspect-[3/4] overflow-hidden rounded-xl border bg-[#FFF7D6]">
                         {selected.mobileImageUrl ? (
                           <Image src={selected.mobileImageUrl} alt="" fill className="object-cover" />
                         ) : (
-                          <span className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                            Uses desktop
+                          <span className="flex h-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
+                            Upload {IMAGE_SIZE_GUIDE.mobile.width}×{IMAGE_SIZE_GUIDE.mobile.height}
                           </span>
                         )}
                       </div>
                       <Button type="button" size="sm" variant="outline" disabled={uploading === 'mobile'} asChild>
                         <label className="cursor-pointer">
                           <Upload className="mr-1 h-3.5 w-3.5" />
-                          {uploading === 'mobile' ? 'Uploading…' : 'Upload'}
+                          {uploading === 'mobile' ? 'Uploading…' : 'Upload mobile'}
                           <input
                             type="file"
                             accept="image/*"
@@ -396,107 +429,36 @@ export default function ChooseYourAdventureAdminPage() {
                     </label>
                   </div>
 
-                  <label className="block space-y-1 text-sm">
-                    <span className="font-medium">Headline</span>
-                    <input
-                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                      value={selected.title}
-                      onChange={(e) => patchSelected({ title: e.target.value })}
-                      placeholder="Race to Victory"
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      Multi-line titles still supported for legacy stacked type.
-                    </span>
-                  </label>
-                  <label className="block space-y-1 text-sm">
-                    <span className="font-medium">Highlight text (Spark Yellow)</span>
-                    <input
-                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                      value={selected.badge ?? ''}
-                      onChange={(e) => patchSelected({ badge: e.target.value || null })}
-                      placeholder="Speed"
-                      maxLength={40}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      One short keyword under the headline — not a pill badge.
-                    </span>
-                  </label>
-                  <label className="block space-y-1 text-sm">
-                    <span className="font-medium">Subtitle</span>
-                    <input
-                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                      value={selected.subtitle ?? ''}
-                      onChange={(e) => patchSelected({ subtitle: e.target.value || null })}
-                      placeholder="Track toys for little racers"
-                    />
-                  </label>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-sm">
-                      <span className="font-medium">CTA label (a11y / analytics)</span>
+                      <span className="font-medium">CTA button label</span>
                       <input
                         className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                         value={selected.ctaLabel}
-                        onChange={(e) => patchSelected({ ctaLabel: e.target.value || 'Explore' })}
+                        onChange={(e) => {
+                          const ctaLabel = e.target.value || 'Explore';
+                          patchSelected({
+                            ctaLabel,
+                            title: ctaLabel,
+                          });
+                        }}
+                        placeholder="Explore"
+                        maxLength={40}
                       />
                     </label>
                     <label className="block space-y-1 text-sm">
-                      <span className="font-medium">Accent color</span>
+                      <span className="font-medium">Destination URL</span>
                       <input
                         className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                        value={selected.accentColor ?? '#FFD400'}
-                        onChange={(e) => patchSelected({ accentColor: e.target.value || '#FFD400' })}
-                        placeholder="#FFD400"
+                        value={selected.href}
+                        onChange={(e) => patchSelected({ href: e.target.value, collectionId: null })}
+                        placeholder="/explore"
                       />
                     </label>
                   </div>
 
-                  {/* Live poster preview */}
-                  <div className="space-y-1 text-sm">
-                    <span className="font-medium">Preview</span>
-                    <div className="relative aspect-[3/4] max-w-[220px] overflow-hidden rounded-[20px] border bg-[#F5F1E8]">
-                      {(selected.desktopImageUrl || selected.mobileImageUrl) ? (
-                        <Image
-                          src={selected.desktopImageUrl || selected.mobileImageUrl || ''}
-                          alt=""
-                          fill
-                          className="object-cover"
-                        />
-                      ) : null}
-                      <div
-                        className="absolute inset-0"
-                        style={{
-                          background:
-                            'linear-gradient(180deg, transparent 42%, rgba(17,24,39,0.55) 78%, rgba(17,24,39,0.8) 100%)',
-                        }}
-                      />
-                      <div className="absolute inset-x-0 top-0 p-4">
-                        <p className="font-display text-xl font-bold uppercase leading-none text-white">
-                          {selected.title.replace(/\n/g, ' ')}
-                        </p>
-                        {selected.badge ? (
-                          <p
-                            className="mt-1 text-sm font-bold uppercase tracking-wide"
-                            style={{ color: selected.accentColor || '#FFD400' }}
-                          >
-                            {selected.badge}
-                          </p>
-                        ) : null}
-                        {selected.subtitle ? (
-                          <p className="mt-2 text-xs font-medium text-white/85">{selected.subtitle}</p>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
                   <label className="block space-y-1 text-sm">
-                    <span className="font-medium">Custom URL</span>
-                    <input
-                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                      value={selected.href}
-                      onChange={(e) => patchSelected({ href: e.target.value, collectionId: null })}
-                    />
-                  </label>
-                  <label className="block space-y-1 text-sm">
-                    <span className="font-medium">Or link collection</span>
+                    <span className="font-medium">Or link a collection</span>
                     <select
                       className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                       value={selected.collectionId ?? ''}
@@ -517,6 +479,7 @@ export default function ChooseYourAdventureAdminPage() {
                       ))}
                     </select>
                   </label>
+
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-sm">
                       <span className="font-medium">Starts at</span>
@@ -545,35 +508,28 @@ export default function ChooseYourAdventureAdminPage() {
                       />
                     </label>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block space-y-1 text-sm">
-                      <span className="font-medium">Text position</span>
-                      <select
-                        className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                        value={selected.textPosition}
-                        onChange={(e) =>
-                          patchSelected({
-                            textPosition: e.target.value as 'top' | 'center' | 'bottom',
-                          })
-                        }
-                      >
-                        <option value="top">Top</option>
-                        <option value="center">Center</option>
-                        <option value="bottom">Bottom</option>
-                      </select>
-                    </label>
-                    <label className="block space-y-1 text-sm">
-                      <span className="font-medium">Overlay opacity ({Math.round(selected.overlayOpacity * 100)}%)</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={Math.round(selected.overlayOpacity * 100)}
-                        onChange={(e) =>
-                          patchSelected({ overlayOpacity: Number(e.target.value) / 100 })
-                        }
-                      />
-                    </label>
+                  <p className="text-xs text-muted-foreground">
+                    Leave dates empty for always-on. Banner only appears between start and end when set.
+                  </p>
+
+                  {/* Banner + CTA preview */}
+                  <div className="space-y-1 text-sm">
+                    <span className="font-medium">Preview</span>
+                    <div className="relative aspect-[3/4] max-w-[200px] overflow-hidden rounded-[20px] border bg-[#F5F1E8]">
+                      {(selected.desktopImageUrl || selected.mobileImageUrl) ? (
+                        <Image
+                          src={selected.desktopImageUrl || selected.mobileImageUrl || ''}
+                          alt=""
+                          fill
+                          className="object-cover"
+                        />
+                      ) : null}
+                      <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black/50 to-transparent p-3 pt-8">
+                        <span className="rounded-full bg-[#111827] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wide text-white">
+                          {selected.ctaLabel || 'Explore'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </>
               )}

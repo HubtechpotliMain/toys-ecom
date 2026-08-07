@@ -54,7 +54,7 @@ export function AdventureMobileCarousel({
   const measure = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const w = Math.min(vp.clientWidth * 0.78, 320);
+    const w = Math.min(vp.clientWidth * 0.82, 340);
     setSlideWidth(w);
   }, []);
 
