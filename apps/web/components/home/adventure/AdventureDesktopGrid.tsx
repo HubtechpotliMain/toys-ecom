@@ -6,12 +6,12 @@ import { cn } from '@/lib/utils';
 import styles from '@/components/home/adventure/adventure.module.css';
 
 function desktopEmphasis(index: number, total: number): string {
-  if (total < 3) return styles.desktopCellCenter;
+  if (total < 3) return styles.desktopCellCenter ?? '';
   const mid = Math.floor((total - 1) / 2);
   const dist = Math.abs(index - mid);
-  if (dist === 0) return styles.desktopCellCenter;
-  if (dist === 1) return styles.desktopCellNear;
-  return styles.desktopCellFar;
+  if (dist === 0) return styles.desktopCellCenter ?? '';
+  if (dist === 1) return styles.desktopCellNear ?? '';
+  return styles.desktopCellFar ?? '';
 }
 
 export function AdventureDesktopGrid({ campaigns }: { campaigns: AdventureCampaignCard[] }) {
