@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, Scale } from 'lucide-react';
@@ -25,14 +25,17 @@ import {
 } from './types';
 import styles from './product-card.module.css';
 
+/** Time (ms) the "Added ✓" state stays before reverting to "Add Cart" */
+const ADDED_RESET_MS = 1400;
+
 function isRealVariantId(id?: string): id is string {
   return Boolean(id && !id.startsWith('listing-'));
 }
 
 /**
  * Play Stage product card — boutique toy tile.
- * Hierarchy: image → name → price → CTA → rating → brand → dispatch → badge.
- * Railway lives only in the dispatch whisper.
+ * Premium hierarchy: image → brand → name → price → CTA → rating → dispatch → badge.
+ * GPU-only animations · spring easing · slide-up Quick View · shimmer skeleton.
  */
 export function BoardingPassProductCard({
   product,
@@ -52,6 +55,18 @@ export function BoardingPassProductCard({
   const { addItem, isAdding } = useCart();
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem } = useCompare();
+
+  // "Added ✓" micro-animation state
+  const [added, setAdded] = useState(false);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Shimmer skeleton: hide once image loads
+  const imageFrameRef = useRef<HTMLSpanElement>(null);
+  const handleImageLoad = useCallback(() => {
+    if (imageFrameRef.current) {
+      imageFrameRef.current.setAttribute('data-loaded', 'true');
+    }
+  }, []);
 
   const href = `/products/${product.slug}`;
   const variantId = defaultVariantId ?? `listing-${product.id}`;
@@ -99,15 +114,24 @@ export function BoardingPassProductCard({
 
   const handleAddToCart = useCallback(() => {
     if (dispatch.ctaDisabled) return;
+
     if (onQuickAdd) {
       onQuickAdd();
-      return;
-    }
-    if (isRealVariantId(defaultVariantId)) {
+    } else if (isRealVariantId(defaultVariantId)) {
       addItem({ variantId: defaultVariantId, quantity: 1 });
-      return;
+    } else {
+      router.push(href);
     }
-    router.push(href);
+
+    // Trigger "Added ✓" micro-animation (only when we actually add, not navigate)
+    if (!dispatch.ctaDisabled && (onQuickAdd || isRealVariantId(defaultVariantId))) {
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+      setAdded(true);
+      addedTimerRef.current = setTimeout(() => {
+        setAdded(false);
+        addedTimerRef.current = null;
+      }, ADDED_RESET_MS);
+    }
   }, [addItem, defaultVariantId, dispatch.ctaDisabled, href, onQuickAdd, router]);
 
   const handleQuickView = useCallback(() => {
@@ -124,13 +148,19 @@ export function BoardingPassProductCard({
   const showRating = rating != null && rating > 0;
   const showCategoryMeta = !showRating && Boolean(product.categoryName?.trim());
 
+  // Optional second/hover image — gated so it's a no-op when not provided
+  // Cast to any-extended type to avoid requiring a schema change right now
+  const hoverImageUrl = (product as ProductCardProps['product'] & { hoverImageUrl?: string })
+    .hoverImageUrl;
+
   return (
     <article className={cn(styles.card, isCatalog && styles.cardCatalog, sizeClass)}>
       <div className={styles.media}>
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>
             {product.thumbnailUrl ? (
-              <span className={styles.imageFrame}>
+              <span className={styles.imageFrame} ref={imageFrameRef}>
+                {/* Primary image */}
                 <OptimizedImage
                   src={product.thumbnailUrl}
                   alt={product.name}
@@ -138,7 +168,19 @@ export function BoardingPassProductCard({
                   sizes={IMAGE_SIZE_PRESETS.productCard}
                   className={styles.image}
                   priority={eager}
+                  onLoad={handleImageLoad}
                 />
+                {/* Hover/second image — fades in on desktop hover if available */}
+                {hoverImageUrl ? (
+                  <OptimizedImage
+                    src={hoverImageUrl}
+                    alt={`${product.name} — alternate view`}
+                    fill
+                    sizes={IMAGE_SIZE_PRESETS.productCard}
+                    className={styles.imageHover}
+                    aria-hidden
+                  />
+                ) : null}
               </span>
             ) : (
               <span className={styles.mediaPlaceholder} aria-hidden />
@@ -189,6 +231,7 @@ export function BoardingPassProductCard({
       </div>
 
       <div className={styles.body}>
+        {/* Brand always above title — never truncate */}
         {product.brand?.name ? <p className={styles.brand}>{product.brand.name}</p> : null}
 
         <h3 className={styles.title}>
@@ -216,9 +259,15 @@ export function BoardingPassProductCard({
         />
       </div>
 
+      {/* aria-live region announces cart change to screen readers */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {added ? `${product.name} added to cart` : ''}
+      </div>
+
       <ProductCardActions
         onAddToCart={handleAddToCart}
         adding={isAdding}
+        added={added}
         disabled={dispatch.ctaDisabled}
         label={isAdding ? 'Adding' : dispatch.ctaLabel}
       />
