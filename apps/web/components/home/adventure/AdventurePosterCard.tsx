@@ -17,8 +17,8 @@ export interface AdventurePosterCardProps {
 }
 
 /**
- * Banner poster — lifestyle image + CTA button only.
- * Typography lives in the artwork; no headline/highlight overlays.
+ * Full-bleed campaign banner — photography is the hero.
+ * Only UI: bottom-center Explore pill. No titles, chips, or text overlays.
  */
 export function AdventurePosterCard({
   campaign,
@@ -26,11 +26,11 @@ export function AdventurePosterCard({
   priority = false,
   className,
   enableHover = true,
-  sizes = '(max-width: 639px) 78vw, 18vw',
+  sizes = '(max-width: 1023px) 70vw, 18vw',
 }: AdventurePosterCardProps) {
   const src = adventureImageSrc(campaign, preferImage);
   const cta = campaign.ctaLabel?.trim() || 'Explore';
-  const label = campaign.title?.trim() || cta;
+  const label = `${cta}: ${campaign.title?.trim() || 'adventure'}`;
 
   return (
     <Link
@@ -51,7 +51,6 @@ export function AdventurePosterCard({
         ) : (
           <span className={styles.fallback} />
         )}
-        <span className={styles.gradient} aria-hidden />
       </span>
 
       <span className={styles.ctaWrap}>

@@ -28,7 +28,6 @@ export function ChooseYourAdventure({ data }: { data: AdventureSectionPayload | 
       <div className={styles.inner}>
         <header className={styles.header}>
           <div>
-            <p className={styles.eyebrow}>Play platforms</p>
             <h2 id="choose-your-adventure-heading" className={styles.heading}>
               {config.heading}
             </h2>

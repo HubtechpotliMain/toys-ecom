@@ -22,7 +22,8 @@ import { cn } from '@/lib/utils';
 import styles from '@/components/home/adventure/adventure.module.css';
 
 const AUTOPLAY_MS = 5500;
-const GAP_PX = 12;
+/** Gap between slides — keeps ~15% peek when active is 70% */
+const GAP_PX = 10;
 
 interface AdventureMobileCarouselProps {
   campaigns: AdventureCampaignCard[];
@@ -30,8 +31,8 @@ interface AdventureMobileCarouselProps {
 }
 
 /**
- * Peek carousel: active center card, neighbors partially visible.
- * Infinite loop via triplicated track · drag/swipe · spring snap · transform/opacity only.
+ * Center-mode carousel: active ~70% width, ~15% peek each side.
+ * Infinite loop · snap · dots only · transform/opacity GPU motion.
  */
 export function AdventureMobileCarousel({
   campaigns,
@@ -41,7 +42,6 @@ export function AdventureMobileCarousel({
   const reducedMotion = useReducedMotion() === true;
   const viewportRef = useRef<HTMLDivElement>(null);
   const [slideWidth, setSlideWidth] = useState(280);
-  /** Physical index into triplicated track */
   const [physical, setPhysical] = useState(() => (count > 1 ? count : 0));
   const [logical, setLogical] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -54,8 +54,9 @@ export function AdventureMobileCarousel({
   const measure = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const w = Math.min(vp.clientWidth * 0.82, 340);
-    setSlideWidth(w);
+    // Active banner ≈ 70% viewport → 15% peek each side
+    const w = Math.round(vp.clientWidth * 0.7);
+    setSlideWidth(Math.max(200, w));
   }, []);
 
   useLayoutEffect(() => {
@@ -107,7 +108,7 @@ export function AdventureMobileCarousel({
 
   useEffect(() => {
     x.set(offsetFor(physical));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-center on measure
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-center on measure only
   }, [offsetFor]);
 
   const go = useCallback(
@@ -127,7 +128,7 @@ export function AdventureMobileCarousel({
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     setDragging(false);
-    const threshold = stride * 0.18;
+    const threshold = stride * 0.15;
     const vx = info.velocity.x;
     let delta = 0;
     if (info.offset.x < -threshold || vx < -400) delta = 1;
@@ -175,10 +176,10 @@ export function AdventureMobileCarousel({
           drag={looping ? 'x' : false}
           dragConstraints={
             looping
-              ? { left: offsetFor(count * 3 - 1) - 48, right: offsetFor(0) + 48 }
+              ? { left: offsetFor(count * 3 - 1) - 40, right: offsetFor(0) + 40 }
               : undefined
           }
-          dragElastic={0.12}
+          dragElastic={0.1}
           onDragStart={() => {
             setDragging(true);
             setPaused(true);
@@ -187,10 +188,9 @@ export function AdventureMobileCarousel({
         >
           {track.map((campaign, i) => {
             const active = i === physical;
-            const key = `${campaign.id}-${i}`;
             return (
               <div
-                key={key}
+                key={`${campaign.id}-${i}`}
                 className={cn(
                   styles.carouselSlide,
                   active ? styles.carouselSlideActive : styles.carouselSlideSide,
@@ -204,7 +204,7 @@ export function AdventureMobileCarousel({
                     preferImage="mobile"
                     priority={i === (looping ? count : 0)}
                     enableHover={false}
-                    sizes="78vw"
+                    sizes="70vw"
                   />
                 </div>
               </div>
@@ -214,35 +214,21 @@ export function AdventureMobileCarousel({
       </div>
 
       {looping ? (
-        <div className={styles.carouselNav}>
-          <button
-            type="button"
-            className={styles.carouselBtn}
-            aria-label="Previous adventure"
-            onClick={() => go(-1)}
-          >
-            Prev
-          </button>
+        <div className={styles.carouselNav} role="tablist" aria-label="Adventure slides">
           {campaigns.map((c, i) => (
             <button
               key={c.id}
               type="button"
               className={styles.carouselDot}
-              aria-label={`Go to adventure ${i + 1}`}
+              role="tab"
+              aria-label={`Go to banner ${i + 1}`}
+              aria-selected={i === logical}
               aria-current={i === logical ? 'true' : undefined}
               onClick={() => void snapToPhysical(count + i)}
             >
               <span />
             </button>
           ))}
-          <button
-            type="button"
-            className={styles.carouselBtn}
-            aria-label="Next adventure"
-            onClick={() => go(1)}
-          >
-            Next
-          </button>
         </div>
       ) : null}
     </div>

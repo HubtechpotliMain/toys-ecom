@@ -1,20 +1,21 @@
 /**
- * Choose Your Adventure — Play Stage campaign posters
- * Desktop grid · Mobile peek carousel · transform/opacity only
+ * Choose Your Adventure — campaign gallery
+ * Full-bleed photography · Explore CTA only · Desktop 5-up · Mobile 70/15/15 peek
  */
 
 .section {
   --adv-ink: hsl(var(--surface-ink));
   --adv-mute: hsl(var(--surface-ink-muted));
   --adv-cream: hsl(var(--surface-cloud));
-  --adv-mist: hsl(var(--surface-mist));
   --adv-spark: hsl(var(--color-spark-500));
-  --adv-radius: 20px;
-  --adv-section-radius: 24px;
+  --adv-radius: 28px;
+  --adv-section-radius: 28px;
+  --adv-gap: 22px;
   --adv-duration: 300ms;
   --adv-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --adv-shadow: 0 4px 16px rgba(17, 24, 39, 0.08);
-  --adv-shadow-strong: 0 12px 28px rgba(17, 24, 39, 0.14);
+  --adv-shadow-hover: 0 14px 32px rgba(17, 24, 39, 0.16);
+  --adv-shadow-active: 0 12px 28px rgba(17, 24, 39, 0.14);
 
   position: relative;
   overflow: hidden;
@@ -94,9 +95,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
-  transition:
-    background var(--adv-duration) var(--adv-ease),
-    border-color var(--adv-duration) var(--adv-ease);
+  transition: background var(--adv-duration) var(--adv-ease);
   align-self: center;
 }
 
@@ -108,7 +107,6 @@
 
 .viewAll:hover {
   background: var(--adv-spark);
-  border-color: transparent;
 }
 
 .viewAll:focus-visible {
@@ -116,7 +114,7 @@
   outline-offset: 3px;
 }
 
-/* ── Poster card ── */
+/* ── Campaign banner card ── */
 .poster {
   position: relative;
   display: block;
@@ -128,6 +126,7 @@
   text-decoration: none;
   color: inherit;
   isolation: isolate;
+  /* Transform only — shadow swaps instantly on hover */
   transition: transform var(--adv-duration) var(--adv-ease);
 }
 
@@ -137,11 +136,16 @@
 }
 
 .posterHover:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
+  box-shadow: var(--adv-shadow-hover);
 }
 
 .posterHover:hover .image {
-  transform: scale(1.02);
+  transform: scale(1.04);
+}
+
+.posterHover:hover .cta {
+  transform: translateY(-6px);
 }
 
 .media {
@@ -161,18 +165,6 @@
   background: linear-gradient(165deg, #ffe566 0%, #f5f1e8 55%, #faf6ee 100%);
 }
 
-.gradient {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    transparent 55%,
-    rgba(17, 24, 39, 0.35) 78%,
-    rgba(17, 24, 39, 0.55) 100%
-  );
-}
-
 .ctaWrap {
   position: absolute;
   z-index: 1;
@@ -181,36 +173,35 @@
   bottom: 0;
   display: flex;
   justify-content: center;
-  padding: 1rem 1rem 1.25rem;
+  padding: 1.15rem 1rem 1.35rem;
   pointer-events: none;
 }
 
+/* Minimal dark pill — no blur filters for CWV */
 .cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.35rem;
   min-height: 44px;
-  padding: 0.65rem 1.35rem;
+  padding: 0.6rem 1.4rem;
   border-radius: 999px;
-  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(17, 24, 39, 0.82);
   color: #fff;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}
-
-.posterHover:hover .cta {
-  background: var(--adv-spark);
-  color: var(--adv-ink);
+  transition: transform var(--adv-duration) var(--adv-ease);
+  transform: translateY(0);
 }
 
 /* Desktop 5-up */
 .desktopGrid {
   display: none;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--adv-gap);
   align-items: stretch;
 }
 
@@ -225,7 +216,7 @@
   min-height: 0;
 }
 
-/* Mobile carousel shell */
+/* Mobile: 70% active · ~15% peek each side */
 .mobileShell {
   display: block;
   margin-inline: calc(-1 * clamp(1rem, 5vw, 80px));
@@ -241,7 +232,7 @@
   overflow: hidden;
   touch-action: pan-y;
   cursor: grab;
-  padding-block: 0.5rem 0.75rem;
+  padding-block: 0.35rem 0.5rem;
 }
 
 .carouselViewport:active {
@@ -250,47 +241,42 @@
 
 .carouselTrack {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   will-change: transform;
 }
 
 .carouselSlide {
   flex: 0 0 auto;
-  width: min(78vw, 320px);
-  padding-inline: 6px;
+  /* width set inline to ~70vw */
 }
 
 .carouselSlideInner {
   aspect-ratio: 3 / 4;
   width: 100%;
-  transform-origin: center center;
-  transition:
-    transform var(--adv-duration) var(--adv-ease),
-    opacity var(--adv-duration) var(--adv-ease);
+  border-radius: var(--adv-radius);
+  overflow: hidden;
+  transition: opacity var(--adv-duration) var(--adv-ease);
 }
 
 .carouselSlideActive .carouselSlideInner {
-  transform: scale(1);
   opacity: 1;
-  box-shadow: var(--adv-shadow-strong);
+  box-shadow: var(--adv-shadow-active);
 }
 
 .carouselSlideSide .carouselSlideInner {
-  /* ~20% smaller than active — Snitch-style peek */
-  transform: scale(0.8);
-  opacity: 0.85;
+  opacity: 0.92;
 }
 
 .carouselNav {
   display: flex;
   justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1rem;
   padding-inline: clamp(1rem, 5vw, 80px);
 }
 
-.carouselDot,
-.carouselBtn {
+.carouselDot {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
@@ -299,13 +285,13 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  color: var(--adv-ink);
   border-radius: 999px;
+  padding: 0;
 }
 
 .carouselDot span {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: rgba(17, 24, 39, 0.22);
   transition:
@@ -314,18 +300,10 @@
 }
 
 .carouselDot[aria-current='true'] span {
-  background: var(--adv-spark);
-  transform: scale(1.25);
+  background: var(--adv-ink);
+  transform: scale(1.35);
 }
 
-.carouselBtn {
-  font-size: 0.875rem;
-  font-weight: 600;
-  border: 1px solid rgba(17, 24, 39, 0.12);
-  background: #fff;
-}
-
-.carouselBtn:focus-visible,
 .carouselDot:focus-visible {
   outline: 2px solid var(--adv-spark);
   outline-offset: 2px;
@@ -334,6 +312,7 @@
 @media (prefers-reduced-motion: reduce) {
   .poster,
   .image,
+  .cta,
   .carouselSlideInner,
   .viewAll,
   .carouselDot span {
@@ -348,8 +327,7 @@
     transform: none;
   }
 
-  .carouselSlideSide .carouselSlideInner,
-  .carouselSlideActive .carouselSlideInner {
+  .posterHover:hover .cta {
     transform: none;
   }
 }
