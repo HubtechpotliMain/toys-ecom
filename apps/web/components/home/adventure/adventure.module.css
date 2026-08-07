@@ -1,6 +1,6 @@
 /**
  * Choose Your Adventure — editorial campaign gallery
- * Sharp 0px corners · full uploaded image · soft mobile peek
+ * Sharp 0px corners · full-bleed image · premium continuous-scroll peek
  */
 
 .section {
@@ -9,12 +9,12 @@
   --adv-cream: hsl(var(--surface-cloud));
   --adv-spark: hsl(var(--color-spark-500));
   --adv-radius: 0;
-  --adv-gap: 12px;
-  --adv-duration: 400ms;
-  --adv-ease: cubic-bezier(0.4, 0, 0.2, 1);
-  --adv-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
-  --adv-shadow-hover: 0 20px 45px rgba(0, 0, 0, 0.14);
-  --adv-shadow-active: 0 16px 36px rgba(0, 0, 0, 0.12);
+  --adv-gap: 26px;
+  --adv-duration: 420ms;
+  --adv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --adv-shadow: 0 8px 18px rgba(17, 24, 39, 0.1);
+  --adv-shadow-hover: 0 22px 44px rgba(17, 24, 39, 0.2);
+  --adv-shadow-active: 0 20px 40px rgba(17, 24, 39, 0.22);
 
   position: relative;
   overflow: hidden;
@@ -63,13 +63,13 @@
   align-items: center;
   text-align: center;
   gap: 1rem;
-  margin-bottom: clamp(1.75rem, 3.5vw, 2.75rem);
+  margin-bottom: clamp(1rem, 2vw, 1.75rem);
 }
 
 @media (min-width: 640px) {
   .header {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: baseline;
     justify-content: space-between;
     text-align: left;
     gap: 1.5rem;
@@ -141,7 +141,7 @@
 
 @media (min-width: 640px) {
   .viewAll {
-    align-self: auto;
+    align-self: baseline;
   }
 }
 
@@ -154,11 +154,10 @@
   outline-offset: 3px;
 }
 
-/* ── Campaign banner — always 90° corners ── */
+/* ── Campaign banner — always 90° corners, edge-to-edge image ── */
 .poster {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: block;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -168,7 +167,10 @@
   color: inherit;
   isolation: isolate;
   background: #fff;
-  transition: transform var(--adv-duration) var(--adv-ease);
+  transform-origin: center center;
+  transition:
+    transform var(--adv-duration) var(--adv-ease),
+    box-shadow var(--adv-duration) var(--adv-ease);
 }
 
 .poster:focus-visible {
@@ -177,16 +179,23 @@
 }
 
 .posterHover:hover {
-  transform: translateY(-4px);
+  transform: translateY(-4px) scale(1.04);
   box-shadow: var(--adv-shadow-hover);
+  z-index: 5;
 }
 
 .posterHover:hover .image {
-  transform: scale(1.03);
+  transform: scale(1.04);
+  filter: brightness(1.03) contrast(1.05) saturate(1.08);
 }
 
 .posterHover:hover .cta {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
+}
+
+.posterHover:hover .ctaOverlay {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .posterHover:hover .ctaArrow {
@@ -197,14 +206,10 @@
   position: relative;
   display: block;
   width: 100%;
-  flex: 1 1 auto;
+  height: 100%;
   aspect-ratio: 3 / 4;
   min-height: 0;
   overflow: hidden;
-  border-radius: 0 !important;
-}
-
-.posterWithCta .media {
   border-radius: 0 !important;
 }
 
@@ -215,7 +220,9 @@
   transform: scale(1);
   transform-origin: center center;
   filter: brightness(0.98) contrast(1.05) saturate(1.08);
-  transition: transform var(--adv-duration) var(--adv-ease);
+  transition:
+    transform var(--adv-duration) var(--adv-ease),
+    filter var(--adv-duration) var(--adv-ease);
 }
 
 .fallback {
@@ -224,15 +231,35 @@
   background: linear-gradient(165deg, #ffe566 0%, #f5f1e8 55%, #faf6ee 100%);
 }
 
-/* CTA sits under the image — never overlays photography */
-.ctaRow {
+/* Soft bottom scrim for legibility against photography — no hard edge */
+.mediaScrim {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 45%,
+    rgba(0, 0, 0, 0.1) 65%,
+    rgba(0, 0, 0, 0.55) 85%,
+    rgba(0, 0, 0, 0.8) 100%
+  );
+}
+
+/* CTA floats over the image, hidden until hover, then slides up */
+.ctaOverlay {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  flex: 0 0 auto;
-  min-height: 3.25rem;
-  padding: 0.65rem 0.75rem 0.85rem;
-  background: #fff;
+  padding: 0.75rem 1rem 1.25rem;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity var(--adv-duration) var(--adv-ease),
+    transform var(--adv-duration) var(--adv-ease);
 }
 
 .cta {
@@ -243,12 +270,13 @@
   min-height: 40px;
   padding: 0.45rem 1.15rem;
   border-radius: 999px;
-  border: 1px solid rgba(17, 24, 39, 0.12);
-  background: var(--adv-ink);
-  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #fff;
+  color: var(--adv-ink);
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.04em;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
   transition: transform var(--adv-duration) var(--adv-ease);
   transform: translateY(0);
 }
@@ -274,6 +302,7 @@
 }
 
 .desktopCell {
+  position: relative;
   min-height: 0;
   transition:
     transform var(--adv-duration) var(--adv-ease),
@@ -301,7 +330,17 @@
   box-shadow: var(--adv-shadow-active);
 }
 
-/* Mobile: 80% active · 10% peek each side */
+/* Subtle 4% radial glow behind the emphasized card */
+.desktopCellCenter::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -28px;
+  z-index: -1;
+  background: radial-gradient(ellipse 65% 60% at 50% 50%, rgba(255, 212, 0, 0.04), transparent 72%);
+}
+
+/* Mobile: single dominant card, ~12-15% neighbor peek */
 .mobileShell {
   display: block;
   margin-inline: calc(-1 * clamp(1rem, 5vw, 80px));
@@ -317,7 +356,6 @@
   overflow: hidden;
   touch-action: pan-y;
   cursor: grab;
-  /* Mild center scale — room without clipping peeks */
   padding-block: 0.75rem 1rem;
 }
 
@@ -332,30 +370,70 @@
 }
 
 .carouselSlide {
+  position: relative;
   flex: 0 0 auto;
+  will-change: transform, opacity;
 }
 
 .carouselSlideInner {
   width: 100%;
+  height: 100%;
   border-radius: 0 !important;
   overflow: hidden;
-  transform-origin: center center;
-  transition:
-    transform var(--adv-duration) var(--adv-ease),
-    opacity var(--adv-duration) var(--adv-ease);
+  transition: box-shadow var(--adv-duration) var(--adv-ease);
 }
 
-/* Soft center focus — mild size change so peeks stay readable */
 .carouselSlideActive .carouselSlideInner {
-  opacity: 1;
-  transform: scale(1.03);
   box-shadow: var(--adv-shadow-active);
+}
+
+.carouselSlideActive {
   z-index: 2;
 }
 
-.carouselSlideSide .carouselSlideInner {
-  opacity: 0.78;
-  transform: scale(0.94);
+/* Subtle 4% radial glow behind the active mobile slide */
+.carouselSlideActive::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  background: radial-gradient(ellipse 70% 65% at 50% 50%, rgba(255, 212, 0, 0.04), transparent 72%);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--adv-mute);
+}
+
+.progressCurrent {
+  color: var(--adv-ink);
+}
+
+.progressTrack {
+  position: relative;
+  width: 64px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(17, 24, 39, 0.12);
+  overflow: hidden;
+}
+
+.progressFill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 1px;
+  background: var(--adv-ink);
+  transition: width var(--adv-duration) var(--adv-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -363,9 +441,10 @@
   .image,
   .cta,
   .ctaArrow,
-  .scrim,
+  .ctaOverlay,
   .desktopCell,
   .carouselSlideInner,
+  .progressFill,
   .viewAll {
     transition: none !important;
   }
@@ -379,13 +458,5 @@
 
   .desktopCellCenter {
     transform: none !important;
-  }
-
-  .carouselSlideActive .carouselSlideInner {
-    transform: scale(1.02) !important;
-  }
-
-  .carouselSlideSide .carouselSlideInner {
-    transform: scale(0.96) !important;
   }
 }
