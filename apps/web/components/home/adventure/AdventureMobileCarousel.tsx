@@ -30,8 +30,8 @@ interface AdventureMobileCarouselProps {
 }
 
 /**
- * Snitch-style peek: active ~80% width, ~10% previous/next visible.
- * Infinite snap · active scale 1.05 · peek only (no dots / no index).
+ * Peek carousel: active ~78% width, smaller side peeks.
+ * Infinite snap · center scale 1.1 / sides 0.82 · no dots / no index.
  */
 export function AdventureMobileCarousel({
   campaigns,
@@ -52,8 +52,8 @@ export function AdventureMobileCarousel({
   const measure = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    // 80% active → ~10% peek each side
-    setSlideWidth(Math.max(220, Math.round(vp.clientWidth * 0.8)));
+    // Active ~78% — clear center focus with smaller side peeks
+    setSlideWidth(Math.max(220, Math.round(vp.clientWidth * 0.78)));
   }, []);
 
   useLayoutEffect(() => {

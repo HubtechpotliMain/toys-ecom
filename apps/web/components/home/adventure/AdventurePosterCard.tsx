@@ -55,6 +55,7 @@ export function AdventurePosterCard({
             priority={priority}
             sizes={sizes}
             className={styles.image}
+            style={{ borderRadius: 0 }}
           />
         ) : (
           <span className={styles.fallback} />

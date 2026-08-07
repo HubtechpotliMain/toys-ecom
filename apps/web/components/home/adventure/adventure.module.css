@@ -1,6 +1,6 @@
 /**
- * Choose Your Adventure — premium editorial campaign gallery
- * Sharp 10–12px corners · Desktop center emphasis · Mobile 80/10/10 peek
+ * Choose Your Adventure — editorial campaign gallery
+ * Pure sharp 0px corners · Desktop center emphasis · Mobile big-center peek
  */
 
 .section {
@@ -8,8 +8,7 @@
   --adv-mute: hsl(var(--surface-ink-muted));
   --adv-cream: hsl(var(--surface-cloud));
   --adv-spark: hsl(var(--color-spark-500));
-  --adv-radius: 0px;
-  --adv-radius-mobile: 0px;
+  --adv-radius: 0;
   --adv-gap: 12px;
   --adv-duration: 320ms;
   --adv-ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -23,13 +22,7 @@
   color: var(--adv-ink);
   padding-block: clamp(3.25rem, 6.5vw, 5.5rem);
   margin-inline: 0;
-  border-radius: 0;
-}
-
-@media (max-width: 1023px) {
-  .section {
-    --adv-radius: 0px;
-  }
+  border-radius: 0 !important;
 }
 
 /* Subtle railway atmosphere — almost invisible */
@@ -161,7 +154,7 @@
   outline-offset: 3px;
 }
 
-/* ── Campaign banner ── */
+/* ── Campaign banner — always 90° corners ── */
 .poster {
   position: relative;
   display: flex;
@@ -169,7 +162,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: var(--adv-radius);
+  border-radius: 0 !important;
   box-shadow: var(--adv-shadow);
   text-decoration: none;
   color: inherit;
@@ -208,16 +201,17 @@
   aspect-ratio: 3 / 4;
   min-height: 0;
   overflow: hidden;
-  border-radius: var(--adv-radius);
+  border-radius: 0 !important;
 }
 
 .posterWithCta .media {
-  border-radius: 0;
+  border-radius: 0 !important;
 }
 
 .image {
   object-fit: cover;
   object-position: center;
+  border-radius: 0 !important;
   filter: brightness(0.98) contrast(1.05) saturate(1.08);
   transition: transform var(--adv-duration) var(--adv-ease);
 }
@@ -321,7 +315,8 @@
   overflow: hidden;
   touch-action: pan-y;
   cursor: grab;
-  padding-block: 0.5rem 0.75rem;
+  /* Room for middle card scale-up without clipping */
+  padding-block: 1.25rem 1.5rem;
 }
 
 .carouselViewport:active {
@@ -340,7 +335,7 @@
 
 .carouselSlideInner {
   width: 100%;
-  border-radius: var(--adv-radius);
+  border-radius: 0 !important;
   overflow: hidden;
   transform-origin: center center;
   transition:
@@ -348,15 +343,17 @@
     opacity var(--adv-duration) var(--adv-ease);
 }
 
+/* Middle = clear focus; sides clearly smaller */
 .carouselSlideActive .carouselSlideInner {
   opacity: 1;
-  transform: scale(1.05);
+  transform: scale(1.1);
   box-shadow: var(--adv-shadow-active);
+  z-index: 2;
 }
 
 .carouselSlideSide .carouselSlideInner {
-  opacity: 0.78;
-  transform: scale(0.94);
+  opacity: 0.65;
+  transform: scale(0.82);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -374,10 +371,20 @@
   .posterHover:hover,
   .posterHover:hover .image,
   .posterHover:hover .cta,
-  .posterHover:hover .ctaArrow,
-  .desktopCellCenter,
-  .carouselSlideActive .carouselSlideInner,
-  .carouselSlideSide .carouselSlideInner {
+  .posterHover:hover .ctaArrow {
     transform: none !important;
+  }
+
+  .desktopCellCenter {
+    transform: none !important;
+  }
+
+  /* Keep mobile size hierarchy even with reduced motion */
+  .carouselSlideActive .carouselSlideInner {
+    transform: scale(1.08) !important;
+  }
+
+  .carouselSlideSide .carouselSlideInner {
+    transform: scale(0.85) !important;
   }
 }
