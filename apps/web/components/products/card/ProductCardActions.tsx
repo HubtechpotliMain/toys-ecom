@@ -12,16 +12,21 @@ interface ProductCardActionsProps {
   disabled?: boolean;
   /** Override label — max 2 words (e.g. Sold Out, Pre-order) */
   label?: string;
+  /** Override the compact label shown on narrow/mobile cards (e.g. "Sold Out") */
+  shortLabel?: string;
   className?: string;
 }
 
-/** Spark yellow Add Cart — always visible (mobile + desktop), ≥44px touch */
+/** Spark yellow Add Cart — always visible (mobile + desktop), ≥44px touch.
+ * Label itself swaps to a compact form on narrow cards via container query —
+ * both spans render so there's no client-side measuring or layout shift. */
 export function ProductCardActions({
   onAddToCart,
   adding = false,
   added = false,
   disabled = false,
   label,
+  shortLabel,
   className,
 }: ProductCardActionsProps) {
   const text = added ? 'Added!' : (label ?? (adding ? 'Adding' : 'Add Cart'));

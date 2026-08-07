@@ -1,4 +1,5 @@
 export { BoardingPassProductCard } from './BoardingPassProductCard';
+export { ProductCardSkeleton, ProductGridSkeleton } from './ProductCardSkeleton';
 export { ProductBadge } from './ProductBadge';
 export { ProductRating } from './ProductRating';
 export { ProductPrice } from './ProductPrice';
