@@ -17,8 +17,8 @@ export interface AdventurePosterCardProps {
 }
 
 /**
- * Campaign banner — full image, optional Explore below (never overlaid).
- * Empty ctaLabel = image-only card.
+ * Campaign banner — edge-to-edge image, CTA floats over the artwork and
+ * slides up from the bottom on hover instead of sitting in a fixed row.
  */
 export function AdventurePosterCard({
   campaign,
@@ -39,12 +39,7 @@ export function AdventurePosterCard({
     <Link
       href={campaign.href || '/explore'}
       aria-label={label}
-      className={cn(
-        styles.poster,
-        showCta && styles.posterWithCta,
-        enableHover && styles.posterHover,
-        className,
-      )}
+      className={cn(styles.poster, enableHover && styles.posterHover, className)}
     >
       <span className={styles.media} aria-hidden={!src}>
         {src ? (
@@ -60,18 +55,19 @@ export function AdventurePosterCard({
         ) : (
           <span className={styles.fallback} />
         )}
-      </span>
+        <span className={styles.mediaScrim} aria-hidden />
 
-      {showCta ? (
-        <span className={styles.ctaRow}>
-          <span className={styles.cta}>
-            {rawCta.replace(/\s*→\s*$/, '')}
-            <span className={styles.ctaArrow} aria-hidden>
-              →
+        {showCta ? (
+          <span className={styles.ctaOverlay}>
+            <span className={styles.cta}>
+              {rawCta.replace(/\s*→\s*$/, '')}
+              <span className={styles.ctaArrow} aria-hidden>
+                →
+              </span>
             </span>
           </span>
-        </span>
-      ) : null}
+        ) : null}
+      </span>
     </Link>
   );
 }
