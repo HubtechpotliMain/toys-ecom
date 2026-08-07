@@ -31,7 +31,7 @@ interface AdventureMobileCarouselProps {
 
 /**
  * Snitch-style peek: active ~80% width, ~10% previous/next visible.
- * Infinite snap · active scale 1.05 · no dots · quiet 01 / 05 index.
+ * Infinite snap · active scale 1.05 · peek only (no dots / no index).
  */
 export function AdventureMobileCarousel({
   campaigns,
@@ -42,7 +42,6 @@ export function AdventureMobileCarousel({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [slideWidth, setSlideWidth] = useState(300);
   const [physical, setPhysical] = useState(() => (count > 1 ? count : 0));
-  const [logical, setLogical] = useState(0);
   const [paused, setPaused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const x = useMotionValue(0);
@@ -99,7 +98,6 @@ export function AdventureMobileCarousel({
         x.set(offsetFor(normalized.physical));
       }
       setPhysical(normalized.physical);
-      setLogical(normalized.logical);
     },
     [normalizePhysical, offsetFor, reducedMotion, x],
   );
@@ -146,8 +144,6 @@ export function AdventureMobileCarousel({
   };
 
   if (count === 0) return null;
-
-  const indexLabel = `${String(logical + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
 
   return (
     <div
@@ -206,13 +202,6 @@ export function AdventureMobileCarousel({
           })}
         </motion.div>
       </div>
-
-      {looping ? (
-        <p className={styles.carouselIndex} aria-live="polite">
-          <span className={styles.carouselIndexCurrent}>{indexLabel.slice(0, 2)}</span>
-          {indexLabel.slice(2)}
-        </p>
-      ) : null}
     </div>
   );
 }

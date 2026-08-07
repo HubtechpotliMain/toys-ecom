@@ -540,7 +540,7 @@ export default function ChooseYourAdventureAdminPage() {
                   {/* Banner preview — CTA below image when enabled */}
                   <div className="space-y-1 text-sm">
                     <span className="font-medium">Preview</span>
-                    <div className="max-w-[200px] overflow-hidden rounded-[12px] border bg-white shadow-sm">
+                    <div className="max-w-[200px] overflow-hidden border bg-white shadow-sm">
                       <div className="relative aspect-[3/4] bg-[#F5F1E8]">
                         {(selected.desktopImageUrl || selected.mobileImageUrl) ? (
                           <Image

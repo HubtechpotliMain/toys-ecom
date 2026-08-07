@@ -8,9 +8,9 @@
   --adv-mute: hsl(var(--surface-ink-muted));
   --adv-cream: hsl(var(--surface-cloud));
   --adv-spark: hsl(var(--color-spark-500));
-  --adv-radius: 12px;
-  --adv-radius-mobile: 10px;
-  --adv-gap: 24px;
+  --adv-radius: 0px;
+  --adv-radius-mobile: 0px;
+  --adv-gap: 12px;
   --adv-duration: 320ms;
   --adv-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --adv-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
@@ -22,13 +22,13 @@
   background: var(--adv-cream);
   color: var(--adv-ink);
   padding-block: clamp(3.25rem, 6.5vw, 5.5rem);
-  margin-inline: clamp(0.75rem, 3vw, 1.5rem);
-  border-radius: var(--adv-radius);
+  margin-inline: 0;
+  border-radius: 0;
 }
 
 @media (max-width: 1023px) {
   .section {
-    --adv-radius: var(--adv-radius-mobile);
+    --adv-radius: 0px;
   }
 }
 
@@ -212,7 +212,7 @@
 }
 
 .posterWithCta .media {
-  border-radius: var(--adv-radius) var(--adv-radius) 0 0;
+  border-radius: 0;
 }
 
 .image {
@@ -357,21 +357,6 @@
 .carouselSlideSide .carouselSlideInner {
   opacity: 0.78;
   transform: scale(0.94);
-}
-
-/* Quiet index — no dots */
-.carouselIndex {
-  margin-top: 1rem;
-  text-align: center;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  color: var(--adv-mute);
-  font-variant-numeric: tabular-nums;
-}
-
-.carouselIndexCurrent {
-  color: var(--adv-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
