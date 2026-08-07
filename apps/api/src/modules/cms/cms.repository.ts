@@ -268,7 +268,7 @@ export class CmsRepository {
         title: r.title,
         subtitle: r.subtitle ?? null,
         badge: r.badge ?? null,
-        ctaLabel: r.ctaLabel || 'Explore',
+        ctaLabel: r.ctaLabel ?? '',
         href: r.href ?? null,
         collectionId: r.collectionId ?? null,
         sortOrder: r.sortOrder,

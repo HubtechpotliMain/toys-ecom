@@ -103,7 +103,10 @@ function SortableCampaignRow({
       </button>
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onSelect}>
         <span className="block truncate text-sm font-medium leading-tight">
-          {campaign.ctaLabel || campaign.title.replace(/\n/g, ' ')}
+          {campaign.ctaLabel?.trim() || campaign.title.replace(/\n/g, ' ') || 'Banner'}
+          {!campaign.ctaLabel?.trim() ? (
+            <span className="ml-1 text-xs font-normal text-muted-foreground">(no CTA)</span>
+          ) : null}
         </span>
         <span className="block truncate text-xs text-muted-foreground">{campaign.href}</span>
       </button>
@@ -169,10 +172,10 @@ export default function ChooseYourAdventureAdminPage() {
         campaigns: campaigns.map((c, i) => ({
           desktopImageUrl: c.desktopImageUrl,
           mobileImageUrl: c.mobileImageUrl,
-          title: c.ctaLabel?.trim() || c.title || `Banner ${i + 1}`,
+          title: c.title?.trim() || c.ctaLabel?.trim() || `Banner ${i + 1}`,
           subtitle: null,
           badge: null,
-          ctaLabel: c.ctaLabel || 'Explore',
+          ctaLabel: (c.ctaLabel ?? '').trim(),
           href: c.href,
           collectionId: c.collectionId,
           sortOrder: i,
@@ -429,17 +432,39 @@ export default function ChooseYourAdventureAdminPage() {
                     </label>
                   </div>
 
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selected.ctaLabel?.trim())}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          patchSelected({
+                            ctaLabel: 'Explore',
+                            title: selected.title || 'Explore',
+                          });
+                        } else {
+                          patchSelected({ ctaLabel: '' });
+                        }
+                      }}
+                    />
+                    <span className="font-medium">Show Explore button</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground -mt-2">
+                    When enabled, the button sits below the banner image (not over it).
+                  </p>
+
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-sm">
                       <span className="font-medium">CTA button label</span>
                       <input
-                        className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                        className="h-10 w-full rounded-md border bg-background px-3 text-sm disabled:opacity-50"
                         value={selected.ctaLabel}
+                        disabled={!selected.ctaLabel?.trim()}
                         onChange={(e) => {
-                          const ctaLabel = e.target.value || 'Explore';
+                          const ctaLabel = e.target.value;
                           patchSelected({
                             ctaLabel,
-                            title: ctaLabel,
+                            title: selected.title || ctaLabel || `Banner`,
                           });
                         }}
                         placeholder="Explore"
@@ -512,23 +537,27 @@ export default function ChooseYourAdventureAdminPage() {
                     Leave dates empty for always-on. Banner only appears between start and end when set.
                   </p>
 
-                  {/* Banner + CTA preview */}
+                  {/* Banner preview — CTA below image when enabled */}
                   <div className="space-y-1 text-sm">
                     <span className="font-medium">Preview</span>
-                    <div className="relative aspect-[3/4] max-w-[200px] overflow-hidden rounded-[20px] border bg-[#F5F1E8]">
-                      {(selected.desktopImageUrl || selected.mobileImageUrl) ? (
-                        <Image
-                          src={selected.desktopImageUrl || selected.mobileImageUrl || ''}
-                          alt=""
-                          fill
-                          className="object-cover"
-                        />
-                      ) : null}
-                      <div className="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black/50 to-transparent p-3 pt-8">
-                        <span className="rounded-full bg-[#111827] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wide text-white">
-                          {selected.ctaLabel || 'Explore'}
-                        </span>
+                    <div className="max-w-[200px] overflow-hidden rounded-[12px] border bg-white shadow-sm">
+                      <div className="relative aspect-[3/4] bg-[#F5F1E8]">
+                        {(selected.desktopImageUrl || selected.mobileImageUrl) ? (
+                          <Image
+                            src={selected.desktopImageUrl || selected.mobileImageUrl || ''}
+                            alt=""
+                            fill
+                            className="object-cover"
+                          />
+                        ) : null}
                       </div>
+                      {selected.ctaLabel?.trim() ? (
+                        <div className="flex justify-center px-2 py-2.5">
+                          <span className="rounded-full bg-[#111827] px-3.5 py-1.5 text-[10px] font-bold tracking-wide text-white">
+                            {selected.ctaLabel.replace(/\s*→\s*$/, '')} →
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </>

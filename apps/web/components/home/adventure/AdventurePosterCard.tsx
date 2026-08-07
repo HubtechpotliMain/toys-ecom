@@ -17,8 +17,8 @@ export interface AdventurePosterCardProps {
 }
 
 /**
- * Full-bleed campaign banner — photography is the hero.
- * Only UI: bottom-center Explore pill. No titles, chips, or text overlays.
+ * Campaign banner — full image, optional Explore below (never overlaid).
+ * Empty ctaLabel = image-only card.
  */
 export function AdventurePosterCard({
   campaign,
@@ -26,17 +26,25 @@ export function AdventurePosterCard({
   priority = false,
   className,
   enableHover = true,
-  sizes = '(max-width: 1023px) 70vw, 18vw',
+  sizes = '(max-width: 1023px) 80vw, 18vw',
 }: AdventurePosterCardProps) {
   const src = adventureImageSrc(campaign, preferImage);
-  const cta = campaign.ctaLabel?.trim() || 'Explore';
-  const label = `${cta}: ${campaign.title?.trim() || 'adventure'}`;
+  const rawCta = campaign.ctaLabel?.trim() ?? '';
+  const showCta = rawCta.length > 0;
+  const label = showCta
+    ? `${rawCta}: ${campaign.title?.trim() || 'adventure'}`
+    : campaign.title?.trim() || 'View adventure';
 
   return (
     <Link
       href={campaign.href || '/explore'}
       aria-label={label}
-      className={cn(styles.poster, enableHover && styles.posterHover, className)}
+      className={cn(
+        styles.poster,
+        showCta && styles.posterWithCta,
+        enableHover && styles.posterHover,
+        className,
+      )}
     >
       <span className={styles.media} aria-hidden={!src}>
         {src ? (
@@ -53,9 +61,16 @@ export function AdventurePosterCard({
         )}
       </span>
 
-      <span className={styles.ctaWrap}>
-        <span className={styles.cta}>{cta}</span>
-      </span>
+      {showCta ? (
+        <span className={styles.ctaRow}>
+          <span className={styles.cta}>
+            {rawCta.replace(/\s*→\s*$/, '')}
+            <span className={styles.ctaArrow} aria-hidden>
+              →
+            </span>
+          </span>
+        </span>
+      ) : null}
     </Link>
   );
 }

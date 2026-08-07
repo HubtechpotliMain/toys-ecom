@@ -400,7 +400,7 @@ export const adventureCampaignInputSchema = z.object({
   title: z.string().min(1).max(120),
   subtitle: z.string().max(200).nullable().optional(),
   badge: z.string().max(40).nullable().optional(),
-  ctaLabel: z.string().max(40).default('Explore'),
+  ctaLabel: z.string().max(40).optional().default('Explore'),
   href: z.string().max(500).nullable().optional(),
   collectionId: z.string().uuid().nullable().optional(),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
