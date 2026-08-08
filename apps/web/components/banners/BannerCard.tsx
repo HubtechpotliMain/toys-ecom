@@ -54,7 +54,11 @@ export function BannerCard({
 }: BannerCardProps) {
   const tracked = useRef(false);
   const href = resolveHref(item);
-  const overlayOpacity = item.overlayOpacity ?? 0.35;
+  // Only darken when there's overlaid text to protect legibility for — many
+  // banners are a single pre-designed image with the copy baked in, and an
+  // unconditional tint on those just dims the admin's original photo.
+  const hasOverlayText = Boolean(item.title || item.subtitle || item.description);
+  const overlayOpacity = item.overlayOpacity ?? (hasOverlayText ? 0.35 : 0);
   const anim = ANIMATION_VARIANTS[item.animation ?? 'fade'] ?? ANIMATION_VARIANTS.fade;
 
   useEffect(() => {

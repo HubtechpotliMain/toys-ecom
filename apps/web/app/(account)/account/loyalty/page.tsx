@@ -1,15 +1,11 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { getAccessToken } from '@/lib/auth-server';
 import { PageHeader } from '@/components/common/PageHeader';
 import { LoyaltyCard } from '@/components/account/LoyaltyCard';
 import { LoyaltyHistory } from '@/components/account/LoyaltyHistory';
 
 export const metadata: Metadata = { title: 'Loyalty' };
 
-export default async function LoyaltyPage() {
-  const token = await getAccessToken();
-  if (!token) redirect('/login');
+export default function LoyaltyPage() {
   return (
     <>
       <PageHeader title="Loyalty rewards" description="Earn points on every order" />

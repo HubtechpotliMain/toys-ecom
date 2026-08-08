@@ -7,6 +7,7 @@ import { queryKeys } from '@/lib/query-keys';
 
 export function useAuth() {
   const token = useAuthStore((state) => state.accessToken);
+  const hasHydrated = useAuthStore((state) => state.hasHydrated);
 
   const query = useQuery({
     queryKey: queryKeys.me,
@@ -21,8 +22,11 @@ export function useAuth() {
 
   return {
     user: query.data ?? null,
-    isLoading: query.isLoading,
+    // True while the boot-time session restore hasn't settled yet, or while
+    // we're actively confirming a restored token against /users/me.
+    isLoading: !hasHydrated || (!!token && query.isLoading),
     isAuthenticated: !!query.data,
+    hasHydrated,
     token,
   };
 }

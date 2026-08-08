@@ -36,6 +36,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { FileUpload } from '@repo/ui/file-upload';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { mediaApi } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 const POSITION_OPTIONS = BANNER_POSITIONS.map((p) => ({
   value: p,
@@ -52,6 +53,71 @@ const LAYOUT_OPTIONS = BANNER_LAYOUTS.map((l) => ({
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' '),
 }));
+
+/**
+ * Recommended upload dimensions per layout. Desktop/tablet/mobile ratios
+ * mirror exactly what BannerCard / BannerGrid render at on the storefront
+ * (apps/web/components/banners) — keep these in sync if those change.
+ */
+const SIZE_GUIDE: Record<
+  (typeof BANNER_LAYOUTS)[number],
+  { ratio: string; desktop: string; tablet: string; mobile: string; note?: string }
+> = {
+  single: {
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
+    tablet: '1536 × 658 px',
+    mobile: '828 × 355 px',
+    note: 'Full-width hero. Keep key subjects centered — edges may crop on ultra-wide screens.',
+  },
+  slider: {
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
+    tablet: '1536 × 658 px',
+    mobile: '828 × 355 px',
+    note: 'Same stage as Single, cycling through multiple items.',
+  },
+  carousel: {
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
+    tablet: '1536 × 658 px',
+    mobile: '828 × 355 px',
+  },
+  auto_scroll: {
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
+    tablet: '1536 × 658 px',
+    mobile: '828 × 355 px',
+  },
+  two_column: {
+    ratio: '16:10 (4:3 on mobile)',
+    desktop: '1200 × 750 px',
+    tablet: '900 × 563 px',
+    mobile: '800 × 600 px',
+    note: 'Each of the 2 cards uses this ratio — upload per-item, not as one wide image.',
+  },
+  three_column: {
+    ratio: '16:10 (4:3 on mobile)',
+    desktop: '900 × 563 px',
+    tablet: '700 × 438 px',
+    mobile: '800 × 600 px',
+    note: 'Each of the 3 cards uses this ratio.',
+  },
+  four_grid: {
+    ratio: '16:10 (4:3 on mobile)',
+    desktop: '700 × 438 px',
+    tablet: '550 × 344 px',
+    mobile: '800 × 600 px',
+    note: 'Each of the 4 cards uses this ratio.',
+  },
+  masonry: {
+    ratio: 'Free — natural image ratio',
+    desktop: 'Any, 1200px wide recommended',
+    tablet: 'Any, 900px wide recommended',
+    mobile: 'Any, 800px wide recommended',
+    note: 'No forced crop — upload the image at its real aspect ratio; taller images take more vertical space in the column.',
+  },
+};
 
 const itemSchema = z.object({
   id: z.string().optional(),
@@ -287,7 +353,11 @@ export function formItemToPayload(item: BannerSlotFormValues['items'][number], i
     openInNewTab: item.openInNewTab,
     textColor: item.textColor || null,
     overlayColor: item.overlayColor || null,
-    overlayOpacity: item.overlayOpacity ?? 0.35,
+    // Only default to a dark tint when there's overlaid text to protect —
+    // a pre-designed banner (text baked into the image) shouldn't get an
+    // unrequested darken on save. Matches BannerCard's storefront fallback.
+    overlayOpacity:
+      item.overlayOpacity ?? (item.title || item.subtitle || item.description ? 0.35 : 0),
     textAlign: item.textAlign,
     verticalAlign: item.verticalAlign,
     ctaStyle: item.ctaStyle,
@@ -407,6 +477,16 @@ export function BannerSlotForm({
   const previewWidth =
     previewDevice === 'desktop' ? '100%' : previewDevice === 'tablet' ? '768px' : '390px';
 
+  // Mirrors the aspect ratio each layout actually renders at on the storefront
+  // (BannerCard's default vs. BannerGrid's per-layout aspect), so the preview
+  // is trustworthy rather than always showing the single/slider ratio.
+  const previewAspect =
+    layout === 'two_column' || layout === 'three_column' || layout === 'four_grid'
+      ? 'aspect-[4/3] md:aspect-[16/10]'
+      : layout === 'masonry'
+        ? 'aspect-auto'
+        : 'aspect-[21/9]';
+
   return (
     <form id="banner-slot-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <Card>
@@ -473,6 +553,70 @@ export function BannerSlotForm({
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Image size guide</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="rounded-md border border-primary/30 bg-primary/5 p-4">
+            <p className="text-sm font-medium">
+              For <span className="capitalize">{layout.replace('_', ' ')}</span> — upload at{' '}
+              <span className="font-semibold">{SIZE_GUIDE[layout].ratio}</span>
+            </p>
+            <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">Desktop image</dt>
+                <dd className="text-sm font-medium">{SIZE_GUIDE[layout].desktop}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Tablet image</dt>
+                <dd className="text-sm font-medium">{SIZE_GUIDE[layout].tablet}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Mobile image</dt>
+                <dd className="text-sm font-medium">{SIZE_GUIDE[layout].mobile}</dd>
+              </div>
+            </dl>
+            {SIZE_GUIDE[layout].note ? (
+              <p className="mt-2 text-xs text-muted-foreground">{SIZE_GUIDE[layout].note}</p>
+            ) : null}
+          </div>
+
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium text-muted-foreground">
+              Show sizes for every layout
+            </summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="py-1.5 pr-3 font-medium">Layout</th>
+                    <th className="py-1.5 pr-3 font-medium">Ratio</th>
+                    <th className="py-1.5 pr-3 font-medium">Desktop</th>
+                    <th className="py-1.5 pr-3 font-medium">Tablet</th>
+                    <th className="py-1.5 font-medium">Mobile</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {BANNER_LAYOUTS.map((l) => (
+                    <tr
+                      key={l}
+                      className={cn('border-b last:border-0', l === layout && 'bg-primary/5')}
+                    >
+                      <td className="py-1.5 pr-3 capitalize">{l.replace('_', ' ')}</td>
+                      <td className="py-1.5 pr-3">{SIZE_GUIDE[l].ratio}</td>
+                      <td className="py-1.5 pr-3">{SIZE_GUIDE[l].desktop}</td>
+                      <td className="py-1.5 pr-3">{SIZE_GUIDE[l].tablet}</td>
+                      <td className="py-1.5">{SIZE_GUIDE[l].mobile}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </CardContent>
+      </Card>
+
       {['slider', 'carousel', 'auto_scroll'].includes(layout) ? (
         <Card>
           <CardHeader>
@@ -511,7 +655,7 @@ export function BannerSlotForm({
                 animation: 'fade',
                 status: 'active',
                 sortOrder: fields.length,
-                overlayOpacity: 0.35,
+                overlayOpacity: 0,
               })
             }
           >
@@ -565,7 +709,12 @@ export function BannerSlotForm({
                       />
 
                       <div className="space-y-2 md:col-span-2">
-                        <p className="text-sm font-medium">Desktop image</p>
+                        <p className="text-sm font-medium">
+                          Desktop image{' '}
+                          <span className="font-normal text-muted-foreground">
+                            — recommended {SIZE_GUIDE[layout].desktop}
+                          </span>
+                        </p>
                         {watch(`items.${index}.desktopImageUrl`) ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -589,7 +738,12 @@ export function BannerSlotForm({
                       </div>
 
                       <div className="space-y-2">
-                        <p className="text-sm font-medium">Tablet image</p>
+                        <p className="text-sm font-medium">
+                          Tablet image{' '}
+                          <span className="font-normal text-muted-foreground">
+                            — recommended {SIZE_GUIDE[layout].tablet}
+                          </span>
+                        </p>
                         <FileUpload
                           accept="image/*"
                           onFiles={async (files) => {
@@ -599,7 +753,12 @@ export function BannerSlotForm({
                         />
                       </div>
                       <div className="space-y-2">
-                        <p className="text-sm font-medium">Mobile image</p>
+                        <p className="text-sm font-medium">
+                          Mobile image{' '}
+                          <span className="font-normal text-muted-foreground">
+                            — recommended {SIZE_GUIDE[layout].mobile}
+                          </span>
+                        </p>
                         <FileUpload
                           accept="image/*"
                           onFiles={async (files) => {
@@ -704,7 +863,11 @@ export function BannerSlotForm({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="mx-auto overflow-hidden rounded-lg border bg-muted" style={{ width: previewWidth, maxWidth: '100%' }}>
+          <p className="mb-2 text-xs text-muted-foreground">
+            Matches the live site exactly — no border, shadow, or frame is added around banner
+            images on the storefront.
+          </p>
+          <div className="mx-auto overflow-hidden" style={{ width: previewWidth, maxWidth: '100%' }}>
             {previewItem?.desktopImageUrl || previewItem?.mobileImageUrl || previewItem?.tabletImageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -716,10 +879,15 @@ export function BannerSlotForm({
                       : previewItem.desktopImageUrl
                 }
                 alt={previewItem.title || 'Preview'}
-                className="aspect-[21/9] w-full object-cover"
+                className={cn(previewAspect, 'w-full object-cover')}
               />
             ) : (
-              <div className="flex aspect-[21/9] items-center justify-center text-sm text-muted-foreground">
+              <div
+                className={cn(
+                  previewAspect,
+                  'flex min-h-[8rem] items-center justify-center bg-muted text-sm text-muted-foreground',
+                )}
+              >
                 Add an image to preview
               </div>
             )}
