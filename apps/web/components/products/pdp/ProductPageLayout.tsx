@@ -19,6 +19,9 @@ const ProductSizeComparison = dynamic(() => import('./ProductSizeComparison').th
 const ProductWhatsInBox = dynamic(() => import('./ProductWhatsInBox').then((m) => m.ProductWhatsInBox));
 const ProductHighlights = dynamic(() => import('./ProductHighlights').then((m) => m.ProductHighlights));
 const ProductWhyParentsLove = dynamic(() => import('./ProductWhyParentsLove').then((m) => m.ProductWhyParentsLove));
+const ProductFrequentlyBoughtTogether = dynamic(() =>
+  import('./ProductFrequentlyBoughtTogether').then((m) => m.ProductFrequentlyBoughtTogether),
+);
 const ProductTabs = dynamic(() => import('./ProductTabs').then((m) => m.ProductTabs));
 const ProductRecommendations = dynamic(() => import('./ProductRecommendations').then((m) => m.ProductRecommendations));
 
@@ -42,12 +45,12 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   const defaultVariant = pdpDefaultVariant(product);
 
   const sidebar = (
-    <>
+    <div className="divide-y divide-surface-ink/8 border-t border-surface-ink/8">
       <ProductTrustStrip items={pdpTrustBullets(product)} />
       <ProductOffers offers={offers} />
       <ProductShippingPincode weightGrams={defaultVariant?.weightGrams ?? null} />
       <ProductReturnPolicy returnPolicy={product.compliance?.returnPolicy} />
-    </>
+    </div>
   );
 
   return (
@@ -74,6 +77,9 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
         </LazySection>
         <LazySection minHeight="10rem">
           {pdp?.sizeComparison && <ProductSizeComparison data={pdp.sizeComparison} />}
+        </LazySection>
+        <LazySection minHeight="10rem">
+          <ProductFrequentlyBoughtTogether product={product} />
         </LazySection>
         <LazySection minHeight="8rem">
           {pdp?.boxContents && <ProductWhatsInBox items={pdp.boxContents} />}

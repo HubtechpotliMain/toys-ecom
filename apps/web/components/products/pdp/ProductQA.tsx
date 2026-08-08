@@ -41,30 +41,53 @@ export function ProductQA({ productId }: ProductQAProps) {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-semibold">Questions &amp; answers</h2>
-      <Input placeholder="Search questions…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search questions" />
-      <div className="space-y-4">
+      <h2 className="font-display text-lg font-bold text-surface-ink">Have a question about this toy?</h2>
+      {items.length > 0 && (
+        <Input
+          placeholder="Search questions…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search questions"
+          className="h-11 max-w-sm rounded-sm"
+        />
+      )}
+      <div className="divide-y divide-surface-ink/10 border-t border-surface-ink/10">
         {filtered.map((q) => (
-          <div key={q.id} className="rounded-lg border bg-card p-4">
-            <p className="font-medium">Q: {q.question}</p>
+          <div key={q.id} className="py-3">
+            <p className="font-medium text-surface-ink">Q: {q.question}</p>
             {q.answers.map((a, i) => (
-              <p key={i} className="mt-2 text-sm text-muted-foreground">
-                {a.isOfficial && <span className="mr-1 font-medium text-primary">Official · </span>}
+              <p key={i} className="mt-1.5 text-sm text-surface-ink-muted">
+                {a.isOfficial && <span className="mr-1 font-medium text-forest-600">Official · </span>}
                 A: {a.answer}
               </p>
             ))}
-            {!q.answers.length && <p className="mt-2 text-sm text-muted-foreground">Awaiting answer…</p>}
+            {!q.answers.length && <p className="mt-1.5 text-sm text-surface-ink-muted">Awaiting answer…</p>}
           </div>
         ))}
-        {!filtered.length && <p className="text-muted-foreground">No questions yet.</p>}
+        {!filtered.length && (
+          <p className="py-3 text-sm text-surface-ink-muted">
+            No questions yet — ask us anything about this toy.
+          </p>
+        )}
       </div>
       {isAuthenticated ? (
         <div className="flex gap-2">
-          <Input placeholder="Ask a question…" value={question} onChange={(e) => setQuestion(e.target.value)} className="min-h-11" />
-          <Button onClick={ask} disabled={loading || question.length < 10} className="min-h-11">Ask</Button>
+          <Input
+            placeholder="Ask a question…"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            className="h-11 rounded-sm"
+          />
+          <Button
+            onClick={ask}
+            disabled={loading || question.length < 10}
+            className="h-11 rounded-sm bg-spark-500 text-surface-ink hover:bg-spark-600"
+          >
+            Ask
+          </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Sign in to ask a question.</p>
+        <p className="text-sm text-surface-ink-muted">Sign in to ask a question.</p>
       )}
     </section>
   );

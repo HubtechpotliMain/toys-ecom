@@ -72,7 +72,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const thumb = pdpMediaImages(product)[0]?.url ?? null;
 
   const breadcrumbItems = [
-    { label: 'Home', href: '/' },
     { label: 'Categories', href: '/categories' },
     ...(product.general.category?.slug
       ? [{ label: product.general.category.name, href: `/categories/${product.general.category.slug}` }]
