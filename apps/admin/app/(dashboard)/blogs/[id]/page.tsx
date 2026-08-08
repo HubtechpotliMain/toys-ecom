@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, BookCheck, BookOpen, CheckCircle, XCircle } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
@@ -14,6 +14,8 @@ import { ErrorState } from '@/components/error-state';
 import { MediaPickerField } from '@/components/cms/media-picker';
 import { blogsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
+import { getQueryErrorMessage } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 interface BlogDetail {
   id: string;
@@ -24,8 +26,44 @@ interface BlogDetail {
   coverImageUrl: string | null;
   authorName: string | null;
   isPublished: boolean;
+  publishedAt: string | null;
   metaTitle: string | null;
   metaDescription: string | null;
+}
+
+type ToastState =
+  | { kind: 'success'; message: string }
+  | { kind: 'error'; message: string }
+  | null;
+
+function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void }) {
+  if (!toast) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(
+        'fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border px-4 py-3 shadow-lg',
+        toast.kind === 'success'
+          ? 'border-green-200 bg-green-50 text-green-800'
+          : 'border-red-200 bg-red-50 text-red-800',
+      )}
+    >
+      {toast.kind === 'success' ? (
+        <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+      ) : (
+        <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+      )}
+      <p className="text-sm font-medium">{toast.message}</p>
+      <button
+        aria-label="Dismiss notification"
+        className="ml-auto shrink-0 text-current opacity-50 hover:opacity-100"
+        onClick={onDismiss}
+      >
+        ×
+      </button>
+    </div>
+  );
 }
 
 export default function BlogEditorPage() {
@@ -45,6 +83,16 @@ export default function BlogEditorPage() {
     metaTitle: '',
     metaDescription: '',
   });
+
+  const [toast, setToast] = useState<ToastState>(null);
+
+  /** Show a toast, auto-dismiss success after 5 s; errors stay until dismissed. */
+  function showToast(kind: 'success' | 'error', message: string) {
+    setToast({ kind, message });
+    if (kind === 'success') {
+      setTimeout(() => setToast((prev) => (prev?.message === message ? null : prev)), 5000);
+    }
+  }
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.blogs.detail(id),
@@ -70,17 +118,58 @@ export default function BlogEditorPage() {
     });
   }, [data]);
 
+  // ── Save draft ─────────────────────────────────────────────────────────────
   const saveMutation = useMutation({
     mutationFn: () =>
       isNew
-        ? blogsApi.create(form)
-        : blogsApi.update(id, form),
+        ? blogsApi.create({ ...form, isPublished: false })
+        : blogsApi.update(id, { ...form }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: queryKeys.blogs.all });
-      const created = res.data as { id?: string } | null;
-      if (isNew && created?.id) router.replace(`/blogs/${created.id}`);
+      const created = res.data as { id?: string; isPublished?: boolean } | null;
+      if (isNew && created?.id) {
+        router.replace(`/blogs/${created.id}`);
+        return;
+      }
+      if (typeof created?.isPublished === 'boolean') {
+        setForm((f) => ({ ...f, isPublished: created.isPublished! }));
+      }
+      showToast('success', 'Draft saved successfully.');
     },
+    onError: (err) => showToast('error', getQueryErrorMessage(err)),
   });
+
+  // ── Publish ────────────────────────────────────────────────────────────────
+  const publishMutation = useMutation({
+    mutationFn: async () => {
+      // Flush any unsaved edits before publishing.
+      if (!isNew) await blogsApi.update(id, { ...form });
+      return blogsApi.publish(id);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.blogs.all });
+      setForm((f) => ({ ...f, isPublished: true }));
+      showToast('success', 'Blog published successfully and is now live on the storefront.');
+    },
+    onError: (err) => showToast('error', `Publish failed: ${getQueryErrorMessage(err)}`),
+  });
+
+  // ── Unpublish ──────────────────────────────────────────────────────────────
+  const unpublishMutation = useMutation({
+    mutationFn: () => blogsApi.unpublish(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.blogs.all });
+      setForm((f) => ({ ...f, isPublished: false }));
+      showToast('success', 'Blog unpublished and removed from the storefront.');
+    },
+    onError: (err) => showToast('error', `Unpublish failed: ${getQueryErrorMessage(err)}`),
+  });
+
+  const anyPending =
+    saveMutation.isPending || publishMutation.isPending || unpublishMutation.isPending;
+
+  const canPublish = !isNew && !form.isPublished && !!form.title.trim() && !!form.content.trim();
+  const canUnpublish = !isNew && form.isPublished;
 
   if (!isNew && isError) return <ErrorState onRetry={() => refetch()} />;
 
@@ -90,53 +179,127 @@ export default function BlogEditorPage() {
         title={isNew ? 'New blog post' : isLoading ? 'Loading…' : form.title || 'Edit blog'}
         description="Full blog editor with cover image from DAM"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" asChild>
               <Link href="/blogs">
                 <ArrowLeft className="mr-1 h-4 w-4" />
                 Back
               </Link>
             </Button>
-            <Button disabled={!form.title || !form.content || saveMutation.isPending} onClick={() => saveMutation.mutate()}>
-              {saveMutation.isPending ? 'Saving…' : isNew ? 'Create' : 'Save'}
+
+            {/* Save draft */}
+            <Button
+              id="btn-save-blog"
+              variant="outline"
+              disabled={!form.title || !form.content || anyPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              {saveMutation.isPending ? 'Saving…' : isNew ? 'Create draft' : 'Save draft'}
             </Button>
+
+            {/* Publish / Unpublish — only available for existing blogs */}
+            {!isNew && !form.isPublished && (
+              <Button
+                id="btn-publish-blog"
+                disabled={!canPublish || anyPending}
+                onClick={() => publishMutation.mutate()}
+                className="bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500 disabled:opacity-50"
+              >
+                <BookCheck className="mr-1.5 h-4 w-4" />
+                {publishMutation.isPending ? 'Publishing…' : 'Publish'}
+              </Button>
+            )}
+
+            {!isNew && form.isPublished && (
+              <Button
+                id="btn-unpublish-blog"
+                variant="outline"
+                disabled={anyPending}
+                onClick={() => unpublishMutation.mutate()}
+                className="border-amber-300 text-amber-700 hover:border-amber-400 hover:bg-amber-50 disabled:opacity-50"
+              >
+                <BookOpen className="mr-1.5 h-4 w-4" />
+                {unpublishMutation.isPending ? 'Unpublishing…' : 'Unpublish'}
+              </Button>
+            )}
           </div>
         }
       />
 
+      {/* Published / draft status banner */}
+      {!isNew && (
+        <div
+          className={cn(
+            'mb-4 flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium',
+            form.isPublished
+              ? 'border-green-200 bg-green-50 text-green-800'
+              : 'border-amber-200 bg-amber-50 text-amber-800',
+          )}
+        >
+          {form.isPublished ? (
+            <>
+              <CheckCircle className="h-4 w-4 shrink-0 text-green-600" />
+              This blog is <strong className="mx-1">published</strong> and visible on the
+              storefront.
+            </>
+          ) : (
+            <>
+              <BookOpen className="h-4 w-4 shrink-0 text-amber-600" />
+              This blog is a <strong className="mx-1">draft</strong>. Fill in the title and body,
+              then click <strong>Publish</strong>.
+            </>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        {/* ── Content ── */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Content</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <Label>Title</Label>
-              <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
-            </div>
-            <div className="space-y-1">
-              <Label>Slug</Label>
+              <Label htmlFor="blog-title">Title</Label>
               <Input
-                value={form.slug}
-                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
-                placeholder="auto from title if empty"
+                id="blog-title"
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="Blog post title"
               />
             </div>
             <div className="space-y-1">
-              <Label>Excerpt</Label>
-              <Input value={form.excerpt} onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))} />
+              <Label htmlFor="blog-slug">Slug</Label>
+              <Input
+                id="blog-slug"
+                value={form.slug}
+                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+                placeholder="auto-generated from title if left empty"
+              />
             </div>
             <div className="space-y-1">
-              <Label>Body (HTML)</Label>
+              <Label htmlFor="blog-excerpt">Excerpt</Label>
+              <Input
+                id="blog-excerpt"
+                value={form.excerpt}
+                onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
+                placeholder="Short summary shown in the blog listing"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="blog-body">Body (HTML)</Label>
               <textarea
-                className="min-h-[280px] w-full rounded-md border bg-background px-3 py-2 text-sm"
+                id="blog-body"
+                className="min-h-[280px] w-full rounded-md border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={form.content}
                 onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
+                placeholder="Write your blog content here…"
               />
             </div>
           </CardContent>
         </Card>
 
+        {/* ── Sidebar ── */}
         <div className="space-y-4">
           <Card>
             <CardHeader>
@@ -144,20 +307,14 @@ export default function BlogEditorPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
-                <Label>Author</Label>
+                <Label htmlFor="blog-author">Author</Label>
                 <Input
+                  id="blog-author"
                   value={form.authorName}
                   onChange={(e) => setForm((f) => ({ ...f, authorName: e.target.value }))}
+                  placeholder="Author name"
                 />
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.isPublished}
-                  onChange={(e) => setForm((f) => ({ ...f, isPublished: e.target.checked }))}
-                />
-                Published
-              </label>
               <MediaPickerField
                 label="Cover image"
                 value={form.coverImageUrl}
@@ -168,6 +325,20 @@ export default function BlogEditorPage() {
                 }
                 onChange={(url) => setForm((f) => ({ ...f, coverImageUrl: url }))}
               />
+              {/* Publish validation hints */}
+              {!isNew && !form.isPublished && (
+                <ul className="space-y-0.5 text-xs">
+                  {!form.title.trim() && (
+                    <li className="text-red-500">⚠ Title is required to publish</li>
+                  )}
+                  {!form.content.trim() && (
+                    <li className="text-red-500">⚠ Body content is required to publish</li>
+                  )}
+                  {form.title.trim() && form.content.trim() && (
+                    <li className="text-emerald-600">✓ Ready to publish</li>
+                  )}
+                </ul>
+              )}
             </CardContent>
           </Card>
 
@@ -177,24 +348,30 @@ export default function BlogEditorPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
-                <Label>Meta title</Label>
+                <Label htmlFor="blog-meta-title">Meta title</Label>
                 <Input
+                  id="blog-meta-title"
                   value={form.metaTitle}
                   onChange={(e) => setForm((f) => ({ ...f, metaTitle: e.target.value }))}
+                  placeholder="SEO title (defaults to blog title)"
                 />
               </div>
               <div className="space-y-1">
-                <Label>Meta description</Label>
+                <Label htmlFor="blog-meta-desc">Meta description</Label>
                 <textarea
-                  className="min-h-[80px] w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  id="blog-meta-desc"
+                  className="min-h-[80px] w-full rounded-md border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={form.metaDescription}
                   onChange={(e) => setForm((f) => ({ ...f, metaDescription: e.target.value }))}
+                  placeholder="160-char SEO description"
                 />
               </div>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </>
   );
 }

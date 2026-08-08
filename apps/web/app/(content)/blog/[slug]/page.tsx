@@ -13,6 +13,9 @@ interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
 }
 
+// ISR: revalidate blog detail pages every 60 s so newly published content appears promptly
+export const revalidate = 60;
+
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
   try {

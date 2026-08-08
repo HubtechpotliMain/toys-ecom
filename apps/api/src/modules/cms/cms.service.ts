@@ -667,10 +667,56 @@ export class CmsService {
     void this.searchSync.publishUpsert('blog', b!.id, 'cms');
     return b;
   }
+
   async updateBlog(id: string, data: Record<string, unknown>) {
-    const [b] = await this.repo.updateBlog(id, { ...data, publishedAt: data.isPublished ? new Date() : undefined } as never);
+    // Fetch current record to preserve publishedAt on already-published blogs.
+    const [existing] = await this.repo.findBlogById(id);
+    if (!existing) throw new NotFoundException('Blog not found');
+
+    let publishedAt: Date | null | undefined;
+    if (data.isPublished) {
+      // Keep the original publishedAt if already published — do not overwrite.
+      publishedAt = existing.publishedAt ?? new Date();
+    } else {
+      // Unpublishing: clear the timestamp so it can be re-set correctly on re-publish.
+      publishedAt = null;
+    }
+
+    const [b] = await this.repo.updateBlog(id, { ...data, publishedAt } as never);
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('update_blog');
+    void this.searchSync.publishUpsert('blog', id, 'cms');
+    return b;
+  }
+
+  /** Explicit publish action — idempotent, sets publishedAt only on first publish. */
+  async publishBlog(id: string) {
+    const [existing] = await this.repo.findBlogById(id);
+    if (!existing) throw new NotFoundException('Blog not found');
+
+    if (!existing.title?.trim()) throw new BadRequestException('Blog title is required before publishing.');
+    if (!existing.content?.trim()) throw new BadRequestException('Blog body content is required before publishing.');
+    if (!existing.slug?.trim()) throw new BadRequestException('Blog slug is required before publishing.');
+
+    const publishedAt = existing.isPublished && existing.publishedAt
+      ? existing.publishedAt   // already published — preserve original date
+      : new Date();
+
+    const [b] = await this.repo.updateBlog(id, { isPublished: true, publishedAt } as never);
+    if (!b) throw new NotFoundException('Blog not found');
+    this.bumpCache('publish_blog');
+    void this.searchSync.publishUpsert('blog', id, 'cms');
+    return b;
+  }
+
+  /** Explicit unpublish action — idempotent, clears publishedAt. */
+  async unpublishBlog(id: string) {
+    const [existing] = await this.repo.findBlogById(id);
+    if (!existing) throw new NotFoundException('Blog not found');
+
+    const [b] = await this.repo.updateBlog(id, { isPublished: false, publishedAt: null } as never);
+    if (!b) throw new NotFoundException('Blog not found');
+    this.bumpCache('unpublish_blog');
     void this.searchSync.publishUpsert('blog', id, 'cms');
     return b;
   }
