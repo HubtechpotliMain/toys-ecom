@@ -139,7 +139,7 @@ export function ProductTabs({ product }: ProductTabsProps) {
 
   return (
     <section className="space-y-4">
-      <div className="hidden border-b md:flex">
+      <div className="hidden border-b border-surface-ink/10 md:flex">
         {TABS.map((tab) => (
           <button
             key={tab}
@@ -148,8 +148,8 @@ export function ProductTabs({ product }: ProductTabsProps) {
             className={cn(
               'border-b-2 px-4 py-2 text-sm font-medium transition-colors',
               active === tab
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
+                ? 'border-spark-500 text-surface-ink'
+                : 'border-transparent text-surface-ink-muted hover:text-surface-ink',
             )}
           >
             {tab}
@@ -159,18 +159,18 @@ export function ProductTabs({ product }: ProductTabsProps) {
 
       <div className="space-y-2 md:hidden">
         {TABS.map((tab) => (
-          <details key={tab} className="rounded-lg border" open={active === tab}>
+          <details key={tab} className="border border-surface-ink/10" open={active === tab}>
             <summary
-              className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium"
+              className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium text-surface-ink"
               onClick={(e) => {
                 e.preventDefault();
                 setActive(tab);
               }}
             >
               {tab}
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-4 w-4 text-surface-ink-muted" />
             </summary>
-            <div className="border-t px-4 py-3">{content[tab]}</div>
+            <div className="border-t border-surface-ink/10 px-4 py-3">{content[tab]}</div>
           </details>
         ))}
       </div>

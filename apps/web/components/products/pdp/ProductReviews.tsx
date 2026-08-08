@@ -43,50 +43,64 @@ export function ProductReviews({ product }: ProductReviewsProps) {
   const vote = useReviewVote();
   const reviews = data?.data ?? product.reviews?.items ?? [];
   const hasMore = Boolean(data?.meta?.hasMore);
+  const hasReviews = (product.reviews?.summary?.reviewCount ?? 0) > 0;
 
   return (
     <section id="reviews" className="space-y-6">
-      <h2 className="text-xl font-semibold">Customer reviews</h2>
+      <h2 className="font-display text-xl font-bold text-surface-ink">Customer reviews</h2>
 
       <ReviewRatingSummary summary={product.reviews?.summary ?? { averageRating: 0, reviewCount: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }} />
 
-      <div className="flex flex-wrap gap-2">
-        {SORT_OPTIONS.map((opt) => (
-          <Button
-            key={opt.value}
-            size="sm"
-            variant={sort === opt.value ? 'default' : 'outline'}
-            onClick={() => setSort(opt.value)}
-          >
-            {opt.label}
-          </Button>
-        ))}
-      </div>
+      {hasReviews && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {SORT_OPTIONS.map((opt) => (
+              <Button
+                key={opt.value}
+                size="sm"
+                variant={sort === opt.value ? 'default' : 'outline'}
+                onClick={() => setSort(opt.value)}
+              >
+                {opt.label}
+              </Button>
+            ))}
+          </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          placeholder="Search reviews"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
-        />
-        {[5, 4, 3, 2, 1].map((r) => (
-          <Button
-            key={r}
-            size="sm"
-            variant={ratingFilter === r ? 'default' : 'outline'}
-            onClick={() => setRatingFilter(ratingFilter === r ? undefined : r)}
-          >
-            {r}★
-          </Button>
-        ))}
-        <Button size="sm" variant={verifiedOnly ? 'default' : 'outline'} onClick={() => setVerifiedOnly((v) => !v)}>
-          Verified only
-        </Button>
-        <Button size="sm" variant={withPhotos ? 'default' : 'outline'} onClick={() => setWithPhotos((v) => !v)}>
-          With photos
-        </Button>
-      </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Input
+              placeholder="Search reviews"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="max-w-xs"
+            />
+            {[5, 4, 3, 2, 1].map((r) => (
+              <Button
+                key={r}
+                size="sm"
+                variant={ratingFilter === r ? 'default' : 'outline'}
+                onClick={() => setRatingFilter(ratingFilter === r ? undefined : r)}
+              >
+                {r}★
+              </Button>
+            ))}
+            <Button size="sm" variant={verifiedOnly ? 'default' : 'outline'} onClick={() => setVerifiedOnly((v) => !v)}>
+              Verified only
+            </Button>
+            <Button size="sm" variant={withPhotos ? 'default' : 'outline'} onClick={() => setWithPhotos((v) => !v)}>
+              With photos
+            </Button>
+          </div>
+        </>
+      )}
+
+      {!hasReviews && (
+        <div className="border border-dashed border-surface-ink/15 px-6 py-10 text-center">
+          <p className="font-display text-base font-semibold text-surface-ink">No reviews yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-surface-ink-muted">
+            Be the first parent to share how this toy played out at home.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-4">
         {reviews.map((r) => (
@@ -123,7 +137,6 @@ export function ProductReviews({ product }: ProductReviewsProps) {
             )}
           </div>
         ))}
-        {!reviews.length && <p className="text-muted-foreground">No reviews yet.</p>}
       </div>
 
       {hasMore && (

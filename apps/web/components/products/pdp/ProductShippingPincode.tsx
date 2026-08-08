@@ -1,13 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { MapPin, Loader2 } from 'lucide-react';
-import { Button } from '@repo/ui/button';
+import { TrainFront, Loader2 } from 'lucide-react';
 import { Input } from '@repo/ui/input';
 import { shippingApi } from '@/lib/api';
 
 interface ProductShippingPincodeProps {
   weightGrams?: number | null;
+}
+
+/** Arrival window derived from the API's own estimatedDays — never invented. */
+function arrivalWindowLabel(estimatedDays: number): string {
+  const from = new Date();
+  from.setDate(from.getDate() + estimatedDays);
+  const to = new Date();
+  to.setDate(to.getDate() + estimatedDays + 2);
+  const fmt = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return `Arrives ${fmt(from)} – ${fmt(to)}`;
 }
 
 export function ProductShippingPincode({ weightGrams }: ProductShippingPincodeProps) {
@@ -34,30 +43,40 @@ export function ProductShippingPincode({ weightGrams }: ProductShippingPincodePr
   };
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <MapPin className="h-4 w-4 text-primary" /> Check delivery
+    <section className="py-4">
+      <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-surface-ink">
+        <TrainFront className="h-4 w-4 text-spark-600" /> Delivery to your location
       </h2>
       <div className="flex gap-2">
         <Input
           inputMode="numeric"
           maxLength={6}
-          placeholder="Enter pincode"
+          placeholder="Enter PIN code"
           value={pincode}
           onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
           aria-label="Delivery pincode"
-          className="min-h-11"
+          className="h-11 rounded-sm"
+          onKeyDown={(e) => e.key === 'Enter' && check()}
         />
-        <Button type="button" onClick={check} disabled={loading} className="min-h-11">
+        <button
+          type="button"
+          onClick={check}
+          disabled={loading}
+          className="h-11 shrink-0 rounded-sm border border-surface-ink/20 px-4 text-sm font-semibold text-surface-ink transition-colors hover:border-surface-ink disabled:opacity-50"
+        >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Check'}
-        </Button>
+        </button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="mt-2 text-sm text-ember-600">{error}</p>}
       {result && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {result.serviceable
-            ? `Delivery in ${result.estimatedDays}–${result.estimatedDays + 2} business days`
-            : 'Delivery may not be available to this pincode'}
+        <p className="mt-2 text-sm" role="status">
+          {result.serviceable ? (
+            <span className="text-forest-600">
+              ✓ Delivery available · {arrivalWindowLabel(result.estimatedDays)}
+            </span>
+          ) : (
+            <span className="text-surface-ink-muted">Delivery may not be available to this pincode</span>
+          )}
         </p>
       )}
     </section>

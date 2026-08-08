@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Heart, Minus, Plus, Share2, ShoppingCart, Bell, Scale } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Badge } from '@repo/ui/badge';
 import { RatingStars } from '@repo/ui/rating-stars';
 import { cartBump, wishlistHeart } from '@repo/ui/motion';
 import type { PDPView } from '@repo/types';
@@ -113,20 +112,63 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const avgRating = product.reviews.summary.averageRating;
   const reviewCount = product.reviews.summary.reviewCount;
 
+  const inStock = variantInStock(selectedVariant);
+
   return (
-    <div ref={buyBoxRef} id="product-buy-box" className="space-y-5">
-      {product.general.brand && (
-        <Link
-          href={`/brands/${product.general.brand.slug}`}
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          {product.general.brand.name}
-        </Link>
-      )}
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{product.general.name}</h1>
+    <div ref={buyBoxRef} id="product-buy-box" className="space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 space-y-2">
+          {product.general.brand && (
+            <Link
+              href={`/brands/${product.general.brand.slug}`}
+              className="text-xs font-semibold uppercase tracking-[0.08em] text-surface-ink-muted hover:text-surface-ink"
+            >
+              {product.general.brand.name}
+            </Link>
+          )}
+          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-surface-ink sm:text-[1.75rem]">
+            {product.general.name}
+          </h1>
+        </div>
+
+        {/* Wishlist / compare / share — quiet, icon-only, no boxed chrome */}
+        <div className="flex shrink-0 items-center gap-1 pt-1">
+          <motion.button
+            type="button"
+            whileTap={wishlistHeart.tap}
+            transition={wishlistHeart.transition}
+            className="grid h-11 w-11 place-items-center text-surface-ink-muted transition-colors hover:text-surface-ink"
+            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            aria-pressed={wishlisted}
+            onClick={handleWishlist}
+          >
+            <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-joy-600 text-joy-600')} />
+          </motion.button>
+          <button
+            type="button"
+            className={cn(
+              'grid h-11 w-11 place-items-center transition-colors hover:text-surface-ink',
+              compared ? 'text-surface-ink' : 'text-surface-ink-muted',
+            )}
+            aria-label={compared ? 'Remove from compare' : 'Add to compare'}
+            aria-pressed={compared}
+            onClick={handleCompare}
+          >
+            <Scale className="h-[18px] w-[18px]" />
+          </button>
+          <button
+            type="button"
+            className="grid h-11 w-11 place-items-center text-surface-ink-muted transition-colors hover:text-surface-ink"
+            aria-label="Share product"
+            onClick={handleShare}
+          >
+            <Share2 className="h-[18px] w-[18px]" />
+          </button>
+        </div>
+      </div>
 
       {(selectedVariant?.sku || selectedVariant?.mpn) && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-surface-ink-muted">
           {selectedVariant?.sku ? <>SKU: {selectedVariant.sku}</> : null}
           {selectedVariant?.sku && selectedVariant?.mpn ? ' · ' : null}
           {selectedVariant?.mpn ? <>MPN: {selectedVariant.mpn}</> : null}
@@ -136,7 +178,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
       {reviewCount > 0 && (
         <div className="flex items-center gap-2">
           <RatingStars rating={avgRating} size="sm" />
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-surface-ink-muted">
             {avgRating.toFixed(1)} ({reviewCount} reviews)
           </span>
         </div>
@@ -144,115 +186,103 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
 
       <ProductPricing price={price} compareAt={compareAt} discount={discount} gstRate={product.pricing.gstRate} />
 
-      <div aria-live="polite" className="flex flex-wrap items-center gap-2 text-sm">
-        {variantInStock(selectedVariant) ? (
+      <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
+        {inStock ? (
           selectedVariant?.inventory.lowStock ? (
-            <Badge variant="secondary">Only {selectedVariant.inventory.quantity} left</Badge>
+            <span className="text-joy-700">Only {selectedVariant.inventory.quantity} left</span>
           ) : (
-            <Badge variant="outline" className="border-green-200 bg-green-50 text-green-700">
-              In Stock
-            </Badge>
+            <span className="text-forest-600">✓ In Stock</span>
           )
         ) : (
-          <Badge variant="destructive">Out of Stock</Badge>
+          <span className="text-ember-600">Out of Stock</span>
         )}
-      </div>
+      </p>
 
       {product.variants.length > 1 && (
         <div>
-          <p className="mb-2 text-sm font-medium">Select variant</p>
+          <p className="mb-2 text-sm font-medium text-surface-ink">Select variant</p>
           <div className="flex flex-wrap gap-2">
             {product.variants.map((variant) => (
-              <Button
+              <button
                 key={variant.id}
-                variant={selectedVariantId === variant.id ? 'default' : 'outline'}
-                size="sm"
+                type="button"
                 disabled={!variant.inventory.inStock}
                 onClick={() => setSelectedVariantId(variant.id)}
-                className="min-h-11"
+                className={cn(
+                  'min-h-11 rounded-sm border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                  selectedVariantId === variant.id
+                    ? 'border-surface-ink bg-surface-ink text-white'
+                    : 'border-surface-ink/15 bg-white text-surface-ink hover:border-surface-ink/40',
+                )}
               >
                 {variantLabel(variant.attributes) || variant.sku}
                 {!variant.inventory.inStock && ' (OOS)'}
-              </Button>
+              </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center rounded-md border">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11"
-            onClick={() => setQuantity(Math.max(1, quantity - 1))}
-            aria-label="Decrease quantity"
-          >
-            <Minus className="h-4 w-4" />
-          </Button>
-          <span className="w-10 text-center text-sm font-medium">{quantity}</span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11"
-            onClick={() => setQuantity(Math.min(99, quantity + 1))}
-            aria-label="Increase quantity"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
+      {inStock ? (
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 shrink-0 items-center rounded-sm border border-surface-ink/15">
+            <button
+              type="button"
+              className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
+              onClick={() => setQuantity(Math.max(1, quantity - 1))}
+              disabled={quantity <= 1}
+              aria-label="Decrease quantity"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-9 text-center text-sm font-semibold tabular-nums text-surface-ink">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist"
+              onClick={() => setQuantity(Math.min(99, quantity + 1))}
+              aria-label="Increase quantity"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <span className="text-sm text-surface-ink-muted">
+            {formatPrice((Number(price) * quantity).toFixed(2))} total
+          </span>
         </div>
+      ) : null}
 
-        {variantInStock(selectedVariant) ? (
-          <>
-            <motion.div animate={isAdding ? cartBump : undefined} className="min-w-[140px] flex-1">
-              <Button size="lg" className="min-h-11 w-full" onClick={handleAddToCart} disabled={isAdding}>
-                <ShoppingCart className="mr-2 h-4 w-4" />
-                {isAdding ? 'Adding…' : 'Add to Cart'}
-              </Button>
-            </motion.div>
+      {inStock ? (
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <Button
+            size="lg"
+            className="h-12 flex-1 rounded-sm border-none bg-spark-500 font-semibold text-surface-ink hover:bg-spark-600"
+            onClick={handleBuyNow}
+          >
+            Buy Now
+          </Button>
+          <motion.div animate={isAdding ? cartBump : undefined} className="flex-1">
             <Button
               size="lg"
-              className="min-h-11 border-transparent bg-spark-400 text-surface-ink hover:bg-spark-500"
-              onClick={handleBuyNow}
+              variant="outline"
+              className="h-12 w-full rounded-sm border-surface-ink/20 font-semibold text-surface-ink hover:border-surface-ink hover:bg-transparent"
+              onClick={handleAddToCart}
+              disabled={isAdding}
             >
-              Buy Now
+              <ShoppingCart className="mr-2 h-4 w-4" />
+              {isAdding ? 'Adding…' : 'Add to Cart'}
             </Button>
-          </>
-        ) : (
-          <Button size="lg" variant="outline" className="min-h-11 flex-1" disabled>
-            <Bell className="mr-2 h-4 w-4" /> Notify Me
-          </Button>
-        )}
-
-        <motion.div whileTap={wishlistHeart.tap}>
-          <Button
-            variant="outline"
-            size="icon"
-            className="min-h-11 min-w-11"
-            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            onClick={handleWishlist}
-          >
-            <Heart className={cn('h-4 w-4', wishlisted && 'fill-red-500 text-red-500')} />
-          </Button>
-        </motion.div>
-
-        <Button
-          variant={compared ? 'default' : 'outline'}
-          size="icon"
-          className="min-h-11 min-w-11"
-          aria-label={compared ? 'Remove from compare' : 'Add to compare'}
-          onClick={handleCompare}
-        >
-          <Scale className="h-4 w-4" />
+          </motion.div>
+        </div>
+      ) : (
+        <Button size="lg" variant="outline" className="h-12 w-full rounded-sm" disabled>
+          <Bell className="mr-2 h-4 w-4" /> Notify Me — Coming Soon
         </Button>
-
-        <Button variant="outline" size="icon" className="min-h-11 min-w-11" aria-label="Share product" onClick={handleShare}>
-          <Share2 className="h-4 w-4" />
-        </Button>
-      </div>
+      )}
 
       {product.general.shortDescription && (
-        <p className="text-muted-foreground">{product.general.shortDescription}</p>
+        <p className="text-surface-ink-muted">{product.general.shortDescription}</p>
       )}
     </div>
   );

@@ -13,18 +13,21 @@ export function ProductHighlights({ items }: ProductHighlightsProps) {
   if (!items?.length) return null;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Highlights</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <section className="space-y-4">
+      <h2 className="font-display text-lg font-bold text-surface-ink">Highlights</h2>
+      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
         {items.map((item, i) => (
           <motion.div
             key={item.title}
             {...(reducedMotion ? {} : fadeSlideIn)}
             transition={{ delay: i * 0.05 }}
-            className="rounded-xl border bg-gradient-to-br from-card to-muted/30 p-4"
+            className="flex gap-3"
           >
-            <p className="font-medium">{item.title}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-spark-500" aria-hidden />
+            <div>
+              <p className="font-medium text-surface-ink">{item.title}</p>
+              <p className="mt-0.5 text-sm text-surface-ink-muted">{item.description}</p>
+            </div>
           </motion.div>
         ))}
       </div>

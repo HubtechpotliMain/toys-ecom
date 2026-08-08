@@ -12,22 +12,22 @@ interface BreadcrumbsProps {
 
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-foreground">
+    <nav aria-label="Breadcrumb" className="mb-4 text-sm text-surface-ink-muted">
       <ol className="flex flex-wrap items-center gap-1">
         <li>
-          <Link href="/" className="hover:text-foreground transition-colors">
+          <Link href="/" className="transition-colors hover:text-surface-ink">
             Home
           </Link>
         </li>
         {items.map((item, i) => (
           <li key={i} className="flex items-center gap-1">
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <ChevronRight className="h-3.5 w-3.5 text-surface-ink-muted/60" aria-hidden />
             {item.href ? (
-              <Link href={item.href} className="hover:text-foreground transition-colors">
+              <Link href={item.href} className="transition-colors hover:text-surface-ink">
                 {item.label}
               </Link>
             ) : (
-              <span className="text-foreground font-medium">{item.label}</span>
+              <span className="font-medium text-surface-ink">{item.label}</span>
             )}
           </li>
         ))}
