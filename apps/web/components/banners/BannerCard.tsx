@@ -46,11 +46,20 @@ interface BannerCardProps {
   aspectClassName?: string;
 }
 
+/**
+ * Mobile gets its own near-square stage, desktop/tablet a wide ~2.5:1 stage —
+ * matching the separate desktop/mobile creatives admins upload (see
+ * apps/admin/components/banners/banner-slot-form.tsx SIZE_GUIDE). Do not
+ * collapse this back to a single ratio: that was the bug where the mobile
+ * creative got squeezed into a wide letterbox and cropped by object-cover.
+ */
+const DEFAULT_ASPECT = 'aspect-square md:aspect-[5/2]';
+
 export function BannerCard({
   item,
   priority = false,
   className,
-  aspectClassName = 'aspect-[21/9] md:aspect-[21/9]',
+  aspectClassName = DEFAULT_ASPECT,
 }: BannerCardProps) {
   const tracked = useRef(false);
   const href = resolveHref(item);
@@ -77,35 +86,42 @@ export function BannerCard({
       {...(anim as object)}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Separate sources per breakpoint — never crop desktop onto mobile */}
-      <div className="absolute inset-0 md:hidden">
+      {/*
+        Separate sources per breakpoint, each its own creative — never crop
+        desktop onto mobile. object-contain (not cover): promotional banners
+        carry discount %, coupon codes, and CTA text that must never be
+        clipped. The aspect-ratio container above is sized to the recommended
+        upload ratio, so a correctly-sized creative fills it edge-to-edge;
+        contain only kicks in as a safety net for off-ratio uploads.
+      */}
+      <div className="absolute inset-0 bg-mp-surface-muted md:hidden">
         <OptimizedImage
           src={mobileSrc}
-          alt={item.title || 'Banner'}
+          alt={item.title || item.offerTag || item.subtitle || 'Khilona Junction promotional banner'}
           fill
           priority={priority}
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-contain object-center"
         />
       </div>
-      <div className="absolute inset-0 hidden md:block lg:hidden">
+      <div className="absolute inset-0 hidden bg-mp-surface-muted md:block lg:hidden">
         <OptimizedImage
           src={tabletSrc}
-          alt={item.title || 'Banner'}
+          alt={item.title || item.offerTag || item.subtitle || 'Khilona Junction promotional banner'}
           fill
           priority={priority}
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-contain object-center"
         />
       </div>
-      <div className="absolute inset-0 hidden lg:block">
+      <div className="absolute inset-0 hidden bg-mp-surface-muted lg:block">
         <OptimizedImage
           src={desktopSrc}
-          alt={item.title || 'Banner'}
+          alt={item.title || item.offerTag || item.subtitle || 'Khilona Junction promotional banner'}
           fill
           priority={priority}
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-contain object-center"
         />
       </div>
 

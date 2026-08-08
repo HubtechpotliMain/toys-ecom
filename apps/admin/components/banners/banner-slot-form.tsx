@@ -58,42 +58,61 @@ const LAYOUT_OPTIONS = BANNER_LAYOUTS.map((l) => ({
  * Recommended upload dimensions per layout. Desktop/tablet/mobile ratios
  * mirror exactly what BannerCard / BannerGrid render at on the storefront
  * (apps/web/components/banners) — keep these in sync if those change.
+ *
+ * Desktop and mobile are deliberately DIFFERENT aspect ratios for the hero
+ * -style layouts (single/slider/carousel/auto_scroll): mobile is its own
+ * near-square creative, not the desktop banner cropped down. Uploading the
+ * same wide image for both will crop mobile — see aspectRatio + the
+ * per-field validation below.
  */
 const SIZE_GUIDE: Record<
   (typeof BANNER_LAYOUTS)[number],
-  { ratio: string; desktop: string; tablet: string; mobile: string; note?: string }
+  {
+    ratio: string;
+    desktop: string;
+    tablet: string;
+    mobile: string;
+    /** width/height, used for the live upload-time aspect check. Omitted where any ratio is acceptable (masonry). */
+    aspectRatio?: { desktop: number; tablet: number; mobile: number };
+    note?: string;
+  }
 > = {
   single: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
-    tablet: '1536 × 658 px',
-    mobile: '828 × 355 px',
-    note: 'Full-width hero. Keep key subjects centered — edges may crop on ultra-wide screens.',
+    ratio: 'Desktop/Tablet ~2.5:1 · Mobile 1:1',
+    desktop: '2500 × 1000 px',
+    tablet: '1800 × 720 px',
+    mobile: '1000 × 1000 px',
+    aspectRatio: { desktop: 2.5, tablet: 2.5, mobile: 1 },
+    note: 'Mobile is a separate near-square creative — do not reuse the desktop banner cropped down.',
   },
   slider: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
-    tablet: '1536 × 658 px',
-    mobile: '828 × 355 px',
-    note: 'Same stage as Single, cycling through multiple items.',
+    ratio: 'Desktop/Tablet ~2.5:1 · Mobile 1:1',
+    desktop: '2500 × 1000 px',
+    tablet: '1800 × 720 px',
+    mobile: '1000 × 1000 px',
+    aspectRatio: { desktop: 2.5, tablet: 2.5, mobile: 1 },
+    note: 'Same stage as Single, cycling through multiple items. Mobile is a separate near-square creative.',
   },
   carousel: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
-    tablet: '1536 × 658 px',
-    mobile: '828 × 355 px',
+    ratio: 'Desktop/Tablet ~2.5:1 · Mobile 1:1',
+    desktop: '2500 × 1000 px',
+    tablet: '1800 × 720 px',
+    mobile: '1000 × 1000 px',
+    aspectRatio: { desktop: 2.5, tablet: 2.5, mobile: 1 },
   },
   auto_scroll: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
-    tablet: '1536 × 658 px',
-    mobile: '828 × 355 px',
+    ratio: 'Desktop/Tablet ~2.5:1 · Mobile 1:1',
+    desktop: '2500 × 1000 px',
+    tablet: '1800 × 720 px',
+    mobile: '1000 × 1000 px',
+    aspectRatio: { desktop: 2.5, tablet: 2.5, mobile: 1 },
   },
   two_column: {
     ratio: '16:10 (4:3 on mobile)',
     desktop: '1200 × 750 px',
     tablet: '900 × 563 px',
     mobile: '800 × 600 px',
+    aspectRatio: { desktop: 16 / 10, tablet: 16 / 10, mobile: 4 / 3 },
     note: 'Each of the 2 cards uses this ratio — upload per-item, not as one wide image.',
   },
   three_column: {
@@ -101,6 +120,7 @@ const SIZE_GUIDE: Record<
     desktop: '900 × 563 px',
     tablet: '700 × 438 px',
     mobile: '800 × 600 px',
+    aspectRatio: { desktop: 16 / 10, tablet: 16 / 10, mobile: 4 / 3 },
     note: 'Each of the 3 cards uses this ratio.',
   },
   four_grid: {
@@ -108,6 +128,7 @@ const SIZE_GUIDE: Record<
     desktop: '700 × 438 px',
     tablet: '550 × 344 px',
     mobile: '800 × 600 px',
+    aspectRatio: { desktop: 16 / 10, tablet: 16 / 10, mobile: 4 / 3 },
     note: 'Each of the 4 cards uses this ratio.',
   },
   masonry: {
@@ -118,6 +139,40 @@ const SIZE_GUIDE: Record<
     note: 'No forced crop — upload the image at its real aspect ratio; taller images take more vertical space in the column.',
   },
 };
+
+/** Reads natural image dimensions from a File without uploading it */
+function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not read image dimensions'));
+    };
+    img.src = url;
+  });
+}
+
+/**
+ * Warns (does not block) when an uploaded image's aspect ratio is far off
+ * the recommended one for its device slot — e.g. a wide desktop banner
+ * dropped into the mobile slot. 15% tolerance for ordinary crop variance.
+ */
+function checkAspectRatio(
+  width: number,
+  height: number,
+  expected: number,
+  recommendedLabel: string,
+): string | null {
+  const actual = width / height;
+  const deviation = Math.abs(actual - expected) / expected;
+  if (deviation <= 0.15) return null;
+  return `Ratio looks off. Recommended ~${recommendedLabel} (${expected.toFixed(2)}:1). Your image: ${width} × ${height}px (${actual.toFixed(2)}:1).`;
+}
 
 const itemSchema = z.object({
   id: z.string().optional(),
@@ -416,6 +471,7 @@ export function BannerSlotForm({
 }: BannerSlotFormProps) {
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
   const [uploading, setUploading] = useState<string | null>(null);
+  const [aspectWarnings, setAspectWarnings] = useState<Record<string, string | null>>({});
 
   const form = useForm<BannerSlotFormValues>({
     resolver: zodResolver(bannerSlotFormSchema),
@@ -459,10 +515,24 @@ export function BannerSlotForm({
     index: number,
     field: 'desktopImageUrl' | 'tabletImageUrl' | 'mobileImageUrl',
     assetField: 'desktopAssetId' | 'tabletAssetId' | 'mobileAssetId',
+    device: 'desktop' | 'tablet' | 'mobile',
   ) => {
     const key = `${index}-${field}`;
     setUploading(key);
+    setAspectWarnings((prev) => ({ ...prev, [key]: null }));
     try {
+      const guide = SIZE_GUIDE[layout];
+      // Check ratio before upload — never blocks or alters the file, just warns.
+      try {
+        const { width, height } = await readImageDimensions(file);
+        if (guide.aspectRatio) {
+          const warning = checkAspectRatio(width, height, guide.aspectRatio[device], guide[device]);
+          setAspectWarnings((prev) => ({ ...prev, [key]: warning }));
+        }
+      } catch {
+        // Dimension probe is best-effort only — never block the actual upload on it.
+      }
+
       const res = await mediaApi.upload(file);
       const asset = res.data as { id?: string; publicUrl?: string } | undefined;
       if (asset?.publicUrl) {
@@ -478,14 +548,18 @@ export function BannerSlotForm({
     previewDevice === 'desktop' ? '100%' : previewDevice === 'tablet' ? '768px' : '390px';
 
   // Mirrors the aspect ratio each layout actually renders at on the storefront
-  // (BannerCard's default vs. BannerGrid's per-layout aspect), so the preview
-  // is trustworthy rather than always showing the single/slider ratio.
-  const previewAspect =
-    layout === 'two_column' || layout === 'three_column' || layout === 'four_grid'
-      ? 'aspect-[4/3] md:aspect-[16/10]'
-      : layout === 'masonry'
-        ? 'aspect-auto'
-        : 'aspect-[21/9]';
+  // (BannerCard's default vs. BannerGrid's per-layout aspect) for the SELECTED
+  // preview device — not a CSS breakpoint, since this preview's container
+  // width doesn't correspond to the real viewport. Keep in sync with
+  // BannerCard's DEFAULT_ASPECT and BannerGrid's aspectClassName props.
+  const previewAspect = (() => {
+    if (layout === 'masonry') return 'aspect-auto';
+    if (layout === 'two_column' || layout === 'three_column' || layout === 'four_grid') {
+      return previewDevice === 'mobile' ? 'aspect-[4/3]' : 'aspect-[16/10]';
+    }
+    // single / slider / carousel / auto_scroll — hero-style: mobile is its own near-square creative
+    return previewDevice === 'mobile' ? 'aspect-square' : 'aspect-[5/2]';
+  })();
 
   return (
     <form id="banner-slot-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -708,64 +782,139 @@ export function BannerSlotForm({
                         type="datetime-local"
                       />
 
-                      <div className="space-y-2 md:col-span-2">
-                        <p className="text-sm font-medium">
-                          Desktop image{' '}
-                          <span className="font-normal text-muted-foreground">
-                            — recommended {SIZE_GUIDE[layout].desktop}
-                          </span>
-                        </p>
-                        {watch(`items.${index}.desktopImageUrl`) ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={watch(`items.${index}.desktopImageUrl`)}
-                            alt=""
-                            className="h-28 w-full rounded-md object-cover"
-                          />
-                        ) : null}
-                        <FileUpload
-                          accept="image/*"
-                          onFiles={async (files) => {
-                            const file = files[0];
-                            if (file) await uploadImage(file, index, 'desktopImageUrl', 'desktopAssetId');
-                          }}
-                        />
-                        {uploading === `${index}-desktopImageUrl` ? (
-                          <p className="text-xs text-muted-foreground">
-                            <Upload className="mr-1 inline h-3 w-3" /> Uploading…
-                          </p>
-                        ) : null}
-                      </div>
+                      <div className="space-y-3 md:col-span-2">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {/* Desktop Banner — required, primary creative */}
+                          <div className="space-y-2 rounded-md border p-3">
+                            <p className="text-sm font-semibold">Desktop Banner</p>
+                            <p className="text-xs text-muted-foreground">
+                              Recommended {SIZE_GUIDE[layout].desktop} — {SIZE_GUIDE[layout].ratio.split('·')[0]?.trim()}
+                            </p>
+                            <div
+                              className="w-full overflow-hidden rounded-md bg-muted"
+                              style={
+                                SIZE_GUIDE[layout].aspectRatio
+                                  ? { aspectRatio: String(SIZE_GUIDE[layout].aspectRatio!.desktop) }
+                                  : undefined
+                              }
+                            >
+                              {watch(`items.${index}.desktopImageUrl`) ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={watch(`items.${index}.desktopImageUrl`)}
+                                  alt=""
+                                  className="h-full w-full object-contain"
+                                />
+                              ) : (
+                                <div className="flex h-full min-h-[6rem] items-center justify-center text-xs text-muted-foreground">
+                                  Desktop preview
+                                </div>
+                              )}
+                            </div>
+                            <FileUpload
+                              accept="image/*"
+                              onFiles={async (files) => {
+                                const file = files[0];
+                                if (file)
+                                  await uploadImage(file, index, 'desktopImageUrl', 'desktopAssetId', 'desktop');
+                              }}
+                            />
+                            {uploading === `${index}-desktopImageUrl` ? (
+                              <p className="text-xs text-muted-foreground">
+                                <Upload className="mr-1 inline h-3 w-3" /> Uploading…
+                              </p>
+                            ) : null}
+                            {aspectWarnings[`${index}-desktopImageUrl`] ? (
+                              <p className="text-xs text-warning">
+                                ⚠ {aspectWarnings[`${index}-desktopImageUrl`]}
+                              </p>
+                            ) : null}
+                          </div>
 
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">
-                          Tablet image{' '}
-                          <span className="font-normal text-muted-foreground">
-                            — recommended {SIZE_GUIDE[layout].tablet}
-                          </span>
-                        </p>
-                        <FileUpload
-                          accept="image/*"
-                          onFiles={async (files) => {
-                            const file = files[0];
-                            if (file) await uploadImage(file, index, 'tabletImageUrl', 'tabletAssetId');
-                          }}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">
-                          Mobile image{' '}
-                          <span className="font-normal text-muted-foreground">
-                            — recommended {SIZE_GUIDE[layout].mobile}
-                          </span>
-                        </p>
-                        <FileUpload
-                          accept="image/*"
-                          onFiles={async (files) => {
-                            const file = files[0];
-                            if (file) await uploadImage(file, index, 'mobileImageUrl', 'mobileAssetId');
-                          }}
-                        />
+                          {/* Mobile Banner — separate near-square creative, NOT a scaled-down desktop image */}
+                          <div className="space-y-2 rounded-md border p-3">
+                            <p className="text-sm font-semibold">Mobile Banner</p>
+                            <p className="text-xs text-muted-foreground">
+                              Recommended {SIZE_GUIDE[layout].mobile} — separate creative, not the desktop image
+                              scaled down
+                            </p>
+                            <div
+                              className="mx-auto w-full max-w-[220px] overflow-hidden rounded-md bg-muted"
+                              style={
+                                SIZE_GUIDE[layout].aspectRatio
+                                  ? { aspectRatio: String(SIZE_GUIDE[layout].aspectRatio!.mobile) }
+                                  : undefined
+                              }
+                            >
+                              {watch(`items.${index}.mobileImageUrl`) ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={watch(`items.${index}.mobileImageUrl`)}
+                                  alt=""
+                                  className="h-full w-full object-contain"
+                                />
+                              ) : (
+                                <div className="flex h-full min-h-[6rem] items-center justify-center text-xs text-muted-foreground">
+                                  Mobile preview
+                                </div>
+                              )}
+                            </div>
+                            <FileUpload
+                              accept="image/*"
+                              onFiles={async (files) => {
+                                const file = files[0];
+                                if (file)
+                                  await uploadImage(file, index, 'mobileImageUrl', 'mobileAssetId', 'mobile');
+                              }}
+                            />
+                            {uploading === `${index}-mobileImageUrl` ? (
+                              <p className="text-xs text-muted-foreground">
+                                <Upload className="mr-1 inline h-3 w-3" /> Uploading…
+                              </p>
+                            ) : null}
+                            {aspectWarnings[`${index}-mobileImageUrl`] ? (
+                              <p className="text-xs text-warning">
+                                ⚠ {aspectWarnings[`${index}-mobileImageUrl`]}
+                              </p>
+                            ) : null}
+                            {!watch(`items.${index}.mobileImageUrl`) && watch(`items.${index}.desktopImageUrl`) ? (
+                              <p className="text-xs text-muted-foreground">
+                                Mobile banner not configured. Desktop creative will be used on mobile as fallback.
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {/* Tablet — optional secondary tier, kept for existing slots that use it */}
+                        <details className="rounded-md border p-3">
+                          <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                            Tablet Banner (optional — falls back to Desktop if not set)
+                          </summary>
+                          <div className="mt-2 space-y-2">
+                            <p className="text-xs text-muted-foreground">
+                              Recommended {SIZE_GUIDE[layout].tablet}
+                            </p>
+                            {watch(`items.${index}.tabletImageUrl`) ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={watch(`items.${index}.tabletImageUrl`)}
+                                alt=""
+                                className="h-20 w-full rounded-md object-contain bg-muted"
+                              />
+                            ) : null}
+                            <FileUpload
+                              accept="image/*"
+                              onFiles={async (files) => {
+                                const file = files[0];
+                                if (file)
+                                  await uploadImage(file, index, 'tabletImageUrl', 'tabletAssetId', 'tablet');
+                              }}
+                            />
+                            {aspectWarnings[`${index}-tabletImageUrl`] ? (
+                              <p className="text-xs text-warning">⚠ {aspectWarnings[`${index}-tabletImageUrl`]}</p>
+                            ) : null}
+                          </div>
+                        </details>
                       </div>
 
                       <FormSelect
@@ -864,8 +1013,8 @@ export function BannerSlotForm({
         </CardHeader>
         <CardContent>
           <p className="mb-2 text-xs text-muted-foreground">
-            Matches the live site exactly — no border, shadow, or frame is added around banner
-            images on the storefront.
+            Matches the live site exactly — same aspect ratio and fit as the storefront for the
+            selected device. No border, shadow, or frame is added around banner images live.
           </p>
           <div className="mx-auto overflow-hidden" style={{ width: previewWidth, maxWidth: '100%' }}>
             {previewItem?.desktopImageUrl || previewItem?.mobileImageUrl || previewItem?.tabletImageUrl ? (
@@ -879,7 +1028,7 @@ export function BannerSlotForm({
                       : previewItem.desktopImageUrl
                 }
                 alt={previewItem.title || 'Preview'}
-                className={cn(previewAspect, 'w-full object-cover')}
+                className={cn(previewAspect, 'w-full bg-muted object-contain')}
               />
             ) : (
               <div
