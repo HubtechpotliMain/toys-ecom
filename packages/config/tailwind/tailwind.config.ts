@@ -9,6 +9,7 @@ import { brandSpacing } from '../tokens/brand-spacing';
 import { brandMotion, brandEasing } from '../tokens/brand-motion';
 import { zIndex } from '../tokens/z-index';
 import { screens, containers } from '../tokens/breakpoints';
+import { mpFontSize, mpSpacing, mpRadius, mpDuration, mpColorVar } from '../tokens/marketplace';
 
 function scaleColors(name: string) {
   return {
@@ -51,14 +52,41 @@ const config: Config = {
         signature: ['var(--font-signature)', 'var(--font-signature-fallback)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
-      fontSize: { ...fontSize },
-      spacing: { ...spacing, ...brandSpacing },
+      fontSize: {
+        ...fontSize,
+        'mp-xs': [mpFontSize.xs, { lineHeight: '1.4', fontWeight: '400' }],
+        'mp-sm': [mpFontSize.sm, { lineHeight: '1.4', fontWeight: '400' }],
+        'mp-md': [mpFontSize.md, { lineHeight: '1.4', fontWeight: '400' }],
+        'mp-lg': [mpFontSize.lg, { lineHeight: '1.35', fontWeight: '400' }],
+        'mp-xl': [mpFontSize.xl, { lineHeight: '1.35', fontWeight: '500' }],
+        'mp-2xl': [mpFontSize['2xl'], { lineHeight: '1.3', fontWeight: '600' }],
+        'mp-3xl': [mpFontSize['3xl'], { lineHeight: '1.3', fontWeight: '600' }],
+        'mp-4xl': [mpFontSize['4xl'], { lineHeight: '1.2', fontWeight: '700' }],
+      },
+      spacing: {
+        ...spacing,
+        ...brandSpacing,
+        'mp-1': mpSpacing[1],
+        'mp-2': mpSpacing[2],
+        'mp-3': mpSpacing[3],
+        'mp-4': mpSpacing[4],
+        'mp-5': mpSpacing[5],
+        'mp-6': mpSpacing[6],
+        'mp-7': mpSpacing[7],
+        'mp-8': mpSpacing[8],
+        'mp-9': mpSpacing[9],
+        'mp-10': mpSpacing[10],
+        'mp-11': mpSpacing[11],
+        'mp-12': mpSpacing[12],
+      },
       boxShadow: { ...shadows, ...brandShadows },
       zIndex,
       transitionDuration: {
         swift: `${brandMotion.swift}ms`,
         delight: `${brandMotion.delight}ms`,
         gentle: `${brandMotion.gentle}ms`,
+        'mp-instant': mpDuration.instant,
+        'mp-fast': mpDuration.fast,
       },
       transitionTimingFunction: {
         delight: `cubic-bezier(${brandEasing.delight.join(', ')})`,
@@ -130,6 +158,31 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        mp: {
+          text: {
+            primary: mpColorVar.textPrimary,
+            secondary: mpColorVar.textSecondary,
+            tertiary: mpColorVar.textTertiary,
+            inverse: mpColorVar.textInverse,
+          },
+          surface: {
+            base: mpColorVar.surfaceBase,
+            muted: mpColorVar.surfaceMuted,
+            raised: mpColorVar.surfaceRaised,
+          },
+          brand: {
+            primary: mpColorVar.brandPrimary,
+            secondary: mpColorVar.brandSecondary,
+          },
+          border: {
+            DEFAULT: mpColorVar.borderDefault,
+            strong: mpColorVar.borderStrong,
+          },
+          success: mpColorVar.success,
+          warning: mpColorVar.warning,
+          error: mpColorVar.error,
+          info: mpColorVar.info,
+        },
       },
       borderRadius: {
         lg: 'var(--radius-friendly)',
@@ -138,6 +191,9 @@ const config: Config = {
         card: 'var(--radius-friendly)',
         button: 'var(--radius-button)',
         friendly: 'var(--radius-friendly)',
+        'mp-xs': mpRadius.xs,
+        'mp-sm': mpRadius.sm,
+        'mp-md': mpRadius.md,
       },
     },
   },

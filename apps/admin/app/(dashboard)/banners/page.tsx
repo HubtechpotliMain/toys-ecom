@@ -7,14 +7,12 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { BannerSlotDto } from '@repo/types';
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Switch } from '@repo/ui/switch';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
-import { bannerSlotsApi, settingsApi } from '@/lib/api';
+import { bannerSlotsApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
@@ -46,33 +44,6 @@ export default function BannersPage() {
       const res = await bannerSlotsApi.list({ q: search || undefined });
       return (res.data ?? []) as BannerSlotDto[];
     },
-  });
-
-  const settingsQuery = useQuery({
-    queryKey: queryKeys.banners.trainSettings,
-    queryFn: async () => {
-      const res = await settingsApi.get();
-      const rows = Array.isArray(res.data) ? res.data : [];
-      const enabled = rows.find(
-        (r: { key?: string }) => r.key === 'homepage.trainAnimation.enabled',
-      ) as { key: string; value: string } | undefined;
-      return enabled?.value !== 'false';
-    },
-  });
-
-  const trainMutation = useMutation({
-    mutationFn: (enabled: boolean) =>
-      settingsApi.update({
-        key: 'homepage.trainAnimation.enabled',
-        value: enabled ? 'true' : 'false',
-        type: 'boolean',
-        isPublic: true,
-        description: 'When true, homepage train arrival animation plays before train-synced banners',
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.banners.trainSettings });
-    },
-    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const deleteMutation = useMutation({
@@ -197,23 +168,6 @@ export default function BannersPage() {
           </Button>
         }
       />
-
-      <Card className="mb-6">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Train Arrival Animation</CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-between gap-4">
-          <p className="text-sm text-muted-foreground">
-            When enabled, train-synced banners wait until the hero train parks. When disabled, hero
-            banners show immediately.
-          </p>
-          <Switch
-            checked={settingsQuery.data ?? true}
-            onCheckedChange={(v) => trainMutation.mutate(v)}
-            disabled={trainMutation.isPending || settingsQuery.isLoading}
-          />
-        </CardContent>
-      </Card>
 
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search slots..." />

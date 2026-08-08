@@ -2,11 +2,10 @@ import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { getHomepageData, getHomepageBanners } from '@/lib/homepage';
 import { cmsApi } from '@/lib/api';
-import { Hero } from '@/components/hero/Hero';
+import { HeroBanner } from '@/components/home/HeroBanner';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/json-ld';
-import { HERO_BACKGROUND_PATHS } from '@/components/hero/HeroLayers/hero-background.constants';
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 import { LazySection } from '@/components/performance/LazySection';
 import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeRails';
@@ -65,9 +64,7 @@ export default async function HomePage() {
     getHomepageBanners(),
   ]);
 
-  const trainEnabled = banners.trainAnimation.enabled;
   const hasHeroBanners = (banners.byPosition.hero?.length ?? 0) > 0;
-  const replaceHeroWithBanners = !trainEnabled && hasHeroBanners;
 
   const cmsBlocks = cmsHome.data?.blocks;
   if (cmsBlocks?.length) {
@@ -81,13 +78,12 @@ export default async function HomePage() {
     const visualBlocks = cmsBlocks.filter((b) => !composition.has(b.componentKey));
 
     return (
-      <HomepageBannerProvider trainEnabled={trainEnabled}>
+      <HomepageBannerProvider trainEnabled={false}>
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
         <CmsBlockRenderer blocks={visualBlocks} />
         <HomeSectionRenderer
           banners={banners}
-          replaceHeroWithBanners={false}
           sections={[
             {
               key: 'categories',
@@ -150,45 +146,16 @@ export default async function HomePage() {
   }
 
   return (
-    <HomepageBannerProvider trainEnabled={trainEnabled}>
-      {!replaceHeroWithBanners ? (
-        <>
-          <link
-            rel="preload"
-            as="image"
-            href={HERO_BACKGROUND_PATHS.desktop.before.webp}
-            type="image/webp"
-          />
-          <link
-            rel="preload"
-            as="image"
-            href={HERO_BACKGROUND_PATHS.desktop.after.webp}
-            type="image/webp"
-          />
-          <link
-            rel="preload"
-            as="image"
-            href={HERO_BACKGROUND_PATHS.mobile.before.webp}
-            type="image/webp"
-          />
-          <link
-            rel="preload"
-            as="image"
-            href={HERO_BACKGROUND_PATHS.mobile.after.webp}
-            type="image/webp"
-          />
-        </>
-      ) : null}
+    <HomepageBannerProvider trainEnabled={false}>
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
 
       <HomeSectionRenderer
         banners={banners}
-        replaceHeroWithBanners={replaceHeroWithBanners}
         sections={[
           {
             key: 'hero',
-            node: replaceHeroWithBanners ? null : <Hero />,
+            node: hasHeroBanners ? null : <HeroBanner />,
           },
           {
             key: 'categories',

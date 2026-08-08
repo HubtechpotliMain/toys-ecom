@@ -20,6 +20,69 @@ export const DESKTOP_HEADER_NAV = [
   { href: '/about', label: 'About' },
 ] as const;
 
+/** Dense marketplace category nav (header row 2) — top-level category with mega-menu subcategory columns */
+export const CATEGORY_NAV = [
+  {
+    href: '/categories/baby-toys',
+    label: 'Baby Toys',
+    columns: [
+      { title: 'Shop by Type', links: ['Rattles', 'Teethers', 'Musical Toys', 'Soft Toys'] },
+      { title: 'Shop by Age', links: ['0–6 Months', '6–12 Months', '1–2 Years'] },
+    ],
+  },
+  {
+    href: '/categories/kids-toys',
+    label: 'Kids Toys',
+    columns: [
+      { title: 'Shop by Type', links: ['Building Sets', 'Play Kitchens', 'Ride-Ons'] },
+      { title: 'Shop by Age', links: ['2–4 Years', '4–6 Years', '6–8 Years'] },
+    ],
+  },
+  {
+    href: '/categories/dolls',
+    label: 'Dolls',
+    columns: [{ title: 'Shop by Type', links: ['Fashion Dolls', 'Baby Dolls', 'Doll Houses', 'Doll Accessories'] }],
+  },
+  {
+    href: '/categories/action-figures',
+    label: 'Action Figures',
+    columns: [{ title: 'Shop by Type', links: ['Superheroes', 'Collectible Figures', 'Playsets'] }],
+  },
+  {
+    href: '/categories/remote-control',
+    label: 'Remote Control',
+    columns: [{ title: 'Shop by Type', links: ['RC Cars', 'RC Drones', 'RC Boats', 'RC Helicopters'] }],
+  },
+  {
+    href: '/categories/educational',
+    label: 'Educational',
+    columns: [{ title: 'Shop by Skill', links: ['STEM Toys', 'Puzzles', 'Flash Cards', 'Coding Kits'] }],
+  },
+  {
+    href: '/categories/outdoor',
+    label: 'Outdoor',
+    columns: [{ title: 'Shop by Type', links: ['Sports Toys', 'Water Toys', 'Sandpits', 'Swings & Slides'] }],
+  },
+  {
+    href: '/categories/games',
+    label: 'Games',
+    columns: [{ title: 'Shop by Type', links: ['Board Games', 'Card Games', 'Puzzles'] }],
+  },
+  {
+    href: '/categories/collectibles',
+    label: 'Collectibles',
+    columns: [{ title: 'Shop by Type', links: ['Trading Cards', 'Die-Cast', 'Limited Edition'] }],
+  },
+  { href: '/collections/offers', label: 'Offers', columns: [], highlight: true },
+] as const;
+
+export const PROMO_STRIP_ITEMS = [
+  'Free Shipping on Eligible Orders',
+  'New User Offers',
+  'Cash on Delivery Available',
+  'Easy Returns',
+] as const;
+
 export const FOOTER_SHOP = [
   { href: '/products', label: 'All Toys' },
   { href: '/categories', label: 'Educational Toys' },

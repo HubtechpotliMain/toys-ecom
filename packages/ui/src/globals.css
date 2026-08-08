@@ -77,6 +77,26 @@
     --radius: var(--radius-button);
     --kj-radius-card: var(--radius-friendly);
     --kj-radius-button: var(--radius-button);
+
+    /* ─── Marketplace semantic colors (additive) ──────────────────────────
+       Dense-marketplace component set (header, search, PLP, product cards,
+       filters) reads these. Values reference Khilona's existing brand scales
+       above — never raw hex lifted from a reference site. */
+    --mp-color-text-primary: hsl(var(--surface-ink));
+    --mp-color-text-secondary: hsl(var(--surface-ink-muted));
+    --mp-color-text-tertiary: hsl(var(--surface-ink-muted) / 0.75);
+    --mp-color-text-inverse: hsl(var(--surface-snow));
+    --mp-color-surface-base: hsl(var(--surface-snow));
+    --mp-color-surface-muted: hsl(var(--surface-mist));
+    --mp-color-surface-raised: hsl(var(--surface-snow));
+    --mp-color-brand-primary: hsl(var(--color-spark-500));
+    --mp-color-brand-secondary: hsl(var(--color-joy-500));
+    --mp-color-border-default: hsl(var(--border));
+    --mp-color-border-strong: hsl(var(--surface-ink-muted));
+    --mp-color-success: hsl(var(--color-forest-500));
+    --mp-color-warning: hsl(var(--color-sunrise-500));
+    --mp-color-error: hsl(var(--color-ember-500));
+    --mp-color-info: hsl(var(--color-sky-500));
   }
 
   .dark {
@@ -107,6 +127,22 @@
     --border: 0 0% 16%;
     --input: 0 0% 16%;
     --ring: var(--color-spark-500);
+
+    --mp-color-text-primary: hsl(var(--surface-ink));
+    --mp-color-text-secondary: hsl(var(--surface-ink-muted));
+    --mp-color-text-tertiary: hsl(var(--surface-ink-muted) / 0.75);
+    --mp-color-text-inverse: hsl(0 0% 10%);
+    --mp-color-surface-base: hsl(var(--surface-cloud));
+    --mp-color-surface-muted: hsl(var(--surface-mist));
+    --mp-color-surface-raised: hsl(var(--surface-snow));
+    --mp-color-brand-primary: hsl(var(--color-spark-500));
+    --mp-color-brand-secondary: hsl(var(--color-joy-500));
+    --mp-color-border-default: hsl(var(--border));
+    --mp-color-border-strong: hsl(var(--surface-ink-muted));
+    --mp-color-success: hsl(var(--color-forest-500));
+    --mp-color-warning: hsl(var(--color-sunrise-500));
+    --mp-color-error: hsl(0 62% 45%);
+    --mp-color-info: hsl(var(--color-sky-500));
   }
 }
 

@@ -24,15 +24,15 @@ export function SearchInput({ value, onChange, onKeyDown, onClear }: SearchInput
   }, []);
 
   return (
-    <div className="border-b border-border/40 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+    <div className="border-b border-mp-border px-mp-9 pb-mp-9 pt-mp-9">
       <motion.div
-        initial={reducedMotion ? false : { opacity: 0.9, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: headerMotion.swift + 0.05, ease: headerEaseOut }}
+        initial={reducedMotion ? false : { opacity: 0.9 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: headerMotion.swift, ease: headerEaseOut }}
         className="relative"
       >
         <Search
-          className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute left-mp-9 top-1/2 h-4 w-4 -translate-y-1/2 text-mp-text-tertiary"
           aria-hidden
         />
         <input
@@ -47,19 +47,19 @@ export function SearchInput({ value, onChange, onKeyDown, onClear }: SearchInput
           autoCorrect="off"
           spellCheck={false}
           className={cn(
-            'h-14 w-full rounded-full border border-border/50 bg-surface-snow pl-14 pr-24',
-            'text-base text-foreground shadow-soft placeholder:text-muted-foreground',
-            'transition-[border-color,box-shadow] duration-swift',
-            'focus:border-joy-500 focus:outline-none focus:ring-2 focus:ring-joy-500/30 focus:shadow-lift',
+            'h-11 w-full rounded-mp-sm border border-mp-border bg-mp-surface-base pl-mp-11 pr-24',
+            'text-mp-xl text-mp-text-primary placeholder:text-mp-text-tertiary',
+            'transition-[border-color,box-shadow] duration-mp-instant',
+            'focus:border-mp-brand-primary focus:outline-none focus:ring-2 focus:ring-mp-brand-primary',
           )}
         />
-        <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+        <div className="absolute right-mp-4 top-1/2 flex -translate-y-1/2 items-center gap-mp-2">
           {value ? (
             <button
               type="button"
               onClick={onClear}
               aria-label="Clear search"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-mist hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500"
+              className="flex h-8 w-8 items-center justify-center rounded-mp-xs text-mp-text-tertiary transition-colors hover:bg-mp-surface-muted hover:text-mp-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary"
             >
               <X className="h-4 w-4" />
             </button>
@@ -69,7 +69,7 @@ export function SearchInput({ value, onChange, onKeyDown, onClear }: SearchInput
             disabled
             aria-label="Voice search — coming soon"
             title="Voice search — coming soon"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground/50"
+            className="flex h-8 w-8 items-center justify-center rounded-mp-xs text-mp-text-tertiary/50"
           >
             <Mic className="h-4 w-4" aria-hidden />
           </button>

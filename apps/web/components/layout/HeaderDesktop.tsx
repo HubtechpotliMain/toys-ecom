@@ -1,81 +1,55 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
+import { MapPin } from 'lucide-react';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
-import { DESKTOP_HEADER_NAV } from '@/lib/navigation';
-import { HeaderNavLink } from '@/components/layout/HeaderNavLink';
-import { DesktopMegaMenu } from '@/components/layout/mega-menu/DesktopMegaMenu';
+import { CATEGORY_NAV } from '@/lib/navigation';
+import { CategoryMegaMenu } from '@/components/layout/mega-menu/CategoryMegaMenu';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
-import { useHeaderScroll } from '@/components/layout/useHeaderScroll';
-import { cn } from '@/lib/utils';
+import { PromoStrip } from '@/components/layout/PromoStrip';
 
-import { HEADER_LOGO_ANIMATION_KEY } from '@/lib/header-constants';
-import { headerEaseDelight, headerMotion } from '@/lib/header-motion';
-
+/**
+ * Dense 3-row marketplace header (desktop):
+ * 1. logo + prominent search + location/account/wishlist/cart
+ * 2. horizontal category nav with mega-menu, overflow-scrollable
+ * 3. compact promo strip
+ */
 export function HeaderDesktop() {
-  const pathname = usePathname();
-  const scrolled = useHeaderScroll();
-  const reducedMotion = useReducedMotion();
-  const isHome = pathname === '/';
-  const isTransparent = isHome && !scrolled;
-  const [mounted, setMounted] = useState(false);
-  const [playLogoFade, setPlayLogoFade] = useState(false);
-
-  useEffect(() => {
-    const seen = sessionStorage.getItem(HEADER_LOGO_ANIMATION_KEY);
-    setPlayLogoFade(!seen);
-    if (!seen) {
-      sessionStorage.setItem(HEADER_LOGO_ANIMATION_KEY, '1');
-    }
-    setMounted(true);
-  }, []);
-
-  const shouldAnimateLogo = mounted && playLogoFade && !reducedMotion;
-
   return (
-    <div
-      className={cn(
-        'hidden h-16 lg:block',
-        'transition-[background-color,box-shadow,border-color,backdrop-filter] duration-delight ease-delight',
-        isTransparent
-          ? 'border-b border-transparent bg-transparent shadow-none backdrop-blur-none'
-          : 'border-b border-border/40 bg-surface-cloud/80 shadow-soft backdrop-blur-md supports-[backdrop-filter]:bg-surface-cloud/72',
-      )}
-    >
-      <div className="container mx-auto flex h-16 items-center gap-comfort px-comfort">
-        {mounted ? (
-          <motion.div
-            initial={shouldAnimateLogo ? { opacity: 0 } : false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: reducedMotion ? 0 : headerMotion.gentle, ease: headerEaseDelight }}
-            className="shrink-0"
+    <div className="hidden border-b border-mp-border bg-mp-surface-base lg:block">
+      <div className="container mx-auto flex h-16 items-center gap-mp-10 px-mp-9">
+        <BrandLogoLink size="desktop" priority className="shrink-0" />
+
+        <HeaderSearch className="max-w-[560px] flex-1" />
+
+        <div className="flex shrink-0 items-center gap-mp-9">
+          <button
+            type="button"
+            className="flex items-center gap-mp-2 text-mp-sm text-mp-text-secondary transition-colors duration-mp-instant hover:text-mp-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary"
           >
-            <BrandLogoLink size="desktop" priority />
-          </motion.div>
-        ) : (
-          <BrandLogoLink size="desktop" priority className="shrink-0" />
-        )}
-
-        <nav className="flex shrink-0 items-center gap-4 xl:gap-6" aria-label="Primary">
-          <DesktopMegaMenu />
-          {DESKTOP_HEADER_NAV.filter((link) => link.label !== 'Shop').map((link) => (
-            <HeaderNavLink key={link.href} href={link.href} label={link.label} />
-          ))}
-        </nav>
-
-        <HeaderSearch className="mx-4 min-w-0 max-w-[360px] shrink-0 xl:mx-comfort xl:max-w-[450px]" />
-
-        <div className="flex flex-1 items-center justify-end gap-1">
+            <MapPin className="h-4 w-4" aria-hidden />
+            <span>Deliver to</span>
+          </button>
+          <ProfileMenu variant="header" />
           <HeaderWishlist />
           <HeaderShoppingBag />
-          <ProfileMenu variant="header" />
         </div>
       </div>
+
+      <nav
+        aria-label="Categories"
+        className="overflow-x-auto border-t border-mp-border"
+      >
+        <div className="container mx-auto flex h-mp-9 min-w-max items-center px-mp-9">
+          {CATEGORY_NAV.map((item) => (
+            <CategoryMegaMenu key={item.href} item={item} />
+          ))}
+        </div>
+      </nav>
+
+      <PromoStrip />
     </div>
   );
 }
