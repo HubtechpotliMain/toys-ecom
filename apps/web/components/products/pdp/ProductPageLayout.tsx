@@ -42,12 +42,12 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   const defaultVariant = pdpDefaultVariant(product);
 
   const sidebar = (
-    <>
+    <div className="divide-y divide-surface-ink/8 border-t border-surface-ink/8">
       <ProductTrustStrip items={pdpTrustBullets(product)} />
       <ProductOffers offers={offers} />
       <ProductShippingPincode weightGrams={defaultVariant?.weightGrams ?? null} />
       <ProductReturnPolicy returnPolicy={product.compliance?.returnPolicy} />
-    </>
+    </div>
   );
 
   return (

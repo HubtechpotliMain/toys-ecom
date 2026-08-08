@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 
 const DEFAULT_BULLETS = [
@@ -19,15 +20,18 @@ export function ProductReturnPolicy({ returnPolicy }: ProductReturnPolicyProps) 
   const bullets = customLines?.length ? customLines : DEFAULT_BULLETS;
 
   return (
-    <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <RotateCcw className="h-4 w-4 text-primary" /> Return &amp; replacement
+    <section className="space-y-2 py-4 text-sm">
+      <h2 className="flex items-center gap-1.5 font-semibold text-surface-ink">
+        <RotateCcw className="h-4 w-4 text-spark-600" /> Returns &amp; replacement
       </h2>
-      <ul className="list-inside list-disc space-y-1 text-muted-foreground">
+      <ul className="list-inside list-disc space-y-1 text-surface-ink-muted">
         {bullets.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
+      <Link href="/returns" className="inline-block text-xs font-semibold text-surface-ink hover:underline">
+        View full return policy →
+      </Link>
     </section>
   );
 }
