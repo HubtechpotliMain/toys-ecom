@@ -6,6 +6,13 @@ import { DiscoveryRepository } from './discovery.repository';
 import { RedisService } from '../../redis/redis.module';
 
 const LEGACY_AGE_SLUGS: Record<string, { ageMin: number; ageMax: number }> = {
+  '0-12-months': { ageMin: 0, ageMax: 12 },
+  '1-3-years': { ageMin: 12, ageMax: 36 },
+  '3-5-years': { ageMin: 36, ageMax: 60 },
+  '5-8-years': { ageMin: 60, ageMax: 96 },
+  '8-12-years': { ageMin: 96, ageMax: 144 },
+  '13-18-years': { ageMin: 156, ageMax: 216 },
+  adults: { ageMin: 216, ageMax: 999 },
   '0-2': { ageMin: 0, ageMax: 24 },
   '3-5': { ageMin: 36, ageMax: 60 },
   '6-8': { ageMin: 72, ageMax: 96 },
