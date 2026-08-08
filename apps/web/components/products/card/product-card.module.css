@@ -90,11 +90,14 @@
 }
 
 /* ── Media stage — product is the hero ── */
+/* Square stage — matches the 1:1 product photography, so object-fit:
+   contain never has to letterbox. Height comes from aspect-ratio alone;
+   .body absorbs any leftover row height (see grid-stretch note below). */
 .media {
   position: relative;
-  flex: 1 1 66%;
+  flex: none;
   width: 100%;
-  min-height: 200px;
+  aspect-ratio: 1 / 1;
   background: var(--pc-stage);
   overflow: hidden;
 }
@@ -111,7 +114,7 @@
 }
 
 /*
- * Image container: 2.5% inset — just enough breathing room to avoid
+ * Image container: 3% inset — just enough breathing room to avoid
  * touching the stage edge. The product image should dominate the stage.
  */
 .imageWrap {
@@ -119,7 +122,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 2.5%;
+  padding: 3%;
 }
 
 .imageFrame {
@@ -751,18 +754,6 @@
     border-radius: 0;
   }
 
-  .media {
-    flex: 0 0 auto;
-    min-height: 0;
-    /* Square stage — was 4:3/170px, too short for portrait product photos */
-    aspect-ratio: 1 / 1;
-    max-height: 220px;
-  }
-
-  .imageWrap {
-    padding: 4%;
-  }
-
   .body {
     gap: 3px;
     padding: 8px 10px 0;
@@ -837,10 +828,6 @@
 @media (min-width: 640px) {
   .card {
     min-height: 0;
-  }
-
-  .media {
-    min-height: 220px;
   }
 
   .body {
