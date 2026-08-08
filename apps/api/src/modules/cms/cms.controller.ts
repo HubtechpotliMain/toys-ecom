@@ -262,6 +262,16 @@ export class CmsController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Patch('admin/blogs/:id') updateBlog(@Param('id') id: string, @Body() body: Record<string, unknown>) { return this.cms.updateBlog(id, body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Delete('admin/blogs/:id') deleteBlog(@Param('id') id: string) { return this.cms.deleteBlog(id); }
 
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/blogs/:id/publish')
+  @ApiOperation({ summary: 'Publish a blog post — idempotent, preserves original publishedAt' })
+  publishBlog(@Param('id') id: string) { return this.cms.publishBlog(id); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/blogs/:id/unpublish')
+  @ApiOperation({ summary: 'Unpublish a blog post — idempotent, clears publishedAt' })
+  unpublishBlog(@Param('id') id: string) { return this.cms.unpublishBlog(id); }
+
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/contacts') contacts() { return this.cms.listContacts(); }
 
   // ─── Admin Experience Platform ─────────────────────────────────────────────

@@ -185,26 +185,38 @@
   .animate-marquee {
     animation: marquee 30s linear infinite;
   }
-  @keyframes trusted-marquee-left {
-    from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(-50%, 0, 0); }
-  }
-  @keyframes trusted-marquee-right {
-    from { transform: translate3d(-50%, 0, 0); }
-    to { transform: translate3d(0, 0, 0); }
-  }
-  .animate-trusted-marquee-left {
-    animation: trusted-marquee-left 42s linear infinite;
-  }
+}
+
+/* ─── Trusted-brands marquee ────────────────────────────────────────────────
+   Defined outside @layer so keyframe names are globally accessible and the
+   animation shorthand is not subject to layer cascade ordering issues.
+   The component sets animation-duration via inline style for dynamic speed.
+   ─────────────────────────────────────────────────────────────────────────── */
+@keyframes trusted-marquee-left {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+@keyframes trusted-marquee-right {
+  from { transform: translate3d(-50%, 0, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+.animate-trusted-marquee-left {
+  animation-name: trusted-marquee-left;
+  animation-duration: 42s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.animate-trusted-marquee-right {
+  animation-name: trusted-marquee-right;
+  animation-duration: 56s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-trusted-marquee-left,
   .animate-trusted-marquee-right {
-    animation: trusted-marquee-right 56s linear infinite;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .animate-trusted-marquee-left,
-    .animate-trusted-marquee-right {
-      animation: none !important;
-      transform: none !important;
-    }
+    animation: none !important;
+    transform: none !important;
   }
 }
 
