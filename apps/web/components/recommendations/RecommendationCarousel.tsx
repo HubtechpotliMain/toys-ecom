@@ -47,7 +47,7 @@ export function RecommendationCarousel({
 
   return (
     <section className={className} aria-labelledby={`rec-${block}`}>
-      <h2 id={`rec-${block}`} className="mb-4 text-xl font-semibold">
+      <h2 id={`rec-${block}`} className="mb-4 font-display text-xl font-bold text-surface-ink">
         {title ?? BLOCK_TITLES[block] ?? 'Recommended for you'}
       </h2>
       <ProductCarousel products={products} recommendationBlock={block} surface="recommendation" />

@@ -22,13 +22,13 @@ export function ProductComplianceBlock({ compliance }: ProductComplianceBlockPro
   if (!rows.length) return null;
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4 text-sm">
-      <h2 className="font-semibold">Compliance &amp; safety</h2>
-      <dl className="grid gap-2 sm:grid-cols-2">
+    <section className="space-y-3 text-sm">
+      <h2 className="font-display text-lg font-bold text-surface-ink">Safety &amp; Care</h2>
+      <dl className="grid gap-x-8 gap-y-3 border-t border-surface-ink/10 pt-3 sm:grid-cols-2">
         {rows.map((r) => (
-          <div key={r.label} className="border-b py-2">
-            <dt className="text-xs font-medium text-muted-foreground">{r.label}</dt>
-            <dd className="mt-0.5">{r.value}</dd>
+          <div key={r.label}>
+            <dt className="text-xs font-medium uppercase tracking-wide text-surface-ink-muted">{r.label}</dt>
+            <dd className="mt-0.5 text-surface-ink">{r.value}</dd>
           </div>
         ))}
       </dl>

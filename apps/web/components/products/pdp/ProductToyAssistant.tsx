@@ -46,14 +46,21 @@ export function ProductToyAssistant({ productId, productName }: ProductToyAssist
   };
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Bot className="h-5 w-5 text-primary" /> Toy Assistant
-      </h2>
-      <div className="max-h-64 space-y-3 overflow-y-auto rounded-lg bg-muted/50 p-3">
+    <section className="space-y-4 border border-surface-ink/10 bg-surface-cloud/60 p-5">
+      <div>
+        <h2 className="flex items-center gap-1.5 font-display text-lg font-bold text-surface-ink">
+          <Bot className="h-4 w-4 text-spark-600" aria-hidden /> Toy Assistant
+        </h2>
+        <p className="mt-0.5 text-sm text-surface-ink-muted">Curious about this toy? Ask away.</p>
+      </div>
+      <div className="max-h-64 space-y-3 overflow-y-auto">
         {messages.map((m, i) => (
           <div key={i} className={`text-sm ${m.role === 'user' ? 'text-right' : ''}`}>
-            <span className={`inline-block rounded-lg px-3 py-2 ${m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-background'}`}>
+            <span
+              className={`inline-block max-w-[85%] px-3 py-2 ${
+                m.role === 'user' ? 'bg-surface-ink text-white' : 'bg-white text-surface-ink'
+              }`}
+            >
               {m.text}
             </span>
           </div>
@@ -61,15 +68,34 @@ export function ProductToyAssistant({ productId, productName }: ProductToyAssist
       </div>
       <div className="flex flex-wrap gap-2">
         {SUGGESTIONS.map((s) => (
-          <Button key={s} type="button" size="sm" variant="outline" onClick={() => send(s)}>{s}</Button>
+          <button
+            key={s}
+            type="button"
+            onClick={() => send(s)}
+            className="rounded-full border border-surface-ink/15 bg-white px-3 py-1.5 text-xs font-medium text-surface-ink transition-colors hover:border-surface-ink/40"
+          >
+            {s}
+          </button>
         ))}
       </div>
       <form
         className="flex gap-2"
         onSubmit={(e) => { e.preventDefault(); send(input); }}
       >
-        <Input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about this toy…" className="min-h-11" disabled={loading} />
-        <Button type="submit" size="icon" className="min-h-11 min-w-11" disabled={loading} aria-label="Send">
+        <Input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Ask about this toy…"
+          className="h-11 rounded-sm border-surface-ink/15 bg-white"
+          disabled={loading}
+        />
+        <Button
+          type="submit"
+          size="icon"
+          className="h-11 w-11 shrink-0 rounded-sm bg-spark-500 text-surface-ink hover:bg-spark-600"
+          disabled={loading}
+          aria-label="Send"
+        >
           <Send className="h-4 w-4" />
         </Button>
       </form>
