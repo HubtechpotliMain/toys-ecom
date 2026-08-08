@@ -18,8 +18,8 @@
   --pc-green-mid: hsl(var(--color-forest-500, 152 40% 38%));
   --pc-stage: hsl(var(--surface-mist, 40 25% 94%));
   --pc-stage-deep: hsl(var(--surface-cloud, 40 33% 92%));
-  --pc-radius: 16px;
-  --pc-badge-radius: 6px;
+  --pc-radius: 4px;
+  --pc-badge-radius: 4px;
   /* Spring easing — feels alive, not mechanical */
   --pc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --pc-duration: 220ms;
@@ -56,7 +56,7 @@
 @media (hover: hover) {
   .card:hover,
   .card:focus-within {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     box-shadow: var(--pc-shadow-hover);
     border-color: rgba(26, 26, 26, 0.1);
   }
@@ -160,6 +160,27 @@
   to   { background-position:  200% 0; }
 }
 
+/* ── Skeleton (loading) state — mirrors real card geometry exactly ── */
+.skeleton {
+  cursor: default;
+  pointer-events: none;
+}
+
+.skeletonShimmer {
+  background: linear-gradient(
+    90deg,
+    var(--pc-stage) 25%,
+    var(--pc-stage-deep) 50%,
+    var(--pc-stage) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonLine {
+  border-radius: 4px;
+}
+
 .image {
   object-fit: contain !important;
   object-position: center !important;
@@ -185,7 +206,7 @@
 .mediaPlaceholder {
   width: 60%;
   aspect-ratio: 1;
-  border-radius: 8px;
+  border-radius: 4px;
   background: linear-gradient(
     90deg,
     var(--pc-stage) 25%,
@@ -646,7 +667,7 @@
   height: 44px;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -804,7 +825,7 @@
   .btnPrimary {
     height: 44px;
     font-size: 13px;
-    border-radius: 8px;
+    border-radius: 6px;
   }
 
   .badge {

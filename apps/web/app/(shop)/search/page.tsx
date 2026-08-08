@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { discoveryApi, searchApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProductGrid } from '@/components/products/ProductGrid';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { SearchBar } from '@/components/search/SearchBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AGE_BANDS } from '@/lib/navigation';

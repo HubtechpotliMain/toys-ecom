@@ -5,7 +5,7 @@ import { catalogApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { ProductFilters } from '@/components/products/ProductFilters';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { ProductFilter } from '@repo/types';
 

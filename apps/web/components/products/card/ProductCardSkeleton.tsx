@@ -25,7 +25,7 @@ export function ProductCardSkeleton({ size = 'md', className }: ProductCardSkele
         <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '60%', height: 18, marginTop: 6 }} />
       </div>
       <div className={styles.actions}>
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ height: 44, borderRadius: 10 }} />
+        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ height: 44, borderRadius: 6 }} />
       </div>
     </div>
   );

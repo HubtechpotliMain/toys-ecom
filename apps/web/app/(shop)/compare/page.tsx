@@ -9,7 +9,7 @@ import {
   CompareWinnerBadges,
 } from '@/components/compare';
 import { useCompare } from '@/hooks/use-compare';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 
 export default function ComparePage() {
   const { products, isLoading, items, showDiffOnly, setShowDiffOnly, remove } = useCompare();

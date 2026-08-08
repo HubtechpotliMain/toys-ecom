@@ -8,7 +8,7 @@ import {
   resolveCollectionLanding,
 } from '@/components/collections/collection-landing-data';
 import { ProductGrid } from '@/components/products/ProductGrid';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { absoluteUrl } from '@/lib/format';
 import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/json-ld';

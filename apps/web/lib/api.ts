@@ -78,7 +78,7 @@ export const catalogApi = {
 
   getCategories: () => apiFetch<Category[]>('/categories'),
 
-  getCategory: (slug: string, filters?: ProductFilter) =>
+  getCategory: (slug: string, filters?: ProductFilter & { page?: number }) =>
     apiFetch<CategoryDetail>(`/categories/${slug}`, {
       params: filters as Record<string, string | number | undefined>,
     }),

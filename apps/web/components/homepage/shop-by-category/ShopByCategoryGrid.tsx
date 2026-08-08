@@ -106,7 +106,7 @@ export function ShopByCategoryGrid({
             <li key={category.id} className={styles.gridItem}>
               <CategoryDestinationCard
                 category={category}
-                priority={index < 5}
+                priority={index < 4}
               />
             </li>
           ))}

@@ -67,6 +67,8 @@ export const PERMISSION_CATALOG = [
   { name: 'marketing:read', module: 'marketing', description: 'View marketing' },
   { name: 'marketing:write', module: 'marketing', description: 'Manage marketing' },
   { name: 'analytics:read', module: 'analytics', description: 'View analytics' },
+  { name: 'analytics:write', module: 'analytics', description: 'Create and manage reports, insights, and alerts' },
+  { name: 'analytics:manage', module: 'analytics', description: 'Manage forecasts, alert rules, scheduled reports, and aggregation' },
   { name: 'analytics:export', module: 'analytics', description: 'Export analytics' },
   { name: 'ai:use', module: 'ai', description: 'Use AI features' },
   { name: 'seo:manage', module: 'seo', description: 'Manage SEO' },

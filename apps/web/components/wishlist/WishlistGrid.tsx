@@ -2,7 +2,7 @@
 
 import type { WishlistItem } from '@repo/types';
 import { WishlistCard } from './WishlistCard';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 
 interface WishlistGridProps {
   items: WishlistItem[];

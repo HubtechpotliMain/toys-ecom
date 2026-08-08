@@ -64,6 +64,7 @@ export function CategoryFilterDrawer({
     else params.delete('minPrice');
     if (maxPrice) params.set('maxPrice', maxPrice);
     else params.delete('maxPrice');
+    params.delete('page');
     const qs = params.toString();
     router.push(qs ? `?${qs}` : '?', { scroll: false });
     onOpenChange(false);
@@ -79,6 +80,7 @@ export function CategoryFilterDrawer({
     params.delete('age');
     params.delete('minPrice');
     params.delete('maxPrice');
+    params.delete('page');
     const qs = params.toString();
     router.push(qs ? `?${qs}` : '?', { scroll: false });
     onOpenChange(false);

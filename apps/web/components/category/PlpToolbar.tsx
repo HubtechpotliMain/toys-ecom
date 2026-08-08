@@ -94,6 +94,7 @@ export function PlpToolbar({ facets }: PlpToolbarProps) {
       const params = new URLSearchParams(searchParams.toString());
       if (sort === 'newest') params.delete('sort');
       else params.set('sort', sort);
+      params.delete('page');
       const qs = params.toString();
       router.push(qs ? `?${qs}` : '?', { scroll: false });
     },

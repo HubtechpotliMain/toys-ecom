@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { DollarSign, ShoppingCart, TrendingUp, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
@@ -38,8 +39,8 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
-        title="Reports"
-        description="Sales and performance analytics"
+        title="Classic Reports"
+        description="Quick sales snapshot. For custom, saved, and exportable reports, use the Report Builder."
         actions={
           <div className="flex gap-2">
             {ranges.map((r) => (
@@ -58,6 +59,14 @@ export default function ReportsPage() {
           </div>
         }
       />
+
+      <p className="mb-6 text-sm text-muted-foreground">
+        Looking for filters, grouping, saved reports, or CSV export?{' '}
+        <Link href="/analytics/reports" className="font-medium text-primary underline underline-offset-2">
+          Open the Report Builder
+        </Link>
+        .
+      </p>
 
       {isError ? (
         <ErrorState onRetry={() => refetch()} />

@@ -1,6 +1,7 @@
 /**
  * Section chrome — Shop by Category catalog.
- * Mobile 2-col / tablet 3-col / desktop equal 5-col (all categories visible).
+ * Mobile 2-col / tablet 3-col / desktop 4-col — matches the grid convention
+ * used by every other product/category grid in the app (ProductGrid, CategoryGrid).
  */
 
 .section {
@@ -168,11 +169,11 @@
   }
 }
 
-/** Desktop: equal 5-col grid — all ~10 categories visible (2 rows) */
+/** Desktop: 4-col grid, consistent with ProductGrid/CategoryGrid elsewhere */
 @media (min-width: 1024px) {
   .grid {
     --sbc-gap: 20px;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -234,7 +235,7 @@
   margin: 40px 0 0;
   padding: 24px;
   border: 1px dashed #e5e7eb;
-  border-radius: 12px;
+  border-radius: 4px;
   text-align: center;
   color: #6b7280;
   font-size: 0.9375rem;

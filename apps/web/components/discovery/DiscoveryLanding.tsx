@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { DiscoveryProductSection } from '@/components/discovery/DiscoveryProductSection';
 import { ProductCarousel } from '@/components/products/ProductCarousel';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { catalogApi } from '@/lib/api';
 import type { DiscoveryLandingPayload } from '@/lib/api-types';
 import { discoveryJsonLd } from '@/lib/json-ld';

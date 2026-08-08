@@ -17,6 +17,7 @@ import {
   type MotionValue,
   type PanInfo,
 } from 'framer-motion';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AdventureCampaignCard } from '@repo/types';
 import { AdventurePosterCard } from '@/components/home/adventure/AdventurePosterCard';
 import { ADVENTURE_MOTION } from '@/components/home/adventure/adventure-utils';
@@ -248,12 +249,32 @@ export function AdventureMobileCarousel({
       </div>
 
       {count > 1 ? (
-        <div className={styles.progress} aria-hidden>
-          <span className={styles.progressCurrent}>{String(logical + 1).padStart(2, '0')}</span>
-          <span className={styles.progressTrack}>
+        <div className={styles.progress}>
+          <button
+            type="button"
+            className={styles.navBtn}
+            aria-label="Previous campaign"
+            onClick={() => go(-1)}
+          >
+            <ChevronLeft className={styles.navIcon} aria-hidden />
+          </button>
+
+          <span aria-hidden className={styles.progressCurrent}>
+            {String(logical + 1).padStart(2, '0')}
+          </span>
+          <span aria-hidden className={styles.progressTrack}>
             <span className={styles.progressFill} style={{ width: `${progressPct}%` }} />
           </span>
-          <span>{String(count).padStart(2, '0')}</span>
+          <span aria-hidden>{String(count).padStart(2, '0')}</span>
+
+          <button
+            type="button"
+            className={styles.navBtn}
+            aria-label="Next campaign"
+            onClick={() => go(1)}
+          >
+            <ChevronRight className={styles.navIcon} aria-hidden />
+          </button>
         </div>
       ) : null}
     </div>

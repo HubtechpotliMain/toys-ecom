@@ -216,7 +216,7 @@ export const navigation: NavGroup[] = [
   {
     label: 'Sales',
     items: [
-      { title: 'Reports', href: '/reports', icon: BarChart3 },
+      { title: 'Classic Reports', href: '/reports', icon: BarChart3 },
       { title: 'Revenue', href: '/analytics/sales', icon: CircleDollarSign, permission: 'analytics:read' },
       { title: 'Tax', href: '/settings/tax', icon: Receipt },
       { title: 'Payouts', href: '/sales/payouts', icon: CircleDollarSign },

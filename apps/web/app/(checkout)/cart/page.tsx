@@ -12,7 +12,7 @@ import { ShoppingBag } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { useCart } from '@/hooks/use-cart';
 import { useAuth } from '@/hooks/use-auth';
-import { ProductGridSkeleton } from '@/components/common/LoadingSkeleton';
+import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { formatPrice } from '@/lib/format';
 
 export default function CartPage() {

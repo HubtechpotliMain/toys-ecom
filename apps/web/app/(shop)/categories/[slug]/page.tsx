@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { catalogApi, discoveryApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
-import { CategoryHero, PlpToolbar } from '@/components/category';
+import { CategoryHero, PlpToolbar, CategoryPagination } from '@/components/category';
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd } from '@/lib/json-ld';
@@ -58,13 +58,21 @@ function parseOptionalNumber(raw: string | string[] | undefined): number | undef
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
+const PRODUCTS_PER_PAGE = 40;
+
+function parsePage(raw: string | string[] | undefined): number {
+  const n = parseOptionalNumber(raw);
+  return n && n >= 1 ? Math.floor(n) : 1;
+}
+
 async function loadCategory(
   slug: string,
   searchParams: Record<string, string | string[] | undefined>,
 ): Promise<CategoryDetail> {
-  const filters: ProductFilter = {
+  const filters: ProductFilter & { page?: number } = {
     sort: parseSort(searchParams.sort),
-    limit: 40,
+    limit: PRODUCTS_PER_PAGE,
+    page: parsePage(searchParams.page),
     brand: firstParam(searchParams.brand),
     age: firstParam(searchParams.age),
     minPrice: parseOptionalNumber(searchParams.minPrice),
@@ -167,6 +175,15 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             </p>
           )}
         </div>
+
+        {category.meta ? (
+          <CategoryPagination
+            page={category.meta.page}
+            limit={category.meta.limit}
+            total={category.meta.total}
+            searchParams={sp}
+          />
+        ) : null}
       </div>
     </div>
   );
