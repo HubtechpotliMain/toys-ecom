@@ -27,7 +27,6 @@
   --pc-shadow-rest: 0 2px 8px rgba(26, 26, 26, 0.06);
   --pc-shadow-hover: 0 12px 32px rgba(26, 26, 26, 0.11);
   --pc-shadow-pressed: 0 2px 6px rgba(26, 26, 26, 0.06);
-  --pc-shadow-image: 0 4px 12px rgba(26, 26, 26, 0.07);
   --pc-focus: 0 0 0 3px color-mix(in srgb, var(--pc-spark) 55%, transparent);
 
   position: relative;
@@ -93,9 +92,9 @@
 /* ── Media stage — product is the hero ── */
 .media {
   position: relative;
-  flex: 1 1 62%;
+  flex: 1 1 66%;
   width: 100%;
-  min-height: 180px;
+  min-height: 200px;
   background: var(--pc-stage);
   overflow: hidden;
 }
@@ -111,16 +110,16 @@
   outline-offset: -2px;
 }
 
-/* 
- * Image container: 5% inset so product occupies ~70% of stage.
- * Down from 10% which was visually killing ~35% of the area.
+/*
+ * Image container: 2.5% inset — just enough breathing room to avoid
+ * touching the stage edge. The product image should dominate the stage.
  */
 .imageWrap {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 5%;
+  padding: 2.5%;
 }
 
 .imageFrame {
@@ -181,11 +180,11 @@
   border-radius: 4px;
 }
 
+/* No radius/shadow on the image itself — a framed "card inside the card"
+   is exactly the double-boxing look we don't want. The stage IS the frame. */
 .image {
   object-fit: contain !important;
   object-position: center !important;
-  border-radius: 4px;
-  box-shadow: var(--pc-shadow-image);
   transition: transform var(--pc-duration) var(--pc-ease), opacity var(--pc-duration) var(--pc-ease);
   position: relative;
   z-index: 1;
@@ -195,7 +194,6 @@
 .imageHover {
   object-fit: contain !important;
   object-position: center !important;
-  border-radius: 4px;
   opacity: 0;
   transition: opacity var(--pc-duration) var(--pc-ease);
   position: absolute !important;
@@ -756,14 +754,13 @@
   .media {
     flex: 0 0 auto;
     min-height: 0;
-    /* Taller than before (was 140px) — product needs more stage */
-    aspect-ratio: 4 / 3;
-    max-height: 170px;
+    /* Square stage — was 4:3/170px, too short for portrait product photos */
+    aspect-ratio: 1 / 1;
+    max-height: 220px;
   }
 
   .imageWrap {
-    /* Slightly more padding on mobile for thumb-safe zone */
-    padding: 7%;
+    padding: 4%;
   }
 
   .body {
@@ -843,7 +840,7 @@
   }
 
   .media {
-    min-height: 200px;
+    min-height: 220px;
   }
 
   .body {
