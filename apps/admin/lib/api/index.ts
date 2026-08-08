@@ -595,6 +595,10 @@ export const blogsApi = {
   create: (data: unknown) => apiClient.post('/blogs', data),
   update: (id: string, data: unknown) => apiClient.patch(`/blogs/${id}`, data),
   delete: (id: string) => apiClient.delete(`/blogs/${id}`),
+  /** Idempotent publish — sets isPublished=true, preserves original publishedAt */
+  publish: (id: string) => apiClient.post(`/blogs/${id}/publish`),
+  /** Idempotent unpublish — sets isPublished=false, clears publishedAt */
+  unpublish: (id: string) => apiClient.post(`/blogs/${id}/unpublish`),
 };
 
 export const cmsExperienceApi = {

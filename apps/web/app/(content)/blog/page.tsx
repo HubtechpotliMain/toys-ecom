@@ -15,6 +15,9 @@ export const metadata: Metadata = buildContentMetadata({
   path: '/blog',
 });
 
+// ISR: revalidate the blog listing every 60 s so published blogs appear promptly
+export const revalidate = 60;
+
 export default async function BlogPage() {
   let posts: BlogPost[] = [];
   try {
