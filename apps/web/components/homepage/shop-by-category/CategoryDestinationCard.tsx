@@ -32,27 +32,14 @@ function formatProductCount(count: number): string {
   return `${n.toLocaleString('en-IN')} ${n === 1 ? 'Product' : 'Products'}`;
 }
 
-/** Clean catalog chevron. */
-function StationArrow() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-      <path
-        d="M5 2.5 9.5 7 5 11.5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function CategoryMedia({
   src,
   priority,
+  label,
 }: {
   src: string | null | undefined;
   priority: boolean;
+  label: string;
 }) {
   return (
     <div className={styles.imageWrap}>
@@ -62,7 +49,7 @@ function CategoryMedia({
             src={src}
             alt=""
             fill
-            sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, (max-width: 1440px) 22vw, 320px"
+            sizes="(max-width: 767px) 84vw, (max-width: 1023px) 50vw, (max-width: 1440px) 32vw, 400px"
             className={styles.image}
             loading={priority ? 'eager' : 'lazy'}
             priority={priority}
@@ -73,13 +60,14 @@ function CategoryMedia({
           <div className={styles.imagePlaceholder} aria-hidden />
         )}
       </div>
+      <div className={styles.imageShade} aria-hidden />
+      <h3 className={styles.imageTitle}>{label}</h3>
     </div>
   );
 }
 
 /**
- * Entire card is one link — focus-visible mirrors hover.
- * Catalog restraint: no railway chrome inside the card.
+ * Entire card is one link; keyboard focus mirrors the pointer treatment.
  */
 export function CategoryDestinationCard({
   category,
@@ -92,23 +80,20 @@ export function CategoryDestinationCard({
   return (
     <Link
       href={href}
-      aria-label={`Explore ${label} — ${countLabel}`}
+      aria-label={`Shop ${label} — ${countLabel}`}
       className={styles.card}
     >
-      <CategoryMedia src={category.image} priority={priority} />
+      <CategoryMedia src={category.image} priority={priority} label={label} />
 
       <div className={styles.body}>
-        <h3 className={styles.title}>{label}</h3>
-        <p className={styles.meta}>{countLabel}</p>
-        <div className={styles.ctaRow}>
-          <p className={styles.cta}>Explore</p>
-          <span className={styles.arrow} aria-hidden>
-            <StationArrow />
+        <p className={styles.meta}>
+          <span className={styles.footerTitle}>{label}</span>
+          <span className={styles.separator} aria-hidden>
+            |
           </span>
-          <span className={`${styles.arrow} ${styles.arrowDouble}`} aria-hidden>
-            <StationArrow />
-          </span>
-        </div>
+          <span>{countLabel}</span>
+        </p>
+        <p className={styles.cta}>Shop Now</p>
       </div>
     </Link>
   );

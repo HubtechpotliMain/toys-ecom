@@ -5,12 +5,13 @@ import Image from 'next/image';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, ImageIcon, Loader2, Upload } from 'lucide-react';
+import { CheckCircle2, ImageIcon, Loader2, Sparkles, Upload } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { MediaPicker, type MediaPickerSelection } from '@/components/cms/media-picker';
 import { ApiError, mediaApi } from '@/lib/api';
+import { generateCategoryPageSeo } from '@/lib/ai-page-seo';
 import { BreadcrumbPreview } from './breadcrumb-preview';
 
 export const categoryFormSchema = z.object({
@@ -84,6 +85,9 @@ export function CategoryForm({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [seoGenerating, setSeoGenerating] = useState(false);
+  const [seoMessage, setSeoMessage] = useState<string | null>(null);
+  const [seoError, setSeoError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const slugTouched = useRef(false);
 
@@ -94,6 +98,8 @@ export function CategoryForm({
 
   const { control, handleSubmit, setValue, watch, reset, formState } = form;
   const name = watch('name');
+  const slug = watch('slug');
+  const description = watch('description');
   const parentId = watch('parentId');
   const imageUrl = watch('imageUrl');
 
@@ -107,6 +113,8 @@ export function CategoryForm({
       slugTouched.current = Boolean(defaultValues.slug);
       setUploadStatus('idle');
       setUploadError(null);
+      setSeoMessage(null);
+      setSeoError(null);
     }
   }, [defaultValues, reset]);
 
@@ -177,6 +185,40 @@ export function CategoryForm({
   }
 
   const busy = uploadStatus === 'uploading';
+
+  async function generateSeo() {
+    if (!name.trim()) {
+      setSeoMessage(null);
+      setSeoError('Enter a category name before generating SEO.');
+      return;
+    }
+
+    setSeoGenerating(true);
+    setSeoMessage(null);
+    setSeoError(null);
+    try {
+      const result = await generateCategoryPageSeo({
+        name,
+        slug: slug ?? '',
+        description,
+      });
+      setValue('metaTitle', result.metaTitle, {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+      setValue('metaDescription', result.metaDescription, {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+      setSeoMessage('SEO generated. Review the fields, then save the category.');
+    } catch (error) {
+      setSeoError(error instanceof Error ? error.message : 'Could not generate SEO.');
+    } finally {
+      setSeoGenerating(false);
+    }
+  }
 
   return (
     <form
@@ -338,12 +380,37 @@ export function CategoryForm({
       />
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
           <CardTitle className="text-lg">SEO</CardTitle>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={seoGenerating || !name.trim()}
+            onClick={() => void generateSeo()}
+          >
+            {seoGenerating ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-2 h-4 w-4" />
+            )}
+            {seoGenerating ? 'Generating…' : 'Generate with AI'}
+          </Button>
         </CardHeader>
         <CardContent className="space-y-4">
           <FormInput control={control} name="metaTitle" label="Meta title" />
           <FormTextarea control={control} name="metaDescription" label="Meta description" />
+          {seoMessage ? (
+            <p className="flex items-center gap-2 text-sm text-success" role="status">
+              <CheckCircle2 className="h-4 w-4" />
+              {seoMessage}
+            </p>
+          ) : null}
+          {seoError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {seoError}
+            </p>
+          ) : null}
           <BreadcrumbPreview parentName={parentName} name={name} />
         </CardContent>
       </Card>
@@ -352,7 +419,7 @@ export function CategoryForm({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending || busy}>
+      <Button type="submit" disabled={pending || busy || seoGenerating}>
         {pending ? 'Saving…' : submitLabel}
       </Button>
     </form>
