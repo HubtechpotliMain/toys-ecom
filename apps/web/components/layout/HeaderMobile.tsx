@@ -3,45 +3,28 @@
 import { memo } from 'react';
 import { HeaderMobileMenuButton } from '@/components/layout/HeaderMobileMenuButton';
 import { HeaderMobileLogo } from '@/components/layout/HeaderMobileLogo';
-import { HeaderMobileSearch } from '@/components/layout/HeaderMobileSearch';
+import { HeaderSearch } from '@/components/layout/HeaderSearch';
+import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
-import { cn } from '@/lib/utils';
 
 interface HeaderMobileProps {
   onOpenMenu: () => void;
 }
 
-/**
- * Marketplace mobile header — compact, always-opaque.
- * Layout: [☰] [Khilona Junction] [Cart]
- * Search is prominent via MobileBottomNav and HeaderMobileSearch.
- */
+/** [☰] [Logo] [Cart] + full-width prominent search — dedicated mobile layout, not a shrunk desktop header */
 export const HeaderMobile = memo(function HeaderMobile({ onOpenMenu }: HeaderMobileProps) {
   return (
-    <div
-      className={cn(
-        'lg:hidden',
-        'pt-[env(safe-area-inset-top)]',
-        'border-b border-border/40 bg-surface-snow shadow-mp-header',
-      )}
-    >
-      {/* Row 1 — Menu, Logo, Cart */}
-      <div className="relative mx-auto flex h-12 max-w-[100vw] items-center px-3 sm:px-4">
-        {/* Left — menu */}
-        <div className="z-10 flex w-10 shrink-0 items-center justify-start">
-          <HeaderMobileMenuButton onClick={onOpenMenu} />
-        </div>
-
-        {/* Center — logo (absolute, immune to badge width changes) */}
-        <div className="pointer-events-none absolute inset-x-0 flex h-12 items-center justify-center px-12">
+    <div className="border-b border-mp-border bg-mp-surface-base pt-[env(safe-area-inset-top)] lg:hidden">
+      <div className="flex h-14 items-center gap-mp-6 px-mp-6">
+        <HeaderMobileMenuButton onClick={onOpenMenu} />
+        <div className="flex flex-1 items-center justify-center">
           <HeaderMobileLogo />
         </div>
-
-        {/* Right — search, bag */}
-        <div className="z-10 ml-auto flex shrink-0 items-center justify-end gap-0">
-          <HeaderMobileSearch />
-          <HeaderShoppingBag className="shrink-0" />
-        </div>
+        <HeaderWishlist />
+        <HeaderShoppingBag />
+      </div>
+      <div className="px-mp-6 pb-mp-6">
+        <HeaderSearch className="h-11" />
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { brandSpacing } from '../tokens/brand-spacing';
 import { brandMotion, brandEasing } from '../tokens/brand-motion';
 import { zIndex } from '../tokens/z-index';
 import { screens, containers } from '../tokens/breakpoints';
+import { mpFontSize, mpSpacing, mpRadius, mpDuration, mpColorVar } from '../tokens/marketplace';
 
 function scaleColors(name: string) {
   return {
@@ -50,52 +51,42 @@ const config: Config = {
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
         signature: ['var(--font-signature)', 'var(--font-signature-fallback)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
-        marketplace: ['var(--font-marketplace)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       fontSize: {
         ...fontSize,
-        /* Marketplace compact scale */
-        'mp-xs': ['10px', { lineHeight: '1.4' }],
-        'mp-sm': ['11px', { lineHeight: '1.4' }],
-        'mp-md': ['12px', { lineHeight: '1.5' }],
-        'mp-lg': ['13px', { lineHeight: '1.45' }],
-        'mp-xl': ['14px', { lineHeight: '1.4' }],
-        'mp-2xl': ['15px', { lineHeight: '1.35' }],
-        'mp-3xl': ['16px', { lineHeight: '1.3' }],
-        'mp-4xl': ['24px', { lineHeight: '1.2' }],
+        'mp-xs': [mpFontSize.xs, { lineHeight: '1.4', fontWeight: '400' }],
+        'mp-sm': [mpFontSize.sm, { lineHeight: '1.4', fontWeight: '400' }],
+        'mp-md': [mpFontSize.md, { lineHeight: '1.4', fontWeight: '400' }],
+        'mp-lg': [mpFontSize.lg, { lineHeight: '1.35', fontWeight: '400' }],
+        'mp-xl': [mpFontSize.xl, { lineHeight: '1.35', fontWeight: '500' }],
+        'mp-2xl': [mpFontSize['2xl'], { lineHeight: '1.3', fontWeight: '600' }],
+        'mp-3xl': [mpFontSize['3xl'], { lineHeight: '1.3', fontWeight: '600' }],
+        'mp-4xl': [mpFontSize['4xl'], { lineHeight: '1.2', fontWeight: '700' }],
       },
       spacing: {
         ...spacing,
         ...brandSpacing,
-        /* Marketplace tight spacing */
-        'mp-1': '2px',
-        'mp-2': '3px',
-        'mp-3': '5px',
-        'mp-4': '6px',
-        'mp-5': '7px',
-        'mp-6': '8px',
-        'mp-7': '10px',
-        'mp-8': '11px',
-        'mp-12': '16px',
-        'mp-16': '24px',
-        'mp-20': '32px',
-        'mp-24': '40px',
+        'mp-1': mpSpacing[1],
+        'mp-2': mpSpacing[2],
+        'mp-3': mpSpacing[3],
+        'mp-4': mpSpacing[4],
+        'mp-5': mpSpacing[5],
+        'mp-6': mpSpacing[6],
+        'mp-7': mpSpacing[7],
+        'mp-8': mpSpacing[8],
+        'mp-9': mpSpacing[9],
+        'mp-10': mpSpacing[10],
+        'mp-11': mpSpacing[11],
+        'mp-12': mpSpacing[12],
       },
-      boxShadow: {
-        ...shadows,
-        ...brandShadows,
-        'mp-card': '0 1px 3px 0 rgba(26, 26, 26, 0.04)',
-        'mp-card-hover': '0 2px 8px -2px rgba(26, 26, 26, 0.1)',
-        'mp-dropdown': '0 4px 16px -4px rgba(26, 26, 26, 0.12)',
-        'mp-header': '0 1px 2px 0 rgba(26, 26, 26, 0.06)',
-      },
+      boxShadow: { ...shadows, ...brandShadows },
       zIndex,
       transitionDuration: {
         swift: `${brandMotion.swift}ms`,
         delight: `${brandMotion.delight}ms`,
         gentle: `${brandMotion.gentle}ms`,
-        'mp-instant': '150ms',
-        'mp-fast': '300ms',
+        'mp-instant': mpDuration.instant,
+        'mp-fast': mpDuration.fast,
       },
       transitionTimingFunction: {
         delight: `cubic-bezier(${brandEasing.delight.join(', ')})`,
@@ -167,6 +158,31 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        mp: {
+          text: {
+            primary: mpColorVar.textPrimary,
+            secondary: mpColorVar.textSecondary,
+            tertiary: mpColorVar.textTertiary,
+            inverse: mpColorVar.textInverse,
+          },
+          surface: {
+            base: mpColorVar.surfaceBase,
+            muted: mpColorVar.surfaceMuted,
+            raised: mpColorVar.surfaceRaised,
+          },
+          brand: {
+            primary: mpColorVar.brandPrimary,
+            secondary: mpColorVar.brandSecondary,
+          },
+          border: {
+            DEFAULT: mpColorVar.borderDefault,
+            strong: mpColorVar.borderStrong,
+          },
+          success: mpColorVar.success,
+          warning: mpColorVar.warning,
+          error: mpColorVar.error,
+          info: mpColorVar.info,
+        },
       },
       borderRadius: {
         lg: 'var(--radius-friendly)',
@@ -175,15 +191,9 @@ const config: Config = {
         card: 'var(--radius-friendly)',
         button: 'var(--radius-button)',
         friendly: 'var(--radius-friendly)',
-        'mp-xs': '3px',
-        'mp-sm': '5px',
-        'mp-md': '8px',
-        'mp-pill': '50px',
-        'mp-card': '3px',
-      },
-      /* Marketplace max-width utilities */
-      maxWidth: {
-        'mp-container': '1400px',
+        'mp-xs': mpRadius.xs,
+        'mp-sm': mpRadius.sm,
+        'mp-md': mpRadius.md,
       },
     },
   },
@@ -191,4 +201,3 @@ const config: Config = {
 };
 
 export default config;
-

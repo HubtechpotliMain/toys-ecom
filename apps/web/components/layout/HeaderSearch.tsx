@@ -2,6 +2,7 @@
 
 import { Search } from 'lucide-react';
 import { useSearchOverlay } from '@/stores/search-overlay-store';
+import { SEARCH_INPUT_PLACEHOLDER } from '@/lib/search/search-constants';
 import { cn } from '@/lib/utils';
 
 interface HeaderSearchProps {
@@ -9,8 +10,10 @@ interface HeaderSearchProps {
 }
 
 /**
- * Marketplace search trigger — large, prominent, dominant in header.
- * Opens the full search overlay on click or Cmd/Ctrl+K.
+ * Prominent header search trigger — opens the full suggestion overlay
+ * (products/categories/brands/recent/popular, arrow-key navigation) on
+ * click, Enter, or Space. Styled as a real search field, not an icon button,
+ * per marketplace search-is-primary-discovery requirement.
  */
 export function HeaderSearch({ className }: HeaderSearchProps) {
   const open = useSearchOverlay((s) => s.open);
@@ -20,30 +23,16 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
       type="button"
       onClick={open}
       className={cn(
-        'group relative w-full min-w-0 text-left',
-        'transition-[box-shadow,border-color] duration-mp-instant ease-out',
-        'hover:shadow-mp-card-hover',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-1',
+        'group relative flex h-mp-10 w-full min-w-0 items-center rounded-mp-sm border border-mp-border bg-mp-surface-base text-left',
+        'transition-[border-color,box-shadow] duration-mp-instant',
+        'hover:border-mp-border-strong',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary',
         className,
       )}
-      aria-label="Search toys, brands, characters and more"
+      aria-label="Search toys, brands, characters & more"
     >
-      <Search
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-surface-ink-muted transition-colors duration-mp-instant group-hover:text-surface-ink"
-        aria-hidden
-      />
-      <span
-        className={cn(
-          'flex h-9 w-full items-center rounded-mp-sm border border-border bg-surface-snow pl-9 pr-4',
-          'text-mp-md text-surface-ink-muted',
-          'group-hover:border-spark-500/50',
-        )}
-      >
-        Search toys, brands, characters &amp; more
-      </span>
-      <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-mp-xs border border-border/60 bg-surface-mist px-1.5 py-0.5 text-[10px] font-medium text-surface-ink-muted xl:flex">
-        ⌘K
-      </kbd>
+      <Search className="ml-mp-9 h-4 w-4 shrink-0 text-mp-text-tertiary" aria-hidden />
+      <span className="truncate px-mp-6 text-mp-md text-mp-text-tertiary">{SEARCH_INPUT_PLACEHOLDER}</span>
     </button>
   );
 }

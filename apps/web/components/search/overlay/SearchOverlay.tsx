@@ -197,7 +197,7 @@ export function SearchOverlay() {
         aria-modal="true"
         onOpenAutoFocus={(e) => e.preventDefault()}
         className={cn(
-          'flex max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden border-border/40 bg-surface-snow/95 p-0 shadow-floating backdrop-blur-md',
+          'flex max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden border-mp-border bg-mp-surface-base p-0 shadow-md',
           'max-lg:fixed max-lg:inset-0 max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:w-full max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:rounded-none max-lg:border-0',
           'lg:top-[10vh] lg:max-w-[900px] lg:translate-y-0',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
@@ -208,7 +208,7 @@ export function SearchOverlay() {
           '[&>button.absolute]:hidden',
         )}
       >
-        <DialogTitle className="sr-only">Journey Finder — search Khilona Junction</DialogTitle>
+        <DialogTitle className="sr-only">Search Khilona Junction</DialogTitle>
 
         <SearchInput
           value={query}

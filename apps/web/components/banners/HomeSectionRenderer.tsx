@@ -40,8 +40,6 @@ const AFTER_MAP: Partial<Record<HomeSectionKey, string[]>> = {
 interface HomeSectionRendererProps {
   banners: HomepageBannersPayload | null;
   sections: Array<{ key: HomeSectionKey; node: ReactNode }>;
-  /** When train is off and hero slots exist, skip cinematic Hero node */
-  replaceHeroWithBanners?: boolean;
 }
 
 function renderSlots(
@@ -61,11 +59,7 @@ function renderSlots(
   );
 }
 
-export function HomeSectionRenderer({
-  banners,
-  sections,
-  replaceHeroWithBanners = false,
-}: HomeSectionRendererProps) {
+export function HomeSectionRenderer({ banners, sections }: HomeSectionRendererProps) {
   const byPosition = banners?.byPosition ?? {};
 
   return (
@@ -74,12 +68,11 @@ export function HomeSectionRenderer({
       {sections.map(({ key, node }) => {
         const before = BEFORE_MAP[key] ?? [];
         const after = AFTER_MAP[key] ?? [];
-        const skipHeroNode = key === 'hero' && replaceHeroWithBanners && (byPosition.hero?.length ?? 0) > 0;
 
         return (
           <div key={key} data-home-section={key}>
             {renderSlots(byPosition, before)}
-            {skipHeroNode ? null : node}
+            {node}
             {renderSlots(byPosition, after)}
           </div>
         );
