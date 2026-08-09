@@ -3,14 +3,14 @@ import Link from 'next/link';
 /**
  * Empty-state fallback shown only when no admin-configured `hero` banner
  * slot exists yet (apps/admin/app/(dashboard)/banners, position "Hero").
- * Compact 21:9 stage — matches BannerCard's aspect ratio so there's no
+ * Responsive stage — matches the CMS hero ratios so there's no
  * layout shift once a real banner is uploaded.
  */
 export function HeroBanner() {
   return (
     <section
       aria-label="Khilona Junction"
-      className="relative flex aspect-[21/9] w-full items-center justify-center overflow-hidden bg-mp-brand-primary/15"
+      className="relative flex aspect-[10/9] w-full items-center justify-center overflow-hidden bg-mp-brand-primary/15 sm:aspect-[16/9] md:aspect-[21/9] lg:mx-auto lg:aspect-[5/2] lg:w-4/5 lg:max-w-[1440px]"
     >
       <div className="flex flex-col items-center gap-mp-6 px-mp-9 text-center">
         <p className="text-mp-4xl font-bold tracking-tight text-mp-text-primary">

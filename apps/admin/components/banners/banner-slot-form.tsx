@@ -64,28 +64,28 @@ const SIZE_GUIDE: Record<
   { ratio: string; desktop: string; tablet: string; mobile: string; note?: string }
 > = {
   single: {
-    ratio: '32:9',
-    desktop: '2400 × 675 px',
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
-    note: 'Full-width hero. Desktop is now a short, wide crop (32:9). Keep key subjects centered and copy minimal — top/bottom will be cropped.',
+    note: 'Standard full-width banner. Keep key subjects centered for responsive cropping.',
   },
   slider: {
-    ratio: '32:9',
-    desktop: '2400 × 675 px',
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
     note: 'Same stage as Single, cycling through multiple items.',
   },
   carousel: {
-    ratio: '32:9',
-    desktop: '2400 × 675 px',
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
   },
   auto_scroll: {
-    ratio: '32:9',
-    desktop: '2400 × 675 px',
+    ratio: '21:9',
+    desktop: '2100 × 900 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
   },
@@ -118,6 +118,14 @@ const SIZE_GUIDE: Record<
     note: 'No forced crop — upload the image at its real aspect ratio; taller images take more vertical space in the column.',
   },
 };
+
+const HERO_SIZE_GUIDE = {
+  ratio: 'Desktop 5:2 · Tablet 21:9 · Mobile 10:9',
+  desktop: '2000 × 800 px',
+  tablet: '1536 × 658 px',
+  mobile: '1000 × 900 px',
+  note: 'Upload separate desktop and mobile artwork. Desktop is centered at 80% page width; mobile is edge-to-edge. Keep important text and faces inside the center safe area.',
+} as const;
 
 const itemSchema = z.object({
   id: z.string().optional(),
@@ -433,6 +441,9 @@ export function BannerSlotForm({
   const position = watch('position');
   const items = watch('items');
   const previewItem = items?.[0];
+  const usesHeroStage =
+    position === 'hero' && ['single', 'slider', 'carousel', 'auto_scroll'].includes(layout);
+  const currentSizeGuide = usesHeroStage ? HERO_SIZE_GUIDE : SIZE_GUIDE[layout];
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -475,25 +486,30 @@ export function BannerSlotForm({
   };
 
   const previewWidth =
-    previewDevice === 'desktop' ? '100%' : previewDevice === 'tablet' ? '768px' : '390px';
+    previewDevice === 'desktop'
+      ? usesHeroStage
+        ? '80%'
+        : '100%'
+      : previewDevice === 'tablet'
+        ? '768px'
+        : '390px';
 
   // Mirrors the aspect ratio each layout actually renders at on the storefront
   // (BannerCard's default vs. BannerGrid's per-layout aspect), so the preview
   // is trustworthy rather than always showing the single/slider ratio.
-  // Hero slots on desktop now use a short, wide 32:9 crop; other slots stay 21:9.
+  // Hero slots use device-specific artwork ratios that mirror the storefront.
   const previewAspect = (() => {
-    const isHero = position === 'hero';
     if (layout === 'two_column' || layout === 'three_column' || layout === 'four_grid') {
       return 'aspect-[4/3] md:aspect-[16/10]';
     }
     if (layout === 'masonry') {
       return 'aspect-auto';
     }
-    if (isHero && previewDevice === 'desktop') {
-      return 'aspect-[32/9]';
+    if (usesHeroStage && previewDevice === 'desktop') {
+      return 'aspect-[5/2]';
     }
-    if (isHero && previewDevice === 'mobile') {
-      return 'aspect-[21/9]';
+    if (usesHeroStage && previewDevice === 'mobile') {
+      return 'aspect-[10/9]';
     }
     return 'aspect-[21/9]';
   })();
@@ -572,24 +588,24 @@ export function BannerSlotForm({
           <div className="rounded-md border border-primary/30 bg-primary/5 p-4">
             <p className="text-sm font-medium">
               For <span className="capitalize">{layout.replace('_', ' ')}</span> — upload at{' '}
-              <span className="font-semibold">{SIZE_GUIDE[layout].ratio}</span>
+              <span className="font-semibold">{currentSizeGuide.ratio}</span>
             </p>
             <dl className="mt-2 grid gap-2 sm:grid-cols-3">
               <div>
                 <dt className="text-xs text-muted-foreground">Desktop image</dt>
-                <dd className="text-sm font-medium">{SIZE_GUIDE[layout].desktop}</dd>
+                <dd className="text-sm font-medium">{currentSizeGuide.desktop}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Tablet image</dt>
-                <dd className="text-sm font-medium">{SIZE_GUIDE[layout].tablet}</dd>
+                <dd className="text-sm font-medium">{currentSizeGuide.tablet}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Mobile image</dt>
-                <dd className="text-sm font-medium">{SIZE_GUIDE[layout].mobile}</dd>
+                <dd className="text-sm font-medium">{currentSizeGuide.mobile}</dd>
               </div>
             </dl>
-            {SIZE_GUIDE[layout].note ? (
-              <p className="mt-2 text-xs text-muted-foreground">{SIZE_GUIDE[layout].note}</p>
+            {currentSizeGuide.note ? (
+              <p className="mt-2 text-xs text-muted-foreground">{currentSizeGuide.note}</p>
             ) : null}
           </div>
 
@@ -723,7 +739,7 @@ export function BannerSlotForm({
                         <p className="text-sm font-medium">
                           Desktop image{' '}
                           <span className="font-normal text-muted-foreground">
-                            — recommended {SIZE_GUIDE[layout].desktop}
+                            — recommended {currentSizeGuide.desktop}
                           </span>
                         </p>
                         {watch(`items.${index}.desktopImageUrl`) ? (
@@ -752,7 +768,7 @@ export function BannerSlotForm({
                         <p className="text-sm font-medium">
                           Tablet image{' '}
                           <span className="font-normal text-muted-foreground">
-                            — recommended {SIZE_GUIDE[layout].tablet}
+                            — recommended {currentSizeGuide.tablet}
                           </span>
                         </p>
                         <FileUpload
@@ -767,7 +783,7 @@ export function BannerSlotForm({
                         <p className="text-sm font-medium">
                           Mobile image{' '}
                           <span className="font-normal text-muted-foreground">
-                            — recommended {SIZE_GUIDE[layout].mobile}
+                            — recommended {currentSizeGuide.mobile}
                           </span>
                         </p>
                         <FileUpload

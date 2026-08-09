@@ -43,7 +43,7 @@ export function BannerRenderer({ slot, priority = false, className }: BannerRend
       return (
         <div className={className} aria-hidden>
           {isHero ? (
-            <div className="aspect-[21/9] lg:aspect-[32/9] lg:max-h-[45vh] w-full" />
+            <div className="aspect-[10/9] sm:aspect-[16/9] md:aspect-[21/9] lg:aspect-[5/2] w-full" />
           ) : null}
         </div>
       );
@@ -52,7 +52,8 @@ export function BannerRenderer({ slot, priority = false, className }: BannerRend
   }
 
   const layout = slot.layout;
-  const heroAspectClassName = 'aspect-[21/9] lg:aspect-[32/9] lg:max-h-[45vh]';
+  const heroAspectClassName =
+    'aspect-[10/9] sm:aspect-[16/9] md:aspect-[21/9] lg:aspect-[5/2]';
   const heroCompact = isHero;
 
   if (layout === 'two_column' || layout === 'three_column' || layout === 'four_grid' || layout === 'masonry') {
