@@ -18,7 +18,7 @@ export function ProductGrid({ products, variant = 'catalog' }: ProductGridProps)
   }
 
   return (
-    <div className="grid grid-cols-2 items-stretch gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 lg:gap-5">
+    <div className="grid grid-cols-2 items-stretch gap-mp-6 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5 lg:gap-3">
       {products.map((product, i) => (
         <ProductCard
           key={product.id}

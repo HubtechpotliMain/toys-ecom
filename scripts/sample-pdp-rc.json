@@ -1,0 +1,414 @@
+﻿{
+    "product":  {
+                    "id":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                    "slug":  "galaxytoys-thunderbolt-rc-race-car-lifecycle",
+                    "status":  "published",
+                    "general":  {
+                                    "name":  "GalaxyToys ThunderBolt RC Race Car",
+                                    "shortName":  "ThunderBolt RC",
+                                    "brand":  {
+                                                  "id":  "08e57933-d3c7-46b5-9eaa-edf3987dca01",
+                                                  "name":  "GalaxyToys",
+                                                  "slug":  "galaxytoys",
+                                                  "logoUrl":  null
+                                              },
+                                    "category":  {
+                                                     "id":  "65885cc8-a514-47d4-a35b-5121984c7933",
+                                                     "name":  "Remote Control",
+                                                     "slug":  "remote-control",
+                                                     "parentId":  null
+                                                 },
+                                    "collectionIds":  [
+
+                                                      ],
+                                    "productTypeId":  null,
+                                    "familyId":  null,
+                                    "flags":  {
+                                                  "featured":  true,
+                                                  "trending":  false,
+                                                  "newArrival":  false,
+                                                  "bestSeller":  false,
+                                                  "recommended":  false
+                                              },
+                                    "ageMin":  null,
+                                    "ageMax":  null,
+                                    "launchAt":  null,
+                                    "discontinueAt":  null,
+                                    "shortDescription":  "High-speed remote control race car with rechargeable battery and LED headlights.",
+                                    "description":  "The ThunderBolt RC Race Car delivers FirstCry/Hamleys-class outdoor fun with 2.4GHz control, proportional steering, and durable ABS body. Perfect for ages 6+."
+                                },
+                    "pricing":  {
+                                    "sellingPrice":  "2499.00",
+                                    "mrp":  "3499.00",
+                                    "compareAtPrice":  "3499.00",
+                                    "currency":  "INR",
+                                    "gstRate":  "18.00",
+                                    "hsnCode":  "950300",
+                                    "discountPercent":  29
+                                },
+                    "media":  [
+                                  {
+                                      "id":  "886cdf41-e2e1-46b0-9008-f9fb3addad35",
+                                      "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                      "assetId":  "886cdf41-e2e1-46b0-9008-f9fb3addad35",
+                                      "role":  "thumbnail",
+                                      "variantId":  null,
+                                      "sortOrder":  0,
+                                      "url":  "https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=800\u0026h=800\u0026fit=crop",
+                                      "alt":  "GalaxyToys ThunderBolt red remote control race car with LED headlights"
+                                  }
+                              ],
+                    "variants":  [
+                                     {
+                                         "id":  "e8d5e227-a5c6-444d-9817-e92593f066d2",
+                                         "sku":  "GT-RC-TB-001-LFC",
+                                         "barcode":  "8901001000101",
+                                         "mpn":  null,
+                                         "isDefault":  true,
+                                         "status":  "active",
+                                         "attributes":  {
+
+                                                        },
+                                         "pricing":  {
+                                                         "sellingPrice":  "2499.00",
+                                                         "mrp":  null,
+                                                         "compareAtPrice":  "3499.00",
+                                                         "currency":  "INR",
+                                                         "gstRate":  "18.00",
+                                                         "hsnCode":  "950300"
+                                                     },
+                                         "inventory":  {
+                                                           "inStock":  true,
+                                                           "quantity":  40,
+                                                           "reservedQuantity":  0,
+                                                           "lowStock":  false,
+                                                           "lowStockThreshold":  5,
+                                                           "trackInventory":  true,
+                                                           "backorders":  false,
+                                                           "minOrderQty":  1,
+                                                           "maxOrderQty":  null
+                                                       },
+                                         "weightGrams":  650,
+                                         "dimensions":  {
+                                                            "lengthCm":  "28.00",
+                                                            "widthCm":  "12.00",
+                                                            "heightCm":  "10.00"
+                                                        },
+                                         "images":  [
+
+                                                    ]
+                                     }
+                                 ],
+                    "attributes":  [
+
+                                   ],
+                    "specifications":  [
+                                           {
+                                               "key":  "Scale",
+                                               "value":  "1:18",
+                                               "sortOrder":  0,
+                                               "group":  null
+                                           },
+                                           {
+                                               "key":  "Frequency",
+                                               "value":  "2.4 GHz",
+                                               "sortOrder":  1,
+                                               "group":  null
+                                           },
+                                           {
+                                               "key":  "Battery",
+                                               "value":  "3.7V Li-ion rechargeable",
+                                               "sortOrder":  2,
+                                               "group":  null
+                                           },
+                                           {
+                                               "key":  "Material",
+                                               "value":  "ABS plastic",
+                                               "sortOrder":  3,
+                                               "group":  null
+                                           }
+                                       ],
+                    "content":  [
+                                    {
+                                        "id":  "cccc4bae-33ec-489a-8cf1-c83d464650f1",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "key_features",
+                                        "items":  [
+                                                      "2.4GHz interference-free control",
+                                                      "LED headlights",
+                                                      "USB rechargeable"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "16a7f788-8788-44cd-84fa-c5c8d0bad8c1",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "why_parents_love",
+                                        "items":  [
+                                                      "Durable for outdoor play",
+                                                      "Easy USB charging",
+                                                      "No coin-cell batteries"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "44061e4d-6a46-4ec8-9cf3-51f717684214",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "learning_benefits",
+                                        "items":  [
+                                                      "Hand-eye coordination",
+                                                      "Spatial awareness"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "033dbdb7-7165-4b3d-8cb0-3e3a9b753a3e",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "skills",
+                                        "items":  [
+                                                      "Motor skills",
+                                                      "Focus"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "df5131b8-f390-4a86-8482-dce98eb2765d",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "safety",
+                                        "items":  [
+                                                      "Ages 6+",
+                                                      "Adult supervision for charging"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "63f4f3f2-e52e-4f27-9983-a0d62c1c91f2",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "care",
+                                        "items":  [
+                                                      "Wipe with dry cloth",
+                                                      "Charge before first use"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "3559fed5-b822-4de5-acc3-bfef28fa429d",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "box_contents",
+                                        "items":  [
+                                                      "RC car",
+                                                      "Remote controller",
+                                                      "USB cable",
+                                                      "User guide"
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    },
+                                    {
+                                        "id":  "e467e9d3-e9d8-483c-8f42-d411c49e91e9",
+                                        "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                        "section":  "faqs",
+                                        "items":  [
+                                                      {
+                                                          "answer":  "Up to 40 metres outdoors.",
+                                                          "question":  "What is the range?"
+                                                      },
+                                                      {
+                                                          "answer":  "Yes, rechargeable battery is included.",
+                                                          "question":  "Is the battery included?"
+                                                      }
+                                                  ],
+                                        "locale":  "en",
+                                        "sortOrder":  0,
+                                        "generatedByAi":  false
+                                    }
+                                ],
+                    "seo":  {
+                                "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                "metaTitle":  "ThunderBolt RC Race Car | GalaxyToys | Khilona Junction",
+                                "metaDescription":  "Buy ThunderBolt RC Race Car online. 2.4GHz control, LED lights, rechargeable. Free shipping on eligible orders.",
+                                "focusKeyword":  "rc race car",
+                                "canonicalUrl":  null,
+                                "ogTitle":  "ThunderBolt RC Race Car",
+                                "ogDescription":  "High-speed RC fun for ages 6+",
+                                "ogImageUrl":  null,
+                                "twitterCard":  "summary_large_image",
+                                "robots":  "index,follow",
+                                "schemaOverride":  null,
+                                "seoScore":  null,
+                                "generatedByAi":  false,
+                                "approvedBy":  null,
+                                "generatedAt":  null,
+                                "locale":  "en"
+                            },
+                    "compliance":  {
+                                       "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                       "countryOfOrigin":  "IN",
+                                       "manufacturer":  "GalaxyToys Pvt Ltd",
+                                       "importer":  "Khilona Junction Retail",
+                                       "packer":  null,
+                                       "customerCare":  null,
+                                       "bisNumber":  "BIS-RC-2026-001",
+                                       "licenseNumber":  null,
+                                       "safetyWarning":  "Contains small parts. Not for children under 6.",
+                                       "warranty":  "6 months manufacturer warranty",
+                                       "returnPolicy":  "7-day easy returns for unused products",
+                                       "extra":  {
+                                                     "ageWarning":  "6+"
+                                                 }
+                                   },
+                    "gifting":  {
+                                    "productId":  "1d17fcdd-9e3a-4966-9736-1a7f2a5bb9b2",
+                                    "occasions":  [
+                                                      "birthday",
+                                                      "diwali"
+                                                  ],
+                                    "ageGift":  true,
+                                    "genderNeutral":  true,
+                                    "giftWrap":  true,
+                                    "giftMessage":  true,
+                                    "giftNote":  null
+                                },
+                    "trust":  [
+                                  {
+                                      "code":  "bis",
+                                      "label":  "BIS Certified",
+                                      "icon":  "badge",
+                                      "source":  "auto"
+                                  },
+                                  {
+                                      "code":  "genuine",
+                                      "label":  "Genuine Product",
+                                      "icon":  "shield",
+                                      "source":  "auto"
+                                  },
+                                  {
+                                      "code":  "easy_returns",
+                                      "label":  "Easy Returns",
+                                      "icon":  "refresh",
+                                      "source":  "auto"
+                                  },
+                                  {
+                                      "code":  "secure_payment",
+                                      "label":  "Secure Payment",
+                                      "icon":  "lock",
+                                      "source":  "auto"
+                                  },
+                                  {
+                                      "code":  "fast_delivery",
+                                      "label":  "Fast Delivery",
+                                      "icon":  "truck",
+                                      "source":  "auto"
+                                  }
+                              ],
+                    "reviews":  {
+                                    "summary":  {
+                                                    "averageRating":  0,
+                                                    "reviewCount":  0,
+                                                    "breakdown":  {
+                                                                      "1":  0,
+                                                                      "2":  0,
+                                                                      "3":  0,
+                                                                      "4":  0,
+                                                                      "5":  0
+                                                                  }
+                                                },
+                                    "items":  [
+
+                                              ]
+                                },
+                    "recommendations":  {
+                                            "related":  [
+
+                                                        ],
+                                            "frequentlyBoughtTogether":  [
+
+                                                                         ],
+                                            "accessories":  [
+
+                                                            ],
+                                            "upsell":  [
+
+                                                       ],
+                                            "crossSell":  [
+
+                                                          ],
+                                            "sameBrand":  [
+
+                                                          ],
+                                            "ageProgression":  [
+
+                                                               ]
+                                        },
+                    "conversionReadiness":  {
+                                                "score":  33,
+                                                "checks":  [
+                                                               {
+                                                                   "key":  "reviews",
+                                                                   "label":  "Reviews",
+                                                                   "ok":  false
+                                                               },
+                                                               {
+                                                                   "key":  "videos",
+                                                                   "label":  "Videos",
+                                                                   "ok":  false
+                                                               },
+                                                               {
+                                                                   "key":  "lifestyle",
+                                                                   "label":  "Lifestyle Images",
+                                                                   "ok":  false
+                                                               },
+                                                               {
+                                                                   "key":  "content",
+                                                                   "label":  "Rich Content",
+                                                                   "ok":  true
+                                                               },
+                                                               {
+                                                                   "key":  "variants",
+                                                                   "label":  "Variants",
+                                                                   "ok":  true
+                                                               },
+                                                               {
+                                                                   "key":  "related",
+                                                                   "label":  "Related Products",
+                                                                   "ok":  false
+                                                               }
+                                                           ],
+                                                "expectedConversionLabel":  "low"
+                                            },
+                    "updatedAt":  "2026-08-01T11:11:07.566Z"
+                },
+    "offers":  {
+                   "freeShippingThreshold":  999,
+                   "coupons":  [
+                                   {
+                                       "code":  "WELCOME10",
+                                       "description":  "10% off first order",
+                                       "discountType":  "percentage",
+                                       "discountValue":  "10.00"
+                                   },
+                                   {
+                                       "code":  "FLAT100",
+                                       "description":  "₹100 off orders above ₹999",
+                                       "discountType":  "fixed",
+                                       "discountValue":  "100.00"
+                                   }
+                               ]
+               },
+    "recentlyViewed":  [
+
+                       ]
+}

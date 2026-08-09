@@ -36,20 +36,24 @@ export function BannerRenderer({ slot, priority = false, className }: BannerRend
     return () => window.clearTimeout(t);
   }, [isParked, needsTrain, slot.delayAfterTrainMs, trainEnabled]);
 
+  const isHero = slot.position === 'hero';
+
   if (!visible || slot.items.length === 0) {
     if (needsTrain && trainEnabled && !visible) {
       return (
-        <div
-          className={className}
-          style={{ minHeight: priority ? '40vh' : undefined }}
-          aria-hidden
-        />
+        <div className={className} aria-hidden>
+          {isHero ? (
+            <div className="aspect-[4/5] md:aspect-[21/9] lg:aspect-[32/9] lg:max-h-[45vh] w-full" />
+          ) : null}
+        </div>
       );
     }
     return null;
   }
 
   const layout = slot.layout;
+  const heroAspectClassName = 'aspect-[4/5] md:aspect-[21/9] lg:aspect-[32/9] lg:max-h-[45vh]';
+  const heroCompact = isHero;
 
   if (layout === 'two_column' || layout === 'three_column' || layout === 'four_grid' || layout === 'masonry') {
     return (
@@ -62,7 +66,13 @@ export function BannerRenderer({ slot, priority = false, className }: BannerRend
   if (layout === 'slider' || layout === 'carousel') {
     return (
       <section className={className} data-banner-slot={slot.id} data-banner-position={slot.position}>
-        <BannerSlider items={slot.items} settings={slot.sliderSettings} priorityFirst={priority} />
+        <BannerSlider
+          items={slot.items}
+          settings={slot.sliderSettings}
+          priorityFirst={priority}
+          compact={heroCompact}
+          aspectClassName={isHero ? heroAspectClassName : undefined}
+        />
       </section>
     );
   }
@@ -75,6 +85,8 @@ export function BannerRenderer({ slot, priority = false, className }: BannerRend
           settings={slot.sliderSettings}
           priorityFirst={priority}
           autoScroll
+          compact={heroCompact}
+          aspectClassName={isHero ? heroAspectClassName : undefined}
         />
       </section>
     );
@@ -84,14 +96,25 @@ export function BannerRenderer({ slot, priority = false, className }: BannerRend
   if (slot.items.length > 1) {
     return (
       <section className={className} data-banner-slot={slot.id} data-banner-position={slot.position}>
-        <BannerSlider items={slot.items} settings={slot.sliderSettings} priorityFirst={priority} />
+        <BannerSlider
+          items={slot.items}
+          settings={slot.sliderSettings}
+          priorityFirst={priority}
+          compact={heroCompact}
+          aspectClassName={isHero ? heroAspectClassName : undefined}
+        />
       </section>
     );
   }
 
   return (
     <section className={className} data-banner-slot={slot.id} data-banner-position={slot.position}>
-      <BannerCard item={slot.items[0]!} priority={priority} />
+      <BannerCard
+        item={slot.items[0]!}
+        priority={priority}
+        compact={heroCompact}
+        aspectClassName={isHero ? heroAspectClassName : undefined}
+      />
     </section>
   );
 }

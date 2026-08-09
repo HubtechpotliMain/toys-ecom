@@ -13,6 +13,8 @@ interface BannerSliderProps {
   priorityFirst?: boolean;
   className?: string;
   autoScroll?: boolean;
+  compact?: boolean;
+  aspectClassName?: string;
 }
 
 export function BannerSlider({
@@ -21,6 +23,8 @@ export function BannerSlider({
   priorityFirst = false,
   className,
   autoScroll = false,
+  compact = false,
+  aspectClassName,
 }: BannerSliderProps) {
   const cfg = { ...DEFAULT_SLIDER_SETTINGS, ...(settings ?? {}) } as BannerSliderSettings;
   const [index, setIndex] = useState(0);
@@ -57,7 +61,15 @@ export function BannerSlider({
 
   if (count === 0) return null;
   if (count === 1) {
-    return <BannerCard item={items[0]!} priority={priorityFirst} className={className} />;
+    return (
+      <BannerCard
+        item={items[0]!}
+        priority={priorityFirst}
+        className={className}
+        compact={compact}
+        aspectClassName={aspectClassName}
+      />
+    );
   }
 
   let touchStartX = 0;
@@ -93,7 +105,12 @@ export function BannerSlider({
       >
         {items.map((item, i) => (
           <div key={item.id} className="w-full shrink-0">
-            <BannerCard item={item} priority={priorityFirst && i === 0} />
+            <BannerCard
+              item={item}
+              priority={priorityFirst && i === 0}
+              compact={compact}
+              aspectClassName={aspectClassName}
+            />
           </div>
         ))}
       </div>

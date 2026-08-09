@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import { ShopContainer } from '@/components/layout/ShopContainer';
+import { FilterSidebar } from '@/components/products/FilterSidebar';
+import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import type { Metadata } from 'next';
 import { catalogApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -51,15 +53,34 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   return (
     <ShopContainer>
+      <div className="py-4">
+        <Breadcrumbs 
+          items={[
+            { label: 'Home', href: '/' },
+            { label: 'All Products', href: '/products' }
+          ]} 
+        />
+      </div>
+      
       <PageHeader title="All Products" description="Discover our complete toy collection" />
-      <div className="mb-8">
+      
+      <div className="mb-6 lg:mb-0">
         <Suspense fallback={null}>
           <ProductFilters />
         </Suspense>
       </div>
-      <Suspense fallback={<ProductGridSkeleton />}>
-        <ProductsList searchParams={params} />
-      </Suspense>
+      
+      <div className="flex gap-6 lg:mt-6">
+        <Suspense fallback={null}>
+          <FilterSidebar />
+        </Suspense>
+        
+        <div className="flex-1">
+          <Suspense fallback={<ProductGridSkeleton />}>
+            <ProductsList searchParams={params} />
+          </Suspense>
+        </div>
+      </div>
     </ShopContainer>
   );
 }

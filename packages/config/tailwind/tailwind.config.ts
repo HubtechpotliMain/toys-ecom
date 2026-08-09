@@ -50,15 +50,52 @@ const config: Config = {
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
         signature: ['var(--font-signature)', 'var(--font-signature-fallback)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
+        marketplace: ['var(--font-marketplace)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
       },
-      fontSize: { ...fontSize },
-      spacing: { ...spacing, ...brandSpacing },
-      boxShadow: { ...shadows, ...brandShadows },
+      fontSize: {
+        ...fontSize,
+        /* Marketplace compact scale */
+        'mp-xs': ['10px', { lineHeight: '1.4' }],
+        'mp-sm': ['11px', { lineHeight: '1.4' }],
+        'mp-md': ['12px', { lineHeight: '1.5' }],
+        'mp-lg': ['13px', { lineHeight: '1.45' }],
+        'mp-xl': ['14px', { lineHeight: '1.4' }],
+        'mp-2xl': ['15px', { lineHeight: '1.35' }],
+        'mp-3xl': ['16px', { lineHeight: '1.3' }],
+        'mp-4xl': ['24px', { lineHeight: '1.2' }],
+      },
+      spacing: {
+        ...spacing,
+        ...brandSpacing,
+        /* Marketplace tight spacing */
+        'mp-1': '2px',
+        'mp-2': '3px',
+        'mp-3': '5px',
+        'mp-4': '6px',
+        'mp-5': '7px',
+        'mp-6': '8px',
+        'mp-7': '10px',
+        'mp-8': '11px',
+        'mp-12': '16px',
+        'mp-16': '24px',
+        'mp-20': '32px',
+        'mp-24': '40px',
+      },
+      boxShadow: {
+        ...shadows,
+        ...brandShadows,
+        'mp-card': '0 1px 3px 0 rgba(26, 26, 26, 0.04)',
+        'mp-card-hover': '0 2px 8px -2px rgba(26, 26, 26, 0.1)',
+        'mp-dropdown': '0 4px 16px -4px rgba(26, 26, 26, 0.12)',
+        'mp-header': '0 1px 2px 0 rgba(26, 26, 26, 0.06)',
+      },
       zIndex,
       transitionDuration: {
         swift: `${brandMotion.swift}ms`,
         delight: `${brandMotion.delight}ms`,
         gentle: `${brandMotion.gentle}ms`,
+        'mp-instant': '150ms',
+        'mp-fast': '300ms',
       },
       transitionTimingFunction: {
         delight: `cubic-bezier(${brandEasing.delight.join(', ')})`,
@@ -138,6 +175,15 @@ const config: Config = {
         card: 'var(--radius-friendly)',
         button: 'var(--radius-button)',
         friendly: 'var(--radius-friendly)',
+        'mp-xs': '3px',
+        'mp-sm': '5px',
+        'mp-md': '8px',
+        'mp-pill': '50px',
+        'mp-card': '3px',
+      },
+      /* Marketplace max-width utilities */
+      maxWidth: {
+        'mp-container': '1400px',
       },
     },
   },
@@ -145,3 +191,4 @@ const config: Config = {
 };
 
 export default config;
+

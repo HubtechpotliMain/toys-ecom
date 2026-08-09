@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, Inter, Manrope, Playfair_Display } from 'next/font/google';
+import { Cormorant_Garamond, Inter, Manrope, Playfair_Display, Roboto } from 'next/font/google';
 import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
 import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter';
@@ -21,6 +21,14 @@ const display = Manrope({
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-sans',
+  display: 'swap',
+  preload: true,
+  adjustFontFallback: true,
+});
+const marketplace = Roboto({
+  subsets: ['latin'],
+  weight: ['400', '500', '700'],
+  variable: '--font-marketplace',
   display: 'swap',
   preload: true,
   adjustFontFallback: true,
@@ -84,7 +92,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <JsonLd data={homepageGraphJsonLd()} />
       </head>
       <body
-        className={`${display.variable} ${inter.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
+        className={`${display.variable} ${inter.variable} ${marketplace.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
       >
         <Providers>
           <CartInitializer />

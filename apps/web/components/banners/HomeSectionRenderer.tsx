@@ -5,14 +5,16 @@ import { BannerRenderer } from './BannerRenderer';
 export type HomeSectionKey =
   | 'hero'
   | 'categories'
+  | 'trending'
+  | 'deals'
   | 'featured_products'
+  | 'shop_by_age'
   | 'brands'
   | 'collections'
+  | 'ai_picks'
   | 'new_arrivals'
-  | 'shop_by_age'
-  | 'choose_your_adventure'
   | 'best_sellers'
-  | 'trending'
+  | 'choose_your_adventure'
   | 'why_khilona'
   | 'testimonials'
   | 'newsletter'
@@ -53,7 +55,7 @@ function renderSlots(
         key={slot.id}
         slot={slot}
         priority={priority && pos === 'hero'}
-        className={pos === 'hero' ? 'w-full' : 'mx-auto w-full max-w-[1600px] px-0 md:px-4'}
+        className={pos === 'hero' ? 'w-full px-2 md:px-4 lg:px-6' : 'mx-auto w-full max-w-[1600px] px-0 md:px-4'}
       />
     )),
   );

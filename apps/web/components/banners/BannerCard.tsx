@@ -44,6 +44,7 @@ interface BannerCardProps {
   priority?: boolean;
   className?: string;
   aspectClassName?: string;
+  compact?: boolean;
 }
 
 export function BannerCard({
@@ -51,6 +52,7 @@ export function BannerCard({
   priority = false,
   className,
   aspectClassName = 'aspect-[21/9] md:aspect-[21/9]',
+  compact = false,
 }: BannerCardProps) {
   const tracked = useRef(false);
   const href = resolveHref(item);
@@ -122,7 +124,8 @@ export function BannerCard({
 
       <div
         className={cn(
-          'absolute inset-0 flex p-6 md:p-10',
+          'absolute inset-0 flex',
+          compact ? 'p-4 md:p-6 lg:p-8' : 'p-6 md:p-10',
           item.textAlign === 'left' && 'items-start text-left',
           item.textAlign === 'right' && 'items-end text-right',
           (!item.textAlign || item.textAlign === 'center') && 'items-center text-center',
@@ -149,10 +152,21 @@ export function BannerCard({
             </div>
           )}
           {item.title ? (
-            <h2 className="text-2xl font-bold tracking-tight md:text-4xl">{item.title}</h2>
+            <h2
+              className={cn(
+                'font-bold tracking-tight',
+                compact ? 'text-xl md:text-2xl lg:text-3xl' : 'text-2xl md:text-4xl',
+              )}
+            >
+              {item.title}
+            </h2>
           ) : null}
-          {item.subtitle ? <p className="text-base opacity-90 md:text-lg">{item.subtitle}</p> : null}
-          {item.description ? (
+          {item.subtitle ? (
+            <p className={cn('opacity-90', compact ? 'text-sm md:text-base' : 'text-base md:text-lg')}>
+              {item.subtitle}
+            </p>
+          ) : null}
+          {item.description && !compact ? (
             <p className="hidden text-sm opacity-80 md:block">{item.description}</p>
           ) : null}
           {(item.button1Text || item.button2Text) && (
@@ -160,7 +174,8 @@ export function BannerCard({
               {item.button1Text ? (
                 <span
                   className={cn(
-                    'inline-flex rounded-md px-4 py-2 text-sm font-semibold',
+                    'inline-flex rounded-md text-sm font-semibold',
+                    compact ? 'px-3 py-1.5' : 'px-4 py-2',
                     item.ctaStyle === 'outline' && 'border border-current bg-transparent',
                     item.ctaStyle === 'secondary' && 'bg-white/20',
                     item.ctaStyle === 'ghost' && 'bg-transparent underline',
@@ -171,7 +186,12 @@ export function BannerCard({
                 </span>
               ) : null}
               {item.button2Text ? (
-                <span className="inline-flex rounded-md border border-current px-4 py-2 text-sm font-semibold">
+                <span
+                  className={cn(
+                    'inline-flex rounded-md border border-current text-sm font-semibold',
+                    compact ? 'px-3 py-1.5' : 'px-4 py-2',
+                  )}
+                >
                   {item.button2Text}
                 </span>
               ) : null}

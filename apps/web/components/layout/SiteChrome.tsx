@@ -9,6 +9,7 @@ import { LazyNotificationDrawer } from '@/components/notifications/LazyNotificat
 import { ScrollProgress } from '@repo/ui/patterns/scroll-progress';
 import { SiteChromeProvider } from '@/components/layout/footer/SiteChromeContext';
 import { fetchSiteChrome } from '@/lib/site-chrome';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 
 export async function SiteChrome({ children }: { children: React.ReactNode }) {
   const chrome = await fetchSiteChrome();
@@ -24,11 +25,13 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <Footer />
+        <div className="h-14 lg:hidden" aria-hidden="true" />
       </div>
       <LazyMiniCartDrawer />
       <LazyNotificationDrawer />
       <LazyCompareDrawer />
       <SearchOverlayHost />
+      <MobileBottomNav />
     </SiteChromeProvider>
   );
 }

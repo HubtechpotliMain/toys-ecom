@@ -75,7 +75,7 @@ export function ProductRail({
         title={title}
         subtitle={subtitle}
         action={<ViewAllLink href={viewAllHref} />}
-        className="mb-6"
+        className="mb-4"
       />
       <ProductCarousel products={products} fillFrom={fillFrom} />
     </>
@@ -83,13 +83,13 @@ export function ProductRail({
 
   if (variant === 'editorial') {
     return (
-      <section className="bg-surface-cream/60 py-16 md:py-24">
-        <div className="container mx-auto px-4">
-          <div className="mb-8 max-w-xl">
-            <p className="text-sm font-medium text-muted-foreground">Just arrived</p>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">{title}</h2>
-            {subtitle ? <p className="mt-3 text-base text-muted-foreground">{subtitle}</p> : null}
-            <div className="mt-4">
+      <section className="bg-surface-cream/60 py-mp-16 md:py-mp-24">
+        <div className="mp-container">
+          <div className="mb-4 max-w-xl">
+            <p className="text-mp-xs font-medium uppercase tracking-wider text-muted-foreground">Just arrived</p>
+            <h2 className="mt-1 font-display text-xl font-bold tracking-tight md:text-2xl">{title}</h2>
+            {subtitle ? <p className="mt-1 text-mp-md text-muted-foreground">{subtitle}</p> : null}
+            <div className="mt-2">
               <ViewAllLink href={viewAllHref} />
             </div>
           </div>
@@ -101,13 +101,13 @@ export function ProductRail({
 
   if (variant === 'band') {
     return (
-      <section className="bg-surface-mist/50 py-16 md:py-24">
-        <div className="container mx-auto px-4">{inner}</div>
+      <section className="bg-surface-mist/50 py-mp-16 md:py-mp-24">
+        <div className="mp-container">{inner}</div>
       </section>
     );
   }
 
-  return <section className="container mx-auto px-4 py-16 md:py-24">{inner}</section>;
+  return <section className="mp-container py-mp-16 md:py-mp-24">{inner}</section>;
 }
 
 /**
@@ -162,7 +162,7 @@ export function FeaturedProducts({
   };
 
   return (
-    <section className="container mx-auto px-4 py-16 md:py-24">
+    <section className="mp-container py-mp-16 md:py-mp-24">
       <SectionHeader
         title="Featured Products"
         subtitle="Handpicked arrivals waiting on the platform"

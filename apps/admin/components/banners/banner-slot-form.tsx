@@ -64,28 +64,28 @@ const SIZE_GUIDE: Record<
   { ratio: string; desktop: string; tablet: string; mobile: string; note?: string }
 > = {
   single: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
+    ratio: '32:9',
+    desktop: '2400 × 675 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
-    note: 'Full-width hero. Keep key subjects centered — edges may crop on ultra-wide screens.',
+    note: 'Full-width hero. Desktop is now a short, wide crop (32:9). Keep key subjects centered and copy minimal — top/bottom will be cropped.',
   },
   slider: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
+    ratio: '32:9',
+    desktop: '2400 × 675 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
     note: 'Same stage as Single, cycling through multiple items.',
   },
   carousel: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
+    ratio: '32:9',
+    desktop: '2400 × 675 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
   },
   auto_scroll: {
-    ratio: '21:9',
-    desktop: '2100 × 900 px',
+    ratio: '32:9',
+    desktop: '2400 × 675 px',
     tablet: '1536 × 658 px',
     mobile: '828 × 355 px',
   },
@@ -480,12 +480,23 @@ export function BannerSlotForm({
   // Mirrors the aspect ratio each layout actually renders at on the storefront
   // (BannerCard's default vs. BannerGrid's per-layout aspect), so the preview
   // is trustworthy rather than always showing the single/slider ratio.
-  const previewAspect =
-    layout === 'two_column' || layout === 'three_column' || layout === 'four_grid'
-      ? 'aspect-[4/3] md:aspect-[16/10]'
-      : layout === 'masonry'
-        ? 'aspect-auto'
-        : 'aspect-[21/9]';
+  // Hero slots on desktop now use a short, wide 32:9 crop; other slots stay 21:9.
+  const previewAspect = (() => {
+    const isHero = position === 'hero';
+    if (layout === 'two_column' || layout === 'three_column' || layout === 'four_grid') {
+      return 'aspect-[4/3] md:aspect-[16/10]';
+    }
+    if (layout === 'masonry') {
+      return 'aspect-auto';
+    }
+    if (isHero && previewDevice === 'desktop') {
+      return 'aspect-[32/9]';
+    }
+    if (isHero && previewDevice === 'mobile') {
+      return 'aspect-[4/5]';
+    }
+    return 'aspect-[21/9]';
+  })();
 
   return (
     <form id="banner-slot-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
