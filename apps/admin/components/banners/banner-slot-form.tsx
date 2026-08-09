@@ -120,10 +120,10 @@ const SIZE_GUIDE: Record<
 };
 
 const HERO_SIZE_GUIDE = {
-  ratio: 'Desktop 5:2 · Tablet 21:9 · Mobile 10:9',
+  ratio: 'Desktop 5:2 · Tablet 21:9 · Mobile 1:1',
   desktop: '2000 × 800 px',
   tablet: '1536 × 658 px',
-  mobile: '1000 × 900 px',
+  mobile: '1000 × 1000 px',
   note: 'Upload separate desktop and mobile artwork. Desktop is centered at 80% page width; mobile is edge-to-edge. Keep important text and faces inside the center safe area.',
 } as const;
 
@@ -509,7 +509,7 @@ export function BannerSlotForm({
       return 'aspect-[5/2]';
     }
     if (usesHeroStage && previewDevice === 'mobile') {
-      return 'aspect-[10/9]';
+      return 'aspect-square';
     }
     return 'aspect-[21/9]';
   })();

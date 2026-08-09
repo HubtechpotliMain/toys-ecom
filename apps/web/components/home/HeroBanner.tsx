@@ -10,7 +10,7 @@ export function HeroBanner() {
   return (
     <section
       aria-label="Khilona Junction"
-      className="relative flex aspect-[10/9] w-full items-center justify-center overflow-hidden bg-mp-brand-primary/15 sm:aspect-[16/9] md:aspect-[21/9] lg:mx-auto lg:aspect-[5/2] lg:w-4/5 lg:max-w-[1440px]"
+      className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-mp-brand-primary/15 sm:aspect-[16/9] md:aspect-[21/9] lg:mx-auto lg:aspect-[5/2] lg:w-4/5 lg:max-w-[1440px]"
     >
       <div className="flex flex-col items-center gap-mp-6 px-mp-9 text-center">
         <p className="text-mp-4xl font-bold tracking-tight text-mp-text-primary">
