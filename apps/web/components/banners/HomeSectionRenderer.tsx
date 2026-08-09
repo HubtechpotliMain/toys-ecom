@@ -53,7 +53,7 @@ function renderSlots(
         key={slot.id}
         slot={slot}
         priority={priority && pos === 'hero'}
-        className={pos === 'hero' ? 'w-full px-2 md:px-4 lg:px-6' : 'mx-auto w-full max-w-[1600px] px-0 md:px-4'}
+        className={pos === 'hero' ? 'w-full md:px-4 lg:px-6' : 'mx-auto w-full max-w-[1600px] px-0 md:px-4'}
       />
     )),
   );

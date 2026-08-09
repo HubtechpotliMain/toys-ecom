@@ -102,7 +102,7 @@ export function MarketplaceHeroBanner({ slides = DEFAULT_SLIDES }: MarketplaceHe
 
   return (
     <section
-      className="relative w-full overflow-hidden px-2 md:px-4 lg:px-6"
+      className="relative w-full overflow-hidden md:px-4 lg:px-6"
       aria-roledescription="carousel"
       aria-label="Promotional banners"
       onMouseEnter={stopAutoplay}

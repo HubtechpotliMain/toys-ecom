@@ -493,7 +493,7 @@ export function BannerSlotForm({
       return 'aspect-[32/9]';
     }
     if (isHero && previewDevice === 'mobile') {
-      return 'aspect-[4/5]';
+      return 'aspect-[21/9]';
     }
     return 'aspect-[21/9]';
   })();
