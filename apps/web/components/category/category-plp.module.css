@@ -1,5 +1,5 @@
 /**
- * Category PLP page shell — density + subtle CSS-only atmosphere.
+ * Category PLP page shell -- density + subtle CSS-only atmosphere.
  */
 
 .page {
@@ -37,12 +37,50 @@
   margin-bottom: 0;
 }
 
+/* Desktop split: sidebar + main */
+.plpLayout {
+  display: block;
+  margin-top: 16px;
+}
+
+@media (min-width: 1024px) {
+  .plpLayout {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+  }
+}
+
+.sidebarCol {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .sidebarCol {
+    display: block;
+    flex: 0 0 230px;
+    width: 230px;
+    margin-right: 20px;
+    position: sticky;
+    top: var(--kj-mp-header-total, 80px);
+    max-height: calc(100vh - var(--kj-mp-header-total, 80px) - 24px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+  }
+}
+
+.mainCol {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .gridWrap {
   margin-top: 12px;
 }
 
 @media (min-width: 1024px) {
   .gridWrap {
-    margin-top: 16px;
+    margin-top: 0;
   }
 }

@@ -20,7 +20,7 @@ export function ShopByCategoryGrid({
   categories,
   heading,
 }: ShopByCategoryGridProps) {
-  const visible = categories.slice(0, 10);
+  const visible = categories.slice(0, 12);
 
   return (
     <div>

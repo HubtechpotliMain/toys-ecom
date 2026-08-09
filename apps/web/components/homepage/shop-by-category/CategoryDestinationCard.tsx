@@ -1,4 +1,4 @@
-import Image from 'next/image';
+﻿import Image from 'next/image';
 import Link from 'next/link';
 
 import styles from './category-destination-card.module.css';
@@ -9,7 +9,7 @@ interface CategoryDestinationCardProps {
   priority?: boolean;
 }
 
-/** Title Case for display — keeps & / and small connectors readable. */
+/** Title Case for display */
 export function formatCategoryLabel(name: string): string {
   const small = new Set(['and', 'or', 'of', 'the', 'a', 'an']);
   const acronyms = new Set(['stem', 'rc', 'diy', 'lego', 'faq']);
@@ -66,9 +66,7 @@ function CategoryMedia({
   );
 }
 
-/**
- * Entire card is one link; keyboard focus mirrors the pointer treatment.
- */
+/** Entire card is one link; keyboard focus mirrors pointer treatment. */
 export function CategoryDestinationCard({
   category,
   priority = false,
@@ -86,14 +84,13 @@ export function CategoryDestinationCard({
       <CategoryMedia src={category.image} priority={priority} label={label} />
 
       <div className={styles.body}>
-        <p className={styles.meta}>
+        <div className={styles.bodyMeta}>
           <span className={styles.footerTitle}>{label}</span>
-          <span className={styles.separator} aria-hidden>
-            |
-          </span>
-          <span>{countLabel}</span>
-        </p>
-        <p className={styles.cta}>Shop Now</p>
+          <span className={styles.productCount}>{countLabel}</span>
+        </div>
+        <span className={styles.cta} aria-hidden>
+          Shop Now →
+        </span>
       </div>
     </Link>
   );

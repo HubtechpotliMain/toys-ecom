@@ -1,3 +1,6 @@
+﻿'use client';
+
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -17,9 +20,10 @@ interface CategoryHeroProps {
   imageUrl?: string | null;
   subcategories?: CategoryHeroSubcategory[];
   categorySlug: string;
-  /** From existing category row when present — no extra API call */
   isFeatured?: boolean;
 }
+
+const INITIAL_SHOW = 6;
 
 export function CategoryHero({
   name,
@@ -30,6 +34,10 @@ export function CategoryHero({
   isFeatured = false,
 }: CategoryHeroProps) {
   const countLabel = `${productCount.toLocaleString('en-IN')} ${productCount === 1 ? 'Product' : 'Products'}`;
+  const [showAll, setShowAll] = useState(false);
+
+  const visibleSubs = showAll ? subcategories : subcategories.slice(0, INITIAL_SHOW);
+  const hasMore = subcategories.length > INITIAL_SHOW;
 
   return (
     <header className={styles.hero}>
@@ -54,12 +62,45 @@ export function CategoryHero({
       </div>
 
       {subcategories.length > 0 ? (
-        <nav className={styles.chips} aria-label="Subcategories">
-          {subcategories.map((sub) => (
-            <Link key={sub.id} href={`/categories/${sub.slug}`} className={styles.chip}>
-              {sub.name}
-            </Link>
-          ))}
+        <nav className={styles.shopNowSection} aria-label="Shop by subcategory">
+          <p className={styles.shopNowLabel}>SHOP NOW</p>
+
+          <div className={styles.subgrid}>
+            {visibleSubs.map((sub) => (
+              <Link
+                key={sub.id}
+                href={`/categories/${sub.slug}`}
+                className={styles.subcard}
+              >
+                <span className={styles.subcardMedia}>
+                  {sub.imageUrl ? (
+                    <Image
+                      src={sub.imageUrl}
+                      alt=""
+                      fill
+                      sizes="(max-width: 767px) 28vw, 120px"
+                      className={styles.subcardImage}
+                    />
+                  ) : (
+                    <span className={styles.subcardPlaceholder} aria-hidden />
+                  )}
+                </span>
+                <span className={styles.subcardName}>{sub.name}</span>
+                <span className={styles.subcardCta}>Shop Now</span>
+              </Link>
+            ))}
+          </div>
+
+          {hasMore && (
+            <button
+              type="button"
+              className={styles.showAllBtn}
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+            >
+              {showAll ? 'Show Less ▲' : `Show All (${subcategories.length}) ▼`}
+            </button>
+          )}
         </nav>
       ) : null}
     </header>

@@ -84,14 +84,13 @@
 }
 
 /* ── Media stage — product is the hero ── */
-/* Square stage — matches the 1:1 product photography, so object-fit:
-   contain never has to letterbox. Height comes from aspect-ratio alone;
-   .body absorbs any leftover row height (see grid-stretch note below). */
+/* Square 1:1 stage — matches toy product photography exactly.
+   object-fit: contain keeps product fully visible without cropping. */
 .media {
   position: relative;
   flex: none;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   background: var(--pc-stage);
   overflow: hidden;
 }
@@ -180,11 +179,12 @@
 /* No radius/shadow on the image itself — a framed "card inside the card"
    is exactly the double-boxing look we don't want. The stage IS the frame. */
 .image {
-  object-fit: cover !important;
+  object-fit: contain !important;
   object-position: center !important;
   transition: opacity var(--pc-duration) var(--pc-ease);
   position: relative;
   z-index: 1;
+  padding: 4%;
 }
 
 /* Second (hover) image — same frame, fades in on hover */
@@ -528,20 +528,21 @@
 }
 
 .priceCurrent {
-  font-size: var(--kj-mp-font-xl, 14px);
+  font-size: 15px;
   font-weight: 700;
   color: var(--pc-ink);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
 .priceCompare {
-  font-size: var(--kj-mp-font-sm, 11px);
+  font-size: 11px;
   color: var(--pc-gray);
   text-decoration: line-through;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  opacity: 0.75;
 }
 
 /* Premium discount badge — desaturated, not neon */

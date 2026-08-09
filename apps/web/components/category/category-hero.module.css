@@ -1,19 +1,21 @@
-/**
- * Category PLP hero — compact editorial, calm paper.
+﻿/**
+ * Category PLP hero -- compact editorial, calm paper.
+ * Includes full Shop Now subcategory card grid.
  */
 
 .hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #faf8f4;
   padding: 16px 16px 14px;
+  margin-bottom: 0;
 }
 
 @media (min-width: 1024px) {
   .hero {
-    padding: 28px 32px 24px;
+    padding: 24px 28px 20px;
   }
 }
 
@@ -87,7 +89,7 @@
 .title {
   margin: 0;
   font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -96,20 +98,20 @@
 
 @media (min-width: 1024px) {
   .title {
-    font-size: 1.875rem;
+    font-size: 1.75rem;
   }
 }
 
 .count {
-  margin: 6px 0 0;
-  font-size: 0.875rem;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #6b7280;
 }
 
 .subtitle {
-  margin: 8px 0 0;
-  font-size: 0.9375rem;
+  margin: 6px 0 0;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: #6b7280;
   display: -webkit-box;
@@ -121,51 +123,247 @@
 @media (min-width: 1024px) {
   .subtitle {
     -webkit-line-clamp: 3;
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 }
 
-.chips {
+/* ========================
+   SHOP NOW SECTION
+   ======================== */
+
+.shopNowSection {
   position: relative;
   z-index: 1;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.shopNowLabel {
+  margin: 0 0 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+
+/* Mobile: horizontal scroll strip */
+.subgrid {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 10px;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  scroll-snap-type: inline mandatory;
+  scroll-padding-inline: 0;
+  padding-bottom: 4px;
 }
 
-.chips::-webkit-scrollbar {
+.subgrid::-webkit-scrollbar {
   display: none;
 }
 
-.chip {
-  flex-shrink: 0;
-  display: inline-flex;
+/* Desktop: wrap into grid */
+@media (min-width: 1024px) {
+  .subgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px;
+    overflow: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
+  }
+}
+
+/* ── Subcategory card ── */
+.subcard {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: 44px;
-  padding-inline: 14px;
-  border-radius: 999px;
+  gap: 7px;
+  flex: 0 0 auto;
+  width: 88px;
+  padding: 10px 8px 10px;
   border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
   background: #ffffff;
-  color: #374151;
-  font-size: 0.8125rem;
-  font-weight: 500;
   text-decoration: none;
+  color: #374151;
+  scroll-snap-align: start;
   transition:
-    background-color 200ms ease-out,
     border-color 200ms ease-out,
-    color 200ms ease-out;
+    box-shadow 200ms ease-out,
+    transform 200ms ease-out;
 }
 
-.chip:hover,
-.chip:focus-visible {
-  border-color: #f97316;
-  color: #f97316;
+@media (min-width: 1024px) {
+  .subcard {
+    flex: unset;
+    width: 100%;
+    padding: 12px 8px 12px;
+    border-radius: 8px;
+  }
 }
 
-.chip:focus-visible {
+@media (hover: hover) {
+  .subcard:hover {
+    border-color: #f97316;
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.15);
+    transform: translateY(-2px);
+  }
+
+  .subcard:hover .subcardCta {
+    background: #f97316;
+    color: #fff;
+    border-color: #f97316;
+  }
+
+  .subcard:hover .subcardImage {
+    transform: scale(1.04);
+  }
+}
+
+.subcard:focus-visible {
   outline: 2px solid #f97316;
   outline-offset: 2px;
+}
+
+.subcardMedia {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f3f4f6;
+  flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .subcardMedia {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.subcardImage {
+  object-fit: contain;
+  object-position: center;
+  transition: transform 220ms ease-out;
+}
+
+.subcardPlaceholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+}
+
+.subcardName {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1f2937;
+  text-align: center;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* ── Shop Now CTA pill on card ── */
+.subcardCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(249, 115, 22, 0.4);
+  background: rgba(249, 115, 22, 0.06);
+  color: #f97316;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background 200ms ease-out,
+    color 200ms ease-out,
+    border-color 200ms ease-out;
+}
+
+/* On mobile, always show filled state */
+@media (max-width: 1023px) {
+  .subcardCta {
+    background: #f97316;
+    color: #fff;
+    border-color: #f97316;
+    font-size: 9px;
+    min-height: 22px;
+    padding: 0 8px;
+  }
+}
+
+/* ── Show All button ── */
+.showAllBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  border: 1.5px dashed rgba(0, 0, 0, 0.15);
+  border-radius: 6px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    background 180ms ease-out;
+}
+
+.showAllBtn:hover,
+.showAllBtn:focus-visible {
+  border-color: #f97316;
+  color: #f97316;
+  background: rgba(249, 115, 22, 0.04);
+  outline: none;
+}
+
+.showAllBtn:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+
+/* Mobile: strong visible button */
+@media (max-width: 1023px) {
+  .showAllBtn {
+    min-height: 44px;
+    font-size: 13px;
+    border: 2px solid #f97316;
+    color: #f97316;
+    background: rgba(249, 115, 22, 0.04);
+    border-radius: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subcard,
+  .subcardImage,
+  .subcardCta {
+    transition: none;
+  }
+  .subcard:hover {
+    transform: none;
+  }
+  .subcard:hover .subcardImage {
+    transform: none;
+  }
 }

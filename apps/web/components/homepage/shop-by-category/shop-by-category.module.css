@@ -1,11 +1,12 @@
-/**
- * Compact marketplace category gallery based on the supplied visual reference.
+﻿/**
+ * Shop by Category section -- compact marketplace category gallery.
+ * Improved: larger cards, better desktop grid, prominent "View All" button.
  */
 
 .section {
   overflow-x: clip;
-  background: var(--mp-color-surface-muted);
-  padding-block: 28px 36px;
+  background: var(--mp-color-surface-muted, #f5f5f0);
+  padding-block: 32px 40px;
 }
 
 .inner {
@@ -17,30 +18,33 @@
 
 .header {
   text-align: center;
+  margin-bottom: 4px;
 }
 
 .heading {
   margin: 0;
-  color: var(--mp-color-text-primary);
+  color: var(--mp-color-text-primary, #1f2937);
   font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
-  font-size: var(--kj-mp-font-4xl, 24px);
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
+/* Mobile: horizontal scroll strip */
 .grid {
   display: grid;
-  grid-auto-columns: minmax(250px, 84vw);
+  grid-auto-columns: minmax(220px, 80vw);
   grid-auto-flow: column;
   gap: 12px;
   margin: 16px -16px 0;
-  padding: 0 16px 8px;
+  padding: 0 16px 12px;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scroll-padding-inline: 16px;
   scroll-snap-type: inline mandatory;
   scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
   list-style: none;
 }
 
@@ -50,41 +54,85 @@
   scroll-snap-align: start;
 }
 
+/* Tablet: 2-col grid */
+@media (min-width: 640px) {
+  .section {
+    padding-block: 36px 44px;
+  }
+
+  .grid {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 20px 0 0;
+    padding: 0;
+    overflow: visible;
+    scrollbar-width: auto;
+  }
+}
+
+/* Desktop: 3-col grid */
+@media (min-width: 1024px) {
+  .inner {
+    padding-inline: 24px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Large desktop: 4-col if enough categories */
+@media (min-width: 1280px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .footer {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 24px;
 }
 
 .viewAll {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 46px;
   align-items: center;
-  gap: 6px;
-  padding-inline: 10px;
-  border-radius: var(--kj-mp-radius-sm, 5px);
-  color: var(--mp-color-text-primary);
-  font-size: var(--kj-mp-font-lg, 13px);
-  font-weight: 600;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 32px;
+  border-radius: 999px;
+  border: 2px solid #f97316;
+  background: transparent;
+  color: #f97316;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   line-height: 1.3;
   text-decoration: none;
   transition:
-    background-color var(--kj-mp-motion-instant, 150ms) ease-out,
-    color var(--kj-mp-motion-instant, 150ms) ease-out;
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    transform 180ms ease-out;
 }
 
 .viewAll:hover {
-  background: var(--mp-color-surface-raised);
+  background: #f97316;
+  color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .viewAll:focus-visible {
-  outline: 3px solid var(--mp-color-brand-primary);
-  outline-offset: 2px;
+  outline: 3px solid #f97316;
+  outline-offset: 3px;
 }
 
 .viewAllArrow {
   display: inline-flex;
-  transition: transform var(--kj-mp-motion-instant, 150ms) ease-out;
+  transition: transform 180ms ease-out;
 }
 
 .viewAll:hover .viewAllArrow,
@@ -95,38 +143,11 @@
 .empty {
   margin: 20px 0 0;
   padding: 24px;
-  border: 1px dashed var(--mp-color-border-default);
-  border-radius: var(--kj-mp-radius-sm, 5px);
-  color: var(--mp-color-text-secondary);
-  font-size: var(--kj-mp-font-lg, 13px);
+  border: 1px dashed var(--mp-color-border-default, #e5e7eb);
+  border-radius: 8px;
+  color: var(--mp-color-text-secondary, #6b7280);
+  font-size: 13px;
   text-align: center;
-}
-
-@media (min-width: 768px) {
-  .section {
-    padding-block: 32px 40px;
-  }
-
-  .grid {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-    margin: 18px 0 0;
-    padding: 0;
-    overflow: visible;
-  }
-}
-
-@media (min-width: 1024px) {
-  .inner {
-    padding-inline: 24px;
-  }
-
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -135,6 +156,7 @@
     transition: none;
   }
 
+  .viewAll:hover,
   .viewAll:hover .viewAllArrow,
   .viewAll:focus-visible .viewAllArrow {
     transform: none;

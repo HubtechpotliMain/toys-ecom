@@ -1,25 +1,27 @@
-/**
- * Compact marketplace campaign card.
- * The square media contract keeps existing 1000×1000 category art usable.
+﻿/**
+ * Category Destination Card -- homepage Shop by Category.
+ * Big, clear "Shop Now" CTA on mobile; hover-enhanced on desktop.
  */
 
 .card {
-  --sbc-duration: var(--kj-mp-motion-instant, 150ms);
+  --sbc-duration: 200ms;
+  --sbc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
   display: grid;
-  grid-template-rows: auto 68px;
+  grid-template-rows: 1fr auto;
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--mp-color-border-default);
-  border-radius: var(--kj-mp-radius-sm, 5px);
-  background: var(--mp-color-surface-raised);
-  box-shadow: var(--shadow-soft);
-  color: var(--mp-color-text-primary);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  color: #1f2937;
   text-decoration: none;
   transition:
-    border-color var(--sbc-duration) ease-out,
-    box-shadow var(--sbc-duration) ease-out,
-    transform var(--sbc-duration) ease-out;
+    border-color var(--sbc-duration) var(--sbc-ease),
+    box-shadow var(--sbc-duration) var(--sbc-ease),
+    transform var(--sbc-duration) var(--sbc-ease);
 }
 
 .imageWrap {
@@ -27,7 +29,7 @@
   aspect-ratio: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--mp-color-surface-muted);
+  background: #f3f4f6;
 }
 
 .imageStage {
@@ -38,20 +40,20 @@
 .image {
   object-fit: contain;
   object-position: center;
-  transform: scale(1);
-  transition: transform var(--sbc-duration) ease-out;
+  padding: 4%;
+  transition: transform var(--sbc-duration) var(--sbc-ease);
 }
 
 .imagePlaceholder {
   position: absolute;
   inset: 0;
-  background: var(--mp-color-surface-muted);
+  background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
 }
 
 .imageShade {
   position: absolute;
-  inset: 45% 0 0;
-  background: linear-gradient(to bottom, transparent, hsl(var(--surface-ink) / 0.86));
+  inset: 50% 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55));
   pointer-events: none;
 }
 
@@ -61,122 +63,142 @@
   bottom: 10px;
   left: 12px;
   z-index: 1;
-  display: -webkit-box;
   margin: 0;
-  overflow: hidden;
-  color: var(--mp-color-text-inverse);
+  color: #ffffff;
   font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
-  font-size: var(--kj-mp-font-3xl, 16px);
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.2;
   letter-spacing: -0.01em;
   text-wrap: balance;
-  text-shadow: 0 1px 2px hsl(var(--surface-ink) / 0.6);
-  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
 }
 
+/* ── Body / footer ── */
 .body {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #ffffff;
   min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  padding: 8px 12px 10px;
-  background: var(--mp-color-surface-raised);
 }
 
-.meta {
+.bodyMeta {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
+  flex: 1 1 auto;
   overflow: hidden;
-  color: var(--mp-color-text-secondary);
-  font-size: var(--kj-mp-font-md, 12px);
-  font-weight: 400;
-  line-height: 1.25;
-  white-space: nowrap;
 }
 
 .footerTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2937;
+  white-space: nowrap;
   overflow: hidden;
-  color: var(--mp-color-text-primary);
   text-overflow: ellipsis;
+  display: block;
 }
 
-.separator {
-  flex: 0 0 auto;
-  color: var(--mp-color-border-strong);
+.productCount {
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
 }
 
-.meta > span:last-child {
-  flex: 0 0 auto;
-}
-
+/* ── Shop Now CTA ── */
 .cta {
-  width: fit-content;
-  margin: 0;
-  color: var(--mp-color-text-tertiary);
-  font-size: var(--kj-mp-font-sm, 11px);
-  font-weight: 500;
-  line-height: 1.2;
-  text-transform: uppercase;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid #f97316;
+  background: rgba(249, 115, 22, 0.08);
+  color: #f97316;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
   transition:
-    color var(--sbc-duration) ease-out,
-    transform var(--sbc-duration) ease-out;
+    background var(--sbc-duration) var(--sbc-ease),
+    color var(--sbc-duration) var(--sbc-ease),
+    border-color var(--sbc-duration) var(--sbc-ease),
+    transform var(--sbc-duration) var(--sbc-ease);
 }
 
+/* ── Hover / focus states ── */
 @media (hover: hover) {
   .card:hover {
-    border-color: var(--mp-color-border-strong);
-    box-shadow: var(--shadow-lift);
-    transform: translateY(-2px);
+    border-color: #f97316;
+    box-shadow: 0 8px 24px rgba(249, 115, 22, 0.18);
+    transform: translateY(-3px);
   }
 
   .card:hover .image {
-    transform: scale(1.025);
+    transform: scale(1.04);
   }
 
   .card:hover .cta {
-    color: var(--mp-color-text-primary);
+    background: #f97316;
+    color: #ffffff;
     transform: translateX(2px);
   }
 }
 
 .card:focus-visible {
-  outline: 3px solid var(--mp-color-brand-primary);
+  outline: 3px solid #f97316;
   outline-offset: 3px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.18);
 }
 
 .card:focus-visible .cta {
-  color: var(--mp-color-text-primary);
-  transform: translateX(2px);
+  background: #f97316;
+  color: #ffffff;
 }
 
-@media (max-width: 767px), (hover: none) {
+/* Mobile: CTA always filled */
+@media (max-width: 767px) {
   .cta {
-    color: var(--mp-color-text-primary);
+    background: #f97316;
+    color: #ffffff;
+    min-height: 38px;
+    font-size: 11px;
+    padding: 0 12px;
+  }
+
+  .imageTitle {
+    font-size: 13px;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+  }
+
+  .body {
+    padding: 8px 10px;
   }
 }
 
 @media (min-width: 768px) {
-  .card {
-    grid-template-rows: auto 72px;
-  }
-
   .imageTitle {
-    right: 16px;
+    right: 14px;
     bottom: 12px;
-    left: 16px;
-    font-size: var(--kj-mp-font-4xl, 24px);
-  }
-
-  .body {
-    padding-inline: 14px;
+    left: 14px;
+    font-size: 17px;
   }
 }
 
@@ -188,8 +210,14 @@
   }
 
   .card:hover,
-  .card:focus-visible,
-  .card:hover .image,
+  .card:focus-visible {
+    transform: none;
+  }
+
+  .card:hover .image {
+    transform: none;
+  }
+
   .card:hover .cta,
   .card:focus-visible .cta {
     transform: none;

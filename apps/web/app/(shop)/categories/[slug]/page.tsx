@@ -6,6 +6,7 @@ import { catalogApi, discoveryApi } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { CategoryHero, PlpToolbar, CategoryPagination } from '@/components/category';
 import { ProductGrid } from '@/components/products/ProductGrid';
+import { FilterSidebar } from '@/components/products/FilterSidebar';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd } from '@/lib/json-ld';
 import type { ProductFilter, SearchView } from '@repo/types';
@@ -166,24 +167,33 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           <PlpToolbar facets={facets} />
         </Suspense>
 
-        <div className={plpStyles.gridWrap}>
-          {products.length > 0 ? (
-            <ProductGrid products={products} variant="catalog" />
-          ) : (
-            <p className="rounded-xl border border-dashed border-border/70 bg-white py-12 text-center text-muted-foreground">
-              No products match these filters. Try clearing filters or browse another category.
-            </p>
-          )}
-        </div>
+        {/* Desktop split: sidebar + main */}
+        <div className={plpStyles.plpLayout}>
+          <aside className={plpStyles.sidebarCol} aria-label="Product filters">
+            <FilterSidebar brands={facets.brands} ages={facets.ages} />
+          </aside>
 
-        {category.meta ? (
-          <CategoryPagination
-            page={category.meta.page}
-            limit={category.meta.limit}
-            total={category.meta.total}
-            searchParams={sp}
-          />
-        ) : null}
+          <div className={plpStyles.mainCol}>
+            <div className={plpStyles.gridWrap}>
+              {products.length > 0 ? (
+                <ProductGrid products={products} variant="catalog" />
+              ) : (
+                <p className="rounded-xl border border-dashed border-border/70 bg-white py-12 text-center text-muted-foreground">
+                  No products match these filters. Try clearing filters or browse another category.
+                </p>
+              )}
+            </div>
+
+            {category.meta ? (
+              <CategoryPagination
+                page={category.meta.page}
+                limit={category.meta.limit}
+                total={category.meta.total}
+                searchParams={sp}
+              />
+            ) : null}
+          </div>
+        </div>
       </div>
     </div>
   );

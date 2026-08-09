@@ -1,20 +1,27 @@
+﻿/**
+ * PlpToolbar -- sort + filter controls for category PLP.
+ * Desktop: sticky right-aligned sort bar above grid.
+ * Mobile: sticky bottom-ish strip with equal Filter + Sort buttons (FirstCry style).
+ */
+
 .controls {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-/** Desktop sticky Sort / Filter under site header */
+/* Desktop: show only sort, hide on mobile */
 .desktopSlot {
   display: none;
   justify-content: flex-end;
   position: sticky;
-  top: 4rem;
+  top: var(--kj-mp-header-total, 4rem);
   z-index: 30;
-  margin: 8px 0 0;
-  padding: 10px 0;
+  margin: 0 0 12px;
+  padding: 8px 0;
   background: rgba(250, 248, 244, 0.92);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
 }
 
@@ -24,15 +31,15 @@
   }
 }
 
+/* Mobile: prominent sticky bar */
 .mobileSticky {
   position: sticky;
-  top: 4rem;
+  top: var(--kj-mp-header-total, 4rem);
   z-index: 30;
-  margin: 10px -16px 12px;
-  padding: 8px 16px;
-  background: rgba(250, 248, 244, 0.92);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  margin: 10px -16px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 @media (min-width: 1024px) {
@@ -43,28 +50,50 @@
 
 .mobileInner {
   display: flex;
-  justify-content: stretch;
+  align-items: stretch;
 }
 
+/* Each control takes half width on mobile */
 .mobileInner .controls {
   width: 100%;
+  gap: 0;
 }
 
-.mobileInner .sortLabel,
+.mobileInner .sortLabel {
+  flex: 1;
+  border-radius: 0;
+  border: none;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  background: transparent;
+  box-shadow: none;
+  justify-content: center;
+  min-height: 48px;
+  padding-inline: 12px 12px;
+}
+
 .mobileInner .filterBtn {
   flex: 1;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 48px;
+  justify-content: center;
+  font-weight: 600;
+  color: #374151;
 }
 
+/* Desktop sort label */
 .sortLabel {
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding-inline: 12px 28px;
+  min-height: 40px;
+  padding-inline: 14px 30px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.1);
   background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .sortIcon {
@@ -89,7 +118,7 @@
 
 .filterBtn {
   border-radius: 999px !important;
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .badge {
