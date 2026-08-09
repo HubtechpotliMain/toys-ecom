@@ -18,14 +18,41 @@ const ANIMATION_VARIANTS: Record<string, object> = {
   parallax: { initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 } },
 };
 
-function resolveHref(item: BannerItemDto): string | null {
+export function resolveHref(item: BannerItemDto): string | null {
   if (item.button1Link) return item.button1Link;
   if (item.linkUrl) return item.linkUrl;
   if (item.linkTargetId && item.linkType === 'product') return `/products/${item.linkTargetId}`;
   if (item.linkTargetId && item.linkType === 'category') return `/categories/${item.linkTargetId}`;
+  if (item.linkTargetId && item.linkType === 'subcategory') return `/categories/${item.linkTargetId}`;
   if (item.linkTargetId && item.linkType === 'brand') return `/brands/${item.linkTargetId}`;
   if (item.linkTargetId && item.linkType === 'collection') return `/collections/${item.linkTargetId}`;
   return null;
+}
+
+export function shouldOpenInNewTab(item: BannerItemDto, href: string | null = resolveHref(item)) {
+  if (!href) return false;
+
+  const normalizedHref = href.trim();
+  const isExternalUrl = /^(?:[a-z]+:)?\/\//i.test(normalizedHref) || /^(?:mailto:|tel:)/i.test(normalizedHref);
+  const isInternalRoute =
+    normalizedHref.startsWith('/') ||
+    normalizedHref.startsWith('?') ||
+    normalizedHref.startsWith('#') ||
+    normalizedHref.startsWith('https://') && typeof window !== 'undefined' && normalizedHref.startsWith(window.location.origin);
+
+  if (item.linkType === 'external' || isExternalUrl) {
+    return true;
+  }
+
+  if (isInternalRoute) {
+    return false;
+  }
+
+  if (item.linkType === 'product' || item.linkType === 'category' || item.linkType === 'subcategory' || item.linkType === 'brand' || item.linkType === 'collection') {
+    return false;
+  }
+
+  return item.openInNewTab && !isInternalRoute && !isExternalUrl;
 }
 
 function trackEvent(itemId: string, type: 'impression' | 'click') {
@@ -56,6 +83,8 @@ export function BannerCard({
 }: BannerCardProps) {
   const tracked = useRef(false);
   const href = resolveHref(item);
+  const shouldUseNewTab = shouldOpenInNewTab(item, href);
+  const linkAriaLabel = item.title || item.subtitle || item.badge || item.offerTag || 'Shop promotional banner';
   // Only darken when there's overlaid text to protect legibility for — many
   // banners are a single pre-designed image with the copy baked in, and an
   // unconditional tint on those just dims the admin's original photo.
@@ -204,23 +233,15 @@ export function BannerCard({
 
   if (!href) return content;
 
-  const isExternal = href.startsWith('http');
-  if (isExternal || item.openInNewTab) {
-    return (
-      <a
-        href={href}
-        target={item.openInNewTab || isExternal ? '_blank' : undefined}
-        rel={item.openInNewTab || isExternal ? 'noopener noreferrer' : undefined}
-        onClick={() => trackEvent(item.id, 'click')}
-        className="block"
-      >
-        {content}
-      </a>
-    );
-  }
-
   return (
-    <Link href={href} onClick={() => trackEvent(item.id, 'click')} className="block">
+    <Link
+      href={href}
+      onClick={() => trackEvent(item.id, 'click')}
+      className="block"
+      target={shouldUseNewTab ? '_blank' : undefined}
+      rel={shouldUseNewTab ? 'noopener noreferrer' : undefined}
+      aria-label={linkAriaLabel}
+    >
       {content}
     </Link>
   );
