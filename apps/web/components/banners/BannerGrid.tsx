@@ -23,9 +23,14 @@ export function BannerGrid({ items, layout, priorityFirst = false, className }: 
 
   if (layout === 'masonry') {
     return (
-      <div className={cn('columns-1 gap-3 sm:columns-2 lg:columns-3', className)}>
+      <div
+        className={cn(
+          'w-full min-w-0 max-w-full columns-1 gap-3 sm:columns-2 lg:columns-3',
+          className,
+        )}
+      >
         {items.map((item, i) => (
-          <div key={item.id} className="mb-3 break-inside-avoid">
+          <div key={item.id} className="mb-3 min-w-0 max-w-full break-inside-avoid">
             <BannerCard
               item={item}
               priority={priorityFirst && i === 0}
@@ -41,7 +46,7 @@ export function BannerGrid({ items, layout, priorityFirst = false, className }: 
   return (
     <div
       className={cn(
-        'grid gap-3',
+        'grid w-full min-w-0 max-w-full gap-3',
         cols === 2 && 'grid-cols-1 md:grid-cols-2',
         cols === 3 && 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
         cols === 4 && 'grid-cols-2 lg:grid-cols-4',
@@ -49,12 +54,13 @@ export function BannerGrid({ items, layout, priorityFirst = false, className }: 
       )}
     >
       {items.map((item, i) => (
-        <BannerCard
-          key={item.id}
-          item={item}
-          priority={priorityFirst && i === 0}
-          aspectClassName="aspect-[4/3] md:aspect-[16/10]"
-        />
+        <div key={item.id} className="min-w-0 max-w-full">
+          <BannerCard
+            item={item}
+            priority={priorityFirst && i === 0}
+            aspectClassName="aspect-[4/3] md:aspect-[16/10]"
+          />
+        </div>
       ))}
     </div>
   );

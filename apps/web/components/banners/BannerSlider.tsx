@@ -76,7 +76,7 @@ export function BannerSlider({
 
   return (
     <div
-      className={cn('relative', className)}
+      className={cn('relative w-full min-w-0 max-w-full overflow-hidden', className)}
       onMouseEnter={() => cfg.pauseOnHover && setPaused(true)}
       onMouseLeave={() => cfg.pauseOnHover && setPaused(false)}
       onTouchStart={
@@ -97,14 +97,14 @@ export function BannerSlider({
       }
     >
       <div
-        className="flex transition-transform ease-out"
+        className="flex w-full min-w-0 transition-transform ease-out"
         style={{
           transform: `translateX(-${index * 100}%)`,
           transitionDuration: `${cfg.transitionSpeed}ms`,
         }}
       >
         {items.map((item, i) => (
-          <div key={item.id} className="w-full shrink-0">
+          <div key={item.id} className="w-full min-w-0 shrink-0">
             <BannerCard
               item={item}
               priority={priorityFirst && i === 0}
