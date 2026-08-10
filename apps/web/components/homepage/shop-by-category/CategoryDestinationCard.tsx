@@ -35,11 +35,9 @@ function formatProductCount(count: number): string {
 function CategoryMedia({
   src,
   priority,
-  label,
 }: {
   src: string | null | undefined;
   priority: boolean;
-  label: string;
 }) {
   return (
     <div className={styles.imageWrap}>
@@ -60,8 +58,6 @@ function CategoryMedia({
           <div className={styles.imagePlaceholder} aria-hidden />
         )}
       </div>
-      <div className={styles.imageShade} aria-hidden />
-      <h3 className={styles.imageTitle}>{label}</h3>
     </div>
   );
 }
@@ -81,16 +77,13 @@ export function CategoryDestinationCard({
       aria-label={`Shop ${label} — ${countLabel}`}
       className={styles.card}
     >
-      <CategoryMedia src={category.image} priority={priority} label={label} />
+      <CategoryMedia src={category.image} priority={priority} />
 
       <div className={styles.body}>
         <div className={styles.bodyMeta}>
           <span className={styles.footerTitle}>{label}</span>
           <span className={styles.productCount}>{countLabel}</span>
         </div>
-        <span className={styles.cta} aria-hidden>
-          Shop Now →
-        </span>
       </div>
     </Link>
   );
