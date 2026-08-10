@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { DiscoveryService } from './discovery.service';
@@ -81,5 +81,24 @@ export class DiscoveryController {
     @Body() body: { products: Array<{ productId: string; sortOrder: number }> },
   ) {
     return this.discovery.setDimensionProducts(id, body.products ?? []);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('catalog:read')
+  @Get('admin/discovery-dimensions/product/:productId/memberships')
+  getProductMemberships(@Param('productId') productId: string) {
+    return this.discovery.getProductMemberships(productId);
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('catalog:write')
+  @Put('admin/discovery-dimensions/product/:productId/memberships')
+  setProductMemberships(
+    @Param('productId') productId: string,
+    @Body() body: { dimensionIds: string[] },
+  ) {
+    return this.discovery.setProductMemberships(productId, body.dimensionIds ?? []);
   }
 }

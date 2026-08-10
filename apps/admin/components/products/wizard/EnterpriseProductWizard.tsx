@@ -63,6 +63,7 @@ import {
   type WizardUiMode,
 } from './wizard-prefs';
 import { VariantBuilder, type VariantBuilderHandle } from './VariantBuilder';
+import { DiscoveryStep } from './DiscoveryStep';
 import { Star } from 'lucide-react';
 import { cn } from '@repo/ui/utils';
 
@@ -2904,6 +2905,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   </Button>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            {/* DISCOVERY & MERCHANDISING */}
+            <TabsContent value="discovery">
+              <DiscoveryStep
+                productId={productId}
+                basePrice={basePrice}
+              />
             </TabsContent>
 
             {/* CUSTOMER VIEW */}

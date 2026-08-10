@@ -115,6 +115,32 @@ export class DiscoveryRepository {
     });
   }
 
+  listDimensionIdsByProduct(productId: string) {
+    return this.db
+      .select({ dimensionId: discoveryDimensionProducts.dimensionId })
+      .from(discoveryDimensionProducts)
+      .where(eq(discoveryDimensionProducts.productId, productId));
+  }
+
+  addProductToDimension(dimensionId: string, productId: string, sortOrder = 0) {
+    return this.db
+      .insert(discoveryDimensionProducts)
+      .values({ dimensionId, productId, sortOrder })
+      .onConflictDoNothing()
+      .returning();
+  }
+
+  removeProductFromDimension(dimensionId: string, productId: string) {
+    return this.db
+      .delete(discoveryDimensionProducts)
+      .where(
+        and(
+          eq(discoveryDimensionProducts.dimensionId, dimensionId),
+          eq(discoveryDimensionProducts.productId, productId),
+        ),
+      );
+  }
+
   listProductsByAgeBand(ageMinMonths: number, ageMaxMonths: number, limit: number, offset: number) {
     return this.db
       .select()
