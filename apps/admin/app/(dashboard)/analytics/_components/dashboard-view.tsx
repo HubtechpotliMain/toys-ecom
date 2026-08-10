@@ -81,6 +81,9 @@ export function AnalyticsDashboardView({ slug, title }: { slug: string; title: s
       const res = await analyticsPlatformApi.dashboard(slug, days);
       return res.data as DashboardPayload;
     },
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 5 * 60_000,
   });
 
   if (isError) {

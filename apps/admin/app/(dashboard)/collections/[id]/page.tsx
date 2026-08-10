@@ -10,9 +10,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { FormInput, FormTextarea, FormSelect } from '@/components/forms';
 import { collectionsApi, mediaApi, productsApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 interface CollectionForm {
   name: string;
@@ -84,6 +86,10 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
+      toast.success('Collection saved successfully');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Failed to save collection — ${getQueryErrorMessage(err)}`);
     },
   });
 
@@ -93,6 +99,12 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
         id,
         [...selectedProducts].map((productId, sortOrder) => ({ productId, sortOrder })),
       ),
+    onSuccess: () => {
+      toast.success('Product list updated');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Failed to update products — ${getQueryErrorMessage(err)}`);
+    },
   });
 
   if (isLoading) return <p className="text-muted-foreground">Loading…</p>;

@@ -12,6 +12,7 @@ import { brandsApi, mediaApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 export default function NewBrandPage() {
   const router = useRouter();
@@ -56,11 +57,14 @@ export default function NewBrandPage() {
     },
     onSuccess: (id) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.brands.all });
+      toast.success('Brand created successfully');
       if (id) router.push(`/brands/${id}/edit`);
       else router.push('/brands');
     },
     onError: (err: unknown) => {
-      setErrorMessage(getQueryErrorMessage(err));
+      const msg = getQueryErrorMessage(err);
+      setErrorMessage(msg);
+      toast.error(`Failed to create brand — ${msg}`);
     },
   });
 

@@ -11,8 +11,10 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { marketingApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface CouponRow {
   id: string;
@@ -79,12 +81,20 @@ export default function MarketingCouponsPage() {
       const res = await marketingApi.listCoupons({ q: search || undefined, limit: 50 });
       return (res.data ?? []) as CouponRow[];
     },
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       marketingApi.updateCoupon(id, { isActive: !isActive }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.marketing.coupons.all }),
+    onSuccess: (_, { isActive }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.marketing.coupons.all });
+      toast.success(isActive ? 'Coupon deactivated' : 'Coupon activated');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Failed to update coupon — ${getQueryErrorMessage(err)}`);
+    },
   });
 
   return (

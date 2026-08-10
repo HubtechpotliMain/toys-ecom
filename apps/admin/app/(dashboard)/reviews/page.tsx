@@ -8,8 +8,10 @@ import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@repo/ui/button';
 import { reviewsApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface ReviewRow {
   id: string;
@@ -36,7 +38,13 @@ export default function ReviewsPage() {
   const moderate = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'approved' | 'rejected' }) =>
       reviewsApi.moderate(id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+    onSuccess: (_, { status }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
+      toast.success(`Review ${status}`);
+    },
+    onError: (err: unknown) => {
+      toast.error(`Moderation failed — ${getQueryErrorMessage(err)}`);
+    },
   });
 
   const columns: ColumnDef<ReviewRow>[] = [

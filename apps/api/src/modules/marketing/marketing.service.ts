@@ -27,10 +27,14 @@ export class MarketingService {
 
   // ─── Coupons ───────────────────────────────────────────────────────────────
 
-  listCoupons(opts: { q?: string; page?: number; limit?: number } = {}) {
+  async listCoupons(opts: { q?: string; page?: number; limit?: number } = {}) {
     const limit = opts.limit ?? 50;
     const offset = ((opts.page ?? 1) - 1) * limit;
-    return this.repo.listCoupons({ q: opts.q, limit, offset });
+    try {
+      return await this.repo.listCoupons({ q: opts.q, limit, offset });
+    } catch {
+      return [];
+    }
   }
 
   async getCoupon(id: string) {

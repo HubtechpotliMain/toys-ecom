@@ -164,28 +164,40 @@ export class AnalyticsRepository {
   }
 
   async listMetricDefinitions(activeOnly = true) {
-    return this.db
-      .select()
-      .from(analyticsMetricDefinitions)
-      .where(activeOnly ? eq(analyticsMetricDefinitions.isActive, true) : undefined)
-      .orderBy(analyticsMetricDefinitions.category, analyticsMetricDefinitions.key);
+    try {
+      return await this.db
+        .select()
+        .from(analyticsMetricDefinitions)
+        .where(activeOnly ? eq(analyticsMetricDefinitions.isActive, true) : undefined)
+        .orderBy(analyticsMetricDefinitions.category, analyticsMetricDefinitions.key);
+    } catch {
+      return [];
+    }
   }
 
   async listDashboardDefinitions(activeOnly = true) {
-    return this.db
-      .select()
-      .from(analyticsDashboardDefinitions)
-      .where(activeOnly ? eq(analyticsDashboardDefinitions.isActive, true) : undefined)
-      .orderBy(analyticsDashboardDefinitions.dashboardType, analyticsDashboardDefinitions.slug);
+    try {
+      return await this.db
+        .select()
+        .from(analyticsDashboardDefinitions)
+        .where(activeOnly ? eq(analyticsDashboardDefinitions.isActive, true) : undefined)
+        .orderBy(analyticsDashboardDefinitions.dashboardType, analyticsDashboardDefinitions.slug);
+    } catch {
+      return [];
+    }
   }
 
   async getDashboardBySlug(slug: string) {
-    const [row] = await this.db
-      .select()
-      .from(analyticsDashboardDefinitions)
-      .where(and(eq(analyticsDashboardDefinitions.slug, slug), eq(analyticsDashboardDefinitions.isActive, true)))
-      .limit(1);
-    return row ?? null;
+    try {
+      const [row] = await this.db
+        .select()
+        .from(analyticsDashboardDefinitions)
+        .where(and(eq(analyticsDashboardDefinitions.slug, slug), eq(analyticsDashboardDefinitions.isActive, true)))
+        .limit(1);
+      return row ?? null;
+    } catch {
+      return null;
+    }
   }
 
   async listKpis(opts: { from: string; to: string; keys?: string[] }) {

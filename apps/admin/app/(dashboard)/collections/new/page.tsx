@@ -12,8 +12,10 @@ import { FileUpload } from '@repo/ui/file-upload';
 import { PageHeader } from '@/components/page-header';
 import { FormInput, FormTextarea, FormSelect } from '@/components/forms';
 import { collectionsApi, mediaApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 interface CollectionForm {
   name: string;
@@ -59,7 +61,11 @@ export default function NewCollectionPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
+      toast.success('Collection created successfully');
       router.push('/collections');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Failed to create collection — ${getQueryErrorMessage(err)}`);
     },
   });
 

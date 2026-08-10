@@ -72,10 +72,12 @@ export function ReviewModePanel({
 export function PublishSuccessScreen({
   productName,
   viewHref,
+  editHref,
   onUploadAnother,
 }: {
   productName?: string;
   viewHref: string;
+  editHref?: string;
   onUploadAnother: () => void;
 }) {
   return (
@@ -91,7 +93,12 @@ export function PublishSuccessScreen({
         <Button type="button" asChild>
           <a href={viewHref}>View Product</a>
         </Button>
-        <Button type="button" variant="outline" onClick={onUploadAnother}>
+        {editHref ? (
+          <Button type="button" variant="outline" asChild>
+            <a href={editHref}>Continue Editing</a>
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" onClick={onUploadAnother}>
           Upload Another
         </Button>
       </CardContent>
