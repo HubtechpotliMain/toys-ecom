@@ -15,6 +15,7 @@ import {
 import { categoriesApi, mediaApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 export default function NewCategoryPage() {
   const router = useRouter();
@@ -67,13 +68,14 @@ export default function NewCategoryPage() {
     },
     onSuccess: (id) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
+      toast.success('Category created successfully');
       if (id) router.push(`/categories/${id}/edit`);
       else router.push('/categories');
     },
     onError: (err: unknown) => {
-      const message =
-        err instanceof Error ? err.message : 'Could not create category.';
+      const message = err instanceof Error ? err.message : 'Could not create category.';
       setErrorMessage(message);
+      toast.error(`Failed to create category — ${message}`);
     },
   });
 

@@ -1313,10 +1313,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   if (productQ.isError) return <ErrorState onRetry={() => productQ.refetch()} />;
 
   if (publishSuccess && productId) {
+    const storefrontBase = (process.env.NEXT_PUBLIC_STOREFRONT_URL ?? process.env.NEXT_PUBLIC_WEB_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+    const storefrontSlug = productQ.data?.slug ?? slug;
     return (
       <PublishSuccessScreen
         productName={name}
-        viewHref={`/products/${productId}`}
+        viewHref={storefrontSlug ? `${storefrontBase}/products/${storefrontSlug}` : `${storefrontBase}/products`}
+        editHref={`/products/${productId}`}
         onUploadAnother={() => {
           router.push('/products/new');
         }}

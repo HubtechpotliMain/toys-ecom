@@ -12,8 +12,10 @@ import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { inventoryApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 interface InventoryRow {
   id: string;
@@ -88,6 +90,10 @@ export default function InventoryPage() {
       setChange('');
       setNotes('');
       await queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all });
+      toast.success('Inventory adjusted successfully');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Adjustment failed — ${getQueryErrorMessage(err)}`);
     },
   });
 

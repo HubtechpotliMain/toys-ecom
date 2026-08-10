@@ -17,6 +17,7 @@ import { bannerSlotsApi, mediaApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 export default function NewBannerSlotPage() {
   const router = useRouter();
@@ -46,9 +47,14 @@ export default function NewBannerSlotPage() {
     },
     onSuccess: (id) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.banners.all });
+      toast.success('Banner slot created successfully');
       router.push(`/banners/${id}/edit`);
     },
-    onError: (err: unknown) => setErrorMessage(getQueryErrorMessage(err)),
+    onError: (err: unknown) => {
+      const msg = getQueryErrorMessage(err);
+      setErrorMessage(msg);
+      toast.error(`Failed to create banner — ${msg}`);
+    },
   });
 
   return (

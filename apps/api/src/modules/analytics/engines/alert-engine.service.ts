@@ -53,12 +53,17 @@ export class AlertEngineService implements OnModuleInit {
     });
   }
 
-  listRules(activeOnly = false) {
-    return this.db
-      .select()
-      .from(analyticsAlertRules)
-      .where(activeOnly ? eq(analyticsAlertRules.isActive, true) : undefined)
-      .orderBy(analyticsAlertRules.name);
+  async listRules(activeOnly = false) {
+    try {
+      return await this.db
+        .select()
+        .from(analyticsAlertRules)
+        .where(activeOnly ? eq(analyticsAlertRules.isActive, true) : undefined)
+        .orderBy(analyticsAlertRules.name);
+    } catch (err) {
+      this.logger.warn(`listRules skipped: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    }
   }
 
   async updateRule(
@@ -83,14 +88,19 @@ export class AlertEngineService implements OnModuleInit {
     return row;
   }
 
-  listEvents(opts?: { status?: string; limit?: number }) {
+  async listEvents(opts?: { status?: string; limit?: number }) {
     const limit = Math.min(opts?.limit ?? 50, 200);
-    return this.db
-      .select()
-      .from(analyticsAlertEvents)
-      .where(opts?.status ? eq(analyticsAlertEvents.status, opts.status) : undefined)
-      .orderBy(desc(analyticsAlertEvents.createdAt))
-      .limit(limit);
+    try {
+      return await this.db
+        .select()
+        .from(analyticsAlertEvents)
+        .where(opts?.status ? eq(analyticsAlertEvents.status, opts.status) : undefined)
+        .orderBy(desc(analyticsAlertEvents.createdAt))
+        .limit(limit);
+    } catch (err) {
+      this.logger.warn(`listEvents skipped: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    }
   }
 
   async acknowledge(id: string, adminUserId: string) {

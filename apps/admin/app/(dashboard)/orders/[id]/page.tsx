@@ -10,9 +10,11 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { fulfillmentApi, ordersApi, shippingApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -66,6 +68,10 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     onSuccess: async () => {
       setNotes('');
       await invalidate();
+      toast.success('Order status updated');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Status update failed — ${getQueryErrorMessage(err)}`);
     },
   });
 
@@ -76,36 +82,47 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     onSuccess: async () => {
       setNotes('');
       await invalidate();
+      toast.success('Order cancelled');
+    },
+    onError: (err: unknown) => {
+      toast.error(`Cancel failed — ${getQueryErrorMessage(err)}`);
     },
   });
 
   const allocateMutation = useMutation({
     mutationFn: () => fulfillmentApi.allocate(id),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Stock allocated'); },
+    onError: (err: unknown) => { toast.error(`Allocation failed — ${getQueryErrorMessage(err)}`); },
   });
   const startPackMutation = useMutation({
     mutationFn: () => fulfillmentApi.startPack(id),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Packing started'); },
+    onError: (err: unknown) => { toast.error(`Start pack failed — ${getQueryErrorMessage(err)}`); },
   });
   const completePackMutation = useMutation({
     mutationFn: () => fulfillmentApi.completePack(id, { qualityChecked: true }),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Packing complete'); },
+    onError: (err: unknown) => { toast.error(`Complete pack failed — ${getQueryErrorMessage(err)}`); },
   });
   const createShipmentMutation = useMutation({
     mutationFn: () => shippingApi.createShipment(id),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Shipment created'); },
+    onError: (err: unknown) => { toast.error(`Create shipment failed — ${getQueryErrorMessage(err)}`); },
   });
   const assignAwbMutation = useMutation({
     mutationFn: (courierId: number) => shippingApi.assignAwb(id, courierId),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('AWB assigned'); },
+    onError: (err: unknown) => { toast.error(`AWB assignment failed — ${getQueryErrorMessage(err)}`); },
   });
   const labelMutation = useMutation({
     mutationFn: () => shippingApi.generateLabel(id),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Shipping label generated'); },
+    onError: (err: unknown) => { toast.error(`Label generation failed — ${getQueryErrorMessage(err)}`); },
   });
   const markShippedMutation = useMutation({
     mutationFn: () => shippingApi.markShipped(id),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Order marked as shipped'); },
+    onError: (err: unknown) => { toast.error(`Mark shipped failed — ${getQueryErrorMessage(err)}`); },
   });
 
   if (isError) {

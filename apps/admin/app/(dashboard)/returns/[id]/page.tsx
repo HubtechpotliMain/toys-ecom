@@ -10,9 +10,11 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { returnsApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 type Disposition = 'restock' | 'damaged' | 'discard' | 'repair';
 
@@ -56,13 +58,29 @@ export default function ReturnDetailPage({ params }: { params: Promise<{ id: str
     },
   });
 
-  const approve = useMutation({ mutationFn: () => returnsApi.approve(id), onSuccess: invalidate });
+  const errHandler = (label: string) => (err: unknown) => {
+    toast.error(`${label} failed — ${getQueryErrorMessage(err)}`);
+  };
+  const approve = useMutation({
+    mutationFn: () => returnsApi.approve(id),
+    onSuccess: async () => { await invalidate(); toast.success('Return approved'); },
+    onError: errHandler('Approve'),
+  });
   const reject = useMutation({
     mutationFn: () => returnsApi.reject(id, rejectReason || 'Rejected by admin'),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Return rejected'); },
+    onError: errHandler('Reject'),
   });
-  const pickup = useMutation({ mutationFn: () => returnsApi.pickup(id), onSuccess: invalidate });
-  const receive = useMutation({ mutationFn: () => returnsApi.receive(id), onSuccess: invalidate });
+  const pickup = useMutation({
+    mutationFn: () => returnsApi.pickup(id),
+    onSuccess: async () => { await invalidate(); toast.success('Pickup scheduled'); },
+    onError: errHandler('Pickup'),
+  });
+  const receive = useMutation({
+    mutationFn: () => returnsApi.receive(id),
+    onSuccess: async () => { await invalidate(); toast.success('Return received'); },
+    onError: errHandler('Receive'),
+  });
   const qc = useMutation({
     mutationFn: () =>
       returnsApi.qc(id, {
@@ -72,11 +90,13 @@ export default function ReturnDetailPage({ params }: { params: Promise<{ id: str
         })),
         qcNotes: 'QC completed in admin',
       }),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('QC completed'); },
+    onError: errHandler('QC'),
   });
   const refund = useMutation({
     mutationFn: () => returnsApi.refund(id, { refundMethod: 'original' }),
-    onSuccess: invalidate,
+    onSuccess: async () => { await invalidate(); toast.success('Refund issued'); },
+    onError: errHandler('Refund'),
   });
 
   if (isError) {

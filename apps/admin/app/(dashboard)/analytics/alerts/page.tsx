@@ -29,6 +29,8 @@ export default function AnalyticsAlertsPage() {
         isActive: boolean;
       }>) ?? [];
     },
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const events = useQuery({
@@ -44,6 +46,8 @@ export default function AnalyticsAlertsPage() {
         createdAt: string;
       }>) ?? [];
     },
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const evaluate = useMutation({
@@ -63,15 +67,6 @@ export default function AnalyticsAlertsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.analyticsPlatform.alerts() }),
   });
 
-  if (rules.isError || events.isError) {
-    return (
-      <>
-        <PageHeader title="Alerts" />
-        <ErrorState onRetry={() => { void rules.refetch(); void events.refetch(); }} />
-      </>
-    );
-  }
-
   return (
     <>
       <PageHeader
@@ -90,20 +85,34 @@ export default function AnalyticsAlertsPage() {
             <CardTitle className="text-base">Alert rules</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-2 text-sm">
-              {(rules.data ?? []).map((r) => (
-                <li key={r.id} className="flex justify-between gap-2 border-b py-2">
-                  <div>
-                    <div className="font-medium">{r.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {r.metricKey} {r.operator} {r.threshold} · {r.severity}
-                      {!r.isActive ? ' · inactive' : ''}
+            {rules.isError ? (
+              <ErrorState
+                message="Could not load alert rules"
+                onRetry={() => void rules.refetch()}
+              />
+            ) : rules.isLoading ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded bg-muted" />)}
+              </div>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {(rules.data ?? []).map((r) => (
+                  <li key={r.id} className="flex justify-between gap-2 border-b py-2">
+                    <div>
+                      <div className="font-medium">{r.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {r.metricKey} {r.operator} {r.threshold} · {r.severity}
+                        {!r.isActive ? ' · inactive' : ''}
+                      </div>
                     </div>
-                  </div>
-                  <StatusBadge status={r.alertType} />
-                </li>
-              ))}
-            </ul>
+                    <StatusBadge status={r.alertType} />
+                  </li>
+                ))}
+                {(rules.data ?? []).length === 0 && (
+                  <li className="py-4 text-center text-muted-foreground">No alert rules configured yet.</li>
+                )}
+              </ul>
+            )}
           </CardContent>
         </Card>
 
@@ -112,33 +121,44 @@ export default function AnalyticsAlertsPage() {
             <CardTitle className="text-base">Recent alerts</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-3 text-sm">
-              {(events.data ?? []).map((e) => (
-                <li key={e.id} className="border-b py-2">
-                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{e.title}</span>
-                    <StatusBadge status={e.status} />
-                  </div>
-                  <p className="text-muted-foreground">{e.message}</p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{formatDateTime(e.createdAt)}</span>
-                    {e.status === 'open' && (
-                      <>
-                        <Button size="sm" variant="outline" onClick={() => ack.mutate(e.id)}>
-                          Ack
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => resolve.mutate(e.id)}>
-                          Resolve
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </li>
-              ))}
-              {!events.data?.length && (
-                <li className="text-muted-foreground">No alerts fired yet</li>
-              )}
-            </ul>
+            {events.isError ? (
+              <ErrorState
+                message="Could not load recent alerts"
+                onRetry={() => void events.refetch()}
+              />
+            ) : events.isLoading ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <div key={i} className="h-14 animate-pulse rounded bg-muted" />)}
+              </div>
+            ) : (
+              <ul className="space-y-3 text-sm">
+                {(events.data ?? []).map((e) => (
+                  <li key={e.id} className="border-b py-2">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">{e.title}</span>
+                      <StatusBadge status={e.status} />
+                    </div>
+                    <p className="text-muted-foreground">{e.message}</p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">{formatDateTime(e.createdAt)}</span>
+                      {e.status === 'open' && (
+                        <>
+                          <Button size="sm" variant="outline" onClick={() => ack.mutate(e.id)}>
+                            Ack
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => resolve.mutate(e.id)}>
+                            Resolve
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                ))}
+                {!events.data?.length && (
+                  <li className="py-4 text-center text-muted-foreground">No alerts fired yet</li>
+                )}
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>

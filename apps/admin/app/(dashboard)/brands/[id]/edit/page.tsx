@@ -13,6 +13,7 @@ import { brandsApi, mediaApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { toast } from 'sonner';
 
 export default function EditBrandPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -87,9 +88,12 @@ export default function EditBrandPage({ params }: { params: Promise<{ id: string
       setErrorMessage(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.brands.all });
       await queryClient.invalidateQueries({ queryKey: queryKeys.brands.detail(id) });
+      toast.success('Brand saved successfully');
     },
     onError: (err: unknown) => {
-      setErrorMessage(getQueryErrorMessage(err));
+      const msg = getQueryErrorMessage(err);
+      setErrorMessage(msg);
+      toast.error(`Failed to save brand — ${msg}`);
     },
   });
 
