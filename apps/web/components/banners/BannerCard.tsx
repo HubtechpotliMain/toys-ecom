@@ -33,26 +33,54 @@ export function shouldOpenInNewTab(item: BannerItemDto, href: string | null = re
   if (!href) return false;
 
   const normalizedHref = href.trim();
-  const isExternalUrl = /^(?:[a-z]+:)?\/\//i.test(normalizedHref) || /^(?:mailto:|tel:)/i.test(normalizedHref);
-  const isInternalRoute =
+
+  // Relative paths and anchors are always same-tab
+  const isRelative =
     normalizedHref.startsWith('/') ||
     normalizedHref.startsWith('?') ||
-    normalizedHref.startsWith('#') ||
-    normalizedHref.startsWith('https://') && typeof window !== 'undefined' && normalizedHref.startsWith(window.location.origin);
+    normalizedHref.startsWith('#');
 
-  if (item.linkType === 'external' || isExternalUrl) {
+  if (isRelative) return false;
+
+  // Named internal link types are always same-tab
+  const isInternalType =
+    item.linkType === 'product' ||
+    item.linkType === 'category' ||
+    item.linkType === 'subcategory' ||
+    item.linkType === 'brand' ||
+    item.linkType === 'collection';
+
+  if (isInternalType) return false;
+
+  // Explicitly marked external → new tab
+  if (item.linkType === 'external') return true;
+
+  // Absolute URL: same-origin stays in same tab, truly external opens new tab.
+  // Use NEXT_PUBLIC_STORE_DOMAIN (available on both server and client) so SSR
+  // and client render agree and there is no hydration mismatch.
+  const hasProtocol = /^[a-z][a-z\d+\-.]*:\/\//i.test(normalizedHref);
+  if (hasProtocol) {
+    try {
+      const url = new URL(normalizedHref);
+      const STORE_DOMAINS = (process.env.NEXT_PUBLIC_STORE_DOMAIN ?? '')
+        .split(',')
+        .map((d) => d.trim())
+        .filter(Boolean);
+      const isStoreDomain = STORE_DOMAINS.some(
+        (d) => url.hostname === d || url.hostname.endsWith(`.${d}`),
+      );
+      if (isStoreDomain) return false;
+    } catch {
+      // unparseable — treat as external
+    }
     return true;
   }
 
-  if (isInternalRoute) {
-    return false;
-  }
+  // mailto:, tel:, etc. — new tab
+  if (/^(?:mailto:|tel:|sms:)/i.test(normalizedHref)) return true;
 
-  if (item.linkType === 'product' || item.linkType === 'category' || item.linkType === 'subcategory' || item.linkType === 'brand' || item.linkType === 'collection') {
-    return false;
-  }
-
-  return item.openInNewTab && !isInternalRoute && !isExternalUrl;
+  // custom/unknown — respect the openInNewTab flag
+  return item.openInNewTab === true;
 }
 
 function trackEvent(itemId: string, type: 'impression' | 'click') {
