@@ -27,7 +27,7 @@ function RightPanel() {
   });
 
   return (
-    <div className="flex min-w-[600px] gap-8 border-l border-gray-100 pl-6">
+    <div className="flex min-w-0 flex-wrap gap-6 border-l border-gray-100 pl-6">
       {/* Shop by Age */}
       <div className="min-w-[130px]">
         <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400">
@@ -175,11 +175,10 @@ export function AllCategoriesMegaMenu() {
         />
       </button>
 
-      {/* Dropdown panel */}
+      {/* Dropdown panel — max-w-[min(900px,calc(100vw-2rem))] prevents viewport overflow */}
       {open && (
         <div
-          className="absolute left-0 top-full z-[2000] flex rounded-b-lg border border-t-0 border-gray-200 bg-white shadow-2xl"
-          style={{ minWidth: 900 }}
+          className="absolute left-0 top-full z-[2000] flex w-[min(900px,calc(100vw-2rem))] rounded-b-lg border border-t-0 border-gray-200 bg-white shadow-2xl"
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
           role="dialog"
@@ -211,9 +210,9 @@ export function AllCategoriesMegaMenu() {
           </nav>
 
           {/* Center — subcategory columns for active category */}
-          <div className="flex flex-1 gap-8 p-6">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-6 overflow-hidden p-6">
             {activeItem.columns.length > 0 ? (
-              <div className="flex gap-8">
+              <div className="flex min-w-0 flex-wrap gap-6">
                 {activeItem.columns.map((col) => (
                   <div key={col.title} className="min-w-[140px]">
                     <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400">

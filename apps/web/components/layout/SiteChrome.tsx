@@ -10,6 +10,7 @@ import { ScrollProgress } from '@repo/ui/patterns/scroll-progress';
 import { SiteChromeProvider } from '@/components/layout/footer/SiteChromeContext';
 import { fetchSiteChrome } from '@/lib/site-chrome';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { MobileDiscoveryGrid } from '@/components/layout/mobile-discovery/MobileDiscoveryGrid';
 
 export async function SiteChrome({ children }: { children: React.ReactNode }) {
   const chrome = await fetchSiteChrome();
@@ -21,6 +22,8 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col">
         <AnnouncementBarClient />
         <Header />
+        {/* Mobile-only discovery grid — sits below sticky header, scrolls with page */}
+        <MobileDiscoveryGrid />
         <main id="main-content" className="flex-1" tabIndex={-1}>
           {children}
         </main>

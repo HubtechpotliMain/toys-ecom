@@ -1,0 +1,166 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { LayoutGrid, Baby, IndianRupee, Tag, Star, Zap } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AGE_BANDS, PRICE_BANDS, CATEGORY_NAV } from '@/lib/navigation';
+import { MobileDiscoverySheet } from './MobileDiscoverySheet';
+
+const catalogApiBase = () =>
+  (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1').replace(/\/v1$/, '/v1');
+
+async function fetchBrands() {
+  const res = await fetch(`${catalogApiBase()}/brands?limit=16`);
+  if (!res.ok) return [];
+  const json = (await res.json()) as { data?: { name: string; slug: string }[] };
+  return json.data ?? [];
+}
+
+type SheetKey = 'categories' | 'age' | 'price' | 'brands' | null;
+
+const TILES = [
+  { key: 'categories' as SheetKey, label: 'All Categories', Icon: LayoutGrid, color: 'bg-amber-50 text-amber-700 border-amber-200' },
+  { key: 'age' as SheetKey,        label: 'By Age',          Icon: Baby,       color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  { key: 'price' as SheetKey,      label: 'By Price',        Icon: IndianRupee,color: 'bg-green-50 text-green-700 border-green-200' },
+  { key: 'brands' as SheetKey,     label: 'Brands',          Icon: Tag,        color: 'bg-purple-50 text-purple-700 border-purple-200' },
+  { key: null,                      label: 'Best Sellers',    Icon: Star,       color: 'bg-rose-50 text-rose-700 border-rose-200', href: '/collections/best-sellers' },
+  { key: null,                      label: 'Offers 🔥',       Icon: Zap,        color: 'bg-orange-50 text-orange-700 border-orange-200', href: '/collections/offers' },
+];
+
+export function MobileDiscoveryGrid() {
+  const [active, setActive] = useState<SheetKey>(null);
+
+  const { data: brands = [] } = useQuery({
+    queryKey: ['nav', 'brands'],
+    queryFn: fetchBrands,
+    staleTime: 5 * 60 * 1000,
+    enabled: active === 'brands',
+  });
+
+  const close = () => setActive(null);
+
+  return (
+    <>
+      <section
+        aria-label="Quick shop discovery"
+        className="lg:hidden border-b border-amber-200/60 bg-[#FFF8CC] px-3 py-2.5"
+      >
+        <div className="grid grid-cols-3 gap-1.5">
+          {TILES.map((tile) => {
+            const { Icon } = tile;
+            const baseClass = `flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-center text-xs font-semibold transition-colors active:scale-95 ${tile.color}`;
+
+            if (tile.href) {
+              return (
+                <Link key={tile.label} href={tile.href} className={baseClass}>
+                  <Icon className="h-5 w-5" aria-hidden />
+                  <span className="leading-tight">{tile.label}</span>
+                </Link>
+              );
+            }
+
+            return (
+              <button
+                key={tile.label}
+                type="button"
+                onClick={() => setActive(tile.key)}
+                className={baseClass}
+                aria-expanded={active === tile.key}
+              >
+                <Icon className="h-5 w-5" aria-hidden />
+                <span className="leading-tight">{tile.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Categories sheet */}
+      <MobileDiscoverySheet open={active === 'categories'} onClose={close} title="All Categories">
+        <ul className="divide-y divide-gray-100">
+          {CATEGORY_NAV.filter((c) => c.label !== 'All Categories').map((cat) => (
+            <li key={cat.href}>
+              <Link
+                href={cat.href}
+                onClick={close}
+                className="flex items-center justify-between py-3 text-sm font-medium text-gray-800 hover:text-orange-600"
+              >
+                <span>{cat.label}</span>
+                {cat.columns.length > 0 && (
+                  <span className="text-xs text-gray-400">{cat.columns[0]?.links.slice(0, 2).join(', ')}&hellip;</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </MobileDiscoverySheet>
+
+      {/* Age sheet */}
+      <MobileDiscoverySheet open={active === 'age'} onClose={close} title="Shop by Age">
+        <div className="grid grid-cols-2 gap-2">
+          {AGE_BANDS.map((b) => (
+            <Link
+              key={b.href}
+              href={b.href}
+              onClick={close}
+              className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-100 active:scale-95"
+            >
+              <span className="text-xl leading-none">{b.emoji}</span>
+              <span>{b.label}</span>
+            </Link>
+          ))}
+        </div>
+      </MobileDiscoverySheet>
+
+      {/* Price sheet */}
+      <MobileDiscoverySheet open={active === 'price'} onClose={close} title="Shop by Budget">
+        <div className="grid grid-cols-2 gap-2">
+          {PRICE_BANDS.map((p) => (
+            <Link
+              key={p.href}
+              href={p.href}
+              onClick={close}
+              className="flex items-center justify-center rounded-xl border border-green-100 bg-green-50 px-3 py-3.5 text-sm font-bold text-green-800 transition-colors hover:bg-green-100 active:scale-95 text-center"
+            >
+              {p.label}
+            </Link>
+          ))}
+        </div>
+      </MobileDiscoverySheet>
+
+      {/* Brands sheet */}
+      <MobileDiscoverySheet open={active === 'brands'} onClose={close} title="Shop by Brand">
+        {brands.length === 0 ? (
+          <div className="grid grid-cols-2 gap-2">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="h-12 animate-pulse rounded-xl bg-gray-100" />
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {brands.map((b) => (
+                <Link
+                  key={b.slug}
+                  href={`/brands/${b.slug}`}
+                  onClick={close}
+                  className="flex items-center justify-center rounded-xl border border-purple-100 bg-purple-50 px-3 py-3 text-sm font-semibold text-purple-800 transition-colors hover:bg-purple-100 active:scale-95 text-center"
+                >
+                  {b.name}
+                </Link>
+              ))}
+            </div>
+            <Link
+              href="/brands"
+              onClick={close}
+              className="mt-4 block text-center text-sm font-bold text-orange-500 hover:underline"
+            >
+              View all brands →
+            </Link>
+          </>
+        )}
+      </MobileDiscoverySheet>
+    </>
+  );
+}

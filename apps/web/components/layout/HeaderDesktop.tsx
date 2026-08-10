@@ -2,19 +2,17 @@
 
 import { MapPin } from 'lucide-react';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
-import { CATEGORY_NAV } from '@/lib/navigation';
-import { CategoryMegaMenu } from '@/components/layout/mega-menu/CategoryMegaMenu';
-import { AllCategoriesMegaMenu } from '@/components/layout/mega-menu/AllCategoriesMegaMenu';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
 import { PromoStrip } from '@/components/layout/PromoStrip';
+import { DiscoveryNav } from '@/components/layout/DiscoveryNav';
 
 /**
- * Dense 3-row marketplace header (desktop):
+ * Marketplace header (desktop):
  * 1. logo + prominent search + location/account/wishlist/cart
- * 2. horizontal category nav with mega-menu, overflow-scrollable
+ * 2. yellow discovery nav (All Categories, By Age, By Price, Brands, quick links)
  * 3. compact promo strip
  */
 export function HeaderDesktop() {
@@ -39,17 +37,7 @@ export function HeaderDesktop() {
         </div>
       </div>
 
-      <nav
-        aria-label="Categories"
-        className="w-full overflow-x-auto border-t border-[#c18a00]/60 bg-[var(--color-spark-500)]"
-      >
-        <div className="mx-auto flex min-w-max max-w-[1800px] items-center px-3 sm:px-5 lg:px-7">
-          <AllCategoriesMegaMenu />
-          {CATEGORY_NAV.map((item) => (
-            <CategoryMegaMenu key={item.href} item={item} />
-          ))}
-        </div>
-      </nav>
+      <DiscoveryNav />
 
       <PromoStrip />
     </div>
