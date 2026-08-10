@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 import { MapPin } from 'lucide-react';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
 import { CATEGORY_NAV } from '@/lib/navigation';
 import { CategoryMegaMenu } from '@/components/layout/mega-menu/CategoryMegaMenu';
+import { AllCategoriesMegaMenu } from '@/components/layout/mega-menu/AllCategoriesMegaMenu';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
@@ -40,9 +41,13 @@ export function HeaderDesktop() {
 
       <nav
         aria-label="Categories"
-        className="overflow-x-auto border-t border-mp-border"
+        className="overflow-x-auto border-t border-mp-border bg-white"
       >
-        <div className="container mx-auto flex h-mp-9 min-w-max items-center px-mp-9">
+        <div className="container mx-auto flex h-10 min-w-max items-stretch px-mp-9">
+          {/* ALL CATEGORIES â€” FirstCry-style full mega dropdown */}
+          <AllCategoriesMegaMenu />
+
+          {/* Individual category pills with per-category mega menu */}
           {CATEGORY_NAV.map((item) => (
             <CategoryMegaMenu key={item.href} item={item} />
           ))}
