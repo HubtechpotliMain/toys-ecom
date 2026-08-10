@@ -251,4 +251,25 @@ export class DiscoveryService {
     await this.redis.del('discovery:nav');
     return { message: 'Updated' };
   }
+
+  async getProductMemberships(productId: string) {
+    const rows = await this.repo.listDimensionIdsByProduct(productId);
+    return { dimensionIds: rows.map((r) => r.dimensionId) };
+  }
+
+  async setProductMemberships(productId: string, dimensionIds: string[]) {
+    const existing = await this.repo.listDimensionIdsByProduct(productId);
+    const currentSet = new Set(existing.map((r) => r.dimensionId));
+    const desiredSet = new Set(dimensionIds);
+
+    const toAdd = [...desiredSet].filter((id) => !currentSet.has(id));
+    const toRemove = [...currentSet].filter((id) => !desiredSet.has(id));
+
+    await Promise.all([
+      ...toAdd.map((dimId) => this.repo.addProductToDimension(dimId, productId)),
+      ...toRemove.map((dimId) => this.repo.removeProductFromDimension(dimId, productId)),
+    ]);
+
+    return { message: 'Updated', added: toAdd.length, removed: toRemove.length };
+  }
 }

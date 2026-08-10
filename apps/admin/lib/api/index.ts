@@ -576,6 +576,10 @@ export const discoveryApi = {
   update: (id: string, data: unknown) => apiClient.patch(`/discovery-dimensions/${id}`, data),
   setProducts: (id: string, products: Array<{ productId: string; sortOrder: number }>) =>
     apiClient.post(`/discovery-dimensions/${id}/products`, { products }),
+  getProductMemberships: (productId: string) =>
+    apiClient.get(`/discovery-dimensions/product/${productId}/memberships`),
+  setProductMemberships: (productId: string, dimensionIds: string[]) =>
+    apiClient.put(`/discovery-dimensions/product/${productId}/memberships`, { dimensionIds }),
 };
 
 export const homepageApi = {

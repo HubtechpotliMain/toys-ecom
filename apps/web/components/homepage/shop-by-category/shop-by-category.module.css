@@ -31,10 +31,10 @@
   letter-spacing: -0.02em;
 }
 
-/* Mobile: horizontal scroll strip */
+/* Mobile: horizontal scroll — portrait cards peek to signal scroll */
 .grid {
   display: grid;
-  grid-auto-columns: minmax(220px, 80vw);
+  grid-auto-columns: minmax(160px, 56vw);
   grid-auto-flow: column;
   gap: 12px;
   margin: 16px -16px 0;
@@ -54,7 +54,7 @@
   scroll-snap-align: start;
 }
 
-/* Tablet: 2-col grid */
+/* Tablet: 3-col grid (portrait cards fit 3 well) */
 @media (min-width: 640px) {
   .section {
     padding-block: 36px 44px;
@@ -63,7 +63,7 @@
   .grid {
     grid-auto-flow: row;
     grid-auto-columns: auto;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
     margin: 20px 0 0;
     padding: 0;
@@ -72,7 +72,7 @@
   }
 }
 
-/* Desktop: 3-col grid */
+/* Desktop: 3-col — matches FirstCry boutique layout */
 @media (min-width: 1024px) {
   .inner {
     padding-inline: 24px;
@@ -84,7 +84,7 @@
   }
 }
 
-/* Large desktop: 4-col if enough categories */
+/* Large desktop: 4-col if there are 4+ categories */
 @media (min-width: 1280px) {
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));

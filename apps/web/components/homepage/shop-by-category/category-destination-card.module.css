@@ -26,7 +26,7 @@
 
 .imageWrap {
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 4;
   min-height: 0;
   overflow: hidden;
   background: #f3f4f6;
@@ -38,9 +38,8 @@
 }
 
 .image {
-  object-fit: contain;
-  object-position: center;
-  padding: 4%;
+  object-fit: cover;
+  object-position: center top;
   transition: transform var(--sbc-duration) var(--sbc-ease);
 }
 
@@ -82,10 +81,9 @@
 /* ── Body / footer ── */
 .body {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 12px;
   background: #ffffff;
   min-width: 0;
 }
@@ -93,16 +91,14 @@
 .bodyMeta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
 }
 
 .footerTitle {
   font-size: 13px;
-  font-weight: 700;
-  color: #1f2937;
+  font-weight: 600;
+  color: #374151;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -119,33 +115,24 @@
   display: block;
 }
 
-/* ── Shop Now CTA ── */
+/* ── Shop Now CTA — plain bold text link like FirstCry ── */
 .cta {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1.5px solid #f97316;
-  background: rgba(249, 115, 22, 0.08);
-  color: #f97316;
+  display: inline-block;
+  margin-top: 4px;
+  color: #1f2937;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
-  transition:
-    background var(--sbc-duration) var(--sbc-ease),
-    color var(--sbc-duration) var(--sbc-ease),
-    border-color var(--sbc-duration) var(--sbc-ease),
-    transform var(--sbc-duration) var(--sbc-ease);
+  transition: color var(--sbc-duration) var(--sbc-ease);
 }
 
 /* ── Hover / focus states ── */
 @media (hover: hover) {
   .card:hover {
-    border-color: #f97316;
-    box-shadow: 0 8px 24px rgba(249, 115, 22, 0.18);
+    border-color: rgba(0, 0, 0, 0.18);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
     transform: translateY(-3px);
   }
 
@@ -154,9 +141,7 @@
   }
 
   .card:hover .cta {
-    background: #f97316;
-    color: #ffffff;
-    transform: translateX(2px);
+    color: #f97316;
   }
 }
 
@@ -167,18 +152,14 @@
 }
 
 .card:focus-visible .cta {
-  background: #f97316;
-  color: #ffffff;
+  color: #f97316;
 }
 
-/* Mobile: CTA always filled */
+/* Mobile */
 @media (max-width: 767px) {
   .cta {
-    background: #f97316;
-    color: #ffffff;
-    min-height: 38px;
     font-size: 11px;
-    padding: 0 12px;
+    margin-top: 3px;
   }
 
   .imageTitle {
@@ -189,7 +170,7 @@
   }
 
   .body {
-    padding: 8px 10px;
+    padding: 8px 10px 10px;
   }
 }
 
