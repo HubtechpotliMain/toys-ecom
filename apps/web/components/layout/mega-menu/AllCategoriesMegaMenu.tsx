@@ -162,9 +162,9 @@ export function AllCategoriesMegaMenu() {
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'flex h-full items-center gap-2 whitespace-nowrap px-4 text-sm font-bold uppercase tracking-wide',
-          'border-r border-gray-200 pr-4',
-          'transition-colors hover:text-orange-500',
-          open ? 'text-orange-500' : 'text-gray-800',
+          'border-r border-[#111827]/15 pr-4',
+          'transition-colors hover:bg-white hover:text-[#111827]',
+          open ? 'bg-white text-[#111827]' : 'text-[#111827]',
         )}
       >
         <LayoutGrid className="h-4 w-4" aria-hidden />
@@ -197,9 +197,9 @@ export function AllCategoriesMegaMenu() {
                 className={cn(
                   'flex items-center justify-between px-5 py-2.5 text-sm transition-colors',
                   idx === activeIdx
-                    ? 'bg-orange-50 font-semibold text-orange-600'
-                    : 'text-gray-700 hover:bg-gray-50',
-                  'highlight' in item && item.highlight && 'font-bold text-red-500',
+                    ? 'bg-white font-semibold text-[#111827]'
+                    : 'text-gray-700 hover:bg-white',
+                  'highlight' in item && item.highlight && 'font-bold text-[#111827]',
                 )}
               >
                 {item.label}
