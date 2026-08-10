@@ -76,6 +76,22 @@ export const CATEGORY_NAV = [
   { href: '/collections/offers', label: 'Offers', columns: [], highlight: true },
 ] as const;
 
+export const PRICE_BANDS = [
+  { label: 'Under ₹299', href: '/explore/budget/under-299' },
+  { label: '₹300 – ₹499', href: '/explore/budget/300-499' },
+  { label: '₹500 – ₹999', href: '/explore/budget/500-999' },
+  { label: '₹1000 – ₹1999', href: '/explore/budget/1000-1999' },
+  { label: '₹2000 & Above', href: '/explore/budget/2000-above' },
+] as const;
+
+export const TRENDING_NAV = [
+  { label: 'Trending Today', href: '/explore/trending/trending-today' },
+  { label: "Editor's Picks", href: '/explore/trending/editors-picks' },
+  { label: 'New Arrivals', href: '/collections/new-arrivals' },
+  { label: 'Best Sellers', href: '/collections/best-sellers' },
+  { label: 'Gift Ideas', href: '/collections/gift-ideas' },
+] as const;
+
 export const PROMO_STRIP_ITEMS = [
   'Free Shipping on Eligible Orders',
   'New User Offers',
