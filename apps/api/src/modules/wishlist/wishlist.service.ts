@@ -54,7 +54,7 @@ export class WishlistService {
     }
     const card = cardByProductId.get(row.product.id);
     if (!card) {
-      throw new Error(`Wishlist card projection missing for product ${row.product.id}`);
+      throw new NotFoundException(`Product ${row.product.id} not found`);
     }
     return {
       id: row.item.id,

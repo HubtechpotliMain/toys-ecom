@@ -85,6 +85,9 @@ export class HomepageEngineService {
             })
             .then((res) => {
               sectionData[section] = res;
+            })
+            .catch(() => {
+              // Individual section failure must not collapse the entire homepage response
             }),
         );
       }

@@ -7,7 +7,6 @@ import { MobileStationHeader } from '@/components/layout/mobile-nav/MobileStatio
 import { StationDirectoryTitle } from '@/components/layout/mobile-nav/StationDirectoryTitle';
 import { PlatformList } from '@/components/layout/mobile-nav/PlatformList';
 import { RecentlyVisited } from '@/components/layout/mobile-nav/RecentlyVisited';
-import { StationServices } from '@/components/layout/mobile-nav/StationServices';
 import { mobileNavBackdrop, mobileNavDrawer } from '@/components/layout/mobile-nav/MobileNavMotion';
 import { overlayMotion } from '@/lib/header-motion';
 import { buildStationDirectory } from '@/lib/mega-menu-stations';
@@ -117,7 +116,6 @@ export function MobileNavigation({ open, onClose }: MobileNavigationProps) {
               <PlatformList stations={stations} onNavigate={onClose} />
               <RecentlyVisited products={recentlyVisited} onNavigate={onClose} />
             </div>
-            <StationServices onNavigate={onClose} />
           </motion.aside>
         </>
       ) : null}

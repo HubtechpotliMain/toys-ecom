@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 function subscribeMedia(query: string, onChange: () => void) {
   const mq = window.matchMedia(query);
@@ -9,9 +9,17 @@ function subscribeMedia(query: string, onChange: () => void) {
 }
 
 export function useMediaQuery(query: string, fallback = false): boolean {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   return useSyncExternalStore(
     (onChange) => subscribeMedia(query, onChange),
-    () => window.matchMedia(query).matches,
+    // Client snapshot: return fallback until after first paint to match server HTML
+    () => (mounted ? window.matchMedia(query).matches : fallback),
+    // Server snapshot
     () => fallback,
   );
 }

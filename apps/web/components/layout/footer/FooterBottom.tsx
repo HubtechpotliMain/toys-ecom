@@ -1,12 +1,16 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { FOOTER_COLORS } from './footer-data';
 import { RailwayTrackDivider } from './FooterDecor';
 import { useSiteChrome } from './SiteChromeContext';
 
 export function FooterBottom() {
   const chrome = useSiteChrome();
-  const year = new Date().getFullYear();
+  const [year, setYear] = useState(new Date().getFullYear());
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
   const gstin = chrome.contactGstin?.trim();
   const legal = chrome.legalEntityText?.trim();
 

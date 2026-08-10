@@ -20,12 +20,12 @@ async function fetchBrands() {
 type SheetKey = 'categories' | 'age' | 'price' | 'brands' | null;
 
 const TILES = [
-  { key: 'categories' as SheetKey, label: 'All Categories', Icon: LayoutGrid, color: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { key: 'age' as SheetKey,        label: 'By Age',          Icon: Baby,       color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  { key: 'price' as SheetKey,      label: 'By Price',        Icon: IndianRupee,color: 'bg-green-50 text-green-700 border-green-200' },
-  { key: 'brands' as SheetKey,     label: 'Brands',          Icon: Tag,        color: 'bg-purple-50 text-purple-700 border-purple-200' },
-  { key: null,                      label: 'Best Sellers',    Icon: Star,       color: 'bg-rose-50 text-rose-700 border-rose-200', href: '/collections/best-sellers' },
-  { key: null,                      label: 'Offers 🔥',       Icon: Zap,        color: 'bg-orange-50 text-orange-700 border-orange-200', href: '/collections/offers' },
+  { key: 'categories' as SheetKey, label: 'All Categories', Icon: LayoutGrid, color: 'bg-white text-[#111827] border-white/80 shadow-sm' },
+  { key: 'age' as SheetKey,        label: 'By Age',          Icon: Baby,       color: 'bg-white text-[#111827] border-white/80 shadow-sm' },
+  { key: 'price' as SheetKey,      label: 'By Price',        Icon: IndianRupee,color: 'bg-white text-[#111827] border-white/80 shadow-sm' },
+  { key: 'brands' as SheetKey,     label: 'Brands',          Icon: Tag,        color: 'bg-white text-[#111827] border-white/80 shadow-sm' },
+  { key: null,                      label: 'Best Sellers',    Icon: Star,       color: 'bg-white text-[#111827] border-white/80 shadow-sm', href: '/collections/best-sellers' },
+  { key: null,                      label: 'Offers 🔥',       Icon: Zap,        color: 'bg-[#111827] text-[#FFEA00] border-[#111827] shadow-sm', href: '/collections/offers' },
 ];
 
 export function MobileDiscoveryGrid() {
@@ -44,7 +44,7 @@ export function MobileDiscoveryGrid() {
     <>
       <section
         aria-label="Quick shop discovery"
-        className="lg:hidden border-b border-amber-200/60 bg-[#FFF8CC] px-3 py-2.5"
+        className="lg:hidden border-b border-[#e6d200]/60 bg-[#FFEA00] px-3 py-2.5"
       >
         <div className="grid grid-cols-3 gap-1.5">
           {TILES.map((tile) => {

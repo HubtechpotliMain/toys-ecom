@@ -26,8 +26,8 @@ export function PriceDropdown() {
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-4 text-[13px] font-bold tracking-[0.02em] text-[#111827] transition-colors duration-150',
-          'hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30',
-          open && 'bg-white/80',
+          'hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30',
+          open && 'bg-white/60',
         )}
       >
         <span>By Price</span>

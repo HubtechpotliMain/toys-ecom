@@ -163,8 +163,8 @@ export function AllCategoriesMegaMenu() {
         className={cn(
           'flex h-full items-center gap-2 whitespace-nowrap px-4 text-sm font-bold uppercase tracking-wide',
           'border-r border-[#111827]/15 pr-4',
-          'transition-colors hover:bg-white hover:text-[#111827]',
-          open ? 'bg-white text-[#111827]' : 'text-[#111827]',
+          'transition-colors hover:bg-white/60 hover:text-[#111827]',
+          open ? 'bg-white/70 text-[#111827]' : 'text-[#111827]',
         )}
       >
         <LayoutGrid className="h-4 w-4" aria-hidden />

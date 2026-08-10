@@ -58,20 +58,20 @@ export class MetricsEngineService {
     }
   }
 
-  async recordWebVital(
-    name: string,
-    value: number,
-    path?: string,
-  ) {
-    const metricType = name.toLowerCase() as PerfMetricType;
-    if (!PERF_METRIC_TYPES.includes(metricType)) return;
-    await this.recordLatency(metricType, value, { path, source: 'web_vitals' });
-    await this.repo.insertMetricSnapshot({
-      metricType,
-      value: String(value),
-      unit: name === 'cls' ? 'score' : 'ms',
-      dimensions: { path },
-    });
+  async recordWebVital(name: string, value: number, path?: string) {
+    try {
+      const metricType = name.toLowerCase() as PerfMetricType;
+      if (!PERF_METRIC_TYPES.includes(metricType)) return;
+      await this.recordLatency(metricType, value, { path, source: 'web_vitals' });
+      await this.repo.insertMetricSnapshot({
+        metricType,
+        value: String(value),
+        unit: metricType === 'cls' ? 'score' : 'ms',
+        dimensions: path ? { path } : {},
+      });
+    } catch (err) {
+      this.logger.warn(`recordWebVital failed for "${name}": ${String(err)}`);
+    }
   }
 
   async recordSlowQuery(data: {

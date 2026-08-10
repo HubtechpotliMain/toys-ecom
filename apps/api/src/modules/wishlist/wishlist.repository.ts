@@ -75,7 +75,7 @@ export class WishlistRepository {
   }
 
   addItem(d: typeof wishlistItems.$inferInsert) {
-    return this.db.insert(wishlistItems).values(d).returning();
+    return this.db.insert(wishlistItems).values(d).onConflictDoNothing().returning();
   }
 
   removeItem(id: string) {

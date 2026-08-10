@@ -15,7 +15,7 @@ export function DiscoveryNav() {
   return (
     <nav
       aria-label="Shop discovery"
-      className="hidden lg:block border-t border-[#e6c800]/40 bg-[#FFF8CC]"
+      className="hidden lg:block border-t border-[#e6d200]/40 bg-[#FFEA00]"
     >
       <div className="mx-auto flex h-11 max-w-[1800px] items-center px-3 lg:px-6">
         {/* Primary discovery — mega menu */}
@@ -35,19 +35,19 @@ export function DiscoveryNav() {
         {/* Quick links */}
         <Link
           href="/collections/new-arrivals"
-          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-semibold text-[#374151] transition-colors hover:bg-white/70 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30"
+          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-semibold text-[#374151] transition-colors hover:bg-white/50 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30"
         >
           New Arrivals
         </Link>
         <Link
           href="/collections/best-sellers"
-          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-semibold text-[#374151] transition-colors hover:bg-white/70 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30"
+          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-semibold text-[#374151] transition-colors hover:bg-white/50 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30"
         >
           Best Sellers
         </Link>
         <Link
           href="/collections/offers"
-          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-extrabold text-orange-600 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-extrabold text-orange-600 transition-colors hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
         >
           Offers&nbsp;🔥
         </Link>
