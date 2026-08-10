@@ -28,6 +28,12 @@ export function ShopByCategoryGrid({
         <h2 id="shop-by-category-heading" className={styles.heading}>
           {heading}
         </h2>
+        <Link href="/categories" className={styles.viewAll}>
+          View All
+          <span className={styles.viewAllArrow} aria-hidden>
+            →
+          </span>
+        </Link>
       </header>
 
       {visible.length === 0 ? (
@@ -43,15 +49,6 @@ export function ShopByCategoryGrid({
           ))}
         </ul>
       )}
-
-      <div className={styles.footer}>
-        <Link href="/categories" className={styles.viewAll}>
-          View All Categories
-          <span className={styles.viewAllArrow} aria-hidden>
-            →
-          </span>
-        </Link>
-      </div>
     </div>
   );
 }

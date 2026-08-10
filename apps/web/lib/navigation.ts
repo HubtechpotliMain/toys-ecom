@@ -23,6 +23,14 @@ export const DESKTOP_HEADER_NAV = [
 /** Dense marketplace category nav (header row 2) — top-level category with mega-menu subcategory columns */
 export const CATEGORY_NAV = [
   {
+    href: '/products',
+    label: 'All Categories',
+    columns: [
+      { title: 'Shop by Category', links: ['Baby Toys', 'Kids Toys', 'Dolls', 'Action Figures', 'RC Toys'] },
+      { title: 'Shop by Age', links: ['0–12 Months', '1–3 Years', '3–5 Years', '5–8 Years'] },
+    ],
+  },
+  {
     href: '/categories/baby-toys',
     label: 'Baby Toys',
     columns: [

@@ -71,6 +71,7 @@ function FilterSection({
           border: 'none',
           cursor: 'pointer',
           fontFamily: 'inherit',
+          color: '#111827',
         }}
       >
         <span
@@ -114,11 +115,12 @@ function FilterCheckbox({
     <label
       style={{
         display: 'flex',
-        alignItems: 'center',
-        gap: '7px',
+        alignItems: 'flex-start',
+        gap: '8px',
         padding: '3px 0',
         cursor: 'pointer',
         userSelect: 'none',
+        minWidth: 0,
       }}
     >
       <input
@@ -128,7 +130,8 @@ function FilterCheckbox({
         style={{
           width: 14,
           height: 14,
-          flexShrink: 0,
+          flex: '0 0 auto',
+          marginTop: 2,
           accentColor: '#f97316',
           cursor: 'pointer',
         }}
@@ -141,12 +144,13 @@ function FilterCheckbox({
           lineHeight: 1.4,
           flex: 1,
           minWidth: 0,
+          wordBreak: 'break-word',
         }}
       >
         {label}
       </span>
       {count !== undefined && (
-        <span style={{ fontSize: '11px', color: '#9ca3af', flexShrink: 0 }}>({count})</span>
+        <span style={{ fontSize: '11px', color: '#9ca3af', flexShrink: 0, marginLeft: 4 }}>({count})</span>
       )}
     </label>
   );
@@ -276,7 +280,13 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
   return (
     <div
       className={cn(className)}
-      style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 4 }}
+      style={{
+        background: '#fff',
+        border: '1px solid #e5e7eb',
+        borderRadius: 6,
+        width: '100%',
+        minWidth: 0,
+      }}
     >
       {/* ── Pincode checker ── */}
       <div
@@ -319,7 +329,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             ?
           </span>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <input
             type="text"
             inputMode="numeric"
@@ -329,7 +339,8 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             aria-label="Enter pincode to check delivery"
             style={{
-              flex: 1,
+              flex: '1 1 120px',
+              minWidth: 0,
               height: 32,
               border: '1px solid #d1d5db',
               borderRadius: 3,

@@ -41,13 +41,10 @@ export function HeaderDesktop() {
 
       <nav
         aria-label="Categories"
-        className="overflow-x-auto border-t border-mp-border bg-white"
+        className="w-full overflow-x-auto border-t border-[#c18a00]/60 bg-[var(--color-spark-500)]"
       >
-        <div className="container mx-auto flex h-10 min-w-max items-stretch px-mp-9">
-          {/* ALL CATEGORIES â€” FirstCry-style full mega dropdown */}
+        <div className="mx-auto flex min-w-max max-w-[1800px] items-center px-3 sm:px-5 lg:px-7">
           <AllCategoriesMegaMenu />
-
-          {/* Individual category pills with per-category mega menu */}
           {CATEGORY_NAV.map((item) => (
             <CategoryMegaMenu key={item.href} item={item} />
           ))}
