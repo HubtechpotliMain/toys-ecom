@@ -1,29 +1,113 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
-import { cn } from '../lib/utils';
+
+export interface AnnouncementItem {
+  id: string;
+  message: string;
+  linkUrl?: string | null;
+  openInNewTab?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+}
 
 export interface AnnouncementBarProps {
-  /** Single promo message — max one active per storefront spec */
-  message: string;
+  /** Multi-item mode: pass an array of announcements for the seamless marquee */
+  items?: AnnouncementItem[];
+  /** @deprecated Single-message legacy mode — prefer items[] */
+  message?: string;
   href?: string | null;
   className?: string;
 }
 
-export function AnnouncementBar({ message, href, className }: AnnouncementBarProps) {
-  const [dismissed, setDismissed] = useState(false);
+function TrackCopy({ items, prefix }: { items: AnnouncementItem[]; prefix: string }) {
+  return (
+    <div className="flex shrink-0 items-center px-6 text-xs font-medium text-white">
+      {items.map((item, i) => (
+        <span key={`${prefix}-${item.id}`} className="flex items-center">
+          {item.linkUrl ? (
+            <a
+              href={item.linkUrl}
+              target={item.openInNewTab ? '_blank' : undefined}
+              rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+              className="whitespace-nowrap underline-offset-2 transition-colors hover:text-[#FFD600] hover:underline"
+            >
+              {item.message}
+            </a>
+          ) : (
+            <span className="whitespace-nowrap">{item.message}</span>
+          )}
+          {i < items.length - 1 && (
+            <span className="mx-5 select-none text-[#FFD600]/50" aria-hidden>
+              •
+            </span>
+          )}
+        </span>
+      ))}
+      <span className="mx-5 select-none text-[#FFD600]/50" aria-hidden>•</span>
+    </div>
+  );
+}
+
+export function AnnouncementBar({ items, message, href, className }: AnnouncementBarProps) {
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('kj-announcement-dismissed');
-    if (stored === '1') setDismissed(true);
-    setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
   }, []);
 
-  if (dismissed || !message) return null;
+  // Multi-item mode
+  if (items !== undefined) {
+    const active = items.filter((i) => i.isActive !== false);
+    if (active.length === 0) return null;
 
+    return (
+      <div
+        role="region"
+        aria-label="Announcements"
+        className={`relative overflow-hidden${className ? ` ${className}` : ''}`}
+        style={{ background: '#102A43', height: '36px', maxWidth: '100vw' }}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
+      >
+        <ul className="sr-only">
+          {active.map((item) => (
+            <li key={item.id}>{item.message}</li>
+          ))}
+        </ul>
+
+        {reducedMotion ? (
+          <div className="flex h-full items-center justify-center px-4" aria-hidden>
+            <p className="truncate text-center text-xs font-medium text-white">
+              {active.map((i) => i.message).join('  •  ')}
+            </p>
+          </div>
+        ) : (
+          <div
+            className="flex h-full items-center"
+            style={{
+              width: 'max-content',
+              animation: `kj-marquee 30s linear infinite${paused ? ' paused' : ''}`,
+            }}
+            aria-hidden
+          >
+            <TrackCopy items={active} prefix="a" />
+            <TrackCopy items={active} prefix="b" />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Legacy single-message mode
+  if (!message) return null;
   const content = (
     <span className="block truncate px-10 text-center text-body-sm font-medium">{message}</span>
   );
@@ -32,10 +116,7 @@ export function AnnouncementBar({ message, href, className }: AnnouncementBarPro
     <div
       role="region"
       aria-label="Announcement"
-      className={cn(
-        'relative min-h-10 overflow-hidden bg-[#FFFFE0] text-surface-ink',
-        className,
-      )}
+      className={`relative min-h-10 overflow-hidden bg-[#102A43] text-white${className ? ` ${className}` : ''}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -48,34 +129,20 @@ export function AnnouncementBar({ message, href, className }: AnnouncementBarPro
         </a>
       ) : (
         <div
-          className={cn(
-            'flex min-h-10 items-center py-2',
-            !paused && !reducedMotion && message.length > 48 && 'animate-marquee whitespace-nowrap',
-          )}
+          className={`flex min-h-10 items-center py-2${
+            !paused && !reducedMotion && message.length > 48 ? ' animate-marquee whitespace-nowrap' : ''
+          }`}
         >
           {!paused && !reducedMotion && message.length > 48 ? (
             <>
               <span className="px-4">{message}</span>
-              <span className="px-4" aria-hidden>
-                {message}
-              </span>
+              <span className="px-4" aria-hidden>{message}</span>
             </>
           ) : (
             content
           )}
         </div>
       )}
-      <button
-        type="button"
-        className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full transition-colors hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-700"
-        onClick={() => {
-          sessionStorage.setItem('kj-announcement-dismissed', '1');
-          setDismissed(true);
-        }}
-        aria-label="Dismiss announcement"
-      >
-        <X className="h-4 w-4" aria-hidden />
-      </button>
     </div>
   );
 }

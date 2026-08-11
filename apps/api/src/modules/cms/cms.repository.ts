@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import {
+  announcementItems,
   banners,
   blogs,
   brands,
@@ -34,6 +35,50 @@ import { DRIZZLE } from '../../common/constants';
 export class CmsRepository {
   constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
   private get db() { return this.drizzle.db; }
+
+  // ─── Announcement Items ────────────────────────────────────────────────────
+
+  listActiveAnnouncementItems() {
+    return this.db.select().from(announcementItems)
+      .where(and(isNull(announcementItems.deletedAt), eq(announcementItems.isActive, true)))
+      .orderBy(asc(announcementItems.sortOrder));
+  }
+
+  listAllAnnouncementItems() {
+    return this.db.select().from(announcementItems)
+      .where(isNull(announcementItems.deletedAt))
+      .orderBy(asc(announcementItems.sortOrder));
+  }
+
+  createAnnouncementItem(d: typeof announcementItems.$inferInsert) {
+    return this.db.insert(announcementItems).values(d).returning();
+  }
+
+  updateAnnouncementItem(id: string, d: Partial<typeof announcementItems.$inferInsert>) {
+    return this.db.update(announcementItems)
+      .set({ ...d, updatedAt: new Date() })
+      .where(eq(announcementItems.id, id))
+      .returning();
+  }
+
+  softDeleteAnnouncementItem(id: string) {
+    return this.db.update(announcementItems)
+      .set({ deletedAt: new Date(), updatedAt: new Date(), isActive: false })
+      .where(eq(announcementItems.id, id))
+      .returning();
+  }
+
+  async reorderAnnouncementItems(orderedIds: string[]) {
+    await Promise.all(
+      orderedIds.map((id, sortOrder) =>
+        this.db.update(announcementItems)
+          .set({ sortOrder, updatedAt: new Date() })
+          .where(eq(announcementItems.id, id)),
+      ),
+    );
+  }
+
+  // ─── Banners (legacy) ─────────────────────────────────────────────────────
 
   listBanners() { return this.db.select().from(banners).where(and(isNull(banners.deletedAt), eq(banners.isActive, true))).orderBy(asc(banners.sortOrder)); }
   listAllBanners(q?: string) {

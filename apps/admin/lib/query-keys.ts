@@ -118,6 +118,7 @@ export const queryKeys = {
     shopByCategory: ['homepage', 'shop-by-category'] as const,
     trustedBrands: ['homepage', 'trusted-brands'] as const,
     chooseYourAdventure: ['homepage', 'choose-your-adventure'] as const,
+    announcementBar: ['homepage', 'announcement-bar'] as const,
   },
   blogs: {
     all: ['blogs'] as const,

@@ -1,5 +1,27 @@
 import { z } from 'zod';
 
+export interface AnnouncementItem {
+  id: string;
+  message: string;
+  linkUrl: string | null;
+  openInNewTab: boolean;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export const createAnnouncementItemSchema = z.object({
+  message: z.string().min(1).max(255),
+  linkUrl: z.string().url().optional().nullable(),
+  openInNewTab: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().default(0),
+});
+
+export const updateAnnouncementItemSchema = createAnnouncementItemSchema.partial();
+
+export type CreateAnnouncementItemInput = z.infer<typeof createAnnouncementItemSchema>;
+export type UpdateAnnouncementItemInput = z.infer<typeof updateAnnouncementItemSchema>;
+
 export const createBannerSchema = z.object({
   title: z.string().min(1).max(255),
   imageUrl: z.string().url(),
@@ -549,7 +571,7 @@ export interface HomepageData {
   newArrivals: import('./catalog').ProductListItem[];
   trendingProducts: import('./catalog').ProductListItem[];
   featuredReviews: FeaturedReview[];
-  announcements: string[];
+  announcements: AnnouncementItem[];
   shopByCategory: ShopByCategoryPayload | null;
   trustedBrands: TrustedBrandsPayload | null;
   chooseYourAdventure: AdventureSectionPayload | null;

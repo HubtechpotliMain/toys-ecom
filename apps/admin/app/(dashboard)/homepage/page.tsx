@@ -1,12 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Compass, LayoutGrid, TrainFront } from 'lucide-react';
+import { ArrowRight, Compass, LayoutGrid, Megaphone, TrainFront } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 
 const HOMEPAGE_SECTIONS = [
+  {
+    title: 'Announcement Bar',
+    description:
+      'Manage the scrolling announcement strip above the header — add, reorder, enable/disable, and link messages.',
+    href: '/homepage/sections/announcement-bar',
+    icon: Megaphone,
+  },
   {
     title: 'Shop by Category',
     description:
