@@ -757,6 +757,23 @@ export const cmsPageTranslations = pgTable(
   ],
 );
 
+export const announcementItems = pgTable(
+  'announcement_items',
+  {
+    id: id(),
+    message: varchar('message', { length: 255 }).notNull(),
+    linkUrl: text('link_url'),
+    openInNewTab: boolean('open_in_new_tab').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    index('idx_announcement_items_active_order').on(table.isActive, table.sortOrder),
+  ],
+);
+
 /** Draft preview tokens (Phase 14.6) */
 export const cmsPreviewTokens = pgTable(
   'cms_preview_tokens',
