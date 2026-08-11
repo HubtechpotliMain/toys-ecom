@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
-import { createDatabase, inventory, products, productVariants, reservedStock, stockHistory } from '@repo/database';
+import { createDatabase, inventory, products, productVariants, reservedStock, stockHistory, type DbTransaction } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 export interface InventoryListParams {
@@ -107,8 +107,8 @@ export class InventoryRepository {
       .from(inventory);
   }
 
-  createReservation(d: typeof reservedStock.$inferInsert) {
-    return this.db.insert(reservedStock).values(d).returning();
+  createReservation(d: typeof reservedStock.$inferInsert, tx?: DbTransaction) {
+    return (tx ?? this.db).insert(reservedStock).values(d).returning();
   }
 
   findReservationsByOrder(orderId: string) {

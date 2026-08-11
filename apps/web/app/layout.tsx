@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { Cormorant_Garamond, Inter, Manrope, Playfair_Display, Roboto } from 'next/font/google';
 import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
@@ -90,8 +91,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Google Tag Manager */}
-        <script
+        <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
+        <JsonLd data={homepageGraphJsonLd()} />
+      </head>
+      <body
+        className={`${display.variable} ${inter.variable} ${marketplace.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
+      >
+        {/* Google Tag Manager — deferred until after hydration to avoid render-blocking */}
+        <Script
+          id="gtm"
+          strategy="afterInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -100,13 +109,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 })(window,document,'script','dataLayer','${GTM_ID}');`,
           }}
         />
-        <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
-        <JsonLd data={homepageGraphJsonLd()} />
-      </head>
-      <body
-        className={`${display.variable} ${inter.variable} ${marketplace.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
-      >
-        {/* Google Tag Manager (noscript) — must be immediately after <body> */}
         <noscript>
           <iframe
             src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}

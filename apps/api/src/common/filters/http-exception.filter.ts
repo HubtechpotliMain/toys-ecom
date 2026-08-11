@@ -92,17 +92,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }));
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
-      // Surface actionable driver/ORM messages instead of a opaque generic string.
-      const raw = exception.message || '';
-      if (/invalid input syntax|numeric|uuid|null value|failed query|constraint/i.test(raw)) {
-        message = raw.length > 280 ? `${raw.slice(0, 280)}…` : raw;
-        code = 'DATA_ERROR';
-        status = HttpStatus.BAD_REQUEST;
-      } else if (raw) {
-        message = raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
-      } else {
-        message = 'An unexpected error occurred';
-      }
+      // Never forward raw DB/driver error messages to clients — they leak schema details.
+      // Log server-side and return a generic message.
       stack = exception.stack;
     }
 

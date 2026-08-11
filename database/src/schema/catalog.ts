@@ -148,6 +148,7 @@ export const products = pgTable(
     index('idx_products_brand').on(table.brandId),
     index('idx_products_featured').on(table.isFeatured),
     index('idx_products_status_updated').on(table.status, table.updatedAt),
+    index('idx_products_subcategory').on(table.subcategoryId),
   ],
 );
 
@@ -292,7 +293,10 @@ export const productImages = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...timestamps,
   },
-  (table) => [index('idx_product_images_product').on(table.productId)],
+  (table) => [
+    index('idx_product_images_product').on(table.productId),
+    index('idx_product_images_variant').on(table.variantId),
+  ],
 );
 
 export const productVideos = pgTable(
@@ -414,6 +418,7 @@ export const productRelations = pgTable(
   },
   (table) => [
     index('idx_product_relations_product').on(table.productId),
+    index('idx_product_relations_related').on(table.relatedProductId),
     uniqueIndex('uq_product_relation').on(table.productId, table.relatedProductId, table.type),
   ],
 );
@@ -480,7 +485,10 @@ export const productTags = pgTable(
       .references(() => tags.id, { onDelete: 'cascade' }),
     ...timestamps,
   },
-  (table) => [uniqueIndex('uq_product_tag').on(table.productId, table.tagId)],
+  (table) => [
+    uniqueIndex('uq_product_tag').on(table.productId, table.tagId),
+    index('idx_product_tags_tag').on(table.tagId),
+  ],
 );
 
 export const recentlyViewed = pgTable(

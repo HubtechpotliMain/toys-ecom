@@ -9,7 +9,9 @@ import {
   timestamp,
   uniqueIndex,
   index,
+  check,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { id, timestamps, softDelete, versionColumn } from './_shared';
 import { productVariants } from './catalog';
 
@@ -61,6 +63,9 @@ export const inventory = pgTable(
   (table) => [
     index('idx_inventory_variant').on(table.variantId),
     index('idx_inventory_warehouse').on(table.warehouseId),
+    check('chk_inventory_quantity_non_negative', sql`${table.quantity} >= 0`),
+    check('chk_inventory_reserved_non_negative', sql`${table.reservedQuantity} >= 0`),
+    check('chk_inventory_reserved_lte_quantity', sql`${table.reservedQuantity} <= ${table.quantity}`),
   ],
 );
 
@@ -145,6 +150,7 @@ export const reservedStock = pgTable(
   (table) => [
     index('idx_reserved_stock_variant').on(table.variantId),
     index('idx_reserved_stock_expires').on(table.expiresAt),
+    index('idx_reserved_stock_order').on(table.orderId),
   ],
 );
 

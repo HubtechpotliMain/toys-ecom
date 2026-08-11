@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { cmsApi } from '@/lib/api';
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
+import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
 import {
   ContentPageShell,
   type ContentPageLink,
@@ -94,7 +95,7 @@ export async function CmsPageContent({
     body = (
       <div
         className="prose prose-sm max-w-none prose-headings:font-display prose-headings:text-[#0B1220] prose-p:text-[#394150] sm:prose-base"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(html) }}
       />
     );
   }

@@ -238,6 +238,7 @@ export const orders = pgTable(
     index('idx_orders_warehouse_status_created').on(table.warehouseId, table.status, table.createdAt),
     index('idx_orders_guest_email').on(table.guestEmail),
     index('idx_orders_updated_at').on(table.updatedAt),
+    index('idx_orders_coupon').on(table.couponId),
   ],
 );
 
@@ -270,6 +271,7 @@ export const orderItems = pgTable(
   (table) => [
     index('idx_order_items_order').on(table.orderId),
     index('idx_order_items_warehouse').on(table.warehouseId),
+    index('idx_order_items_variant').on(table.variantId),
   ],
 );
 

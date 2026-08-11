@@ -750,9 +750,12 @@ export class CatalogService {
     const view = await this.productView.assembleBySlugOrId(slugOrId, { includeCost: false });
     const productId = view.id;
 
-    await this.repo.incrementViewCount(productId);
+    // Fire-and-forget: these side-effect writes must not block the PDP response.
+    void Promise.all([
+      this.repo.incrementViewCount(productId).catch(() => null),
+      this.repo.upsertRecentlyViewed(productId, userId, guestId).catch(() => null),
+    ]);
     this.analytics.recordView(productId);
-    await this.repo.upsertRecentlyViewed(productId, userId, guestId);
     this.cxEvents?.emit({
       eventType: 'product.viewed',
       userId,
@@ -769,22 +772,31 @@ export class CatalogService {
 
     const pdp: PDPView = toPDPView(view);
 
-    // Enrich recommendations from catalog relations as CardView projections
-    const relationTypes = ['similar', 'also_bought', 'complete_the_set', 'age_progression'] as const;
-    const relationCards: Record<string, CardView[]> = {};
-    for (const type of relationTypes) {
-      const relIds = await this.repo.getRelatedProductIds(productId, type);
-      if (relIds.length) {
-        const relProducts = await this.repo.listProducts({
-          productIds: relIds.map((r) => r.relatedProductId),
-          limit: 8,
-          offset: 0,
-        });
-        relationCards[type] = await this.repo.mapToCardViews(relProducts);
-      } else {
-        relationCards[type] = [];
+    // Enrich recommendations from catalog relations as CardView projections.
+    // All relation types are fetched in ONE query, then product details are fetched
+    // in ONE more query for all relation IDs combined — avoiding the prior N+1 pattern.
+    const RELATION_TYPES = ['similar', 'also_bought', 'complete_the_set', 'age_progression'] as const;
+    const relIdsByType = await this.repo.getAllRelatedProductIdsByType(productId, [...RELATION_TYPES]);
+    const allRelatedIds = Array.from(new Set([...relIdsByType.values()].flat()));
+
+    const relProductMap = new Map<string, CardView>();
+    if (allRelatedIds.length) {
+      const relProducts = await this.repo.listProducts({ productIds: allRelatedIds, limit: 40, offset: 0 });
+      const cards = await this.repo.mapToCardViews(relProducts);
+      for (const card of cards) {
+        relProductMap.set(card.id, card);
       }
     }
+
+    const relationCards: Record<string, CardView[]> = {};
+    for (const type of RELATION_TYPES) {
+      const ids = relIdsByType.get(type) ?? [];
+      relationCards[type] = ids
+        .map((id) => relProductMap.get(id))
+        .filter((c): c is CardView => c !== undefined)
+        .slice(0, 8);
+    }
+
     if (!relationCards.similar?.length) {
       const similar = await this.repo.findSimilarProducts(view.general.category.id, productId, 8);
       relationCards.similar = await this.repo.mapToCardViews(similar);

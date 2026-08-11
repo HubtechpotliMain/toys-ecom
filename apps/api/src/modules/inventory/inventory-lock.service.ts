@@ -1,5 +1,7 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Inject } from '@nestjs/common';
+import { createDatabase, withTransaction } from '@repo/database';
 import { softModuleInit } from '../../common/utils/soft-module-init';
+import { DRIZZLE } from '../../common/constants';
 import { InventoryService } from './inventory.service';
 import { InventoryRepository } from './inventory.repository';
 
@@ -13,6 +15,7 @@ export class InventoryLockService implements OnModuleInit {
   constructor(
     private readonly inventory: InventoryService,
     private readonly repo: InventoryRepository,
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
   async onModuleInit() {
@@ -31,15 +34,18 @@ export class InventoryLockService implements OnModuleInit {
     ttlMinutes = DEFAULT_TTL_MINUTES,
   ) {
     const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
-    for (const item of items) {
-      await this.inventory.reserveStock(item.variantId, item.quantity);
-      await this.repo.createReservation({
-        orderId,
-        variantId: item.variantId,
-        quantity: item.quantity,
-        expiresAt,
-      });
-    }
+    // Both the stock reservation and the reservedStock record creation must succeed or
+    // fail together. Without a shared transaction, a reservedStock insert failure would
+    // leave the inventory reserved with no record to release it — a permanent orphan.
+    await withTransaction(this.drizzle.db, async (tx) => {
+      await this.inventory.reserveStockBatch(items, tx);
+      for (const item of items) {
+        await this.repo.createReservation(
+          { orderId, variantId: item.variantId, quantity: item.quantity, expiresAt },
+          tx,
+        );
+      }
+    });
     return expiresAt;
   }
 

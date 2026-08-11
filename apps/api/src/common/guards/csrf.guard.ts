@@ -22,8 +22,7 @@ export class CsrfGuard implements CanActivate {
       Boolean(request.cookies?.[AuthCookieService.ADMIN_REFRESH_COOKIE]);
     if (!hasRefreshCookie) return true;
 
-    if (request.headers['x-requested-with'] === 'XMLHttpRequest') return true;
-
+    // X-Requested-With is attacker-settable from any fetch() call — not a reliable CSRF guard.
     const headerToken = request.headers['x-csrf-token'];
     const cookieToken = request.cookies?.[AuthCookieService.CSRF_COOKIE];
     if (

@@ -40,6 +40,7 @@ export const reviews = pgTable(
     index('idx_reviews_product').on(table.productId),
     index('idx_reviews_user').on(table.userId),
     index('idx_reviews_status').on(table.status),
+    index('idx_reviews_product_status').on(table.productId, table.status),
   ],
 );
 

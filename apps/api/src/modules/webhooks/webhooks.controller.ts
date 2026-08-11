@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Post, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Headers, Post, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators';
 import { PaymentsService } from '../payments/payments.service';
@@ -22,7 +22,15 @@ export class WebhooksController {
   }
 
   @Post('shiprocket')
-  shiprocket(@Body() body: Record<string, unknown>) {
+  shiprocket(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() body: Record<string, unknown>,
+    @Headers('x-shiprocket-hmac-sha256') signature: string,
+  ) {
+    const rawBody = req.rawBody?.toString() ?? JSON.stringify(body);
+    if (!this.shipping.verifyWebhookSignature(rawBody, signature ?? '')) {
+      throw new ForbiddenException('Invalid webhook signature');
+    }
     return this.shipping.handleWebhook(body);
   }
 }

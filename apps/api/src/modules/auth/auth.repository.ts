@@ -152,7 +152,7 @@ export class AuthRepository {
     return this.db.update(otpCodes).set({ verifiedAt: new Date() }).where(eq(otpCodes.id, id));
   }
 
-  incrementOtpAttempts(id: string, attempts: string) {
+  incrementOtpAttempts(id: string, attempts: number) {
     return this.db.update(otpCodes).set({ attempts }).where(eq(otpCodes.id, id));
   }
 

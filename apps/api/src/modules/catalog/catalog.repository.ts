@@ -805,6 +805,26 @@ export class CatalogRepository {
       .orderBy(asc(productRelations.sortOrder));
   }
 
+  async getAllRelatedProductIdsByType(productId: string, types: string[]): Promise<Map<string, string[]>> {
+    if (!types.length) return new Map();
+    const rows = await this.db
+      .select({
+        type: productRelations.type,
+        relatedProductId: productRelations.relatedProductId,
+        sortOrder: productRelations.sortOrder,
+      })
+      .from(productRelations)
+      .where(and(eq(productRelations.productId, productId), inArray(productRelations.type, types)))
+      .orderBy(asc(productRelations.sortOrder));
+    const grouped = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = grouped.get(row.type) ?? [];
+      list.push(row.relatedProductId);
+      grouped.set(row.type, list);
+    }
+    return grouped;
+  }
+
   getCollectionsForProduct(productId: string) {
     return this.db
       .select({ id: collections.id, name: collections.name, slug: collections.slug })

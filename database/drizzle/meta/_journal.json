@@ -442,6 +442,13 @@
       "when": 1785577000000,
       "tag": "0063_variant_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1786452858381,
+      "tag": "0064_lovely_zodiak",
+      "breakpoints": true
     }
   ]
 }

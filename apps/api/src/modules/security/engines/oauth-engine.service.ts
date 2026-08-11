@@ -86,8 +86,19 @@ export class OauthEngineService {
     },
   ) {
     let profile = input.profile;
-    if (!profile && input.code) {
+    if (input.code) {
+      // Server-side code exchange is authoritative; client-supplied profile is ignored when code is present.
       profile = await this.exchangeCodeForProfile(provider, input.code);
+    } else if (profile) {
+      // Client supplied a raw profile without a code. Only permit this when OAuth credentials are
+      // not configured (dev/test mode). When credentials ARE present, accepting a client-supplied
+      // profile allows account takeover via a fabricated email or providerUserId.
+      const cfg = this.config.oauth[provider];
+      if (cfg?.clientId && cfg.clientSecret) {
+        throw new BadRequestException('OAuth authorization code is required');
+      }
+    } else {
+      throw new BadRequestException('OAuth authorization code is required');
     }
     if (!profile?.email || !profile.providerUserId) {
       throw new BadRequestException('OAuth profile incomplete');

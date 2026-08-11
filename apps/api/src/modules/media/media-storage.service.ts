@@ -60,6 +60,58 @@ export class MediaStorageService {
     return true;
   }
 
+  // Validates that the actual file content matches the claimed MIME type using magic bytes.
+  // Prevents attackers from disguising malicious files as images by spoofing Content-Type.
+  validateMagicBytes(buffer: Buffer, claimedContentType: string): void {
+    if (!buffer || buffer.length < 4) throw new BadRequestException('File content is too short to validate');
+
+    const b = buffer;
+
+    const isJpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    const isPng = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+    const isGif = b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38;
+    const isWebp = b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46
+      && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+    const isPdf = b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
+    // ZIP-based (DOCX, XLSX)
+    const isZip = b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05 || b[2] === 0x07);
+    // ftyp-box for MP4/AVIF — box offset at byte 4
+    const hasFtyp = b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+    const isAvif = hasFtyp && (
+      (b[8] === 0x61 && b[9] === 0x76 && b[10] === 0x69 && b[11] === 0x66) ||
+      (b[8] === 0x61 && b[9] === 0x76 && b[10] === 0x69 && b[11] === 0x73)
+    );
+    const isMp4 = hasFtyp && !isAvif;
+    // WebM: EBML header
+    const isWebm = b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+    // SVG: must be UTF-8 XML starting with BOM or '<' and containing <svg
+    const leadText = b.slice(0, Math.min(256, b.length)).toString('utf8').replace(/^\xef\xbb\xbf/, '').trimStart();
+    const isSvg = leadText.startsWith('<?xml') || leadText.startsWith('<svg');
+
+    const MAGIC_MAP: Record<string, boolean> = {
+      'image/jpeg': isJpeg,
+      'image/png': isPng,
+      'image/gif': isGif,
+      'image/webp': isWebp,
+      'image/avif': isAvif,
+      'image/svg+xml': isSvg,
+      'video/mp4': isMp4,
+      'video/quicktime': isMp4,
+      'video/webm': isWebm,
+      'application/pdf': isPdf,
+      'application/msword': isZip,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': isZip,
+    };
+
+    const matches = MAGIC_MAP[claimedContentType];
+    if (matches === undefined) {
+      throw new BadRequestException(`File type not supported: ${claimedContentType}`);
+    }
+    if (!matches) {
+      throw new BadRequestException('File content does not match the declared content type');
+    }
+  }
+
   resolveAssetType(mimeType: string): 'image' | 'video' | 'document' | 'other' {
     if (mimeType.startsWith('image/')) return 'image';
     if (mimeType.startsWith('video/')) return 'video';

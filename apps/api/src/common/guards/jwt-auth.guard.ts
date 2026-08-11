@@ -23,7 +23,11 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       context.getClass(),
     ]);
 
-    if (isAdmin) return true;
+    // Admin routes are handled exclusively by AdminAuthGuard.
+    // Returning false here prevents double-validation and eliminates the risk
+    // of a misconfigured route (e.g. @AdminOnly() + @Public()) slipping through
+    // this guard with no token checked.
+    if (isAdmin) return false;
     if (isPublic && !isOptionalAuth) return true;
     if (isOptionalAuth) {
       return super.canActivate(context);

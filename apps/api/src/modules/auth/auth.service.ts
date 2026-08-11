@@ -403,12 +403,12 @@ export class AuthService implements OnModuleInit {
     const [otp] = await this.repo.findValidOtp(input.identifier, input.type);
     if (!otp) throw new BadRequestException('OTP expired or not found');
 
-    const attempts = parseInt(otp.attempts, 10) + 1;
+    const attempts = (otp.attempts ?? 0) + 1;
     if (attempts > MAX_OTP_ATTEMPTS) throw new BadRequestException('Too many OTP attempts');
 
     const valid = hashToken(input.code) === otp.codeHash;
     if (!valid) {
-      await this.repo.incrementOtpAttempts(otp.id, String(attempts));
+      await this.repo.incrementOtpAttempts(otp.id, attempts);
       throw new BadRequestException('Invalid OTP');
     }
 

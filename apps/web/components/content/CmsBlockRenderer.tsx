@@ -1,4 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
 
 export interface CmsBlock {
   id: string;
@@ -22,11 +24,12 @@ function BlockInner({ block }: { block: CmsBlock }) {
       return (
         <section className="relative overflow-hidden bg-muted px-6 py-16 text-center md:py-24">
           {typeof p.imageUrl === 'string' && p.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={p.imageUrl}
               alt=""
-              className="absolute inset-0 h-full w-full object-cover opacity-30"
+              fill
+              className="object-cover opacity-30"
+              sizes="100vw"
             />
           ) : null}
           <div className="relative mx-auto max-w-3xl space-y-4">
@@ -53,7 +56,7 @@ function BlockInner({ block }: { block: CmsBlock }) {
       return (
         <div
           className="prose prose-sm mx-auto max-w-3xl px-4 py-8 sm:prose-base"
-          dangerouslySetInnerHTML={{ __html: String(p.html ?? '') }}
+          dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(String(p.html ?? '')) }}
         />
       );
 
@@ -62,12 +65,24 @@ function BlockInner({ block }: { block: CmsBlock }) {
         <div className="px-4 py-6">
           {p.linkUrl ? (
             <Link href={String(p.linkUrl)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.imageUrl} alt={String(p.alt ?? '')} className="mx-auto w-full max-w-5xl rounded-lg object-cover" />
+              <Image
+                src={p.imageUrl}
+                alt={String(p.alt ?? '')}
+                width={1280}
+                height={480}
+                className="mx-auto w-full max-w-5xl rounded-lg object-cover"
+                sizes="(max-width: 1280px) 100vw, 1280px"
+              />
             </Link>
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.imageUrl} alt={String(p.alt ?? '')} className="mx-auto w-full max-w-5xl rounded-lg object-cover" />
+            <Image
+              src={p.imageUrl}
+              alt={String(p.alt ?? '')}
+              width={1280}
+              height={480}
+              className="mx-auto w-full max-w-5xl rounded-lg object-cover"
+              sizes="(max-width: 1280px) 100vw, 1280px"
+            />
           )}
         </div>
       ) : null;

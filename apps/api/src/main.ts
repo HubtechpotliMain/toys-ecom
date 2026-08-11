@@ -87,13 +87,15 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  const swagger = new DocumentBuilder()
-    .setTitle('Toy E-Commerce API')
-    .setDescription('REST API for toy e-commerce platform')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup('v1/docs', app, SwaggerModule.createDocument(app, swagger));
+  if (config.nodeEnv !== 'production') {
+    const swagger = new DocumentBuilder()
+      .setTitle('Toy E-Commerce API')
+      .setDescription('REST API for toy e-commerce platform')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup('v1/docs', app, SwaggerModule.createDocument(app, swagger));
+  }
 
   const server = await app.listen(config.apiPort);
   server.setTimeout(config.httpRequestTimeoutMs * 4);

@@ -31,7 +31,9 @@ export const transactions = pgTable(
   },
   (table) => [
     index('idx_transactions_order').on(table.orderId),
-    index('idx_transactions_cashfree_order').on(table.cashfreeOrderId),
+    // Unique constraints prevent duplicate payment records at the DB layer.
+    uniqueIndex('uq_transactions_cashfree_order').on(table.cashfreeOrderId),
+    uniqueIndex('uq_transactions_cashfree_payment').on(table.cashfreePaymentId),
   ],
 );
 

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { withTransaction } from '@repo/database';
+import { withTransaction, type DbTransaction } from '@repo/database';
 import { InventoryRepository, InventoryListParams } from './inventory.repository';
 import { StockMovementService } from '../wms/stock-movement/stock-movement.service';
 import { DRIZZLE } from '../../common/constants';
@@ -50,29 +50,28 @@ export class InventoryService {
     return this.getStock(variantId);
   }
 
-  async reserveStock(variantId: string, qty: number, warehouseId?: string) {
+  async reserveStock(variantId: string, qty: number, warehouseId?: string, tx?: DbTransaction) {
     const whId = warehouseId ?? (await this.movement.getDefaultWarehouseId());
-    await this.movement.execute({
-      variantId,
-      warehouseId: whId,
-      movementType: 'reserve',
-      bucket: 'reserved',
-      quantity: qty,
-    });
+    await this.movement.execute(
+      {
+        variantId,
+        warehouseId: whId,
+        movementType: 'reserve',
+        bucket: 'reserved',
+        quantity: qty,
+      },
+      tx,
+    );
     return true;
   }
 
-  async reserveStockBatch(items: Array<{ variantId: string; quantity: number }>) {
+  async reserveStockBatch(items: Array<{ variantId: string; quantity: number }>, tx?: DbTransaction) {
     const warehouseId = await this.movement.getDefaultWarehouseId();
-    const variantIds = items.map((i) => i.variantId);
-    const stock = await this.getStockBatch(variantIds);
-    for (const item of items) {
-      const row = stock.get(item.variantId);
-      if (!row) throw new NotFoundException('Inventory not found');
-      if (row.available < item.quantity) throw new BadRequestException('Insufficient stock');
-    }
-
-    return withTransaction(this.drizzle.db, async (tx) => {
+    // The pre-check is intentionally omitted here. The stock availability check and
+    // optimistic-locking update in StockMovementService.executeInTransaction() are the
+    // authoritative gate — reading the aggregate table outside a transaction would create
+    // a TOCTOU window where two concurrent reservations could both pass a stale check.
+    const run = async (activeTx: DbTransaction) => {
       for (const item of items) {
         await this.movement.execute(
           {
@@ -82,11 +81,12 @@ export class InventoryService {
             bucket: 'reserved',
             quantity: item.quantity,
           },
-          tx,
+          activeTx,
         );
       }
       return true;
-    });
+    };
+    return tx ? run(tx) : withTransaction(this.drizzle.db, run);
   }
 
   async releaseStock(variantId: string, qty: number, warehouseId?: string) {

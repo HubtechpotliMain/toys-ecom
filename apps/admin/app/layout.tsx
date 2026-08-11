@@ -4,8 +4,8 @@ import '@repo/ui/globals.css';
 import './admin-theme.css';
 import { Providers } from './providers';
 
-const display = Manrope({ subsets: ['latin'], variable: '--font-display' });
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const display = Manrope({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
   title: {

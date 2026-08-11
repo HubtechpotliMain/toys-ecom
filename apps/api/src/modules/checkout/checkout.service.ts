@@ -420,10 +420,15 @@ export class CheckoutService {
     guestId?: string,
     guestEmail?: string,
   ) {
-    if (userId && order.userId === userId) return;
-    if (guestId && order.guestId === guestId) return;
-    if (guestEmail && order.guestEmail === guestEmail) return;
-    if (!order.userId && !userId) return;
+    // Authenticated user — must own the order.
+    if (userId) {
+      if (order.userId === userId) return;
+      throw new NotFoundException('Order not found');
+    }
+    // Guest — must supply a matching guestId OR guestEmail; empty matches are not accepted.
+    if (guestId && guestId.trim() && order.guestId === guestId) return;
+    if (guestEmail && guestEmail.trim() && order.guestEmail === guestEmail) return;
+    // No identifier provided — deny access.
     throw new NotFoundException('Order not found');
   }
 }

@@ -50,14 +50,18 @@ export class AdminAuthGuard implements CanActivate {
         throw new UnauthorizedException('Invalid admin token');
       }
 
+      // Require the session cookie — a valid JWT alone is insufficient.
+      // This ensures that revoked sessions and stolen tokens from XSS cannot be replayed
+      // because the attacker would also need the HttpOnly session cookie.
       const sessionToken = request.cookies?.[AuthCookieService.ADMIN_REFRESH_COOKIE] as
         | string
         | undefined;
-      if (sessionToken) {
-        const [session] = await this.adminRepo.findActiveSessionByHash(hashToken(sessionToken));
-        if (!session || session.adminUserId !== payload.sub) {
-          throw new UnauthorizedException('Admin session expired or revoked');
-        }
+      if (!sessionToken) {
+        throw new UnauthorizedException('Admin session cookie required');
+      }
+      const [session] = await this.adminRepo.findActiveSessionByHash(hashToken(sessionToken));
+      if (!session || session.adminUserId !== payload.sub) {
+        throw new UnauthorizedException('Admin session expired or revoked');
       }
 
       request.user = payload;

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { PaymentsRepository } from './payments.repository';
 import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
@@ -38,9 +38,12 @@ export class PaymentsService {
     userId?: string,
     guestEmail?: string,
   ) {
-    if (userId && order.userId === userId) return;
-    if (guestEmail && order.guestEmail === guestEmail) return;
-    if (!order.userId && !userId) return;
+    if (userId) {
+      if (order.userId === userId) return;
+      throw new NotFoundException('Order not found');
+    }
+    // Guest — must supply a non-empty matching guestEmail; empty matches are not accepted.
+    if (guestEmail && guestEmail.trim() && order.guestEmail === guestEmail) return;
     throw new NotFoundException('Order not found');
   }
 
@@ -163,7 +166,12 @@ export class PaymentsService {
     const secret = this.config.cashfree.webhookSecret;
     if (!secret) return false;
     const expected = createHmac('sha256', secret).update(rawBody).digest('base64');
-    return expected === signature;
+    try {
+      // Use constant-time comparison to prevent timing-oracle attacks.
+      return timingSafeEqual(Buffer.from(expected, 'base64'), Buffer.from(signature, 'base64'));
+    } catch {
+      return false;
+    }
   }
 
   async handleWebhook(payload: Record<string, unknown>, signature: string, rawBody: string) {

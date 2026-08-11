@@ -144,6 +144,7 @@ export class MediaService {
     createdBy?: string;
   }) {
     await this.validateUpload(input.contentType, input.buffer.length, input.createdBy);
+    this.storage.validateMagicBytes(input.buffer, input.contentType);
     if (!this.storage.isConfigured) {
       throw new BadRequestException(
         'R2 storage is not configured on the API. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, and R2_PUBLIC_URL on Railway.',

@@ -116,7 +116,10 @@ export const sessions = pgTable(
     deviceFingerprint: varchar('device_fingerprint', { length: 255 }),
     ...timestamps,
   },
-  (table) => [index('idx_sessions_user').on(table.userId)],
+  (table) => [
+    index('idx_sessions_user').on(table.userId),
+    index('idx_sessions_expires').on(table.expiresAt),
+  ],
 );
 
 export const deviceHistory = pgTable(
@@ -144,7 +147,7 @@ export const otpCodes = pgTable(
     codeHash: varchar('code_hash', { length: 255 }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
-    attempts: varchar('attempts', { length: 3 }).notNull().default('0'),
+    attempts: integer('attempts').notNull().default(0),
     ...timestamps,
   },
   (table) => [index('idx_otp_identifier').on(table.identifier, table.type)],

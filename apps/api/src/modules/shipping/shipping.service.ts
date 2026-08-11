@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { ShippingRepository } from './shipping.repository';
 import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
@@ -13,7 +14,22 @@ import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.pub
 
 @Injectable()
 export class ShippingService {
+  private readonly logger = new Logger(ShippingService.name);
   private token: string | null = null;
+
+  verifyWebhookSignature(rawBody: string, signature: string): boolean {
+    const secret = this.config.shiprocket.webhookSecret;
+    if (!secret) {
+      this.logger.warn('SHIPROCKET_WEBHOOK_SECRET not configured — rejecting webhook');
+      return false;
+    }
+    const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
+    try {
+      return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature, 'hex'));
+    } catch {
+      return false;
+    }
+  }
 
   constructor(
     private readonly repo: ShippingRepository,

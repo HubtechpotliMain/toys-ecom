@@ -14,6 +14,8 @@ import type { CategoryDetail } from '@/lib/api-types';
 import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
 import plpStyles from '@/components/category/category-plp.module.css';
 
+export const revalidate = 300;
+
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
