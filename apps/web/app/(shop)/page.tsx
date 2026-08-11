@@ -30,6 +30,12 @@ const NewArrivals = dynamic(() => import('@/components/home/ProductRails').then(
 const TrendingProducts = dynamic(() =>
   import('@/components/home/ProductRails').then((m) => m.TrendingProducts),
 );
+const ShopByBudget = dynamic(() =>
+  import('@/components/home/ShopByBudget').then((m) => m.ShopByBudget),
+);
+const ShopByOccasion = dynamic(() =>
+  import('@/components/home/ShopByOccasion').then((m) => m.ShopByOccasion),
+);
 const TestimonialsCarousel = dynamic(() =>
   import('@/components/home/TestimonialsCarousel').then((m) => m.TestimonialsCarousel),
 );
@@ -203,6 +209,22 @@ export default async function HomePage() {
             node: (
               <LazySection>
                 <ShopByAge />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'shop_by_budget',
+            node: (
+              <LazySection>
+                <ShopByBudget />
+              </LazySection>
+            ),
+          },
+          {
+            key: 'shop_by_occasion',
+            node: (
+              <LazySection>
+                <ShopByOccasion />
               </LazySection>
             ),
           },

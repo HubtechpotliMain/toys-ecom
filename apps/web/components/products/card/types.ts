@@ -76,6 +76,7 @@ export function resolveAgeLabel(product: ProductCardProduct): string | null {
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {
   if (product.badge) return product.badge;
   if (product.flags?.featured || product.flags?.bestSeller) return 'bestseller';
+  if (product.flags?.trending) return 'trending';
   if (product.flags?.newArrival) return 'new_arrival';
   const price = Number(product.pricing?.sellingPrice);
   const compare =

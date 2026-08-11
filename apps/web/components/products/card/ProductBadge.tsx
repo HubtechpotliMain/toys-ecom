@@ -5,10 +5,11 @@ import type { ProductCardBadgeKind } from './types';
 import styles from './product-card.module.css';
 
 /** One-word sticker labels — future kinds map here without new chrome */
-const BADGE_META: Record<string, { label: string; tone: 'bestseller' | 'new' | 'sale' | 'default' }> =
+const BADGE_META: Record<string, { label: string; tone: 'bestseller' | 'new' | 'sale' | 'trending' | 'default' }> =
   {
-    bestseller: { label: 'Hot', tone: 'bestseller' },
-    ai_pick: { label: 'AI', tone: 'default' },
+    bestseller: { label: 'Bestseller', tone: 'bestseller' },
+    trending: { label: 'Trending', tone: 'trending' },
+    ai_pick: { label: 'AI Pick', tone: 'default' },
     new_arrival: { label: 'New', tone: 'new' },
     premium: { label: 'Premium', tone: 'default' },
     collector: { label: 'Rare', tone: 'default' },
@@ -22,6 +23,7 @@ const BADGE_META: Record<string, { label: string; tone: 'bestseller' | 'new' | '
 
 const TONE_CLASS: Record<string, string | undefined> = {
   bestseller: styles.badgeBestseller,
+  trending: styles.badgeTrending,
   new: styles.badgeNew,
   sale: styles.badgeSale,
   default: undefined,

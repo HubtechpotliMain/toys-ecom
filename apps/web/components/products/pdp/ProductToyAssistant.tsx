@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Bot, Send } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bot, Loader2, Send } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { productAssistantApi } from '@/lib/api';
@@ -14,91 +14,217 @@ interface Message {
 interface ProductToyAssistantProps {
   productId: string;
   productName: string;
+  categoryName?: string | null;
+  productTypeCode?: string | null;
+  ageMin?: number | null;
+  ageMax?: number | null;
 }
 
-const SUGGESTIONS = [
-  'What age is this for?',
-  'Is it safe for toddlers?',
-  'Is it in stock?',
-  'What do parents say?',
-];
+// Return category-appropriate suggested questions so every product type gets
+// relevant prompts rather than a generic set.
+function getSuggestions(categoryName?: string | null, productTypeCode?: string | null): string[] {
+  const cat = (categoryName ?? '').toLowerCase();
+  const type = (productTypeCode ?? '').toLowerCase();
+  const combined = `${cat} ${type}`;
 
-export function ProductToyAssistant({ productId, productName }: ProductToyAssistantProps) {
+  if (/rc|remote.control|radio.control|car|vehicle|drone|helicopter/.test(combined)) {
+    return [
+      'What age is this for?',
+      'Does it include a remote?',
+      'How long does the battery last?',
+      'Is it suitable for outdoor use?',
+    ];
+  }
+  if (/stem|science|math|coding|robot|experiment|kit|learning|education/.test(combined)) {
+    return [
+      'What skills does it develop?',
+      'What age is it suitable for?',
+      'Is it good as a birthday gift?',
+      'What\'s included in the kit?',
+    ];
+  }
+  if (/doll|barbie|fashion|dress|princess|baby.doll/.test(combined)) {
+    return [
+      'What accessories are included?',
+      'What age is it suitable for?',
+      'Is it washable or easy to clean?',
+      'Is it safe for young children?',
+    ];
+  }
+  if (/puzzle|jigsaw|brain|logic|strategy/.test(combined)) {
+    return [
+      'How many pieces does it have?',
+      'What age is it suitable for?',
+      'Is it easy or challenging?',
+      'What skills does it build?',
+    ];
+  }
+  if (/art|craft|paint|draw|colour|clay|creative/.test(combined)) {
+    return [
+      'What materials are included?',
+      'What age is it suitable for?',
+      'Is it mess-free?',
+      'Is this a good gift?',
+    ];
+  }
+  if (/outdoor|sport|ball|cycle|scooter|ride|garden/.test(combined)) {
+    return [
+      'What age is recommended?',
+      'Is it suitable for indoor use too?',
+      'What safety features does it have?',
+      'When will it be delivered?',
+    ];
+  }
+  if (/baby|infant|toddler|0.2|newborn/.test(combined)) {
+    return [
+      'Is it safe for toddlers?',
+      'What age is it suitable for?',
+      'Is it BPA-free?',
+      'What does it help develop?',
+    ];
+  }
+  // General / catch-all
+  return [
+    'What age is this for?',
+    'Is this a good birthday gift?',
+    'What\'s included in the box?',
+    'When can it arrive?',
+  ];
+}
+
+export function ProductToyAssistant({
+  productId,
+  productName,
+  categoryName,
+  productTypeCode,
+}: ProductToyAssistantProps) {
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', text: `Hi! I can help you learn about ${productName}. Ask about age, safety, size, or reviews.` },
+    {
+      role: 'assistant',
+      text: `Hi! I can help you with questions about ${productName}. Ask me about age, safety, features, or anything else.`,
+    },
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const suggestions = getSuggestions(categoryName, productTypeCode);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
   const send = async (text: string) => {
-    if (!text.trim()) return;
-    setMessages((m) => [...m, { role: 'user', text }]);
+    const trimmed = text.trim();
+    if (!trimmed || loading) return;
+    setMessages((m) => [...m, { role: 'user', text: trimmed }]);
     setInput('');
     setLoading(true);
     try {
-      const res = await productAssistantApi.ask(productId, text);
-      setMessages((m) => [...m, { role: 'assistant', text: res.data?.answer ?? 'Sorry, I could not answer that.' }]);
+      const res = await productAssistantApi.ask(productId, trimmed);
+      setMessages((m) => [
+        ...m,
+        { role: 'assistant', text: res.data?.answer ?? 'I don\'t have confirmed information about that.' },
+      ]);
     } catch {
-      setMessages((m) => [...m, { role: 'assistant', text: 'Something went wrong. Please try again.' }]);
+      setMessages((m) => [
+        ...m,
+        { role: 'assistant', text: 'Toy Assistant is temporarily unavailable. Please try again.' },
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <section className="space-y-4 border border-surface-ink/10 bg-surface-cloud/60 p-5">
-      <div>
-        <h2 className="flex items-center gap-1.5 font-display text-lg font-bold text-surface-ink">
-          <Bot className="h-4 w-4 text-spark-600" aria-hidden /> Toy Assistant
-        </h2>
-        <p className="mt-0.5 text-sm text-surface-ink-muted">Curious about this toy? Ask away.</p>
+    <section
+      className="overflow-hidden rounded-2xl border border-surface-ink/8 bg-white shadow-soft"
+      aria-label="AI Toy Assistant"
+    >
+      {/* Header */}
+      <div className="flex items-center gap-3 border-b border-surface-ink/8 bg-surface-cloud/40 px-5 py-4">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-spark-500">
+          <Bot className="h-4 w-4 text-surface-ink" aria-hidden />
+        </div>
+        <div>
+          <h2 className="font-display text-sm font-bold text-surface-ink">Toy Assistant</h2>
+          <p className="text-xs text-surface-ink-muted">Ask anything about this toy</p>
+        </div>
+        <span className="ml-auto flex items-center gap-1 rounded-full bg-forest-500/10 px-2 py-0.5 text-xs font-medium text-forest-600">
+          <span className="h-1.5 w-1.5 rounded-full bg-forest-500" aria-hidden /> Online
+        </span>
       </div>
-      <div className="max-h-64 space-y-3 overflow-y-auto">
-        {messages.map((m, i) => (
-          <div key={i} className={`text-sm ${m.role === 'user' ? 'text-right' : ''}`}>
-            <span
-              className={`inline-block max-w-[85%] px-3 py-2 ${
-                m.role === 'user' ? 'bg-surface-ink text-white' : 'bg-white text-surface-ink'
-              }`}
-            >
-              {m.text}
-            </span>
-          </div>
-        ))}
+
+      {/* Chat area */}
+      <div className="max-h-56 overflow-y-auto px-4 py-4">
+        <div className="space-y-3">
+          {messages.map((m, i) => (
+            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div
+                className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                  m.role === 'user'
+                    ? 'rounded-br-sm bg-surface-ink text-white'
+                    : 'rounded-bl-sm bg-surface-cloud text-surface-ink'
+                }`}
+              >
+                {m.text}
+              </div>
+            </div>
+          ))}
+          {loading && (
+            <div className="flex justify-start">
+              <div className="rounded-2xl rounded-bl-sm bg-surface-cloud px-4 py-2.5">
+                <Loader2 className="h-4 w-4 animate-spin text-surface-ink-muted" />
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {SUGGESTIONS.map((s) => (
+
+      {/* Suggestions */}
+      <div className="flex flex-wrap gap-2 px-4 pb-3">
+        {suggestions.map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => send(s)}
-            className="rounded-full border border-surface-ink/15 bg-white px-3 py-1.5 text-xs font-medium text-surface-ink transition-colors hover:border-surface-ink/40"
+            disabled={loading}
+            className="rounded-full border border-surface-ink/15 bg-surface-cloud/60 px-3 py-1.5 text-xs font-medium text-surface-ink transition-colors hover:border-spark-500 hover:bg-spark-500/10 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {s}
           </button>
         ))}
       </div>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => { e.preventDefault(); send(input); }}
-      >
-        <Input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about this toy…"
-          className="h-11 rounded-sm border-surface-ink/15 bg-white"
-          disabled={loading}
-        />
-        <Button
-          type="submit"
-          size="icon"
-          className="h-11 w-11 shrink-0 rounded-sm bg-spark-500 text-surface-ink hover:bg-spark-600"
-          disabled={loading}
-          aria-label="Send"
+
+      {/* Input */}
+      <div className="border-t border-surface-ink/8 px-4 py-3">
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+          }}
         >
-          <Send className="h-4 w-4" />
-        </Button>
-      </form>
+          <Input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about this toy…"
+            className="h-10 rounded-full border-surface-ink/15 bg-surface-cloud/40 text-sm"
+            disabled={loading}
+            aria-label="Your question"
+          />
+          <Button
+            type="submit"
+            size="icon"
+            className="h-10 w-10 shrink-0 rounded-full bg-spark-500 text-surface-ink hover:bg-spark-600 disabled:opacity-50"
+            disabled={loading || !input.trim()}
+            aria-label="Send question"
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        </form>
+      </div>
     </section>
   );
 }

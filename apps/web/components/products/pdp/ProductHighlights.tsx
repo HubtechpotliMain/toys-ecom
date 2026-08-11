@@ -1,34 +1,48 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { fadeSlideIn, usePrefersReducedMotion } from '@repo/ui/motion';
 import type { PdpContent } from '@repo/types';
+import { cn } from '@/lib/utils';
 
 interface ProductHighlightsProps {
   items: NonNullable<PdpContent['highlights']>;
 }
 
+// Render an icon: if it looks like an emoji (non-ASCII) use it directly,
+// otherwise fall back to a coloured spark dot.
+function HighlightIcon({ icon }: { icon?: string }) {
+  if (icon && /\p{Emoji}/u.test(icon)) {
+    return (
+      <span className="text-2xl leading-none" aria-hidden>
+        {icon}
+      </span>
+    );
+  }
+  return <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-spark-500" aria-hidden />;
+}
+
 export function ProductHighlights({ items }: ProductHighlightsProps) {
-  const reducedMotion = usePrefersReducedMotion();
   if (!items?.length) return null;
 
   return (
-    <section className="space-y-4">
-      <h2 className="font-display text-lg font-bold text-surface-ink">Highlights</h2>
-      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-        {items.map((item, i) => (
-          <motion.div
+    <section aria-label="Why kids love it">
+      <h2 className="mb-5 font-display text-lg font-bold text-surface-ink">Why Kids Love It</h2>
+      <div
+        className={cn(
+          'grid gap-3',
+          items.length <= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4',
+        )}
+      >
+        {items.map((item) => (
+          <div
             key={item.title}
-            {...(reducedMotion ? {} : fadeSlideIn)}
-            transition={{ delay: i * 0.05 }}
-            className="flex gap-3"
+            className="flex flex-col gap-2 rounded-xl border border-surface-ink/8 bg-white p-4 shadow-soft"
           >
-            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-spark-500" aria-hidden />
-            <div>
-              <p className="font-medium text-surface-ink">{item.title}</p>
-              <p className="mt-0.5 text-sm text-surface-ink-muted">{item.description}</p>
-            </div>
-          </motion.div>
+            <HighlightIcon icon={item.icon} />
+            <p className="text-sm font-semibold leading-snug text-surface-ink">{item.title}</p>
+            {item.description && (
+              <p className="text-xs leading-relaxed text-surface-ink-muted">{item.description}</p>
+            )}
+          </div>
         ))}
       </div>
     </section>

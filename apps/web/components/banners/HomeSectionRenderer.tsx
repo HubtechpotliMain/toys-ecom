@@ -9,6 +9,8 @@ export type HomeSectionKey =
   | 'deals'
   | 'featured_products'
   | 'shop_by_age'
+  | 'shop_by_budget'
+  | 'shop_by_occasion'
   | 'brands'
   | 'collections'
   | 'ai_picks'

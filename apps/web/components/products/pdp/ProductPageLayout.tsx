@@ -8,6 +8,7 @@ import { ProductReturnPolicy } from './ProductReturnPolicy';
 import { ProductComplianceBlock } from './ProductComplianceBlock';
 import { ProductGiftSection } from './ProductGiftSection';
 import { ProductFaqsSection } from './ProductFaqsSection';
+import { ProductQuickDetails } from './ProductQuickDetails';
 import { LazySection } from '@/components/performance/LazySection';
 import { pdpContentSections, pdpDefaultVariant, pdpTrustBullets } from '@/lib/product-view/adapters';
 
@@ -58,6 +59,7 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
       <ProductHero product={product} sidebar={sidebar} />
 
       <div className="container mx-auto mt-12 space-y-16 px-4 md:space-y-24">
+        <ProductQuickDetails product={product} />
         <LazySection minHeight="8rem">
           {pdp?.perfectFor && <ProductPerfectFor items={pdp.perfectFor} />}
         </LazySection>
@@ -105,7 +107,14 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
           <ProductQA productId={product.id} />
         </LazySection>
         <LazySection minHeight="10rem">
-          <ProductToyAssistant productId={product.id} productName={product.general.name} />
+          <ProductToyAssistant
+            productId={product.id}
+            productName={product.general.name}
+            categoryName={product.general.category?.name}
+            productTypeCode={product.general.productTypeCode}
+            ageMin={product.general.ageMin}
+            ageMax={product.general.ageMax}
+          />
         </LazySection>
         <LazySection minHeight="14rem">
           <ProductRecommendations product={product} />

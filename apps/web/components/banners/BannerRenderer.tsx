@@ -15,12 +15,16 @@ interface BannerRendererProps {
 
 export function BannerRenderer({ slot, priority = false, className }: BannerRendererProps) {
   const { isParked, trainEnabled } = useTrainArrival();
-  const [visible, setVisible] = useState(false);
 
+  // Compute before useState so the initial value is correct on first render —
+  // hero banners (position='hero', enableTrainSync=false) start visible
+  // immediately without waiting for a post-hydration useEffect.
   const needsTrain =
     slot.enableTrainSync ||
     slot.position === 'after_train_arrival' ||
     slot.position === 'after_hero_animation';
+
+  const [visible, setVisible] = useState(!needsTrain || !trainEnabled);
 
   useEffect(() => {
     if (!needsTrain || !trainEnabled) {

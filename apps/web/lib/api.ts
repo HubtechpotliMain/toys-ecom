@@ -63,8 +63,8 @@ async function withAuth<T>(
 }
 
 export const catalogApi = {
-  getHomepage: () => apiFetch<HomepageData>('/homepage'),
-  getHomepageCategories: () => apiFetch<import('./api-types').ShopByCategoryPayload>('/homepage/categories'),
+  getHomepage: () => apiFetch<HomepageData>('/homepage', { next: { revalidate: 60, tags: ['homepage'] } }),
+  getHomepageCategories: () => apiFetch<import('./api-types').ShopByCategoryPayload>('/homepage/categories', { next: { revalidate: 60, tags: ['homepage'] } }),
 
   getProducts: (filters?: ProductFilter & { featured?: boolean }, token?: string | null) =>
     apiFetch<SearchView[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),
@@ -707,13 +707,13 @@ export const cmsApi = {
     apiFetch<CmsPage>(`/cms/pages/${slug}`, { params }),
 
   getCmsHomepage: (params?: { segments?: string; device?: string }) =>
-    apiFetch<CmsPage | null>('/cms/homepage', { params }),
+    apiFetch<CmsPage | null>('/cms/homepage', { params, next: { revalidate: 60, tags: ['homepage', 'cms-homepage'] } }),
 
   getHomepageBanners: (params?: { device?: string }) =>
-    apiFetch<import('@repo/types').HomepageBannersPayload>('/homepage/banners', { params }),
+    apiFetch<import('@repo/types').HomepageBannersPayload>('/homepage/banners', { params, next: { revalidate: 60, tags: ['homepage', 'banners'] } }),
 
   getAnnouncementBar: () =>
-    apiFetch<import('@repo/types').AnnouncementItem[]>('/homepage/announcement-bar'),
+    apiFetch<import('@repo/types').AnnouncementItem[]>('/homepage/announcement-bar', { next: { revalidate: 60, tags: ['homepage', 'announcement-bar'] } }),
 
   getPreview: (token: string) => apiFetch<CmsPage>(`/cms/preview/${token}`),
 

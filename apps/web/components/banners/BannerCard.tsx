@@ -118,7 +118,11 @@ export function BannerCard({
   // unconditional tint on those just dims the admin's original photo.
   const hasOverlayText = Boolean(item.title || item.subtitle || item.description);
   const overlayOpacity = item.overlayOpacity ?? (hasOverlayText ? 0.35 : 0);
-  const anim = ANIMATION_VARIANTS[item.animation ?? 'fade'] ?? ANIMATION_VARIANTS.fade;
+  // Priority images are LCP candidates — skip entrance animation so the hero
+  // is never hidden behind opacity:0 while waiting for framer-motion to mount.
+  const anim = priority
+    ? ANIMATION_VARIANTS.none
+    : (ANIMATION_VARIANTS[item.animation ?? 'fade'] ?? ANIMATION_VARIANTS.fade);
 
   useEffect(() => {
     if (tracked.current) return;

@@ -270,6 +270,12 @@
   color: #fff;
 }
 
+.badgeTrending {
+  background: rgba(109, 40, 217, 0.88);
+  border-left-color: hsl(var(--color-wonder-400, 270 70% 65%));
+  color: #fff;
+}
+
 .badgeIcon {
   display: none;
 }

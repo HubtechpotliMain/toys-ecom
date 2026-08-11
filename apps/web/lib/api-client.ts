@@ -20,6 +20,8 @@ export interface FetchOptions extends Omit<RequestInit, 'body'> {
   token?: string | null;
   guestId?: string | null;
   brandId?: string | null;
+  /** Next.js extended fetch options — revalidate/tags for data cache control */
+  next?: { revalidate?: number | false; tags?: string[] };
 }
 
 function buildUrl(path: string, params?: FetchOptions['params']): string {
@@ -38,7 +40,7 @@ export async function apiFetch<T>(
   path: string,
   options: FetchOptions = {},
 ): Promise<ApiResponse<T>> {
-  const { body, params, token, guestId, brandId, headers: customHeaders, ...init } = options;
+  const { body, params, token, guestId, brandId, next, headers: customHeaders, ...init } = options;
 
   const headers = new Headers(customHeaders);
   headers.set('Accept', 'application/json');
@@ -72,8 +74,11 @@ export async function apiFetch<T>(
     headers,
     credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache: init.cache ?? (init.method === 'GET' ? 'no-store' : undefined),
-  });
+    // Use caller-supplied cache, or next.revalidate (ISR-aligned), or no-store
+    // as the default for all other GET requests to avoid stale data.
+    cache: init.cache ?? (next?.revalidate !== undefined ? undefined : (init.method === 'GET' ? 'no-store' : undefined)),
+    ...(next ? { next } : {}),
+  } as RequestInit);
 
   let json: ApiResponse<T>;
   try {
