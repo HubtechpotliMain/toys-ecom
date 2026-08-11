@@ -13,8 +13,11 @@ import {
   shopByCategoryConfigSchema,
   siteChromeSchema,
   trustedBrandsConfigSchema,
+  createAnnouncementItemSchema,
+  updateAnnouncementItemSchema,
   type AdventureSectionConfig,
   type AdventureSectionPayload,
+  type AnnouncementItem,
   type ShopByCategoryConfig,
   type ShopByCategoryPayload,
   type SiteChromeConfig,
@@ -38,11 +41,11 @@ import { CmsAnalyticsService } from './engines/cms-analytics.service';
 import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.service';
 import type { CmsPageBlock } from './cms.constants';
 
-const DEFAULT_ANNOUNCEMENTS = [
-  'Free shipping on orders above ₹999',
-  'Cash on Delivery available',
-  'Easy 7-day returns',
-  'Same day dispatch on select items',
+const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
+  { id: 'default-0', message: '🎁 Free Shipping on Eligible Orders', linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 0 },
+  { id: 'default-1', message: '🚚 Fast Delivery Across India',       linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 1 },
+  { id: 'default-2', message: '💳 Cash on Delivery Available',       linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 2 },
+  { id: 'default-3', message: '↩ Easy Returns',                      linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 3 },
 ];
 
 const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
@@ -178,10 +181,11 @@ export class CmsService {
   }
 
   async getHomepageData() {
-    const [banners, hero, sections] = await Promise.all([
+    const [banners, hero, sections, announcementData] = await Promise.all([
       this.repo.listBanners(),
       this.repo.listHero(),
       this.repo.listHomepage(),
+      this.repo.listActiveAnnouncementItems(),
     ]);
 
     // Isolated so CMS/mapping failures never blank the whole homepage
@@ -216,10 +220,16 @@ export class CmsService {
       this.reviews.listFeatured(6),
     ]);
 
-    const announcements =
-      banners.length > 0
-        ? banners.map((b) => b.title)
-        : DEFAULT_ANNOUNCEMENTS;
+    const announcements: AnnouncementItem[] = announcementData.length > 0
+      ? announcementData.map((a) => ({
+          id: a.id,
+          message: a.message,
+          linkUrl: a.linkUrl ?? null,
+          openInNewTab: a.openInNewTab,
+          isActive: a.isActive,
+          sortOrder: a.sortOrder,
+        }))
+      : DEFAULT_ANNOUNCEMENTS;
 
     return {
       banners,
@@ -239,6 +249,63 @@ export class CmsService {
       chooseYourAdventure,
     };
   }
+
+  // ─── Announcement Items ────────────────────────────────────────────────────
+
+  listPublicAnnouncementItems(): Promise<AnnouncementItem[]> {
+    return this.repo.listActiveAnnouncementItems().then((rows) =>
+      rows.length > 0
+        ? rows.map((a) => ({
+            id: a.id,
+            message: a.message,
+            linkUrl: a.linkUrl ?? null,
+            openInNewTab: a.openInNewTab,
+            isActive: a.isActive,
+            sortOrder: a.sortOrder,
+          }))
+        : DEFAULT_ANNOUNCEMENTS,
+    );
+  }
+
+  listAdminAnnouncementItems() {
+    return this.repo.listAllAnnouncementItems();
+  }
+
+  async createAnnouncementItem(body: unknown) {
+    const data = createAnnouncementItemSchema.parse(body);
+    const [item] = await this.repo.createAnnouncementItem({
+      message: data.message,
+      linkUrl: data.linkUrl ?? null,
+      openInNewTab: data.openInNewTab ?? false,
+      sortOrder: data.sortOrder ?? 0,
+      isActive: data.isActive ?? true,
+    });
+    return item;
+  }
+
+  async updateAnnouncementItem(id: string, body: unknown) {
+    const data = updateAnnouncementItemSchema.parse(body);
+    const [item] = await this.repo.updateAnnouncementItem(id, {
+      ...(data.message !== undefined && { message: data.message }),
+      ...(data.linkUrl !== undefined && { linkUrl: data.linkUrl ?? null }),
+      ...(data.openInNewTab !== undefined && { openInNewTab: data.openInNewTab }),
+      ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
+      ...(data.isActive !== undefined && { isActive: data.isActive }),
+    });
+    return item;
+  }
+
+  async deleteAnnouncementItem(id: string) {
+    const [item] = await this.repo.softDeleteAnnouncementItem(id);
+    return item;
+  }
+
+  async reorderAnnouncementItems(orderedIds: string[]) {
+    await this.repo.reorderAnnouncementItems(orderedIds);
+    return { success: true };
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
 
   async getAdminShopByCategory() {
     let [section] = await this.repo.findHomepageSectionByType(SHOP_BY_CATEGORY_TYPE);

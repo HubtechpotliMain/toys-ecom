@@ -12,54 +12,57 @@ export function MobileBottomNav() {
   const open = useSearchOverlay((s) => s.open);
   const { count: wishlistCount } = useWishlist();
 
+  const itemCls = 'flex h-full flex-1 min-w-0 flex-col items-center justify-center text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink';
+
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 flex h-14 w-full items-center justify-around bg-surface-snow border-t border-border/60 pb-[env(safe-area-inset-bottom)] shadow-mp-header lg:hidden"
+      className="fixed bottom-0 left-0 right-0 z-50 flex h-14 w-full max-w-[100vw] items-center border-t border-border/60 bg-surface-snow pb-[env(safe-area-inset-bottom)] shadow-mp-header lg:hidden"
+      style={{ boxSizing: 'border-box' }}
       aria-label="Mobile Bottom Navigation"
     >
       <Link
         href="/"
         className={cn(
-          'flex h-full w-14 flex-col items-center justify-center text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink',
-          pathname === '/' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted'
+          itemCls,
+          pathname === '/' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
         )}
         aria-label="Home"
       >
-        <Home className="h-5 w-5 mb-0.5" />
+        <Home className="h-5 w-5 mb-0.5 shrink-0" />
         <span>Home</span>
       </Link>
 
       <Link
         href="/categories"
         className={cn(
-          'flex h-full w-14 flex-col items-center justify-center text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink',
-          pathname === '/categories' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted'
+          itemCls,
+          pathname === '/categories' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
         )}
         aria-label="Categories"
       >
-        <Grid3X3 className="h-5 w-5 mb-0.5" />
+        <Grid3X3 className="h-5 w-5 mb-0.5 shrink-0" />
         <span>Categories</span>
       </Link>
 
       <button
         type="button"
         onClick={() => open()}
-        className="flex h-full w-14 flex-col items-center justify-center text-[10px] text-surface-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink"
+        className={cn(itemCls, 'text-surface-ink-muted')}
         aria-label="Search"
       >
-        <Search className="h-5 w-5 mb-0.5" />
+        <Search className="h-5 w-5 mb-0.5 shrink-0" />
         <span>Search</span>
       </button>
 
       <Link
         href="/wishlist"
         className={cn(
-          'relative flex h-full w-14 flex-col items-center justify-center text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink',
-          pathname === '/wishlist' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted'
+          itemCls,
+          pathname === '/wishlist' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
         )}
         aria-label="Wishlist"
       >
-        <div className="relative mb-0.5">
+        <div className="relative mb-0.5 shrink-0">
           <Heart className="h-5 w-5" />
           {wishlistCount > 0 && (
             <span className="absolute -right-2 -top-1.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-spark-500 text-[8px] font-bold text-white">
@@ -74,12 +77,12 @@ export function MobileBottomNav() {
       <Link
         href="/account"
         className={cn(
-          'flex h-full w-14 flex-col items-center justify-center text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink',
-          pathname.startsWith('/account') ? 'text-spark-500 font-medium' : 'text-surface-ink-muted'
+          itemCls,
+          pathname.startsWith('/account') ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
         )}
         aria-label="Account"
       >
-        <User className="h-5 w-5 mb-0.5" />
+        <User className="h-5 w-5 mb-0.5 shrink-0" />
         <span>Account</span>
       </Link>
     </nav>

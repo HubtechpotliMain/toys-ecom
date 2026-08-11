@@ -571,7 +571,7 @@ export interface HomepageData {
   newArrivals: import('./catalog').ProductListItem[];
   trendingProducts: import('./catalog').ProductListItem[];
   featuredReviews: FeaturedReview[];
-  announcements: string[];
+  announcements: AnnouncementItem[];
   shopByCategory: ShopByCategoryPayload | null;
   trustedBrands: TrustedBrandsPayload | null;
   chooseYourAdventure: AdventureSectionPayload | null;

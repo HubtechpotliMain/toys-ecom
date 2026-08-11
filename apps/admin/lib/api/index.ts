@@ -593,6 +593,14 @@ export const homepageApi = {
   updateChooseYourAdventure: (data: unknown) => apiClient.put('/homepage/choose-your-adventure', data),
 };
 
+export const announcementBarApi = {
+  list: () => apiClient.get('/homepage/announcement-bar'),
+  create: (data: unknown) => apiClient.post('/homepage/announcement-bar', data),
+  update: (id: string, data: unknown) => apiClient.patch(`/homepage/announcement-bar/${id}`, data),
+  delete: (id: string) => apiClient.delete(`/homepage/announcement-bar/${id}`),
+  reorder: (ids: string[]) => apiClient.put('/homepage/announcement-bar/reorder', { ids }),
+};
+
 export const blogsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/blogs', params),
   get: (id: string) => apiClient.get(`/blogs/${id}`),

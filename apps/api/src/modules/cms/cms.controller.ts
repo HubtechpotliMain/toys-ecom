@@ -20,6 +20,7 @@ export class CmsController {
   @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
   @Public() @Get('homepage/trusted-brands') homepageTrustedBrands() { return this.cms.getTrustedBrands(); }
   @Public() @Get('homepage/choose-your-adventure') homepageAdventure() { return this.cms.getChooseYourAdventure(); }
+  @Public() @Get('homepage/announcement-bar') publicAnnouncementBar() { return this.cms.listPublicAnnouncementItems(); }
 
   @Public()
   @OptionalAuth()
@@ -181,6 +182,38 @@ export class CmsController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/choose-your-adventure') updateAdventure(@Body() body: unknown) {
     return this.cms.replaceChooseYourAdventure(body);
   }
+
+  // ─── Admin Announcement Bar ────────────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/homepage/announcement-bar')
+  adminAnnouncementBar() { return this.cms.listAdminAnnouncementItems(); }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/homepage/announcement-bar')
+  createAnnouncementItem(@Body() body: Record<string, unknown>) {
+    return this.cms.createAnnouncementItem(body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/homepage/announcement-bar/:id')
+  updateAnnouncementItem(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.cms.updateAnnouncementItem(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/homepage/announcement-bar/:id')
+  deleteAnnouncementItem(@Param('id') id: string) {
+    return this.cms.deleteAnnouncementItem(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Put('admin/homepage/announcement-bar/reorder')
+  reorderAnnouncementItems(@Body() body: { ids: string[] }) {
+    return this.cms.reorderAnnouncementItems(body.ids ?? []);
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/banners') adminBanners(@Query('q') q?: string) {
     return this.cms.listAllBanners(q);

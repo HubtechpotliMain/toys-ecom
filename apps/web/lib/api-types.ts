@@ -154,7 +154,7 @@ export interface HomepageData {
   newArrivals: CardView[];
   trendingProducts: CardView[];
   featuredReviews: FeaturedReview[];
-  announcements: string[];
+  announcements: import('@repo/types').AnnouncementItem[];
   shopByCategory: ShopByCategoryPayload | null;
   trustedBrands: import('@repo/types').TrustedBrandsPayload | null;
   chooseYourAdventure: import('@repo/types').AdventureSectionPayload | null;

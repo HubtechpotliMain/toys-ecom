@@ -712,6 +712,9 @@ export const cmsApi = {
   getHomepageBanners: (params?: { device?: string }) =>
     apiFetch<import('@repo/types').HomepageBannersPayload>('/homepage/banners', { params }),
 
+  getAnnouncementBar: () =>
+    apiFetch<import('@repo/types').AnnouncementItem[]>('/homepage/announcement-bar'),
+
   getPreview: (token: string) => apiFetch<CmsPage>(`/cms/preview/${token}`),
 
   getSiteChrome: () => apiFetch<import('@repo/types').SiteChromeConfig>('/cms/site-chrome'),

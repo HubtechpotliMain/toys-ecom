@@ -34,6 +34,24 @@ export const banners = pgTable(
   (table) => [index('idx_banners_active').on(table.isActive, table.sortOrder)],
 );
 
+/** Announcement bar items — admin-managed text/link strips shown above the header */
+export const announcementItems = pgTable(
+  'announcement_items',
+  {
+    id: id(),
+    message: varchar('message', { length: 255 }).notNull(),
+    linkUrl: text('link_url'),
+    openInNewTab: boolean('open_in_new_tab').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    index('idx_announcement_items_active_order').on(table.isActive, table.sortOrder),
+  ],
+);
+
 /** Homepage banner slot (position + layout + train sync). Items hold creatives. */
 export const bannerSlots = pgTable(
   'banner_slots',

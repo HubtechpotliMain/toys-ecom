@@ -2,23 +2,27 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { AnnouncementBar } from '@repo/ui/patterns/announcement-bar';
-import { catalogApi } from '@/lib/api';
-import { queryKeys } from '@/lib/query-keys';
+import { cmsApi } from '@/lib/api';
+import type { AnnouncementItem } from '@repo/types';
 
-const FALLBACK = 'Free shipping on orders above ₹999';
+const FALLBACK: AnnouncementItem[] = [
+  { id: 'f0', message: '🎁 Free Shipping on Eligible Orders', linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 0 },
+  { id: 'f1', message: '🚚 Fast Delivery Across India',       linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 1 },
+  { id: 'f2', message: '💳 Cash on Delivery Available',       linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 2 },
+  { id: 'f3', message: '↩ Easy Returns',                      linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 3 },
+];
 
 export function AnnouncementBarClient() {
   const { data } = useQuery({
-    queryKey: queryKeys.homepage,
+    queryKey: ['announcement-bar'],
     queryFn: async () => {
-      const res = await catalogApi.getHomepage();
-      return res.data?.announcements ?? [FALLBACK];
+      const res = await cmsApi.getAnnouncementBar();
+      const items = res.data;
+      return Array.isArray(items) && items.length > 0 ? items : FALLBACK;
     },
     staleTime: 60_000,
-    placeholderData: [FALLBACK],
+    placeholderData: FALLBACK,
   });
 
-  const message = (data ?? [FALLBACK])[0] ?? FALLBACK;
-
-  return <AnnouncementBar message={message} />;
+  return <AnnouncementBar items={data ?? FALLBACK} />;
 }
