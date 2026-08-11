@@ -58,6 +58,7 @@ DROP INDEX IF EXISTS "idx_transactions_cashfree_order";--> statement-breakpoint
 DO $$ BEGIN
   IF (SELECT data_type FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'otp_codes' AND column_name = 'attempts') <> 'integer' THEN
+    ALTER TABLE "otp_codes" ALTER COLUMN "attempts" DROP DEFAULT;
     ALTER TABLE "otp_codes" ALTER COLUMN "attempts" SET DATA TYPE integer USING attempts::integer;
   END IF;
 END $$;--> statement-breakpoint
