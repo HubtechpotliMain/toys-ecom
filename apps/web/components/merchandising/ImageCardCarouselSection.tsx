@@ -74,7 +74,6 @@ export function ImageCardCarouselSection({ section }: Props) {
   const [canScrollRight, setCanScrollRight] = useState(true);
 
   const items = section.items.filter((i) => i.isActive);
-  if (!items.length) return null;
 
   const updateScrollState = useCallback(() => {
     const el = scrollRef.current;
@@ -90,6 +89,8 @@ export function ImageCardCarouselSection({ section }: Props) {
     const step = card ? card.offsetWidth + 12 : 240;
     el.scrollBy({ left: dir === 'left' ? -step * 2 : step * 2, behavior: 'smooth' });
   };
+
+  if (!items.length) return null;
 
   return (
     <section

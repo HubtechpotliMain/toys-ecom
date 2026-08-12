@@ -415,7 +415,7 @@ export default function EditSectionPage() {
 
             {section.items.length === 0 && !addingItem && (
               <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No items yet. Click "Add Item" to add images and destinations.
+                No items yet. Click &quot;Add Item&quot; to add images and destinations.
               </div>
             )}
           </div>
