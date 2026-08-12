@@ -576,4 +576,227 @@ export interface HomepageData {
   trustedBrands: TrustedBrandsPayload | null;
   chooseYourAdventure: AdventureSectionPayload | null;
   bannerSlots?: HomepageBannersPayload;
+  contentSections?: ContentSectionDto[];
 }
+
+// ─── Content Sections ─────────────────────────────────────────────────────────
+
+export const SECTION_TYPES = [
+  'HERO_BANNER',
+  'IMAGE_CARD_CAROUSEL',
+  'CATEGORY_CAROUSEL',
+  'COLLECTION_CAROUSEL',
+  'BRAND_CAROUSEL',
+  'PRODUCT_CAROUSEL',
+  'SHOP_BY_AGE',
+  'SHOP_BY_GENDER',
+  'SHOP_BY_OCCASION',
+  'PROMO_BANNER',
+  'EDITORIAL_BANNER',
+  'PRODUCT_GRID',
+  'TRENDING_PRODUCTS',
+  'FLASH_SALE',
+  'RECOMMENDED_PRODUCTS',
+] as const;
+
+export type SectionType = (typeof SECTION_TYPES)[number];
+
+export const SECTION_STATUSES = ['draft', 'published', 'scheduled', 'expired', 'disabled'] as const;
+export type SectionStatus = (typeof SECTION_STATUSES)[number];
+
+export const SECTION_PLACEMENTS = [
+  'homepage',
+  'category_page',
+  'collection_page',
+  'brand_page',
+  'search_page',
+  'custom',
+] as const;
+export type SectionPlacement = (typeof SECTION_PLACEMENTS)[number];
+
+export const DESTINATION_TYPES = [
+  'category',
+  'subcategory',
+  'collection',
+  'brand',
+  'age_group',
+  'product',
+  'search',
+  'campaign',
+  'internal_url',
+  'external_url',
+] as const;
+export type DestinationType = (typeof DESTINATION_TYPES)[number];
+
+export const SECTION_TYPE_LABELS: Record<SectionType, string> = {
+  HERO_BANNER: 'Hero Banner',
+  IMAGE_CARD_CAROUSEL: 'Image Card Carousel',
+  CATEGORY_CAROUSEL: 'Category Carousel',
+  COLLECTION_CAROUSEL: 'Collection Carousel',
+  BRAND_CAROUSEL: 'Brand Carousel',
+  PRODUCT_CAROUSEL: 'Product Carousel',
+  SHOP_BY_AGE: 'Shop by Age',
+  SHOP_BY_GENDER: 'Shop by Gender',
+  SHOP_BY_OCCASION: 'Shop by Occasion',
+  PROMO_BANNER: 'Promo Banner',
+  EDITORIAL_BANNER: 'Editorial Banner',
+  PRODUCT_GRID: 'Product Grid',
+  TRENDING_PRODUCTS: 'Trending Products',
+  FLASH_SALE: 'Flash Sale',
+  RECOMMENDED_PRODUCTS: 'Recommended Products',
+};
+
+export const PLACEMENT_LABELS: Record<SectionPlacement, string> = {
+  homepage: 'Homepage',
+  category_page: 'Category Page',
+  collection_page: 'Collection Page',
+  brand_page: 'Brand Page',
+  search_page: 'Search Page',
+  custom: 'Custom',
+};
+
+// ─── Zod Schemas ──────────────────────────────────────────────────────────────
+
+export const contentSectionConfigSchema = z.object({
+  showTitle: z.boolean().default(true),
+  showSubtitle: z.boolean().default(true),
+  desktopColumns: z.number().int().min(1).max(8).optional(),
+  mobileColumns: z.number().int().min(1).max(4).optional(),
+  cardAspectRatio: z.string().max(20).optional(),
+  horizontalScroll: z.boolean().default(true),
+  showArrows: z.boolean().default(true),
+  cardStyle: z.enum(['rounded', 'sharp', 'pill']).default('rounded'),
+  textAlign: z.enum(['left', 'center', 'right']).default('center'),
+  padding: z.string().max(80).optional(),
+  backgroundColor: z.string().max(50).optional(),
+});
+
+export type ContentSectionConfig = z.infer<typeof contentSectionConfigSchema>;
+
+export const createContentSectionSchema = z.object({
+  name: z.string().min(1).max(255),
+  slug: z.string().min(1).max(255).optional(),
+  type: z.enum(SECTION_TYPES),
+  title: z.string().max(255).nullable().optional(),
+  subtitle: z.string().max(500).nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  placement: z.enum(SECTION_PLACEMENTS).default('homepage'),
+  status: z.enum(SECTION_STATUSES).default('draft'),
+  sortOrder: z.number().int().min(0).default(0),
+  startAt: z.coerce.date().nullable().optional(),
+  endAt: z.coerce.date().nullable().optional(),
+  config: contentSectionConfigSchema.partial().optional(),
+  backgroundStyle: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const updateContentSectionSchema = createContentSectionSchema.partial();
+
+export const contentSectionItemSchema = z.object({
+  title: z.string().max(255).nullable().optional(),
+  subtitle: z.string().max(500).nullable().optional(),
+  badge: z.string().max(100).nullable().optional(),
+  imageUrl: z.string().max(2000).nullable().optional(),
+  mobileImageUrl: z.string().max(2000).nullable().optional(),
+  imageAssetId: z.string().uuid().nullable().optional(),
+  mobileImageAssetId: z.string().uuid().nullable().optional(),
+  destinationType: z.enum(DESTINATION_TYPES).nullable().optional(),
+  destinationId: z.string().uuid().nullable().optional(),
+  customUrl: z.string().max(2000).nullable().optional(),
+  openInNewTab: z.boolean().default(false),
+  sortOrder: z.number().int().min(0).default(0),
+  isActive: z.boolean().default(true),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const updateContentSectionItemSchema = contentSectionItemSchema.partial();
+
+export const reorderContentSectionsSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1),
+});
+
+export type CreateContentSectionInput = z.infer<typeof createContentSectionSchema>;
+export type UpdateContentSectionInput = z.infer<typeof updateContentSectionSchema>;
+export type ContentSectionItemInput = z.infer<typeof contentSectionItemSchema>;
+export type UpdateContentSectionItemInput = z.infer<typeof updateContentSectionItemSchema>;
+
+// ─── DTOs ─────────────────────────────────────────────────────────────────────
+
+export interface ContentSectionItemDto {
+  id: string;
+  sectionId: string;
+  title: string | null;
+  subtitle: string | null;
+  badge: string | null;
+  imageUrl: string | null;
+  mobileImageUrl: string | null;
+  imageAssetId: string | null;
+  mobileImageAssetId: string | null;
+  destinationType: DestinationType | string | null;
+  destinationId: string | null;
+  customUrl: string | null;
+  resolvedUrl: string | null;
+  openInNewTab: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  metadata: Record<string, unknown>;
+}
+
+export interface ContentSectionDto {
+  id: string;
+  name: string;
+  slug: string;
+  type: SectionType | string;
+  title: string | null;
+  subtitle: string | null;
+  description: string | null;
+  placement: SectionPlacement | string;
+  status: SectionStatus | string;
+  sortOrder: number;
+  startAt: string | null;
+  endAt: string | null;
+  config: Partial<ContentSectionConfig>;
+  backgroundStyle: Record<string, unknown>;
+  items: ContentSectionItemDto[];
+  itemCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// ─── Age Group (via discoveryDimensions type='age_group') ────────────────────
+
+export interface AgeGroupDto {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string | null;
+  mobileImageUrl: string | null;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  minAge: number | null;
+  maxAge: number | null;
+  unit: 'months' | 'years' | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  canonicalPath: string | null;
+}
+
+export const createAgeGroupSchema = z.object({
+  name: z.string().min(1).max(255),
+  slug: z.string().min(1).max(255).optional(),
+  imageUrl: z.string().max(2000).nullable().optional(),
+  mobileImageUrl: z.string().max(2000).nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  sortOrder: z.number().int().min(0).default(0),
+  isActive: z.boolean().default(true),
+  minAge: z.number().int().min(0).nullable().optional(),
+  maxAge: z.number().int().min(0).nullable().optional(),
+  unit: z.enum(['months', 'years']).nullable().optional(),
+  seoTitle: z.string().max(255).nullable().optional(),
+  seoDescription: z.string().max(1000).nullable().optional(),
+});
+
+export const updateAgeGroupSchema = createAgeGroupSchema.partial();
+
+export type CreateAgeGroupInput = z.infer<typeof createAgeGroupSchema>;
+export type UpdateAgeGroupInput = z.infer<typeof updateAgeGroupSchema>;

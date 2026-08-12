@@ -1187,3 +1187,35 @@ export const opsApi = {
   resolveAlert: (id: string) => apiClient.post(`/ops/alerts/${id}/resolve`, {}),
   strategies: () => apiClient.get('/ops/strategies'),
 };
+
+// ─── Content Sections & Age Groups ───────────────────────────────────────────
+
+export const contentSectionsApi = {
+  list: (params?: { placement?: string; status?: string; q?: string }) =>
+    apiClient.get('/content/sections', params),
+  get: (id: string) => apiClient.get(`/content/sections/${id}`),
+  create: (data: unknown) => apiClient.post('/content/sections', data),
+  update: (id: string, data: unknown) => apiClient.patch(`/content/sections/${id}`, data),
+  delete: (id: string) => apiClient.delete(`/content/sections/${id}`),
+  publish: (id: string) => apiClient.post(`/content/sections/${id}/publish`),
+  unpublish: (id: string) => apiClient.post(`/content/sections/${id}/unpublish`),
+  duplicate: (id: string) => apiClient.post(`/content/sections/${id}/duplicate`),
+  reorder: (ids: string[]) => apiClient.patch('/content/sections/reorder', { ids }),
+  listItems: (id: string) => apiClient.get(`/content/sections/${id}/items`),
+  addItem: (id: string, data: unknown) => apiClient.post(`/content/sections/${id}/items`, data),
+  updateItem: (id: string, itemId: string, data: unknown) =>
+    apiClient.patch(`/content/sections/${id}/items/${itemId}`, data),
+  deleteItem: (id: string, itemId: string) =>
+    apiClient.delete(`/content/sections/${id}/items/${itemId}`),
+  reorderItems: (id: string, ids: string[]) =>
+    apiClient.patch(`/content/sections/${id}/items/reorder`, { ids }),
+};
+
+export const ageGroupsApi = {
+  list: () => apiClient.get('/content/age-groups'),
+  create: (data: unknown) => apiClient.post('/content/age-groups', data),
+  update: (id: string, data: unknown) => apiClient.patch(`/content/age-groups/${id}`, data),
+  delete: (id: string) => apiClient.delete(`/content/age-groups/${id}`),
+  reorder: (ids: string[]) => apiClient.patch('/content/age-groups/reorder', { ids }),
+};
+

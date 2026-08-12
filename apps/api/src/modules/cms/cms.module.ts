@@ -13,6 +13,8 @@ import { CmsRepository } from './cms.repository';
 import { CmsService } from './cms.service';
 import { BannerSlotsRepository } from './banner-slots.repository';
 import { BannerSlotsService } from './banner-slots.service';
+import { ContentSectionsRepository } from './content-sections.repository';
+import { ContentSectionsService } from './content-sections.service';
 import { ComponentRegistryService } from './engines/component-registry.service';
 import { PageEngineService } from './engines/page-engine.service';
 import { PublishingEngineService } from './engines/publishing-engine.service';
@@ -43,6 +45,8 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
     CmsRepository,
     BannerSlotsRepository,
     BannerSlotsService,
+    ContentSectionsRepository,
+    ContentSectionsService,
     ComponentRegistryService,
     PageEngineService,
     PublishingEngineService,
@@ -59,6 +63,7 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
     CmsRepository,
     CmsService,
     BannerSlotsService,
+    ContentSectionsService,
     PageEngineService,
     ComponentRegistryService,
     TemplateEngineService,

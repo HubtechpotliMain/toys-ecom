@@ -308,4 +308,15 @@ export const queryKeys = {
     incidents: (status?: string) => ['ops', 'incidents', status] as const,
     alerts: (status?: string) => ['ops', 'alerts', status] as const,
   },
+  content: {
+    sections: {
+      all: ['content', 'sections'] as const,
+      list: (params?: Record<string, unknown>) => ['content', 'sections', 'list', params] as const,
+      detail: (id: string) => ['content', 'sections', id] as const,
+      items: (id: string) => ['content', 'sections', id, 'items'] as const,
+    },
+    ageGroups: {
+      all: ['content', 'age-groups'] as const,
+    },
+  },
 } as const;
