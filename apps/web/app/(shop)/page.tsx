@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { getHomepageData, getHomepageBanners } from '@/lib/homepage';
-import { cmsApi } from '@/lib/api';
+import { cmsApi, contentApi } from '@/lib/api';
 import { HeroBanner } from '@/components/home/HeroBanner';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -11,6 +11,7 @@ import { LazySection } from '@/components/performance/LazySection';
 import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeRails';
 import { HomeSectionRenderer } from '@/components/banners/HomeSectionRenderer';
 import { HomepageBannerProvider } from '@/components/banners/HomepageBannerProvider';
+import { MerchandisingSectionRenderer } from '@/components/merchandising/MerchandisingSectionRenderer';
 
 const ChooseYourAdventure = dynamic(() =>
   import('@/components/home/ChooseYourAdventure').then((m) => m.ChooseYourAdventure),
@@ -64,11 +65,16 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [data, cmsHome, banners] = await Promise.all([
+  const [data, cmsHome, banners, contentSections, ageGroups] = await Promise.all([
     getHomepageData(),
     cmsApi.getCmsHomepage().catch(() => ({ data: null })),
     getHomepageBanners(),
+    contentApi.getSections('homepage').catch(() => ({ data: [] })),
+    contentApi.getAgeGroups().catch(() => ({ data: [] })),
   ]);
+
+  const cmsSections = contentSections.data ?? [];
+  const cmsAgeGroups = ageGroups.data ?? [];
 
   const hasHeroBanners = (banners.byPosition.hero?.length ?? 0) > 0;
 
@@ -147,6 +153,9 @@ export default async function HomePage() {
             },
           ]}
         />
+        {cmsSections.length > 0 && (
+          <MerchandisingSectionRenderer sections={cmsSections} ageGroups={cmsAgeGroups} />
+        )}
       </HomepageBannerProvider>
     );
   }
@@ -262,6 +271,9 @@ export default async function HomePage() {
           },
         ]}
       />
+      {cmsSections.length > 0 && (
+        <MerchandisingSectionRenderer sections={cmsSections} ageGroups={cmsAgeGroups} />
+      )}
     </HomepageBannerProvider>
   );
 }

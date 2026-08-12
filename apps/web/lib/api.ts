@@ -729,6 +729,24 @@ export const cmsApi = {
     apiFetch<null>('/cms/newsletter', { method: 'POST', body: { email } }),
 };
 
+export const contentApi = {
+  getSections: (placement = 'homepage') =>
+    apiFetch<import('@repo/types').ContentSectionDto[]>('/content/sections', {
+      params: { placement },
+      next: { revalidate: 60, tags: ['content-sections', `content-sections-${placement}`] },
+    }),
+
+  getAgeGroups: () =>
+    apiFetch<import('@repo/types').AgeGroupDto[]>('/content/age-groups', {
+      next: { revalidate: 300, tags: ['age-groups'] },
+    }),
+
+  getAgeGroup: (slug: string) =>
+    apiFetch<import('@repo/types').AgeGroupDto>(`/content/age-groups/${slug}`, {
+      next: { revalidate: 300, tags: ['age-groups', `age-group-${slug}`] },
+    }),
+};
+
 export interface NotificationItem {
   id: string;
   title: string;

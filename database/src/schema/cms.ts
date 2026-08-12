@@ -15,6 +15,126 @@ import { relations, sql } from 'drizzle-orm';
 import { id, timestamps, softDelete } from './_shared';
 import { brands, categories, collections, tags } from './catalog';
 
+// ─── Content Section Types ───────────────────────────────────────────────────
+
+export const SECTION_TYPES = [
+  'HERO_BANNER',
+  'IMAGE_CARD_CAROUSEL',
+  'CATEGORY_CAROUSEL',
+  'COLLECTION_CAROUSEL',
+  'BRAND_CAROUSEL',
+  'PRODUCT_CAROUSEL',
+  'SHOP_BY_AGE',
+  'SHOP_BY_GENDER',
+  'SHOP_BY_OCCASION',
+  'PROMO_BANNER',
+  'EDITORIAL_BANNER',
+  'PRODUCT_GRID',
+  'TRENDING_PRODUCTS',
+  'FLASH_SALE',
+  'RECOMMENDED_PRODUCTS',
+] as const;
+
+export type SectionType = (typeof SECTION_TYPES)[number];
+
+export const SECTION_STATUSES = ['draft', 'published', 'scheduled', 'expired', 'disabled'] as const;
+export type SectionStatus = (typeof SECTION_STATUSES)[number];
+
+export const SECTION_PLACEMENTS = [
+  'homepage',
+  'category_page',
+  'collection_page',
+  'brand_page',
+  'search_page',
+  'custom',
+] as const;
+export type SectionPlacement = (typeof SECTION_PLACEMENTS)[number];
+
+export const DESTINATION_TYPES = [
+  'category',
+  'subcategory',
+  'collection',
+  'brand',
+  'age_group',
+  'product',
+  'search',
+  'campaign',
+  'internal_url',
+  'external_url',
+] as const;
+export type DestinationType = (typeof DESTINATION_TYPES)[number];
+
+// ─── Content Sections ────────────────────────────────────────────────────────
+
+export const contentSections = pgTable(
+  'content_sections',
+  {
+    id: id(),
+    name: varchar('name', { length: 255 }).notNull(),
+    slug: varchar('slug', { length: 255 }).notNull(),
+    type: varchar('type', { length: 64 }).notNull(),
+    title: varchar('title', { length: 255 }),
+    subtitle: varchar('subtitle', { length: 500 }),
+    description: text('description'),
+    placement: varchar('placement', { length: 64 }).notNull().default('homepage'),
+    status: varchar('status', { length: 30 }).notNull().default('draft'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    startAt: timestamp('start_at', { withTimezone: true }),
+    endAt: timestamp('end_at', { withTimezone: true }),
+    config: jsonb('config').notNull().default({}),
+    backgroundStyle: jsonb('background_style').notNull().default({}),
+    ...timestamps,
+    ...softDelete,
+  },
+  (table) => [
+    uniqueIndex('uq_content_sections_slug').on(table.slug).where(sql`deleted_at IS NULL`),
+    index('idx_content_sections_placement_status').on(table.placement, table.status, table.sortOrder),
+    index('idx_content_sections_type').on(table.type),
+    index('idx_content_sections_schedule').on(table.startAt, table.endAt),
+  ],
+);
+
+export const contentSectionItems = pgTable(
+  'content_section_items',
+  {
+    id: id(),
+    sectionId: uuid('section_id')
+      .notNull()
+      .references(() => contentSections.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 255 }),
+    subtitle: varchar('subtitle', { length: 500 }),
+    badge: varchar('badge', { length: 100 }),
+    imageUrl: text('image_url'),
+    mobileImageUrl: text('mobile_image_url'),
+    imageAssetId: uuid('image_asset_id'),
+    mobileImageAssetId: uuid('mobile_image_asset_id'),
+    destinationType: varchar('destination_type', { length: 30 }),
+    destinationId: uuid('destination_id'),
+    customUrl: text('custom_url'),
+    openInNewTab: boolean('open_in_new_tab').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    metadata: jsonb('metadata').notNull().default({}),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_content_section_items_section_order').on(table.sectionId, table.sortOrder),
+    index('idx_content_section_items_active').on(table.sectionId, table.isActive),
+    index('idx_content_section_items_dest').on(table.destinationType, table.destinationId),
+  ],
+);
+
+export const contentSectionsRelations = relations(contentSections, ({ many }) => ({
+  items: many(contentSectionItems),
+}));
+
+export const contentSectionItemsRelations = relations(contentSectionItems, ({ one }) => ({
+  section: one(contentSections, {
+    fields: [contentSectionItems.sectionId],
+    references: [contentSections.id],
+  }),
+}));
+
 /** @deprecated Legacy flat banners — prefer banner_slots + banner_items */
 export const banners = pgTable(
   'banners',

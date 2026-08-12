@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CmsService } from './cms.service';
 import { BannerSlotsService } from './banner-slots.service';
+import { ContentSectionsService } from './content-sections.service';
 
 @ApiTags('cms')
 @Controller()
@@ -12,6 +13,7 @@ export class CmsController {
   constructor(
     private readonly cms: CmsService,
     private readonly bannerSlots: BannerSlotsService,
+    private readonly contentSections: ContentSectionsService,
   ) {}
 
   // ─── Public (legacy + experience) ──────────────────────────────────────────
@@ -655,5 +657,157 @@ export class CmsController {
       entityId,
       limit: limit ? Number(limit) : 50,
     });
+  }
+
+  // ─── Public: Content Sections ──────────────────────────────────────────────
+
+  @Public()
+  @Get('content/sections')
+  @ApiOperation({ summary: 'Active merchandising sections for a page placement' })
+  publicSections(@Query('placement') placement?: string) {
+    return this.contentSections.getPublicSections(placement ?? 'homepage');
+  }
+
+  @Public()
+  @Get('content/age-groups')
+  @ApiOperation({ summary: 'Active age groups for Shop by Age' })
+  publicAgeGroups() {
+    return this.contentSections.getPublicAgeGroups();
+  }
+
+  @Public()
+  @Get('content/age-groups/:slug')
+  @ApiOperation({ summary: 'Age group by slug — used by storefront age page' })
+  publicAgeGroup(@Param('slug') slug: string) {
+    return this.contentSections.getAgeGroupBySlug(slug);
+  }
+
+  // ─── Admin: Content Sections ───────────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/content/sections')
+  @ApiOperation({ summary: 'List all merchandising sections' })
+  listSections(
+    @Query('placement') placement?: string,
+    @Query('status') status?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.contentSections.listSections({ placement, status, q });
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/content/sections/:id')
+  getSection(@Param('id') id: string) {
+    return this.contentSections.getSection(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/content/sections')
+  createSection(@Body() body: unknown) {
+    return this.contentSections.createSection(body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/content/sections/:id')
+  updateSection(@Param('id') id: string, @Body() body: unknown) {
+    return this.contentSections.updateSection(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/content/sections/:id')
+  deleteSection(@Param('id') id: string) {
+    return this.contentSections.deleteSection(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/content/sections/:id/publish')
+  publishSection(@Param('id') id: string) {
+    return this.contentSections.publishSection(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/content/sections/:id/unpublish')
+  unpublishSection(@Param('id') id: string) {
+    return this.contentSections.unpublishSection(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/content/sections/:id/duplicate')
+  duplicateSection(@Param('id') id: string) {
+    return this.contentSections.duplicateSection(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/content/sections/reorder')
+  reorderSections(@Body() body: { ids: string[] }) {
+    return this.contentSections.reorderSections(body.ids ?? []);
+  }
+
+  // Section items
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/content/sections/:id/items')
+  listSectionItems(@Param('id') id: string) {
+    return this.contentSections.listItems(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/content/sections/:id/items')
+  addSectionItem(@Param('id') id: string, @Body() body: unknown) {
+    return this.contentSections.addItem(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/content/sections/:id/items/:itemId')
+  updateSectionItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() body: unknown,
+  ) {
+    return this.contentSections.updateItem(id, itemId, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/content/sections/:id/items/:itemId')
+  deleteSectionItem(@Param('id') id: string, @Param('itemId') itemId: string) {
+    return this.contentSections.deleteItem(id, itemId);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/content/sections/:id/items/reorder')
+  reorderSectionItems(@Param('id') id: string, @Body() body: { ids: string[] }) {
+    return this.contentSections.reorderItems(id, body.ids ?? []);
+  }
+
+  // ─── Admin: Age Groups ─────────────────────────────────────────────────────
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read')
+  @Get('admin/content/age-groups')
+  listAgeGroups() {
+    return this.contentSections.listAgeGroupsAdmin();
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/content/age-groups')
+  createAgeGroup(@Body() body: unknown) {
+    return this.contentSections.createAgeGroup(body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/content/age-groups/:id')
+  updateAgeGroup(@Param('id') id: string, @Body() body: unknown) {
+    return this.contentSections.updateAgeGroup(id, body);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Delete('admin/content/age-groups/:id')
+  deleteAgeGroup(@Param('id') id: string) {
+    return this.contentSections.deleteAgeGroup(id);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Patch('admin/content/age-groups/reorder')
+  reorderAgeGroups(@Body() body: { ids: string[] }) {
+    return this.contentSections.reorderAgeGroups(body.ids ?? []);
   }
 }
