@@ -213,7 +213,7 @@ export default function AgeGroupsPage() {
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-16 text-center">
             <p className="text-lg font-semibold">No age groups yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Age groups appear in the "Shop by Age" section and at /explore/age/[slug].
+              Age groups appear in the &quot;Shop by Age&quot; section and at /explore/age/[slug].
             </p>
             <Button className="mt-4" onClick={() => setAdding(true)}>
               Create Age Group
