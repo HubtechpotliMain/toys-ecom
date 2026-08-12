@@ -60,6 +60,9 @@ export const metadata: Metadata = {
   description:
     "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
   metadataBase: new URL(getSiteUrl()),
+  verification: {
+    google: 'RqhEKv1EQzMhgtcgEQpxV3wHdNhW-sGOqFTCKcvDVMc',
+  },
   manifest: BRAND_LOGO_PATHS.manifest,
   icons: {
     icon: [
