@@ -126,6 +126,8 @@ export class AppConfigService {
       email: this.config.get('SHIPROCKET_EMAIL', { infer: true }),
       password: this.config.get('SHIPROCKET_PASSWORD', { infer: true }),
       webhookSecret: this.config.get('SHIPROCKET_WEBHOOK_SECRET', { infer: true }),
+      pickupLocation: this.config.get('SHIPROCKET_PICKUP_LOCATION', { infer: true }),
+      pickupPincode: this.config.get('SHIPROCKET_PICKUP_PINCODE', { infer: true }),
       baseUrl: 'https://apiv2.shiprocket.in/v1/external',
     };
   }

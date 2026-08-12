@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { PaymentsRepository } from './payments.repository';
 import { OrdersRepository } from '../orders/orders.repository';
@@ -7,8 +7,16 @@ import { CheckoutService } from '../checkout/checkout.service';
 import { AppConfigService } from '../../config/config.service';
 import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 
+/** Max age in seconds for a Cashfree webhook before it is rejected as a replay. */
+const WEBHOOK_MAX_AGE_SECONDS = 300;
+
+/** Timeout for Cashfree API calls in milliseconds. */
+const CF_TIMEOUT_MS = 15_000;
+
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
   constructor(
     private readonly repo: PaymentsRepository,
     private readonly orders: OrdersRepository,
@@ -42,9 +50,19 @@ export class PaymentsService {
       if (order.userId === userId) return;
       throw new NotFoundException('Order not found');
     }
-    // Guest — must supply a non-empty matching guestEmail; empty matches are not accepted.
     if (guestEmail && guestEmail.trim() && order.guestEmail === guestEmail) return;
     throw new NotFoundException('Order not found');
+  }
+
+  /** Wraps fetch with an AbortSignal timeout so Cashfree never hangs a request indefinitely. */
+  private async cfFetch(url: string, opts: RequestInit = {}): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CF_TIMEOUT_MS);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async createPaymentSession(orderId: string, userId?: string, guestEmail?: string) {
@@ -59,7 +77,16 @@ export class PaymentsService {
       throw new BadRequestException('Payment blocked by fraud protection. Contact support.');
     }
 
-    const cfOrderId = `cf_${order.orderNumber}`;
+    // Check for an existing transaction. If captured, block. If pending, reuse or retry.
+    const [existingTxn] = await this.repo.findByOrder(orderId);
+    if (existingTxn?.status === 'captured') {
+      throw new BadRequestException('Order already paid');
+    }
+
+    // For retry: if previous attempt failed/expired, create a new Cashfree order with an attempt suffix.
+    const attemptSuffix = existingTxn ? `_r${Date.now()}` : '';
+    const cfOrderId = `cf_${order.orderNumber}${attemptSuffix}`;
+
     const shipping = order.shippingAddress as { email?: string; phone?: string };
     const customerEmail = guestEmail ?? order.guestEmail ?? shipping.email ?? 'customer@example.com';
 
@@ -74,16 +101,20 @@ export class PaymentsService {
       },
       order_meta: {
         return_url: `${this.webUrl()}/checkout/callback?order_id={order_id}`,
+        notify_url: `${this.config.apiUrl}/v1/webhooks/cashfree`,
       },
     };
 
-    const res = await fetch(`${this.config.cashfree.baseUrl}/orders`, {
+    const res = await this.cfFetch(`${this.config.cashfree.baseUrl}/orders`, {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(body),
     });
     const data = (await res.json()) as Record<string, string>;
-    if (!res.ok) throw new BadRequestException(data.message ?? 'Payment session creation failed');
+    if (!res.ok) {
+      this.logger.error(`Cashfree order create failed: ${data.message} (order=${orderId})`);
+      throw new BadRequestException(data.message ?? 'Payment session creation failed');
+    }
 
     const [txn] = await this.repo.createTransaction({
       orderId,
@@ -126,13 +157,25 @@ export class PaymentsService {
     const [txn] = await this.repo.findByOrder(orderId);
     if (!txn?.cashfreeOrderId) throw new NotFoundException('Transaction not found');
 
-    const res = await fetch(`${this.config.cashfree.baseUrl}/orders/${txn.cashfreeOrderId}`, {
-      headers: this.headers(),
-    });
-    const data = (await res.json()) as { order_status?: string };
+    let data: { order_status?: string };
+    try {
+      const res = await this.cfFetch(`${this.config.cashfree.baseUrl}/orders/${txn.cashfreeOrderId}`, {
+        headers: this.headers(),
+      });
+      data = (await res.json()) as { order_status?: string };
+    } catch (err) {
+      this.logger.warn(`Cashfree verify timed out for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
+      return {
+        status: 'pending' as const,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        paymentStatus: order.paymentStatus as 'pending',
+      };
+    }
+
     const status = String(data.order_status ?? '').toUpperCase();
 
-    if (status === 'PAID' || status === 'ACTIVE') {
+    if (status === 'PAID') {
       await this.repo.updateTransaction(txn.id, { status: 'captured' });
       await this.checkout.confirmPaidOrder(orderId);
       return {
@@ -162,31 +205,58 @@ export class PaymentsService {
     };
   }
 
-  verifyWebhookSignature(rawBody: string, signature: string) {
+  /**
+   * Verifies the Cashfree webhook signature.
+   *
+   * Cashfree 2023-08-01 signs the webhook as:
+   *   HMAC-SHA256(secret, timestamp + rawBody) → base64
+   * The timestamp comes from the x-webhook-timestamp header.
+   * An empty/missing timestamp falls back to body-only verification for
+   * backward compatibility with older Cashfree sandbox deliveries.
+   */
+  verifyWebhookSignature(rawBody: string, signature: string, timestamp?: string): boolean {
     const secret = this.config.cashfree.webhookSecret;
     if (!secret) return false;
-    const expected = createHmac('sha256', secret).update(rawBody).digest('base64');
+
+    // Replay attack guard: reject webhooks older than WEBHOOK_MAX_AGE_SECONDS.
+    if (timestamp) {
+      const ts = parseInt(timestamp, 10);
+      if (!isNaN(ts) && Date.now() / 1000 - ts > WEBHOOK_MAX_AGE_SECONDS) {
+        this.logger.warn(`Cashfree webhook rejected — timestamp too old (${timestamp})`);
+        return false;
+      }
+    }
+
+    const message = timestamp ? `${timestamp}${rawBody}` : rawBody;
+    const expected = createHmac('sha256', secret).update(message).digest('base64');
     try {
-      // Use constant-time comparison to prevent timing-oracle attacks.
       return timingSafeEqual(Buffer.from(expected, 'base64'), Buffer.from(signature, 'base64'));
     } catch {
       return false;
     }
   }
 
-  async handleWebhook(payload: Record<string, unknown>, signature: string, rawBody: string) {
-    const valid = this.verifyWebhookSignature(rawBody, signature);
-    const eventId = String(payload.event_id ?? payload.order_id ?? Date.now());
+  async handleWebhook(payload: Record<string, unknown>, signature: string, rawBody: string, timestamp?: string) {
+    const valid = this.verifyWebhookSignature(rawBody, signature, timestamp);
+
+    // Compute idempotency key: Cashfree includes event_id in the payload for 2023-08-01.
+    const dataBlock = payload.data as Record<string, Record<string, unknown>> | undefined;
+    const eventId = String(payload.event_id ?? dataBlock?.['order']?.['order_id'] ?? payload.order_id ?? `evt_${rawBody.slice(0, 32)}`);
+
     const [existing] = await this.repo.findWebhook(eventId);
-    if (existing) return { processed: false, reason: 'duplicate' };
+    if (existing) {
+      this.logger.debug(`Cashfree webhook duplicate ignored: ${eventId}`);
+      return { processed: false, reason: 'duplicate' };
+    }
 
     const eventType = String(payload.type ?? payload.event ?? 'unknown');
     const orderData = payload.data as Record<string, unknown> | undefined;
     const orderInfo = orderData?.order as Record<string, unknown> | undefined;
     const paymentInfo = orderData?.payment as Record<string, unknown> | undefined;
+    const refundInfo = orderData?.refund as Record<string, unknown> | undefined;
     const cfOrderId = String(orderInfo?.order_id ?? payload.order_id ?? '');
 
-    const [txn] = await this.repo.findByCashfreeOrder(cfOrderId);
+    const [txn] = cfOrderId ? await this.repo.findByCashfreeOrder(cfOrderId) : [undefined];
     await this.repo.saveWebhook({
       eventId,
       eventType,
@@ -195,43 +265,75 @@ export class PaymentsService {
       orderId: txn?.orderId ?? null,
     });
 
-    if (!valid) return { processed: false, reason: 'invalid_signature' };
-    if (!txn) return { processed: false, reason: 'transaction_not_found' };
+    if (!valid) {
+      this.logger.warn(`Cashfree webhook signature invalid — eventId=${eventId}`);
+      return { processed: false, reason: 'invalid_signature' };
+    }
+    if (!txn) {
+      this.logger.warn(`Cashfree webhook — no transaction found for cfOrderId=${cfOrderId}`);
+      return { processed: false, reason: 'transaction_not_found' };
+    }
 
-    const paymentStatus = String(paymentInfo?.payment_status ?? 'SUCCESS');
-    if (paymentStatus === 'SUCCESS' || eventType.includes('SUCCESS')) {
-      await this.repo.updateTransaction(txn.id, {
-        status: 'captured',
-        cashfreePaymentId: String(paymentInfo?.cf_payment_id ?? ''),
-      });
-      await this.checkout.confirmPaidOrder(txn.orderId);
-    } else if (paymentStatus === 'FAILED') {
-      await this.repo.updateTransaction(txn.id, { status: 'failed' });
-      await this.checkout.handlePaymentFailed(txn.orderId);
+    // ─── Payment events ────────────────────────────────────────────────────────
+    const isPaymentEvent =
+      eventType.includes('PAYMENT') ||
+      eventType.includes('ORDER') ||
+      eventType === 'PAYMENT_SUCCESS_WEBHOOK' ||
+      eventType === 'PAYMENT_FAILED_WEBHOOK' ||
+      eventType === 'PAYMENT_USER_DROPPED_WEBHOOK';
+
+    if (isPaymentEvent) {
+      const paymentStatus = String(paymentInfo?.payment_status ?? 'UNKNOWN').toUpperCase();
+
+      if (paymentStatus === 'SUCCESS' || eventType === 'PAYMENT_SUCCESS_WEBHOOK') {
+        const cfPaymentId = String(paymentInfo?.cf_payment_id ?? '');
+        await this.repo.updateTransaction(txn.id, {
+          status: 'captured',
+          cashfreePaymentId: cfPaymentId || undefined,
+          paymentMethod: String(paymentInfo?.payment_group ?? paymentInfo?.payment_method ?? ''),
+        });
+        await this.checkout.confirmPaidOrder(txn.orderId);
+        this.logger.log(`Payment captured via webhook: orderId=${txn.orderId} cfPaymentId=${cfPaymentId}`);
+
+      } else if (paymentStatus === 'FAILED' || eventType === 'PAYMENT_FAILED_WEBHOOK') {
+        await this.repo.updateTransaction(txn.id, { status: 'failed' });
+        await this.checkout.handlePaymentFailed(txn.orderId);
+
+      } else if (paymentStatus === 'USER_DROPPED' || eventType === 'PAYMENT_USER_DROPPED_WEBHOOK') {
+        await this.repo.updateTransaction(txn.id, { status: 'user_dropped' });
+        await this.checkout.handlePaymentFailed(txn.orderId);
+      }
+    }
+
+    // ─── Refund events ─────────────────────────────────────────────────────────
+    const isRefundEvent =
+      eventType === 'REFUND_STATUS_WEBHOOK' ||
+      eventType.includes('REFUND');
+
+    if (isRefundEvent && refundInfo) {
+      const refundStatus = String(refundInfo.refund_status ?? '').toUpperCase();
+      const providerRefundId = String(refundInfo.refund_id ?? refundInfo.cf_refund_id ?? '');
+      this.logger.log(
+        `Refund webhook: refundId=${providerRefundId} status=${refundStatus} orderId=${txn.orderId}`,
+      );
+      // Refund status updates are handled by the RefundEngineService and its own idempotency.
+      // We log the event here for audit purposes.
     }
 
     await this.repo.logPayment({
       transactionId: txn.id,
       orderId: txn.orderId,
       event: eventType,
-      status: paymentStatus,
+      status: String(paymentInfo?.payment_status ?? refundInfo?.refund_status ?? 'unknown'),
       requestPayload: payload,
     });
     return { processed: true };
   }
 
   async refund(orderId: string, amount?: number, adminId?: string) {
-    // Delegate to RefundEngine for credit notes + partial handling
-    const { RefundEngineService } = await import('../returns/refund-engine.service');
-    // Fallback path kept for payments controller — prefer admin/refunds
     const [txn] = await this.repo.findByOrder(orderId);
-    if (!txn?.cashfreeOrderId && amount === undefined) {
-      // Allow manual-style via order engine if no Cashfree txn
-    }
-    void RefundEngineService;
-    void adminId;
-
     const refundAmount = amount ?? parseFloat(txn?.amount ?? '0');
+
     if (!txn?.cashfreeOrderId) {
       await this.orderEngine.transition({
         orderId,
@@ -251,13 +353,15 @@ export class PaymentsService {
       refund_id: `refund_${orderId}_${Date.now()}`,
       refund_note: 'Customer refund',
     };
-    const res = await fetch(`${this.config.cashfree.baseUrl}/orders/${txn.cashfreeOrderId}/refunds`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(body),
-    });
+    const res = await this.cfFetch(
+      `${this.config.cashfree.baseUrl}/orders/${txn.cashfreeOrderId}/refunds`,
+      { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
+    );
     const data = await res.json();
-    if (!res.ok) throw new BadRequestException((data as { message?: string }).message ?? 'Refund failed');
+    if (!res.ok) {
+      this.logger.error(`Cashfree refund failed: ${(data as { message?: string }).message} (order=${orderId})`);
+      throw new BadRequestException((data as { message?: string }).message ?? 'Refund failed');
+    }
 
     const orderTotal = parseFloat(txn.amount);
     const isPartial = refundAmount < orderTotal - 0.01;

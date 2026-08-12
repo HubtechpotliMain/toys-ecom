@@ -4,6 +4,7 @@ import {
   createDatabase,
   shiprocketOrders,
   shiprocketTracking,
+  shiprocketWebhookEvents,
   trackingEvents,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
@@ -69,5 +70,26 @@ export class ShippingRepository {
       .from(trackingEvents)
       .where(eq(trackingEvents.shiprocketOrderId, shiprocketOrderId))
       .orderBy(desc(trackingEvents.occurredAt));
+  }
+
+  // ─── Webhook idempotency ────────────────────────────────────────────────────
+
+  findWebhookByHash(payloadHash: string) {
+    return this.db
+      .select()
+      .from(shiprocketWebhookEvents)
+      .where(eq(shiprocketWebhookEvents.payloadHash, payloadHash))
+      .limit(1);
+  }
+
+  saveWebhookEvent(d: typeof shiprocketWebhookEvents.$inferInsert) {
+    return this.db.insert(shiprocketWebhookEvents).values(d).returning();
+  }
+
+  markWebhookProcessed(id: string) {
+    return this.db
+      .update(shiprocketWebhookEvents)
+      .set({ processed: true, processedAt: new Date(), updatedAt: new Date() })
+      .where(eq(shiprocketWebhookEvents.id, id));
   }
 }

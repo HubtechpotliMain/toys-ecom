@@ -32,6 +32,7 @@ export const shiprocketOrders = pgTable(
     status: varchar('status', { length: 50 }).notNull().default('pending'),
     labelUrl: text('label_url'),
     manifestUrl: text('manifest_url'),
+    invoiceUrl: text('invoice_url'),
     trackingUrl: text('tracking_url'),
     packageWeightKg: numeric('package_weight_kg', { precision: 8, scale: 3 }),
     lengthCm: numeric('length_cm', { precision: 8, scale: 2 }),
@@ -127,5 +128,25 @@ export const trackingEvents = pgTable(
   },
   (table) => [
     index('idx_tracking_events_shiprocket').on(table.shiprocketOrderId, table.occurredAt),
+  ],
+);
+
+export const shiprocketWebhookEvents = pgTable(
+  'shiprocket_webhook_events',
+  {
+    id: id(),
+    /** SHA-256 hash of the normalized payload used for deduplication. */
+    payloadHash: varchar('payload_hash', { length: 64 }).notNull().unique(),
+    /** AWB or shipment_id extracted from the payload — for fast lookup. */
+    awbCode: varchar('awb_code', { length: 50 }),
+    eventType: varchar('event_type', { length: 100 }),
+    processed: boolean('processed').notNull().default(false),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    rawPayload: jsonb('raw_payload').notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_sr_webhook_events_awb').on(table.awbCode),
+    index('idx_sr_webhook_events_created').on(table.createdAt),
   ],
 );

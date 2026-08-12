@@ -16,9 +16,14 @@ export class WebhooksController {
   ) {}
 
   @Post('cashfree')
-  cashfree(@Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('x-webhook-signature') signature: string) {
+  cashfree(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() body: Record<string, unknown>,
+    @Headers('x-webhook-signature') signature: string,
+    @Headers('x-webhook-timestamp') timestamp: string,
+  ) {
     const rawBody = req.rawBody?.toString() ?? JSON.stringify(body);
-    return this.payments.handleWebhook(body, signature ?? '', rawBody);
+    return this.payments.handleWebhook(body, signature ?? '', rawBody, timestamp ?? undefined);
   }
 
   @Post('shiprocket')

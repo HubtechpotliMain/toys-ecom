@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import type { OmsFulfillmentStatus } from '../orders/order-engine/order-lifecycle';
 import { ShippingRepository } from './shipping.repository';
 import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
@@ -11,6 +12,42 @@ import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-
 import { PackingService } from '../fulfillment/packing/packing.service';
 import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
+
+/** Timeout for Shiprocket API calls in milliseconds. */
+const SR_TIMEOUT_MS = 20_000;
+
+/** Normalized internal shipment statuses derived from Shiprocket status strings. */
+type InternalShipmentStatus =
+  | 'created'
+  | 'awb_assigned'
+  | 'pickup_scheduled'
+  | 'picked_up'
+  | 'in_transit'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled'
+  | 'ndr'
+  | 'rto_initiated'
+  | 'rto_in_transit'
+  | 'rto_delivered'
+  | 'failed'
+  | 'shipped';
+
+function mapShiprocketStatus(raw: string): InternalShipmentStatus {
+  const s = raw.toLowerCase();
+  if (s.includes('delivered') && !s.includes('rto') && !s.includes('return')) return 'delivered';
+  if (s.includes('out for delivery') || s.includes('out_for_delivery')) return 'out_for_delivery';
+  if (s.includes('picked up') || s.includes('picked_up')) return 'picked_up';
+  if (s.includes('pickup scheduled') || s.includes('pickup_scheduled')) return 'pickup_scheduled';
+  if (s.includes('in transit') || s.includes('in_transit')) return 'in_transit';
+  if (s.includes('rto') && s.includes('delivered')) return 'rto_delivered';
+  if (s.includes('rto') && s.includes('transit')) return 'rto_in_transit';
+  if (s.includes('rto')) return 'rto_initiated';
+  if (s.includes('ndr') || s.includes('undelivered') || s.includes('delivery failed')) return 'ndr';
+  if (s.includes('cancelled') || s.includes('canceled')) return 'cancelled';
+  if (s.includes('awb') || s.includes('shipment created')) return 'awb_assigned';
+  return 'shipped';
+}
 
 @Injectable()
 export class ShippingService {
@@ -44,7 +81,7 @@ export class ShippingService {
     private readonly analyticsEvents: AnalyticsEventPublisher,
   ) {}
 
-  private async authenticate() {
+  private async authenticate(): Promise<string> {
     const cached = await this.redis.get('shiprocket:token');
     if (cached) {
       this.token = cached;
@@ -52,7 +89,7 @@ export class ShippingService {
     }
     const { email, password } = this.config.shiprocket;
     if (!email || !password) throw new BadRequestException('Shiprocket not configured');
-    const res = await fetch(`${this.config.shiprocket.baseUrl}/auth/login`, {
+    const res = await this.srFetch(`${this.config.shiprocket.baseUrl}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -64,9 +101,20 @@ export class ShippingService {
     return this.token;
   }
 
-  private async api(path: string, options: RequestInit = {}) {
+  /** Wraps fetch with an AbortSignal timeout so Shiprocket never hangs a request indefinitely. */
+  private async srFetch(url: string, opts: RequestInit = {}): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SR_TIMEOUT_MS);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async api(path: string, options: RequestInit = {}, retried = false): Promise<unknown> {
     const token = await this.authenticate();
-    const res = await fetch(`${this.config.shiprocket.baseUrl}${path}`, {
+    const res = await this.srFetch(`${this.config.shiprocket.baseUrl}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -74,11 +122,26 @@ export class ShippingService {
         ...(options.headers as Record<string, string>),
       },
     });
+
+    // On 401, clear the cached token and retry once with a fresh token.
+    if (res.status === 401 && !retried) {
+      this.logger.warn('Shiprocket 401 — clearing cached token and retrying');
+      await this.redis.del('shiprocket:token');
+      this.token = null;
+      return this.api(path, options, true);
+    }
+
+    // Surface rate-limit errors clearly.
+    if (res.status === 429) {
+      const retryAfter = res.headers.get('Retry-After') ?? '60';
+      throw new BadRequestException(`Shiprocket rate limit hit — retry after ${retryAfter}s`);
+    }
+
     return res.json();
   }
 
   async estimateDelivery(deliveryPincode: string, weightGrams = 500) {
-    const pickupPincode = '421302';
+    const pickupPincode = this.config.shiprocket.pickupPincode;
     const weightKg = Math.max(0.1, weightGrams / 1000);
     try {
       const rates = (await this.getRates(pickupPincode, deliveryPincode, weightKg)) as {
@@ -96,7 +159,7 @@ export class ShippingService {
         };
       }
     } catch {
-      // fall through
+      // fall through to fallback
     }
     const pin = parseInt(deliveryPincode.slice(0, 1), 10);
     const estimatedDays = pin <= 4 ? 3 : pin <= 6 ? 5 : 7;
@@ -112,11 +175,14 @@ export class ShippingService {
   async getRates(pickupPincode: string, deliveryPincode: string, weight: number, cod = false) {
     const token = await this.authenticate();
     const url = `${this.config.shiprocket.baseUrl}/courier/serviceability/?pickup_postcode=${pickupPincode}&delivery_postcode=${deliveryPincode}&weight=${weight}&cod=${cod ? 1 : 0}`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await this.srFetch(url, { headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   }
 
-  private computePackage(items: Array<{ variantId: string; quantity: number }>, variants: Array<{ variant: { id: string; weightGrams: number | null; lengthCm: string | null; widthCm: string | null; heightCm: string | null } }>) {
+  private computePackage(
+    items: Array<{ variantId: string; quantity: number }>,
+    variants: Array<{ variant: { id: string; weightGrams: number | null; lengthCm: string | null; widthCm: string | null; heightCm: string | null } }>,
+  ) {
     const variantById = new Map(variants.map((v) => [v.variant.id, v.variant]));
     let totalWeightGrams = 0;
     let maxL = 0;
@@ -178,16 +244,15 @@ export class ShippingService {
     const breadth = packing?.breadthCm ? Number(packing.breadthCm) : dims.breadth;
     const height = packing?.heightCm ? Number(packing.heightCm) : dims.height;
 
-    const email =
-      (freshOrder ?? order).guestEmail ||
-      addr.email ||
-      'customer@example.com';
+    const email = (freshOrder ?? order).guestEmail || addr.email || 'customer@example.com';
     const isCod = (freshOrder ?? order).paymentMethod === 'cod';
+
+    const pickupLocation = this.config.shiprocket.pickupLocation;
 
     const payload = {
       order_id: (freshOrder ?? order).orderNumber,
       order_date: (freshOrder ?? order).createdAt.toISOString().split('T')[0],
-      pickup_location: 'Primary',
+      pickup_location: pickupLocation,
       billing_customer_name: addr.fullName ?? 'Customer',
       billing_last_name: '',
       billing_address: addr.line1 ?? '',
@@ -315,6 +380,40 @@ export class ShippingService {
     return { shipment: updated, response: data };
   }
 
+  async schedulePickup(orderId: string, adminId?: string) {
+    const [sr] = await this.repo.findByOrder(orderId);
+    if (!sr?.shiprocketShipmentId) {
+      throw new NotFoundException('Shipment not found or AWB not assigned yet');
+    }
+    if (!sr.awbCode) {
+      throw new BadRequestException('Assign AWB before scheduling pickup');
+    }
+
+    const data = (await this.api('/courier/generate/pickup', {
+      method: 'POST',
+      body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
+    })) as Record<string, unknown>;
+
+    const pickupAt = new Date();
+    const [updated] = await this.repo.update(sr.id, {
+      status: 'pickup_scheduled',
+      pickupScheduledAt: pickupAt,
+    });
+
+    await this.orderEngine.transition({
+      orderId,
+      toStatus: 'ready_to_ship',
+      actorType: 'admin',
+      actorId: adminId,
+      eventType: 'fulfillment',
+      notes: `Pickup scheduled — AWB ${sr.awbCode}`,
+      metadata: { awb: sr.awbCode, pickupAt: pickupAt.toISOString() },
+      force: true,
+    });
+
+    return { shipment: updated, response: data };
+  }
+
   async generateLabel(orderId: string, adminId?: string) {
     const [sr] = await this.repo.findByOrder(orderId);
     if (!sr?.shiprocketShipmentId) {
@@ -350,6 +449,71 @@ export class ShippingService {
     return { shipment: updated, labelUrl: updated?.labelUrl ?? labelUrl, response: data };
   }
 
+  async generateManifest(orderId: string, adminId?: string) {
+    const [sr] = await this.repo.findByOrder(orderId);
+    if (!sr?.shiprocketShipmentId) {
+      throw new NotFoundException('Shipment not found or missing Shiprocket shipment id');
+    }
+    if (!sr.awbCode) {
+      throw new BadRequestException('Assign AWB before generating manifest');
+    }
+
+    const data = (await this.api('/manifests/generate', {
+      method: 'POST',
+      body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
+    })) as Record<string, unknown>;
+
+    const manifestUrl = String(
+      (data as { manifest_url?: string }).manifest_url ??
+        (data as { data?: { manifest_url?: string } }).data?.manifest_url ??
+        '',
+    );
+
+    const [updated] = manifestUrl
+      ? await this.repo.update(sr.id, { manifestUrl })
+      : [sr];
+
+    await this.orderEngine.appendNote(
+      orderId,
+      manifestUrl ? 'Manifest generated' : 'Manifest generation requested',
+      adminId,
+      'admin',
+    );
+
+    return { shipment: updated, manifestUrl: manifestUrl || sr.manifestUrl, response: data };
+  }
+
+  async generateInvoice(orderId: string, adminId?: string) {
+    const [sr] = await this.repo.findByOrder(orderId);
+    if (!sr?.shiprocketOrderId) {
+      throw new NotFoundException('Shipment not found — create Shiprocket order first');
+    }
+
+    const data = (await this.api('/orders/print/invoice', {
+      method: 'POST',
+      body: JSON.stringify({ ids: [Number(sr.shiprocketOrderId) || sr.shiprocketOrderId] }),
+    })) as Record<string, unknown>;
+
+    const invoiceUrl = String(
+      (data as { invoice_url?: string }).invoice_url ??
+        (data as { data?: { invoice_url?: string } }).data?.invoice_url ??
+        '',
+    );
+
+    const [updated] = invoiceUrl
+      ? await this.repo.update(sr.id, { invoiceUrl })
+      : [sr];
+
+    await this.orderEngine.appendNote(
+      orderId,
+      invoiceUrl ? 'Shipping invoice generated' : 'Invoice generation requested',
+      adminId,
+      'admin',
+    );
+
+    return { shipment: updated, invoiceUrl: invoiceUrl || (sr as { invoiceUrl?: string }).invoiceUrl, response: data };
+  }
+
   async getAvailableCouriers(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
@@ -357,7 +521,7 @@ export class ShippingService {
     const items = await this.orders.getItems(orderId);
     const variants = await this.orders.getVariants(items.map((i) => i.variantId));
     const dims = this.computePackage(items, variants);
-    const pickupPincode = '421302';
+    const pickupPincode = this.config.shiprocket.pickupPincode;
     const deliveryPincode = addr.postalCode ?? '';
     const isCod = order.paymentMethod === 'cod';
     const rates = (await this.getRates(pickupPincode, deliveryPincode, dims.weightKg, isCod)) as {
@@ -415,7 +579,27 @@ export class ShippingService {
   }
 
   async handleWebhook(payload: Record<string, unknown>) {
+    // ─── Idempotency: hash the entire payload to detect duplicates ──────────
+    const payloadHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const [existing] = await this.repo.findWebhookByHash(payloadHash);
+    if (existing) {
+      this.logger.debug(`Shiprocket webhook duplicate ignored (hash=${payloadHash.slice(0, 16)}…)`);
+      return { processed: false, reason: 'duplicate' };
+    }
+
     const awb = String(payload.awb ?? payload.awb_code ?? '');
+    const eventType = String(payload.current_status ?? payload.status ?? 'updated');
+
+    // Save the event record immediately so concurrent duplicates are rejected.
+    const [webhookEvent] = await this.repo.saveWebhookEvent({
+      payloadHash,
+      awbCode: awb || undefined,
+      eventType,
+      processed: false,
+      rawPayload: payload,
+    });
+
+    // ─── Find shipment by AWB or shipment_id ───────────────────────────────
     let [sr] = awb ? await this.repo.findByAwb(awb) : [undefined];
     if (!sr) {
       const shipmentId = String(payload.shipment_id ?? payload.sr_order_id ?? '');
@@ -423,13 +607,19 @@ export class ShippingService {
         [sr] = await this.repo.findByShiprocketShipmentId(shipmentId);
       }
     }
-    if (!sr) return { processed: false };
+    if (!sr) {
+      this.logger.warn(`Shiprocket webhook — no shipment found for awb=${awb}`);
+      return { processed: false, reason: 'shipment_not_found' };
+    }
 
-    const status = String(payload.current_status ?? payload.status ?? 'updated');
-    await this.repo.update(sr.id, { status });
+    const rawStatus = String(payload.current_status ?? payload.status ?? 'updated');
+    const internalStatus = mapShiprocketStatus(rawStatus);
+
+    // ─── Persist tracking history ──────────────────────────────────────────
+    await this.repo.update(sr.id, { status: internalStatus });
     await this.repo.addTracking({
       shiprocketOrderId: sr.id,
-      status,
+      status: rawStatus,
       location: String(payload.location ?? ''),
       activity: String(payload.activity ?? ''),
       timestamp: new Date(),
@@ -437,36 +627,76 @@ export class ShippingService {
     });
     await this.repo.addTrackingEvent({
       shiprocketOrderId: sr.id,
-      status,
+      status: internalStatus,
       location: String(payload.location ?? ''),
-      description: String(payload.activity ?? payload.current_status ?? status),
+      description: String(payload.activity ?? payload.current_status ?? rawStatus),
       occurredAt: new Date(),
       rawPayload: payload,
     });
 
-    const lower = status.toLowerCase();
-    const delivered = lower.includes('delivered');
-    const outForDelivery = lower.includes('out for delivery') || lower.includes('out_for_delivery');
-    const toStatus = delivered ? 'delivered' : outForDelivery ? 'out_for_delivery' : 'shipped';
+    // ─── Map to order-level transitions ───────────────────────────────────
+    let orderToStatus = 'shipped';
+    let fulfillmentStatus: OmsFulfillmentStatus = 'shipped';
+    let notificationLabel = rawStatus;
 
-    if (toStatus === 'shipped' && !sr.shippedAt) {
+    switch (internalStatus) {
+      case 'delivered':
+        orderToStatus = 'delivered';
+        fulfillmentStatus = 'delivered';
+        notificationLabel = 'Delivered';
+        break;
+      case 'out_for_delivery':
+        orderToStatus = 'out_for_delivery';
+        fulfillmentStatus = 'shipped';
+        break;
+      case 'in_transit':
+      case 'picked_up':
+        orderToStatus = 'shipped';
+        fulfillmentStatus = 'shipped';
+        break;
+      case 'ndr':
+        orderToStatus = 'shipped';
+        fulfillmentStatus = 'shipped';
+        this.logger.warn(`NDR for order ${sr.orderId} — AWB ${awb}`);
+        break;
+      case 'rto_initiated':
+      case 'rto_in_transit':
+        orderToStatus = 'shipped';
+        fulfillmentStatus = 'shipped';
+        this.logger.warn(`RTO initiated for order ${sr.orderId} — AWB ${awb}`);
+        break;
+      case 'rto_delivered':
+        orderToStatus = 'partially_returned';
+        fulfillmentStatus = 'returned';
+        notificationLabel = 'RTO: Returned to origin';
+        break;
+      case 'cancelled':
+        orderToStatus = 'cancelled';
+        fulfillmentStatus = 'unfulfilled';
+        break;
+    }
+
+    // Capture shippedAt on first in-motion event.
+    if (!sr.shippedAt && ['shipped', 'in_transit', 'picked_up', 'out_for_delivery'].includes(internalStatus)) {
       await this.repo.update(sr.id, { shippedAt: new Date() });
       await this.updateShippedQuantities(sr.orderId);
     }
 
     await this.orderEngine.transition({
       orderId: sr.orderId,
-      toStatus,
-      fulfillmentStatus: delivered ? 'delivered' : 'shipped',
+      toStatus: orderToStatus,
+      fulfillmentStatus,
       actorType: 'webhook',
       eventType: 'fulfillment',
-      notes: `Shiprocket: ${status}`,
-      metadata: { awb: sr.awbCode ?? awb, shiprocketStatus: status },
+      notes: `Shiprocket: ${rawStatus}`,
+      metadata: { awb: sr.awbCode ?? awb, shiprocketStatus: rawStatus, internalStatus },
       force: true,
     });
-    await this.orderNotifications.sendShipmentUpdate(sr.orderId, status);
 
-    if (delivered) {
+    await this.orderNotifications.sendShipmentUpdate(sr.orderId, notificationLabel);
+
+    // ─── Post-delivery analytics ───────────────────────────────────────────
+    if (internalStatus === 'delivered') {
       const [order] = await this.orders.findById(sr.orderId);
       if (order?.userId) {
         this.marketingEvents.emit({
@@ -487,6 +717,11 @@ export class ShippingService {
       });
     }
 
-    return { processed: true };
+    // Mark webhook event as processed.
+    if (webhookEvent) {
+      await this.repo.markWebhookProcessed(webhookEvent.id);
+    }
+
+    return { processed: true, internalStatus };
   }
 }

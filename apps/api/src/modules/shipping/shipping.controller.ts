@@ -165,9 +165,27 @@ export class FulfillmentAdminController {
   }
 
   @RequirePermissions('shipping:write')
+  @Post('shipping/shipments/:orderId/pickup')
+  schedulePickup(@Param('orderId') orderId: string, @CurrentUser() user: JwtPayload) {
+    return this.shipping.schedulePickup(orderId, user.sub);
+  }
+
+  @RequirePermissions('shipping:write')
   @Post('shipping/shipments/:orderId/label')
   label(@Param('orderId') orderId: string, @CurrentUser() user: JwtPayload) {
     return this.shipping.generateLabel(orderId, user.sub);
+  }
+
+  @RequirePermissions('shipping:write')
+  @Post('shipping/shipments/:orderId/manifest')
+  manifest(@Param('orderId') orderId: string, @CurrentUser() user: JwtPayload) {
+    return this.shipping.generateManifest(orderId, user.sub);
+  }
+
+  @RequirePermissions('shipping:write')
+  @Post('shipping/shipments/:orderId/invoice')
+  invoice(@Param('orderId') orderId: string, @CurrentUser() user: JwtPayload) {
+    return this.shipping.generateInvoice(orderId, user.sub);
   }
 
   @RequirePermissions('shipping:write')

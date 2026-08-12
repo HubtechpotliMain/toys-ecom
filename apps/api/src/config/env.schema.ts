@@ -33,6 +33,10 @@ export const envSchema = z.object({
   SHIPROCKET_EMAIL: z.string().optional(),
   SHIPROCKET_PASSWORD: z.string().optional(),
   SHIPROCKET_WEBHOOK_SECRET: z.string().optional(),
+  /** Shiprocket pickup location name as configured in the Shiprocket dashboard. */
+  SHIPROCKET_PICKUP_LOCATION: z.string().default('Primary'),
+  /** Warehouse/pickup pincode used for rate/serviceability queries. */
+  SHIPROCKET_PICKUP_PINCODE: z.string().default('110001'),
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().email().default('noreply@example.com'),
   OPENAI_API_KEY: z.string().optional(),
