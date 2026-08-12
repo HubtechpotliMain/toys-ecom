@@ -66,6 +66,7 @@ export function uploadMediaWithProgress(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_BASE}/admin/media/upload`);
+    xhr.withCredentials = true;
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
 
     xhr.upload.onprogress = (e) => {

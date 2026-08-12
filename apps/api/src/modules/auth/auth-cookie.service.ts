@@ -35,12 +35,14 @@ export class AuthCookieService {
 
   setCsrfCookie(res: Response) {
     const csrf = generateSecureToken(32);
+    const domain = this.config.cookieDomain;
     res.cookie(CSRF_COOKIE, csrf, {
       httpOnly: false,
       secure: this.config.isProduction,
       sameSite: 'lax',
       maxAge: 7 * 86400000,
       path: '/',
+      ...(domain ? { domain } : {}),
     });
     return csrf;
   }
