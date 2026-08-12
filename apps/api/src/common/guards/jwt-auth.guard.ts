@@ -24,10 +24,11 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     ]);
 
     // Admin routes are handled exclusively by AdminAuthGuard.
-    // Returning false here prevents double-validation and eliminates the risk
-    // of a misconfigured route (e.g. @AdminOnly() + @Public()) slipping through
-    // this guard with no token checked.
-    if (isAdmin) return false;
+    // Must return true (pass-through) so NestJS proceeds to AdminAuthGuard.
+    // Returning false would cause NestJS to throw ForbiddenException(403) immediately,
+    // preventing AdminAuthGuard from ever running. AdminAuthGuard validates the Bearer
+    // token + session cookie and rejects unauthenticated requests itself.
+    if (isAdmin) return true;
     if (isPublic && !isOptionalAuth) return true;
     if (isOptionalAuth) {
       return super.canActivate(context);
