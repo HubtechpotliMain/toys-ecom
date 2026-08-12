@@ -98,6 +98,11 @@ export class AppConfigService {
       .filter(Boolean);
   }
 
+  /** Cookie domain for cross-subdomain sharing. Set `COOKIE_DOMAIN=.khilonajunction.com` in prod. */
+  get cookieDomain(): string | undefined {
+    return this.config.get('COOKIE_DOMAIN', { infer: true });
+  }
+
   get r2() {
     return {
       accountId: this.config.get('R2_ACCOUNT_ID', { infer: true }),

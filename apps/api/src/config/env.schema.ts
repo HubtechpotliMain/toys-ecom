@@ -21,6 +21,8 @@ export const envSchema = z.object({
   API_PORT: z.coerce.number().default(3001),
   API_URL: z.string().url().default('http://localhost:3001'),
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3002'),
+  /** Cookie domain for cross-subdomain auth (e.g. `.khilonajunction.com`). Omit in local dev. */
+  COOKIE_DOMAIN: z.string().optional(),
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
   R2_SECRET_ACCESS_KEY: z.string().optional(),

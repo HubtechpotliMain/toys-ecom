@@ -969,8 +969,9 @@ export const mediaApi = {
       res = await fetch(`${API_BASE}/admin/media/upload`, {
         method: 'POST',
         headers,
-        // Bearer auth is enough cross-origin; cookies are same-site to admin host.
-        credentials: 'omit',
+        // Include cookies so admin_refresh_token (domain=.khilonajunction.com) reaches Railway.
+        // CORS allows admin.khilonajunction.com with credentials:true.
+        credentials: 'include',
         body: form,
       });
     } catch (err) {

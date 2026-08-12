@@ -12,12 +12,14 @@ export class AuthCookieService {
   constructor(private readonly config: AppConfigService) {}
 
   private baseCookieOptions(maxAge: number) {
+    const domain = this.config.cookieDomain;
     return {
       httpOnly: true,
       secure: this.config.isProduction,
       sameSite: 'lax' as const,
       maxAge,
       path: '/',
+      ...(domain ? { domain } : {}),
     };
   }
 
