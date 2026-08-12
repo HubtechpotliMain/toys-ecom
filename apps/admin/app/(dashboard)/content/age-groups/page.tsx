@@ -93,7 +93,7 @@ function AgeGroupForm({
           <Label className="text-xs">Unit</Label>
           <select
             value={form.unit}
-            onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
+            onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value as 'years' | 'months' }))}
             className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           >
             {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
