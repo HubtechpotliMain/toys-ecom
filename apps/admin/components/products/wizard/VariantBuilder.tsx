@@ -153,6 +153,8 @@ export const VariantBuilder = forwardRef<
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [undoDisable, setUndoDisable] = useState<{ id: string; until: number } | null>(null);
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const stockTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const stockSnap = useRef<Record<string, number>>({});
   const addingRef = useRef(false);
 
   const toast = useCallback(
@@ -500,25 +502,32 @@ export const VariantBuilder = forwardRef<
     scheduleSave(id, apiPatch, priceKeys);
   };
 
-  const setStock = async (id: string, qty: number) => {
+  const setStock = (id: string, qty: number) => {
     if (qty < 0) {
       setRowErrors((e) => ({ ...e, [id]: 'Stock cannot be negative.' }));
       return;
     }
-    const current = variants.find((v) => v.id === id)?.stockQty ?? 0;
-    const change = qty - (current ?? 0);
-    setVariants((prev) => prev.map((v) => (v.id === id ? { ...v, stockQty: qty } : v)));
-    if (change === 0) return;
-    try {
-      await inventoryApi.adjust(id, change, 'adjustment', 'variant_builder');
-      setRowErrors((e) => {
-        const n = { ...e };
-        delete n[id];
-        return n;
-      });
-    } catch (e) {
-      setRowErrors((err) => ({ ...err, [id]: msg(e, 'Stock update failed') }));
+    if (!(id in stockSnap.current)) {
+      stockSnap.current[id] = variants.find((v) => v.id === id)?.stockQty ?? 0;
     }
+    setVariants((prev) => prev.map((v) => (v.id === id ? { ...v, stockQty: qty } : v)));
+    if (stockTimers.current[id]) clearTimeout(stockTimers.current[id]);
+    stockTimers.current[id] = setTimeout(async () => {
+      const baseline = stockSnap.current[id] ?? 0;
+      const change = qty - baseline;
+      delete stockSnap.current[id];
+      if (change === 0) return;
+      try {
+        await inventoryApi.adjust(id, change, 'adjustment', 'variant_builder');
+        setRowErrors((e) => {
+          const n = { ...e };
+          delete n[id];
+          return n;
+        });
+      } catch (e) {
+        setRowErrors((err) => ({ ...err, [id]: msg(e, 'Stock update failed') }));
+      }
+    }, 500);
   };
 
   const disableVariant = async (id: string) => {

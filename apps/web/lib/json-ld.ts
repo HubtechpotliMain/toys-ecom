@@ -107,6 +107,8 @@ export function productJsonLd(product: {
   reviewSummary?: { averageRating: number; reviewCount: number };
   reviews?: Array<{ rating: number; comment: string; authorName: string | null }>;
   defaultSku?: string | null;
+  gtin?: string | null;
+  mpn?: string | null;
   shortDescription?: string | null;
 }) {
   const images = (product.images ?? []).map((i) => typeof i === 'string' ? i : i.url);
@@ -137,6 +139,8 @@ export function productJsonLd(product: {
     url: absoluteUrl(`/products/${product.slug}`),
     image: images,
     sku: ('defaultSku' in product && product.defaultSku) ? product.defaultSku : product.slug,
+    ...('gtin' in product && product.gtin ? { gtin: product.gtin } : {}),
+    ...('mpn' in product && product.mpn ? { mpn: product.mpn } : {}),
     ...(brandName && { brand: { '@type': 'Brand', name: brandName } }),
     offers: {
       '@type': 'Offer',

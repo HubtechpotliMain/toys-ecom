@@ -575,13 +575,17 @@ export class CatalogRepository {
         .select({
           productId: productVariants.productId,
           id: productVariants.id,
+          availableQty: sql<number>`COALESCE(${inventory.quantity} - ${inventory.reservedQuantity}, 0)`.as('available_qty'),
         })
         .from(productVariants)
-        .where(inArray(productVariants.productId, ids)),
+        .leftJoin(inventory, eq(inventory.variantId, productVariants.id))
+        .where(and(inArray(productVariants.productId, ids), isNull(productVariants.deletedAt))),
     ]);
     const brandById = new Map(brandRows.map((b) => [b.id, b]));
     const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
-    const hasVariant = new Set(variantRows.map((v) => v.productId));
+    const inStockProducts = new Set(
+      variantRows.filter((v) => v.availableQty > 0).map((v) => v.productId),
+    );
 
     return rows.map((p) => {
       const brand = p.brandId ? brandById.get(p.brandId) : undefined;
@@ -608,7 +612,7 @@ export class CatalogRepository {
           currency: 'INR' as const,
           discountPercent: discount,
         },
-        inStock: hasVariant.has(p.id),
+        inStock: inStockProducts.has(p.id),
         flags: {
           featured: p.isFeatured,
           trending: false,

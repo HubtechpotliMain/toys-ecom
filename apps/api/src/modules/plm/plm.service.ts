@@ -277,8 +277,8 @@ export class PlmService {
     try {
       const { initialStock, ...rest } = data;
       const sanitized = sanitizeWizardProductData(rest);
-      if (!sanitized.name || !sanitized.categoryId || !sanitized.brandId || sanitized.basePrice == null) {
-        throw new BadRequestException('Name, category, brand, and base price are required');
+      if (!sanitized.name || !sanitized.categoryId || sanitized.basePrice == null) {
+        throw new BadRequestException('Name, category, and base price are required');
       }
       const patch: Record<string, unknown> = {
         ...sanitized,

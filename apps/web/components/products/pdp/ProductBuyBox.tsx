@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -12,11 +12,12 @@ import type { PDPView } from '@repo/types';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
-import { formatPrice, variantLabel } from '@/lib/format';
+import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { getDisplayPrice, variantInStock } from './utils';
 import { ProductPricing } from './ProductPricing';
 import { pdpMediaImages } from '@/lib/product-view/adapters';
+import { VariantSelector, extractOptions, resolveVariant } from './VariantSelector';
 
 interface ProductBuyBoxProps {
   product: PDPView;
@@ -29,22 +30,39 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem: inCompare } = useCompare();
   const buyBoxRef = useRef<HTMLDivElement>(null);
+
+  const options = useMemo(() => extractOptions(product.variants), [product.variants]);
+  const hasOptions = options.length > 0;
+
   const defaultVariant =
     product.variants.find((v) => v.isDefault && v.inventory?.inStock) ??
     product.variants.find((v) => v.inventory?.inStock) ??
     product.variants[0];
-  const [selectedVariantId, setSelectedVariantId] = useState(defaultVariant?.id ?? '');
+
+  const [selections, setSelections] = useState<Record<string, string>>(() => {
+    if (!defaultVariant || !hasOptions) return {};
+    return { ...defaultVariant.attributes };
+  });
+
+  const selectedVariant = hasOptions
+    ? resolveVariant(product.variants, selections)
+    : defaultVariant;
+  const selectedVariantId = selectedVariant?.id ?? '';
+
   const [quantity, setQuantity] = useState(1);
 
-  const selectedVariant = product.variants.find((v) => v.id === selectedVariantId);
   const wishlisted = selectedVariantId ? isWishlisted(selectedVariantId) : false;
   const compared = inCompare(product.id);
   const { price, compareAt, discount } = getDisplayPrice(product, selectedVariant);
   const thumb = pdpMediaImages(product)[0]?.url ?? null;
 
   useEffect(() => {
-    onVariantChange?.(selectedVariantId);
+    if (selectedVariantId) onVariantChange?.(selectedVariantId);
   }, [selectedVariantId, onVariantChange]);
+
+  const handleOptionSelect = (optionCode: string, value: string) => {
+    setSelections((prev) => ({ ...prev, [optionCode]: value }));
+  };
 
   const handleAddToCart = () => {
     if (!selectedVariantId || !variantInStock(selectedVariant)) return;
@@ -131,7 +149,6 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
           </h1>
         </div>
 
-        {/* Wishlist / compare / share — quiet, icon-only, no boxed chrome */}
         <div className="flex shrink-0 items-center gap-1 pt-1">
           <motion.button
             type="button"
@@ -198,7 +215,13 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
         )}
       </p>
 
-      {product.variants.length > 1 && (
+      {hasOptions ? (
+        <VariantSelector
+          variants={product.variants}
+          selections={selections}
+          onSelect={handleOptionSelect}
+        />
+      ) : product.variants.length > 1 ? (
         <div>
           <p className="mb-2 text-sm font-medium text-surface-ink">Select variant</p>
           <div className="flex flex-wrap gap-2">
@@ -207,7 +230,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
                 key={variant.id}
                 type="button"
                 disabled={!variant.inventory.inStock}
-                onClick={() => setSelectedVariantId(variant.id)}
+                onClick={() => setSelections(variant.attributes)}
                 className={cn(
                   'min-h-11 rounded-sm border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   selectedVariantId === variant.id
@@ -215,13 +238,13 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
                     : 'border-surface-ink/15 bg-white text-surface-ink hover:border-surface-ink/40',
                 )}
               >
-                {variantLabel(variant.attributes) || variant.sku}
+                {variant.sku}
                 {!variant.inventory.inStock && ' (OOS)'}
               </button>
             ))}
           </div>
         </div>
-      )}
+      ) : null}
 
       {inStock ? (
         <div className="flex items-center gap-3">

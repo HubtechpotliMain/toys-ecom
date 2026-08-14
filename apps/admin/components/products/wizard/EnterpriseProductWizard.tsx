@@ -1886,7 +1886,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 <div className="flex flex-wrap gap-2 pt-2">
                   {!productId ? (
                     <Button
-                      disabled={!name || !categoryId || !brandId || !basePrice || createProduct.isPending}
+                      disabled={!name || !categoryId || !basePrice || createProduct.isPending}
                       onClick={() => createProduct.mutate()}
                     >
                       Create draft
@@ -1936,23 +1936,76 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                             </option>
                           ))}
                         </select>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={async () => {
-                            if (!productId || !row.id) return;
-                            try {
-                              await pimApi.removeMedia(productId, row.id);
-                              setMediaRows((prev) => prev.filter((_, idx) => idx !== i));
-                              setSuccess('Media removed');
-                            } catch (e) {
-                              setError(msg(e, 'Remove failed'));
-                            }
-                          }}
+                        <select
+                          className="w-full rounded border px-2 py-1 text-xs"
+                          value={row.variantId ?? ''}
+                          onChange={(e) =>
+                            setMediaRows((prev) =>
+                              prev.map((r, idx) => (idx === i ? { ...r, variantId: e.target.value || null } : r)),
+                            )
+                          }
                         >
-                          Remove
-                        </Button>
+                          <option value="">General (all variants)</option>
+                          {(variantBuilderRef.current as { getVariants?: () => Array<{ id: string; label: string }> })?.getVariants?.().map((v) => (
+                            <option key={v.id} value={v.id}>{v.label}</option>
+                          )) ?? (productQ.data?.variants ?? []).map((v: { id: string; sku: string; attributes?: Record<string, string> }) => (
+                            <option key={v.id} value={v.id}>{Object.values(v.attributes ?? {}).join(' / ') || v.sku}</option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1.5 text-xs"
+                            disabled={i === 0}
+                            onClick={() =>
+                              setMediaRows((prev) => {
+                                const next = [...prev];
+                                const a = next[i - 1]!; const b = next[i]!;
+                                next[i - 1] = b; next[i] = a;
+                                return next.map((r, idx) => ({ ...r, sortOrder: idx }));
+                              })
+                            }
+                          >
+                            ↑
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1.5 text-xs"
+                            disabled={i === mediaRows.length - 1}
+                            onClick={() =>
+                              setMediaRows((prev) => {
+                                const next = [...prev];
+                                const a = next[i]!; const b = next[i + 1]!;
+                                next[i] = b; next[i + 1] = a;
+                                return next.map((r, idx) => ({ ...r, sortOrder: idx }));
+                              })
+                            }
+                          >
+                            ↓
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="ml-auto h-6 px-1.5 text-xs text-red-600"
+                            onClick={async () => {
+                              if (!productId || !row.id) return;
+                              try {
+                                await pimApi.removeMedia(productId, row.id);
+                                setMediaRows((prev) => prev.filter((_, idx) => idx !== i));
+                                setSuccess('Media removed');
+                              } catch (e) {
+                                setError(msg(e, 'Remove failed'));
+                              }
+                            }}
+                          >
+                            Remove
+                          </Button>
+                        </div>
                       </div>
                     ))}
                     {(productQ.data?.images ?? []).map((img) => (
@@ -2646,13 +2699,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     <textarea
                       className="min-h-[80px] w-full rounded-md border px-3 py-2 text-sm"
                       value={returnPolicyText}
-                      onChange={(e) => setReturnPolicyText(e.target.value)}
+                      onChange={(e) => { setReturnPolicyText(e.target.value); markDirty(); }}
                       placeholder="One bullet per line for storefront display"
                     />
                   </div>
                   <div className="space-y-1 md:col-span-2">
                     <label className="text-xs font-medium">Age warning</label>
-                    <Input value={ageWarning} onChange={(e) => setAgeWarning(e.target.value)} />
+                    <Input value={ageWarning} onChange={(e) => { setAgeWarning(e.target.value); markDirty(); }} />
                   </div>
                   </div>
                   {productId ? <RelationshipsPanel productId={productId} /> : null}

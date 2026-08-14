@@ -89,6 +89,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
   ]);
 
   const faqs = sections.faqs;
+  const defaultVariant =
+    product.variants.find((v) => v.isDefault) ?? product.variants[0];
 
   return (
     <div className="pb-8">
@@ -104,6 +106,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
             brand: product.general.brand,
             basePrice: product.pricing.sellingPrice,
             compareAtPrice: product.pricing.compareAtPrice,
+            defaultSku: defaultVariant?.sku ?? null,
+            gtin: defaultVariant?.barcode ?? null,
+            mpn: defaultVariant?.mpn ?? null,
             averageRating: product.reviews?.summary?.averageRating,
             reviewCount: product.reviews?.summary?.reviewCount,
             reviews: product.reviews.items?.map((r) => ({
