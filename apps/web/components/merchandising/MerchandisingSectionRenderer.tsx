@@ -1,28 +1,19 @@
-import type { ContentSectionDto, AgeGroupDto } from '@repo/types';
+import type { ContentSectionDto } from '@repo/types';
 import { ImageCardCarouselSection } from './ImageCardCarouselSection';
-import { ShopByAgeSection } from './ShopByAgeSection';
 
 interface Props {
   sections: ContentSectionDto[];
-  ageGroups?: AgeGroupDto[];
 }
 
-function renderSection(section: ContentSectionDto, ageGroups: AgeGroupDto[]) {
-  const config = section.config as Record<string, unknown>;
-
+function renderSection(section: ContentSectionDto) {
   switch (section.type) {
     case 'IMAGE_CARD_CAROUSEL':
       return <ImageCardCarouselSection key={section.id} section={section} />;
 
-    case 'SHOP_BY_AGE':
-      return (
-        <ShopByAgeSection
-          key={section.id}
-          ageGroups={ageGroups}
-          title={section.title ?? 'Shop by Age'}
-          subtitle={section.subtitle ?? undefined}
-        />
-      );
+    // SHOP_BY_AGE is intentionally not handled here — it has one canonical
+    // placement on the homepage (see ShopByAgeSection usage in app/(shop)/page.tsx),
+    // sourced directly from the Age Groups admin list. Rendering it again here
+    // from a same-typed ContentSection would double the section on the page.
 
     case 'PROMO_BANNER':
     case 'EDITORIAL_BANNER':
@@ -42,12 +33,12 @@ function renderSection(section: ContentSectionDto, ageGroups: AgeGroupDto[]) {
  * Renders CMS-driven merchandising sections from the backend.
  * Each section is isolated — a failure in one section must not crash others.
  */
-export function MerchandisingSectionRenderer({ sections, ageGroups = [] }: Props) {
+export function MerchandisingSectionRenderer({ sections }: Props) {
   return (
     <>
       {sections.map((section) => {
         try {
-          return renderSection(section, ageGroups);
+          return renderSection(section);
         } catch {
           return null;
         }

@@ -12,11 +12,11 @@ import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeR
 import { HomeSectionRenderer } from '@/components/banners/HomeSectionRenderer';
 import { HomepageBannerProvider } from '@/components/banners/HomepageBannerProvider';
 import { MerchandisingSectionRenderer } from '@/components/merchandising/MerchandisingSectionRenderer';
+import { ShopByAgeSection } from '@/components/merchandising/ShopByAgeSection';
 
 const ChooseYourAdventure = dynamic(() =>
   import('@/components/home/ChooseYourAdventure').then((m) => m.ChooseYourAdventure),
 );
-const ShopByAge = dynamic(() => import('@/components/home/ShopByAge').then((m) => m.ShopByAge));
 const FeaturedCollections = dynamic(() =>
   import('@/components/home/FeaturedCollections').then((m) => m.FeaturedCollections),
 );
@@ -153,9 +153,8 @@ export default async function HomePage() {
             },
           ]}
         />
-        {cmsSections.length > 0 && (
-          <MerchandisingSectionRenderer sections={cmsSections} ageGroups={cmsAgeGroups} />
-        )}
+        <ShopByAgeSection ageGroups={cmsAgeGroups} />
+        {cmsSections.length > 0 && <MerchandisingSectionRenderer sections={cmsSections} />}
       </HomepageBannerProvider>
     );
   }
@@ -215,11 +214,7 @@ export default async function HomePage() {
           },
           {
             key: 'shop_by_age',
-            node: (
-              <LazySection>
-                <ShopByAge />
-              </LazySection>
-            ),
+            node: <ShopByAgeSection ageGroups={cmsAgeGroups} />,
           },
           {
             key: 'shop_by_budget',
@@ -271,9 +266,7 @@ export default async function HomePage() {
           },
         ]}
       />
-      {cmsSections.length > 0 && (
-        <MerchandisingSectionRenderer sections={cmsSections} ageGroups={cmsAgeGroups} />
-      )}
+      {cmsSections.length > 0 && <MerchandisingSectionRenderer sections={cmsSections} />}
     </HomepageBannerProvider>
   );
 }

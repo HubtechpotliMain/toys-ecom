@@ -16,14 +16,20 @@ type DimSeed = {
   buyingGuide?: string;
 };
 
+/**
+ * 'age' dimensions carry two parallel unit systems in metadata:
+ * - ageMin/ageMax: always in MONTHS, used to match against products.ageMin/ageMax for curation below.
+ * - minAge/maxAge/unit: the human-facing display range read by content-sections.service.ts
+ *   for the storefront "Shop by Age" cards — keep these in sync with `name`.
+ */
 const DIMENSIONS: DimSeed[] = [
-  { type: 'age', slug: '0-12-months', name: '0–12 Months', sortOrder: 1, metadata: { emoji: '🍼', ageMin: 0, ageMax: 12 } },
-  { type: 'age', slug: '1-3-years', name: '1–3 Years', sortOrder: 2, metadata: { emoji: '🧸', ageMin: 12, ageMax: 36 } },
-  { type: 'age', slug: '3-5-years', name: '3–5 Years', sortOrder: 3, metadata: { emoji: '🎨', ageMin: 36, ageMax: 60 } },
-  { type: 'age', slug: '5-8-years', name: '5–8 Years', sortOrder: 4, metadata: { emoji: '🚀', ageMin: 60, ageMax: 96 } },
-  { type: 'age', slug: '8-12-years', name: '8–12 Years', sortOrder: 5, metadata: { emoji: '🎯', ageMin: 96, ageMax: 144 } },
-  { type: 'age', slug: '13-18-years', name: 'Teenagers', sortOrder: 6, metadata: { emoji: '🎮', ageMin: 156, ageMax: 216 } },
-  { type: 'age', slug: 'adults', name: 'Adults & Collectibles', sortOrder: 7, metadata: { emoji: '✨', ageMin: 216, ageMax: 999 } },
+  { type: 'age', slug: '0-12-months', name: '0–12 Months', sortOrder: 1, metadata: { emoji: '🍼', ageMin: 0, ageMax: 12, minAge: 0, maxAge: 12, unit: 'months' } },
+  { type: 'age', slug: '1-3-years', name: '1–3 Years', sortOrder: 2, metadata: { emoji: '🧸', ageMin: 12, ageMax: 36, minAge: 1, maxAge: 3, unit: 'years' } },
+  { type: 'age', slug: '3-5-years', name: '3–5 Years', sortOrder: 3, metadata: { emoji: '🎨', ageMin: 36, ageMax: 60, minAge: 3, maxAge: 5, unit: 'years' } },
+  { type: 'age', slug: '5-8-years', name: '5–8 Years', sortOrder: 4, metadata: { emoji: '🚀', ageMin: 60, ageMax: 96, minAge: 5, maxAge: 8, unit: 'years' } },
+  { type: 'age', slug: '8-12-years', name: '8–12 Years', sortOrder: 5, metadata: { emoji: '🎯', ageMin: 96, ageMax: 144, minAge: 8, maxAge: 12, unit: 'years' } },
+  { type: 'age', slug: '13-18-years', name: 'Teenagers', sortOrder: 6, metadata: { emoji: '🎮', ageMin: 156, ageMax: 216, minAge: 13, maxAge: 18, unit: 'years' } },
+  { type: 'age', slug: 'adults', name: 'Adults & Collectibles', sortOrder: 7, metadata: { emoji: '✨', ageMin: 216, ageMax: 999, minAge: 18, maxAge: null, unit: 'years' } },
   { type: 'interest', slug: 'building-blocks', name: 'Building Blocks', sortOrder: 1, metadata: { emoji: '🧱' } },
   { type: 'interest', slug: 'stem', name: 'STEM & Science', sortOrder: 2, metadata: { emoji: '🔬' }, heroTitle: 'STEM Toys for Curious Minds', buyingGuide: 'STEM toys build problem-solving, logic, and creativity. Look for age-appropriate kits with clear instructions and safe materials.' },
   { type: 'interest', slug: 'creative', name: 'Creative & Arts', sortOrder: 3, metadata: { emoji: '🎨' } },
