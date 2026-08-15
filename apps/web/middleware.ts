@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+const GUEST_ID_COOKIE = 'guest_id';
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get('refresh_token')?.value;
@@ -11,9 +13,38 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Assign a guest_id before the request reaches any Server Component.
+  // `cookies().set()` is only valid inside a Server Action or Route Handler —
+  // apps/web/lib/auth-server.ts's ensureGuestId() was calling it from plain
+  // page/generateMetadata renders, which the App Router disallows. Confirmed
+  // live: any request without a pre-existing guest_id cookie (i.e. every
+  // first-time visitor, including crawlers — Googlebot doesn't carry session
+  // cookies) rendered every /products/[slug] page as "Product Not Found"
+  // with HTTP 200 and index,follow robots — a soft-404 blocking indexing of
+  // the entire product catalog. Middleware is the correct place to set this:
+  // it can write cookies, and — per Next.js's documented pattern — mutating
+  // `request.cookies` before `NextResponse.next({ request })` makes the new
+  // cookie visible to the Server Component tree for this same request too.
+  if (!request.cookies.get(GUEST_ID_COOKIE)) {
+    const guestId = `guest_${crypto.randomUUID()}`;
+    request.cookies.set(GUEST_ID_COOKIE, guestId);
+    const response = NextResponse.next({ request });
+    response.cookies.set(GUEST_ID_COOKIE, guestId, {
+      path: '/',
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    });
+    return response;
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/account/:path*'],
+  // Runs on every route except static assets and API calls, so guest_id is
+  // always present before a Server Component tries to read it. Excludes
+  // /_next/, common static file extensions, and /api/ to avoid needless
+  // middleware invocations on assets.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js)$|api/).*)'],
 };

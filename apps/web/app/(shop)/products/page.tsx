@@ -61,11 +61,19 @@ async function ProductsList({
   searchParams: Record<string, string | string[] | undefined>;
   page: number;
 }) {
+  const minPriceRaw = firstParam(searchParams.minPrice);
+  const maxPriceRaw = firstParam(searchParams.maxPrice);
+  const minPrice = minPriceRaw ? Number(minPriceRaw) : undefined;
+  const maxPrice = maxPriceRaw ? Number(maxPriceRaw) : undefined;
+
   const filters: ProductFilter & { page?: number } = {
     category: firstParam(searchParams.category),
     brand: firstParam(searchParams.brand),
     sort: (searchParams.sort as ProductFilter['sort']) ?? 'newest',
     q: firstParam(searchParams.q),
+    age: firstParam(searchParams.age),
+    minPrice: Number.isFinite(minPrice) ? minPrice : undefined,
+    maxPrice: Number.isFinite(maxPrice) ? maxPrice : undefined,
     limit: PRODUCTS_PER_PAGE,
     page,
   };

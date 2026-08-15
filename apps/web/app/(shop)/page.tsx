@@ -4,8 +4,6 @@ import { getHomepageData, getHomepageBanners } from '@/lib/homepage';
 import { cmsApi, contentApi } from '@/lib/api';
 import { HeroBanner } from '@/components/home/HeroBanner';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
-import { JsonLd } from '@/components/seo/JsonLd';
-import { organizationJsonLd, websiteJsonLd } from '@/lib/json-ld';
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 import { LazySection } from '@/components/performance/LazySection';
 import { LazyPersonalizedHomeRails } from '@/components/cx/LazyPersonalizedHomeRails';
@@ -47,7 +45,10 @@ const TrustedBrandsJunction = dynamic(() =>
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Khilona Junction | Premium Toys for Every Age',
+  // `title.absolute` bypasses the root layout's `%s | Khilona Junction` template —
+  // a plain string here would get the template applied on top of it, rendering as
+  // "Khilona Junction | Premium Toys for Every Age | Khilona Junction" (confirmed live).
+  title: { absolute: 'Khilona Junction | Premium Toys for Every Age' },
   description:
     "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India. Shop by age, brand, and collection.",
   openGraph: {
@@ -91,8 +92,9 @@ export default async function HomePage() {
 
     return (
       <HomepageBannerProvider trainEnabled={false}>
-        <JsonLd data={organizationJsonLd()} />
-        <JsonLd data={websiteJsonLd()} />
+        {/* Organization/WebSite JSON-LD already rendered globally in app/layout.tsx via
+            homepageGraphJsonLd() — repeating it here duplicated identical @ids (confirmed live). */}
+        <h1 className="sr-only">Khilona Junction — Premium Toys for Every Age</h1>
         <CmsBlockRenderer blocks={visualBlocks} />
         <HomeSectionRenderer
           banners={banners}
@@ -161,8 +163,11 @@ export default async function HomePage() {
 
   return (
     <HomepageBannerProvider trainEnabled={false}>
-      <JsonLd data={organizationJsonLd()} />
-      <JsonLd data={websiteJsonLd()} />
+      {/* Organization/WebSite JSON-LD already rendered globally in app/layout.tsx via
+          homepageGraphJsonLd() — repeating it here duplicated identical @ids (confirmed live). */}
+      {/* The homepage previously had zero <h1> anywhere on the page (confirmed live) —
+          visually hidden since the hero banner is the real visual heading. */}
+      <h1 className="sr-only">Khilona Junction — Premium Toys for Every Age</h1>
 
       <HomeSectionRenderer
         banners={banners}
