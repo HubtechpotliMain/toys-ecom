@@ -8,7 +8,7 @@ import { CategoryHero, PlpToolbar, CategoryPagination } from '@/components/categ
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { FilterSidebar } from '@/components/products/FilterSidebar';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { categoryJsonLd } from '@/lib/json-ld';
+import { categoryJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld';
 import type { ProductFilter, SearchView } from '@repo/types';
 import type { CategoryDetail } from '@/lib/api-types';
 import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
@@ -21,8 +21,18 @@ interface CategoryPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
+  const sp = await searchParams;
+  const page = parsePage(sp.page);
+  const hasFacetFilter = Boolean(
+    firstParam(sp.brand) ||
+      firstParam(sp.age) ||
+      firstParam(sp.minPrice) ||
+      firstParam(sp.maxPrice) ||
+      firstParam(sp.discount) ||
+      firstParam(sp.inStock),
+  );
   try {
     const res = await catalogApi.getCategory(slug);
     const category = res.data;
@@ -35,6 +45,8 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
       description: category.description ?? null,
       imageUrl: category.imageUrl ?? null,
       exploreCanonicalPath: category.exploreCanonicalPath ?? null,
+      page,
+      hasFacetFilter,
     });
   } catch {
     return fallbackMeta('Category Not Found');
@@ -120,13 +132,20 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   let jsonLd: Record<string, unknown> | null = null;
   try {
-    jsonLd = categoryJsonLd({
-      name: category.name,
-      slug: category.slug,
-      description: category.description ?? null,
-      imageUrl: category.imageUrl ?? null,
-      products,
-    }) as Record<string, unknown>;
+    const breadcrumbLd = breadcrumbJsonLd([
+      { name: 'Categories', href: '/categories' },
+      { name: category.name, href: `/categories/${category.slug}` },
+    ]);
+    jsonLd = graphJsonLd([
+      categoryJsonLd({
+        name: category.name,
+        slug: category.slug,
+        description: category.description ?? null,
+        imageUrl: category.imageUrl ?? null,
+        products,
+      }),
+      breadcrumbLd,
+    ]);
   } catch {
     jsonLd = null;
   }

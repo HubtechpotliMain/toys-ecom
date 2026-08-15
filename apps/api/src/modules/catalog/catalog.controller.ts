@@ -5,11 +5,18 @@ import { CurrentUser, GuestId } from '../../common/decorators/current-user.decor
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CatalogService } from './catalog.service';
 import { CategoryProductsQueryDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { GOOGLE_PRODUCT_CATEGORY_MAP } from './google-product-taxonomy';
 
 @ApiTags('catalog')
 @Controller()
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
+
+  // Registered before 'categories/:slug' would be irrelevant here since this
+  // lives under a distinct top-level path — kept out of /categories/* so it
+  // can never collide with the :slug param route.
+  @Public() @Get('catalog/google-product-taxonomy') @Header('Cache-Control', 'public, max-age=3600, s-maxage=86400')
+  getGoogleProductTaxonomy() { return GOOGLE_PRODUCT_CATEGORY_MAP; }
 
   @Public() @Get('categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   listCategories() { return this.catalog.listCategories(); }
@@ -22,7 +29,7 @@ export class CatalogController {
   @Public() @Get('brands/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   getBrand(@Param('slug') slug: string) { return this.catalog.getBrand(slug); }
   @Public() @Get('collections') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
-  listCollections() { return this.catalog.listCollections(); }
+  listCollections() { return this.catalog.listCollections(200); }
   @Public() @Get('collections/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
   @Public() @Get('products') @Header('Cache-Control', 'public, max-age=30, s-maxage=120')

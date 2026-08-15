@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { cmsApi } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { blogPostingJsonLd } from '@/lib/json-ld';
+import { blogPostingJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld';
 import { blogMeta, fallbackMeta } from '@/lib/seo-engine';
 import { ContentPageShell } from '@/components/content/page-kit';
 import { COMPANY_RELATED } from '@/components/content/page-kit/related';
@@ -63,13 +63,19 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       related={COMPANY_RELATED.filter((l) => l.href !== '/blog')}
     >
       <JsonLd
-        data={blogPostingJsonLd({
-          title: post.title,
-          slug,
-          excerpt: post.excerpt ?? null,
-          imageUrl: post.coverImageUrl ?? null,
-          publishedAt: post.publishedAt ?? null,
-        })}
+        data={graphJsonLd([
+          blogPostingJsonLd({
+            title: post.title,
+            slug,
+            excerpt: post.excerpt ?? null,
+            imageUrl: post.coverImageUrl ?? null,
+            publishedAt: post.publishedAt ?? null,
+          }),
+          breadcrumbJsonLd([
+            { name: 'Blog', href: '/blog' },
+            { name: post.title, href: `/blog/${slug}` },
+          ]),
+        ])}
       />
       {post.coverImageUrl ? (
         <div className="relative mb-8 aspect-[21/9] overflow-hidden rounded-3xl border border-black/5 bg-muted shadow-soft">

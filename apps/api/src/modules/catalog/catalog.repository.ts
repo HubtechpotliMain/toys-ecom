@@ -551,6 +551,7 @@ export class CatalogRepository {
       reviewCount?: number | null;
       ageMin?: number | null;
       ageMax?: number | null;
+      updatedAt?: Date | string | null;
     }>,
   ) {
     if (!rows.length) return [] as import('@repo/types').SearchView[];
@@ -576,6 +577,9 @@ export class CatalogRepository {
           productId: productVariants.productId,
           id: productVariants.id,
           availableQty: sql<number>`COALESCE(${inventory.quantity} - ${inventory.reservedQuantity}, 0)`.as('available_qty'),
+          mpn: productVariants.mpn,
+          barcode: productVariants.barcode,
+          isDefault: productVariants.isDefault,
         })
         .from(productVariants)
         .leftJoin(inventory, eq(inventory.variantId, productVariants.id))
@@ -586,6 +590,14 @@ export class CatalogRepository {
     const inStockProducts = new Set(
       variantRows.filter((v) => v.availableQty > 0).map((v) => v.productId),
     );
+    // Prefer the default variant's identifiers; fall back to the first variant found.
+    const identifiersByProduct = new Map<string, { mpn: string | null; barcode: string | null }>();
+    for (const v of variantRows) {
+      const existing = identifiersByProduct.get(v.productId);
+      if (!existing || v.isDefault) {
+        identifiersByProduct.set(v.productId, { mpn: v.mpn, barcode: v.barcode });
+      }
+    }
 
     return rows.map((p) => {
       const brand = p.brandId ? brandById.get(p.brandId) : undefined;
@@ -624,6 +636,14 @@ export class CatalogRepository {
         reviewCount: p.reviewCount ?? 0,
         ageMin: p.ageMin ?? null,
         ageMax: p.ageMax ?? null,
+        updatedAt: p.updatedAt
+          ? (p.updatedAt instanceof Date ? p.updatedAt.toISOString() : String(p.updatedAt))
+          : null,
+        // Default (or first) variant's manufacturer part number / barcode, if set.
+        // `barcode` is a free-form field, not guaranteed to be a valid GTIN — callers
+        // that need a GTIN specifically (e.g. the Merchant feed) must validate its format.
+        mpn: identifiersByProduct.get(p.id)?.mpn ?? null,
+        barcode: identifiersByProduct.get(p.id)?.barcode ?? null,
       };
     });
   }

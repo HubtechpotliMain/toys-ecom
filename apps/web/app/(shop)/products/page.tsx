@@ -9,35 +9,87 @@ import { ProductGrid } from '@/components/products/ProductGrid';
 import { ProductFilters } from '@/components/products/ProductFilters';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { CategoryPagination } from '@/components/category';
+import { buildMetadata } from '@/lib/seo-engine';
 import type { ProductFilter } from '@repo/types';
 
-export const metadata: Metadata = {
-  title: 'All Products',
-  description: 'Browse our full collection of quality toys for kids of all ages.',
-};
+const PRODUCTS_PER_PAGE = 24;
 
 interface ProductsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function ProductsList({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  const filters: ProductFilter = {
-    category: typeof searchParams.category === 'string' ? searchParams.category : undefined,
-    brand: typeof searchParams.brand === 'string' ? searchParams.brand : undefined,
+function firstParam(raw: string | string[] | undefined): string | undefined {
+  return Array.isArray(raw) ? raw[0] : raw || undefined;
+}
+
+function parsePage(raw: string | string[] | undefined): number {
+  const n = Number(firstParam(raw));
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
+export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
+  const sp = await searchParams;
+  const page = parsePage(sp.page);
+  const hasFacetFilter = Boolean(
+    firstParam(sp.category) ||
+      firstParam(sp.brand) ||
+      firstParam(sp.q) ||
+      firstParam(sp.age) ||
+      firstParam(sp.minPrice) ||
+      firstParam(sp.maxPrice) ||
+      firstParam(sp.discount) ||
+      firstParam(sp.inStock),
+  );
+
+  // Filtered/searched views duplicate the dedicated category/brand/search pages —
+  // keep them out of the index but still crawlable so filters remain discoverable.
+  // The unfiltered listing is indexable; only page 1 is treated as canonical for it.
+  return buildMetadata({
+    pageType: 'page',
+    title: 'All Products',
+    description: 'Browse our full collection of quality toys for kids of all ages.',
+    canonicalPath: page > 1 ? `/products?page=${page}` : '/products',
+    noindex: hasFacetFilter,
+  }, { title: 'All Products', description: 'Browse our full collection of quality toys for kids of all ages.' });
+}
+
+async function ProductsList({
+  searchParams,
+  page,
+}: {
+  searchParams: Record<string, string | string[] | undefined>;
+  page: number;
+}) {
+  const filters: ProductFilter & { page?: number } = {
+    category: firstParam(searchParams.category),
+    brand: firstParam(searchParams.brand),
     sort: (searchParams.sort as ProductFilter['sort']) ?? 'newest',
-    q: typeof searchParams.q === 'string' ? searchParams.q : undefined,
-    limit: 24,
+    q: firstParam(searchParams.q),
+    limit: PRODUCTS_PER_PAGE,
+    page,
   };
 
   try {
     const res = await catalogApi.getProducts(filters);
     const products = res.data ?? [];
+    const total = res.meta?.total ?? products.length;
 
     if (products.length === 0) {
       return <EmptyState title="No products found" description="Try adjusting your filters or search terms." />;
     }
 
-    return <ProductGrid products={products} />;
+    return (
+      <>
+        <ProductGrid products={products} />
+        <CategoryPagination
+          page={res.meta?.page ?? page}
+          limit={res.meta?.limit ?? PRODUCTS_PER_PAGE}
+          total={total}
+          searchParams={searchParams}
+        />
+      </>
+    );
   } catch {
     return (
       <EmptyState
@@ -50,34 +102,35 @@ async function ProductsList({ searchParams }: { searchParams: Record<string, str
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const params = await searchParams;
+  const page = parsePage(params.page);
 
   return (
     <ShopContainer>
       <div className="py-4">
-        <Breadcrumbs 
+        <Breadcrumbs
           items={[
             { label: 'Home', href: '/' },
             { label: 'All Products', href: '/products' }
-          ]} 
+          ]}
         />
       </div>
-      
+
       <PageHeader title="All Products" description="Discover our complete toy collection" />
-      
+
       <div className="mb-6 lg:mb-0">
         <Suspense fallback={null}>
           <ProductFilters />
         </Suspense>
       </div>
-      
+
       <div className="flex gap-6 lg:mt-6">
         <Suspense fallback={null}>
           <FilterSidebar />
         </Suspense>
-        
+
         <div className="flex-1">
           <Suspense fallback={<ProductGridSkeleton />}>
-            <ProductsList searchParams={params} />
+            <ProductsList searchParams={params} page={page} />
           </Suspense>
         </div>
       </div>

@@ -279,14 +279,25 @@ export function categoryMeta(category: {
   description?: string | null;
   imageUrl?: string | null;
   exploreCanonicalPath?: string | null;
+  /** Current pagination page (1-based). Page 2+ gets its own self-referential canonical
+   *  instead of collapsing into page 1, so deeper category pages remain indexable. */
+  page?: number;
+  /** True when a facet filter (brand/age/price) is active — these are noindexed since
+   *  they're subsets of the base category page rather than distinct content. */
+  hasFacetFilter?: boolean;
 }): Metadata {
+  const basePath = category.exploreCanonicalPath ?? `/categories/${category.slug}`;
+  const page = category.page ?? 1;
+  const canonicalPath = page > 1 ? `${basePath}?page=${page}` : basePath;
+
   return buildMetadata(
     {
       pageType: 'category',
       title: category.metaTitle,
       description: category.metaDescription ?? category.description,
-      canonicalPath: category.exploreCanonicalPath ?? `/categories/${category.slug}`,
+      canonicalPath,
       ogImageUrl: category.imageUrl,
+      noindex: category.hasFacetFilter,
     },
     { name: category.name },
   );
@@ -397,12 +408,14 @@ export function exploreMeta(dimension: {
   name: string;
   slug: string;
   type: string;
+  title?: string | null;
   description?: string | null;
   canonicalPath?: string | null;
 }): Metadata {
   return buildMetadata(
     {
       pageType: 'explore',
+      title: dimension.title,
       description: dimension.description,
       canonicalPath: dimension.canonicalPath ?? `/explore/${dimension.type}/${dimension.slug}`,
     },
