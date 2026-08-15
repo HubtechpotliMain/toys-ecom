@@ -428,6 +428,13 @@ export function giftFinderMeta(): Metadata {
 }
 
 /** Fallback for pages with no specific data */
+/**
+ * Used exclusively for "not found" / fetch-failure fallbacks (every call site
+ * across the app is a `return fallbackMeta('X Not Found')` catch branch) — so
+ * it noindexes by default. Confirmed live: without this, a transient fetch
+ * failure rendered a real product as "Product Not Found" with HTTP 200 and
+ * index,follow robots, making it eligible for indexing as thin/duplicate content.
+ */
 export function fallbackMeta(title: string, description?: string): Metadata {
-  return buildMetadata({ pageType: 'page', title, description: description ?? undefined });
+  return buildMetadata({ pageType: 'page', title, description: description ?? undefined, noindex: true });
 }
