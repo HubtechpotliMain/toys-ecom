@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { CategoryCarousel } from './CategoryCarousel';
 import { CategoryDestinationCard } from './CategoryDestinationCard';
 import styles from './shop-by-category.module.css';
 import type { HomepageCategoryItem } from './types';
@@ -7,20 +8,26 @@ import type { HomepageCategoryItem } from './types';
 interface ShopByCategoryGridProps {
   categories: HomepageCategoryItem[];
   heading: string;
-  /** Kept for API compatibility */
   mobileColumns: number;
   tabletColumns: number;
   desktopColumns: number;
 }
 
+const clampColumns = (value: number, fallback: number) =>
+  Number.isFinite(value) && value > 0 ? Math.round(value) : fallback;
+
 /**
- * Centered heading + responsive campaign-card rail/grid + View All.
+ * Centered heading + admin-configurable responsive category carousel + View All.
+ * Column counts come straight from the homepage admin's Shop by Category settings.
  */
 export function ShopByCategoryGrid({
   categories,
   heading,
+  mobileColumns,
+  tabletColumns,
+  desktopColumns,
 }: ShopByCategoryGridProps) {
-  const visible = categories.slice(0, 12);
+  const visible = categories.slice(0, 24);
 
   return (
     <div>
@@ -41,13 +48,17 @@ export function ShopByCategoryGrid({
           No categories available right now.
         </p>
       ) : (
-        <ul role="list" className={styles.grid}>
-          {visible.map((category) => (
+        <CategoryCarousel
+          mobileColumns={clampColumns(mobileColumns, 4)}
+          tabletColumns={clampColumns(tabletColumns, 4)}
+          desktopColumns={clampColumns(desktopColumns, 6)}
+        >
+          {visible.map((category, index) => (
             <li key={category.id} className={styles.gridItem}>
-              <CategoryDestinationCard category={category} />
+              <CategoryDestinationCard category={category} priority={index < 4} />
             </li>
           ))}
-        </ul>
+        </CategoryCarousel>
       )}
     </div>
   );

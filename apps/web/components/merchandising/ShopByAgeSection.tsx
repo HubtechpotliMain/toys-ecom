@@ -9,8 +9,22 @@ interface Props {
   subtitle?: string;
 }
 
-export function ShopByAgeSection({ ageGroups, title = 'Shop by Age', subtitle }: Props) {
-  const active = ageGroups.filter((a) => a.isActive);
+function formatRange(ag: AgeGroupDto): string | null {
+  if (ag.minAge === null) return null;
+  const unit = ag.unit ?? 'years';
+  if (ag.maxAge === null) return `${ag.minAge}+ ${unit}`;
+  return `${ag.minAge}–${ag.maxAge} ${unit}`;
+}
+
+/**
+ * Shop by Age — deliberate 3-column grid on mobile (no horizontal overflow),
+ * responsive grid on desktop that uses the full container width without
+ * wrapping into an awkward orphan row for the canonical 7-band set.
+ */
+export function ShopByAgeSection({ ageGroups, title = 'Shop by Age', subtitle = 'Find the perfect toy for every stage' }: Props) {
+  const active = ageGroups
+    .filter((a) => a.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   if (!active.length) return null;
 
   return (
@@ -18,53 +32,48 @@ export function ShopByAgeSection({ ageGroups, title = 'Shop by Age', subtitle }:
       <div className="container mx-auto px-4">
         <SectionHeader title={title} subtitle={subtitle} className="mb-8" />
 
-        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 scrollbar-thin md:mx-0 md:grid md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5"
-          style={{ gridTemplateColumns: `repeat(${Math.min(active.length, 5)}, 1fr)` }}
-        >
+        <ul role="list" className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7">
           {active.map((ag, index) => {
             const href = ag.canonicalPath ?? `/explore/age/${ag.slug}`;
-            const rangeLabel = ag.minAge !== null && ag.maxAge !== null
-              ? `${ag.minAge}–${ag.maxAge} ${ag.unit ?? 'years'}`
-              : null;
+            const rangeLabel = formatRange(ag);
 
             return (
-              <Link
-                key={ag.id}
-                href={href}
-                aria-label={ag.name}
-                className="group flex min-w-[9rem] shrink-0 snap-start flex-col items-center gap-3 rounded-2xl border border-black/[0.06] bg-surface-snow p-4 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.12] hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 md:min-w-0"
-              >
-                {/* Image circle */}
-                <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-transparent bg-muted transition-all group-hover:border-joy-300 md:h-28 md:w-28">
-                  {ag.imageUrl ? (
-                    <Image
-                      src={ag.imageUrl}
-                      alt={ag.name}
-                      fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      sizes="112px"
-                      loading={index < 5 ? 'eager' : 'lazy'}
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center">
-                      <span className="font-display text-2xl font-bold text-spark-500/70">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                    </div>
-                  )}
-                </div>
+              <li key={ag.id}>
+                <Link
+                  href={href}
+                  aria-label={ag.name}
+                  className="group flex h-full flex-col items-center gap-2.5 rounded-2xl border border-black/[0.06] bg-surface-snow p-3 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.12] hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 sm:p-4"
+                >
+                  <div className="relative aspect-square w-full max-w-[7rem] overflow-hidden rounded-full border-2 border-transparent bg-muted transition-all group-hover:border-joy-300">
+                    {ag.imageUrl ? (
+                      <Image
+                        src={ag.imageUrl}
+                        alt=""
+                        fill
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                        sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 12vw"
+                        loading={index < 7 ? 'eager' : 'lazy'}
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center">
+                        <span className="font-display text-xl font-bold text-spark-500/70">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
-                {/* Label */}
-                <div className="text-center">
-                  <p className="text-sm font-semibold text-foreground">{ag.name}</p>
-                  {rangeLabel && (
-                    <p className="mt-0.5 text-xs text-muted-foreground">{rangeLabel}</p>
-                  )}
-                </div>
-              </Link>
+                  <div className="text-center">
+                    <p className="text-xs font-semibold text-foreground sm:text-sm">{ag.name}</p>
+                    {rangeLabel && (
+                      <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">{rangeLabel}</p>
+                    )}
+                  </div>
+                </Link>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </section>
   );

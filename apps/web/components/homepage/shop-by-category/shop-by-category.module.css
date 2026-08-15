@@ -34,12 +34,27 @@
   letter-spacing: -0.02em;
 }
 
-/* Mobile: horizontal scroll — portrait cards peek to signal scroll */
+/*
+ * Category carousel — column counts are admin-configurable via CSS custom
+ * properties set inline by CategoryCarousel (--sbc-mobile-cols etc).
+ * Mobile: a deliberate 2-row grid (grid-auto-flow: column packs items
+ * top-to-bottom then wraps to the next column), scroll-snapped horizontally.
+ * Tablet/desktop: a single-row carousel with Prev/Next controls.
+ * Only this list scrolls horizontally — the page itself never does.
+ */
+.carousel {
+  position: relative;
+}
+
 .grid {
+  --sbc-cols: var(--sbc-mobile-cols, 4);
+  --sbc-rows: 2;
+  --sbc-gap: 12px;
   display: grid;
-  grid-auto-columns: minmax(160px, 56vw);
   grid-auto-flow: column;
-  gap: 12px;
+  grid-template-rows: repeat(var(--sbc-rows), 1fr);
+  grid-auto-columns: calc((100% - (var(--sbc-cols) - 1) * var(--sbc-gap)) / var(--sbc-cols));
+  gap: var(--sbc-gap);
   margin: 16px -16px 0;
   padding: 0 16px 12px;
   overflow-x: auto;
@@ -57,21 +72,17 @@
   scroll-snap-align: start;
 }
 
-/* Tablet: 3-col grid (portrait cards fit 3 well) */
 @media (min-width: 640px) {
   .section {
     padding-block: 36px 44px;
   }
 
   .grid {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    --sbc-cols: var(--sbc-tablet-cols, 4);
+    --sbc-rows: 1;
+    --sbc-gap: 16px;
     margin: 20px 0 0;
-    padding: 0;
-    overflow: visible;
-    scrollbar-width: auto;
+    padding: 0 0 4px;
   }
 }
 
@@ -81,20 +92,63 @@
   }
 
   .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 18px;
+    --sbc-cols: var(--sbc-desktop-cols, 6);
+    --sbc-gap: 18px;
   }
 }
 
-@media (min-width: 1280px) {
-  .grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+.navButton {
+  display: none;
+  position: absolute;
+  top: 40%;
+  z-index: 1;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-color-border-default, #e5e7eb);
+  background: #ffffff;
+  color: #1f2937;
+  box-shadow: 0 4px 14px rgba(17, 24, 39, 0.12);
+  cursor: pointer;
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.navButton:hover,
+.navButton:focus-visible {
+  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.18);
+  transform: translateY(-50%) scale(1.05);
+}
+
+.navButton:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 2px;
+}
+
+.navButtonPrev {
+  left: -8px;
+  transform: translateY(-50%);
+}
+
+.navButtonNext {
+  right: -8px;
+  transform: translateY(-50%);
+}
+
+@media (min-width: 640px) {
+  .navButton {
+    display: flex;
   }
 }
 
-@media (min-width: 1600px) {
-  .grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+@media (min-width: 1024px) {
+  .navButtonPrev {
+    left: -20px;
+  }
+
+  .navButtonNext {
+    right: -20px;
   }
 }
 
