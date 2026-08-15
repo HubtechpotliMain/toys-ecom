@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
   metadataBase: new URL(getSiteUrl()),
   verification: {
-    google: 'RqhEKv1EQzMhgtcgEQpxV3wHdNhW-sGOqFTCKcvDVMc',
+    google: process.env.GOOGLE_SITE_VERIFICATION ?? 'RqhEKv1EQzMhgtcgEQpxV3wHdNhW-sGOqFTCKcvDVMc',
   },
   manifest: BRAND_LOGO_PATHS.manifest,
   icons: {
@@ -88,7 +88,7 @@ export const metadata: Metadata = {
   },
 };
 
-const GTM_ID = 'GTM-TBS6L6VM';
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? 'GTM-TBS6L6VM';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

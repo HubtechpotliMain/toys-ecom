@@ -3,9 +3,11 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import { ProductGrid } from '@/components/products/ProductGrid';
+import { Breadcrumbs } from '@/components/common/Breadcrumbs';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { catalogApi } from '@/lib/api';
-import { brandJsonLd } from '@/lib/json-ld';
+import { brandJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld';
 import { brandMeta, fallbackMeta } from '@/lib/seo-engine';
 
 interface PageProps {
@@ -44,13 +46,18 @@ export default async function BrandDetailPage({ params }: PageProps) {
   }
   if (!brand) notFound();
 
+  const breadcrumbLd = breadcrumbJsonLd([
+    { name: 'Brands', href: '/brands' },
+    { name: brand.name, href: `/brands/${brand.slug}` },
+  ]);
+
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(brandJsonLd(brand)) }}
-      />
+      <JsonLd data={graphJsonLd([brandJsonLd(brand), breadcrumbLd])} />
       <ShopContainer>
+        <div className="py-4">
+          <Breadcrumbs items={[{ label: 'Brands', href: '/brands' }, { label: brand.name }]} />
+        </div>
         <div className="flex flex-col items-center gap-6 py-10 text-center md:flex-row md:text-left">
           {brand.logoUrl && (
             <div className="relative h-24 w-24 overflow-hidden rounded-friendly bg-surface-mist">
