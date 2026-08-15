@@ -345,14 +345,18 @@ export function discoveryJsonLd(
     },
   };
 
-  if (!dimension.faq?.length) return collectionSchema;
+  const breadcrumb = breadcrumbJsonLd([
+    { name: 'Explore', href: '/explore' },
+    { name: dimension.name, href: `/explore/${dimension.type}/${dimension.slug}` },
+  ]);
+
+  const schemas = dimension.faq?.length
+    ? [collectionSchema, breadcrumb, faqJsonLd(dimension.faq)]
+    : [collectionSchema, breadcrumb];
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      collectionSchema,
-      faqJsonLd(dimension.faq),
-    ],
+    '@graph': schemas,
   };
 }
 
@@ -402,33 +406,20 @@ export function videoObjectJsonLd(data: {
   };
 }
 
-// ─── Local Business ──────────────────────────────────────────────────────────
-
-export function localBusinessJsonLd() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: SITE_NAME,
-    url: absoluteUrl('/'),
-    description: SITE_DESCRIPTION,
-    priceRange: '₹₹',
-    currenciesAccepted: 'INR',
-    paymentAccepted: 'Cash, Credit Card, UPI, Net Banking',
-    areaServed: 'India',
-    logo: { '@type': 'ImageObject', url: absoluteUrl(BRAND_LOGO_PATHS.png) },
-  };
-}
-
 // ─── Graph Combiner ──────────────────────────────────────────────────────────
 
-/** Combine multiple schemas into a single @graph for the homepage */
+/**
+ * Combine multiple schemas into a single @graph for the homepage.
+ * Deliberately omits LocalBusiness — Khilona Junction is an online-only
+ * retailer with India-wide delivery, not a physical storefront, so
+ * LocalBusiness markup would misrepresent the business to search engines.
+ */
 export function homepageGraphJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@graph': [
       organizationJsonLd(),
       websiteJsonLd(),
-      localBusinessJsonLd(),
     ],
   };
 }

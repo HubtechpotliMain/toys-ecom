@@ -2,6 +2,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Suspense } from 'react';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
+import { Breadcrumbs } from '@/components/common/Breadcrumbs';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { DiscoveryProductSection } from '@/components/discovery/DiscoveryProductSection';
 import { ProductCarousel } from '@/components/products/ProductCarousel';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
@@ -36,22 +38,16 @@ export async function DiscoveryLanding({ data }: DiscoveryLandingProps) {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(discoveryJsonLd(dimension, products)) }}
-      />
+      <JsonLd data={discoveryJsonLd(dimension, products)} />
 
       <section className="relative overflow-hidden bg-gradient-to-br from-joy-50 via-surface-snow to-trust-50 py-12 md:py-16">
         <div className="container mx-auto px-4">
-          <nav className="mb-4 text-sm text-muted-foreground">
-            <Link href="/explore" className="hover:text-joy-700">
-              Explore
-            </Link>
-            <span className="mx-2">/</span>
-            <span className="capitalize">{dimension.type}</span>
-            <span className="mx-2">/</span>
-            <span className="text-foreground">{dimension.name}</span>
-          </nav>
+          <Breadcrumbs
+            items={[
+              { label: 'Explore', href: '/explore' },
+              { label: dimension.name },
+            ]}
+          />
           <div className="grid gap-8 md:grid-cols-2 md:items-center">
             <div>
               <p className="mb-2 text-3xl">{emoji}</p>

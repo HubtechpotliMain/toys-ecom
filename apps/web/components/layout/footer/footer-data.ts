@@ -3,6 +3,7 @@
 export const FOOTER_SHOP_LINKS = [
   { href: '/products', label: 'All Toys' },
   { href: '/categories', label: 'Educational Toys' },
+  { href: '/collections', label: 'Collections' },
   { href: '/search?q=rc+cars', label: 'RC Cars' },
   { href: '/search?q=stem', label: 'STEM Toys' },
   { href: '/explore/age/0-12-months', label: 'Baby Toys' },

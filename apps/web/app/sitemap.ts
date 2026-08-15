@@ -18,6 +18,11 @@ function url(
   };
 }
 
+function resolveImage(raw: string | null | undefined): string[] | undefined {
+  if (!raw) return undefined;
+  return [raw.startsWith('http') ? raw : `${SITE}${raw}`];
+}
+
 // ─── Static routes with SEO priority weights ─────────────────────────────────
 
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
@@ -61,17 +66,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Category routes
     const categoryRoutes: MetadataRoute.Sitemap = (categoriesRes.data ?? []).map((c) =>
-      url(`/categories/${c.slug}`, { freq: 'weekly', priority: 0.75 }),
+      url(`/categories/${c.slug}`, {
+        freq: 'weekly',
+        priority: 0.75,
+        lastmod: c.updatedAt ?? undefined,
+        images: resolveImage(c.imageUrl),
+      }),
     );
 
     // Brand routes
     const brandRoutes: MetadataRoute.Sitemap = (brandsRes.data ?? []).map((b) =>
-      url(`/brands/${b.slug}`, { freq: 'weekly', priority: 0.7 }),
+      url(`/brands/${b.slug}`, {
+        freq: 'weekly',
+        priority: 0.7,
+        lastmod: b.updatedAt ?? undefined,
+        images: resolveImage(b.logoUrl),
+      }),
     );
 
     // Collection routes
     const collectionRoutes: MetadataRoute.Sitemap = (collectionsRes.data ?? []).map((c) =>
-      url(`/collections/${c.slug}`, { freq: 'weekly', priority: 0.7 }),
+      url(`/collections/${c.slug}`, {
+        freq: 'weekly',
+        priority: 0.7,
+        lastmod: c.updatedAt ?? undefined,
+        images: resolveImage(c.imageUrl),
+      }),
     );
 
     // Blog routes
@@ -83,12 +103,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     );
 
-    // Product routes — paginated up to 5,000 products
+    // Product routes — paginated. Cap exists to bound worst-case request time on a
+    // single dynamic sitemap.xml; once the catalog regularly exceeds this, split
+    // into a proper sitemap index via generateSitemaps() instead of raising the cap.
     const productRoutes: MetadataRoute.Sitemap = [];
     try {
       let page = 1;
       const limit = 200;
-      const maxPages = 25;
+      const maxPages = 50; // 10,000 products
       while (page <= maxPages) {
         const res = await catalogApi.getProducts({ page, limit } as never);
         const items = res.data ?? [];
@@ -97,11 +119,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             url(`/products/${p.slug}`, {
               freq: 'weekly',
               priority: 0.8,
-              ...(p.thumbnailUrl ? { images: [p.thumbnailUrl.startsWith('http') ? p.thumbnailUrl : `${SITE}${p.thumbnailUrl}`] } : {}),
+              lastmod: p.updatedAt ?? undefined,
+              images: resolveImage(p.thumbnailUrl),
             }),
           );
         }
+        const totalKnown = res.meta?.total;
         if (items.length < limit) break;
+        if (page === maxPages && (totalKnown == null || totalKnown > page * limit)) {
+          console.warn(
+            `[sitemap] product sitemap hit the ${maxPages}-page cap (${maxPages * limit} URLs) with more products remaining` +
+              (totalKnown != null ? ` (total=${totalKnown})` : '') +
+              ' — split into a sitemap index via generateSitemaps() instead of raising this cap further.',
+          );
+        }
         page += 1;
       }
     } catch {

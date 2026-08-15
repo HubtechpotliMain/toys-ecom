@@ -9,15 +9,19 @@ import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkele
 import { SearchBar } from '@/components/search/SearchBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AGE_BANDS } from '@/lib/navigation';
+import { searchMeta } from '@/lib/seo-engine';
 import type { SearchFilters } from '@/lib/api-types';
-
-export const metadata: Metadata = {
-  title: 'Search',
-  description: 'Search for toys, categories, and brands.',
-};
 
 interface SearchPageProps {
   searchParams: Promise<{ q?: string; sort?: string }>;
+}
+
+// Internal search results are noindexed regardless of query — Google explicitly
+// discourages indexing site-search result pages, and every ?q= value is a
+// near-infinite, low-value duplicate of the underlying catalog.
+export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
+  const { q } = await searchParams;
+  return searchMeta(q?.trim());
 }
 
 const SORT_OPTIONS: { value: SearchFilters['sort']; label: string }[] = [

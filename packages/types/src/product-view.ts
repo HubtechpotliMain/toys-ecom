@@ -230,6 +230,11 @@ export type SearchView = {
   ageMax: number | null;
   searchableText?: string;
   boost?: number;
+  updatedAt?: string | null;
+  /** Manufacturer part number of the default (or first) variant, if set. */
+  mpn?: string | null;
+  /** Default (or first) variant's barcode. Free-form — not guaranteed to be a valid GTIN. */
+  barcode?: string | null;
 };
 
 /** Card / rail / wishlist */

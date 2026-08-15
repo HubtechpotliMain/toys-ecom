@@ -56,6 +56,7 @@ export interface Category {
   imageUrl: string | null;
   productCount?: number;
   isFeatured?: boolean;
+  updatedAt?: string | null;
 }
 
 export interface CategoryDetail extends Category {
@@ -80,6 +81,7 @@ export interface Brand {
   logoUrl: string | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface Collection {
@@ -88,6 +90,7 @@ export interface Collection {
   slug: string;
   description: string | null;
   imageUrl: string | null;
+  updatedAt?: string | null;
   products?: SearchView[];
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { DiscoveryLanding } from '@/components/discovery/DiscoveryLanding';
 import { discoveryApi } from '@/lib/api';
+import { exploreMeta, fallbackMeta } from '@/lib/seo-engine';
 
 const VALID_TYPES = ['age', 'interest', 'occasion', 'budget', 'trending'] as const;
 
@@ -16,14 +17,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   try {
     const res = await discoveryApi.getLanding(type, slug);
     const dim = res.data?.dimension;
-    if (!dim) return { title: 'Explore' };
-    return {
-      title: dim.seoTitle ?? dim.name,
-      description: dim.seoDescription ?? dim.heroSubtitle ?? undefined,
-      alternates: dim.canonicalPath ? { canonical: dim.canonicalPath } : undefined,
-    };
+    if (!dim) return fallbackMeta('Explore');
+    return exploreMeta({
+      name: dim.name,
+      slug: dim.slug,
+      type: dim.type,
+      title: dim.seoTitle ?? null,
+      description: dim.seoDescription ?? dim.heroSubtitle ?? null,
+      canonicalPath: dim.canonicalPath ?? null,
+    });
   } catch {
-    return { title: 'Explore' };
+    return fallbackMeta('Explore');
   }
 }
 
