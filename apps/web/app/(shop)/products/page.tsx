@@ -66,7 +66,7 @@ async function ProductsList({
   const minPrice = minPriceRaw ? Number(minPriceRaw) : undefined;
   const maxPrice = maxPriceRaw ? Number(maxPriceRaw) : undefined;
 
-  const filters: ProductFilter & { page?: number } = {
+  const filters: ProductFilter & { page?: number; discount?: string; inStock?: boolean } = {
     category: firstParam(searchParams.category),
     brand: firstParam(searchParams.brand),
     sort: (searchParams.sort as ProductFilter['sort']) ?? 'newest',
@@ -74,6 +74,8 @@ async function ProductsList({
     age: firstParam(searchParams.age),
     minPrice: Number.isFinite(minPrice) ? minPrice : undefined,
     maxPrice: Number.isFinite(maxPrice) ? maxPrice : undefined,
+    discount: firstParam(searchParams.discount),
+    inStock: firstParam(searchParams.inStock) === '1' ? true : undefined,
     limit: PRODUCTS_PER_PAGE,
     page,
   };

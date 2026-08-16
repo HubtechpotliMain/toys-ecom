@@ -71,6 +71,10 @@ jobs:
           pnpm --filter @repo/types build
           pnpm --filter @repo/utils build
           pnpm --filter @repo/database build
+      - name: Run database migrations
+        run: pnpm --filter @repo/database migrate
+        env:
+          DATABASE_URL: postgresql://toy:toy@localhost:5432/toy_ecom_test
       - name: Run API tests
         run: pnpm --filter @toy-ecom/api test
         env:

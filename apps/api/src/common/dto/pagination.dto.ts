@@ -49,6 +49,14 @@ export class CategoryProductsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   age?: string;
+
+  @IsOptional()
+  @IsIn(['10', '20', '30', '40', '40plus'])
+  discount?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  inStock?: boolean;
 }
 
 export class IdParamDto {

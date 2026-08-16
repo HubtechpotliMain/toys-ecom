@@ -380,6 +380,8 @@ export class CatalogService {
     dimension?: string;
     page?: number;
     limit?: number;
+    discount?: string;
+    inStock?: boolean | string;
   }) {
     const limit = query.limit ?? 20;
     const page = query.page ?? 1;
@@ -417,6 +419,7 @@ export class CatalogService {
     }
 
     const featured = query.featured === true || query.featured === 'true';
+    const inStockOnly = query.inStock === true || query.inStock === 'true' || query.inStock === '1';
     const rows = await this.repo.listProducts({
       categoryId,
       brandId,
@@ -430,6 +433,8 @@ export class CatalogService {
       productIds,
       ageMinMonths,
       ageMaxMonths,
+      discountBucket: query.discount,
+      inStockOnly,
     });
     const data = await this.repo.mapToSearchViews(rows);
     const countResult = await this.repo.countProducts({
@@ -442,6 +447,8 @@ export class CatalogService {
       productIds,
       ageMinMonths,
       ageMaxMonths,
+      discountBucket: query.discount,
+      inStockOnly,
     });
     const count = countResult[0]?.count ?? 0;
     return { data, meta: { page, limit, total: Number(count) } };
@@ -613,6 +620,8 @@ export class CatalogService {
       minPrice?: number;
       maxPrice?: number;
       age?: string;
+      discount?: string;
+      inStock?: boolean | string;
     },
   ) {
     const limit = query?.limit ?? 20;
@@ -622,7 +631,9 @@ export class CatalogService {
     const minPrice = query?.minPrice;
     const maxPrice = query?.maxPrice;
     const age = query?.age;
-    const cacheKey = `category:${slug}:${page}:${limit}:${sort}:${brand ?? ''}:${minPrice ?? ''}:${maxPrice ?? ''}:${age ?? ''}`;
+    const discount = query?.discount;
+    const inStockOnly = query?.inStock === true || query?.inStock === 'true' || query?.inStock === '1';
+    const cacheKey = `category:${slug}:${page}:${limit}:${sort}:${brand ?? ''}:${minPrice ?? ''}:${maxPrice ?? ''}:${age ?? ''}:${discount ?? ''}:${inStockOnly}`;
     return this.catalogCache.getOrSet(cacheKey, CACHE_TTL.SHORT, async () => {
     const [category] = await this.repo.findCategoryBySlug(slug);
     if (!category) throw new NotFoundException('Category not found');
@@ -654,6 +665,8 @@ export class CatalogService {
       offset,
       ageMinMonths,
       ageMaxMonths,
+      discountBucket: discount,
+      inStockOnly,
     };
     const rows = await this.repo.listProducts(listFilters);
     const products = await this.repo.mapToSearchViews(rows);
@@ -664,6 +677,8 @@ export class CatalogService {
       maxPrice,
       ageMinMonths,
       ageMaxMonths,
+      discountBucket: discount,
+      inStockOnly,
     });
     const [explore] = await this.repo.findExploreCanonicalForCategory(slug);
     const exploreCanonicalPath =
