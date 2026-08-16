@@ -84,7 +84,7 @@ async function loadCategory(
   slug: string,
   searchParams: Record<string, string | string[] | undefined>,
 ): Promise<CategoryDetail> {
-  const filters: ProductFilter & { page?: number } = {
+  const filters: ProductFilter & { page?: number; discount?: string; inStock?: boolean } = {
     sort: parseSort(searchParams.sort),
     limit: PRODUCTS_PER_PAGE,
     page: parsePage(searchParams.page),
@@ -92,6 +92,8 @@ async function loadCategory(
     age: firstParam(searchParams.age),
     minPrice: parseOptionalNumber(searchParams.minPrice),
     maxPrice: parseOptionalNumber(searchParams.maxPrice),
+    discount: firstParam(searchParams.discount),
+    inStock: firstParam(searchParams.inStock) === '1' ? true : undefined,
   };
 
   try {
