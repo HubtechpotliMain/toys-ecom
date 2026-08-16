@@ -466,9 +466,17 @@ export class CatalogRepository {
   /** Fresh SQL chunk each call — never reuse one nested `sql` instance across
    *  multiple comparator calls or template interpolations in the same query
    *  (a shared instance combined with other and()-ed conditions was observed
-   *  to silently drop unrelated conditions in the compiled WHERE clause). */
+   *  to silently drop unrelated conditions in the compiled WHERE clause).
+   *
+   *  The expression is wrapped in ROUND() to match the integer `discountPercent`
+   *  that mapToSearchViews sends to the storefront (Math.round in JS ≈ ROUND in
+   *  Postgres for positive values). Without rounding, a 20.2 % raw discount
+   *  satisfied `gt(rawExpr, 20)` and appeared in the "20–30 %" filter bucket
+   *  while displaying "20 % OFF" on the card — the UX mismatch the user saw.
+   *  With ROUND(), a product whose badge reads "20 % OFF" lands in the "10–20 %"
+   *  bucket, consistent with what the shopper sees. */
   private discountExpr() {
-    return sql<number>`(CASE WHEN ${products.compareAtPrice} IS NOT NULL AND ${products.compareAtPrice} > ${products.basePrice} THEN ((${products.compareAtPrice} - ${products.basePrice}) / ${products.compareAtPrice} * 100) ELSE 0 END)`;
+    return sql<number>`ROUND((CASE WHEN ${products.compareAtPrice} IS NOT NULL AND ${products.compareAtPrice} > ${products.basePrice} THEN ((${products.compareAtPrice} - ${products.basePrice}) / ${products.compareAtPrice} * 100) ELSE 0 END))`;
   }
 
   private discountFilterConds(bucket: string | undefined) {

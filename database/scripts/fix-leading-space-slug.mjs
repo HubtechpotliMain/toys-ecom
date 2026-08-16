@@ -123,6 +123,18 @@ async function main() {
     const oldPath = `/products/${oldSlug}`;
     const newPath = `/products/${newSlug}`;
 
+    const existingTables = await sql`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name IN ('slug_history', 'redirects')
+    `;
+    const tableNames = new Set(existingTables.map((r) => r.table_name));
+    if (!tableNames.has('slug_history')) {
+      console.warn('slug_history table not found in this database — skipping history record (schema drift from repo, not fixed here).');
+    }
+    if (!tableNames.has('redirects')) {
+      console.warn('redirects table not found in this database — skipping redirect record.');
+    }
+
     await sql.begin(async (tx) => {
       await tx`
         UPDATE products
@@ -133,16 +145,23 @@ async function main() {
       // Mirror SlugManagerService.onSlugChange() — history + redirect record,
       // for data consistency with how slug changes work elsewhere. Redirect
       // *resolution* is not wired into request handling yet (see header).
-      await tx`
-        INSERT INTO slug_history (entity_type, entity_id, slug, redirected_to)
-        VALUES ('product', ${PRODUCT_ID}, ${oldSlug}, ${newPath})
-      `;
-      const existingRedirect = await tx`SELECT id FROM redirects WHERE from_path = ${oldPath}`;
-      if (!existingRedirect.length) {
+      // Both are skipped gracefully if the table doesn't exist in this DB.
+      if (tableNames.has('slug_history')) {
         await tx`
-          INSERT INTO redirects (from_path, to_path, status_code, is_active, notes)
-          VALUES (${oldPath}, ${newPath}, 301, true, 'Auto-generated: leading-space slug cleanup')
+          INSERT INTO slug_history (entity_type, entity_id, slug, redirected_to)
+          VALUES ('product', ${PRODUCT_ID}, ${oldSlug}, ${newPath})
         `;
+      }
+      if (tableNames.has('redirects')) {
+        const existingRedirect = await tx`SELECT id FROM redirects WHERE from_path = ${oldPath}`;
+        if (!existingRedirect.length) {
+          // Only core columns — this production redirects table predates
+          // notes/hit_count/last_hit_at present in the repo's schema.
+          await tx`
+            INSERT INTO redirects (from_path, to_path, status_code, is_active)
+            VALUES (${oldPath}, ${newPath}, 301, true)
+          `;
+        }
       }
     });
 

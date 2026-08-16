@@ -1,14 +1,11 @@
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
 import { CollectionLayout } from '@/components/collections/CollectionLayout';
-import { CollectionLandingSkeleton } from '@/components/collections/CollectionLandingSkeleton';
 import {
   resolveCollectionLanding,
 } from '@/components/collections/collection-landing-data';
 import { ProductGrid } from '@/components/products/ProductGrid';
-import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { absoluteUrl } from '@/lib/format';
 import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/json-ld';
@@ -70,21 +67,21 @@ function ProductGridPlaceholder() {
   );
 }
 
-async function CollectionContent({
-  slug,
-  searchParams,
-}: {
-  slug: string;
-  searchParams: Record<string, string | string[] | undefined>;
-}) {
+export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
+  const { slug } = await params;
+  const sp = await searchParams;
+
   const filters: ProductFilter = {
-    sort: (searchParams.sort as ProductFilter['sort']) ?? 'newest',
+    sort: (sp.sort as ProductFilter['sort']) ?? 'newest',
     limit: 24,
   };
 
+  // Data is fetched here — OUTSIDE any Suspense boundary — so that notFound()
+  // fires before the HTTP response begins streaming. If the fetch were inside a
+  // Suspense-wrapped component the 200 status would already be committed before
+  // the child resolves, making a true HTTP 404 impossible.
   const api = await fetchCollection(slug, filters);
   const landing = resolveCollectionLanding(slug, api);
-
   if (!landing) notFound();
 
   const products = api?.products ?? [];
@@ -105,27 +102,13 @@ async function CollectionContent({
           products: api?.products,
         })}
       />
-
       <CollectionLayout content={landing}>
         {products.length > 0 ? (
-          <Suspense fallback={<ProductGridSkeleton />}>
-            <ProductGrid products={products} />
-          </Suspense>
+          <ProductGrid products={products} />
         ) : (
           <ProductGridPlaceholder />
         )}
       </CollectionLayout>
     </>
-  );
-}
-
-export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
-  const { slug } = await params;
-  const sp = await searchParams;
-
-  return (
-    <Suspense fallback={<CollectionLandingSkeleton />}>
-      <CollectionContent slug={slug} searchParams={sp} />
-    </Suspense>
   );
 }

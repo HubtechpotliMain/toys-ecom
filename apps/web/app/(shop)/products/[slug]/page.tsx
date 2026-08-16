@@ -2,6 +2,7 @@ import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
+import { ApiClientError } from '@/lib/api-client';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { ProductPageLayout } from '@/components/products/pdp';
 import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker';
@@ -20,37 +21,43 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
+  // notFound() must be called OUTSIDE any try-catch so it propagates before the HTTP response
+  // starts streaming. Calling it only from the page component leaves the status as 200
+  // because the (shop) RSC chain may have already begun when the page component throws.
+  let data: StorefrontPdpResponse | undefined;
   try {
     const guestId = await ensureGuestId();
     const token = await getAccessToken();
     const res = await catalogApi.getProduct(slug, token, guestId);
-    const data = res.data;
-    if (!data?.product) return fallbackMeta('Product Not Found');
-    const product = data.product;
-    const thumb = pdpMediaImages(product)[0]?.url ?? null;
-    return productMeta({
-      name: product.general.name,
-      slug: product.slug,
-      metaTitle: product.seo?.metaTitle ?? null,
-      metaDescription: product.seo?.metaDescription ?? null,
-      canonicalUrl: product.seo?.canonicalUrl ?? null,
-      ogImageUrl: product.seo?.ogImageUrl ?? thumb,
-      ogTitle: product.seo?.ogTitle ?? null,
-      ogDescription: product.seo?.ogDescription ?? null,
-      robots: product.seo?.robots ?? null,
-      focusKeyword: product.seo?.focusKeyword ?? null,
-      twitterCard: product.seo?.twitterCard ?? null,
-      imageUrl: thumb,
-      shortDescription: product.general.shortDescription ?? null,
-      description: product.general.description ?? null,
-      brand: product.general.brand,
-      basePrice: product.pricing.sellingPrice,
-      ageMin: product.general.ageMin,
-      ageMax: product.general.ageMax,
-    });
-  } catch {
+    data = res.data ?? undefined;
+  } catch (err) {
+    // Confirmed 404 from the API → hard 404; other errors → graceful noindex fallback
+    if (err instanceof ApiClientError && err.status === 404) notFound();
     return fallbackMeta('Product Not Found');
   }
+  if (!data?.product) notFound();
+  const product = data.product;
+  const thumb = pdpMediaImages(product)[0]?.url ?? null;
+  return productMeta({
+    name: product.general.name,
+    slug: product.slug,
+    metaTitle: product.seo?.metaTitle ?? null,
+    metaDescription: product.seo?.metaDescription ?? null,
+    canonicalUrl: product.seo?.canonicalUrl ?? null,
+    ogImageUrl: product.seo?.ogImageUrl ?? thumb,
+    ogTitle: product.seo?.ogTitle ?? null,
+    ogDescription: product.seo?.ogDescription ?? null,
+    robots: product.seo?.robots ?? null,
+    focusKeyword: product.seo?.focusKeyword ?? null,
+    twitterCard: product.seo?.twitterCard ?? null,
+    imageUrl: thumb,
+    shortDescription: product.general.shortDescription ?? null,
+    description: product.general.description ?? null,
+    brand: product.general.brand,
+    basePrice: product.pricing.sellingPrice,
+    ageMin: product.general.ageMin,
+    ageMax: product.general.ageMax,
+  });
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {
