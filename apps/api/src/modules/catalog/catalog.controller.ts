@@ -33,7 +33,7 @@ export class CatalogController {
   @Public() @Get('collections/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
   @Public() @Get('products') @Header('Cache-Control', 'public, max-age=30, s-maxage=120')
-  listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string }) {
+  listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string; discount?: string; inStock?: string }) {
     return this.catalog.listProducts(q);
   }
   @Public() @Get('products/:slugOrId') getProduct(

@@ -446,6 +446,44 @@ export class CatalogRepository {
     return desc(products.createdAt);
   }
 
+  /**
+   * Discount filter uses labeled buckets from the FilterSidebar UI ("Upto 10%",
+   * "10% - 20%", ... "More than 40%"), not a simple >= threshold. Computed from
+   * basePrice vs compareAtPrice — same formula used in mapToSearchViews for the
+   * displayed discountPercent, so filter results match what's shown on cards.
+   */
+  private discountBucketRange(bucket: string): { min: number; max: number | null } | null {
+    switch (bucket) {
+      case '10': return { min: 0, max: 10 };
+      case '20': return { min: 10, max: 20 };
+      case '30': return { min: 20, max: 30 };
+      case '40': return { min: 30, max: 40 };
+      case '40plus': return { min: 40, max: null };
+      default: return null;
+    }
+  }
+
+  private discountFilterCond(bucket: string | undefined) {
+    if (!bucket) return null;
+    const range = this.discountBucketRange(bucket);
+    if (!range) return null;
+    const discountExpr = sql`(CASE WHEN ${products.compareAtPrice} IS NOT NULL AND ${products.compareAtPrice} > ${products.basePrice} THEN ((${products.compareAtPrice} - ${products.basePrice}) / ${products.compareAtPrice} * 100) ELSE 0 END)`;
+    return range.max === null
+      ? sql`${discountExpr} > ${range.min}`
+      : sql`${discountExpr} > ${range.min} AND ${discountExpr} <= ${range.max}`;
+  }
+
+  /** True when the product has at least one active variant with available stock. */
+  private inStockCond() {
+    return sql`EXISTS (
+      SELECT 1 FROM ${productVariants}
+      LEFT JOIN ${inventory} ON ${inventory.variantId} = ${productVariants.id}
+      WHERE ${productVariants.productId} = ${products.id}
+        AND ${productVariants.deletedAt} IS NULL
+        AND COALESCE(${inventory.quantity} - ${inventory.reservedQuantity}, 0) > 0
+    )`;
+  }
+
   listProducts(filters: {
     categoryId?: string;
     brandId?: string;
@@ -460,6 +498,8 @@ export class CatalogRepository {
     ageMinMonths?: number;
     ageMaxMonths?: number;
     includeInactive?: boolean;
+    discountBucket?: string;
+    inStockOnly?: boolean;
   }) {
     const conds = [isNull(products.deletedAt)];
     if (!filters.includeInactive) conds.push(eq(products.isActive, true));
@@ -474,6 +514,9 @@ export class CatalogRepository {
       conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
       conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
     }
+    const discountCond = this.discountFilterCond(filters.discountBucket);
+    if (discountCond) conds.push(discountCond);
+    if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db
       .select()
       .from(products)
@@ -494,6 +537,8 @@ export class CatalogRepository {
     ageMinMonths?: number;
     ageMaxMonths?: number;
     includeInactive?: boolean;
+    discountBucket?: string;
+    inStockOnly?: boolean;
   }) {
     const conds = [isNull(products.deletedAt)];
     if (!filters.includeInactive) conds.push(eq(products.isActive, true));
@@ -508,6 +553,9 @@ export class CatalogRepository {
       conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
       conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
     }
+    const discountCond = this.discountFilterCond(filters.discountBucket);
+    if (discountCond) conds.push(discountCond);
+    if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db.select({ count: sql<number>`count(*)` }).from(products).where(and(...conds));
   }
 
