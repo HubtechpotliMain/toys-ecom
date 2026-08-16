@@ -1,0 +1,301 @@
+{
+  "totalProducts": 77,
+  "flaggedForFix": 42,
+  "whitespaceSlugsFlaggedOnly": [],
+  "changes": [
+    {
+      "id": "0b1f2dde-7be0-4054-9413-53bc5d3999aa",
+      "slug": "10-key-piano-style-xylophone-for-kids",
+      "old": null,
+      "new": "https://khilonajunction.com/products/10-key-piano-style-xylophone-for-kids",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "386cd895-0149-4a09-b657-e787b08641c6",
+      "slug": "babique-dog-plush-soft-toy-cute-kids-animal-home-decor-boysgirlsbaby",
+      "old": "https://www.example.in/products/babique-dog-plush-soft-toy-cute-kids-animal-home-decor-boysgirlsbaby",
+      "new": "https://khilonajunction.com/products/babique-dog-plush-soft-toy-cute-kids-animal-home-decor-boysgirlsbaby",
+      "reason": "placeholder domain (www.example.in)"
+    },
+    {
+      "id": "cc72098d-b9b3-46cf-9e4e-5ef923b15859",
+      "slug": "baby-suction-spinner-toy",
+      "old": "https://www.example.in/products/baby-suction-spinner-toy",
+      "new": "https://khilonajunction.com/products/baby-suction-spinner-toy",
+      "reason": "placeholder domain (www.example.in)"
+    },
+    {
+      "id": "c67b968e-150d-4a27-9d4c-5c47aa195279",
+      "slug": "baby-water-filled-teether-toy",
+      "old": "https://www.example.com/products/baby-water-filled-teether-toy",
+      "new": "https://khilonajunction.com/products/baby-water-filled-teether-toy",
+      "reason": "placeholder domain (www.example.com)"
+    },
+    {
+      "id": "2112b547-7021-47c1-b414-863118632feb",
+      "slug": "bronco-battery-operated-jeep-for-kids-ride-on-toy-kid-car-with-rgb-windshield-light-music",
+      "old": "https://www.example.com/products/bronco-battery-operated-jeep-for-kids-ride-on-toy-kid-car-with-rgb-windshield-light-music",
+      "new": "https://khilonajunction.com/products/bronco-battery-operated-jeep-for-kids-ride-on-toy-kid-car-with-rgb-windshield-light-music",
+      "reason": "placeholder domain (www.example.com)"
+    },
+    {
+      "id": "247bf07e-9067-4b18-9674-1e602edc3b61",
+      "slug": "building-blocks-construction-set-for-kids-interlocking-educational-bricks-diy-house-building-kit-creative-stem-learning-toy-for-boys-girls",
+      "old": null,
+      "new": "https://khilonajunction.com/products/building-blocks-construction-set-for-kids-interlocking-educational-bricks-diy-house-building-kit-creative-stem-learning-toy-for-boys-girls",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "799da24b-2157-42a9-9a5b-f8d8e5ff94e7",
+      "slug": "cartoon-face-sports-car-toy-for-kids",
+      "old": "https://www.khilonajunction.com/cartoon-face-sports-car-toy-for-kids",
+      "new": "https://khilonajunction.com/products/cartoon-face-sports-car-toy-for-kids",
+      "reason": "wrong path (/cartoon-face-sports-car-toy-for-kids)"
+    },
+    {
+      "id": "27671056-71c1-416f-848c-e86b48108c49",
+      "slug": "cartoon-speed-boat-toy-for-kids",
+      "old": "https://www.khilonajunction.com/cartoon-speed-boat-toy-for-kids",
+      "new": "https://khilonajunction.com/products/cartoon-speed-boat-toy-for-kids",
+      "reason": "wrong path (/cartoon-speed-boat-toy-for-kids)"
+    },
+    {
+      "id": "7b7a5d43-85ff-4232-9b78-a041d51dc814",
+      "slug": "cartoon-transform-car-toy-set-2-pieces",
+      "old": "https://wwww.khilonajunction.com/products/cartoon-transform-car-toy-set-2-pieces",
+      "new": "https://khilonajunction.com/products/cartoon-transform-car-toy-set-2-pieces",
+      "reason": "wrong hostname (wwww.khilonajunction.com)"
+    },
+    {
+      "id": "373c83a2-9626-4ed3-8139-2139221dc104",
+      "slug": "cat-stunt-car-toy-for-kids-with-led-lights",
+      "old": null,
+      "new": "https://khilonajunction.com/products/cat-stunt-car-toy-for-kids-with-led-lights",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "b09e586a-b779-4dc8-a24c-75afd5bfb5ad",
+      "slug": "dinosaur-car-toy-for-kids-with-light-and-music",
+      "old": null,
+      "new": "https://khilonajunction.com/products/dinosaur-car-toy-for-kids-with-light-and-music",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "6b775777-78e1-4a86-814c-337a3b3fa732",
+      "slug": "dinosaur-scooter-toy",
+      "old": null,
+      "new": "https://khilonajunction.com/products/dinosaur-scooter-toy",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "fa51b23c-f420-44c2-90c3-3657c751da44",
+      "slug": "diy-animal-building-toy-with-light-sound",
+      "old": "https://www.khilonajunction.com/diy-animal-building-toy-with-light-sound",
+      "new": "https://khilonajunction.com/products/diy-animal-building-toy-with-light-sound",
+      "reason": "wrong path (/diy-animal-building-toy-with-light-sound)"
+    },
+    {
+      "id": "7d2550f0-0af5-4dac-a929-b8822ceae257",
+      "slug": "dragon-i-mighty-megasaur-roaring-t-rex-electronic-dinosaur-toys-for-kids-3y-multicolour",
+      "old": null,
+      "new": "https://khilonajunction.com/products/dragon-i-mighty-megasaur-roaring-t-rex-electronic-dinosaur-toys-for-kids-3y-multicolour",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "e207269d-803e-480a-b7bb-535667838987",
+      "slug": "electric-kids-ride-on-car",
+      "old": "https://www.khilonajunction.com/electric-kids-ride-on-car",
+      "new": "https://khilonajunction.com/products/electric-kids-ride-on-car",
+      "reason": "wrong path (/electric-kids-ride-on-car)"
+    },
+    {
+      "id": "bbc911b4-5c2e-4313-bc86-23550e360880",
+      "slug": "honey-teddy-bear-soft-toy-with-ribbon",
+      "old": "https://www.khilonajunction.com/honey-teddy-bear-soft-toy-with-ribbon",
+      "new": "https://khilonajunction.com/products/honey-teddy-bear-soft-toy-with-ribbon",
+      "reason": "wrong path (/honey-teddy-bear-soft-toy-with-ribbon)"
+    },
+    {
+      "id": "c85fd3bf-a42c-4824-bccc-23ed9e11ad76",
+      "slug": "junior-rider-kids-scooter",
+      "old": "https://www.khilonajunction.com/junior-rider-kids-scooter",
+      "new": "https://khilonajunction.com/products/junior-rider-kids-scooter",
+      "reason": "wrong path (/junior-rider-kids-scooter)"
+    },
+    {
+      "id": "3ca6550d-2d84-487c-a968-72ae714af12f",
+      "slug": "kids-musical-guitar-toy",
+      "old": null,
+      "new": "https://khilonajunction.com/products/kids-musical-guitar-toy",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "a09c6f45-2daf-4d84-95b6-34414a055899",
+      "slug": "kids-rabbit-shape-musical-phone-toy",
+      "old": null,
+      "new": "https://khilonajunction.com/products/kids-rabbit-shape-musical-phone-toy",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "1195c5a9-24bc-4846-9cb9-44ed954bcdc9",
+      "slug": "light-sound-space-toy-gun",
+      "old": null,
+      "new": "https://khilonajunction.com/products/light-sound-space-toy-gun",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "f38c3a10-b09f-4d25-84c5-38a1a49410d1",
+      "slug": "luxury-diecast-car-132-scale-model-with-pull-back-action",
+      "old": "https://www.khilonajunction.com/luxury-diecast-car-132-scale-model-with-pull-back-action",
+      "new": "https://khilonajunction.com/products/luxury-diecast-car-132-scale-model-with-pull-back-action",
+      "reason": "wrong path (/luxury-diecast-car-132-scale-model-with-pull-back-action)"
+    },
+    {
+      "id": "536a1849-0eb7-4377-b918-f735d0672106",
+      "slug": "magic-flying-carpet-rabbit-toy",
+      "old": null,
+      "new": "https://khilonajunction.com/products/magic-flying-carpet-rabbit-toy",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "48492cd3-61f3-45ad-8f41-e02329853e80",
+      "slug": "musical-crawling-crab-toy",
+      "old": null,
+      "new": "https://khilonajunction.com/products/musical-crawling-crab-toy",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "e9d13b5d-506e-4d69-aa2f-c873a9facbeb",
+      "slug": "octopus-plush-soft-toy",
+      "old": "https://www.khilonajunction.com/octopus-plush-soft-toy",
+      "new": "https://khilonajunction.com/products/octopus-plush-soft-toy",
+      "reason": "wrong path (/octopus-plush-soft-toy)"
+    },
+    {
+      "id": "73265871-6e39-49ef-b136-d84616d3d2a6",
+      "slug": "premium-alloy-diecast-sports-car-model-black-scale-132",
+      "old": "https://www.example.in/products/premium-alloy-diecast-sports-car-model-black-scale-132",
+      "new": "https://khilonajunction.com/products/premium-alloy-diecast-sports-car-model-black-scale-132",
+      "reason": "placeholder domain (www.example.in)"
+    },
+    {
+      "id": "ee03f791-1fc1-4d51-a420-c5804c8b1cf6",
+      "slug": "racing-diecast-sports-car-model-132-scale-white-metal-body-for-kids-collectors",
+      "old": null,
+      "new": "https://khilonajunction.com/products/racing-diecast-sports-car-model-132-scale-white-metal-body-for-kids-collectors",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "4e3eaad8-2341-4784-a479-bffdcabbe95a",
+      "slug": "range-rover-diecast-model-car-124-scale",
+      "old": "https://www.example.com/products/range-rover-diecast-model-car-124-scale",
+      "new": "https://khilonajunction.com/products/range-rover-diecast-model-car-124-scale",
+      "reason": "placeholder domain (www.example.com)"
+    },
+    {
+      "id": "64cb7bbe-1446-4c02-ad68-7170a46fa9c9",
+      "slug": "soft-baby-girl-doll-with-pink-dress-plush-toy",
+      "old": "https://www.example.com/products/soft-baby-girl-doll-with-pink-dress-plush-toy",
+      "new": "https://khilonajunction.com/products/soft-baby-girl-doll-with-pink-dress-plush-toy",
+      "reason": "placeholder domain (www.example.com)"
+    },
+    {
+      "id": "2c8ee5fa-ba44-4e7b-bbd0-ccccfb914e2b",
+      "slug": "speedo-kids-scooty",
+      "old": "https://www.khilonajunction.com/speedo-kids-scooty",
+      "new": "https://khilonajunction.com/products/speedo-kids-scooty",
+      "reason": "wrong path (/speedo-kids-scooty)"
+    },
+    {
+      "id": "858c0da3-5289-42f2-b979-554e227dafd9",
+      "slug": "star-night-projector-lamp-for-babies",
+      "old": null,
+      "new": "https://khilonajunction.com/products/star-night-projector-lamp-for-babies",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "c7ac12e9-8f08-4997-b732-d50ac034b0f9",
+      "slug": "talking-cat-voice-record-toy",
+      "old": "https://www.khilonajunction.com/talking-cat-voice-record-toy",
+      "new": "https://khilonajunction.com/products/talking-cat-voice-record-toy",
+      "reason": "wrong path (/talking-cat-voice-record-toy)"
+    },
+    {
+      "id": "aea572ec-c2cc-4051-8816-d0a5dc6081f2",
+      "slug": "tesla-supercar-remote-control",
+      "old": "https://www.example.in/products/tesla-super-truck-remote-control-car",
+      "new": "https://khilonajunction.com/products/tesla-supercar-remote-control",
+      "reason": "placeholder domain (www.example.in)"
+    },
+    {
+      "id": "9ae9a6a9-e352-41db-8e12-28350b094512",
+      "slug": "toddie-kids-scooty",
+      "old": null,
+      "new": "https://khilonajunction.com/products/toddie-kids-scooty",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "91db363c-f865-45b2-911d-1c25c6423393",
+      "slug": "toys-for-above-3-year-old-boy-electric-car-toys-for-boys-girls-toddlers-with-cool-light-sound-effect-great-christmas-birthday-gift-for-kids",
+      "old": null,
+      "new": "https://khilonajunction.com/products/toys-for-above-3-year-old-boy-electric-car-toys-for-boys-girls-toddlers-with-cool-light-sound-effect-great-christmas-birthday-gift-for-kids",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "59977222-a970-4888-a4ce-5b8e4d32ed76",
+      "slug": "vintage-push-ride-on-car",
+      "old": "https://ww.khilonajunction.com/vintage-push-ride-on-car",
+      "new": "https://khilonajunction.com/products/vintage-push-ride-on-car",
+      "reason": "wrong hostname (ww.khilonajunction.com)"
+    },
+    {
+      "id": "ed54cd5e-6ec5-4270-abf5-d07790b9e595",
+      "slug": "water-magic-learning-book-set-of-6",
+      "old": null,
+      "new": "https://khilonajunction.com/products/water-magic-learning-book-set-of-6",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "dd181778-6601-4906-94d0-34c5abdffa41",
+      "slug": "watermelon-musical-dancing-toy-for-kids",
+      "old": null,
+      "new": "https://khilonajunction.com/products/watermelon-musical-dancing-toy-for-kids",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "22e97bb1-e88e-4a3b-9df3-e18de6a80bf6",
+      "slug": "wild-republic-artist-collection-lion-stuffed-animal-soft-toys-15-inches",
+      "old": "https://www.example.in/products/wild-republic-artist-collection-lion-stuffed-animal-soft-toys-15-inches",
+      "new": "https://khilonajunction.com/products/wild-republic-artist-collection-lion-stuffed-animal-soft-toys-15-inches",
+      "reason": "placeholder domain (www.example.in)"
+    },
+    {
+      "id": "e2a99926-cd22-4ddb-bee9-42c667d78bbf",
+      "slug": "wooden-alphabet-number-puzzle-set-of-3",
+      "old": null,
+      "new": "https://khilonajunction.com/products/wooden-alphabet-number-puzzle-set-of-3",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "4038fd53-4f59-42e4-ab7a-9917686ff565",
+      "slug": "wooden-hindi-educational-puzzle-board-with-picture",
+      "old": "https://www.khilonajunction.com/wooden-hindi-educational-puzzle-board-with-picture",
+      "new": "https://khilonajunction.com/products/wooden-hindi-educational-puzzle-board-with-picture",
+      "reason": "wrong path (/wooden-hindi-educational-puzzle-board-with-picture)"
+    },
+    {
+      "id": "69ea7baf-68b2-416a-b0ca-34469fe65755",
+      "slug": "xylophone-5-key-musical-toy",
+      "old": null,
+      "new": "https://khilonajunction.com/products/xylophone-5-key-musical-toy",
+      "reason": "missing (null/empty)"
+    },
+    {
+      "id": "79e7d2c2-1bdf-4af1-b54e-29e3f019e345",
+      "slug": "zest-4-toyz-musical-toys-for-kids-360-degree-rotating-dancing-boy-doll-toy-with-5d-lights-sound-bump-and-go-action-toy-for-1-year-old-kids-boys-girls",
+      "old": null,
+      "new": "https://khilonajunction.com/products/zest-4-toyz-musical-toys-for-kids-360-degree-rotating-dancing-boy-doll-toy-with-5d-lights-sound-bump-and-go-action-toy-for-1-year-old-kids-boys-girls",
+      "reason": "missing (null/empty)"
+    }
+  ]
+}

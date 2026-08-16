@@ -1,5 +1,14 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@repo/ui/button';
+
+// HTTP 404 is already set by Next.js when this boundary activates.
+// The explicit noindex below guards against edge cases (cached CDN responses,
+// less-sophisticated bots) that may not respect the status code alone.
+export const metadata: Metadata = {
+  title: 'Page Not Found | Khilona Junction',
+  robots: { index: false, follow: false },
+};
 
 export default function NotFound() {
   return (
