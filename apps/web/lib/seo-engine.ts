@@ -129,6 +129,86 @@ function interpolate(template: string, vars: Record<string, string | number | nu
   });
 }
 
+// ─── Title normalization ──────────────────────────────────────────────────────
+
+/**
+ * Ensures the document <title> carries the site name exactly once. Every
+ * TEMPLATES entry and every DB metaTitle override is meant to already read as
+ * a complete title, but they're inconsistent about whether they include the
+ * site name themselves (some do — "X | Khilona Junction" — some don't, e.g.
+ * a bare product metaTitle). Returning a plain string here would let the root
+ * layout's `%s | Khilona Junction` title.template append a second copy
+ * (confirmed live: "X | Khilona Junction | Khilona Junction"). Centralizing
+ * this check — rather than a strict "ends with '| Khilona Junction'" regex —
+ * because template phrasing varies (e.g. the category default ends in
+ * "...Shop at Khilona Junction", not a clean pipe-suffix). Callers must pair
+ * this with `title: { absolute: ... }` in the returned Metadata so Next.js
+ * never re-applies the parent template on top.
+ */
+function normalizeSiteTitle(rawTitle: string): string {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return SITE_NAME;
+  return trimmed.toLowerCase().includes(SITE_NAME.toLowerCase()) ? trimmed : `${trimmed} | ${SITE_NAME}`;
+}
+
+// ─── Canonical validation ──────────────────────────────────────────────────────
+
+const PLACEHOLDER_HOSTNAMES = new Set([
+  'example.com',
+  'www.example.com',
+  'example.in',
+  'www.example.in',
+  'example.org',
+  'www.example.org',
+  'example.net',
+  'www.example.net',
+  'localhost',
+  'test.com',
+  'www.test.com',
+]);
+
+function stripTrailingSlash(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+}
+
+/**
+ * Validates a stored canonicalUrl override (e.g. product.canonicalUrl) against
+ * the production domain and the entity's own correct route, falling back to
+ * the generated canonical whenever the override is missing, malformed, on a
+ * placeholder/foreign domain, or pointing at the wrong path. Confirmed live:
+ * stored overrides included `https://www.example.in/products/...` and
+ * `https://www.khilonajunction.com/cartoon-...` (missing the `/products/`
+ * segment) — both would previously have been trusted as-is.
+ *
+ * `fallbackPath` is the entity's own correct canonical path (as already
+ * computed by each *Meta() helper, including any legitimate non-default
+ * target like a category's exploreCanonicalPath) — the override is only
+ * accepted when it resolves to that exact path on the production host.
+ * Never falls back to the homepage; never invents a redirect.
+ */
+function resolveCanonical(overrideUrl: string | null | undefined, fallbackPath: string): string {
+  const fallbackUrl = absoluteUrl(fallbackPath);
+  if (!overrideUrl?.trim()) return fallbackUrl;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(overrideUrl.startsWith('http') ? overrideUrl : absoluteUrl(overrideUrl));
+  } catch {
+    return fallbackUrl;
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (PLACEHOLDER_HOSTNAMES.has(hostname)) return fallbackUrl;
+
+  const productionHost = new URL(SITE_URL).hostname.toLowerCase().replace(/^www\./, '');
+  if (hostname.replace(/^www\./, '') !== productionHost) return fallbackUrl;
+
+  const fallbackPathname = stripTrailingSlash(new URL(fallbackUrl).pathname);
+  if (stripTrailingSlash(parsed.pathname) !== fallbackPathname) return fallbackUrl;
+
+  return fallbackUrl;
+}
+
 // ─── Main factory ────────────────────────────────────────────────────────────
 
 export function buildMetadata(
@@ -178,7 +258,13 @@ export function buildMetadata(
     : (ctx.robots ?? 'index,follow');
 
   const metadata: Metadata = {
-    title,
+    // `absolute` bypasses the root layout's `%s | Khilona Junction` title
+    // template entirely — normalizeSiteTitle() already guarantees the site
+    // name appears exactly once, so letting the template run again would
+    // reintroduce the duplication bug this was built to fix. OG/Twitter
+    // titles below intentionally keep using the un-normalized `title` — that
+    // behavior is unchanged from before and wasn't part of the reported bug.
+    title: { absolute: normalizeSiteTitle(title) },
     description,
     ...(ctx.keywords && { keywords: ctx.keywords }),
     robots: robotsDirective,
@@ -244,7 +330,11 @@ export function productMeta(product: {
       pageType: 'product',
       title: product.metaTitle,
       description: product.metaDescription ?? product.shortDescription,
-      canonicalPath: product.canonicalUrl ?? `/products/${product.slug}`,
+      // Validated against production host/placeholder domains/correct path —
+      // a bad stored canonicalUrl (confirmed live: example.com, example.in,
+      // and a path missing /products/) falls back to the generated canonical
+      // rather than being trusted as-is.
+      canonicalPath: resolveCanonical(product.canonicalUrl, `/products/${product.slug}`),
       ogImageUrl: product.ogImageUrl ?? product.imageUrl,
       robots: product.robots,
       keywords,
