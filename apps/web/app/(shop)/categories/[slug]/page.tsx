@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { catalogApi, discoveryApi } from '@/lib/api';
+import { ApiClientError } from '@/lib/api-client';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { CategoryHero, PlpToolbar, CategoryPagination } from '@/components/category';
 import { ProductGrid } from '@/components/products/ProductGrid';
@@ -33,24 +34,27 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
       firstParam(sp.discount) ||
       firstParam(sp.inStock),
   );
+  // notFound() outside try-catch so it fires before streaming begins — same issue as products.
+  let category;
   try {
     const res = await catalogApi.getCategory(slug);
-    const category = res.data;
-    if (!category) return fallbackMeta('Category Not Found');
-    return categoryMeta({
-      name: category.name,
-      slug: category.slug,
-      metaTitle: category.metaTitle ?? null,
-      metaDescription: category.metaDescription ?? null,
-      description: category.description ?? null,
-      imageUrl: category.imageUrl ?? null,
-      exploreCanonicalPath: category.exploreCanonicalPath ?? null,
-      page,
-      hasFacetFilter,
-    });
-  } catch {
+    category = res.data;
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 404) notFound();
     return fallbackMeta('Category Not Found');
   }
+  if (!category) notFound();
+  return categoryMeta({
+    name: category.name,
+    slug: category.slug,
+    metaTitle: category.metaTitle ?? null,
+    metaDescription: category.metaDescription ?? null,
+    description: category.description ?? null,
+    imageUrl: category.imageUrl ?? null,
+    exploreCanonicalPath: category.exploreCanonicalPath ?? null,
+    page,
+    hasFacetFilter,
+  });
 }
 
 function parseSort(raw: string | string[] | undefined): ProductFilter['sort'] {

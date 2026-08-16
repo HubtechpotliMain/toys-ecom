@@ -7,6 +7,7 @@ import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { catalogApi } from '@/lib/api';
+import { ApiClientError } from '@/lib/api-client';
 import { brandJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld';
 import { brandMeta, fallbackMeta } from '@/lib/seo-engine';
 
@@ -18,21 +19,24 @@ export const revalidate = 60;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  // notFound() outside try-catch so HTTP 404 fires before streaming begins.
+  let brand;
   try {
     const res = await catalogApi.getBrand(slug);
-    const brand = res.data;
-    if (!brand) return fallbackMeta('Brand Not Found');
-    return brandMeta({
-      name: brand.name,
-      slug: brand.slug,
-      metaTitle: brand.metaTitle ?? null,
-      metaDescription: brand.metaDescription ?? null,
-      description: brand.description ?? null,
-      logoUrl: brand.logoUrl ?? null,
-    });
-  } catch {
+    brand = res.data;
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 404) notFound();
     return fallbackMeta('Brand Not Found');
   }
+  if (!brand) notFound();
+  return brandMeta({
+    name: brand.name,
+    slug: brand.slug,
+    metaTitle: brand.metaTitle ?? null,
+    metaDescription: brand.metaDescription ?? null,
+    description: brand.description ?? null,
+    logoUrl: brand.logoUrl ?? null,
+  });
 }
 
 export default async function BrandDetailPage({ params }: PageProps) {
