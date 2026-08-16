@@ -463,14 +463,21 @@ export class CatalogRepository {
     }
   }
 
-  private discountFilterCond(bucket: string | undefined) {
-    if (!bucket) return null;
+  /** Fresh SQL chunk each call — never reuse one nested `sql` instance across
+   *  multiple comparator calls or template interpolations in the same query
+   *  (a shared instance combined with other and()-ed conditions was observed
+   *  to silently drop unrelated conditions in the compiled WHERE clause). */
+  private discountExpr() {
+    return sql<number>`(CASE WHEN ${products.compareAtPrice} IS NOT NULL AND ${products.compareAtPrice} > ${products.basePrice} THEN ((${products.compareAtPrice} - ${products.basePrice}) / ${products.compareAtPrice} * 100) ELSE 0 END)`;
+  }
+
+  private discountFilterConds(bucket: string | undefined) {
+    if (!bucket) return [];
     const range = this.discountBucketRange(bucket);
-    if (!range) return null;
-    const discountExpr = sql`(CASE WHEN ${products.compareAtPrice} IS NOT NULL AND ${products.compareAtPrice} > ${products.basePrice} THEN ((${products.compareAtPrice} - ${products.basePrice}) / ${products.compareAtPrice} * 100) ELSE 0 END)`;
-    return range.max === null
-      ? sql`${discountExpr} > ${range.min}`
-      : sql`${discountExpr} > ${range.min} AND ${discountExpr} <= ${range.max}`;
+    if (!range) return [];
+    const conds = [gt(this.discountExpr(), range.min)];
+    if (range.max !== null) conds.push(lte(this.discountExpr(), range.max));
+    return conds;
   }
 
   /** True when the product has at least one active variant with available stock. */
@@ -514,8 +521,7 @@ export class CatalogRepository {
       conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
       conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
     }
-    const discountCond = this.discountFilterCond(filters.discountBucket);
-    if (discountCond) conds.push(discountCond);
+    conds.push(...this.discountFilterConds(filters.discountBucket));
     if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db
       .select()
@@ -553,8 +559,7 @@ export class CatalogRepository {
       conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
       conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
     }
-    const discountCond = this.discountFilterCond(filters.discountBucket);
-    if (discountCond) conds.push(discountCond);
+    conds.push(...this.discountFilterConds(filters.discountBucket));
     if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db.select({ count: sql<number>`count(*)` }).from(products).where(and(...conds));
   }
