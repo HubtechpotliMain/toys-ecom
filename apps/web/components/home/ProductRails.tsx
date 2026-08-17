@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { Button } from '@repo/ui/button';
 import { ArrowRight } from 'lucide-react';
-import { ProductCarousel } from '@/components/products/ProductCarousel';
 import { ProductCard } from '@/components/products/ProductCard';
 import { toProductCardProduct } from '@/lib/product-view/adapters';
 import type { CardView } from '@repo/types';
@@ -61,6 +60,49 @@ function ViewAllLink({ href }: { href: string }) {
   );
 }
 
+/**
+ * Static product grid for homepage merchandising sections.
+ *
+ * Desktop → 3 columns
+ * Mobile  → 2 columns
+ *
+ * No horizontal scroll. No carousel. All products visible directly.
+ * Respects the CMS-provided product count.
+ */
+function HomepageProductGrid({ products, fillFrom }: { products: CardView[]; fillFrom?: CardView[][] }) {
+  const items = useMemo(() => {
+    if (!fillFrom?.length) return products;
+    const seen = new Set<string>();
+    const out: CardView[] = [];
+    for (const list of [products, ...fillFrom]) {
+      for (const product of list ?? []) {
+        if (!product?.id || !product.pricing) continue;
+        if (seen.has(product.id)) continue;
+        seen.add(product.id);
+        out.push(product);
+      }
+    }
+    return out;
+  }, [products, fillFrom]);
+
+  if (!items.length) return null;
+
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-4 lg:gap-5">
+      {items.map((product, i) => (
+        <ProductCard
+          key={product.id}
+          product={toProductCardProduct(product)}
+          priority={i < 3}
+          showWishlist
+          showBadge
+          showQuickView
+        />
+      ))}
+    </div>
+  );
+}
+
 export function ProductRail({
   title,
   subtitle,
@@ -79,7 +121,7 @@ export function ProductRail({
         action={<ViewAllLink href={viewAllHref} />}
         className="mb-4"
       />
-      <ProductCarousel products={products} fillFrom={fillFrom} />
+      <HomepageProductGrid products={products} fillFrom={fillFrom} />
     </>
   );
 
@@ -95,7 +137,7 @@ export function ProductRail({
               <ViewAllLink href={viewAllHref} />
             </div>
           </div>
-          <ProductCarousel products={products} fillFrom={fillFrom} />
+          <HomepageProductGrid products={products} fillFrom={fillFrom} />
         </div>
       </section>
     );
@@ -202,7 +244,7 @@ export function FeaturedProducts({
           visible && !pending ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
         )}
       >
-        <ProductCarousel products={activeProducts} minItems={8} />
+        <HomepageProductGrid products={activeProducts} />
       </div>
     </section>
   );
@@ -235,12 +277,8 @@ export function NewArrivals({ products }: { products: CardView[] }) {
 /**
  * Trending gets an editorial "discovery" treatment instead of a plain
  * carousel — one large featured tile + a stacked column of smaller ones.
- * Desktop only (CSS Grid, no masonry library); mobile keeps the standard
- * peek-carousel since an asymmetric grid gets cramped under ~768px and the
- * carousel is already a proven, well-tuned mobile pattern from Slice 3.
- * This is intentionally NOT reused for normal category/search grids — those
- * need predictable scanning, not editorial discovery (see ProductRail's
- * `default`/`editorial`/`band` variants for that).
+ * Desktop only (CSS Grid, no masonry library); mobile keeps a static 2-column
+ * grid so the user can see all trending products without horizontal swiping.
  */
 export function TrendingProducts({ products }: { products: CardView[] }) {
   if (!products.length) return null;
@@ -286,9 +324,17 @@ export function TrendingProducts({ products }: { products: CardView[] }) {
           </div>
         </div>
 
-        {/* Mobile/tablet: standard peek carousel */}
-        <div className="lg:hidden">
-          <ProductCarousel products={products} />
+        {/* Mobile/tablet: static 2-column grid — no horizontal scrolling */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">
+          {products.slice(0, 6).map((product, i) => (
+            <ProductCard
+              key={product.id}
+              product={toProductCardProduct(product)}
+              priority={i < 2}
+              showWishlist
+              showBadge
+            />
+          ))}
         </div>
       </div>
     </section>

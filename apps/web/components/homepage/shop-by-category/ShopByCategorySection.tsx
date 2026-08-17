@@ -3,7 +3,10 @@ import styles from './shop-by-category.module.css';
 import type { ShopByCategorySectionProps } from './types';
 
 /**
- * Shop by Category — compact, admin-driven marketplace destinations.
+ * Shop by Category — static admin-driven category grid.
+ * Uses .inner which mirrors mp-container alignment (same max-width, same
+ * padding-inline at each breakpoint) so the section is perfectly aligned
+ * with all other homepage sections.
  */
 export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
   if (!data?.enabled || data.categories.length === 0) {

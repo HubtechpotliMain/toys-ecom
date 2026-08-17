@@ -1,6 +1,5 @@
 import Link from 'next/link';
 
-import { CategoryCarousel } from './CategoryCarousel';
 import { CategoryDestinationCard } from './CategoryDestinationCard';
 import styles from './shop-by-category.module.css';
 import type { HomepageCategoryItem } from './types';
@@ -8,24 +7,27 @@ import type { HomepageCategoryItem } from './types';
 interface ShopByCategoryGridProps {
   categories: HomepageCategoryItem[];
   heading: string;
-  mobileColumns: number;
-  tabletColumns: number;
-  desktopColumns: number;
+  /** Unused — kept for API compatibility with existing CMS data shape */
+  mobileColumns?: number;
+  tabletColumns?: number;
+  desktopColumns?: number;
 }
 
-const clampColumns = (value: number, fallback: number) =>
-  Number.isFinite(value) && value > 0 ? Math.round(value) : fallback;
-
 /**
- * Centered heading + admin-configurable responsive category carousel + View All.
- * Column counts come straight from the homepage admin's Shop by Category settings.
+ * Shop by Category — static CSS Grid.
+ *
+ * ALL admin-selected categories are rendered directly on the page.
+ * No carousel. No horizontal scrolling. No hidden content.
+ *
+ * Desktop  → 5 columns
+ * Tablet   → 3–4 columns
+ * Mobile   → 3 columns
+ *
+ * Rows grow vertically as needed (grid-auto-rows).
  */
 export function ShopByCategoryGrid({
   categories,
   heading,
-  mobileColumns,
-  tabletColumns,
-  desktopColumns,
 }: ShopByCategoryGridProps) {
   const visible = categories.slice(0, 24);
 
@@ -48,17 +50,13 @@ export function ShopByCategoryGrid({
           No categories available right now.
         </p>
       ) : (
-        <CategoryCarousel
-          mobileColumns={clampColumns(mobileColumns, 4)}
-          tabletColumns={clampColumns(tabletColumns, 4)}
-          desktopColumns={clampColumns(desktopColumns, 6)}
-        >
+        <ul role="list" className={styles.staticGrid}>
           {visible.map((category, index) => (
-            <li key={category.id} className={styles.gridItem}>
-              <CategoryDestinationCard category={category} priority={index < 4} />
+            <li key={category.id} className={styles.staticGridItem}>
+              <CategoryDestinationCard category={category} priority={index < 5} />
             </li>
           ))}
-        </CategoryCarousel>
+        </ul>
       )}
     </div>
   );

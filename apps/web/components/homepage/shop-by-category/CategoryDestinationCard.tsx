@@ -1,4 +1,4 @@
-﻿import Image from 'next/image';
+import Image from 'next/image';
 import Link from 'next/link';
 
 import styles from './category-destination-card.module.css';
@@ -47,7 +47,7 @@ function CategoryMedia({
             src={src}
             alt=""
             fill
-            sizes="(max-width: 767px) 84vw, (max-width: 1023px) 50vw, (max-width: 1440px) 32vw, 400px"
+            sizes="(max-width: 480px) 33vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, (max-width: 1440px) 20vw, 280px"
             className={styles.image}
             loading={priority ? 'eager' : 'lazy'}
             priority={priority}

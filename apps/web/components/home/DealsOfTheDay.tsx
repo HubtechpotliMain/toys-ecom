@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Clock, ArrowRight } from 'lucide-react';
-import { ProductCarousel } from '@/components/products/ProductCarousel';
+import { ProductCard } from '@/components/products/ProductCard';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 import type { CardView } from '@repo/types';
 import { cn } from '@/lib/utils';
 
@@ -84,8 +85,19 @@ export function DealsOfTheDay({ products }: DealsOfTheDayProps) {
           </Link>
         </div>
 
-        {/* Product rail */}
-        <ProductCarousel products={dealProducts} minItems={6} />
+        {/* Static product grid — 3 columns desktop, 2 columns mobile */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-4 lg:gap-5">
+          {dealProducts.map((product, i) => (
+            <ProductCard
+              key={product.id}
+              product={toProductCardProduct(product)}
+              priority={i < 3}
+              showWishlist
+              showBadge
+              showQuickView
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
