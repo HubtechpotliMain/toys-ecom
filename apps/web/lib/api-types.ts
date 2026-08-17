@@ -59,18 +59,24 @@ export interface Category {
   updatedAt?: string | null;
 }
 
+export interface Subcategory {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string | null;
+}
+
 export interface CategoryDetail extends Category {
   metaTitle?: string | null;
   metaDescription?: string | null;
   exploreCanonicalPath?: string | null;
-  subcategories: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    imageUrl: string | null;
-  }>;
+  subcategories: Subcategory[];
   products: SearchView[];
   meta?: { page: number; limit: number; total: number };
+}
+
+export interface CategoryNode extends Category {
+  subcategories: Subcategory[];
 }
 
 export interface Brand {

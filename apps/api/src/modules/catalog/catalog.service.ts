@@ -72,6 +72,10 @@ export class CatalogService {
   listCategories() {
     return this.catalogCache.getOrSet('categories', CACHE_TTL.LONG, () => this.repo.listCategories());
   }
+
+  listCategoryTree() {
+    return this.catalogCache.getOrSet('category_tree', CACHE_TTL.LONG, () => this.repo.listCategoryTree());
+  }
   listCategoriesWithCounts(limit?: number) { return this.repo.listCategoriesWithCounts(limit); }
 
   listAdminCategories(filters?: { q?: string; limit?: number; parentId?: string }) {

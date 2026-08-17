@@ -21,6 +21,7 @@ import type {
   Address,
   Category,
   CategoryDetail,
+  CategoryNode,
   Brand,
   Collection,
   HomepageData,
@@ -77,6 +78,7 @@ export const catalogApi = {
     ),
 
   getCategories: () => apiFetch<Category[]>('/categories'),
+  getCategoryTree: () => apiFetch<CategoryNode[]>('/categories/tree'),
 
   /** slug -> Google Product Category path, maintained server-side (apps/api google-product-taxonomy.ts) */
   getGoogleProductTaxonomy: () => apiFetch<Record<string, string>>('/catalog/google-product-taxonomy'),

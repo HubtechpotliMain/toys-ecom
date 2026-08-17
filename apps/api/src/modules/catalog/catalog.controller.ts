@@ -18,6 +18,9 @@ export class CatalogController {
   @Public() @Get('catalog/google-product-taxonomy') @Header('Cache-Control', 'public, max-age=3600, s-maxage=86400')
   getGoogleProductTaxonomy() { return GOOGLE_PRODUCT_CATEGORY_MAP; }
 
+  @Public() @Get('categories/tree') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  listCategoryTree() { return this.catalog.listCategoryTree(); }
+
   @Public() @Get('categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   listCategories() { return this.catalog.listCategories(); }
   @Public() @Get('categories/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')

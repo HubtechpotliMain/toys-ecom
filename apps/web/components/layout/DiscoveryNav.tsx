@@ -1,17 +1,25 @@
 'use client';
 
-import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { catalogApi } from '@/lib/api';
 import { AllCategoriesMegaMenu } from '@/components/layout/mega-menu/AllCategoriesMegaMenu';
-import { AgeDropdown } from '@/components/layout/discovery/AgeDropdown';
-import { PriceDropdown } from '@/components/layout/discovery/PriceDropdown';
-import { BrandDropdown } from '@/components/layout/discovery/BrandDropdown';
+import { CategoryMegaMenu } from '@/components/layout/mega-menu/CategoryMegaMenu';
 
 /**
  * Yellow discovery navigation bar — desktop only.
- * Replaces the old min-w-max category scroller with a clean 7-item row
- * that never exceeds the viewport width.
+ * Replaces the old min-w-max category scroller with a dynamic category list
+ * fetching top-level categories and rendering them as mega menus.
  */
 export function DiscoveryNav() {
+  const { data: categories = [] } = useQuery({
+    queryKey: ['nav', 'categoryTree'],
+    queryFn: async () => {
+      const res = await catalogApi.getCategoryTree();
+      return res.data ?? [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   return (
     <nav
       aria-label="Shop discovery"
@@ -24,33 +32,12 @@ export function DiscoveryNav() {
         {/* Divider */}
         <span className="mx-1 h-4 w-px bg-[#111827]/15" aria-hidden />
 
-        {/* Filter dropdowns */}
-        <AgeDropdown />
-        <PriceDropdown />
-        <BrandDropdown />
-
-        {/* Divider */}
-        <span className="mx-2 h-4 w-px bg-[#111827]/15" aria-hidden />
-
-        {/* Quick links */}
-        <Link
-          href="/collections/new-arrivals"
-          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-semibold text-[#374151] transition-colors hover:bg-white/50 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30"
-        >
-          New Arrivals
-        </Link>
-        <Link
-          href="/collections/best-sellers"
-          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-semibold text-[#374151] transition-colors hover:bg-white/50 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/30"
-        >
-          Best Sellers
-        </Link>
-        <Link
-          href="/collections/offers"
-          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-extrabold text-orange-600 transition-colors hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-        >
-          Offers&nbsp;🔥
-        </Link>
+        {/* Dynamic Category Nav Items */}
+        <div className="flex flex-1 items-center overflow-hidden">
+          {categories.map((category) => (
+            <CategoryMegaMenu key={category.id} item={category} />
+          ))}
+        </div>
       </div>
     </nav>
   );
