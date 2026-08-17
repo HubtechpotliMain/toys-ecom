@@ -70,10 +70,15 @@ export class ProductViewAssembler {
       .limit(1);
     if (!p) throw new NotFoundException('Product not found');
 
-    const [category] = await this.db.select().from(categories).where(eq(categories.id, p.categoryId)).limit(1);
-    const brand = p.brandId
-      ? (await this.db.select().from(brands).where(eq(brands.id, p.brandId)).limit(1))[0] ?? null
-      : null;
+    // category/brand are both independent lookups off `p` — were sequential
+    // awaits (2 round-trips) even though neither depends on the other.
+    const [[category], brandRows] = await Promise.all([
+      this.db.select().from(categories).where(eq(categories.id, p.categoryId)).limit(1),
+      p.brandId
+        ? this.db.select().from(brands).where(eq(brands.id, p.brandId)).limit(1)
+        : Promise.resolve([]),
+    ]);
+    const brand = brandRows[0] ?? null;
 
     const [ext, seo, compliance, contentRows, gifting, searchMeta, attrValues, intel, resolvedMediaMap] =
       await Promise.all([
@@ -88,15 +93,22 @@ export class ProductViewAssembler {
         this.mediaResolver.resolveMedia([productId]),
       ]);
 
-    const variants = await this.db.select().from(productVariants).where(eq(productVariants.productId, productId));
-    const specs = await this.db
-      .select()
-      .from(productSpecifications)
-      .where(eq(productSpecifications.productId, productId));
-    const collections = await this.db
-      .select({ collectionId: collectionProducts.collectionId })
-      .from(collectionProducts)
-      .where(eq(collectionProducts.productId, productId));
+    // variants/specs/collections/attrDefs are four independent lookups (attrIds
+    // is already known from attrValues, resolved in the Promise.all above) —
+    // were 4 sequential round-trips; only invRows genuinely depends on variants.
+    const attrIds = [...new Set(attrValues.map((a) => a.attributeId))];
+    const [variants, specs, collections, attrDefs] = await Promise.all([
+      this.db.select().from(productVariants).where(eq(productVariants.productId, productId)),
+      this.db.select().from(productSpecifications).where(eq(productSpecifications.productId, productId)),
+      this.db
+        .select({ collectionId: collectionProducts.collectionId })
+        .from(collectionProducts)
+        .where(eq(collectionProducts.productId, productId)),
+      attrIds.length > 0
+        ? this.db.select().from(attributes).where(inArray(attributes.id, attrIds))
+        : Promise.resolve([]),
+    ]);
+    const attrById = new Map(attrDefs.map((a) => [a.id, a]));
 
     const variantIds = variants.map((v) => v.id);
     const invRows =
@@ -104,11 +116,6 @@ export class ProductViewAssembler {
         ? await this.db.select().from(inventory).where(inArray(inventory.variantId, variantIds))
         : [];
     const invByVariant = new Map(invRows.map((inv) => [inv.variantId, inv]));
-
-    const attrIds = [...new Set(attrValues.map((a) => a.attributeId))];
-    const attrDefs =
-      attrIds.length > 0 ? await this.db.select().from(attributes).where(inArray(attributes.id, attrIds)) : [];
-    const attrById = new Map(attrDefs.map((a) => [a.id, a]));
 
     const defaultVariant = variants.find((v) => v.isDefault) ?? variants[0];
     const price = defaultVariant?.price ?? p.basePrice;

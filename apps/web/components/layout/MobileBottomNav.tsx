@@ -36,7 +36,9 @@ export function MobileBottomNav() {
         href="/categories"
         className={cn(
           itemCls,
-          pathname === '/categories' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
+          // startsWith, not ===, so a user browsing any /categories/[slug]
+          // PLP still sees the tab they're conceptually inside as active.
+          pathname.startsWith('/categories') ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
         )}
         aria-label="Categories"
       >

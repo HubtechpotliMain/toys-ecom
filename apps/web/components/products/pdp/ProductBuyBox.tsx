@@ -57,7 +57,14 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const thumb = pdpMediaImages(product)[0]?.url ?? null;
 
   useEffect(() => {
-    if (selectedVariantId) onVariantChange?.(selectedVariantId);
+    // Always sync — including the empty-string "no variant currently
+    // resolved" case. The previous `if (selectedVariantId)` guard meant that
+    // once a shopper changed from a valid combination to an incomplete one
+    // (e.g. picked a new Color that has no matching Size yet), the parent's
+    // (and therefore the mobile ProductStickyBar's) selectedVariantId stayed
+    // stuck on the last valid variant — risking the sticky bar's Buy Now
+    // adding a variant the shopper had since moved away from.
+    onVariantChange?.(selectedVariantId);
   }, [selectedVariantId, onVariantChange]);
 
   const handleOptionSelect = (optionCode: string, value: string) => {
@@ -130,6 +137,12 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const avgRating = product.reviews.summary.averageRating;
   const reviewCount = product.reviews.summary.reviewCount;
 
+  // Distinct from "out of stock": the product itself may be fully available,
+  // the shopper just hasn't finished picking every option axis (e.g. chose
+  // Color but not Size) yet, so resolveVariant has nothing to resolve to.
+  // Previously this fell through to variantInStock(undefined) === false and
+  // showed "Notify Me — Coming Soon" on an in-stock product, which is wrong.
+  const needsOptionSelection = hasOptions && !selectedVariant;
   const inStock = variantInStock(selectedVariant);
 
   return (
@@ -204,7 +217,9 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
       <ProductPricing price={price} compareAt={compareAt} discount={discount} gstRate={product.pricing.gstRate} />
 
       <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
-        {inStock ? (
+        {needsOptionSelection ? (
+          <span className="text-surface-ink-muted">Select options to check availability</span>
+        ) : inStock ? (
           selectedVariant?.inventory.lowStock ? (
             <span className="text-joy-700">Only {selectedVariant.inventory.quantity} left</span>
           ) : (
@@ -276,7 +291,11 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
         </div>
       ) : null}
 
-      {inStock ? (
+      {needsOptionSelection ? (
+        <Button size="lg" className="h-12 w-full rounded-sm bg-spark-500 font-semibold text-surface-ink hover:bg-spark-600" disabled>
+          Select Options
+        </Button>
+      ) : inStock ? (
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <Button
             size="lg"

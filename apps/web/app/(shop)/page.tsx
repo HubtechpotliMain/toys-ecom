@@ -41,6 +41,9 @@ const TestimonialsCarousel = dynamic(() =>
 const TrustedBrandsJunction = dynamic(() =>
   import('@/components/home/TrustedBrandsJunction').then((m) => m.TrustedBrandsJunction),
 );
+const DealsOfTheDay = dynamic(() =>
+  import('@/components/home/DealsOfTheDay').then((m) => m.DealsOfTheDay),
+);
 
 export const revalidate = 60;
 
@@ -220,6 +223,22 @@ export default async function HomePage() {
           {
             key: 'shop_by_age',
             node: <ShopByAgeSection ageGroups={cmsAgeGroups} />,
+          },
+          {
+            // Built (countdown timer, urgency styling) but never wired into the
+            // page before this pass — visual rhythm needs a "deals" beat and
+            // this already existed for it.
+            key: 'deals',
+            node: (
+              <DealsOfTheDay
+                products={[
+                  ...data.trendingProducts,
+                  ...data.bestSellers,
+                  ...data.newArrivals,
+                  ...data.featuredProducts,
+                ]}
+              />
+            ),
           },
           {
             key: 'shop_by_budget',

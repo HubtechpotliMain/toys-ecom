@@ -6,15 +6,37 @@ interface ProductGridProps {
   products: SearchView[];
   /** Default `catalog` for PLP density; use `boarding` for homepage rails with CTAs. */
   variant?: 'boarding' | 'catalog';
+  /** `grid` (default) = 2/3/4-col tiles. `list` = single-column info-dense rows. */
+  layout?: 'grid' | 'list';
 }
 
 /**
  * Play Stage grid: mobile 2 · tablet 3 · desktop 4
  * Equal card heights via CSS grid + card height 100%.
+ * `layout="list"` swaps to stacked horizontal rows using the same ProductCard,
+ * same data adapter, same wishlist/cart logic — only the container + card
+ * `variant` change.
  */
-export function ProductGrid({ products, variant = 'catalog' }: ProductGridProps) {
+export function ProductGrid({ products, variant = 'catalog', layout = 'grid' }: ProductGridProps) {
   if (!products?.length) {
     return null;
+  }
+
+  if (layout === 'list') {
+    return (
+      <div className="flex flex-col gap-3">
+        {products.map((product, i) => (
+          <ProductCard
+            key={product.id}
+            product={toProductCardProduct(product)}
+            variant="list"
+            priorityImage={i < 4}
+            showWishlist
+            showBadge
+          />
+        ))}
+      </div>
+    );
   }
 
   return (

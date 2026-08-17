@@ -224,8 +224,18 @@ async function createRedisBackend(config: AppConfigService): Promise<RedisBacken
 
   try {
     await redis.connect();
-    await redis.ping();
-    logger.log('Connected to Redis');
+    // PING alone is not sufficient here: an Upstash instance that has
+    // exhausted its request quota still answers PING successfully (cheap/
+    // exempt command) while every real command (GET/SET/EVALSHA/...) fails
+    // with "max requests limit exceeded". A boot check that only pings would
+    // report this Redis as healthy, so QueueService/BullMQ start for real —
+    // and then hang/retry against a functionally-dead backend on every
+    // request. A real SET+GET+DEL round-trip exercises the actual quota.
+    const probeKey = `__boot_probe__:${Date.now()}`;
+    await redis.set(probeKey, '1', 'EX', 10);
+    await redis.get(probeKey);
+    await redis.del(probeKey);
+    logger.log('Connected to Redis (quota check passed)');
     return redis;
   } catch (err) {
     try {
@@ -234,7 +244,7 @@ async function createRedisBackend(config: AppConfigService): Promise<RedisBacken
       // ignore
     }
     logger.warn(
-      `Redis unavailable — using in-memory cache (API continues). ${err instanceof Error ? err.message : String(err)}`,
+      `Redis unavailable or quota-exhausted — using in-memory cache (API continues without background queues). ${err instanceof Error ? err.message : String(err)}`,
     );
     return new InMemoryStore();
   }

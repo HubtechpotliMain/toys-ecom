@@ -55,7 +55,9 @@ export function DealsOfTheDay({ products }: DealsOfTheDayProps) {
   if (!dealProducts.length) return null;
 
   return (
-    <section className="bg-surface-cream/60 py-mp-16 md:py-mp-24">
+    // Brand-yellow tint (not cream) — Deals needs its own identity in the
+    // homepage's visual rhythm, distinct from New Arrivals' cream editorial band.
+    <section className="bg-spark-500/[0.06] py-mp-16 md:py-mp-24">
       <div className="mp-container">
         {/* Section header */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

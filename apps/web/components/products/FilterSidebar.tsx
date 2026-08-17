@@ -16,11 +16,18 @@ interface FilterSidebarProps {
   brands?: FacetItem[];
   ages?: FacetItem[];
   className?: string;
+  /** Category/products have a real age dimension + discount-range backend
+   *  filter; search only has brand/price/availability wired to Meilisearch
+   *  today (see search.service.ts buildFilter). Showing Age/Discount there
+   *  would be a filter that silently does nothing — worse than not having it. */
+  showAgeAndDiscount?: boolean;
 }
 
 // ─── Static filter data ──────────────────────────────────────────────────────
 
-const PRICE_RANGES = [
+// Exported so ActiveFilters (the removable-chip row shown above the product
+// grid) can render the same human-readable labels instead of raw slugs.
+export const PRICE_RANGES = [
   { label: '₹0 to ₹250', min: '0', max: '250' },
   { label: '₹250 to ₹500', min: '250', max: '500' },
   { label: '₹500 to ₹1000', min: '500', max: '1000' },
@@ -29,7 +36,7 @@ const PRICE_RANGES = [
   { label: '₹5000 and above', min: '5000', max: '' },
 ];
 
-const DISCOUNT_RANGES = [
+export const DISCOUNT_RANGES = [
   { label: 'Upto 10%', value: '10' },
   { label: '10% - 20%', value: '20' },
   { label: '20% - 30%', value: '30' },
@@ -132,14 +139,14 @@ function FilterCheckbox({
           height: 14,
           flex: '0 0 auto',
           marginTop: 2,
-          accentColor: '#f97316',
+          accentColor: 'hsl(var(--color-joy-500))',
           cursor: 'pointer',
         }}
       />
       <span
         style={{
           fontSize: '12px',
-          color: checked ? '#f97316' : '#374151',
+          color: checked ? 'hsl(var(--color-joy-500))' : '#374151',
           fontWeight: checked ? 600 : 400,
           lineHeight: 1.4,
           flex: 1,
@@ -158,7 +165,12 @@ function FilterCheckbox({
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function FilterSidebar({ brands = [], ages = [], className }: FilterSidebarProps) {
+export function FilterSidebar({
+  brands = [],
+  ages = [],
+  className,
+  showAgeAndDiscount = true,
+}: FilterSidebarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -304,7 +316,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             marginBottom: 8,
           }}
         >
-          <MapPin style={{ width: 13, height: 13, color: '#f97316', flexShrink: 0 }} />
+          <MapPin style={{ width: 13, height: 13, color: 'hsl(var(--color-joy-500))', flexShrink: 0 }} />
           <span
             style={{ fontSize: '11px', fontWeight: 700, color: '#374151', letterSpacing: '0.03em', textTransform: 'uppercase' }}
           >
@@ -356,7 +368,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             style={{
               height: 32,
               padding: '0 12px',
-              background: '#f97316',
+              background: 'hsl(var(--color-joy-500))',
               color: '#fff',
               border: 'none',
               borderRadius: 3,
@@ -390,7 +402,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             <span
               style={{
                 marginLeft: 6,
-                background: '#f97316',
+                background: 'hsl(var(--color-joy-500))',
                 color: '#fff',
                 fontSize: 10,
                 fontWeight: 700,
@@ -408,7 +420,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             onClick={clearAll}
             style={{
               fontSize: '11px',
-              color: '#f97316',
+              color: 'hsl(var(--color-joy-500))',
               background: 'none',
               border: 'none',
               cursor: 'pointer',
@@ -427,7 +439,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
       <div style={{ padding: '0 12px' }}>
 
         {/* Age */}
-        {ages.length > 0 && (
+        {showAgeAndDiscount && ages.length > 0 && (
           <FilterSection id="age" title="Age Group" expanded={!!expanded.age} onToggle={() => toggle('age')}>
             <div style={{ paddingBottom: 8 }}>
               {visibleAges.map((a) => (
@@ -447,7 +459,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
                   style={{
                     marginTop: 4,
                     fontSize: 11,
-                    color: '#f97316',
+                    color: 'hsl(var(--color-joy-500))',
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
@@ -519,7 +531,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
                   style={{
                     marginTop: 4,
                     fontSize: 11,
-                    color: '#f97316',
+                    color: 'hsl(var(--color-joy-500))',
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
@@ -541,6 +553,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
         )}
 
         {/* Discount */}
+        {showAgeAndDiscount && (
         <FilterSection id="discount" title="Discount" expanded={!!expanded.discount} onToggle={() => toggle('discount')}>
           <div style={{ paddingBottom: 8 }}>
             {DISCOUNT_RANGES.map((d) => (
@@ -553,6 +566,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
             ))}
           </div>
         </FilterSection>
+        )}
 
         {/* Price */}
         <FilterSection id="price" title="Price" expanded={!!expanded.price} onToggle={() => toggle('price')}>
@@ -588,7 +602,7 @@ export function FilterSidebar({ brands = [], ages = [], className }: FilterSideb
                 style={{
                   width: 14,
                   height: 14,
-                  accentColor: '#f97316',
+                  accentColor: 'hsl(var(--color-joy-500))',
                   cursor: 'pointer',
                   flexShrink: 0,
                 }}

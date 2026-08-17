@@ -41,8 +41,9 @@ export type ProductCardProduct = CardView & {
 export interface ProductCardProps {
   product: ProductCardProduct;
   size?: ProductCardSize;
-  /** `catalog` = PLP tile; `boarding` = homepage rails. Both show full-width ATC. */
-  variant?: 'boarding' | 'catalog';
+  /** `catalog` = PLP tile; `boarding` = homepage rails; `list` = horizontal row
+   *  (search/category list view). All three share the same data + cart/wishlist logic. */
+  variant?: 'boarding' | 'catalog' | 'list';
   showQuickView?: boolean;
   showWishlist?: boolean;
   showCompare?: boolean;

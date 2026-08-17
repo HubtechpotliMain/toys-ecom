@@ -114,7 +114,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                   alt={current.alt ?? name}
                   fill
                   priority
-                  className={cn('object-contain p-6 transition-transform duration-300 ease-out', zooming && 'scale-150')}
+                  className={cn('object-contain p-3 transition-transform duration-300 ease-out', zooming && 'scale-150')}
                   sizes="(max-width: 1024px) 100vw, 50vw"
                 />
               ) : null}

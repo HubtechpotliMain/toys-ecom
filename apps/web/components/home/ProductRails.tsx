@@ -6,6 +6,8 @@ import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { Button } from '@repo/ui/button';
 import { ArrowRight } from 'lucide-react';
 import { ProductCarousel } from '@/components/products/ProductCarousel';
+import { ProductCard } from '@/components/products/ProductCard';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 import type { CardView } from '@repo/types';
 import { cn } from '@/lib/utils';
 
@@ -230,16 +232,65 @@ export function NewArrivals({ products }: { products: CardView[] }) {
   );
 }
 
+/**
+ * Trending gets an editorial "discovery" treatment instead of a plain
+ * carousel — one large featured tile + a stacked column of smaller ones.
+ * Desktop only (CSS Grid, no masonry library); mobile keeps the standard
+ * peek-carousel since an asymmetric grid gets cramped under ~768px and the
+ * carousel is already a proven, well-tuned mobile pattern from Slice 3.
+ * This is intentionally NOT reused for normal category/search grids — those
+ * need predictable scanning, not editorial discovery (see ProductRail's
+ * `default`/`editorial`/`band` variants for that).
+ */
 export function TrendingProducts({ products }: { products: CardView[] }) {
   if (!products.length) return null;
 
+  const featured = products[0]!;
+  const rest = products.slice(1, 5);
+
   return (
-    <ProductRail
-      title="Trending Now"
-      subtitle="What everyone is playing with"
-      products={products}
-      viewAllHref="/products?sort=popular"
-      variant="band"
-    />
+    <section className="bg-surface-mist/50 py-mp-16 md:py-mp-24">
+      <div className="mp-container">
+        <SectionHeader
+          title="Trending Now"
+          subtitle="What everyone is playing with"
+          action={<ViewAllLink href="/products?sort=popular" />}
+          className="mb-4"
+        />
+
+        {/* Desktop discovery grid */}
+        <div className="hidden lg:grid lg:grid-cols-3 lg:gap-4">
+          <div className="lg:col-span-2">
+            {/* No size="lg" — that caps the card at max-width:300px for
+                carousel contexts. Here the card must fill its 2fr grid
+                cell instead, so leave it at the unconstrained default size. */}
+            <ProductCard
+              product={toProductCardProduct(featured)}
+              variant="boarding"
+              priorityImage
+              showWishlist
+              showBadge
+              showQuickView
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4">
+            {rest.slice(0, 2).map((product) => (
+              <ProductCard
+                key={product.id}
+                product={toProductCardProduct(product)}
+                variant="boarding"
+                showWishlist
+                showBadge
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Mobile/tablet: standard peek carousel */}
+        <div className="lg:hidden">
+          <ProductCarousel products={products} />
+        </div>
+      </div>
+    </section>
   );
 }

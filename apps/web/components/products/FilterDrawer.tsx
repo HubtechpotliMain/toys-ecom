@@ -5,13 +5,24 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FilterSidebar } from './FilterSidebar';
 
+interface FacetItem {
+  slug: string;
+  name: string;
+}
+
 interface FilterDrawerProps {
   open: boolean;
   onClose: () => void;
+  brands?: FacetItem[];
+  ages?: FacetItem[];
+  /** See FilterSidebar — search doesn't have a working age/discount backend filter yet. */
+  showAgeAndDiscount?: boolean;
 }
 
-export function FilterDrawer({ open, onClose }: FilterDrawerProps) {
+export function FilterDrawer({ open, onClose, brands, ages, showAgeAndDiscount }: FilterDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -19,8 +30,18 @@ export function FilterDrawer({ open, onClose }: FilterDrawerProps) {
     };
 
     if (open) {
+      // Remember whatever had focus (the "Filter" button that opened this)
+      // so we can restore it on close instead of dropping focus to <body>.
+      triggerRef.current = document.activeElement as HTMLElement | null;
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
+      const raf = requestAnimationFrame(() => closeButtonRef.current?.focus());
+      return () => {
+        cancelAnimationFrame(raf);
+        document.removeEventListener('keydown', handleEscape);
+        document.body.style.overflow = '';
+        triggerRef.current?.focus();
+      };
     }
 
     return () => {
@@ -51,6 +72,7 @@ export function FilterDrawer({ open, onClose }: FilterDrawerProps) {
         <div className="flex items-center justify-between border-b border-border p-4 sticky top-0 bg-surface-snow z-10">
           <h2 id="filter-drawer-title" className="font-marketplace text-mp-lg font-bold">Filters</h2>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
             className="rounded-full p-2 hover:bg-surface-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500"
             aria-label="Close filters"
@@ -58,9 +80,14 @@ export function FilterDrawer({ open, onClose }: FilterDrawerProps) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        
+
         <div className="p-4">
-          <FilterSidebar className="!block !w-full !max-h-none !sticky-none !overflow-visible !static" />
+          <FilterSidebar
+            brands={brands}
+            ages={ages}
+            showAgeAndDiscount={showAgeAndDiscount}
+            className="!block !w-full !max-h-none !sticky-none !overflow-visible !static"
+          />
         </div>
         
         <div className="sticky bottom-0 border-t border-border bg-surface-snow p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">

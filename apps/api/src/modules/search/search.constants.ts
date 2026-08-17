@@ -99,6 +99,12 @@ export const SORT_TO_MEILI: Record<Exclude<SearchSort, 'relevance'>, string[]> =
 export interface SearchFilters {
   categoryId?: string;
   brandId?: string;
+  /** Slug form, e.g. `?brand=lego` — matches the same param name/value the
+   *  category and /products pages already use, so the storefront's shared
+   *  FilterSidebar/ActiveFilters need zero param-naming special-casing to
+   *  work on the search page too. Resolved against the indexed `brandSlug`
+   *  filterable attribute (already present in INDEX_CONFIG.products). */
+  brandSlug?: string;
   collectionId?: string;
   minPrice?: number;
   maxPrice?: number;

@@ -40,6 +40,12 @@ export class SearchService implements OnModuleInit {
     const parts: string[] = ['isActive = true'];
     if (filters?.categoryId) parts.push(`categoryId = "${filters.categoryId}"`);
     if (filters?.brandId) parts.push(`brandId = "${filters.brandId}"`);
+    // Slug form for the storefront's shared filter UI (brand=<slug>, same
+    // param category/products already use). Validated against the slug
+    // shape before interpolating into the Meili filter expression.
+    if (filters?.brandSlug && /^[a-z0-9-]+$/.test(filters.brandSlug)) {
+      parts.push(`brandSlug = "${filters.brandSlug}"`);
+    }
     if (filters?.minPrice !== undefined) parts.push(`basePrice >= ${filters.minPrice}`);
     if (filters?.maxPrice !== undefined) parts.push(`basePrice <= ${filters.maxPrice}`);
     if (filters?.ageMin !== undefined) parts.push(`ageMax >= ${filters.ageMin}`);
@@ -123,22 +129,34 @@ export class SearchService implements OnModuleInit {
       processingTimeMs = result.processingTimeMs;
       facetDistribution = result.facetDistribution ?? {};
     } catch {
+      // DB fallback when Meilisearch is unreachable — only reaches here in a
+      // degraded state, but filters must still behave the same as the
+      // primary path. brandSlug has no direct DB-fallback equivalent (this
+      // repository filters by brandId only), so resolve it the same way
+      // CatalogService.listProducts already does for category/products pages.
+      let fallbackBrandId = filters?.brandId;
+      if (!fallbackBrandId && filters?.brandSlug) {
+        const [brand] = await this.catalog.findBrandBySlug(filters.brandSlug);
+        fallbackBrandId = brand?.id;
+      }
       const rows = await this.catalog.listProducts({
         q: query,
         limit,
         offset,
         categoryId: filters?.categoryId,
-        brandId: filters?.brandId,
+        brandId: fallbackBrandId,
         minPrice: filters?.minPrice,
         maxPrice: filters?.maxPrice,
+        inStockOnly: filters?.inStock === true,
       });
       productIds = rows.map((r) => r.id);
       const countResult = await this.catalog.countProducts({
         q: query,
         categoryId: filters?.categoryId,
-        brandId: filters?.brandId,
+        brandId: fallbackBrandId,
         minPrice: filters?.minPrice,
         maxPrice: filters?.maxPrice,
+        inStockOnly: filters?.inStock === true,
       });
       total = Number(countResult[0]?.count ?? 0);
     }

@@ -5,15 +5,16 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 
-import { CategoryFilterDrawer } from './CategoryFilterDrawer';
+import { ProductViewToggle } from '@/components/products/ProductViewToggle';
+import { FilterDrawer } from '@/components/products/FilterDrawer';
+import { SORT_OPTIONS as SHARED_SORT_OPTIONS } from '@/lib/product-sort';
 import styles from './plp-toolbar.module.css';
 
-const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'popular', label: 'Popular' },
-  { value: 'price_asc', label: 'Price: Low to High' },
-  { value: 'price_desc', label: 'Price: High to Low' },
-] as const;
+// Category API only supports these 4 sort values today — filtered from the
+// shared label vocabulary so wording stays consistent with /products + search
+// without claiming backend support (rating/discount sort) that doesn't exist yet.
+const CATEGORY_SORT_VALUES = new Set(['newest', 'popular', 'price_asc', 'price_desc']);
+const SORT_OPTIONS = SHARED_SORT_OPTIONS.filter((opt) => CATEGORY_SORT_VALUES.has(opt.value));
 
 export interface PlpFacetOptions {
   brands: Array<{ slug: string; name: string }>;
@@ -67,6 +68,8 @@ function SortFilterControls({
           <span className={styles.badge}>{activeFilterCount}</span>
         ) : null}
       </Button>
+
+      <ProductViewToggle className={styles.viewToggle} />
     </div>
   );
 }
@@ -81,11 +84,15 @@ export function PlpToolbar({ facets }: PlpToolbarProps) {
   const [filterOpen, setFilterOpen] = useState(false);
 
   const currentSort = searchParams.get('sort') ?? 'newest';
+  // Mirrors FilterSidebar's own activeCount exactly — both surfaces read the
+  // same URL params, so the badge here and the one inside the drawer must agree.
   const activeFilterCount = useMemo(() => {
     let n = 0;
     if (searchParams.get('brand')) n += 1;
     if (searchParams.get('age')) n += 1;
     if (searchParams.get('minPrice') || searchParams.get('maxPrice')) n += 1;
+    if (searchParams.get('discount')) n += 1;
+    if (searchParams.get('inStock')) n += 1;
     return n;
   }, [searchParams]);
 
@@ -118,10 +125,14 @@ export function PlpToolbar({ facets }: PlpToolbarProps) {
       <div className={styles.mobileSticky}>
         <div className={styles.mobileInner}>{controls}</div>
       </div>
-      <CategoryFilterDrawer
+      {/* Same FilterDrawer/FilterSidebar the /products page uses — category
+          used to show a completely different mobile filter set (chips, no
+          discount/availability/pincode) than its own desktop sidebar. */}
+      <FilterDrawer
         open={filterOpen}
-        onOpenChange={setFilterOpen}
-        facets={facets}
+        onClose={() => setFilterOpen(false)}
+        brands={facets.brands}
+        ages={facets.ages}
       />
     </>
   );
