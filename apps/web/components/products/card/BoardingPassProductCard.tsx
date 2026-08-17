@@ -75,7 +75,10 @@ export function BoardingPassProductCard({
   const compared = hasItem(product.id);
   const eager = priorityImage ?? priority;
   const isCatalog = variant === 'catalog';
-  const quickViewEnabled = showQuickView ?? (isCatalog || Boolean(onQuickView));
+  const isList = variant === 'list';
+  // List rows are already information-dense — Quick View adds nothing there
+  // unless a caller explicitly wires one up.
+  const quickViewEnabled = showQuickView ?? ((isCatalog || Boolean(onQuickView)) && !isList);
 
   const discount = useMemo(
     () => calculateDiscount(product.pricing?.sellingPrice, product.pricing?.compareAtPrice),
@@ -156,7 +159,9 @@ export function BoardingPassProductCard({
     .hoverImageUrl;
 
   return (
-    <article className={cn(styles.card, isCatalog && styles.cardCatalog, sizeClass)}>
+    <article
+      className={cn(styles.card, isCatalog && styles.cardCatalog, isList && styles.cardList, sizeClass)}
+    >
       <div className={styles.media}>
         <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
           <span className={styles.imageWrap}>

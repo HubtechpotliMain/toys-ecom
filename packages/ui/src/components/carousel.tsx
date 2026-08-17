@@ -72,11 +72,13 @@ export function Carousel({
         </div>
         {showArrows && (
           <>
+            {/* Desktop-only — on touch screens these sit right on top of the
+                product image; swipe is the natural mobile interaction. */}
             <Button
               type="button"
               variant="secondary"
               size="icon"
-              className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full shadow-soft"
+              className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 rounded-full shadow-soft md:flex"
               onClick={() => api?.scrollPrev()}
               aria-label="Previous slide"
             >
@@ -86,7 +88,7 @@ export function Carousel({
               type="button"
               variant="secondary"
               size="icon"
-              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full shadow-soft"
+              className="absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 rounded-full shadow-soft md:flex"
               onClick={() => api?.scrollNext()}
               aria-label="Next slide"
             >

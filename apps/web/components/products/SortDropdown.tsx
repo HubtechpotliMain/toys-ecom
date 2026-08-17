@@ -5,16 +5,13 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCallback } from 'react';
 
-const SORT_OPTIONS = [
-  { value: 'popular', label: 'Popularity' },
-  { value: 'newest', label: 'Newest First' },
-  { value: 'price_asc', label: 'Price: Low to High' },
-  { value: 'price_desc', label: 'Price: High to Low' },
-  { value: 'discount', label: 'Discount' },
-  { value: 'rating', label: 'Customer Rating' },
-];
+import { SORT_OPTIONS } from '@/lib/product-sort';
 
-export function SortDropdown() {
+interface SortDropdownProps {
+  className?: string;
+}
+
+export function SortDropdown({ className }: SortDropdownProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentSort = searchParams.get('sort') ?? 'newest';
@@ -33,11 +30,15 @@ export function SortDropdown() {
   );
 
   return (
-    <div className="relative inline-block w-48">
+    // `cn` here is a plain string-joiner (no tailwind-merge dedup) — passing
+    // both the default width and a caller's width utility would leave two
+    // competing `w-*` classes in the DOM with cascade order deciding the
+    // winner. Let the caller's className fully replace the default instead.
+    <div className={cn('relative inline-block', className ?? 'w-48')}>
       <select
         value={currentSort}
         onChange={handleSortChange}
-        className="border-border text-surface-ink focus-visible:ring-spark-500 hover:bg-surface-mist font-marketplace text-mp-md h-8 w-full appearance-none rounded-mp-sm border bg-transparent pl-3 pr-8 focus-visible:outline-none focus-visible:ring-2"
+        className="border-border text-surface-ink focus-visible:ring-spark-500 hover:bg-surface-mist font-marketplace text-mp-md h-11 lg:h-8 w-full appearance-none rounded-mp-sm border bg-transparent pl-3 pr-8 focus-visible:outline-none focus-visible:ring-2 text-center lg:text-left"
         aria-label="Sort products"
       >
         {SORT_OPTIONS.map((opt) => (

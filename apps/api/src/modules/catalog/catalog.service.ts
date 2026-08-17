@@ -812,19 +812,25 @@ export class CatalogService {
         .slice(0, 8);
     }
 
-    if (!relationCards.similar?.length) {
-      const similar = await this.repo.findSimilarProducts(view.general.category.id, productId, 8);
-      relationCards.similar = await this.repo.mapToCardViews(similar);
-    }
-    if (!relationCards.age_progression?.length && view.general.ageMax != null) {
-      const ageProg = await this.repo.findAgeProgressionProducts(
-        view.general.ageMin,
-        view.general.ageMax,
-        productId,
-        8,
-      );
-      relationCards.age_progression = await this.repo.mapToCardViews(ageProg);
-    }
+    // Independent fallback lookups (neither depends on the other's result) —
+    // were sequential, each paying its own round-trip + media-resolve cost.
+    const needsSimilarFallback = !relationCards.similar?.length;
+    const needsAgeProgressionFallback =
+      !relationCards.age_progression?.length && view.general.ageMax != null;
+    const [similarFallback, ageProgressionFallback] = await Promise.all([
+      needsSimilarFallback
+        ? this.repo
+            .findSimilarProducts(view.general.category.id, productId, 8)
+            .then((rows) => this.repo.mapToCardViews(rows))
+        : Promise.resolve(null),
+      needsAgeProgressionFallback
+        ? this.repo
+            .findAgeProgressionProducts(view.general.ageMin, view.general.ageMax, productId, 8)
+            .then((rows) => this.repo.mapToCardViews(rows))
+        : Promise.resolve(null),
+    ]);
+    if (similarFallback) relationCards.similar = similarFallback;
+    if (ageProgressionFallback) relationCards.age_progression = ageProgressionFallback;
 
     const listToProductList = (cards: CardView[]): ProductListItem[] =>
       cards.map((c) => ({

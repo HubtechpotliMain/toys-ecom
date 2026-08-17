@@ -2,9 +2,12 @@ import Link from 'next/link';
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { discoveryApi, searchApi } from '@/lib/api';
+import { catalogApi, discoveryApi, searchApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
-import { ProductGrid } from '@/components/products/ProductGrid';
+import { ProductListing } from '@/components/products/ProductListing';
+import { ProductViewToggle } from '@/components/products/ProductViewToggle';
+import { ActiveFilters } from '@/components/products/ActiveFilters';
+import { SearchFilterBar } from '@/components/search/SearchFilterBar';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { SearchBar } from '@/components/search/SearchBar';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -13,7 +16,26 @@ import { searchMeta } from '@/lib/seo-engine';
 import type { SearchFilters } from '@/lib/api-types';
 
 interface SearchPageProps {
-  searchParams: Promise<{ q?: string; sort?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    sort?: string;
+    brand?: string;
+    minPrice?: string;
+    maxPrice?: string;
+    inStock?: string;
+  }>;
+}
+
+async function loadBrandFacet() {
+  try {
+    const res = await catalogApi.getBrands();
+    return (res.data ?? [])
+      .filter((b) => b.slug && b.name)
+      .slice(0, 40)
+      .map((b) => ({ slug: b.slug, name: b.name }));
+  } catch {
+    return [];
+  }
 }
 
 // Internal search results are noindexed regardless of query — Google explicitly
@@ -24,39 +46,76 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   return searchMeta(q?.trim());
 }
 
+// Search supports a couple of values category/products don't (relevance,
+// trending) — kept as its own list, but wording matches the shared
+// vocabulary in lib/product-sort.ts for every option the two have in common.
 const SORT_OPTIONS: { value: SearchFilters['sort']; label: string }[] = [
-  { value: 'relevance', label: 'Relevance' },
-  { value: 'popularity', label: 'Popular' },
+  { value: 'relevance', label: 'Recommended' },
+  { value: 'popularity', label: 'Bestsellers' },
   { value: 'newest', label: 'Newest' },
   { value: 'price_asc', label: 'Price: Low to High' },
   { value: 'price_desc', label: 'Price: High to Low' },
-  { value: 'rating', label: 'Top Rated' },
+  { value: 'rating', label: 'Customer Rating' },
   { value: 'trending', label: 'Trending' },
 ];
 
-function SearchSortBar({ query, sort }: { query: string; sort?: string }) {
+function SearchSortBar({
+  query,
+  sort,
+  brands,
+}: {
+  query: string;
+  sort?: string;
+  brands: Array<{ slug: string; name: string }>;
+}) {
   const active = sort ?? 'relevance';
   return (
-    <div className="mb-6 flex flex-wrap gap-2">
-      {SORT_OPTIONS.map((opt) => (
-        <Link
-          key={opt.value}
-          href={`/search?q=${encodeURIComponent(query)}${opt.value !== 'relevance' ? `&sort=${opt.value}` : ''}`}
-          className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-            active === opt.value ? 'border-primary bg-primary/5 font-medium' : 'hover:bg-muted'
-          }`}
-        >
-          {opt.label}
-        </Link>
-      ))}
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-2">
+        {SORT_OPTIONS.map((opt) => (
+          <Link
+            key={opt.value}
+            href={`/search?q=${encodeURIComponent(query)}${opt.value !== 'relevance' ? `&sort=${opt.value}` : ''}`}
+            className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+              active === opt.value ? 'border-primary bg-primary/5 font-medium' : 'hover:bg-muted'
+            }`}
+          >
+            {opt.label}
+          </Link>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <SearchFilterBar brands={brands} />
+        <ProductViewToggle />
+      </div>
     </div>
   );
 }
 
-async function SearchResults({ query, sort }: { query: string; sort?: string }) {
+async function SearchResults({
+  query,
+  sort,
+  brand,
+  minPrice,
+  maxPrice,
+  inStock,
+}: {
+  query: string;
+  sort?: string;
+  brand?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  inStock?: string;
+}) {
+  const brands = await loadBrandFacet();
+
   try {
     const res = await searchApi.search(query, {
       sort: (sort as SearchFilters['sort']) ?? 'relevance',
+      brand: brand || undefined,
+      minPrice: minPrice ? Number(minPrice) : undefined,
+      maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      inStock: inStock === '1' ? true : undefined,
       limit: 24,
     });
     const results = res.data;
@@ -66,7 +125,10 @@ async function SearchResults({ query, sort }: { query: string; sort?: string }) 
 
     return (
       <div className="space-y-8">
-        <SearchSortBar query={query} sort={sort} />
+        <div>
+          <SearchSortBar query={query} sort={sort} brands={brands} />
+          <ActiveFilters brands={brands} />
+        </div>
         {results.total > 0 && (
           <p className="text-sm text-muted-foreground">
             {results.total} result{results.total !== 1 ? 's' : ''}
@@ -76,7 +138,7 @@ async function SearchResults({ query, sort }: { query: string; sort?: string }) 
         {results.products.length > 0 && (
           <section>
             <h2 className="mb-4 text-lg font-semibold">Products</h2>
-            <ProductGrid products={results.products} />
+            <ProductListing products={results.products} />
           </section>
         )}
         {results.categories.length > 0 && (
@@ -211,7 +273,7 @@ async function ZeroResultRecovery({ query, trending }: { query: string; trending
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-  const { q, sort } = await searchParams;
+  const { q, sort, brand, minPrice, maxPrice, inStock } = await searchParams;
   const query = q?.trim() ?? '';
 
   return (
@@ -222,7 +284,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       </div>
       {query ? (
         <Suspense fallback={<ProductGridSkeleton count={4} />}>
-          <SearchResults query={query} sort={sort} />
+          <SearchResults query={query} sort={sort} brand={brand} minPrice={minPrice} maxPrice={maxPrice} inStock={inStock} />
         </Suspense>
       ) : (
         <p className="text-muted-foreground">Enter a search term to find toys.</p>

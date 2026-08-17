@@ -3,10 +3,11 @@ import { ShopContainer } from '@/components/layout/ShopContainer';
 import { FilterSidebar } from '@/components/products/FilterSidebar';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import type { Metadata } from 'next';
-import { catalogApi } from '@/lib/api';
+import { catalogApi, discoveryApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
-import { ProductGrid } from '@/components/products/ProductGrid';
+import { ProductListing } from '@/components/products/ProductListing';
 import { ProductFilters } from '@/components/products/ProductFilters';
+import { ActiveFilters } from '@/components/products/ActiveFilters';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { CategoryPagination } from '@/components/category';
@@ -54,6 +55,25 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
   }, { title: 'All Products', description: 'Browse our full collection of quality toys for kids of all ages.' });
 }
 
+async function loadFacets() {
+  try {
+    const [brandsRes, agesRes] = await Promise.all([
+      catalogApi.getBrands(),
+      discoveryApi.getByType('age'),
+    ]);
+    const brands = (brandsRes.data ?? [])
+      .filter((b) => b.slug && b.name)
+      .slice(0, 40)
+      .map((b) => ({ slug: b.slug, name: b.name }));
+    const ages = (agesRes.data ?? [])
+      .filter((a) => a.slug && a.name)
+      .map((a) => ({ slug: a.slug, name: a.name }));
+    return { brands, ages };
+  } catch {
+    return { brands: [], ages: [] };
+  }
+}
+
 async function ProductsList({
   searchParams,
   page,
@@ -91,7 +111,7 @@ async function ProductsList({
 
     return (
       <>
-        <ProductGrid products={products} />
+        <ProductListing products={products} />
         <CategoryPagination
           page={res.meta?.page ?? page}
           limit={res.meta?.limit ?? PRODUCTS_PER_PAGE}
@@ -113,6 +133,10 @@ async function ProductsList({
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const params = await searchParams;
   const page = parsePage(params.page);
+  // Previously never fetched — FilterSidebar/ProductFilters silently rendered
+  // with zero brand/age checkboxes on this page (defaulted to `[]`) even
+  // though the exact same components show full facets on /categories/[slug].
+  const facets = await loadFacets();
 
   return (
     <ShopContainer>
@@ -129,16 +153,19 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
       <div className="mb-6 lg:mb-0">
         <Suspense fallback={null}>
-          <ProductFilters />
+          <ProductFilters brands={facets.brands} ages={facets.ages} />
         </Suspense>
       </div>
 
       <div className="flex gap-6 lg:mt-6">
         <Suspense fallback={null}>
-          <FilterSidebar />
+          <FilterSidebar brands={facets.brands} ages={facets.ages} />
         </Suspense>
 
         <div className="flex-1">
+          <Suspense fallback={null}>
+            <ActiveFilters brands={facets.brands} ages={facets.ages} />
+          </Suspense>
           <Suspense fallback={<ProductGridSkeleton />}>
             <ProductsList searchParams={params} page={page} />
           </Suspense>

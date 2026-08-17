@@ -6,8 +6,10 @@ import { catalogApi, discoveryApi } from '@/lib/api';
 import { ApiClientError } from '@/lib/api-client';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { CategoryHero, PlpToolbar, CategoryPagination } from '@/components/category';
-import { ProductGrid } from '@/components/products/ProductGrid';
+import { ProductListing } from '@/components/products/ProductListing';
 import { FilterSidebar } from '@/components/products/FilterSidebar';
+import { ActiveFilters } from '@/components/products/ActiveFilters';
+import { EmptyState } from '@/components/common/EmptyState';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { categoryJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld';
 import type { ProductFilter, SearchView } from '@repo/types';
@@ -135,6 +137,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const [category, facets] = await Promise.all([loadCategory(slug, sp), loadFacets()]);
   const products: SearchView[] = Array.isArray(category.products) ? category.products : [];
   const total = category.meta?.total ?? products.length;
+  const hasActiveFilters = Boolean(
+    firstParam(sp.brand) ||
+      firstParam(sp.age) ||
+      firstParam(sp.minPrice) ||
+      firstParam(sp.maxPrice) ||
+      firstParam(sp.discount) ||
+      firstParam(sp.inStock),
+  );
 
   let jsonLd: Record<string, unknown> | null = null;
   try {
@@ -201,13 +211,19 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           </aside>
 
           <div className={plpStyles.mainCol}>
+            <Suspense fallback={null}>
+              <ActiveFilters brands={facets.brands} ages={facets.ages} />
+            </Suspense>
             <div className={plpStyles.gridWrap}>
               {products.length > 0 ? (
-                <ProductGrid products={products} variant="catalog" />
+                <ProductListing products={products} variant="catalog" />
               ) : (
-                <p className="rounded-xl border border-dashed border-border/70 bg-white py-12 text-center text-muted-foreground">
-                  No products match these filters. Try clearing filters or browse another category.
-                </p>
+                <EmptyState
+                  title="No toys found"
+                  description="Try removing some filters, or explore another category."
+                  actionLabel={hasActiveFilters ? 'Clear filters' : 'Browse all toys'}
+                  actionHref={hasActiveFilters ? `/categories/${category.slug}` : '/products'}
+                />
               )}
             </div>
 

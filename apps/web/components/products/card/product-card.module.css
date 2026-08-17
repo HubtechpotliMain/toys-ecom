@@ -18,8 +18,13 @@
   --pc-green-mid: hsl(var(--color-forest-500, 152 40% 38%));
   --pc-stage: hsl(var(--surface-mist, 40 25% 94%));
   --pc-stage-deep: hsl(var(--surface-cloud, 40 33% 92%));
-  --pc-radius: var(--kj-mp-radius-card, 3px);
-  --pc-badge-radius: 3px;
+  /* Restrained premium radius — the old 3px "boarding pass" corner read as
+     rigid/dated. 10px keeps the card feeling crisp and commerce-focused
+     without sliding into an overly-rounded, toy-app look. Intentionally NOT
+     wired to the shared --kj-mp-radius-card token (that token is reused by
+     other marketplace surfaces via .mp-card and shouldn't shift with it). */
+  --pc-radius: 10px;
+  --pc-badge-radius: 5px;
   /* Spring easing — feels alive, not mechanical */
   --pc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --pc-duration: 220ms;
@@ -83,6 +88,48 @@
   max-width: 300px;
 }
 
+/* ── List row — horizontal layout, same card/data underneath ──
+ * Grid instead of flex-row so media can span the body+actions rows without
+ * extra wrapper markup: [ media | body ]
+ *                        [ media | actions ]
+ */
+.cardList {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  grid-template-areas: 'media body' 'media actions';
+  max-width: none;
+  min-height: 132px;
+}
+
+.cardList .media {
+  grid-area: media;
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+  min-height: 112px;
+}
+
+.cardList .body {
+  grid-area: body;
+  padding: 10px 12px 4px;
+}
+
+.cardList .actions {
+  grid-area: actions;
+  margin-top: 0;
+  padding: 0 12px 12px;
+}
+
+.cardList .actions .btnPrimary,
+.cardList .actions .btnSecondary {
+  max-width: 200px;
+}
+
+.cardList .quickView,
+.cardList .compare {
+  display: none;
+}
+
 /* ── Media stage — product is the hero ── */
 /* Square 1:1 stage — matches toy product photography exactly.
    object-fit: contain keeps product fully visible without cropping. */
@@ -107,15 +154,17 @@
 }
 
 /*
- * Image container: 3% inset — just enough breathing room to avoid
- * touching the stage edge. The product image should dominate the stage.
+ * Image container: single 4% inset — just enough breathing room to avoid
+ * touching the stage edge. The product image should dominate the stage
+ * (~90-92% of the frame). Do NOT add padding on .image too — that used to
+ * stack with this and shrank products down to ~85% effective size.
  */
 .imageWrap {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 3%;
+  padding: 4%;
 }
 
 .imageFrame {
@@ -184,7 +233,6 @@
   transition: opacity var(--pc-duration) var(--pc-ease);
   position: relative;
   z-index: 1;
-  padding: 4%;
 }
 
 /* Second (hover) image — same frame, fades in on hover */
@@ -748,7 +796,18 @@
 /* ── Mobile: compact · 2-col friendly ── */
 @media (max-width: 639px) {
   .card {
-    border-radius: 0;
+    /* Cards sit in a gapped grid (ProductGrid gap-3), not flush — a full
+       square corner there reads as unfinished rather than premium. */
+    border-radius: 8px;
+  }
+
+  .cardList {
+    grid-template-columns: 96px 1fr;
+    min-height: 116px;
+  }
+
+  .cardList .media {
+    min-height: 96px;
   }
 
   .body {

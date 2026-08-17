@@ -281,6 +281,10 @@ export interface SearchSuggestion {
 export interface SearchFilters {
   categoryId?: string;
   brandId?: string;
+  /** Slug form — same `?brand=<slug>` the storefront's shared FilterSidebar
+   *  writes for category/products. Resolved server-side against Meilisearch's
+   *  indexed `brandSlug` filterable attribute. */
+  brand?: string;
   minPrice?: number;
   maxPrice?: number;
   ageMin?: number;

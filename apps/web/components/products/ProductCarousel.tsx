@@ -37,6 +37,7 @@ function mergeUnique(
 
 /**
  * Viewport-relative slides so the rail always reads as a continuing carousel.
+ * Mobile target: ~1.8-2 cards visible (clear swipe affordance, FirstCry-density).
  * Desktop target: 4 full cards + ~25% peek of the 5th (Apple-style).
  */
 function slideBasisClass(count: number): string {
@@ -44,17 +45,17 @@ function slideBasisClass(count: number): string {
     return '!pl-0 basis-full sm:basis-[min(100%,270px)]';
   }
   if (count === 2) {
-    return 'pl-2 basis-[85%] sm:basis-[48%]';
+    return 'pl-2 basis-[54%] sm:basis-[48%]';
   }
   if (count === 3) {
-    return 'pl-2 basis-[78%] sm:basis-[46%] md:basis-[32%]';
+    return 'pl-2 basis-[54%] sm:basis-[46%] md:basis-[32%]';
   }
   if (count === 4) {
-    // 3.25 visible on md, 4 + peek on lg
-    return 'pl-2 basis-[78%] sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.15)]';
+    // ~1.85 on mobile, 3.25 on md, 4 + peek on lg
+    return 'pl-2 basis-[54%] sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.15)]';
   }
-  // 4 + peek
-  return 'pl-2 basis-[78%] sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.25)] xl:basis-[calc(100%/4.25)]';
+  // ~1.85 on mobile, 4 + peek on desktop
+  return 'pl-2 basis-[54%] sm:basis-[46%] md:basis-[31%] lg:basis-[calc(100%/4.25)] xl:basis-[calc(100%/4.25)]';
 }
 
 export function ProductCarousel({

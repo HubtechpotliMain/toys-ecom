@@ -28,6 +28,9 @@ class SearchQueryDto {
   @IsOptional() @IsString()
   brandId?: string;
 
+  @IsOptional() @IsString()
+  brand?: string;
+
   @IsOptional() @Type(() => Number) @IsNumber()
   minPrice?: number;
 
@@ -85,6 +88,7 @@ export class SearchController {
     const filters: SearchFilters = {
       categoryId: dto.categoryId,
       brandId: dto.brandId,
+      brandSlug: dto.brand,
       minPrice: dto.minPrice,
       maxPrice: dto.maxPrice,
       ageMin: dto.ageMin,

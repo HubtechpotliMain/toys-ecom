@@ -77,8 +77,8 @@
   margin: 0 0 8px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(249, 115, 22, 0.1);
-  color: #c2410c;
+  background: hsl(var(--color-joy-500) / 0.1);
+  color: hsl(var(--color-joy-700));
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -208,15 +208,15 @@
 
 @media (hover: hover) {
   .subcard:hover {
-    border-color: #f97316;
-    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.15);
+    border-color: hsl(var(--color-joy-500));
+    box-shadow: 0 4px 12px hsl(var(--color-joy-500) / 0.15);
     transform: translateY(-2px);
   }
 
   .subcard:hover .subcardCta {
-    background: #f97316;
+    background: hsl(var(--color-joy-500));
     color: #fff;
-    border-color: #f97316;
+    border-color: hsl(var(--color-joy-500));
   }
 
   .subcard:hover .subcardImage {
@@ -225,7 +225,7 @@
 }
 
 .subcard:focus-visible {
-  outline: 2px solid #f97316;
+  outline: 2px solid hsl(var(--color-joy-500));
   outline-offset: 2px;
 }
 
@@ -281,9 +281,9 @@
   min-height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid rgba(249, 115, 22, 0.4);
-  background: rgba(249, 115, 22, 0.06);
-  color: #f97316;
+  border: 1px solid hsl(var(--color-joy-500) / 0.4);
+  background: hsl(var(--color-joy-500) / 0.06);
+  color: hsl(var(--color-joy-500));
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -298,9 +298,9 @@
 /* On mobile, always show filled state */
 @media (max-width: 1023px) {
   .subcardCta {
-    background: #f97316;
+    background: hsl(var(--color-joy-500));
     color: #fff;
-    border-color: #f97316;
+    border-color: hsl(var(--color-joy-500));
     font-size: 9px;
     min-height: 22px;
     padding: 0 8px;
@@ -331,14 +331,14 @@
 
 .showAllBtn:hover,
 .showAllBtn:focus-visible {
-  border-color: #f97316;
-  color: #f97316;
-  background: rgba(249, 115, 22, 0.04);
+  border-color: hsl(var(--color-joy-500));
+  color: hsl(var(--color-joy-500));
+  background: hsl(var(--color-joy-500) / 0.04);
   outline: none;
 }
 
 .showAllBtn:focus-visible {
-  outline: 2px solid #f97316;
+  outline: 2px solid hsl(var(--color-joy-500));
   outline-offset: 2px;
 }
 
@@ -347,9 +347,9 @@
   .showAllBtn {
     min-height: 44px;
     font-size: 13px;
-    border: 2px solid #f97316;
-    color: #f97316;
-    background: rgba(249, 115, 22, 0.04);
+    border: 2px solid hsl(var(--color-joy-500));
+    color: hsl(var(--color-joy-500));
+    background: hsl(var(--color-joy-500) / 0.04);
     border-radius: 8px;
   }
 }
