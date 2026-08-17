@@ -28,9 +28,9 @@ export function ShopByAgeSection({ ageGroups, title = 'Shop by Age', subtitle = 
   if (!active.length) return null;
 
   return (
-    <section className="py-12 md:py-16" aria-label={title}>
-      <div className="container mx-auto px-4">
-        <SectionHeader title={title} subtitle={subtitle} className="mb-8" />
+    <section className="py-8 md:py-12" aria-label={title}>
+      <div className="mp-container">
+        <SectionHeader title={title} subtitle={subtitle} className="mb-5" />
 
         <ul role="list" className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7">
           {active.map((ag, index) => {

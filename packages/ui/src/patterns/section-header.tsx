@@ -10,7 +10,15 @@ export interface SectionHeaderProps {
   align?: 'left' | 'center';
   titleId?: string;
   /**
-   * Heading → 12px → subtitle → 28px → filters → (consumer adds 28px before content)
+   * Controls spacing rhythm below subtitle/before children.
+   *
+   * 'default' — standard section header used by Best Sellers, Trending etc.
+   *   title → subtitle: mt-1.5 (6px)
+   *   subtitle/title → children: mt-4 mobile, mt-5 md (children = tabs, filters etc.)
+   *
+   * 'rail'   — featured rail with chip filters, slightly tighter.
+   *   title → subtitle: mt-2 (8px)
+   *   subtitle → filters: mt-5 mobile, mt-6 md
    */
   rhythm?: 'default' | 'rail';
 }
@@ -25,28 +33,31 @@ export function SectionHeader({
   titleId,
   rhythm = 'default',
 }: SectionHeaderProps) {
-  const subtitleGap = rhythm === 'rail' ? 'mt-3' : 'mt-2';
-  const childrenGap = rhythm === 'rail' ? 'mt-7' : 'mt-8 md:mt-10';
+  const subtitleGap = rhythm === 'rail' ? 'mt-2' : 'mt-1.5';
+  const childrenGap = rhythm === 'rail' ? 'mt-4 md:mt-5' : 'mt-4 md:mt-5';
 
   return (
     <div className={cn(align === 'center' && 'text-center', className)}>
+      {/* Title row — items-start so View All doesn't float mid-title on wrap */}
       <div
         className={cn(
-          'flex items-center justify-between gap-4',
-          align === 'center' && 'flex-col',
+          'flex items-start justify-between gap-3',
+          align === 'center' && 'flex-col items-center',
         )}
       >
-        <h2 id={titleId} className="text-section-title">
+        <h2 id={titleId} className="text-section-title min-w-0 flex-1">
           {title}
         </h2>
-        {action ? <div className="shrink-0">{action}</div> : null}
+        {action ? (
+          <div className="shrink-0 self-start pt-0.5">{action}</div>
+        ) : null}
       </div>
       {subtitle ? (
         <p
           className={cn(
             subtitleGap,
-            'max-w-2xl text-body-md text-muted-foreground',
-            align === 'center' && 'mx-auto',
+            'text-body-sm text-muted-foreground',
+            align === 'center' && 'mx-auto max-w-2xl',
           )}
         >
           {subtitle}

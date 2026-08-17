@@ -58,12 +58,12 @@ export function DealsOfTheDay({ products }: DealsOfTheDayProps) {
   return (
     // Brand-yellow tint (not cream) — Deals needs its own identity in the
     // homepage's visual rhythm, distinct from New Arrivals' cream editorial band.
-    <section className="bg-spark-500/[0.06] py-mp-16 md:py-mp-24">
+    <section className="bg-spark-500/[0.06] py-8 md:py-12">
       <div className="mp-container">
         {/* Section header */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h2 className="mp-section-title">Deals of the Day</h2>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h2 className="text-section-title">Deals of the Day</h2>
             <div
               className={cn(
                 'inline-flex items-center gap-mp-3 rounded-mp-sm px-mp-7 py-mp-3',
@@ -78,9 +78,9 @@ export function DealsOfTheDay({ products }: DealsOfTheDayProps) {
           </div>
           <Link
             href="/products?sort=discount"
-            className="mp-link inline-flex items-center gap-1 text-mp-md font-medium"
+            className="shrink-0 self-start pt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-foreground hover:opacity-70 transition-opacity"
           >
-            View All Deals
+            View all
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>

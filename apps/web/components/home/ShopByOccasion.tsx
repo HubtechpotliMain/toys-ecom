@@ -12,12 +12,12 @@ const OCCASIONS = [
 
 export function ShopByOccasion() {
   return (
-    <section className="py-14 md:py-20">
-      <div className="container mx-auto px-4">
+    <section className="py-8 md:py-12">
+      <div className="mp-container">
         <SectionHeader
           title="Shop by Occasion"
           subtitle="The right toy for every moment"
-          className="mb-8"
+          className="mb-5"
         />
         <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 scrollbar-thin md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-6">
           {OCCASIONS.map((occasion) => (

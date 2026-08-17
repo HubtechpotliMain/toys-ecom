@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { Sparkles, ArrowRight } from 'lucide-react';
-import { ProductCarousel } from '@/components/products/ProductCarousel';
 import { useRecommendations } from '@/hooks/use-recommendations';
-import { cn } from '@/lib/utils';
+import { ProductCard } from '@/components/products/ProductCard';
+import { toProductCardProduct } from '@/lib/product-view/adapters';
 
 /**
  * AI-powered product recommendations section.
@@ -17,52 +17,55 @@ export function AiPicksSection() {
   if (!isLoading && !products.length) return null;
 
   return (
-    <section className="py-mp-16 md:py-mp-24">
+    <section className="py-8 md:py-12">
       <div className="mp-container">
         {/* Section header */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles
-              className="h-4 w-4 text-wonder-500"
-              aria-hidden
-            />
-            <h2 className="mp-section-title">AI Picks for You</h2>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-wonder-500" aria-hidden />
+            <h2 className="text-section-title">AI Picks for You</h2>
           </div>
           <Link
             href="/products?featured=ai"
-            className="mp-link inline-flex items-center gap-1 text-mp-md font-medium"
+            className="shrink-0 self-start pt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-foreground hover:opacity-70 transition-opacity"
           >
-            View All
+            View all
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="mp-section-subtitle mb-4">
+        <p className="mb-5 text-sm text-muted-foreground mt-1.5">
           Personalized recommendations based on your interests
         </p>
 
         {/* Loading skeleton */}
         {isLoading && (
-          <div className="grid grid-cols-2 gap-mp-6 sm:grid-cols-3 lg:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="mp-card animate-pulse"
-              >
-                <div className="aspect-[4/5] bg-surface-mist" />
-                <div className="space-y-2 p-mp-6">
-                  <div className="h-2 w-12 rounded bg-surface-mist" />
-                  <div className="h-3 w-full rounded bg-surface-mist" />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-4 lg:gap-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="animate-pulse flex flex-col gap-3">
+                <div className="aspect-[4/5] rounded-xl bg-surface-mist" />
+                <div className="space-y-2">
                   <div className="h-3 w-2/3 rounded bg-surface-mist" />
-                  <div className="h-4 w-16 rounded bg-surface-mist" />
+                  <div className="h-3 w-1/2 rounded bg-surface-mist" />
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Product rail */}
+        {/* Product grid */}
         {!isLoading && products.length > 0 && (
-          <ProductCarousel products={products} minItems={5} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-4 lg:gap-5">
+            {products.slice(0, 6).map((product, i) => (
+              <ProductCard
+                key={product.id}
+                product={toProductCardProduct(product)}
+                priority={i < 3}
+                showWishlist
+                showBadge
+                showQuickView
+              />
+            ))}
+          </div>
         )}
       </div>
     </section>

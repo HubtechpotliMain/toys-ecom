@@ -45,16 +45,19 @@ function mergeUnique(...lists: CardView[][]): CardView[] {
   return out;
 }
 
-function ViewAllLink({ href }: { href: string }) {
+function ViewAllLink({ href, className }: { href: string; className?: string }) {
   return (
     <Button
       asChild
       variant="ghost"
-      className="group font-semibold text-foreground hover:bg-transparent hover:text-foreground"
+      className={cn(
+        'group shrink-0 px-0 text-sm font-semibold text-foreground hover:bg-transparent hover:text-foreground',
+        className,
+      )}
     >
       <Link href={href}>
         View all
-        <ArrowRight className="ml-1 h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1.5" />
+        <ArrowRight className="ml-1 h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:translate-x-1" />
       </Link>
     </Button>
   );
@@ -69,7 +72,13 @@ function ViewAllLink({ href }: { href: string }) {
  * No horizontal scroll. No carousel. All products visible directly.
  * Respects the CMS-provided product count.
  */
-function HomepageProductGrid({ products, fillFrom }: { products: CardView[]; fillFrom?: CardView[][] }) {
+function HomepageProductGrid({
+  products,
+  fillFrom,
+}: {
+  products: CardView[];
+  fillFrom?: CardView[][];
+}) {
   const items = useMemo(() => {
     if (!fillFrom?.length) return products;
     const seen = new Set<string>();
@@ -88,7 +97,7 @@ function HomepageProductGrid({ products, fillFrom }: { products: CardView[]; fil
   if (!items.length) return null;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-4 lg:gap-5">
+    <div className="grid grid-cols-2 gap-3 sm:gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
       {items.map((product, i) => (
         <ProductCard
           key={product.id}
@@ -126,18 +135,41 @@ export function ProductRail({
   );
 
   if (variant === 'editorial') {
+    /*
+     * Editorial variant — "New Arrivals" style.
+     *
+     * Header layout (mobile-first):
+     *
+     *   JUST ARRIVED            ← eyebrow, 11px muted uppercase
+     *   New Arrivals  View all →  ← title + action on same row
+     *   Fresh from the arrival board…  ← subtitle below title
+     *
+     * View All sits beside the title (items-start so it anchors to
+     * the first line even when the title wraps).
+     */
     return (
-      <section className="bg-surface-cream/60 py-mp-16 md:py-mp-24">
+      <section className="bg-surface-cream/60 py-8 md:py-12">
         <div className="mp-container">
-          <div className="mb-4 max-w-xl">
-            <p className="text-mp-xs font-medium uppercase tracking-wider text-muted-foreground">Just arrived</p>
-            <h2 className="mt-1 font-display text-xl font-bold tracking-tight md:text-2xl">{title}</h2>
-            {subtitle ? <p className="mt-1 text-mp-md text-muted-foreground">{subtitle}</p> : null}
-            <div className="mt-2">
-              <ViewAllLink href={viewAllHref} />
-            </div>
+          {/* Eyebrow label */}
+          <p className="mp-section-eyebrow mb-1.5">Just arrived</p>
+
+          {/* Title + View All row */}
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-section-title min-w-0 flex-1">
+              {title}
+            </h2>
+            <ViewAllLink href={viewAllHref} className="self-start pt-0.5" />
           </div>
-          <HomepageProductGrid products={products} fillFrom={fillFrom} />
+
+          {/* Subtitle */}
+          {subtitle ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+          ) : null}
+
+          {/* Product grid */}
+          <div className="mt-5">
+            <HomepageProductGrid products={products} fillFrom={fillFrom} />
+          </div>
         </div>
       </section>
     );
@@ -145,17 +177,30 @@ export function ProductRail({
 
   if (variant === 'band') {
     return (
-      <section className="bg-surface-mist/50 py-mp-16 md:py-mp-24">
+      <section className="bg-surface-mist/50 py-8 md:py-12">
         <div className="mp-container">{inner}</div>
       </section>
     );
   }
 
-  return <section className="mp-container py-mp-16 md:py-mp-24">{inner}</section>;
+  return (
+    <section className="mp-container py-8 md:py-12">
+      {inner}
+    </section>
+  );
 }
 
 /**
  * Featured rail with in-place chip switching — does not navigate away.
+ *
+ * Mobile layout:
+ *   Featured Products    View all →
+ *   Handpicked arrivals…
+ *
+ *   [Trending] [Best Sellers] [New Arrival] →   (scrollable if needed)
+ *
+ *   [Product] [Product]
+ *   [Product] [Product]
  */
 export function FeaturedProducts({
   products,
@@ -206,14 +251,27 @@ export function FeaturedProducts({
   };
 
   return (
-    <section className="mp-container py-mp-16 md:py-mp-24">
+    <section className="mp-container py-8 md:py-12">
+      {/* Section header — title + View All on same row */}
       <SectionHeader
         title="Featured Products"
         subtitle="Handpicked arrivals waiting on the platform"
         action={<ViewAllLink href={viewAllHref} />}
+        className="mb-0"
         rhythm="rail"
-      >
-        <nav aria-label="Browse featured" className="flex flex-wrap items-center gap-2">
+      />
+
+      {/*
+       * Filter chips — horizontally scrollable on mobile so they never wrap
+       * into an ugly broken second row. Scroll is hidden (no scrollbar).
+       * Only the chip row scrolls — not the section.
+       */}
+      <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <nav
+          aria-label="Browse featured"
+          className="flex items-center gap-2 overflow-x-auto scroll-smooth pb-1 mp-scroll-hidden"
+          style={{ scrollbarWidth: 'none' }}
+        >
           {BROWSE_FILTERS.map((filter) => {
             const isActive = filter.id === active;
             return (
@@ -223,7 +281,7 @@ export function FeaturedProducts({
                 aria-pressed={isActive}
                 onClick={() => switchChip(filter.id)}
                 className={cn(
-                  'inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium',
+                  'inline-flex shrink-0 h-8 items-center rounded-lg px-3 text-xs font-medium sm:h-9 sm:px-3.5 sm:text-sm',
                   'transition-colors duration-200 ease-out',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500/50',
                   isActive
@@ -236,11 +294,12 @@ export function FeaturedProducts({
             );
           })}
         </nav>
-      </SectionHeader>
+      </div>
 
+      {/* Product grid with fade transition on chip switch */}
       <div
         className={cn(
-          'mt-7 transition-all duration-200 ease-out',
+          'mt-4 transition-all duration-200 ease-out',
           visible && !pending ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
         )}
       >
@@ -275,10 +334,8 @@ export function NewArrivals({ products }: { products: CardView[] }) {
 }
 
 /**
- * Trending gets an editorial "discovery" treatment instead of a plain
- * carousel — one large featured tile + a stacked column of smaller ones.
- * Desktop only (CSS Grid, no masonry library); mobile keeps a static 2-column
- * grid so the user can see all trending products without horizontal swiping.
+ * Trending — editorial discovery treatment on desktop.
+ * Mobile: static 2-column grid, no horizontal scrolling.
  */
 export function TrendingProducts({ products }: { products: CardView[] }) {
   if (!products.length) return null;
@@ -287,7 +344,7 @@ export function TrendingProducts({ products }: { products: CardView[] }) {
   const rest = products.slice(1, 5);
 
   return (
-    <section className="bg-surface-mist/50 py-mp-16 md:py-mp-24">
+    <section className="bg-surface-mist/50 py-8 md:py-12">
       <div className="mp-container">
         <SectionHeader
           title="Trending Now"
@@ -299,9 +356,6 @@ export function TrendingProducts({ products }: { products: CardView[] }) {
         {/* Desktop discovery grid */}
         <div className="hidden lg:grid lg:grid-cols-3 lg:gap-4">
           <div className="lg:col-span-2">
-            {/* No size="lg" — that caps the card at max-width:300px for
-                carousel contexts. Here the card must fill its 2fr grid
-                cell instead, so leave it at the unconstrained default size. */}
             <ProductCard
               product={toProductCardProduct(featured)}
               variant="boarding"
@@ -324,8 +378,8 @@ export function TrendingProducts({ products }: { products: CardView[] }) {
           </div>
         </div>
 
-        {/* Mobile/tablet: static 2-column grid — no horizontal scrolling */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">
+        {/* Mobile/tablet: static 2-column grid */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-3 lg:hidden">
           {products.slice(0, 6).map((product, i) => (
             <ProductCard
               key={product.id}
