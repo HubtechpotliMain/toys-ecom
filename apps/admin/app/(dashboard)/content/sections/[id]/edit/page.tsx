@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
 import {
   SECTION_TYPES, SECTION_TYPE_LABELS, SECTION_PLACEMENTS, PLACEMENT_LABELS,
   DESTINATION_TYPES,
@@ -17,7 +16,10 @@ import { PageHeader } from '@/components/page-header';
 import { contentSectionsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryErrorMessage } from '@/lib/api-client';
-import { Pencil, Trash2, Plus, GripVertical, Eye, EyeOff } from 'lucide-react';
+import { Pencil, Trash2, Plus, GripVertical, Eye, EyeOff, ChevronDown, ChevronUp } from 'lucide-react';
+import { MediaPickerField } from '@/components/cms/media-picker';
+import { ImageGuide } from '@/components/cms/ImageGuide';
+import { getSectionSpec } from '@/lib/section-image-specs';
 
 const DEST_LABELS: Record<string, string> = {
   category: 'Category',
@@ -32,12 +34,24 @@ const DEST_LABELS: Record<string, string> = {
   external_url: 'External URL',
 };
 
+// ---------------------------------------------------------------------------
+// ItemForm — enhanced with MediaPickerField + ImageGuide
+// ---------------------------------------------------------------------------
+
 function ItemForm({
   initial,
+  sectionId,
+  sectionType,
+  sectionName,
+  sectionTitle,
   onSave,
   onCancel,
 }: {
   initial?: Partial<ContentSectionItemDto>;
+  sectionId: string;
+  sectionType: string;
+  sectionName?: string;
+  sectionTitle?: string;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
 }) {
@@ -47,6 +61,8 @@ function ItemForm({
     badge: initial?.badge ?? '',
     imageUrl: initial?.imageUrl ?? '',
     mobileImageUrl: initial?.mobileImageUrl ?? '',
+    imageAssetId: initial?.imageAssetId ?? '',
+    mobileImageAssetId: initial?.mobileImageAssetId ?? '',
     destinationType: initial?.destinationType ?? '',
     destinationId: initial?.destinationId ?? '',
     customUrl: initial?.customUrl ?? '',
@@ -54,8 +70,53 @@ function ItemForm({
     isActive: initial?.isActive ?? true,
   });
 
+  const [showGuide, setShowGuide] = useState(false);
+  const spec = getSectionSpec(sectionType);
+  const needsImage = spec && spec.imageRequired !== 'not_required';
+
+  const isUrlDest = ['internal_url', 'external_url', 'search'].includes(form.destinationType);
+
   return (
-    <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+    <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+
+      {/* ── Image Guide collapsible (only for types that use images) ── */}
+      {needsImage && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            className="flex w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm font-medium hover:bg-muted/50"
+          >
+            <span className="flex items-center gap-2">
+              <span>{spec?.icon}</span>
+              <span>Image guide for {spec?.label}</span>
+              {spec?.imageRequired === 'required' && (
+                <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] text-orange-700">Required</span>
+              )}
+              {spec?.imageRequired === 'optional' && (
+                <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-700">Optional</span>
+              )}
+            </span>
+            {showGuide ? (
+              <ChevronUp className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+            )}
+          </button>
+          {showGuide && (
+            <div className="mt-2">
+              <ImageGuide
+                sectionType={sectionType}
+                sectionName={sectionName}
+                sectionTitle={sectionTitle}
+                compact
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Title / Subtitle ── */}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label className="text-xs">Title</Label>
@@ -75,24 +136,57 @@ function ItemForm({
         </div>
       </div>
 
-      <div className="space-y-1">
-        <Label className="text-xs">Image URL (Desktop)</Label>
-        <Input
+      {/* ── Desktop Image ── */}
+      {needsImage ? (
+        <MediaPickerField
+          label={`Desktop Image${spec?.imageRequired === 'required' ? ' *' : ''}`}
           value={form.imageUrl}
-          onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-          placeholder="https://…"
+          onChange={(url, asset) =>
+            setForm((f) => ({
+              ...f,
+              imageUrl: url,
+              imageAssetId: asset?.id ?? f.imageAssetId,
+            }))
+          }
+          usage={{ entityType: 'content_section_item', entityId: sectionId, field: 'imageUrl' }}
         />
-      </div>
+      ) : (
+        <div className="space-y-1">
+          <Label className="text-xs">Image URL (Desktop)</Label>
+          <Input
+            value={form.imageUrl}
+            onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
+            placeholder="https://…"
+          />
+        </div>
+      )}
 
-      <div className="space-y-1">
-        <Label className="text-xs">Mobile Image URL</Label>
-        <Input
+      {/* ── Mobile Image ── */}
+      {needsImage && spec?.mobile ? (
+        <MediaPickerField
+          label="Mobile Image (optional)"
           value={form.mobileImageUrl}
-          onChange={(e) => setForm((f) => ({ ...f, mobileImageUrl: e.target.value }))}
-          placeholder="https://… (optional)"
+          onChange={(url, asset) =>
+            setForm((f) => ({
+              ...f,
+              mobileImageUrl: url,
+              mobileImageAssetId: asset?.id ?? f.mobileImageAssetId,
+            }))
+          }
+          usage={{ entityType: 'content_section_item', entityId: sectionId, field: 'mobileImageUrl' }}
         />
-      </div>
+      ) : (
+        <div className="space-y-1">
+          <Label className="text-xs">Mobile Image URL</Label>
+          <Input
+            value={form.mobileImageUrl}
+            onChange={(e) => setForm((f) => ({ ...f, mobileImageUrl: e.target.value }))}
+            placeholder="https://… (optional, falls back to desktop image)"
+          />
+        </div>
+      )}
 
+      {/* ── Destination ── */}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label className="text-xs">Destination Type</Label>
@@ -109,37 +203,33 @@ function ItemForm({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">
-            {['internal_url', 'external_url', 'search'].includes(form.destinationType)
-              ? 'URL / Query'
-              : 'Destination ID (UUID)'}
+            {isUrlDest ? 'URL / Search query' : 'Destination ID (UUID)'}
           </Label>
           <Input
-            value={form.customUrl || form.destinationId}
+            value={isUrlDest ? form.customUrl : form.destinationId}
             onChange={(e) => {
-              if (['internal_url', 'external_url', 'search'].includes(form.destinationType)) {
+              if (isUrlDest) {
                 setForm((f) => ({ ...f, customUrl: e.target.value, destinationId: '' }));
               } else {
                 setForm((f) => ({ ...f, destinationId: e.target.value, customUrl: '' }));
               }
             }}
-            placeholder={
-              ['internal_url', 'external_url', 'search'].includes(form.destinationType)
-                ? '/path or https://…'
-                : 'UUID of target entity'
-            }
+            placeholder={isUrlDest ? '/path or https://…' : 'UUID of target entity'}
           />
         </div>
       </div>
 
+      {/* ── Badge ── */}
       <div className="space-y-1">
-        <Label className="text-xs">Badge</Label>
+        <Label className="text-xs">Badge Label</Label>
         <Input
           value={form.badge}
           onChange={(e) => setForm((f) => ({ ...f, badge: e.target.value }))}
-          placeholder="e.g. New, Sale"
+          placeholder="e.g. New, Sale, ⚡ Hot"
         />
       </div>
 
+      {/* ── Flags ── */}
       <div className="flex items-center gap-4">
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -155,17 +245,26 @@ function ItemForm({
             checked={form.isActive}
             onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
           />
-          Active
+          Active (visible to shoppers)
         </label>
       </div>
 
+      {/* ── Actions ── */}
       <div className="flex gap-2 pt-1">
-        <Button size="sm" onClick={() => onSave(form as Record<string, unknown>)}>Save Item</Button>
-        <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
+        <Button size="sm" type="button" onClick={() => onSave(form as Record<string, unknown>)}>
+          Save Item
+        </Button>
+        <Button size="sm" variant="outline" type="button" onClick={onCancel}>
+          Cancel
+        </Button>
       </div>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Edit Section page
+// ---------------------------------------------------------------------------
 
 export default function EditSectionPage() {
   const { id } = useParams<{ id: string }>();
@@ -217,7 +316,7 @@ export default function EditSectionPage() {
 
   const updateMutation = useMutation({
     mutationFn: (data: unknown) => contentSectionsApi.update(id, data),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); setError(null); },
     onError: (err) => setError(getQueryErrorMessage(err)),
   });
 
@@ -254,9 +353,13 @@ export default function EditSectionPage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim()) {
+      setError('Section name is required.');
+      return;
+    }
     setError(null);
     updateMutation.mutate({
-      name: form.name,
+      name: form.name.trim(),
       type: form.type,
       title: form.title || null,
       subtitle: form.subtitle || null,
@@ -269,6 +372,8 @@ export default function EditSectionPage() {
 
   if (isLoading) return <div className="p-8 text-muted-foreground">Loading…</div>;
   if (!section) return <div className="p-8">Section not found.</div>;
+
+  const sectionSpec = getSectionSpec(form.type);
 
   return (
     <>
@@ -294,54 +399,91 @@ export default function EditSectionPage() {
       />
 
       {error && (
-        <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+        <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+          {error}
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Section settings */}
-        <div className="lg:col-span-1">
+        {/* ── Section settings panel ── */}
+        <div className="lg:col-span-1 space-y-4">
           <form onSubmit={handleSave} className="space-y-4 rounded-xl border bg-card p-5">
             <h2 className="font-semibold">Section Settings</h2>
 
             <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-xs">Name</Label>
-              <Input id="name" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+              <Label htmlFor="name" className="text-xs">Name *</Label>
+              <Input
+                id="name"
+                required
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="type" className="text-xs">Type</Label>
-              <select id="type" value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                {SECTION_TYPES.map((t) => <option key={t} value={t}>{SECTION_TYPE_LABELS[t]}</option>)}
+              <select
+                id="type"
+                value={form.type}
+                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                {SECTION_TYPES.map((t) => (
+                  <option key={t} value={t}>{SECTION_TYPE_LABELS[t]}</option>
+                ))}
               </select>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="title" className="text-xs">Display Title</Label>
-              <Input id="title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="Visible heading" />
+              <Input
+                id="title"
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="Visible heading"
+              />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="subtitle" className="text-xs">Subtitle</Label>
-              <Input id="subtitle" value={form.subtitle} onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))} placeholder="e.g. Starting @ ₹399" />
+              <Input
+                id="subtitle"
+                value={form.subtitle}
+                onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))}
+                placeholder="e.g. Starting @ ₹399"
+              />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="placement" className="text-xs">Placement</Label>
-              <select id="placement" value={form.placement} onChange={(e) => setForm((f) => ({ ...f, placement: e.target.value }))}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                {SECTION_PLACEMENTS.map((p) => <option key={p} value={p}>{PLACEMENT_LABELS[p]}</option>)}
+              <select
+                id="placement"
+                value={form.placement}
+                onChange={(e) => setForm((f) => ({ ...f, placement: e.target.value }))}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                {SECTION_PLACEMENTS.map((p) => (
+                  <option key={p} value={p}>{PLACEMENT_LABELS[p]}</option>
+                ))}
               </select>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">Start (UTC)</Label>
-                <Input type="datetime-local" value={form.startAt} onChange={(e) => setForm((f) => ({ ...f, startAt: e.target.value }))} />
+                <Input
+                  type="datetime-local"
+                  value={form.startAt}
+                  onChange={(e) => setForm((f) => ({ ...f, startAt: e.target.value }))}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">End (UTC)</Label>
-                <Input type="datetime-local" value={form.endAt} onChange={(e) => setForm((f) => ({ ...f, endAt: e.target.value }))} />
+                <Input
+                  type="datetime-local"
+                  value={form.endAt}
+                  onChange={(e) => setForm((f) => ({ ...f, endAt: e.target.value }))}
+                />
               </div>
             </div>
 
@@ -349,19 +491,43 @@ export default function EditSectionPage() {
               {updateMutation.isPending ? 'Saving…' : 'Save Changes'}
             </Button>
           </form>
+
+          {/* Image guide for the current section type (in settings panel) */}
+          <ImageGuide
+            sectionType={form.type}
+            sectionName={form.name}
+            sectionTitle={form.title}
+          />
         </div>
 
-        {/* Items */}
+        {/* ── Items panel ── */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Section Items ({section.items.length})</h2>
+            <div>
+              <h2 className="font-semibold">
+                {sectionSpec?.itemLabel
+                  ? `${sectionSpec.icon} ${section.items.length} ${
+                      sectionSpec.itemLabel
+                    }${section.items.length !== 1 ? 's' : ''}`
+                  : `Section Items (${section.items.length})`}
+              </h2>
+              {sectionSpec?.imageRequired === 'not_required' && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  This section type is auto-populated — no custom items needed.
+                </p>
+              )}
+            </div>
             <Button size="sm" onClick={() => setAddingItem(true)} disabled={addingItem}>
-              <Plus className="mr-1 h-3.5 w-3.5" />Add Item
+              <Plus className="mr-1 h-3.5 w-3.5" />Add {sectionSpec?.itemLabel ?? 'Item'}
             </Button>
           </div>
 
           {addingItem && (
             <ItemForm
+              sectionId={id}
+              sectionType={form.type}
+              sectionName={form.name}
+              sectionTitle={form.title}
               onSave={(data) => addItemMutation.mutate(data)}
               onCancel={() => setAddingItem(false)}
             />
@@ -373,33 +539,43 @@ export default function EditSectionPage() {
                 {editingItemId === item.id ? (
                   <ItemForm
                     initial={item}
+                    sectionId={id}
+                    sectionType={form.type}
+                    sectionName={form.name}
+                    sectionTitle={form.title}
                     onSave={(data) => updateItemMutation.mutate({ itemId: item.id, data })}
                     onCancel={() => setEditingItemId(null)}
                   />
                 ) : (
                   <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
-                    <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground/40 cursor-grab" />
+                    <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground/40" />
                     {item.imageUrl && (
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted">
-                        <Image src={item.imageUrl} alt={item.title ?? ''} fill className="object-cover" sizes="48px" />
-                      </div>
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title ?? ''}
+                        className="h-12 w-20 shrink-0 rounded-md object-cover"
+                        referrerPolicy="no-referrer"
+                      />
                     )}
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{item.title ?? '(Untitled)'}</p>
-                      {item.destinationType && (
-                        <p className="text-xs text-muted-foreground">
-                          {DEST_LABELS[item.destinationType] ?? item.destinationType}
-                          {item.resolvedUrl && <> → <span className="font-mono">{item.resolvedUrl}</span></>}
-                        </p>
-                      )}
+                      <p className="text-xs text-muted-foreground">
+                        {item.destinationType
+                          ? `${DEST_LABELS[item.destinationType] ?? item.destinationType}${
+                              item.resolvedUrl ? ` → ${item.resolvedUrl}` : ''
+                            }`
+                          : 'No destination set'}
+                      </p>
                     </div>
                     {!item.isActive && <Badge variant="secondary">Inactive</Badge>}
-                    <div className="flex gap-1 shrink-0">
+                    <div className="flex shrink-0 gap-1">
                       <Button variant="ghost" size="icon" onClick={() => setEditingItemId(item.id)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
-                        variant="ghost" size="icon"
+                        variant="ghost"
+                        size="icon"
                         className="text-destructive hover:text-destructive"
                         onClick={() => {
                           if (confirm('Delete this item?')) deleteItemMutation.mutate(item.id);
@@ -414,8 +590,18 @@ export default function EditSectionPage() {
             ))}
 
             {section.items.length === 0 && !addingItem && (
-              <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No items yet. Click &quot;Add Item&quot; to add images and destinations.
+              <div className="rounded-xl border border-dashed p-8 text-center">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {sectionSpec?.imageRequired === 'not_required'
+                    ? `${sectionSpec.icon} ${sectionSpec.label} is auto-populated — no items to add.`
+                    : `No ${sectionSpec?.itemLabel ?? 'items'} yet.`}
+                </p>
+                {sectionSpec?.imageRequired !== 'not_required' && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Click &ldquo;Add {sectionSpec?.itemLabel ?? 'Item'}&rdquo; to add your first{' '}
+                    {sectionSpec?.imageRequired === 'required' ? 'image and destination' : 'item'}.
+                  </p>
+                )}
               </div>
             )}
           </div>

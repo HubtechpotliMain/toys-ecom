@@ -3,13 +3,15 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
-import { SECTION_TYPES, SECTION_TYPE_LABELS, SECTION_PLACEMENTS, PLACEMENT_LABELS } from '@repo/types';
+import { SECTION_PLACEMENTS, PLACEMENT_LABELS } from '@repo/types';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { PageHeader } from '@/components/page-header';
 import { contentSectionsApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
+import { SectionTypePicker } from '@/components/cms/SectionTypePicker';
+import { ImageGuide } from '@/components/cms/ImageGuide';
 
 export default function NewSectionPage() {
   const router = useRouter();
@@ -35,9 +37,13 @@ export default function NewSectionPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim()) {
+      setError('Section name is required.');
+      return;
+    }
     setError(null);
     createMutation.mutate({
-      name: form.name,
+      name: form.name.trim(),
       type: form.type,
       title: form.title || null,
       subtitle: form.subtitle || null,
@@ -48,14 +54,17 @@ export default function NewSectionPage() {
 
   return (
     <>
-      <PageHeader title="New Section" description="Create a new merchandising section" />
+      <PageHeader title="New Section" description="Choose a section type and configure the basics. You'll add images and items on the next screen." />
 
       {error && (
-        <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+        <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+          {error}
+        </div>
       )}
 
-      <form onSubmit={handleSubmit} className="max-w-xl space-y-5">
-        <div className="space-y-1.5">
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* ── Section Name ── */}
+        <div className="max-w-xl space-y-1.5">
           <Label htmlFor="name">Section Name *</Label>
           <Input
             id="name"
@@ -63,44 +72,59 @@ export default function NewSectionPage() {
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             placeholder="e.g. Celebrations in Style"
+            autoFocus
           />
+          <p className="text-xs text-muted-foreground">Internal label — not shown to shoppers.</p>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="type">Section Type *</Label>
-          <select
-            id="type"
+        {/* ── Section Type Picker ── */}
+        <div className="space-y-2">
+          <Label>Section Type *</Label>
+          <p className="text-xs text-muted-foreground">
+            Choose the layout and content type for this section.
+          </p>
+          <SectionTypePicker
             value={form.type}
-            onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          >
-            {SECTION_TYPES.map((t) => (
-              <option key={t} value={t}>{SECTION_TYPE_LABELS[t]}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="title">Display Title</Label>
-          <Input
-            id="title"
-            value={form.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder="e.g. Celebrations in Style"
+            onChange={(type) => setForm((f) => ({ ...f, type }))}
           />
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="subtitle">Subtitle / Tagline</Label>
-          <Input
-            id="subtitle"
-            value={form.subtitle}
-            onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))}
-            placeholder="e.g. Starting @ ₹399"
+        {/* ── Image Guide (updates when type changes) ── */}
+        <div className="max-w-2xl">
+          <ImageGuide
+            sectionType={form.type}
+            sectionName={form.name}
+            sectionTitle={form.title}
           />
         </div>
 
-        <div className="space-y-1.5">
+        {/* ── Display Title + Subtitle ── */}
+        <div className="max-w-xl grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="title">Display Title</Label>
+            <Input
+              id="title"
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="e.g. Celebrations in Style"
+            />
+            <p className="text-xs text-muted-foreground">Visible heading above the section.</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="subtitle">Subtitle / Tagline</Label>
+            <Input
+              id="subtitle"
+              value={form.subtitle}
+              onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))}
+              placeholder="e.g. Starting @ ₹399"
+            />
+            <p className="text-xs text-muted-foreground">Optional line below the heading.</p>
+          </div>
+        </div>
+
+        {/* ── Page Placement ── */}
+        <div className="max-w-xs space-y-1.5">
           <Label htmlFor="placement">Page Placement *</Label>
           <select
             id="placement"
@@ -109,14 +133,18 @@ export default function NewSectionPage() {
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             {SECTION_PLACEMENTS.map((p) => (
-              <option key={p} value={p}>{PLACEMENT_LABELS[p]}</option>
+              <option key={p} value={p}>
+                {PLACEMENT_LABELS[p]}
+              </option>
             ))}
           </select>
+          <p className="text-xs text-muted-foreground">Which page will show this section.</p>
         </div>
 
+        {/* ── Actions ── */}
         <div className="flex gap-3 pt-2">
           <Button type="submit" disabled={createMutation.isPending}>
-            {createMutation.isPending ? 'Creating…' : 'Create Section'}
+            {createMutation.isPending ? 'Creating…' : 'Create Section →'}
           </Button>
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
