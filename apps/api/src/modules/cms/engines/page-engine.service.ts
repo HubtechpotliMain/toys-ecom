@@ -58,9 +58,22 @@ export class PageEngineService {
     const blocks = (data.blocks as CmsPageBlock[]) ?? [];
     this.assertBlocks(blocks);
 
-    const slug = String(data.slug ?? slugify(title));
-    const [existing] = await this.repo.findPageBySlug(slug);
-    if (existing) throw new BadRequestException('Slug already exists');
+    // When the caller provides an explicit slug, enforce uniqueness strictly.
+    // When the slug is derived from the title (quick-create flow), auto-suffix
+    // with a timestamp so repeated clicks never fail with "Slug already exists".
+    let slug: string;
+    if (data.slug) {
+      slug = String(data.slug);
+      const [existing] = await this.repo.findPageBySlug(slug);
+      if (existing) throw new BadRequestException('Slug already exists');
+    } else {
+      const base = slugify(title);
+      slug = base;
+      const [existing] = await this.repo.findPageBySlug(slug);
+      if (existing) {
+        slug = `${base}-${Date.now()}`;
+      }
+    }
 
     const [page] = await this.repo.createPage({
       title,

@@ -706,8 +706,8 @@ export const cmsApi = {
 
   getFaqs: () => apiFetch<Faq[]>('/faqs'),
 
-  getPage: (slug: string, params?: { locale?: string; segments?: string; device?: string }) =>
-    apiFetch<CmsPage>(`/cms/pages/${slug}`, { params }),
+  getPage: (slug: string, params?: { locale?: string; segments?: string; device?: string }, opts?: { next?: { revalidate?: number; tags?: string[] } }) =>
+    apiFetch<CmsPage>(`/cms/pages/${slug}`, { params, ...opts }),
 
   getCmsHomepage: (params?: { segments?: string; device?: string }) =>
     apiFetch<CmsPage | null>('/cms/homepage', { params, next: { revalidate: 60, tags: ['homepage', 'cms-homepage'] } }),
