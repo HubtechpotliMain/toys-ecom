@@ -8,8 +8,6 @@
 
 .section {
   overflow-x: clip;
-  background: #ffffff;
-  padding-block: 28px 36px;
 }
 
 /*
@@ -61,31 +59,29 @@
   margin: 0;
   padding: 0;
   display: grid;
-  /* Desktop: 5 columns */
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
+  /* Desktop */
+  grid-template-columns: repeat(var(--cols-desktop, 6), minmax(0, 1fr));
+  gap: 12px;
 }
 
-/* Tablet: 4 columns */
+/* Tablet */
 @media (max-width: 1024px) {
   .staticGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
-}
-
-/* Small tablet: 3 columns */
-@media (max-width: 768px) {
-  .staticGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--cols-tablet, 4), minmax(0, 1fr));
     gap: 12px;
   }
 }
 
-/* Mobile: 3 columns (clean compact grid) */
+/* Mobile */
+@media (max-width: 640px) {
+  .staticGrid {
+    grid-template-columns: repeat(var(--cols-mobile, 2), minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
 @media (max-width: 480px) {
   .staticGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
 }
@@ -95,12 +91,7 @@
   height: 100%;
 }
 
-/* ── Section padding ── */
-@media (min-width: 640px) {
-  .section {
-    padding-block: 36px 44px;
-  }
-}
+
 
 /* ── View All link ── */
 .viewAll {

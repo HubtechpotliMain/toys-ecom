@@ -39,7 +39,7 @@ function mergeUnique(...lists: CardView[][]): CardView[] {
       if (seen.has(product.id)) continue;
       seen.add(product.id);
       out.push(product);
-      if (out.length >= 12) return out;
+      if (out.length >= 10) return out;
     }
   }
   return out;
@@ -97,12 +97,12 @@ function HomepageProductGrid({
   if (!items.length) return null;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
+    <div className="grid grid-cols-2 gap-3 sm:gap-3 md:grid-cols-3 lg:grid-cols-5 md:gap-4 lg:gap-5">
       {items.map((product, i) => (
         <ProductCard
           key={product.id}
           product={toProductCardProduct(product)}
-          priority={i < 3}
+          priority={i < 5}
           showWishlist
           showBadge
           showQuickView

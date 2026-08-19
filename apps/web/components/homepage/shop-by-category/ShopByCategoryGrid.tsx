@@ -1,5 +1,5 @@
 import Link from 'next/link';
-
+import { cn } from '@/lib/utils';
 import { CategoryDestinationCard } from './CategoryDestinationCard';
 import styles from './shop-by-category.module.css';
 import type { HomepageCategoryItem } from './types';
@@ -7,7 +7,8 @@ import type { HomepageCategoryItem } from './types';
 interface ShopByCategoryGridProps {
   categories: HomepageCategoryItem[];
   heading: string;
-  /** Unused — kept for API compatibility with existing CMS data shape */
+  subtitle?: string | null;
+  maxCategories?: number;
   mobileColumns?: number;
   tabletColumns?: number;
   desktopColumns?: number;
@@ -15,28 +16,30 @@ interface ShopByCategoryGridProps {
 
 /**
  * Shop by Category — static CSS Grid.
- *
- * ALL admin-selected categories are rendered directly on the page.
- * No carousel. No horizontal scrolling. No hidden content.
- *
- * Desktop  → 5 columns
- * Tablet   → 3–4 columns
- * Mobile   → 3 columns
- *
- * Rows grow vertically as needed (grid-auto-rows).
+ * Dynamically styled using CSS custom properties for columns.
  */
 export function ShopByCategoryGrid({
   categories,
   heading,
+  subtitle,
+  maxCategories = 10,
+  mobileColumns = 2,
+  tabletColumns = 4,
+  desktopColumns = 5,
 }: ShopByCategoryGridProps) {
-  const visible = categories.slice(0, 24);
+  const visible = categories.slice(0, maxCategories);
 
   return (
     <div>
       <header className={styles.header}>
-        <h2 id="shop-by-category-heading" className={styles.heading}>
-          {heading}
-        </h2>
+        <div className="flex flex-col gap-1">
+          <h2 id="shop-by-category-heading" className={styles.heading}>
+            {heading}
+          </h2>
+          {subtitle && (
+            <p className="text-sm text-muted-foreground">{subtitle}</p>
+          )}
+        </div>
         <Link href="/categories" className={styles.viewAll}>
           View All
           <span className={styles.viewAllArrow} aria-hidden>
@@ -50,10 +53,20 @@ export function ShopByCategoryGrid({
           No categories available right now.
         </p>
       ) : (
-        <ul role="list" className={styles.staticGrid}>
+        <ul
+          role="list"
+          className={styles.staticGrid}
+          style={
+            {
+              '--cols-mobile': mobileColumns,
+              '--cols-tablet': tabletColumns,
+              '--cols-desktop': desktopColumns,
+            } as React.CSSProperties
+          }
+        >
           {visible.map((category, index) => (
             <li key={category.id} className={styles.staticGridItem}>
-              <CategoryDestinationCard category={category} priority={index < 5} />
+              <CategoryDestinationCard category={category} priority={index < desktopColumns} />
             </li>
           ))}
         </ul>

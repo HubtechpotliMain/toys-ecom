@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { ShopByCategoryGrid } from './ShopByCategoryGrid';
 import styles from './shop-by-category.module.css';
 import type { ShopByCategorySectionProps } from './types';
@@ -16,12 +17,14 @@ export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
   return (
     <section
       aria-labelledby="shop-by-category-heading"
-      className={styles.section}
+      className={cn(styles.section, data.padding, data.background)}
     >
       <div className={styles.inner}>
         <ShopByCategoryGrid
           categories={data.categories}
           heading={data.heading}
+          subtitle={data.subtitle}
+          maxCategories={data.maxCategories}
           mobileColumns={data.mobileColumns}
           tabletColumns={data.tabletColumns}
           desktopColumns={data.desktopColumns}
