@@ -262,11 +262,13 @@ export function MediaPickerField({
   value,
   onChange,
   usage,
+  helpText,
 }: {
   label: string;
   value?: string;
   onChange: (url: string, asset?: MediaPickerSelection) => void;
   usage?: MediaPickerProps['usage'];
+  helpText?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -300,8 +302,7 @@ export function MediaPickerField({
             </Button>
           ) : null}
           <p className="max-w-xs text-xs text-muted-foreground">
-            Browse the media library or upload from your computer. Recommended: 1000×1000
-            transparent PNG/WebP.
+            {helpText ?? 'Browse the media library or upload from your computer. Recommended: 1000×1000 transparent PNG/WebP.'}
           </p>
         </div>
       </div>

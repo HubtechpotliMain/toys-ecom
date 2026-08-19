@@ -7,6 +7,7 @@ import {
   contentSections,
   contentSectionItems,
   discoveryDimensions,
+  mediaAssets,
   createDatabase,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
@@ -15,6 +16,11 @@ import { DRIZZLE } from '../../common/constants';
 export class ContentSectionsRepository {
   constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
   private get db() { return this.drizzle.db; }
+
+  async getMediaAsset(id: string) {
+    const [row] = await this.db.select().from(mediaAssets).where(eq(mediaAssets.id, id));
+    return row;
+  }
 
   // ─── Sections ─────────────────────────────────────────────────────────────
 

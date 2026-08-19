@@ -312,9 +312,10 @@ export class ContentSectionsService {
   }
 
   async addItem(sectionId: string, body: unknown): Promise<ContentSectionItemDto> {
-    await this.getSection(sectionId);
+    const section = await this.getSection(sectionId);
     const data = contentSectionItemSchema.parse(body);
     this.validateItemDestination(data);
+    await this.validateItemImage(section['type'] as string, data);
 
     const row = await this.repo.createItem({
       sectionId,
@@ -340,7 +341,7 @@ export class ContentSectionsService {
   }
 
   async updateItem(sectionId: string, itemId: string, body: unknown): Promise<ContentSectionItemDto> {
-    await this.getSection(sectionId);
+    const section = await this.getSection(sectionId);
     const item = await this.repo.getItemById(itemId);
     if (!item || (item as Record<string, unknown>)['sectionId'] !== sectionId) {
       throw new NotFoundException(`Item ${itemId} not found in section ${sectionId}`);
@@ -348,6 +349,7 @@ export class ContentSectionsService {
 
     const data = updateContentSectionItemSchema.parse(body);
     this.validateItemDestination(data);
+    await this.validateItemImage(section['type'] as string, data);
 
     const updated = await this.repo.updateItem(itemId, data as never);
     return mapItem(updated as Record<string, unknown>, resolveDestinationUrl(
@@ -461,14 +463,87 @@ export class ContentSectionsService {
   private validateItemDestination(data: Record<string, unknown>) {
     const destType = data['destinationType'] as string | null | undefined;
     const customUrl = data['customUrl'] as string | null | undefined;
-    if (destType === 'external_url' && customUrl) {
-      try {
-        const u = new URL(customUrl);
-        if (!['https:', 'http:'].includes(u.protocol)) {
-          throw new BadRequestException('External URLs must use http or https protocol');
+    const destId = data['destinationId'] as string | null | undefined;
+
+    if (!destType || destType === 'none') {
+      return;
+    }
+
+    const urlTypes = ['internal_url', 'external_url', 'search'];
+    if (urlTypes.includes(destType)) {
+      if (!customUrl) {
+        throw new BadRequestException({
+          message: ['URL or search query is required'],
+          details: [{ field: 'customUrl', message: 'URL or search query is required for this destination type' }],
+        });
+      }
+      if (destType === 'external_url') {
+        try {
+          const u = new URL(customUrl);
+          if (!['https:', 'http:'].includes(u.protocol)) {
+             throw new Error();
+          }
+        } catch {
+          throw new BadRequestException({
+            message: ['Invalid external URL'],
+            details: [{ field: 'customUrl', message: 'External URLs must be valid and use http or https protocol' }]
+          });
         }
-      } catch {
-        throw new BadRequestException('Invalid external URL');
+      }
+    } else {
+      if (!destId) {
+        throw new BadRequestException({
+          message: ['Destination ID is required'],
+          details: [{ field: 'destinationId', message: 'Destination selection is required' }],
+        });
+      }
+    }
+  }
+
+  private async validateItemImage(sectionType: string, data: Record<string, unknown>) {
+    if (sectionType === 'FLASH_SALE') {
+      if (data['imageAssetId']) {
+        const asset = await this.repo.getMediaAsset(data['imageAssetId'] as string);
+        if (asset) {
+          if (Number(asset.sizeBytes ?? 0) > 1048576) {
+            throw new BadRequestException({
+              message: ['Image file size exceeds 1 MB limit'],
+              details: [{ field: 'imageUrl', message: 'Flash Sale images must be 1 MB or smaller.' }]
+            });
+          }
+          if (asset.width && asset.height) {
+            const ratio = asset.width / asset.height;
+            // Target is 8:3 (2.666). Allow a reasonable tolerance, e.g., 2.3 to 3.0
+            if (ratio < 2.3 || ratio > 3.0) {
+              throw new BadRequestException({
+                message: ['Image aspect ratio is invalid'],
+                details: [{ field: 'imageUrl', message: 'Flash Sale images should be approximately 8:3 (e.g. 1280x480).' }]
+              });
+            }
+          }
+        }
+      }
+
+      if (data['mobileImageAssetId']) {
+        const asset = await this.repo.getMediaAsset(data['mobileImageAssetId'] as string);
+        if (asset) {
+          if (Number(asset.sizeBytes ?? 0) > 838860) { // 800 KB
+            throw new BadRequestException({
+              message: ['Mobile image file size exceeds 800 KB limit'],
+              details: [{ field: 'mobileImageUrl', message: 'Flash Sale mobile images must be 800 KB or smaller.' }]
+            });
+          }
+          if (asset.width && asset.height) {
+            const ratio = asset.width / asset.height;
+            // Target is 2:1 (2.0). Allow tolerance e.g. 1.8 to 2.2
+            if (ratio < 1.8 || ratio > 2.2) {
+              throw new BadRequestException({
+                message: ['Mobile image aspect ratio is invalid'],
+                details: [{ field: 'mobileImageUrl', message: 'Flash Sale mobile images should be approximately 2:1 (e.g. 800x400).' }]
+              });
+            }
+          }
+        }
       }
     }
   }

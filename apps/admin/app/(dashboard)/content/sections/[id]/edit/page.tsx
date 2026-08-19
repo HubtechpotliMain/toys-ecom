@@ -46,6 +46,7 @@ function ItemForm({
   sectionTitle,
   onSave,
   onCancel,
+  errors,
 }: {
   initial?: Partial<ContentSectionItemDto>;
   sectionId: string;
@@ -54,6 +55,7 @@ function ItemForm({
   sectionTitle?: string;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
+  errors?: { field: string; message: string }[];
 }) {
   const [form, setForm] = useState({
     title: initial?.title ?? '',
@@ -73,11 +75,24 @@ function ItemForm({
   const [showGuide, setShowGuide] = useState(false);
   const spec = getSectionSpec(sectionType);
   const needsImage = spec && spec.imageRequired !== 'not_required';
-
   const isUrlDest = ['internal_url', 'external_url', 'search'].includes(form.destinationType);
+
+  const getFieldError = (field: string) => errors?.find(e => e.field === field)?.message;
 
   return (
     <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+      {errors && errors.length > 0 && (
+        <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          <p className="font-semibold mb-1">⚠ Please fix the following:</p>
+          <ul className="list-disc pl-5 space-y-1">
+            {errors.map((e, idx) => (
+              <li key={idx}>
+                <span className="font-medium capitalize">{e.field}</span>: {e.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* ── Image Guide collapsible (only for types that use images) ── */}
       {needsImage && (
@@ -124,7 +139,9 @@ function ItemForm({
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             placeholder="Card label"
+            className={getFieldError('title') ? 'border-destructive' : ''}
           />
+          {getFieldError('title') && <p className="text-[10px] text-destructive">{getFieldError('title')}</p>}
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Subtitle</Label>
@@ -132,24 +149,31 @@ function ItemForm({
             value={form.subtitle}
             onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))}
             placeholder="Optional subtitle"
+            className={getFieldError('subtitle') ? 'border-destructive' : ''}
           />
+          {getFieldError('subtitle') && <p className="text-[10px] text-destructive">{getFieldError('subtitle')}</p>}
         </div>
       </div>
 
       {/* ── Desktop Image ── */}
       {needsImage ? (
-        <MediaPickerField
-          label={`Desktop Image${spec?.imageRequired === 'required' ? ' *' : ''}`}
-          value={form.imageUrl}
-          onChange={(url, asset) =>
-            setForm((f) => ({
-              ...f,
-              imageUrl: url,
-              imageAssetId: asset?.id ?? f.imageAssetId,
-            }))
-          }
-          usage={{ entityType: 'content_section_item', entityId: sectionId, field: 'imageUrl' }}
-        />
+        <div className="space-y-1">
+          <MediaPickerField
+            label={`Desktop Image${spec?.imageRequired === 'required' ? ' *' : ''}`}
+            value={form.imageUrl}
+            helpText={spec?.desktop ? `Browse or upload. Recommended: ${spec.desktop.width}×${spec.desktop.height} px (${spec.desktop.aspectLabel}). Max ${spec.desktop.maxFileSizeMB}MB.` : undefined}
+            onChange={(url, asset) =>
+              setForm((f) => ({
+                ...f,
+                imageUrl: url,
+                imageAssetId: asset?.id ?? f.imageAssetId,
+              }))
+            }
+            usage={{ entityType: 'content_section_item', entityId: sectionId, field: 'imageUrl' }}
+          />
+          {getFieldError('imageUrl') && <p className="text-[10px] text-destructive">{getFieldError('imageUrl')}</p>}
+          {getFieldError('imageAssetId') && <p className="text-[10px] text-destructive">{getFieldError('imageAssetId')}</p>}
+        </div>
       ) : (
         <div className="space-y-1">
           <Label className="text-xs">Image URL (Desktop)</Label>
@@ -157,24 +181,30 @@ function ItemForm({
             value={form.imageUrl}
             onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
             placeholder="https://…"
+            className={getFieldError('imageUrl') ? 'border-destructive' : ''}
           />
+          {getFieldError('imageUrl') && <p className="text-[10px] text-destructive">{getFieldError('imageUrl')}</p>}
         </div>
       )}
 
       {/* ── Mobile Image ── */}
       {needsImage && spec?.mobile ? (
-        <MediaPickerField
-          label="Mobile Image (optional)"
-          value={form.mobileImageUrl}
-          onChange={(url, asset) =>
-            setForm((f) => ({
-              ...f,
-              mobileImageUrl: url,
-              mobileImageAssetId: asset?.id ?? f.mobileImageAssetId,
-            }))
-          }
-          usage={{ entityType: 'content_section_item', entityId: sectionId, field: 'mobileImageUrl' }}
-        />
+        <div className="space-y-1">
+          <MediaPickerField
+            label="Mobile Image (optional)"
+            value={form.mobileImageUrl}
+            helpText={`Browse or upload. Recommended: ${spec.mobile.width}×${spec.mobile.height} px (${spec.mobile.aspectLabel}). Max ${spec.mobile.maxFileSizeMB}MB.`}
+            onChange={(url, asset) =>
+              setForm((f) => ({
+                ...f,
+                mobileImageUrl: url,
+                mobileImageAssetId: asset?.id ?? f.mobileImageAssetId,
+              }))
+            }
+            usage={{ entityType: 'content_section_item', entityId: sectionId, field: 'mobileImageUrl' }}
+          />
+          {getFieldError('mobileImageUrl') && <p className="text-[10px] text-destructive">{getFieldError('mobileImageUrl')}</p>}
+        </div>
       ) : (
         <div className="space-y-1">
           <Label className="text-xs">Mobile Image URL</Label>
@@ -182,7 +212,9 @@ function ItemForm({
             value={form.mobileImageUrl}
             onChange={(e) => setForm((f) => ({ ...f, mobileImageUrl: e.target.value }))}
             placeholder="https://… (optional, falls back to desktop image)"
+            className={getFieldError('mobileImageUrl') ? 'border-destructive' : ''}
           />
+          {getFieldError('mobileImageUrl') && <p className="text-[10px] text-destructive">{getFieldError('mobileImageUrl')}</p>}
         </div>
       )}
 
@@ -192,31 +224,38 @@ function ItemForm({
           <Label className="text-xs">Destination Type</Label>
           <select
             value={form.destinationType}
-            onChange={(e) => setForm((f) => ({ ...f, destinationType: e.target.value }))}
-            className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+            onChange={(e) => setForm((f) => ({ ...f, destinationType: e.target.value, customUrl: '', destinationId: '' }))}
+            className={`w-full rounded-md border bg-background px-3 py-1.5 text-sm ${getFieldError('destinationType') ? 'border-destructive' : 'border-input'}`}
           >
             <option value="">None</option>
             {DESTINATION_TYPES.map((t) => (
               <option key={t} value={t}>{DEST_LABELS[t] ?? t}</option>
             ))}
           </select>
+          {getFieldError('destinationType') && <p className="text-[10px] text-destructive">{getFieldError('destinationType')}</p>}
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">
-            {isUrlDest ? 'URL / Search query' : 'Destination ID (UUID)'}
-          </Label>
-          <Input
-            value={isUrlDest ? form.customUrl : form.destinationId}
-            onChange={(e) => {
-              if (isUrlDest) {
-                setForm((f) => ({ ...f, customUrl: e.target.value, destinationId: '' }));
-              } else {
-                setForm((f) => ({ ...f, destinationId: e.target.value, customUrl: '' }));
-              }
-            }}
-            placeholder={isUrlDest ? '/path or https://…' : 'UUID of target entity'}
-          />
-        </div>
+        
+        {form.destinationType && form.destinationType !== 'none' && (
+          <div className="space-y-1">
+            <Label className="text-xs">
+              {isUrlDest ? 'URL / Search query' : 'Destination ID (UUID)'}
+            </Label>
+            <Input
+              value={isUrlDest ? form.customUrl : form.destinationId}
+              onChange={(e) => {
+                if (isUrlDest) {
+                  setForm((f) => ({ ...f, customUrl: e.target.value, destinationId: '' }));
+                } else {
+                  setForm((f) => ({ ...f, destinationId: e.target.value, customUrl: '' }));
+                }
+              }}
+              placeholder={isUrlDest ? '/path or https://…' : 'UUID of target entity'}
+              className={(isUrlDest ? getFieldError('customUrl') : getFieldError('destinationId')) ? 'border-destructive' : ''}
+            />
+            {isUrlDest && getFieldError('customUrl') && <p className="text-[10px] text-destructive">{getFieldError('customUrl')}</p>}
+            {!isUrlDest && getFieldError('destinationId') && <p className="text-[10px] text-destructive">{getFieldError('destinationId')}</p>}
+          </div>
+        )}
       </div>
 
       {/* ── Badge ── */}
@@ -251,7 +290,23 @@ function ItemForm({
 
       {/* ── Actions ── */}
       <div className="flex gap-2 pt-1">
-        <Button size="sm" type="button" onClick={() => onSave(form as Record<string, unknown>)}>
+        <Button size="sm" type="button" onClick={() => {
+          const payload = {
+            title: form.title || null,
+            subtitle: form.subtitle || null,
+            badge: form.badge || null,
+            imageUrl: form.imageUrl || null,
+            mobileImageUrl: form.mobileImageUrl || null,
+            imageAssetId: form.imageAssetId || null,
+            mobileImageAssetId: form.mobileImageAssetId || null,
+            destinationType: form.destinationType === 'none' || form.destinationType === '' ? null : form.destinationType,
+            destinationId: form.destinationId || null,
+            customUrl: form.customUrl || null,
+            openInNewTab: form.openInNewTab,
+            isActive: form.isActive,
+          };
+          onSave(payload as Record<string, unknown>);
+        }}>
           Save Item
         </Button>
         <Button size="sm" variant="outline" type="button" onClick={onCancel}>
@@ -272,6 +327,7 @@ export default function EditSectionPage() {
   const queryClient = useQueryClient();
 
   const [error, setError] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<{ field: string; message: string }[]>([]);
   const [addingItem, setAddingItem] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
 
@@ -314,41 +370,50 @@ export default function EditSectionPage() {
     queryClient.invalidateQueries({ queryKey: queryKeys.content.sections.all });
   };
 
+  const handleError = (err: any) => {
+    setError(getQueryErrorMessage(err));
+    if (err && typeof err === 'object' && Array.isArray(err.details)) {
+      setFormErrors(err.details);
+    } else {
+      setFormErrors([]);
+    }
+  };
+
   const updateMutation = useMutation({
     mutationFn: (data: unknown) => contentSectionsApi.update(id, data),
-    onSuccess: () => { invalidate(); setError(null); },
-    onError: (err) => setError(getQueryErrorMessage(err)),
+    onSuccess: () => { invalidate(); setError(null); setFormErrors([]); },
+    onError: handleError,
   });
 
   const publishMutation = useMutation({
     mutationFn: () => contentSectionsApi.publish(id),
     onSuccess: invalidate,
-    onError: (err) => setError(getQueryErrorMessage(err)),
+    onError: handleError,
   });
 
   const unpublishMutation = useMutation({
     mutationFn: () => contentSectionsApi.unpublish(id),
     onSuccess: invalidate,
-    onError: (err) => setError(getQueryErrorMessage(err)),
+    onError: handleError,
   });
 
   const addItemMutation = useMutation({
     mutationFn: (data: unknown) => contentSectionsApi.addItem(id, data),
-    onSuccess: () => { invalidate(); setAddingItem(false); },
-    onError: (err) => setError(getQueryErrorMessage(err)),
+    onSuccess: () => { invalidate(); setAddingItem(false); setFormErrors([]); },
+    onError: handleError,
   });
 
   const updateItemMutation = useMutation({
     mutationFn: ({ itemId, data }: { itemId: string; data: unknown }) =>
       contentSectionsApi.updateItem(id, itemId, data),
-    onSuccess: () => { invalidate(); setEditingItemId(null); },
-    onError: (err) => setError(getQueryErrorMessage(err)),
+    onSuccess: () => { invalidate(); setEditingItemId(null); setFormErrors([]); },
+    onError: handleError,
   });
 
   const deleteItemMutation = useMutation({
     mutationFn: (itemId: string) => contentSectionsApi.deleteItem(id, itemId),
     onSuccess: invalidate,
-    onError: (err) => setError(getQueryErrorMessage(err)),
+    onError: handleError,
   });
 
   const handleSave = (e: React.FormEvent) => {
@@ -357,7 +422,14 @@ export default function EditSectionPage() {
       setError('Section name is required.');
       return;
     }
+    if (form.startAt && form.endAt) {
+      if (new Date(form.startAt) >= new Date(form.endAt)) {
+        setError('End date must be after start date.');
+        return;
+      }
+    }
     setError(null);
+    setFormErrors([]);
     updateMutation.mutate({
       name: form.name.trim(),
       type: form.type,
@@ -529,7 +601,8 @@ export default function EditSectionPage() {
               sectionName={form.name}
               sectionTitle={form.title}
               onSave={(data) => addItemMutation.mutate(data)}
-              onCancel={() => setAddingItem(false)}
+              onCancel={() => { setAddingItem(false); setFormErrors([]); setError(null); }}
+              errors={formErrors}
             />
           )}
 
@@ -544,7 +617,8 @@ export default function EditSectionPage() {
                     sectionName={form.name}
                     sectionTitle={form.title}
                     onSave={(data) => updateItemMutation.mutate({ itemId: item.id, data })}
-                    onCancel={() => setEditingItemId(null)}
+                    onCancel={() => { setEditingItemId(null); setFormErrors([]); setError(null); }}
+                    errors={formErrors}
                   />
                 ) : (
                   <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
