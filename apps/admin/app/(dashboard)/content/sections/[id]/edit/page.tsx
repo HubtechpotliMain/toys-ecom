@@ -370,10 +370,11 @@ export default function EditSectionPage() {
     queryClient.invalidateQueries({ queryKey: queryKeys.content.sections.all });
   };
 
-  const handleError = (err: any) => {
+  const handleError = (err: unknown) => {
     setError(getQueryErrorMessage(err));
-    if (err && typeof err === 'object' && Array.isArray(err.details)) {
-      setFormErrors(err.details);
+    const apiError = err as { details?: { field: string; message: string }[] };
+    if (apiError && typeof apiError === 'object' && Array.isArray(apiError.details)) {
+      setFormErrors(apiError.details);
     } else {
       setFormErrors([]);
     }
