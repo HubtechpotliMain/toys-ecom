@@ -1,8 +1,9 @@
 import { catalogApi } from '@/lib/api';
 import { DiscoveryNav } from './DiscoveryNav';
+import type { CategoryNode } from '@/lib/api-types';
 
 export async function ServerDiscoveryNav() {
-  let categories = [];
+  let categories: CategoryNode[] = [];
   try {
     const res = await catalogApi.getHomepageCategories();
     if (res.data?.enabled && res.data.categories.length > 0) {
