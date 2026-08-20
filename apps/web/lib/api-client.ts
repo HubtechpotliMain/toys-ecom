@@ -27,7 +27,10 @@ export interface FetchOptions extends Omit<RequestInit, 'body'> {
 }
 
 function buildUrl(path: string, params?: FetchOptions['params']): string {
-  const url = new URL(path.startsWith('http') ? path : `${API_URL}${path}`);
+  const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+  const urlString = path.startsWith('http') ? path : `${API_URL}${path}`;
+  const url = new URL(urlString, base);
+  
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined && value !== null && value !== '') {
@@ -35,7 +38,10 @@ function buildUrl(path: string, params?: FetchOptions['params']): string {
       }
     }
   }
-  return url.toString();
+  
+  return path.startsWith('http') || API_URL.startsWith('http') 
+    ? url.toString() 
+    : url.pathname + url.search;
 }
 
 export async function apiFetch<T>(
