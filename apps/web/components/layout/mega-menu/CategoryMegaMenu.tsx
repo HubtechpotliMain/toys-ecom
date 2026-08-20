@@ -63,7 +63,11 @@ export function CategoryMegaMenu({ item }: CategoryMegaMenuProps) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div onMouseEnter={() => { cancelClose(); setOpen(true); }} onMouseLeave={scheduleClose}>
+      <div 
+        className="flex shrink-0 items-center"
+        onMouseEnter={() => { cancelClose(); setOpen(true); }} 
+        onMouseLeave={scheduleClose}
+      >
         <PopoverTrigger asChild>
           <button
             type="button"

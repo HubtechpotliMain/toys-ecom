@@ -25,15 +25,19 @@ export function DiscoveryNav() {
       aria-label="Shop discovery"
       className="hidden lg:block border-t border-[#e6d200]/40 bg-[#FFEA00]"
     >
-      <div className="mx-auto flex h-11 max-w-[1800px] items-center px-3 lg:px-6">
+      <div className="mx-auto flex min-h-[44px] max-w-[1800px] items-stretch px-3 lg:px-6">
         {/* Primary discovery — mega menu */}
-        <AllCategoriesMegaMenu />
+        <div className="flex shrink-0 items-center">
+          <AllCategoriesMegaMenu />
+        </div>
 
         {/* Divider */}
-        <span className="mx-1 h-4 w-px bg-[#111827]/15" aria-hidden />
+        <div className="flex shrink-0 items-center px-1">
+          <span className="h-4 w-px bg-[#111827]/15" aria-hidden />
+        </div>
 
         {/* Dynamic Category Nav Items */}
-        <div className="flex flex-1 items-center overflow-hidden">
+        <div className="flex flex-1 flex-wrap items-center">
           {categories.map((category) => (
             <CategoryMegaMenu key={category.id} item={category} />
           ))}

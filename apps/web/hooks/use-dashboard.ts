@@ -6,13 +6,13 @@ import { queryKeys } from '@/lib/query-keys';
 import { useQuery } from '@tanstack/react-query';
 
 export function useDashboard() {
-  const { token, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   return useQuery({
     queryKey: queryKeys.dashboard,
     queryFn: async () => {
-      const res = await accountApi.getDashboard(token!);
+      const res = await accountApi.getDashboard('');
       return res.data;
     },
-    enabled: isAuthenticated && !!token,
+    enabled: isAuthenticated,
   });
 }

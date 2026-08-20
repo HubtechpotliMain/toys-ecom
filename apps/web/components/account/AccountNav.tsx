@@ -24,17 +24,17 @@ import { clientAuth } from '@/lib/auth-client';
 import { useAuth } from '@/hooks/use-auth';
 
 const NAV_ITEMS = [
-  { href: '/account', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { href: '/account', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/account/orders', label: 'Orders', icon: Package },
   { href: '/account/returns', label: 'Returns', icon: RotateCcw },
-  { href: '/account/notifications', label: 'Notifications', icon: Bell },
-  { href: '/account/reviews', label: 'My reviews', icon: Star },
-  { href: '/account/loyalty', label: 'Loyalty', icon: Gift },
-  { href: '/account/profile', label: 'Profile', icon: User },
-  { href: '/account/security', label: 'Security', icon: Shield },
-  { href: '/account/addresses', label: 'Addresses', icon: MapPin },
   { href: '/account/wishlist', label: 'Wishlist', icon: Heart },
-  { href: '/account/support', label: 'Support', icon: LifeBuoy },
+  { href: '/account/addresses', label: 'Addresses', icon: MapPin },
+  { href: '/account/loyalty', label: 'Loyalty & Offers', icon: Gift },
+  { href: '/account/reviews', label: 'My reviews', icon: Star },
+  { href: '/account/profile', label: 'Profile', icon: User },
+  { href: '/account/notifications', label: 'Notifications', icon: Bell },
+  { href: '/account/security', label: 'Security', icon: Shield },
+  { href: '/account/support', label: 'Help & Support', icon: LifeBuoy },
   { href: '/account/settings', label: 'Settings', icon: Settings },
 ];
 
