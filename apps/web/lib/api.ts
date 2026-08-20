@@ -78,7 +78,7 @@ export const catalogApi = {
     ),
 
   getCategories: () => apiFetch<Category[]>('/categories'),
-  getCategoryTree: () => apiFetch<CategoryNode[]>('/categories/tree'),
+  getCategoryTree: (options?: FetchOptions) => apiFetch<CategoryNode[]>('/categories/tree', options),
 
   /** slug -> Google Product Category path, maintained server-side (apps/api google-product-taxonomy.ts) */
   getGoogleProductTaxonomy: () => apiFetch<Record<string, string>>('/catalog/google-product-taxonomy'),

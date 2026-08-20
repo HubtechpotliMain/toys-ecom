@@ -19,10 +19,14 @@ export class CatalogController {
   getGoogleProductTaxonomy() { return GOOGLE_PRODUCT_CATEGORY_MAP; }
 
   @Public() @Get('categories/tree') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
-  listCategoryTree() { return this.catalog.listCategoryTree(); }
+  listCategoryTree(@Query('slugs') slugs?: string) { 
+    return this.catalog.listCategoryTree(slugs?.split(',').map(s => s.trim()).filter(Boolean)); 
+  }
 
   @Public() @Get('categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
-  listCategories() { return this.catalog.listCategories(); }
+  listCategories(@Query('slugs') slugs?: string) {
+    return this.catalog.listCategories(slugs?.split(',').map(s => s.trim()).filter(Boolean));
+  }
   @Public() @Get('categories/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   getCategory(@Param('slug') slug: string, @Query() q: CategoryProductsQueryDto) {
     return this.catalog.getCategory(slug, q);

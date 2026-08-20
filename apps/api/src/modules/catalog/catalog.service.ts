@@ -69,12 +69,14 @@ export class CatalogService {
     });
   }
 
-  listCategories() {
-    return this.catalogCache.getOrSet('categories', CACHE_TTL.LONG, () => this.repo.listCategories());
+  listCategories(slugs?: string[]) {
+    const key = slugs?.length ? `categories:${slugs.join(',')}` : 'categories';
+    return this.catalogCache.getOrSet(key, CACHE_TTL.LONG, () => this.repo.listCategories(slugs));
   }
 
-  listCategoryTree() {
-    return this.catalogCache.getOrSet('category_tree', CACHE_TTL.LONG, () => this.repo.listCategoryTree());
+  listCategoryTree(slugs?: string[]) {
+    const key = slugs?.length ? `category_tree:${slugs.join(',')}` : 'category_tree';
+    return this.catalogCache.getOrSet(key, CACHE_TTL.LONG, () => this.repo.listCategoryTree(slugs));
   }
   listCategoriesWithCounts(limit?: number) { return this.repo.listCategoriesWithCounts(limit); }
 

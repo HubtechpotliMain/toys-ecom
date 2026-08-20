@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { MapPin } from 'lucide-react';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
@@ -15,7 +15,7 @@ import { DiscoveryNav } from '@/components/layout/DiscoveryNav';
  * 2. yellow discovery nav (All Categories, By Age, By Price, Brands, quick links)
  * 3. compact promo strip
  */
-export function HeaderDesktop() {
+export function HeaderDesktop({ discoveryNav }: { discoveryNav?: React.ReactNode }) {
   return (
     <div className="hidden border-b border-mp-border bg-mp-surface-base lg:block">
       <div className="container mx-auto flex h-16 items-center gap-mp-10 px-mp-9">
@@ -37,7 +37,7 @@ export function HeaderDesktop() {
         </div>
       </div>
 
-      <DiscoveryNav />
+      {discoveryNav || <DiscoveryNav />}
 
       <PromoStrip />
     </div>

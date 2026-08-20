@@ -35,17 +35,26 @@ export class CatalogRepository {
   ) {}
   private get db() { return this.drizzle.db; }
 
-  listCategories() { return this.db.select().from(categories).where(and(isNull(categories.deletedAt), eq(categories.isActive, true))).orderBy(asc(categories.sortOrder)); }
+  listCategories(slugs?: string[]) { 
+    const conditions = [isNull(categories.deletedAt), eq(categories.isActive, true)];
+    if (slugs?.length) conditions.push(inArray(categories.slug, slugs));
+    return this.db.select().from(categories).where(and(...conditions)).orderBy(asc(categories.sortOrder)); 
+  }
 
-  async listCategoryTree() {
-    const [cats, subcats] = await Promise.all([
-      this.listCategories(),
-      this.db
-        .select()
-        .from(subcategories)
-        .where(and(isNull(subcategories.deletedAt), eq(subcategories.isActive, true)))
-        .orderBy(asc(subcategories.sortOrder)),
-    ]);
+  async listCategoryTree(slugs?: string[]) {
+    const cats = await this.listCategories(slugs);
+    if (cats.length === 0) return [];
+    
+    const subcats = await this.db
+      .select()
+      .from(subcategories)
+      .where(and(
+        isNull(subcategories.deletedAt), 
+        eq(subcategories.isActive, true),
+        inArray(subcategories.categoryId, cats.map(c => c.id))
+      ))
+      .orderBy(asc(subcategories.sortOrder));
+      
     return cats.map((cat) => ({
       ...cat,
       subcategories: subcats.filter((sub) => sub.categoryId === cat.id),
