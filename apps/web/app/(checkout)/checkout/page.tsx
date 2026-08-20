@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { CheckoutShell } from '@/components/checkout/CheckoutShell';
 
@@ -11,7 +12,9 @@ export default function CheckoutPage() {
   return (
     <>
       <PageHeader title="Checkout" description="Secure checkout in a few simple steps" />
-      <CheckoutShell />
+      <Suspense fallback={<div className="py-12 text-center text-muted-foreground">Loading checkout...</div>}>
+        <CheckoutShell />
+      </Suspense>
     </>
   );
 }

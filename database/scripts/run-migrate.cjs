@@ -22,6 +22,7 @@ function resolveMigrationsFolder() {
 }
 
 async function ensureCriticalSchema(client) {
+  await client.unsafe("SET client_min_messages = 'WARNING';");
   // Brands CRUD + public listBrands / homepage require this column (migration 0050).
   await client.unsafe(`
     ALTER TABLE "brands" ADD COLUMN IF NOT EXISTS "sort_order" integer DEFAULT 0 NOT NULL;
