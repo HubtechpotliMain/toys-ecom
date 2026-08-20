@@ -71,22 +71,31 @@ export class EmailService {
     }
   }
 
+  private async dispatch(name: string, data: Record<string, string>) {
+    if (this.queue.enabled) {
+      await this.queue.addJob(QUEUE_NAMES.EMAIL, name, data);
+    } else {
+      // Process directly in the background if Redis/BullMQ is not available
+      this.processEmailJob(name, data).catch((err) => console.error('[Email fallback failed]', err));
+    }
+  }
+
   async sendOtpEmail(to: string, code: string) {
-    await this.queue.addJob(QUEUE_NAMES.EMAIL, 'otp', { to, subject: 'Your verification code', code });
+    await this.dispatch('otp', { to, subject: 'Your verification code', code });
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
     const resetUrl = `${this.config.apiUrl}/v1/auth/reset-password?token=${token}`;
-    await this.queue.addJob(QUEUE_NAMES.EMAIL, 'password-reset', { to, resetUrl });
+    await this.dispatch('password-reset', { to, resetUrl });
   }
 
   async sendVerificationEmail(to: string, token: string) {
     const verifyUrl = `${this.config.apiUrl}/v1/auth/verify-email?token=${token}`;
-    await this.queue.addJob(QUEUE_NAMES.EMAIL, 'verify-email', { to, verifyUrl });
+    await this.dispatch('verify-email', { to, verifyUrl });
   }
 
   async sendMagicLinkEmail(to: string, magicUrl: string) {
-    await this.queue.addJob(QUEUE_NAMES.EMAIL, 'magic-link', {
+    await this.dispatch('magic-link', {
       to,
       subject: 'Your sign-in link',
       magicUrl,
