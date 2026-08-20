@@ -15,6 +15,8 @@ export function CheckoutFailureClient() {
   const orderNumber = params.get('order');
   const orderId = useCheckoutStore((s) => s.orderId);
   const guestEmail = useCheckoutStore((s) => s.guestEmail);
+  const buyNowVariantId = useCheckoutStore((s) => s.buyNowVariantId);
+  const buyNowQuantity = useCheckoutStore((s) => s.buyNowQuantity);
   const [retrying, setRetrying] = useState(false);
 
   const retryPayment = async () => {
@@ -23,7 +25,7 @@ export function CheckoutFailureClient() {
     try {
       const token = clientAuth.getAccessToken();
       const guestId = clientAuth.ensureGuestId();
-      const session = await paymentApi.createSession(orderId, guestEmail || undefined, token, guestId);
+      const session = await paymentApi.createSession(orderId, guestEmail || undefined, buyNowVariantId || undefined, buyNowQuantity || undefined, token, guestId);
       if (session.data?.paymentSessionId) {
         const mode = process.env.NEXT_PUBLIC_CASHFREE_ENV === 'production' ? 'production' : 'sandbox';
         const { load } = await import('@cashfreepayments/cashfree-js');
