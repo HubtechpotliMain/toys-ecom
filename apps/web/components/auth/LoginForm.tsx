@@ -79,7 +79,6 @@ export function LoginForm() {
       }
       
       router.push(redirect);
-      router.refresh();
     } else {
       setError(res.error || 'Invalid OTP');
     }

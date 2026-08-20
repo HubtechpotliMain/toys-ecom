@@ -13,6 +13,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // If already logged in, redirect away from auth pages
+  if ((pathname === '/login' || pathname === '/register') && hasToken) {
+    const redirectUrl = request.nextUrl.searchParams.get('redirect') || '/account';
+    return NextResponse.redirect(new URL(redirectUrl, request.url));
+  }
+
   // Assign a guest_id before the request reaches any Server Component.
   // `cookies().set()` is only valid inside a Server Action or Route Handler —
   // apps/web/lib/auth-server.ts's ensureGuestId() was calling it from plain
