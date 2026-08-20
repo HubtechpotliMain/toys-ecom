@@ -49,9 +49,9 @@ async function handleProxy(req: NextRequest) {
       statusText: response.statusText,
       headers: resHeaders,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, error: { message: err.message || 'Proxy Error' } },
+      { success: false, error: { message: err instanceof Error ? err.message : 'Proxy Error' } },
       { status: 500 }
     );
   }

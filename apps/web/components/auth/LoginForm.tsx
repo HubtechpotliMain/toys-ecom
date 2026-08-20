@@ -73,7 +73,7 @@ export function LoginForm() {
       // Now merge cart
       if (res.tokens) {
         clientAuth.setGuestId(clientAuth.ensureGuestId()); // Ensure guest ID is set before merge
-        await mergeCommerceOnLogin((res.tokens as any).accessToken);
+        await mergeCommerceOnLogin((res.tokens as { accessToken: string }).accessToken);
         await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         await queryClient.invalidateQueries({ queryKey: queryKeys.wishlist });
       }

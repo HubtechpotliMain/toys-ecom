@@ -264,8 +264,8 @@ export function TrustedBrandsJunction({
     return data ?? { ...DEFAULT_TRUSTED_BRANDS_CONFIG, row1: [], row2: [] };
   }, [data, fallbackBrands]);
 
-  const row1 = config.row1 ?? [];
-  const row2 = config.dualRow ? (config.row2 ?? []) : [];
+  const row1 = useMemo(() => config.row1 ?? [], [config.row1]);
+  const row2 = useMemo(() => config.dualRow ? (config.row2 ?? []) : [], [config.dualRow, config.row2]);
   const mobileRow = useMemo(() => {
     const seen = new Set<string>();
     const merged: TrustedBrandCard[] = [];

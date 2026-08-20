@@ -53,7 +53,7 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
       const guestId = clientAuth.getGuestId();
       if (guestId) {
         // Safe trigger merge, backend owns authoritative outcome
-        await cartApi.merge(guestId, (res.tokens as any).accessToken).catch(() => {});
+        await cartApi.merge(guestId, (res.tokens as { accessToken: string }).accessToken).catch(() => {});
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.cart });
       router.refresh();
