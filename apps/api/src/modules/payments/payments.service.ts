@@ -13,6 +13,8 @@ const WEBHOOK_MAX_AGE_SECONDS = 300;
 /** Timeout for Cashfree API calls in milliseconds. */
 const CF_TIMEOUT_MS = 15_000;
 
+import { CartService } from '../cart/cart.service';
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -22,6 +24,7 @@ export class PaymentsService {
     private readonly orders: OrdersRepository,
     private readonly orderEngine: OrderEngineService,
     private readonly checkout: CheckoutService,
+    private readonly cart: CartService,
     private readonly config: AppConfigService,
     private readonly velocity: VelocityEngineService,
   ) {}
@@ -65,7 +68,7 @@ export class PaymentsService {
     }
   }
 
-  async createPaymentSession(orderId: string, userId?: string, guestEmail?: string) {
+  async createPaymentSession(orderId: string, userId?: string, guestEmail?: string, buyNowVariantId?: string, buyNowQuantity?: number) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     this.assertOrderAccess(order, userId, guestEmail);
@@ -87,12 +90,35 @@ export class PaymentsService {
     const attemptSuffix = existingTxn ? `_r${Date.now()}` : '';
     const cfOrderId = `cf_${order.orderNumber}${attemptSuffix}`;
 
-    const shipping = order.shippingAddress as { email?: string; phone?: string };
+    const shipping = order.shippingAddress as { email?: string; phone?: string; postalCode?: string };
     const customerEmail = guestEmail ?? order.guestEmail ?? shipping.email ?? 'customer@example.com';
+
+    // Revalidate cart total before payment creation to prevent stale checkout totals
+    // Crucially respect the context (Buy Now vs Persistent Cart)
+    const pincode = shipping?.postalCode;
+    const cart = buyNowVariantId
+      ? await this.cart.previewBuyNowCart(
+          buyNowVariantId,
+          buyNowQuantity || 1,
+          userId,
+          order.guestId ?? undefined,
+          { couponCode: order.couponId ?? undefined, pincode }
+        )
+      : await this.cart.previewCart(userId, order.guestId ?? undefined, {
+          couponCode: order.couponId ?? undefined,
+          pincode,
+        });
+    const revalidatedTotal = parseFloat(cart.totals?.grandTotal || order.totalAmount);
+    
+    // Update order if price changed
+    if (revalidatedTotal !== parseFloat(order.totalAmount)) {
+       await this.orders.update(orderId, { totalAmount: revalidatedTotal.toFixed(2) });
+       order.totalAmount = revalidatedTotal.toFixed(2);
+    }
 
     const body = {
       order_id: cfOrderId,
-      order_amount: parseFloat(order.totalAmount),
+      order_amount: revalidatedTotal,
       order_currency: order.currency,
       customer_details: {
         customer_id: userId ?? order.guestId ?? order.id,

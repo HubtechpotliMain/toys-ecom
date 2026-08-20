@@ -120,7 +120,28 @@ export class AuthController {
   ) {
     const token =
       body.refreshToken || (req.cookies?.[AuthCookieService.REFRESH_COOKIE] as string | undefined);
-    const result = await this.auth.logout(user.sub, token);
+    
+    // Explicitly require a token to log out a single session.
+    // If we want to log out all sessions, we should use the logout-all endpoint.
+    if (token) {
+      const result = await this.auth.logout(user.sub, token);
+      this.cookies.clearCustomerCookies(res);
+      return result;
+    }
+    
+    // Fallback if no token was provided but they want to log out
+    this.cookies.clearCustomerCookies(res);
+    return { message: 'Logged out successfully (client only)' };
+  }
+
+  @ApiBearerAuth()
+  @Post('logout-all')
+  async logoutAll(
+    @CurrentUser() user: JwtPayload,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // Calling logout without a refresh token revokes all sessions
+    const result = await this.auth.logout(user.sub);
     this.cookies.clearCustomerCookies(res);
     return result;
   }
@@ -143,6 +164,20 @@ export class AuthController {
   @Post('otp/verify')
   verifyOtp(@Body() dto: OtpVerifyDto) {
     return this.auth.verifyOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Post('otp/verify-login')
+  async verifyLoginOtp(
+    @Body() dto: OtpVerifyDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.verifyLoginOtp(dto, { ip, userAgent: req.headers['user-agent'] });
+    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    return result;
   }
 
   @Public()

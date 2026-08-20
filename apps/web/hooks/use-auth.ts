@@ -2,12 +2,18 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/lib/api';
-import { useAuthStore } from '@/lib/auth-store';
+import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
+import { useEffect, useState } from 'react';
 
 export function useAuth() {
-  const token = useAuthStore((state) => state.accessToken);
-  const hasHydrated = useAuthStore((state) => state.hasHydrated);
+  const [token, setToken] = useState<string | null>(null);
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  useEffect(() => {
+    setToken(clientAuth.getAccessToken());
+    setHasHydrated(true);
+  }, []);
 
   const query = useQuery({
     queryKey: queryKeys.me,
@@ -22,8 +28,6 @@ export function useAuth() {
 
   return {
     user: query.data ?? null,
-    // True while the boot-time session restore hasn't settled yet, or while
-    // we're actively confirming a restored token against /users/me.
     isLoading: !hasHydrated || (!!token && query.isLoading),
     isAuthenticated: !!query.data,
     hasHydrated,

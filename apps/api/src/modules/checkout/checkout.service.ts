@@ -137,14 +137,26 @@ export class CheckoutService {
       couponCode?: string;
       pincode?: string;
       giftWrap?: boolean;
+      buyNowVariantId?: string;
+      buyNowQuantity?: number;
     },
   ): Promise<CheckoutValidation> {
     const pincode = input.pincode ?? String((input.shippingAddress as { postalCode?: string }).postalCode ?? '');
-    const cart = await this.cart.previewCart(userId, guestId, {
-      couponCode: input.couponCode,
-      pincode,
-      giftWrap: input.giftWrap,
-    });
+    
+    const cart = input.buyNowVariantId
+      ? await this.cart.previewBuyNowCart(
+          input.buyNowVariantId,
+          input.buyNowQuantity || 1,
+          userId,
+          guestId,
+          { couponCode: input.couponCode, pincode, giftWrap: input.giftWrap }
+        )
+      : await this.cart.previewCart(userId, guestId, {
+          couponCode: input.couponCode,
+          pincode,
+          giftWrap: input.giftWrap,
+        });
+
     if (!cart.items.length) throw new BadRequestException('Cart is empty');
 
     for (const item of cart.items) {
@@ -210,6 +222,8 @@ export class CheckoutService {
       couponCode: input.couponCode,
       pincode,
       giftWrap: input.giftWrap,
+      buyNowVariantId: input.buyNowVariantId,
+      buyNowQuantity: input.buyNowQuantity,
     });
 
     const cart = validation.cart;
@@ -275,7 +289,7 @@ export class CheckoutService {
     await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never);
     await this.orderEngine.recordCreated(order!.id, 'Order created — inventory reserved');
 
-    if (input.giftMessage || input.giftWrap) {
+    if (!input.buyNowVariantId && (input.giftMessage || input.giftWrap)) {
       await this.cart.updateMeta(
         { giftMessage: input.giftMessage, giftWrap: input.giftWrap },
         userId,

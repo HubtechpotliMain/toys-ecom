@@ -35,6 +35,8 @@ export const checkoutValidateSchema = z.object({
   couponCode: z.string().optional(),
   pincode: z.string().optional(),
   giftWrap: z.boolean().optional(),
+  buyNowVariantId: z.string().uuid().optional(),
+  buyNowQuantity: z.number().int().min(1).optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -48,6 +50,8 @@ export const createOrderSchema = z.object({
   giftWrap: z.boolean().optional(),
   giftMessage: z.string().max(500).optional(),
   pincode: z.string().optional(),
+  buyNowVariantId: z.string().uuid().optional(),
+  buyNowQuantity: z.number().int().min(1).optional(),
 });
 
 export const checkoutStepSchema = z.enum(['address', 'delivery', 'payment', 'review']);

@@ -5,9 +5,9 @@ const GUEST_ID_COOKIE = 'guest_id';
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get('refresh_token')?.value;
+  const hasToken = request.cookies.has('access_token') || request.cookies.has('refresh_token');
 
-  if (pathname.startsWith('/account') && !token) {
+  if (pathname.startsWith('/account') && !hasToken) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);

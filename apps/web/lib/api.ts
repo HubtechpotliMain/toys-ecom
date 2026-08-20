@@ -327,12 +327,12 @@ export const checkoutApi = {
 };
 
 export const paymentApi = {
-  createSession: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+  createSession: (orderId: string, guestEmail?: string, buyNowVariantId?: string, buyNowQuantity?: number, token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) =>
         apiFetch<PaymentSessionResponse>(`/payments/session/${orderId}`, {
           method: 'POST',
-          body: { guestEmail },
+          body: { guestEmail, buyNowVariantId, buyNowQuantity },
           token: t,
           guestId: g,
         }),

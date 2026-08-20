@@ -47,13 +47,9 @@ export function AccountNav({ currentPath }: AccountNavProps) {
   const { token } = useAuth();
 
   const handleLogout = async () => {
-    try {
-      if (token) await authApi.logout(token);
-    } finally {
-      clientAuth.clearTokens();
-      router.push('/login');
-      router.refresh();
-    }
+    await import('@/app/actions/auth').then(m => m.logoutAction());
+    router.push('/login');
+    router.refresh();
   };
 
   return (

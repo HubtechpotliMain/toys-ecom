@@ -31,6 +31,8 @@ export function useCheckout() {
           couponCode: store.couponCode || undefined,
           pincode: store.pincode || store.shippingAddress.postalCode,
           giftWrap: store.giftWrap,
+          buyNowVariantId: store.buyNowVariantId || undefined,
+          buyNowQuantity: store.buyNowQuantity || undefined,
         },
         token,
         guestId,
@@ -57,6 +59,8 @@ export function useCheckout() {
         giftWrap: store.giftWrap,
         giftMessage: store.giftMessage || undefined,
         pincode: store.pincode || store.shippingAddress.postalCode,
+        buyNowVariantId: store.buyNowVariantId || undefined,
+        buyNowQuantity: store.buyNowQuantity || undefined,
       };
       const res = await checkoutApi.createOrder(input, token, guestId);
       if (!res.data) throw new Error('Failed to create order');
@@ -90,6 +94,8 @@ export function useCheckout() {
     const session = await paymentApi.createSession(
       order.id,
       store.guestEmail || undefined,
+      store.buyNowVariantId || undefined,
+      store.buyNowQuantity || undefined,
       token,
       guestId,
     );

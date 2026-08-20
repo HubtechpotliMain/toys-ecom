@@ -78,8 +78,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
 
   const handleBuyNow = () => {
     if (!selectedVariantId || !variantInStock(selectedVariant)) return;
-    addItem({ variantId: selectedVariantId, quantity });
-    router.push('/checkout');
+    router.push(`/checkout?buyNowVariantId=${selectedVariantId}&buyNowQuantity=${quantity}`);
   };
 
   const handleWishlist = () => {

@@ -18,6 +18,8 @@ import { CheckoutProgress } from './CheckoutProgress';
 import { CheckoutOrderSummary } from './CheckoutOrderSummary';
 import { CartTrustStrip } from '@/components/cart/CartTrustStrip';
 import { useAuth } from '@/hooks/use-auth';
+import { useSearchParams } from 'next/navigation';
+import { CheckoutAuthInline } from './CheckoutAuthInline';
 
 const addressFormSchema = z.object({
   shippingAddress: addressSchema,
@@ -44,11 +46,24 @@ export function CheckoutShell() {
     },
   });
 
+  const searchParams = useSearchParams();
+  const buyNowVariantId = searchParams.get('buyNowVariantId');
+  const buyNowQuantity = searchParams.get('buyNowQuantity');
+
   useEffect(() => {
-    if (!cart?.items.length && checkout.step === 'address') {
+    if (buyNowVariantId) {
+      checkout.setBuyNow(buyNowVariantId, buyNowQuantity ? parseInt(buyNowQuantity, 10) : 1);
+    } else {
+      checkout.setBuyNow(null, null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyNowVariantId, buyNowQuantity]);
+
+  useEffect(() => {
+    if (!buyNowVariantId && !cart?.items.length && checkout.step === 'address') {
       router.replace('/cart');
     }
-  }, [cart, checkout.step, router]);
+  }, [cart, checkout.step, router, buyNowVariantId]);
 
   const lookupPin = async (pin: string) => {
     if (pin.length !== 6) return;
@@ -113,24 +128,29 @@ export function CheckoutShell() {
     }
   };
 
-  if (!cart?.items.length) {
+  if (!buyNowVariantId && !cart?.items.length) {
     return <p className="text-center text-muted-foreground">Your cart is empty.</p>;
   }
 
   return (
     <div className="grid gap-8 lg:grid-cols-3">
-      <div className="lg:col-span-2">
-        <CheckoutProgress current={checkout.step} />
-        {checkout.step === 'address' && (
-          <Card>
-            <CardHeader><CardTitle>Shipping address</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              {!isAuthenticated && (
-                <div className="sm:col-span-2 space-y-2">
-                  <Label htmlFor="guestEmail">Email</Label>
-                  <Input id="guestEmail" type="email" {...form.register('guestEmail')} />
-                </div>
-              )}
+      <div className="lg:col-span-2 space-y-6">
+        
+        {!isAuthenticated ? (
+          <CheckoutAuthInline onAuthenticated={() => checkout.setStep('address')} />
+        ) : (
+          <div className="space-y-6">
+            <div className="flex items-center gap-2 text-sm text-joy-700 font-medium">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-joy-100 text-joy-700">✓</span>
+              Signed in securely
+            </div>
+
+            <CheckoutProgress current={checkout.step} />
+            
+            {checkout.step === 'address' && (
+              <Card>
+                <CardHeader><CardTitle>Shipping address</CardTitle></CardHeader>
+                <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2 space-y-2">
                 <Label>Full name</Label>
                 <Input {...form.register('shippingAddress.fullName')} />
@@ -159,14 +179,9 @@ export function CheckoutShell() {
                 <Label>State</Label>
                 <Input {...form.register('shippingAddress.state')} />
               </div>
-              {!isAuthenticated && (
-                <p className="sm:col-span-2 text-sm text-muted-foreground">
-                  Already have an account? <Link href="/login" className="text-joy-700 underline">Sign in</Link>
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
+              </CardContent>
+            </Card>
+          )}
         {checkout.step === 'delivery' && (
           <Card>
             <CardHeader><CardTitle>Delivery</CardTitle></CardHeader>
@@ -255,10 +270,13 @@ export function CheckoutShell() {
               : 'Continue'}
           </Button>
         </div>
+          </div>
+        )}
+        
         <CartTrustStrip />
       </div>
       <div className="lg:sticky lg:top-24 lg:self-start">
-        <CheckoutOrderSummary cart={checkout.validation?.cart ?? cart} validation={checkout.validation} />
+        <CheckoutOrderSummary cart={(checkout.validation?.cart ?? cart)!} validation={checkout.validation} />
       </div>
     </div>
   );

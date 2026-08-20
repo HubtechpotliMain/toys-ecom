@@ -1,29 +1,31 @@
 import type { AuthTokens } from '@repo/types';
-import { getAccessToken, useAuthStore } from './auth-store';
 
 const GUEST_ID_KEY = 'guest_id';
 
-export function generateGuestId(): string {
-  return `guest_${crypto.randomUUID()}`;
+function generateGuestId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'guest_' + Math.random().toString(36).substring(2, 15);
 }
 
-function getCookie(name: string): string | null {
+function getBrowserCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+  return match ? decodeURIComponent(match[2]!) : null;
 }
 
 export const clientAuth = {
   getAccessToken(): string | null {
-    return getAccessToken();
+    return null; // Handled by HttpOnly cookies via proxy
   },
 
   getCsrfToken(): string | null {
-    return getCookie('csrf_token');
+    return getBrowserCookie('csrf_token');
   },
 
   getGuestId(): string | null {
-    return getCookie(GUEST_ID_KEY);
+    return getBrowserCookie(GUEST_ID_KEY);
   },
 
   setGuestId(guestId: string): void {
@@ -37,14 +39,6 @@ export const clientAuth = {
     const guestId = generateGuestId();
     clientAuth.setGuestId(guestId);
     return guestId;
-  },
-
-  setTokens(tokens: AuthTokens): void {
-    useAuthStore.getState().setAccessToken(tokens.accessToken);
-  },
-
-  clearTokens(): void {
-    useAuthStore.getState().clear();
   },
 };
 

@@ -1,6 +1,8 @@
 import type { ApiResponse } from '@repo/types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+const API_URL = typeof window !== 'undefined' 
+  ? '/api/proxy' 
+  : (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1');
 
 export class ApiClientError extends Error {
   constructor(

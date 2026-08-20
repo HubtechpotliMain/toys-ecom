@@ -117,7 +117,7 @@ export class CartService {
     };
   }
 
-  private async buildTotals(
+  async buildTotals(
     items: CartItem[],
     cart: { couponCode?: string | null; giftWrap?: boolean },
     userId?: string,
@@ -241,6 +241,60 @@ export class CartService {
       await this.repo.updateCart(cartRow.id, { couponCode: input.couponCode.toUpperCase() });
     }
     return this.assembleCart(userId, guestId, input.pincode);
+  }
+
+  async previewBuyNowCart(
+    variantId: string,
+    quantity: number,
+    userId: string | undefined,
+    guestId: string | undefined,
+    input: CartPreviewInput
+  ): Promise<Cart> {
+    const [row] = await this.repo.getVariantWithProduct(variantId);
+    if (!row) throw new NotFoundException('Variant not found');
+    
+    if (row.product.status !== 'active') throw new BadRequestException('Product is not active');
+    if (!row.variant.isActive) throw new BadRequestException('Variant is not active');
+
+    const [inv] = await this.repo.getInventory(variantId);
+    const inventoryMap = new Map([
+      [variantId, { quantity: inv?.quantity ?? 0, reservedQuantity: inv?.reservedQuantity ?? 0, lowStockThreshold: inv?.lowStockThreshold ?? null }]
+    ]);
+
+    const mediaMap = await this.mediaResolver.resolveMedia([row.product.id]);
+    const imageMap = new Map<string, { url: string }>();
+    const media = mediaMap.get(row.product.id);
+    if (media?.thumbnail) imageMap.set(row.product.id, { url: media.thumbnail });
+
+    const ephemeralItem = await this.mapCartItem(
+      { item: { quantity, id: 'buy-now', cartId: 'buy-now', variantId, createdAt: new Date(), updatedAt: new Date() }, ...row },
+      inventoryMap,
+      imageMap
+    );
+
+    const items = [ephemeralItem];
+    const subtotal = roundMoney(parseMoney(ephemeralItem.lineTotal)).toFixed(2);
+    
+    const cartState = { couponCode: input.couponCode?.toUpperCase(), giftWrap: input.giftWrap ?? false };
+    const totals = await this.buildTotals(items, cartState, userId, input.pincode);
+
+    let appliedCoupon = null;
+    if (cartState.couponCode && userId && parseMoney(totals.couponDiscount) > 0) {
+      appliedCoupon = { code: cartState.couponCode, discount: totals.couponDiscount, type: 'coupon' };
+    }
+
+    return {
+      id: 'buy-now-cart',
+      items,
+      savedItems: [],
+      subtotal,
+      itemCount: quantity,
+      appliedCoupon,
+      giftMessage: null,
+      specialInstructions: null,
+      giftWrap: input.giftWrap ?? false,
+      totals,
+    };
   }
 
   async addItem(variantId: string, quantity: number, userId?: string, guestId?: string) {

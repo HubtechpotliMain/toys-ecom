@@ -8,7 +8,11 @@ import { PaymentsService } from './payments.service';
 import { IsEmail, IsNumber, IsOptional } from 'class-validator';
 
 class RefundDto { @IsOptional() @IsNumber() amount?: number; }
-class SessionDto { @IsOptional() @IsEmail() guestEmail?: string; }
+class SessionDto {
+  @IsOptional() @IsEmail() guestEmail?: string;
+  @IsOptional() buyNowVariantId?: string;
+  @IsOptional() @IsNumber() buyNowQuantity?: number;
+}
 
 @ApiTags('payments')
 @ApiBearerAuth()
@@ -24,7 +28,7 @@ export class PaymentsController {
     @Param('orderId') orderId: string,
     @Body() body: SessionDto,
   ) {
-    return this.payments.createPaymentSession(orderId, user?.sub, body.guestEmail);
+    return this.payments.createPaymentSession(orderId, user?.sub, body.guestEmail, body.buyNowVariantId, body.buyNowQuantity);
   }
 
   @Public()

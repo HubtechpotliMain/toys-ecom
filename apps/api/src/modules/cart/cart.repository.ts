@@ -46,6 +46,15 @@ export class CartRepository {
       .where(eq(cartSavedItems.cartId, cartId));
   }
 
+  getVariantWithProduct(variantId: string) {
+    return this.db
+      .select({ variant: productVariants, product: products, brand: brands })
+      .from(productVariants)
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .leftJoin(brands, eq(products.brandId, brands.id))
+      .where(eq(productVariants.id, variantId));
+  }
+
   findItem(cartId: string, variantId: string) {
     return this.db.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.variantId, variantId))).limit(1);
   }

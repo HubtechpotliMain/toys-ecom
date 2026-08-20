@@ -424,6 +424,84 @@ export class AuthService implements OnModuleInit {
     return { message: 'OTP verified successfully', verified: true };
   }
 
+  async verifyLoginOtp(input: OtpVerifyInput, meta: { ip?: string; userAgent?: string; deviceFingerprint?: string }) {
+    const [otp] = await this.repo.findValidOtp(input.identifier, input.type);
+    if (!otp) throw new BadRequestException('OTP expired or not found');
+
+    const attempts = (otp.attempts ?? 0) + 1;
+    if (attempts > MAX_OTP_ATTEMPTS) throw new BadRequestException('Too many OTP attempts');
+
+    const valid = hashToken(input.code) === otp.codeHash;
+    if (!valid) {
+      await this.repo.incrementOtpAttempts(otp.id, attempts);
+      throw new BadRequestException('Invalid OTP');
+    }
+
+    await this.repo.markOtpVerified(otp.id);
+
+    let [user] = await this.repo.findUserByEmail(input.identifier);
+    if (!user) {
+      const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
+      if (!role) throw new BadRequestException('Default role not configured');
+
+      const [newUser] = await this.repo.createUser({
+        email: input.identifier.toLowerCase(),
+        roleId: role.id,
+        status: 'active',
+        emailVerifiedAt: new Date(),
+      });
+      user = newUser;
+      await this.loyalty.ensureAccount(user!.id);
+      await this.usersRepo.createPreferences({ userId: user!.id });
+      this.marketingEvents.emit({
+        eventType: 'customer.registered',
+        userId: user!.id,
+        payload: { email: user!.email, source: 'otp_login' },
+      });
+    } else {
+      if (!user.emailVerifiedAt) {
+        await this.repo.updateUser(user.id, { emailVerifiedAt: new Date() });
+      }
+      if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
+      if (this.isLocked(user.lockedUntil)) throw new ForbiddenException('Account temporarily locked.');
+      await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
+    }
+
+    const session = await this.issueSession(
+      { id: user!.id, email: user!.email, roleId: user!.roleId },
+      meta,
+      true // Default to remembering session for OTP login
+    );
+
+    await this.repo.logLogin({
+      userId: user!.id,
+      email: user!.email,
+      success: true,
+      ipAddress: meta.ip,
+      userAgent: meta.userAgent,
+    });
+    void this.securityAudit?.record({
+      eventType: 'login_success',
+      severity: 'info',
+      actorType: 'customer',
+      actorId: user!.id,
+      ipAddress: meta.ip,
+      userAgent: meta.userAgent,
+    });
+
+    return {
+      user: {
+        id: user!.id,
+        email: user!.email,
+        firstName: user!.firstName,
+        lastName: user!.lastName,
+        role: session.roleName,
+      },
+      tokens: session.tokens,
+      refreshTtlMs: session.refreshTtlMs,
+    };
+  }
+
   async forgotPassword(input: ForgotPasswordInput) {
     const [user] = await this.repo.findUserByEmail(input.email);
     if (!user) return { message: 'If the email exists, a reset link has been sent' };

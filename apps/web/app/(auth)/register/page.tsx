@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { RegisterForm } from '@/components/auth/RegisterForm';
+import { redirect } from 'next/navigation';
 
 export const metadata: Metadata = {
-  title: 'Create Account',
+  title: 'Sign Up',
 };
 
 export default function RegisterPage() {
-  return <RegisterForm />;
+  redirect('/login');
 }

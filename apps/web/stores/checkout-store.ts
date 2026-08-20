@@ -17,6 +17,9 @@ interface CheckoutState {
   giftMessage: string;
   notes: string;
   validation: CheckoutValidation | null;
+  buyNowVariantId: string | null;
+  buyNowQuantity: number | null;
+  setBuyNow: (variantId: string | null, quantity: number | null) => void;
   setStep: (step: CheckoutStep) => void;
   setShippingAddress: (address: Partial<Address>) => void;
   setBillingAddress: (address: Partial<Address>) => void;
@@ -50,12 +53,15 @@ const initialState = {
   giftMessage: '',
   notes: '',
   validation: null as CheckoutValidation | null,
+  buyNowVariantId: null as string | null,
+  buyNowQuantity: null as number | null,
 };
 
 export const useCheckoutStore = create<CheckoutState>()(
   persist(
     (set) => ({
       ...initialState,
+      setBuyNow: (buyNowVariantId, buyNowQuantity) => set({ buyNowVariantId, buyNowQuantity }),
       setStep: (step) => set({ step }),
       setShippingAddress: (shippingAddress) => set({ shippingAddress }),
       setBillingAddress: (billingAddress) => set({ billingAddress }),

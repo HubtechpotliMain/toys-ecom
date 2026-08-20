@@ -31,6 +31,7 @@ export async function setAuthTokens(tokens: AuthTokens): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(ACCESS_TOKEN_KEY, tokens.accessToken, {
     ...COOKIE_OPTIONS,
+    httpOnly: true,
     maxAge: tokens.expiresIn,
   });
   cookieStore.set(REFRESH_TOKEN_KEY, tokens.refreshToken, {

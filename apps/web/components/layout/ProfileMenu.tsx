@@ -13,8 +13,9 @@ import {
 import { Button } from '@repo/ui/button';
 import { ThemeToggle } from '@repo/ui/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
-import { useAuthStore } from '@/lib/auth-store';
+import { logoutAction } from '@/app/actions/auth';
 import { cn } from '@/lib/utils';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface ProfileMenuProps {
   variant?: 'default' | 'header';
@@ -23,11 +24,13 @@ interface ProfileMenuProps {
 export function ProfileMenu({ variant = 'default' }: ProfileMenuProps) {
   const { isAuthenticated } = useAuth();
   const router = useRouter();
-  const clearAuth = useAuthStore((s) => s.clear);
+  const queryClient = useQueryClient();
 
-  const handleLogout = () => {
-    clearAuth();
+  const handleLogout = async () => {
+    await logoutAction();
+    queryClient.clear();
     router.push('/');
+    router.refresh();
   };
 
   return (
