@@ -57,6 +57,10 @@ export class CategoryProductsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @Type(() => Boolean)
   inStock?: boolean;
+
+  @IsOptional()
+  @IsString()
+  subcategory?: string;
 }
 
 export class IdParamDto {

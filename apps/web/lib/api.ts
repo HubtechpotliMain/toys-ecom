@@ -74,7 +74,12 @@ export const catalogApi = {
 
   getProduct: (slug: string, token?: string | null, guestId?: string | null) =>
     withAuth(
-      (t, g) => apiFetch<StorefrontPdpResponse>(`/products/${slug}`, { token: t, guestId: g }),
+      (t, g) =>
+        apiFetch<StorefrontPdpResponse>(`/products/${slug}`, {
+          token: t,
+          guestId: g,
+          next: { revalidate: 60, tags: ['product', `product:${slug}`] },
+        }),
       token,
       guestId,
     ),
@@ -85,9 +90,10 @@ export const catalogApi = {
   /** slug -> Google Product Category path, maintained server-side (apps/api google-product-taxonomy.ts) */
   getGoogleProductTaxonomy: () => apiFetch<Record<string, string>>('/catalog/google-product-taxonomy'),
 
-  getCategory: (slug: string, filters?: ProductFilter & { page?: number }) =>
+  getCategory: (slug: string, filters?: ProductFilter & { page?: number; subcategory?: string }) =>
     apiFetch<CategoryDetail>(`/categories/${slug}`, {
       params: filters as Record<string, string | number | undefined>,
+      next: { revalidate: 300, tags: ['category', `category:${slug}`] },
     }),
 
   getBrands: () => apiFetch<Brand[]>('/brands'),

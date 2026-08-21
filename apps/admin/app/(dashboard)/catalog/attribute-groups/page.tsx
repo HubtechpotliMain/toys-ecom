@@ -54,7 +54,7 @@ export default function AttributeGroupsPage() {
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="p-0">
+        <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead className="border-b bg-muted/40 text-left">
               <tr>

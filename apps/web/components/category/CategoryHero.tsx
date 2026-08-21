@@ -31,6 +31,7 @@ export function CategoryHero({
   productCount,
   imageUrl,
   subcategories = [],
+  categorySlug,
   isFeatured = false,
 }: CategoryHeroProps) {
   const countLabel = `${productCount.toLocaleString('en-IN')} ${productCount === 1 ? 'Product' : 'Products'}`;
@@ -69,7 +70,10 @@ export function CategoryHero({
             {visibleSubs.map((sub) => (
               <Link
                 key={sub.id}
-                href={`/categories/${sub.slug}`}
+                // Subcategory slugs are unique only within their parent
+                // category, not globally — linking to `/categories/{sub
+                // .slug}` as if it were its own category page always 404'd.
+                href={`/categories/${categorySlug}?subcategory=${encodeURIComponent(sub.slug)}`}
                 className={styles.subcard}
               >
                 <span className={styles.subcardMedia}>

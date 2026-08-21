@@ -9,7 +9,6 @@ export const DEFAULT_TRENDING_SEARCHES = [
 export const SEARCH_PASSIONS = [
   { label: 'Creative Builders', emoji: '🧱', href: '/explore/interest/stem-learning' },
   { label: 'Speed Garage', emoji: '🏎', href: '/explore/interest/cars-vehicles' },
-  { label: 'STEM Explorers', emoji: '🧠', href: '/explore/interest/stem-learning' },
   { label: 'Gift Station', emoji: '🎁', href: '/collections/gift-ideas' },
   { label: 'Collectors Club', emoji: '🏆', href: '/explore/interest/collectibles' },
 ] as const;

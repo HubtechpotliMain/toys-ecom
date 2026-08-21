@@ -87,7 +87,7 @@ export default async function CollectionPage({ params, searchParams }: Collectio
   const products = api?.products ?? [];
   const breadcrumbLd = breadcrumbJsonLd([
     { name: 'Home', href: '/' },
-    { name: 'Collections', href: '/products' },
+    { name: 'Collections', href: '/collections' },
     { name: landing.title, href: `/collections/${slug}` },
   ]);
 

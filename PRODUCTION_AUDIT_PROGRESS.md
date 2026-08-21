@@ -146,6 +146,107 @@ once the checkout/payment/security/mobile audit agents report back.
   accessibility pass, performance/LCP measurement, database index review,
   admin panel polish beyond the one table fix, dependency vulnerability scan.
 
+## Second wave: performance + navigation audits (2 more parallel background
+agents) + banner cap + fixes
+
+### Performance audit findings + fixes applied
+- Confirmed GOOD (verified independently, not just trusting prior claims):
+  hero LCP animation already correctly skipped on the priority slide; fonts
+  via next/font (self-hosted); GTM loaded via next/script afterInteractive;
+  dynamic imports correctly used for drawers/below-fold sections; image
+  `sizes` correctly matched to rendered width almost everywhere; aspect-ratio
+  reserved on all above-fold fill images (no CLS risk found); no heavy
+  dependencies (no lodash/moment, lucide-react tree-shaken).
+- FIXED: up to ~15 `priority` images on the homepage (3 product rails × 5
+  each) competing with the actual hero banner for LCP —
+  apps/web/components/home/ProductRails.tsx now marks 0 priority images in
+  homepage rails (hero already owns the sole priority slot).
+- FIXED: category/search PLP grids over-marked priority (i<4 → i<2, matching
+  actual mobile first-row count) — apps/web/components/products/ProductGrid.tsx,
+  apps/web/components/products/ProductCarousel.tsx.
+- FIXED: hero desktop image requested at 100vw when its container is capped
+  at 80vw/1440px — apps/web/components/banners/BannerCard.tsx.
+- FIXED: PDP/category pages declared `export const revalidate` but the
+  underlying fetch had no `next.revalidate`, so it always ran with
+  `cache: 'no-store'` — apps/web/lib/api.ts getProduct/getCategory. NOTE:
+  full ISR benefit is still limited because both pages independently call
+  cookies()-touching helpers (auth token / guest id) and the category page
+  reads searchParams, which Next.js treats as forcing dynamic rendering
+  regardless of fetch-level cache config — this fix is correct and safe but
+  NOT a complete restoration of ISR; that would need decoupling
+  personalization from the cacheable catalog fetch, a larger architectural
+  change not attempted this session.
+- FIXED: deleted confirmed-dead code (HeroCarousel.tsx, TrainAnimation.tsx —
+  not imported anywhere).
+- NOT fixed (documented, lower priority): FAQ page is 'use client' + useEffect
+  fetch instead of an async Server Component (apps/web/app/(content)/faq/page.tsx).
+
+### Navigation audit findings + fixes applied
+- FIXED (critical — was breaking core product discovery): every subcategory
+  "Shop Now" card on every category page 404'd. Root cause: subcategory
+  slugs are only unique within their parent category, not globally, but
+  CategoryHero.tsx linked to `/categories/{subcategory.slug}` as if it were
+  its own category page. Implemented properly end-to-end (not just patched
+  the link): added `subcategoryId` filtering to
+  apps/api/src/modules/catalog/catalog.repository.ts listProducts/
+  countProducts (products table already had an indexed subcategoryId
+  column, just unused), wired a `subcategory` query param through
+  catalog.controller.ts → catalog.service.ts getCategory (resolves slug→id
+  scoped to the parent category via the existing findSubcategoryBySlug),
+  and apps/web/components/category/CategoryHero.tsx now links to
+  `/categories/{categorySlug}?subcategory={sub.slug}`, forwarded by
+  apps/web/app/(shop)/categories/[slug]/page.tsx.
+- FIXED: Collections breadcrumb pointed to /products instead of /collections
+  (apps/web/components/collections/CollectionLayout.tsx, apps/web/app/(shop)/collections/[slug]/page.tsx).
+  Affects every collection page (best-sellers, new-arrivals, gift-ideas...).
+- FIXED: duplicate "Home / Home / All Products" breadcrumb on /products
+  (apps/web/app/(shop)/products/page.tsx — Breadcrumbs already prepends Home).
+- FIXED: search overlay had two differently-labeled "passion" cards
+  ("Creative Builders" / "STEM Explorers") pointing to the identical URL —
+  removed the duplicate rather than inventing an unverified destination
+  slug (apps/web/lib/search/search-constants.ts).
+- FIXED: "Gifts" browse chip used `/collections/gifts`, inconsistent with
+  the 9 other references to `/collections/gift-ideas` elsewhere in the
+  codebase (apps/web/components/home/ProductRails.tsx).
+- NOT fixed — flagged, not guessed: `CATEGORY_NAV` in apps/web/lib/navigation.ts
+  (backs the "All Categories" mega-menu flyout) has every subcategory label
+  in a column pointing to the same column-level href, AND its top-level
+  category labels/hrefs ("Baby Toys" → /categories/baby-toys, "Dolls",
+  "Kids Toys", etc.) don't match the live category taxonomy visible in the
+  screenshots (Diecast Toys, Musical Toys, Plush/Soft Toys, Educational &
+  Learning...). This looks like stale/legacy placeholder data superseded by
+  the CMS-driven header nav (ServerDiscoveryNav / /homepage/header-category-
+  navigation). Did NOT attempt a fix because doing so correctly requires
+  real subcategory slugs from the live database, which I cannot verify
+  without DB/API access in this session — guessing would risk introducing
+  new broken links while "fixing" old ones. Needs a follow-up session with
+  DB access to confirm whether this file is even still live, and if so,
+  rebuild it from real category/subcategory data.
+- NOT fixed (lower priority, documented): homepage "View all"/chip links
+  building `?onSale=true` / `?featured=true` query params that
+  products/page.tsx never reads; "Deals of the Day → View all" using
+  `sort=discount`, not a valid sort value (silently falls back to newest);
+  footer brand pills all linking to generic /brands instead of brand-
+  specific pages; duplicate /wishlist vs /account/wishlist pages (both work,
+  just redundant); dead StationServices.tsx component (built but never
+  wired into the mobile nav drawer, so mobile hamburger menu has no direct
+  Account/Orders/Support quick links).
+
+### Banner admin — 7-slide cap (was previously unenforced, contrary to what
+I'd assumed in the first pass)
+- FIXED: added both client-side (disable "Add item" + explanatory copy) and
+  server-side (BadRequestException in banner-slots.service.ts createItem)
+  enforcement of a 7-item cap, scoped to hero-position slots only. Non-hero
+  placements (promo strips, grids) are intentionally not capped.
+
+### Admin mobile — remaining 5 tables now wrapped in overflow-x-auto
+apps/admin/app/(dashboard)/catalog/{attribute-groups,attribute-sets,
+attributes,product-types,templates}/page.tsx.
+
 ## Not yet started
 Everything else in the master prompt not listed above (this remains a large
-backlog — see master prompt sections 12-91 for the full scope).
+backlog — see master prompt sections 12-91 for the full scope). Notably NOT
+touched: Shop by Age visual redesign, PDP deep audit beyond sticky bar spot-
+check, search UX audit, SEO audit, accessibility audit, database index
+review beyond what surfaced incidentally, admin panel polish beyond banners/
+tables, dependency vulnerability scan, CSP/security headers review.
