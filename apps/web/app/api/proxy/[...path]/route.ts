@@ -1,8 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAccessToken, getGuestId } from '@/lib/auth-server';
+import { getAccessToken, getGuestId, getRefreshToken } from '@/lib/auth-server';
 import { getApiUrl } from '@/lib/api-client';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+
+// Access tokens are short-lived (15m). Without this, any authenticated call made after
+// expiry surfaces as a bare 401 on /account, /account/orders, etc. — the frontend has
+// no way to distinguish "not signed in" from "session needs a silent refresh", so it
+// falls back to a generic "couldn't load" error. Paths under /auth are excluded to
+// avoid refresh-looping on the login/refresh/otp endpoints themselves.
+const REFRESH_EXCLUDED_PREFIXES = ['/auth/'];
+
+type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number };
+
+async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { success?: boolean; data?: Partial<RefreshedTokens> };
+    if (!json.success || !json.data?.accessToken || !json.data?.refreshToken) return null;
+    return {
+      accessToken: json.data.accessToken,
+      refreshToken: json.data.refreshToken,
+      expiresIn: json.data.expiresIn ?? 900,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function forward(req: NextRequest, url: string, accessToken: string | null, guestId: string | null) {
+  const headers = new Headers(req.headers);
+  headers.delete('host');
+  headers.delete('cookie');
+  headers.delete('connection');
+
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+  if (guestId && !headers.has('X-Guest-Id')) {
+    headers.set('X-Guest-Id', guestId);
+  }
+
+  const options: RequestInit = {
+    method: req.method,
+    headers,
+    redirect: 'manual',
+  };
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const body = await req.arrayBuffer();
+    if (body.byteLength > 0) {
+      options.body = body;
+    }
+  }
+
+  return fetch(url, options);
+}
 
 async function handleProxy(req: NextRequest) {
   try {
@@ -10,45 +69,60 @@ async function handleProxy(req: NextRequest) {
     const search = req.nextUrl.search;
     const url = `${API_BASE_URL}${path}${search}`;
 
-    const headers = new Headers(req.headers);
-    headers.delete('host');
-    headers.delete('cookie');
-    headers.delete('connection');
+    const [accessToken, guestId] = await Promise.all([getAccessToken(), getGuestId()]);
+    let response = await forward(req, url, accessToken, guestId);
+    let refreshed: RefreshedTokens | null = null;
 
-    const accessToken = await getAccessToken();
-    if (accessToken) {
-      headers.set('Authorization', `Bearer ${accessToken}`);
-    }
+    const eligibleForRefresh =
+      response.status === 401 &&
+      accessToken &&
+      !REFRESH_EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix));
 
-    const guestId = await getGuestId();
-    if (guestId && !headers.has('X-Guest-Id')) {
-      headers.set('X-Guest-Id', guestId);
-    }
-
-    const options: RequestInit = {
-      method: req.method,
-      headers,
-      redirect: 'manual',
-    };
-
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      const body = await req.arrayBuffer();
-      if (body.byteLength > 0) {
-        options.body = body;
+    if (eligibleForRefresh) {
+      const refreshToken = await getRefreshToken();
+      if (refreshToken) {
+        refreshed = await tryRefreshTokens(refreshToken);
+        if (refreshed) {
+          response = await forward(req, url, refreshed.accessToken, guestId);
+        }
       }
     }
-
-    const response = await fetch(url, options);
 
     const resHeaders = new Headers(response.headers);
     resHeaders.delete('content-encoding');
     resHeaders.delete('transfer-encoding');
+    resHeaders.delete('set-cookie');
 
-    return new NextResponse(response.body, {
+    const nextResponse = new NextResponse(response.body, {
       status: response.status,
       statusText: response.statusText,
       headers: resHeaders,
     });
+
+    if (refreshed) {
+      nextResponse.cookies.set('access_token', refreshed.accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: refreshed.expiresIn,
+      });
+      nextResponse.cookies.set('refresh_token', refreshed.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    } else if (eligibleForRefresh) {
+      // Refresh was attempted and failed (or no refresh token was present) — the session
+      // is genuinely dead. Clear stale cookies so the client can cleanly re-prompt sign-in
+      // instead of repeatedly retrying a doomed request.
+      nextResponse.cookies.delete('access_token');
+      nextResponse.cookies.delete('refresh_token');
+    }
+
+    return nextResponse;
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, error: { message: err instanceof Error ? err.message : 'Proxy Error' } },

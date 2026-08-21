@@ -7,10 +7,22 @@ import type { Cart, CheckoutValidation } from '@repo/types';
 interface CheckoutOrderSummaryProps {
   cart: Cart;
   validation: CheckoutValidation | null;
+  loading?: boolean;
 }
 
-export function CheckoutOrderSummary({ cart, validation }: CheckoutOrderSummaryProps) {
+export function CheckoutOrderSummary({ cart, validation, loading }: CheckoutOrderSummaryProps) {
   const displayCart = validation?.cart ?? cart;
+
+  if (loading && !displayCart?.items?.length) {
+    return (
+      <div className="space-y-4 rounded-friendly border border-border/60 bg-surface-snow p-4 shadow-soft" aria-busy="true">
+        <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-16 w-full animate-pulse rounded bg-muted" />
+        <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <FreeShippingBar subtotal={displayCart.subtotal} totals={displayCart.totals} />

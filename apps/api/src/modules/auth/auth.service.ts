@@ -7,6 +7,7 @@ import {
   Logger,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
   forwardRef,
 } from '@nestjs/common';
@@ -394,7 +395,18 @@ export class AuthService implements OnModuleInit {
       expiresAt: this.email.getOtpExpiry(),
     });
     if (input.type === 'email') {
-      await this.email.sendOtpEmail(input.identifier, code);
+      try {
+        await this.email.sendOtpEmail(input.identifier, code);
+      } catch (err) {
+        // The OTP row above is already written, so "Resend code" will retry cleanly —
+        // but we must not tell the customer the email is on its way when it isn't
+        // (see EmailService.dispatchCritical). Never leak the underlying provider
+        // error (API key, network detail) to the client.
+        this.logger.error(`Failed to send OTP email to ${input.identifier}: ${err instanceof Error ? err.message : err}`);
+        throw new ServiceUnavailableException(
+          "We couldn't send the verification email. Please check your email address and try again.",
+        );
+      }
     }
     return { message: 'OTP sent successfully' };
   }

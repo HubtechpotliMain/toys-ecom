@@ -81,8 +81,24 @@ export class EmailService {
     }
   }
 
+  /**
+   * Dispatch used only for the OTP send — the one email the customer is actively
+   * blocked on (sign-in / checkout). Unlike `dispatch()`, this never silently drops
+   * the send: if the queue is degraded (Redis circuit open, `addJob` returns null) it
+   * falls back to sending synchronously, and any failure — Resend error, missing
+   * RESEND_API_KEY in production — is thrown so the caller can tell the customer the
+   * truth instead of reporting "OTP sent" when nothing was actually sent.
+   */
+  private async dispatchCritical(name: string, data: Record<string, string>) {
+    if (this.queue.enabled) {
+      const job = await this.queue.addJob(QUEUE_NAMES.EMAIL, name, data);
+      if (job) return;
+    }
+    await this.processEmailJob(name, data, { requireProvider: true });
+  }
+
   async sendOtpEmail(to: string, code: string) {
-    await this.dispatch('otp', { to, subject: 'Your Khilona Junction verification code', code });
+    await this.dispatchCritical('otp', { to, subject: 'Your Khilona Junction verification code', code });
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
@@ -103,8 +119,14 @@ export class EmailService {
     });
   }
 
-  async processEmailJob(name: string, data: Record<string, string>) {
+  async processEmailJob(name: string, data: Record<string, string>, opts?: { requireProvider?: boolean }) {
     if (!this.resend) {
+      // Missing RESEND_API_KEY. Safe to stub-log in dev, but in production this means
+      // OTP emails can never reach a real inbox — surface that loudly for the critical
+      // (OTP) path instead of reporting false success to the customer.
+      if (opts?.requireProvider && this.config.isProduction) {
+        throw new Error('Email provider is not configured');
+      }
       console.log(`[Email stub] ${name}:`, data);
       return;
     }

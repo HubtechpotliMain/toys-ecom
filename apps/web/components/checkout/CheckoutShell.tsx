@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { addressSchema, type Address, type CheckoutStep } from '@repo/types';
 import { z } from 'zod';
 import { Button } from '@repo/ui/button';
@@ -13,7 +14,8 @@ import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { useCart } from '@/hooks/use-cart';
 import { useCheckout } from '@/hooks/use-checkout';
-import { checkoutApi } from '@/lib/api';
+import { checkoutApi, cartApi } from '@/lib/api';
+import { clientAuth } from '@/lib/auth-client';
 import { CheckoutProgress } from './CheckoutProgress';
 import { CheckoutOrderSummary } from './CheckoutOrderSummary';
 import { CartTrustStrip } from '@/components/cart/CartTrustStrip';
@@ -64,6 +66,29 @@ export function CheckoutShell() {
       router.replace('/cart');
     }
   }, [cart, checkout.step, router, buyNowVariantId]);
+
+  // Buy Now never touches the persisted cart, so before `checkout.validation` exists
+  // (i.e. before the shopper has authenticated and submitted an address) there was no
+  // way to show the real product/price — the order summary fell back to the unrelated
+  // persisted cart, which is empty for a pure Buy Now shopper (₹0 MRP/Total bug).
+  // This preview resolves the authoritative price straight from the variant, same as
+  // the server does at validate/create-order time.
+  const buyNowPreview = useQuery({
+    queryKey: ['checkout-buy-now-preview', buyNowVariantId, buyNowQuantity],
+    queryFn: async () => {
+      const res = await cartApi.preview(
+        {
+          buyNowVariantId: buyNowVariantId!,
+          buyNowQuantity: buyNowQuantity ? parseInt(buyNowQuantity, 10) : 1,
+        },
+        clientAuth.getAccessToken(),
+        clientAuth.ensureGuestId(),
+      );
+      return res.data;
+    },
+    enabled: !!buyNowVariantId,
+    staleTime: 30_000,
+  });
 
   const lookupPin = async (pin: string) => {
     if (pin.length !== 6) return;
@@ -276,7 +301,11 @@ export function CheckoutShell() {
         <CartTrustStrip />
       </div>
       <div className="lg:sticky lg:top-24 lg:self-start">
-        <CheckoutOrderSummary cart={(checkout.validation?.cart ?? cart)!} validation={checkout.validation} />
+        <CheckoutOrderSummary
+          cart={(checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart)!}
+          validation={checkout.validation}
+          loading={buyNowVariantId ? buyNowPreview.isLoading : false}
+        />
       </div>
     </div>
   );

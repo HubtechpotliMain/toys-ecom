@@ -155,7 +155,17 @@ export const cartApi = {
       guestId,
     ),
 
-  preview: (params?: { couponCode?: string; pincode?: string; giftWrap?: boolean }, token?: string | null, guestId?: string | null) =>
+  preview: (
+    params?: {
+      couponCode?: string;
+      pincode?: string;
+      giftWrap?: boolean;
+      buyNowVariantId?: string;
+      buyNowQuantity?: number;
+    },
+    token?: string | null,
+    guestId?: string | null,
+  ) =>
     withAuth(
       (t, g) => apiFetch<Cart>('/cart/preview', { params, token: t, guestId: g }),
       token,

@@ -31,7 +31,20 @@ export class CartController {
     @Query('couponCode') couponCode?: string,
     @Query('pincode') pincode?: string,
     @Query('giftWrap') giftWrap?: string,
+    @Query('buyNowVariantId') buyNowVariantId?: string,
+    @Query('buyNowQuantity') buyNowQuantity?: string,
   ) {
+    // Buy Now never touches the persisted cart (see previewBuyNowCart) — it resolves
+    // authoritative price/stock straight from the product/variant so the checkout order
+    // summary can show real numbers before the shopper has an address or a session.
+    if (buyNowVariantId) {
+      const quantity = Math.max(1, parseInt(buyNowQuantity ?? '1', 10) || 1);
+      return this.cart.previewBuyNowCart(buyNowVariantId, quantity, user?.sub, guestId, {
+        couponCode,
+        pincode,
+        giftWrap: giftWrap === 'true',
+      });
+    }
     return this.cart.previewCart(user?.sub, guestId, {
       couponCode,
       pincode,

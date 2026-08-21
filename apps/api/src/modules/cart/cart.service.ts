@@ -253,8 +253,14 @@ export class CartService {
     const [row] = await this.repo.getVariantWithProduct(variantId);
     if (!row) throw new NotFoundException('Variant not found');
     
-    if (row.product.status !== 'active') throw new BadRequestException('Product is not active');
-    if (!row.variant.isActive) throw new BadRequestException('Variant is not active');
+    // 'active' was never a real value of products.status (the workflow is
+    // draft → published → archived, same as catalog.repository's own sellability
+    // gate: is_active = true AND status = 'published') — this check rejected every
+    // real published product, so Buy Now could never reach payment for any live item.
+    if (!row.product.isActive || row.product.status !== 'published') {
+      throw new BadRequestException('Product is not available for purchase');
+    }
+    if (!row.variant.isActive) throw new BadRequestException('This variant is not available for purchase');
 
     const [inv] = await this.repo.getInventory(variantId);
     const inventoryMap = new Map([
