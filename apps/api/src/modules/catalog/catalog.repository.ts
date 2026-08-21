@@ -97,6 +97,25 @@ export class CatalogRepository {
       .limit(filters?.limit ?? 100);
   }
 
+  listAdminCategoryOptions(filters?: { q?: string; limit?: number }) {
+    const conds = [isNull(categories.deletedAt), eq(categories.isActive, true)];
+    if (filters?.q) {
+      const term = `%${filters.q}%`;
+      conds.push(or(ilike(categories.name, term), ilike(categories.slug, term))!);
+    }
+    return this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        slug: categories.slug,
+        isActive: categories.isActive,
+      })
+      .from(categories)
+      .where(and(...conds))
+      .orderBy(asc(categories.name))
+      .limit(filters?.limit ?? 25);
+  }
+
   async findAdminCategoryDetail(id: string) {
     const parent = alias(categories, 'parent_category');
     const [row] = await this.db

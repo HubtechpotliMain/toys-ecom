@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   announcementItems,
   banners,
@@ -28,6 +28,7 @@ import {
   pageVersions,
   policies,
   products,
+  subcategories,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -172,6 +173,51 @@ export class CmsRepository {
     await this.db.insert(homepageCategoryItems).values(
       categoryIds.map((categoryId, sortOrder) => ({ sectionId, categoryId, sortOrder })),
     );
+  }
+
+  listHeaderCategoryItems(sectionId: string) {
+    return this.db.select({
+      id: categories.id,
+      name: categories.name,
+      slug: categories.slug,
+      sortOrder: homepageCategoryItems.sortOrder,
+    })
+      .from(homepageCategoryItems)
+      .innerJoin(categories, eq(categories.id, homepageCategoryItems.categoryId))
+      .where(and(
+        eq(homepageCategoryItems.sectionId, sectionId),
+        isNull(categories.deletedAt),
+        eq(categories.isActive, true),
+      ))
+      .orderBy(asc(homepageCategoryItems.sortOrder))
+      .limit(10);
+  }
+
+  listActiveCategoryIdsByIds(categoryIds: string[]) {
+    if (categoryIds.length === 0) return Promise.resolve([]);
+    return this.db.select({ id: categories.id }).from(categories).where(and(
+      inArray(categories.id, categoryIds),
+      isNull(categories.deletedAt),
+      eq(categories.isActive, true),
+    ));
+  }
+
+  listHeaderCategorySubcategories(categoryIds: string[]) {
+    if (categoryIds.length === 0) return Promise.resolve([]);
+    return this.db.select({
+      id: subcategories.id,
+      categoryId: subcategories.categoryId,
+      name: subcategories.name,
+      slug: subcategories.slug,
+      imageUrl: subcategories.imageUrl,
+    })
+      .from(subcategories)
+      .where(and(
+        inArray(subcategories.categoryId, categoryIds),
+        isNull(subcategories.deletedAt),
+        eq(subcategories.isActive, true),
+      ))
+      .orderBy(asc(subcategories.sortOrder), asc(subcategories.name));
   }
 
   listTrustedBrandItems(sectionId: string) {

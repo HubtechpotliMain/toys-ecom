@@ -406,6 +406,8 @@ export const productsApi = {
 };
 
 export const categoriesApi = {
+  options: (params?: { q?: string; limit?: number }) =>
+    apiClient.get<Array<{ id: string; name: string; slug: string; isActive: boolean }>>('/categories/options', params),
   list: (params?: PaginatedParams & { parentId?: string }) =>
     apiClient.get('/categories', params),
   /**
@@ -587,6 +589,8 @@ export const homepageApi = {
   update: (data: unknown) => apiClient.put('/homepage', data),
   getShopByCategory: () => apiClient.get('/homepage/categories'),
   updateShopByCategory: (data: unknown) => apiClient.put('/homepage/categories', data),
+  getHeaderCategoryNavigation: () => apiClient.get('/homepage/header-category-navigation'),
+  updateHeaderCategoryNavigation: (data: unknown) => apiClient.put('/homepage/header-category-navigation', data),
   getTrustedBrands: () => apiClient.get('/homepage/trusted-brands'),
   updateTrustedBrands: (data: unknown) => apiClient.put('/homepage/trusted-brands', data),
   getChooseYourAdventure: () => apiClient.get('/homepage/choose-your-adventure'),

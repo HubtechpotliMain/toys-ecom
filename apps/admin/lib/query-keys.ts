@@ -116,6 +116,7 @@ export const queryKeys = {
   homepage: {
     config: ['homepage', 'config'] as const,
     shopByCategory: ['homepage', 'shop-by-category'] as const,
+    headerCategoryNavigation: ['homepage', 'header-category-navigation'] as const,
     trustedBrands: ['homepage', 'trusted-brands'] as const,
     chooseYourAdventure: ['homepage', 'choose-your-adventure'] as const,
     announcementBar: ['homepage', 'announcement-bar'] as const,

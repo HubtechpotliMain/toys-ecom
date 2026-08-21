@@ -59,6 +59,13 @@ export class CatalogController {
       parentId: q.parentId,
     });
   }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
+  @Get('admin/categories/options') adminCategoryOptions(
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.catalog.listAdminCategoryOptions({ q, limit: limit ? Number(limit) : 25 });
+  }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Put('admin/categories/reorder') reorderCategories(@Body() body: unknown) {
     return this.catalog.reorderCategories(body);

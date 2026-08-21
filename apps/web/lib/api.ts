@@ -1,4 +1,4 @@
-import { apiFetch } from './api-client';
+import { apiFetch, type FetchOptions } from './api-client';
 import type {
   SearchView,
   CardView,
@@ -38,6 +38,7 @@ import type {
   SearchFilters,
   SearchSuggestion,
   DiscoveryNavTree,
+  HeaderCategoryNavigationPayload,
   DiscoveryDimensionNavItem,
   DiscoveryLandingPayload,
   StorefrontPdpResponse,
@@ -66,6 +67,7 @@ async function withAuth<T>(
 export const catalogApi = {
   getHomepage: () => apiFetch<HomepageData>('/homepage', { next: { revalidate: 60, tags: ['homepage'] } }),
   getHomepageCategories: () => apiFetch<import('./api-types').ShopByCategoryPayload>('/homepage/categories', { next: { revalidate: 60, tags: ['homepage'] } }),
+  getHeaderCategoryNavigation: () => apiFetch<HeaderCategoryNavigationPayload>('/homepage/header-category-navigation', { next: { revalidate: 60, tags: ['header-category-navigation'] } }),
 
   getProducts: (filters?: ProductFilter & { featured?: boolean }, token?: string | null) =>
     apiFetch<SearchView[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),

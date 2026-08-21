@@ -12,7 +12,7 @@ export function Header({ discoveryNav }: { discoveryNav?: React.ReactNode }) {
     <>
       <header className="sticky top-0 z-sticky">
         <HeaderDesktop discoveryNav={discoveryNav} />
-        <HeaderMobile onOpenMenu={() => setMobileOpen(true)} />
+        <HeaderMobile onOpenMenu={() => setMobileOpen(true)} discoveryNav={discoveryNav} />
       </header>
 
       <MobileNavHost open={mobileOpen} onClose={() => setMobileOpen(false)} />

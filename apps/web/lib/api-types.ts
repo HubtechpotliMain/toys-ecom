@@ -79,6 +79,11 @@ export interface CategoryNode extends Category {
   subcategories: Subcategory[];
 }
 
+export interface HeaderCategoryNavigationPayload {
+  enabled: boolean;
+  categories: CategoryNode[];
+}
+
 export interface Brand {
   id: string;
   name: string;

@@ -20,6 +20,7 @@ export class CmsController {
 
   @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
   @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
+  @Public() @Get('homepage/header-category-navigation') headerCategoryNavigation() { return this.cms.getHeaderCategoryNavigation(); }
   @Public() @Get('homepage/trusted-brands') homepageTrustedBrands() { return this.cms.getTrustedBrands(); }
   @Public() @Get('homepage/choose-your-adventure') homepageAdventure() { return this.cms.getChooseYourAdventure(); }
   @Public() @Get('homepage/announcement-bar') publicAnnouncementBar() { return this.cms.listPublicAnnouncementItems(); }
@@ -171,6 +172,12 @@ export class CmsController {
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/categories') updateHomepageCategories(@Body() body: unknown) {
     return this.cms.replaceShopByCategory(body);
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/homepage/header-category-navigation') adminHeaderCategoryNavigation() {
+    return this.cms.getAdminHeaderCategoryNavigation();
+  }
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write') @Put('admin/homepage/header-category-navigation') updateHeaderCategoryNavigation(@Body() body: unknown) {
+    return this.cms.replaceHeaderCategoryNavigation(body);
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:read') @Get('admin/homepage/trusted-brands') adminTrustedBrands() {
     return this.cms.getAdminTrustedBrands();

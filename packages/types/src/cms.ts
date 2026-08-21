@@ -299,11 +299,26 @@ export const replaceShopByCategorySchema = z.object({
   categoryIds: z.array(z.string().uuid()).max(20),
 });
 
+export const headerCategoryNavigationConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+});
+
+export const replaceHeaderCategoryNavigationSchema = z.object({
+  config: headerCategoryNavigationConfigSchema,
+  categoryIds: z.array(z.string().uuid()).max(10),
+}).superRefine((value, ctx) => {
+  if (value.config.enabled && value.categoryIds.length !== 10) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['categoryIds'], message: 'Select exactly 10 categories when enabled.' });
+  }
+});
+
 export type CreateBannerInput = z.infer<typeof createBannerSchema>;
 export type CreateBlogInput = z.infer<typeof createBlogSchema>;
 export type ContactInput = z.infer<typeof contactSchema>;
 export type ShopByCategoryConfig = z.infer<typeof shopByCategoryConfigSchema>;
 export type ReplaceShopByCategoryInput = z.infer<typeof replaceShopByCategorySchema>;
+export type HeaderCategoryNavigationConfig = z.infer<typeof headerCategoryNavigationConfigSchema>;
+export type ReplaceHeaderCategoryNavigationInput = z.infer<typeof replaceHeaderCategoryNavigationSchema>;
 
 export const DEFAULT_SHOP_BY_CATEGORY_CONFIG: ShopByCategoryConfig = {
   enabled: true,
@@ -315,6 +330,10 @@ export const DEFAULT_SHOP_BY_CATEGORY_CONFIG: ShopByCategoryConfig = {
   mobileColumns: 3,
   padding: 'py-16 md:py-24',
   background: 'bg-background',
+};
+
+export const DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG: HeaderCategoryNavigationConfig = {
+  enabled: false,
 };
 
 export const trustedBrandsConfigSchema = z.object({

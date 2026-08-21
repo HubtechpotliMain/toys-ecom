@@ -23,6 +23,10 @@ import {
   type SiteChromeConfig,
   type TrustedBrandsConfig,
   type TrustedBrandsPayload,
+  type HeaderCategoryNavigationConfig,
+  DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG,
+  replaceHeaderCategoryNavigationSchema,
+  headerCategoryNavigationConfigSchema,
 } from '@repo/types';
 import { slugify } from '@repo/utils';
 import { CatalogService } from '../catalog/catalog.service';
@@ -51,6 +55,7 @@ const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
 const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
 const TRUSTED_BRANDS_TYPE = 'trusted_brands';
 const ADVENTURE_TYPE = 'choose_your_adventure';
+const HEADER_CATEGORY_NAVIGATION_TYPE = 'header_category_navigation';
 
 const DEFAULT_ADVENTURE_SEED = [
   { title: 'Build', href: '/explore/interest/building-blocks', ctaLabel: 'Explore' },
@@ -96,6 +101,17 @@ function parseAdventureConfig(raw: string | null | undefined): AdventureSectionC
   }
 }
 
+function parseHeaderCategoryNavigationConfig(raw: string | null | undefined): HeaderCategoryNavigationConfig {
+  try {
+    return headerCategoryNavigationConfigSchema.parse({
+      ...DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG,
+      ...(raw ? JSON.parse(raw) : {}),
+    });
+  } catch {
+    return { ...DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG };
+  }
+}
+
 @Injectable()
 export class CmsService {
   constructor(
@@ -132,6 +148,84 @@ export class CmsService {
       console.error('[cms] getShopByCategory failed', err);
       return { ...DEFAULT_SHOP_BY_CATEGORY_CONFIG, enabled: false, categories: [] };
     }
+  }
+
+  async getHeaderCategoryNavigation() {
+    let [section] = await this.repo.findHomepageSectionByType(HEADER_CATEGORY_NAVIGATION_TYPE);
+    if (!section) {
+      return { ...DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG, categories: [] };
+    }
+
+    const config = parseHeaderCategoryNavigationConfig(section.config);
+    if (!config.enabled || !section.isActive) {
+      return { ...config, enabled: false, categories: [] };
+    }
+
+    const rows = await this.repo.listHeaderCategoryItems(section.id);
+    const subcategories = await this.repo.listHeaderCategorySubcategories(rows.map((row) => row.id));
+    const subcategoriesByCategory = new Map<string, typeof subcategories>();
+    for (const subcategory of subcategories) {
+      const existing = subcategoriesByCategory.get(subcategory.categoryId) ?? [];
+      existing.push(subcategory);
+      subcategoriesByCategory.set(subcategory.categoryId, existing);
+    }
+
+    return {
+      ...config,
+      categories: rows.map((row) => ({
+        ...row,
+        subcategories: subcategoriesByCategory.get(row.id) ?? [],
+      })),
+    };
+  }
+
+  async getAdminHeaderCategoryNavigation() {
+    let [section] = await this.repo.findHomepageSectionByType(HEADER_CATEGORY_NAVIGATION_TYPE);
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: HEADER_CATEGORY_NAVIGATION_TYPE,
+        title: 'Header Category Navigation',
+        config: JSON.stringify(DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG),
+        sortOrder: 5,
+        isActive: false,
+      });
+      section = created!;
+    }
+    const config = parseHeaderCategoryNavigationConfig(section.config);
+    const categories = await this.repo.listHeaderCategoryItems(section.id);
+    return {
+      sectionId: section.id,
+      config,
+      categories,
+    };
+  }
+
+  async replaceHeaderCategoryNavigation(body: unknown) {
+    const input = replaceHeaderCategoryNavigationSchema.parse(body);
+    const uniqueIds = new Set(input.categoryIds);
+    if (uniqueIds.size !== input.categoryIds.length) throw new BadRequestException('Header navigation categories must be unique.');
+    const activeRows = await this.repo.listActiveCategoryIdsByIds(input.categoryIds);
+    if (activeRows.length !== input.categoryIds.length) throw new BadRequestException('Header navigation contains an inactive or invalid category.');
+    let [section] = await this.repo.findHomepageSectionByType(HEADER_CATEGORY_NAVIGATION_TYPE);
+    if (!section) {
+      const [created] = await this.repo.createHomepage({
+        type: HEADER_CATEGORY_NAVIGATION_TYPE,
+        title: 'Header Category Navigation',
+        config: JSON.stringify(input.config),
+        sortOrder: 5,
+        isActive: input.config.enabled,
+      });
+      section = created!;
+    } else {
+      await this.repo.updateHomepage(section.id, {
+        config: JSON.stringify(input.config),
+        isActive: input.config.enabled,
+      });
+    }
+    await this.repo.replaceHomepageCategoryItems(section.id, input.categoryIds);
+    this.bumpCache('header_category_navigation');
+    void this.cacheInvalidation.revalidateStorefront(['header-category-navigation']);
+    return this.getAdminHeaderCategoryNavigation();
   }
 
   private async loadShopByCategory(): Promise<ShopByCategoryPayload> {

@@ -84,6 +84,10 @@ export class CatalogService {
     return this.repo.listAdminCategories(filters);
   }
 
+  listAdminCategoryOptions(filters?: { q?: string; limit?: number }) {
+    return this.repo.listAdminCategoryOptions(filters);
+  }
+
   async getAdminCategory(id: string) {
     try {
       const detail = await this.repo.findAdminCategoryDetail(id);
