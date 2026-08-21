@@ -54,11 +54,18 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
         </div>
         <div className="space-y-2">
           <Label htmlFor="phone">Phone</Label>
-          <Input id="phone" {...register('phone')} />
+          <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" {...register('phone')} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="postalCode">PIN code</Label>
-          <Input id="postalCode" {...register('postalCode')} />
+          <Input
+            id="postalCode"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={6}
+            autoComplete="postal-code"
+            {...register('postalCode')}
+          />
         </div>
         <div className="sm:col-span-2 space-y-2">
           <Label htmlFor="line1">Address line 1</Label>

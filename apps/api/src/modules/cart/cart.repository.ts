@@ -59,27 +59,35 @@ export class CartRepository {
     return this.db.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.variantId, variantId))).limit(1);
   }
 
-  findItemById(id: string) { return this.db.select().from(cartItems).where(eq(cartItems.id, id)).limit(1); }
+  /**
+   * Scoped to `cartId` — the caller's own resolved cart — so an item UUID
+   * belonging to a different user's cart can never be read/mutated (IDOR).
+   */
+  findItemById(id: string, cartId: string) {
+    return this.db.select().from(cartItems).where(and(eq(cartItems.id, id), eq(cartItems.cartId, cartId))).limit(1);
+  }
 
   findSavedItem(cartId: string, variantId: string) {
     return this.db.select().from(cartSavedItems).where(and(eq(cartSavedItems.cartId, cartId), eq(cartSavedItems.variantId, variantId))).limit(1);
   }
 
-  findSavedItemById(id: string) { return this.db.select().from(cartSavedItems).where(eq(cartSavedItems.id, id)).limit(1); }
+  findSavedItemById(id: string, cartId: string) {
+    return this.db.select().from(cartSavedItems).where(and(eq(cartSavedItems.id, id), eq(cartSavedItems.cartId, cartId))).limit(1);
+  }
 
   addItem(d: typeof cartItems.$inferInsert) { return this.db.insert(cartItems).values(d).returning(); }
   addSavedItem(d: typeof cartSavedItems.$inferInsert) { return this.db.insert(cartSavedItems).values(d).returning(); }
 
-  updateItem(id: string, qty: number) {
-    return this.db.update(cartItems).set({ quantity: qty, updatedAt: new Date() }).where(eq(cartItems.id, id));
+  updateItem(id: string, qty: number, cartId: string) {
+    return this.db.update(cartItems).set({ quantity: qty, updatedAt: new Date() }).where(and(eq(cartItems.id, id), eq(cartItems.cartId, cartId)));
   }
 
-  updateSavedItem(id: string, qty: number) {
-    return this.db.update(cartSavedItems).set({ quantity: qty, updatedAt: new Date() }).where(eq(cartSavedItems.id, id));
+  updateSavedItem(id: string, qty: number, cartId: string) {
+    return this.db.update(cartSavedItems).set({ quantity: qty, updatedAt: new Date() }).where(and(eq(cartSavedItems.id, id), eq(cartSavedItems.cartId, cartId)));
   }
 
-  removeItem(id: string) { return this.db.delete(cartItems).where(eq(cartItems.id, id)); }
-  removeSavedItem(id: string) { return this.db.delete(cartSavedItems).where(eq(cartSavedItems.id, id)); }
+  removeItem(id: string, cartId: string) { return this.db.delete(cartItems).where(and(eq(cartItems.id, id), eq(cartItems.cartId, cartId))); }
+  removeSavedItem(id: string, cartId: string) { return this.db.delete(cartSavedItems).where(and(eq(cartSavedItems.id, id), eq(cartSavedItems.cartId, cartId))); }
   clearItems(cartId: string) { return this.db.delete(cartItems).where(eq(cartItems.cartId, cartId)); }
   clearSavedItems(cartId: string) { return this.db.delete(cartSavedItems).where(eq(cartSavedItems.cartId, cartId)); }
 

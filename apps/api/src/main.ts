@@ -58,6 +58,17 @@ async function bootstrap() {
   app.useLogger(new ProductionLogger());
   const config = app.get(AppConfigService);
 
+  // Trust exactly one hop (Railway's own edge proxy, which terminates TLS in
+  // front of this process). Without this, Express takes X-Forwarded-For
+  // straight from the client with zero validation — DbRateLimitGuard used it
+  // to key rate limits, so any anonymous request could set an arbitrary/
+  // rotating X-Forwarded-For value to get a fresh bucket every time,
+  // bypassing rate limiting on guest checkout, coupon-apply, search, etc.
+  // Trusting exactly 1 proxy makes Express resolve req.ip from the
+  // *last* hop appended by our own trusted proxy, ignoring anything the
+  // client prepended into the same header.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   app.use(
     helmet({
       // Admin/web are on different origins (Vercel) than the API (Railway).

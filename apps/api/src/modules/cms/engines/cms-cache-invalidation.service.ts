@@ -82,8 +82,10 @@ export class CmsCacheInvalidationService {
     const results: Array<{ tag: string; ok: boolean }> = [];
     for (const tag of tags) {
       try {
-        const url = `${webUrl.replace(/\/$/, '')}/api/revalidate?tag=${encodeURIComponent(tag)}&secret=${encodeURIComponent(secret)}`;
-        const res = await fetch(url, { method: 'POST' });
+        // Sent as a header, not a query param — the secret otherwise ends up
+        // verbatim in access logs / CDN logs / error-monitoring breadcrumbs.
+        const url = `${webUrl.replace(/\/$/, '')}/api/revalidate?tag=${encodeURIComponent(tag)}`;
+        const res = await fetch(url, { method: 'POST', headers: { 'x-revalidate-secret': secret } });
         results.push({ tag, ok: res.ok });
         if (!res.ok) this.logger.warn(`Revalidate ${tag} → ${res.status}`);
       } catch (err) {

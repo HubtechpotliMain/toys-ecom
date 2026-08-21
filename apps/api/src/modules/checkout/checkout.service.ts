@@ -320,7 +320,21 @@ export class CheckoutService {
   async confirmPaidOrder(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
-    if (order.paymentStatus === 'captured') return order;
+
+    // Atomic claim, not a plain read-then-write: the webhook and the client's
+    // polling callback can both call confirmPaidOrder for the same order at
+    // nearly the same instant. A plain `if (order.paymentStatus ===
+    // 'captured') return` check here is a TOCTOU race — both could read
+    // 'pending' before either writes, and both would then commit inventory,
+    // send the confirmation email, and award loyalty points a second time.
+    // claimPaymentCapture does a single conditional UPDATE, which Postgres
+    // serializes per-row, so only one of the two racing calls ever gets a
+    // non-empty result back.
+    const claimed = await this.orders.claimPaymentCapture(orderId);
+    if (!claimed.length) {
+      const [current] = await this.orders.findById(orderId);
+      return current ?? order;
+    }
 
     await this.inventoryLock.commitForOrder(orderId);
     await this.orders.clearItemsReserved(orderId);

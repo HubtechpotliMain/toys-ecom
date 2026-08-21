@@ -159,6 +159,23 @@ export class OrdersRepository {
   update(id: string, d: Partial<typeof orders.$inferInsert>, tx?: DbTransaction) {
     return (tx ?? this.db).update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
   }
+  /**
+   * Atomically claims payment-capture for an order: sets paymentStatus to
+   * 'captured' ONLY if it isn't already, in a single UPDATE. Postgres
+   * serializes concurrent UPDATEs against the same row (the second waits for
+   * the first to commit, then re-evaluates the WHERE clause), so exactly one
+   * caller ever gets a non-empty result back even if two payment-confirmation
+   * paths (e.g. the webhook and the client polling callback) race. Callers
+   * MUST treat an empty result as "someone else already captured this order"
+   * and skip inventory-commit / notification / loyalty side effects.
+   */
+  claimPaymentCapture(id: string, tx?: DbTransaction) {
+    return (tx ?? this.db)
+      .update(orders)
+      .set({ paymentStatus: 'captured', updatedAt: new Date() })
+      .where(and(eq(orders.id, id), sql`${orders.paymentStatus} != 'captured'`))
+      .returning();
+  }
   updateItemsReserved(orderId: string) {
     return this.db
       .update(orderItems)

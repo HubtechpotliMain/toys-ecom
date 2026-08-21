@@ -127,8 +127,8 @@ export default function CatalogRulesPage() {
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b bg-muted/40 text-left">
               <tr>
                 <th className="px-4 py-3">Code</th>
