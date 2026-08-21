@@ -4,12 +4,13 @@ import { Switch } from '@repo/ui/switch';
 import { Label } from '@repo/ui/label';
 import { usePreferences } from '@/hooks/use-preferences';
 import { ThemeToggle } from '@repo/ui/theme-toggle';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function PreferencesForm() {
   const { preferences, isLoading, update, isUpdating } = usePreferences();
 
   if (isLoading || !preferences) {
-    return <p className="text-muted-foreground">Loading preferences...</p>;
+    return <LoadingRows rows={4} className="space-y-2" />;
   }
 
   const toggle = (key: keyof typeof preferences, value: boolean) => {

@@ -456,6 +456,20 @@
       "when": 1786600000000,
       "tag": "0065_cashfree_shiprocket_production",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1786700000000,
+      "tag": "0066_cms_merchandising_sections",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1786700100000,
+      "tag": "0067_order_number_sequence",
+      "breakpoints": true
     }
   ]
 }

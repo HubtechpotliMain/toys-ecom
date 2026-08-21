@@ -11,17 +11,19 @@ import { formatDateTime } from '@/lib/utils';
 import { useOrder } from '@/hooks/use-orders';
 import { OrderDetailActions } from '@/components/account/OrderDetailActions';
 import { OrderShipmentCard } from '@/components/account/OrderShipmentCard';
+import { LoadingRows } from '@/components/common/LoadingRows';
+import { Skeleton } from '@repo/ui/skeleton';
 
 const OrderTimelineAnimated = dynamic(
   () => import('@/components/account/OrderTimelineAnimated').then((m) => m.OrderTimelineAnimated),
-  { loading: () => <p className="text-sm text-muted-foreground">Loading timeline...</p> },
+  { loading: () => <Skeleton className="h-24 w-full rounded-friendly" /> },
 );
 
 export function OrderDetailClient({ id }: { id: string }) {
   const { data: order, isLoading } = useOrder(id);
 
   if (isLoading) {
-    return <p className="text-muted-foreground">Loading order...</p>;
+    return <LoadingRows rows={5} />;
   }
 
   if (!order) {

@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { useLoyaltyBalance } from '@/hooks/use-loyalty';
 import { Gift } from 'lucide-react';
+import { Skeleton } from '@repo/ui/skeleton';
 
 export function LoyaltyCard() {
   const { data: balance, isLoading } = useLoyaltyBalance();
@@ -17,7 +18,7 @@ export function LoyaltyCard() {
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-muted-foreground">Loading...</p>
+          <Skeleton className="h-14 w-40" />
         ) : (
           <>
             <p className="text-3xl font-bold">{balance?.balance ?? 0} pts</p>

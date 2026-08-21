@@ -6,6 +6,7 @@ import { HeaderMobileLogo } from '@/components/layout/HeaderMobileLogo';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
+import { HeaderLocationButton } from '@/components/layout/HeaderLocationButton';
 
 interface HeaderMobileProps {
   onOpenMenu: () => void;
@@ -26,6 +27,9 @@ export const HeaderMobile = memo(function HeaderMobile({ onOpenMenu, discoveryNa
       </div>
       <div className="px-mp-6 pb-mp-6">
         <HeaderSearch className="h-11" />
+      </div>
+      <div className="px-mp-6 pb-mp-3">
+        <HeaderLocationButton className="flex items-center gap-mp-2 text-mp-sm text-mp-text-secondary" />
       </div>
       {discoveryNav}
     </div>

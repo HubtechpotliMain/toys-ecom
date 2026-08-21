@@ -6,6 +6,7 @@ import { AppConfigService } from '../../config/config.service';
 import { DEFAULT_CUSTOMER_ROLE, MAX_OTP_ATTEMPTS, OTP_EXPIRY_MINUTES, QUEUE_NAMES } from '../../common/constants';
 import { QueueService } from '../../queue/queue.module';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
+import { renderBrandedEmail } from '../notifications/email-template';
 
 @Injectable()
 export class TokenService {
@@ -81,23 +82,23 @@ export class EmailService {
   }
 
   async sendOtpEmail(to: string, code: string) {
-    await this.dispatch('otp', { to, subject: 'Your verification code', code });
+    await this.dispatch('otp', { to, subject: 'Your Khilona Junction verification code', code });
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
     const resetUrl = `${this.config.apiUrl}/v1/auth/reset-password?token=${token}`;
-    await this.dispatch('password-reset', { to, resetUrl });
+    await this.dispatch('password-reset', { to, resetUrl, subject: 'Reset your Khilona Junction password' });
   }
 
   async sendVerificationEmail(to: string, token: string) {
     const verifyUrl = `${this.config.apiUrl}/v1/auth/verify-email?token=${token}`;
-    await this.dispatch('verify-email', { to, verifyUrl });
+    await this.dispatch('verify-email', { to, verifyUrl, subject: 'Verify your email — Khilona Junction' });
   }
 
   async sendMagicLinkEmail(to: string, magicUrl: string) {
     await this.dispatch('magic-link', {
       to,
-      subject: 'Your sign-in link',
+      subject: 'Your Khilona Junction sign-in link',
       magicUrl,
     });
   }
@@ -111,22 +112,63 @@ export class EmailService {
       string,
       string
     >;
+    const webAppUrl = this.config.webAppUrl;
     let html = '';
+    let finalSubject = subject ?? 'Khilona Junction';
+
     if (name === 'otp') {
-      html = `<p>Your verification code is: <strong>${code}</strong></p>`;
+      finalSubject = subject ?? 'Your Khilona Junction verification code';
+      html = renderBrandedEmail({
+        webAppUrl,
+        preheader: `Your verification code is ${code}`,
+        heading: 'Welcome to Khilona Junction 🎉',
+        paragraphs: ['Use the verification code below to continue securely.'],
+        code,
+        footnote: `This code expires in ${OTP_EXPIRY_MINUTES} minutes. If you didn't request this code, you can safely ignore this email.`,
+      });
     } else if (name === 'password-reset') {
-      html = `<p>Reset your password: <a href="${resetUrl}">${resetUrl}</a></p>`;
+      html = renderBrandedEmail({
+        webAppUrl,
+        preheader: 'Reset your Khilona Junction password',
+        heading: 'Reset your password',
+        paragraphs: ['We received a request to reset your Khilona Junction account password. Click below to choose a new one.'],
+        cta: { label: 'Reset password', url: resetUrl ?? webAppUrl },
+        footnote: "If you didn't request this, you can safely ignore this email — your password will remain unchanged.",
+      });
     } else if (name === 'verify-email') {
-      html = `<p>Verify your email: <a href="${verifyUrl}">${verifyUrl}</a></p>`;
+      html = renderBrandedEmail({
+        webAppUrl,
+        preheader: 'Verify your email address',
+        heading: 'Verify your email',
+        paragraphs: ['Please confirm this is your email address to finish setting up your Khilona Junction account.'],
+        cta: { label: 'Verify email', url: verifyUrl ?? webAppUrl },
+      });
     } else if (name === 'magic-link') {
-      html = `<p>Sign in with this link (expires in 15 minutes): <a href="${magicUrl}">${magicUrl}</a></p>`;
+      html = renderBrandedEmail({
+        webAppUrl,
+        preheader: 'Your Khilona Junction sign-in link',
+        heading: 'Sign in to Khilona Junction',
+        paragraphs: ['Click below to sign in securely. This link expires in 15 minutes.'],
+        cta: { label: 'Sign in', url: magicUrl ?? webAppUrl },
+        footnote: "If you didn't request this, you can safely ignore this email.",
+      });
     } else if (name === 'suspicious-login') {
-      html = `<p>We detected a sign-in to your account from a new device or location${ipAddress ? ` (${ipAddress})` : ''}. If this wasn't you, change your password immediately.</p>`;
+      finalSubject = subject ?? 'New sign-in to your Khilona Junction account';
+      html = renderBrandedEmail({
+        webAppUrl,
+        preheader: 'We noticed a new sign-in to your account',
+        heading: 'New sign-in detected',
+        paragraphs: [
+          `We detected a sign-in to your account from a new device or location${ipAddress ? ` (${ipAddress})` : ''}.`,
+        ],
+        footnote: "If this wasn't you, change your password immediately.",
+        cta: { label: 'Secure my account', url: `${webAppUrl}/account/security` },
+      });
     }
     await this.resend.emails.send({
-      from: this.config.resend.fromEmail,
+      from: this.config.resend.fromAddress,
       to: to ?? '',
-      subject: subject ?? 'Toy E-Commerce',
+      subject: finalSubject,
       html,
     });
   }

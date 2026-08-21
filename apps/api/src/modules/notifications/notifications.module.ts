@@ -4,6 +4,7 @@ import { NotificationsRepository } from './notifications.repository';
 import { NotificationsService } from './notifications.service';
 import { NotificationDispatchService } from './notification-dispatch.service';
 import { OrderNotificationService } from './order-notification.service';
+import { EmailQueueProcessorService } from './email-queue-processor.service';
 import { OrdersModule } from '../orders/orders.module';
 import { AppConfigModule } from '../../config/config.module';
 
@@ -15,6 +16,7 @@ import { AppConfigModule } from '../../config/config.module';
     NotificationsRepository,
     NotificationDispatchService,
     OrderNotificationService,
+    EmailQueueProcessorService,
   ],
   exports: [NotificationsService, NotificationDispatchService, OrderNotificationService],
 })

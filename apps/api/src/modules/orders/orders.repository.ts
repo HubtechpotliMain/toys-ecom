@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
-import { createDatabase, orderItems, orderStatusHistory, orders, productVariants, products, users } from '@repo/database';
+import { createDatabase, orderItems, orderStatusHistory, orders, productVariants, products, users, type DbTransaction } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 export interface OrderListQuery {
@@ -23,11 +23,11 @@ export class OrdersRepository {
   constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
   private get db() { return this.drizzle.db; }
 
-  create(d: typeof orders.$inferInsert) { return this.db.insert(orders).values(d).returning(); }
-  addItems(items: (typeof orderItems.$inferInsert)[]) { return this.db.insert(orderItems).values(items).returning(); }
+  create(d: typeof orders.$inferInsert, tx?: DbTransaction) { return (tx ?? this.db).insert(orders).values(d).returning(); }
+  addItems(items: (typeof orderItems.$inferInsert)[], tx?: DbTransaction) { return (tx ?? this.db).insert(orderItems).values(items).returning(); }
   findById(id: string) { return this.db.select().from(orders).where(eq(orders.id, id)).limit(1); }
   findByNumber(num: string) { return this.db.select().from(orders).where(eq(orders.orderNumber, num)).limit(1); }
-  findByIdempotency(key: string) { return this.db.select().from(orders).where(eq(orders.idempotencyKey, key)).limit(1); }
+  findByIdempotency(key: string, tx?: DbTransaction) { return (tx ?? this.db).select().from(orders).where(eq(orders.idempotencyKey, key)).limit(1); }
 
   listByUser(userId: string, limit: number, offset: number, query: OrderListQuery = {}) {
     const conditions = [eq(orders.userId, userId)];
@@ -156,8 +156,8 @@ export class OrdersRepository {
   }
 
   getItems(orderId: string) { return this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId)); }
-  update(id: string, d: Partial<typeof orders.$inferInsert>) {
-    return this.db.update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
+  update(id: string, d: Partial<typeof orders.$inferInsert>, tx?: DbTransaction) {
+    return (tx ?? this.db).update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
   }
   updateItemsReserved(orderId: string) {
     return this.db
@@ -202,8 +202,22 @@ export class OrdersRepository {
   countAll() {
     return this.db.select({ count: sql<number>`count(*)::int` }).from(orders);
   }
-  addStatusHistory(d: typeof orderStatusHistory.$inferInsert) {
-    return this.db.insert(orderStatusHistory).values(d).returning();
+
+  /**
+   * Atomically allocates the next order sequence number from the `order_number_seq` Postgres
+   * sequence (see migration 0067). nextval() is safe under concurrent transactions — unlike the
+   * previous "SELECT count(*) + 1" approach, two simultaneous checkouts can never be assigned
+   * the same value.
+   */
+  async nextOrderSequence(tx?: DbTransaction): Promise<number> {
+    const rows = (await (tx ?? this.db).execute(
+      sql`SELECT nextval('order_number_seq') AS val`,
+    )) as unknown as Array<{ val: string }>;
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+    return Number(row?.val ?? 0);
+  }
+  addStatusHistory(d: typeof orderStatusHistory.$inferInsert, tx?: DbTransaction) {
+    return (tx ?? this.db).insert(orderStatusHistory).values(d).returning();
   }
   getStatusHistory(orderId: string) {
     return this.db

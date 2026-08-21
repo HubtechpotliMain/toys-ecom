@@ -5,6 +5,7 @@ import { Button } from '@repo/ui/button';
 import { useReturns } from '@/hooks/use-returns';
 import { ReturnCard } from './ReturnCard';
 import { ReturnsEmpty } from './ReturnsEmpty';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function ReturnsListClient() {
   const { data: returns, isLoading } = useReturns();
@@ -15,7 +16,7 @@ export function ReturnsListClient() {
         <Button asChild><Link href="/account/returns/new">New return</Link></Button>
       </div>
       {isLoading ? (
-        <p className="text-muted-foreground">Loading returns...</p>
+        <LoadingRows rows={2} />
       ) : returns?.length ? (
         <div className="space-y-3">
           {returns.map((r) => <ReturnCard key={r.id} item={r} />)}

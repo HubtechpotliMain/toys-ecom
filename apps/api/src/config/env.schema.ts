@@ -40,7 +40,7 @@ export const envSchema = z.object({
   /** Warehouse/pickup pincode used for rate/serviceability queries. */
   SHIPROCKET_PICKUP_PINCODE: z.string().default('110001'),
   RESEND_API_KEY: z.string().optional(),
-  RESEND_FROM_EMAIL: z.string().email().default('noreply@example.com'),
+  RESEND_FROM_EMAIL: z.string().email().default('no-reply@khilonajunction.com'),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   GEMINI_API_KEY: z.string().optional(),

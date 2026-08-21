@@ -6,6 +6,9 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { useNotifications } from '@/hooks/use-notifications';
 import { formatDateTime } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
+import { EmptyState } from '@repo/ui/empty-state';
+import { BellOff } from 'lucide-react';
 
 export function NotificationCenter() {
   const [typeFilter, setTypeFilter] = useState('');
@@ -23,7 +26,7 @@ export function NotificationCenter() {
   } = useNotifications({ type: typeFilter || undefined, search: search || undefined });
 
   if (isLoading && !notifications.length) {
-    return <p className="text-muted-foreground">Loading notifications...</p>;
+    return <LoadingRows rows={4} />;
   }
 
   return (
@@ -54,7 +57,7 @@ export function NotificationCenter() {
       </div>
 
       {!notifications.length ? (
-        <p className="text-muted-foreground">No notifications yet.</p>
+        <EmptyState title="You're all caught up!" icon={BellOff} />
       ) : (
         <ul className="space-y-3" aria-label="Notifications">
           {notifications.map((n) => (

@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { RatingStars } from '@repo/ui/rating-stars';
 import { useMyReviews } from '@/hooks/use-reviews';
 import { formatDateTime } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function MyReviewsClient() {
   const { data: reviews = [], isLoading } = useMyReviews();
 
-  if (isLoading) return <p className="text-muted-foreground">Loading your reviews…</p>;
+  if (isLoading) return <LoadingRows rows={3} />;
 
   if (!reviews.length) {
     return <p className="text-muted-foreground">You have not written any reviews yet.</p>;

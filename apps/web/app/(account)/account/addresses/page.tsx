@@ -10,19 +10,25 @@ import { clientAuth } from '@/lib/auth-client';
 import type { Address } from '@repo/types';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@repo/ui/badge';
+import { LoadingRows } from '@/components/common/LoadingRows';
+import { ErrorState } from '@repo/ui/empty-state';
 
 export default function AddressesPage() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Address | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const loadAddresses = async () => {
     const token = clientAuth.getAccessToken();
     if (!token) return;
+    setLoadError(false);
     try {
       const res = await accountApi.getAddresses(token);
       setAddresses(res.data ?? []);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -75,7 +81,9 @@ export default function AddressesPage() {
       )}
 
       {loading ? (
-        <p className="text-muted-foreground">Loading addresses...</p>
+        <LoadingRows rows={3} />
+      ) : loadError ? (
+        <ErrorState message="We couldn't load your addresses right now." onRetry={loadAddresses} />
       ) : addresses.length > 0 ? (
         <div className="space-y-4">
           {addresses.map((address) => (

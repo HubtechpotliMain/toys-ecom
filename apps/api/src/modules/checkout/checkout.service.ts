@@ -1,6 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { CheckoutValidation, CreateOrderInput } from '@repo/types';
 import { generateOrderNumber, lookupPincode, lookupPincodeRemote, parseMoney } from '@repo/utils';
+import { createDatabase, withTransaction } from '@repo/database';
+import { DRIZZLE } from '../../common/constants';
 import { CartService } from '../cart/cart.service';
 import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { OrdersRepository } from '../orders/orders.repository';
@@ -37,6 +39,7 @@ export class CheckoutService {
     private readonly analyticsEvents: AnalyticsEventPublisher,
     private readonly cxEvents: CxEventPublisher,
     private readonly velocity: VelocityEngineService,
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
   private emitOrderEvents(order: {
@@ -234,60 +237,74 @@ export class CheckoutService {
       couponId = coupon?.id;
     }
 
-    const [countRow] = await this.orders.countAll();
-    const orderNumber = generateOrderNumber((countRow?.count ?? 0) + 1);
-
-    const [order] = await this.orders.create({
-      orderNumber,
-      userId: userId ?? null,
-      guestId: guestId ?? null,
-      guestEmail: input.guestEmail ?? null,
-      status: 'pending',
-      paymentStatus: 'pending',
-      fulfillmentStatus: 'unfulfilled',
-      paymentMethod: input.paymentMethod ?? 'online',
-      channel: 'web',
-      subtotal: totals.subtotal,
-      discountAmount: totals.couponDiscount,
-      shippingAmount: totals.shipping,
-      taxAmount: totals.tax,
-      cgst: (Math.floor(parseMoney(totals.tax) * 100 / 2) / 100).toFixed(2),
-      sgst: (Math.ceil(parseMoney(totals.tax) * 100 / 2) / 100).toFixed(2),
-      igst: '0',
-      totalAmount: totals.grandTotal,
-      shippingAddress: input.shippingAddress,
-      billingAddress: input.billingAddress ?? input.shippingAddress,
-      couponId,
-      idempotencyKey: input.idempotencyKey,
-      notes: input.notes ?? null,
-    } as never);
-
-    const items = cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity }));
-    const orderExpiresAt = await this.inventoryLock.reserveForOrder(order!.id, items);
-
-    const orderItemsData = [];
     const variants = await this.orders.getVariants(cart.items.map((i) => i.product.variantId));
     const variantMap = new Map(variants.map((v) => [v.variant.id, v]));
     for (const item of cart.items) {
-      const v = variantMap.get(item.product.variantId);
-      if (!v) throw new BadRequestException('Invalid cart item');
-      orderItemsData.push({
-        orderId: order!.id,
-        variantId: item.product.variantId,
-        productName: v!.product.name,
-        variantSku: v!.variant.sku,
-        variantAttributes: v!.variant.attributes,
-        quantity: item.quantity,
-        unitPrice: item.product.pricing.sellingPrice,
-        totalPrice: item.lineTotal,
-        gstRate: item.product.pricing.gstRate,
-        hsnCode: item.product.pricing.hsnCode,
-        reservedQuantity: item.quantity,
-      });
+      if (!variantMap.get(item.product.variantId)) throw new BadRequestException('Invalid cart item');
     }
-    await this.orders.addItems(orderItemsData as never);
-    await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never);
-    await this.orderEngine.recordCreated(order!.id, 'Order created — inventory reserved');
+
+    // Order row, inventory reservation, order items, and the reservation-expiry update must
+    // succeed or fail together — otherwise a mid-sequence failure can strand reserved stock
+    // with no order, or an order with no items/expiry set.
+    const orderId = await withTransaction(this.drizzle.db, async (tx) => {
+      // Re-check idempotency inside the transaction to close the race between the pre-check
+      // above and this write (two concurrent requests with the same key could otherwise both
+      // create an order).
+      const [existingInTx] = await this.orders.findByIdempotency(input.idempotencyKey, tx);
+      if (existingInTx) return existingInTx.id;
+
+      const sequence = await this.orders.nextOrderSequence(tx);
+      const orderNumber = generateOrderNumber(sequence);
+
+      const [order] = await this.orders.create({
+        orderNumber,
+        userId: userId ?? null,
+        guestId: guestId ?? null,
+        guestEmail: input.guestEmail ?? null,
+        status: 'pending',
+        paymentStatus: 'pending',
+        fulfillmentStatus: 'unfulfilled',
+        paymentMethod: input.paymentMethod ?? 'online',
+        channel: 'web',
+        subtotal: totals.subtotal,
+        discountAmount: totals.couponDiscount,
+        shippingAmount: totals.shipping,
+        taxAmount: totals.tax,
+        cgst: (Math.floor(parseMoney(totals.tax) * 100 / 2) / 100).toFixed(2),
+        sgst: (Math.ceil(parseMoney(totals.tax) * 100 / 2) / 100).toFixed(2),
+        igst: '0',
+        totalAmount: totals.grandTotal,
+        shippingAddress: input.shippingAddress,
+        billingAddress: input.billingAddress ?? input.shippingAddress,
+        couponId,
+        idempotencyKey: input.idempotencyKey,
+        notes: input.notes ?? null,
+      } as never, tx);
+
+      const items = cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity }));
+      const orderExpiresAt = await this.inventoryLock.reserveForOrder(order!.id, items, undefined, tx);
+
+      const orderItemsData = cart.items.map((item) => {
+        const v = variantMap.get(item.product.variantId)!;
+        return {
+          orderId: order!.id,
+          variantId: item.product.variantId,
+          productName: v.product.name,
+          variantSku: v.variant.sku,
+          variantAttributes: v.variant.attributes,
+          quantity: item.quantity,
+          unitPrice: item.product.pricing.sellingPrice,
+          totalPrice: item.lineTotal,
+          gstRate: item.product.pricing.gstRate,
+          hsnCode: item.product.pricing.hsnCode,
+          reservedQuantity: item.quantity,
+        };
+      });
+      await this.orders.addItems(orderItemsData as never, tx);
+      await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never, tx);
+      await this.orderEngine.recordCreated(order!.id, 'Order created — inventory reserved', 'customer', tx);
+      return order!.id;
+    });
 
     if (!input.buyNowVariantId && (input.giftMessage || input.giftWrap)) {
       await this.cart.updateMeta(
@@ -297,7 +314,7 @@ export class CheckoutService {
       );
     }
 
-    return this.getOrderDetail(order!.id, userId, guestId, input.guestEmail);
+    return this.getOrderDetail(orderId, userId, guestId, input.guestEmail);
   }
 
   async confirmPaidOrder(orderId: string) {

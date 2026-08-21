@@ -10,6 +10,7 @@ import { clientAuth } from '@/lib/auth-client';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDateTime } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function SupportTickets() {
   const [subject, setSubject] = useState('');
@@ -63,7 +64,7 @@ export function SupportTickets() {
       <div>
         <h2 className="mb-4 font-semibold">Your tickets</h2>
         {isLoading ? (
-          <p className="text-muted-foreground">Loading...</p>
+          <LoadingRows rows={2} />
         ) : !tickets?.length ? (
           <p className="text-muted-foreground">No support tickets yet.</p>
         ) : (

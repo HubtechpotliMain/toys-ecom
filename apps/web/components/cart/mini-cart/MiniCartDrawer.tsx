@@ -13,6 +13,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCartUI } from '@/stores/cart-store';
 import { useCart } from '@/hooks/use-cart';
 import { cn } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 function MiniCartBody() {
   const { closeCart } = useCartUI();
@@ -34,7 +35,7 @@ function MiniCartBody() {
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-2">
         {isLoading && !cart ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading your bag…</p>
+          <LoadingRows rows={2} className="space-y-2 py-2" />
         ) : !hasItems ? (
           <EmptyCartState onContinue={closeCart} />
         ) : (

@@ -2,11 +2,12 @@
 
 import { useLoyaltyTransactions } from '@/hooks/use-loyalty';
 import { formatDateTime } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function LoyaltyHistory() {
   const { data: transactions, isLoading } = useLoyaltyTransactions(1);
 
-  if (isLoading) return <p className="text-muted-foreground">Loading history...</p>;
+  if (isLoading) return <LoadingRows rows={3} className="space-y-2" />;
   if (!transactions?.length) return <p className="text-muted-foreground">No transactions yet.</p>;
 
   return (

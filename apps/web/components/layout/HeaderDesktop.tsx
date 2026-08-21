@@ -1,6 +1,5 @@
 'use client';
 
-import { MapPin } from 'lucide-react';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
@@ -8,6 +7,7 @@ import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
 import { PromoStrip } from '@/components/layout/PromoStrip';
 import { DiscoveryNav } from '@/components/layout/DiscoveryNav';
+import { HeaderLocationButton } from '@/components/layout/HeaderLocationButton';
 
 /**
  * Marketplace header (desktop):
@@ -24,13 +24,7 @@ export function HeaderDesktop({ discoveryNav }: { discoveryNav?: React.ReactNode
         <HeaderSearch className="max-w-[560px] flex-1" />
 
         <div className="flex shrink-0 items-center gap-mp-9">
-          <button
-            type="button"
-            className="flex items-center gap-mp-2 text-mp-sm text-mp-text-secondary transition-colors duration-mp-instant hover:text-mp-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary"
-          >
-            <MapPin className="h-4 w-4" aria-hidden />
-            <span>Deliver to</span>
-          </button>
+          <HeaderLocationButton />
           <ProfileMenu variant="header" />
           <HeaderWishlist />
           <HeaderShoppingBag />

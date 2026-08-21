@@ -6,16 +6,22 @@ import { StatCard } from '@repo/ui/stat-card';
 import { Avatar, AvatarFallback, AvatarImage } from '@repo/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
+import { ErrorState } from '@repo/ui/empty-state';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { formatPrice } from '@/lib/format';
 import { formatDateTime } from '@/lib/utils';
 import { AccountCompletionCard } from './AccountCompletionCard';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function AccountDashboard() {
-  const { data: dashboard, isLoading } = useDashboard();
+  const { data: dashboard, isLoading, isError, refetch } = useDashboard();
 
   if (isLoading && !dashboard) {
-    return <p className="text-muted-foreground">Loading dashboard...</p>;
+    return <LoadingRows rows={4} />;
+  }
+
+  if (isError) {
+    return <ErrorState message="We couldn't load your account right now." onRetry={() => refetch()} />;
   }
 
   if (!dashboard) return null;

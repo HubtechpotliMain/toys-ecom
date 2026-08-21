@@ -138,9 +138,12 @@ export class AppConfigService {
   }
 
   get resend() {
+    const fromEmail = this.config.get('RESEND_FROM_EMAIL', { infer: true });
     return {
       apiKey: this.config.get('RESEND_API_KEY', { infer: true }),
-      fromEmail: this.config.get('RESEND_FROM_EMAIL', { infer: true }),
+      fromEmail,
+      /** Branded "Display Name <email>" form for the Resend `from` field. */
+      fromAddress: `Khilona Junction <${fromEmail}>`,
     };
   }
 

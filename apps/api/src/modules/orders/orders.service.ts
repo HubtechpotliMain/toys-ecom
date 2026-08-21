@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { generateOrderNumber } from '@repo/utils';
 import type { CancelOrderInput } from '@repo/types';
+import { createDatabase, withTransaction } from '@repo/database';
 import { OrdersRepository, type OrderListQuery } from './orders.repository';
 import { OrderEngineService } from './order-engine/order-engine.service';
 import { CartService } from '../cart/cart.service';
@@ -12,6 +13,7 @@ import { ShippingRepository } from '../shipping/shipping.repository';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { ReturnsRepository } from '../returns/returns.repository';
 import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
+import { DRIZZLE } from '../../common/constants';
 
 const BULK_MAX = 100;
 
@@ -28,6 +30,7 @@ export class OrdersService {
     private readonly notifications: OrderNotificationService,
     private readonly returns: ReturnsRepository,
     private readonly analytics: OmsAnalyticsService,
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
   async validateCheckout(userId: string | undefined, guestId: string | undefined, input: { shippingAddress: Record<string, unknown>; couponCode?: string }) {
@@ -67,47 +70,61 @@ export class OrdersService {
 
     const validation = await this.validateCheckout(userId, undefined, { shippingAddress: input.shippingAddress, couponCode: input.couponCode });
     const cart = validation.cart;
-    const [countRow] = await this.repo.countAll();
-    const orderNumber = generateOrderNumber((countRow?.count ?? 0) + 1);
-
-    await this.inventory.reserveStockBatch(
-      cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity })),
-    );
-
-    const [order] = await this.repo.create({
-      orderNumber, userId, status: 'pending', paymentStatus: 'pending', fulfillmentStatus: 'unfulfilled',
-      channel: 'web',
-      subtotal: validation.totals.subtotal.toFixed(2), discountAmount: validation.discount,
-      shippingAmount: '0', taxAmount: validation.totals.totalTax.toFixed(2),
-      cgst: validation.totals.cgst.toFixed(2), sgst: validation.totals.sgst.toFixed(2), igst: validation.totals.igst.toFixed(2),
-      totalAmount: validation.totals.total.toFixed(2), shippingAddress: input.shippingAddress,
-      billingAddress: input.billingAddress ?? input.shippingAddress, couponId: validation.couponId,
-      idempotencyKey: input.idempotencyKey, notes: input.notes,
-    } as never);
-
-    const orderItemsData = [];
     const variants = await this.repo.getVariants(cart.items.map((i) => i.product.variantId));
     const variantMap = new Map(variants.map((v) => [v.variant.id, v]));
     for (const item of cart.items) {
-      const v = variantMap.get(item.product.variantId);
-      if (!v) throw new BadRequestException('Invalid cart item');
-      orderItemsData.push({
-        orderId: order!.id,
-        variantId: item.product.variantId,
-        productName: v!.product.name,
-        variantSku: v!.variant.sku,
-        variantAttributes: v!.variant.attributes,
-        quantity: item.quantity,
-        unitPrice: item.product.pricing.sellingPrice,
-        totalPrice: roundMoney(parseMoney(item.product.pricing.sellingPrice) * item.quantity).toFixed(2),
-        gstRate: item.product.pricing.gstRate,
-        hsnCode: item.product.pricing.hsnCode,
-        reservedQuantity: item.quantity,
-      });
+      if (!variantMap.get(item.product.variantId)) throw new BadRequestException('Invalid cart item');
     }
-    await this.repo.addItems(orderItemsData as never);
-    await this.engine.recordCreated(order!.id, 'Order created (legacy path)', 'customer');
-    return this.getOrderDetail(order!.id, userId);
+
+    // Stock reservation, order row, and order items must succeed or fail together — otherwise a
+    // mid-sequence failure can strand reserved stock with no order, or an order with no items.
+    const orderId = await withTransaction(this.drizzle.db, async (tx) => {
+      // Re-check idempotency inside the transaction to close the race between the pre-check above
+      // and this write (two concurrent requests with the same key could otherwise both pass).
+      const [existing] = await this.repo.findByIdempotency(input.idempotencyKey, tx);
+      if (existing) return existing.id;
+
+      const sequence = await this.repo.nextOrderSequence(tx);
+      const orderNumber = generateOrderNumber(sequence);
+
+      await this.inventory.reserveStockBatch(
+        cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity })),
+        tx,
+      );
+
+      const [order] = await this.repo.create({
+        orderNumber, userId, status: 'pending', paymentStatus: 'pending', fulfillmentStatus: 'unfulfilled',
+        channel: 'web',
+        subtotal: validation.totals.subtotal.toFixed(2), discountAmount: validation.discount,
+        shippingAmount: '0', taxAmount: validation.totals.totalTax.toFixed(2),
+        cgst: validation.totals.cgst.toFixed(2), sgst: validation.totals.sgst.toFixed(2), igst: validation.totals.igst.toFixed(2),
+        totalAmount: validation.totals.total.toFixed(2), shippingAddress: input.shippingAddress,
+        billingAddress: input.billingAddress ?? input.shippingAddress, couponId: validation.couponId,
+        idempotencyKey: input.idempotencyKey, notes: input.notes,
+      } as never, tx);
+
+      const orderItemsData = cart.items.map((item) => {
+        const v = variantMap.get(item.product.variantId)!;
+        return {
+          orderId: order!.id,
+          variantId: item.product.variantId,
+          productName: v.product.name,
+          variantSku: v.variant.sku,
+          variantAttributes: v.variant.attributes,
+          quantity: item.quantity,
+          unitPrice: item.product.pricing.sellingPrice,
+          totalPrice: roundMoney(parseMoney(item.product.pricing.sellingPrice) * item.quantity).toFixed(2),
+          gstRate: item.product.pricing.gstRate,
+          hsnCode: item.product.pricing.hsnCode,
+          reservedQuantity: item.quantity,
+        };
+      });
+      await this.repo.addItems(orderItemsData as never, tx);
+      await this.engine.recordCreated(order!.id, 'Order created (legacy path)', 'customer', tx);
+      return order!.id;
+    });
+
+    return this.getOrderDetail(orderId, userId);
   }
 
   async listOrders(userId: string, query: OrderListQuery = {}) {

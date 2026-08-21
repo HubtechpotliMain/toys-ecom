@@ -7,13 +7,30 @@ import { OrderCard } from '@/components/account/OrderCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useOrders } from '@/hooks/use-orders';
 import { Button } from '@repo/ui/button';
+import { Skeleton } from '@repo/ui/skeleton';
+import { ErrorState } from '@repo/ui/empty-state';
+
+function OrdersSkeleton() {
+  return (
+    <div className="space-y-3">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <Skeleton key={i} className="h-32 w-full rounded-friendly" />
+      ))}
+    </div>
+  );
+}
 
 export function OrdersPageClient() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState<'newest' | 'oldest'>('newest');
   const [page, setPage] = useState(1);
-  const { data, isLoading } = useOrders({ page, status: status || undefined, search: search || undefined, sort });
+  const { data, isLoading, isError, refetch } = useOrders({
+    page,
+    status: status || undefined,
+    search: search || undefined,
+    sort,
+  });
 
   const orders = data?.data ?? [];
   const total = data?.meta?.total ?? 0;
@@ -31,7 +48,9 @@ export function OrdersPageClient() {
         onSortChange={setSort}
       />
       {isLoading ? (
-        <p className="text-muted-foreground">Loading orders...</p>
+        <OrdersSkeleton />
+      ) : isError ? (
+        <ErrorState message="We couldn't load your orders right now." onRetry={() => refetch()} />
       ) : orders.length > 0 ? (
         <>
           <div className="space-y-3">

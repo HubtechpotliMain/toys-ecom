@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 /**
  * Client-side auth gate for the (account) route group.
@@ -28,8 +29,8 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (!hasHydrated || isLoading || !isAuthenticated) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading your account...</p>
+      <div className="min-h-[40vh]">
+        <LoadingRows rows={3} />
       </div>
     );
   }

@@ -3,6 +3,7 @@ import { Resend } from 'resend';
 import { AppConfigService } from '../../config/config.service';
 import { OrdersRepository } from '../orders/orders.repository';
 import { NotificationDispatchService } from './notification-dispatch.service';
+import { renderBrandedEmail } from './email-template';
 
 @Injectable()
 export class OrderNotificationService {
@@ -19,14 +20,13 @@ export class OrderNotificationService {
   }
 
   private webUrl() {
-    const origins = this.config.corsOrigins;
-    return origins[0] ?? 'http://localhost:3000';
+    return this.config.webAppUrl;
   }
 
   private async sendResendDirect(email: string, subject: string, html: string) {
     if (email && this.resend) {
       await this.resend.emails.send({
-        from: this.config.resend.fromEmail,
+        from: this.config.resend.fromAddress,
         to: email,
         subject,
         html,
@@ -39,7 +39,16 @@ export class OrderNotificationService {
     if (!order) return;
     const email = order.guestEmail ?? (order.shippingAddress as { email?: string }).email;
     const userId = order.userId;
-    const html = `<p>Thank you for your order!</p><p>Order <strong>#${order.orderNumber}</strong> is confirmed.</p><p><a href="${this.webUrl()}/account/orders/${order.id}">Track your order</a></p>`;
+    const webAppUrl = this.webUrl();
+    const html = renderBrandedEmail({
+      webAppUrl,
+      preheader: `Your order #${order.orderNumber} is confirmed`,
+      heading: 'Order confirmed 🎉',
+      paragraphs: [
+        `Thank you for shopping with Khilona Junction! Your order #${order.orderNumber} has been confirmed and is being prepared.`,
+      ],
+      cta: { label: 'Track your order', url: `${webAppUrl}/account/orders/${order.id}` },
+    });
 
     if (userId) {
       await this.dispatch.dispatch({
@@ -71,7 +80,14 @@ export class OrderNotificationService {
     const [order] = await this.orders.findById(orderId);
     if (!order) return;
     const email = order.guestEmail ?? (order.shippingAddress as { email?: string }).email;
-    const html = `<p>Your payment for order <strong>#${order.orderNumber}</strong> could not be processed.</p><p><a href="${this.webUrl()}/checkout/failure?order=${order.orderNumber}">Retry payment</a></p>`;
+    const webAppUrl = this.webUrl();
+    const html = renderBrandedEmail({
+      webAppUrl,
+      preheader: `Payment for order #${order.orderNumber} could not be processed`,
+      heading: 'Payment unsuccessful',
+      paragraphs: [`Your payment for order #${order.orderNumber} could not be processed. No amount has been charged.`],
+      cta: { label: 'Retry payment', url: `${webAppUrl}/checkout/failure?order=${order.orderNumber}` },
+    });
 
     if (order.userId) {
       await this.dispatch.dispatch({

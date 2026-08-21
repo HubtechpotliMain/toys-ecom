@@ -13,6 +13,7 @@ import {
 import { useCompare } from '@/hooks/use-compare';
 import { CompareEmpty } from './CompareEmpty';
 import { formatPrice } from '@/lib/format';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function CompareDrawer() {
   const { isOpen, closeCompare, items, products, isLoading, remove } = useCompare();
@@ -33,7 +34,7 @@ export function CompareDrawer() {
           {!items.length ? (
             <CompareEmpty />
           ) : isLoading && !products.length ? (
-            <p className="text-center text-muted-foreground">Loading products...</p>
+            <LoadingRows rows={2} />
           ) : (
             <ul className="space-y-3">
               {items.map((item) => {

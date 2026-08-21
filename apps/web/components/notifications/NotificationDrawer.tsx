@@ -8,6 +8,7 @@ import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated
 import { useNotificationUI } from '@/stores/notification-store';
 import { useNotifications } from '@/hooks/use-notifications';
 import { formatDateTime } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 function groupLabel(dateStr: string) {
   const d = new Date(dateStr);
@@ -59,7 +60,7 @@ export function NotificationDrawer() {
 
         <div className="flex-1 overflow-y-auto p-4">
           {isLoading && !notifications.length ? (
-            <p className="text-center text-muted-foreground">Loading…</p>
+            <LoadingRows rows={3} />
           ) : !notifications.length ? (
             <EmptyStateIllustrated
               title="No notifications"

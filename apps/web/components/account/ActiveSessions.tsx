@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo
 import { authApi } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
 import { queryKeys } from '@/lib/query-keys';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function ActiveSessions() {
   const { token } = useAuth();
@@ -36,7 +37,7 @@ export function ActiveSessions() {
         <CardDescription>Devices where you are currently signed in</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {isLoading && <p className="text-sm text-muted-foreground">Loading sessions...</p>}
+        {isLoading && <LoadingRows rows={2} className="space-y-2" />}
         {data?.map((session) => (
           <div
             key={session.id}

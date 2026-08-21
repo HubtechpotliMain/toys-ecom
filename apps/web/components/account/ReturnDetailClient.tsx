@@ -6,13 +6,14 @@ import { Button } from '@repo/ui/button';
 import { useReturn, useCancelReturn } from '@/hooks/use-returns';
 import { RefundStatusCard } from '@/components/account/RefundStatusCard';
 import { formatDateTime } from '@/lib/utils';
+import { LoadingRows } from '@/components/common/LoadingRows';
 
 export function ReturnDetailClient() {
   const params = useParams<{ id: string }>();
   const { data: ret, isLoading } = useReturn(params.id);
   const cancelReturn = useCancelReturn();
 
-  if (isLoading) return <p className="text-muted-foreground">Loading...</p>;
+  if (isLoading) return <LoadingRows rows={3} />;
   if (!ret) return <p className="text-destructive">Return not found.</p>;
 
   return (

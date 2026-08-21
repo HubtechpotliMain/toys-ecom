@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { DbTransaction } from '@repo/database';
 import { OrdersRepository } from '../orders.repository';
 import {
   FULFILLMENT_FOR_STATUS,
@@ -15,7 +16,7 @@ export class OrderEngineService {
     return getAllowedTransitions(status);
   }
 
-  async recordCreated(orderId: string, notes = 'Order created', actorType: 'customer' | 'system' = 'system') {
+  async recordCreated(orderId: string, notes = 'Order created', actorType: 'customer' | 'system' = 'system', tx?: DbTransaction) {
     await this.repo.addStatusHistory({
       orderId,
       eventType: 'status_change',
@@ -27,7 +28,7 @@ export class OrderEngineService {
       fulfillmentStatusTo: 'unfulfilled',
       actorType,
       notes,
-    });
+    }, tx);
   }
 
   async transition(input: OrderTransitionInput) {
