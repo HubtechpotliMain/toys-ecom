@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { LayoutGrid, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -120,6 +121,7 @@ function RightPanel() {
 export function AllCategoriesMegaMenu() {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [panelPosition, setPanelPosition] = useState<{ left: number; top: number; width: number } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -145,6 +147,32 @@ export function AllCategoriesMegaMenu() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setPanelPosition(null);
+      return;
+    }
+
+    const updatePanelPosition = () => {
+      const anchor = containerRef.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const width = Math.min(900, window.innerWidth - 32);
+      setPanelPosition({
+        left: Math.min(anchor.left, window.innerWidth - width - 16),
+        top: anchor.bottom,
+        width,
+      });
+    };
+
+    updatePanelPosition();
+    window.addEventListener('resize', updatePanelPosition);
+    window.addEventListener('scroll', updatePanelPosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePanelPosition);
+      window.removeEventListener('scroll', updatePanelPosition, true);
+    };
   }, [open]);
 
   return (
@@ -176,9 +204,10 @@ export function AllCategoriesMegaMenu() {
       </button>
 
       {/* Dropdown panel — max-w-[min(900px,calc(100vw-2rem))] prevents viewport overflow */}
-      {open && (
+      {open && panelPosition && createPortal((
         <div
-          className="absolute left-0 top-full z-[2000] flex w-[min(900px,calc(100vw-2rem))] rounded-b-lg border border-t-0 border-gray-200 bg-white shadow-2xl"
+          className="fixed z-[2000] flex rounded-b-lg border border-t-0 border-gray-200 bg-white shadow-2xl"
+          style={panelPosition}
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
           role="dialog"
@@ -257,7 +286,7 @@ export function AllCategoriesMegaMenu() {
             <RightPanel />
           </div>
         </div>
-      )}
+      ), document.body)}
     </div>
   );
 }

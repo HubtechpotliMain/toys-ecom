@@ -44,7 +44,7 @@ export function CategoryMegaMenu({ item }: CategoryMegaMenuProps) {
       <Link
         href={href}
         className={cn(
-          'inline-flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-4 text-[13px] font-bold tracking-[0.02em] text-[#111827] transition-colors duration-150',
+          'inline-flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-[13px] font-bold tracking-[0.02em] text-[#111827] transition-colors duration-150',
           'hover:bg-white hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-spark-500)]',
           active && 'bg-white/90 text-[#111827]',
           item.isFeatured && 'font-extrabold text-[#111827]',
@@ -74,7 +74,7 @@ export function CategoryMegaMenu({ item }: CategoryMegaMenuProps) {
             aria-expanded={open}
             aria-haspopup="true"
             className={cn(
-              'inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-4 text-[13px] font-bold tracking-[0.02em] text-[#111827] transition-colors duration-150',
+              'inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 text-[13px] font-bold tracking-[0.02em] text-[#111827] transition-colors duration-150',
               'hover:bg-white hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-spark-500)]',
               open && 'border-[#111827]/15 bg-white text-[#111827]',
               active && !open && 'bg-white/85',
