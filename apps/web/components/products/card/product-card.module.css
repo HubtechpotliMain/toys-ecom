@@ -138,33 +138,26 @@
   flex: none;
   width: 100%;
   aspect-ratio: 1 / 1;
-  background: var(--pc-stage);
+  /* White stage: product photos are shot on white, so contain-letterboxing
+     blends into the frame and the image reads edge-to-edge. Off-white stages
+     made the letterbox bands visible, which looked like padding/whitespace. */
+  background: #ffffff;
   overflow: hidden;
 }
 
-.mediaLink {
-  display: block;
-  position: absolute;
-  inset: 0;
-}
-
-.mediaLink:focus-visible {
-  outline: 2px solid var(--pc-spark);
-  outline-offset: -2px;
-}
-
 /*
- * Image container: single 4% inset — just enough breathing room to avoid
- * touching the stage edge. The product image should dominate the stage
- * (~90-92% of the frame). Do NOT add padding on .image too — that used to
- * stack with this and shrank products down to ~85% effective size.
+ * Image container: edge-to-edge. The product image should dominate the stage
+ * and touch the card's left/right/top edges (image-first catalog look).
+ * object-fit: contain still preserves the full product silhouette — no crop.
+ * Do NOT re-add padding here or on .image; that shrinks the product and brings
+ * back the "whitespace around image" look this redesign removes.
  */
 .imageWrap {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 4%;
+  padding: 0;
 }
 
 .imageFrame {
@@ -507,6 +500,22 @@
   text-decoration: none;
 }
 
+/*
+ * Stretched-link overlay: the title is the single semantic anchor for the card,
+ * and this pseudo-element extends its clickable area over the WHOLE card so a
+ * tap/click anywhere navigates to the PDP. It positions against .card (the
+ * nearest positioned ancestor). Interactive controls that must stay
+ * independently clickable (wishlist, quick view, compare, add-to-cart) sit at a
+ * higher z-index than this overlay (z-index: 1), so their own clicks win and
+ * never trigger navigation.
+ */
+.titleLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
 .titleLink:hover {
   color: var(--pc-ink);
   text-decoration: underline;
@@ -713,6 +722,9 @@
   gap: 0;
   padding: 8px 10px 10px;
   margin-top: auto;
+  /* Above the stretched-link overlay so Add-to-Cart clicks don't navigate. */
+  position: relative;
+  z-index: 2;
 }
 
 .btnPrimary,
@@ -806,9 +818,11 @@
 /* ── Mobile: compact · 2-col friendly ── */
 @media (max-width: 639px) {
   .card {
-    /* Cards sit in a gapped grid (ProductGrid gap-3), not flush — a full
-       square corner there reads as unfinished rather than premium. */
-    border-radius: 8px;
+    /* Dense catalog: near-flush tiles in a 1px-gutter grid. Small radius +
+       no shadow so the grid reads as one continuous retail catalog rather
+       than a strip of separate desktop cards. Hairline border is the divider. */
+    border-radius: 6px;
+    box-shadow: none;
   }
 
   .cardList {
@@ -820,9 +834,18 @@
     min-height: 96px;
   }
 
+  /* Catalog cards have no CTA on mobile, so the body owns the bottom padding
+     that .actions used to provide. */
   .body {
     gap: 3px;
-    padding: 8px 10px 0;
+    padding: 8px 10px 10px;
+  }
+
+  /* No Add-to-Cart button inside mobile catalog cards — purchase happens on
+     the PDP via the sticky bar. Keeps the grid dense and image-first.
+     The list variant keeps its inline CTA (it's an info-dense row, not a tile). */
+  .card:not(.cardList) .actions {
+    display: none;
   }
 
   .brand {

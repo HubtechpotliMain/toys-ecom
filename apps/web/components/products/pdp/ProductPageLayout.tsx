@@ -54,8 +54,11 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
     </div>
   );
 
+  // Clear the fixed mobile bars: bottom nav (visible <lg) + sticky purchase bar
+  // (visible <md, stacked above the nav). Padding drops to 0 at lg where no
+  // fixed bars remain.
   return (
-    <article className="pb-20 md:pb-0">
+    <article className="pb-[calc(8rem+env(safe-area-inset-bottom))] lg:pb-0">
       <ProductHero product={product} sidebar={sidebar} />
 
       <div className="container mx-auto mt-12 space-y-16 px-4 md:space-y-24">

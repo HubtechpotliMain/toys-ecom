@@ -163,37 +163,38 @@ export function BoardingPassProductCard({
       className={cn(styles.card, isCatalog && styles.cardCatalog, isList && styles.cardList, sizeClass)}
     >
       <div className={styles.media}>
-        <Link href={href} className={styles.mediaLink} aria-label={`View ${product.name}`}>
-          <span className={styles.imageWrap}>
-            {product.thumbnailUrl ? (
-              <span className={styles.imageFrame} ref={imageFrameRef}>
-                {/* Primary image */}
+        {/* Image is not its own link: the title carries the single stretched
+            anchor (see .titleLink::after) so the whole card is clickable while
+            keeping just one focusable link per card for accessibility. */}
+        <span className={styles.imageWrap}>
+          {product.thumbnailUrl ? (
+            <span className={styles.imageFrame} ref={imageFrameRef}>
+              {/* Primary image */}
+              <OptimizedImage
+                src={product.thumbnailUrl}
+                alt={product.name}
+                fill
+                sizes={IMAGE_SIZE_PRESETS.productCard}
+                className={styles.image}
+                priority={eager}
+                onLoad={handleImageLoad}
+              />
+              {/* Hover/second image — fades in on desktop hover if available */}
+              {hoverImageUrl ? (
                 <OptimizedImage
-                  src={product.thumbnailUrl}
-                  alt={product.name}
+                  src={hoverImageUrl}
+                  alt={`${product.name} — alternate view`}
                   fill
                   sizes={IMAGE_SIZE_PRESETS.productCard}
-                  className={styles.image}
-                  priority={eager}
-                  onLoad={handleImageLoad}
+                  className={styles.imageHover}
+                  aria-hidden
                 />
-                {/* Hover/second image — fades in on desktop hover if available */}
-                {hoverImageUrl ? (
-                  <OptimizedImage
-                    src={hoverImageUrl}
-                    alt={`${product.name} — alternate view`}
-                    fill
-                    sizes={IMAGE_SIZE_PRESETS.productCard}
-                    className={styles.imageHover}
-                    aria-hidden
-                  />
-                ) : null}
-              </span>
-            ) : (
-              <span className={styles.mediaPlaceholder} aria-hidden />
-            )}
-          </span>
-        </Link>
+              ) : null}
+            </span>
+          ) : (
+            <span className={styles.mediaPlaceholder} aria-hidden />
+          )}
+        </span>
 
         <div className={styles.topBar}>
           {showBadge && badge ? <ProductBadge kind={badge} /> : <span />}
