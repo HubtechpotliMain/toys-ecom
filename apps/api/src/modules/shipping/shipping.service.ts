@@ -6,7 +6,6 @@ import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
 import { AppConfigService } from '../../config/config.service';
 import { RedisService } from '../../redis/redis.module';
-import { CACHE_TTL } from '../../common/constants';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
 import { PackingService } from '../fulfillment/packing/packing.service';
@@ -15,6 +14,16 @@ import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.pub
 
 /** Timeout for Shiprocket API calls in milliseconds. */
 const SR_TIMEOUT_MS = 20_000;
+
+/**
+ * Shiprocket auth tokens are valid for ~240 hours (10 days) per Shiprocket's own
+ * documentation. Cache for 228 hours (9.5 days) — under the real lifetime with a
+ * safety margin, but nowhere near CACHE_TTL.MEDIUM's 5 minutes, which forced a
+ * fresh /auth/login call roughly every 5 minutes on any Shiprocket-touching
+ * request (needless load + real risk of Shiprocket rate-limiting/flagging
+ * excessive logins from one API user).
+ */
+const SR_TOKEN_TTL_SECONDS = 228 * 60 * 60;
 
 /** Normalized internal shipment statuses derived from Shiprocket status strings. */
 type InternalShipmentStatus =
@@ -97,7 +106,7 @@ export class ShippingService {
     const data = (await res.json()) as { token?: string };
     if (!data.token) throw new BadRequestException('Shiprocket auth failed');
     this.token = data.token;
-    await this.redis.set('shiprocket:token', data.token, CACHE_TTL.MEDIUM);
+    await this.redis.set('shiprocket:token', data.token, SR_TOKEN_TTL_SECONDS);
     return this.token;
   }
 
