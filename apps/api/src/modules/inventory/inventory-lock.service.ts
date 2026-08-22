@@ -75,7 +75,8 @@ export class InventoryLockService implements OnModuleInit {
     try {
       rows = await this.repo.findExpiredReservations(new Date());
     } catch (err) {
-      this.logger.warn(`Could not query expired reservations: ${err}`);
+      const cause = err instanceof Error ? (err as { cause?: unknown }).cause : undefined;
+      this.logger.warn(`Could not query expired reservations: ${err}${cause ? ` — caused by: ${cause instanceof Error ? cause.message : JSON.stringify(cause)}` : ''}`);
       return;
     }
     const byOrder = new Map<string, typeof rows>();

@@ -92,6 +92,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }));
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
+      // drizzle-orm >=0.44 wraps the real driver/Postgres error in `.cause` instead of
+      // exposing it directly (see database/src/lib/errors.ts) — log it too, or the actual
+      // root cause (bad column, type mismatch, etc.) never reaches server-side logs at all.
+      const cause = (exception as { cause?: unknown }).cause;
+      if (cause instanceof Error) {
+        this.logger.error(`Caused by: ${cause.message}`, cause.stack);
+      } else if (cause) {
+        this.logger.error(`Caused by: ${JSON.stringify(cause)}`);
+      }
       // Never forward raw DB/driver error messages to clients — they leak schema details.
       // Log server-side and return a generic message.
       stack = exception.stack;

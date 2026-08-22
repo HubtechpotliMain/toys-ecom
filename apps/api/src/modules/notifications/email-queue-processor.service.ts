@@ -55,7 +55,9 @@ export class EmailQueueProcessorService implements OnModuleInit, OnModuleDestroy
     await softModuleInit(this.logger, 'EmailQueueProcessorService', () => {
       this.interval = setInterval(() => {
         void this.processBatch().catch((err) => {
-          this.logger.warn(`Email queue poll failed: ${err instanceof Error ? err.message : String(err)}`);
+          const cause = err instanceof Error ? (err as { cause?: unknown }).cause : undefined;
+          const causeMsg = cause ? ` — caused by: ${cause instanceof Error ? cause.message : JSON.stringify(cause)}` : '';
+          this.logger.warn(`Email queue poll failed: ${err instanceof Error ? err.message : String(err)}${causeMsg}`);
         });
       }, POLL_INTERVAL_MS);
     });
