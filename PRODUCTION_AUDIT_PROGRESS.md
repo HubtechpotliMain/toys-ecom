@@ -15,7 +15,16 @@ progresses so another session can resume without losing context.
 9. SEO
 10. Cosmetic polish
 
-## Status: IN PROGRESS
+## Status: PAUSED — 4 commits landed, all verified (typecheck/lint/test/build
+green after each). See final report delivered to the user for the full
+summary. Resume point: everything under "Not yet started" below, prioritized
+by the same order used throughout — checkout/payment > security > mobile >
+navigation > performance > core UX > admin > SEO > accessibility > cosmetic.
+Suggested next targets, in order: (1) drizzle-orm/multer/@nestjs dependency
+upgrades with a dedicated test pass, (2) CSP policy authored + verified
+against a live/staging environment, (3) Shop by Age visual redesign, (4) PDP
+zoom-on-hover + variant-to-URL sync, (5) remaining lower-severity nav/SEO
+items listed in each wave's section above.
 
 ## Baseline checks
 - [x] `pnpm install` — worktree had no node_modules; installed clean (56.9s)
