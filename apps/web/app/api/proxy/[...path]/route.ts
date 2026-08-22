@@ -73,9 +73,17 @@ async function handleProxy(req: NextRequest) {
     let response = await forward(req, url, accessToken, guestId);
     let refreshed: RefreshedTokens | null = null;
 
+    // Deliberately does NOT require `accessToken` to be truthy here. The access-token
+    // cookie has a 15-minute maxAge (see setAuthTokens in lib/auth-server.ts) and the
+    // browser auto-deletes it once expired — so on any session older than 15 minutes,
+    // accessToken is already null by the time this runs, which is the single most common
+    // real-world case, not an edge case. Gating on it meant refresh only ever fired for a
+    // present-but-rejected token (tampered/revoked), never for the ordinary "access token
+    // quietly expired" case — silently stranding a signed-in user on 401s despite still
+    // holding a valid 7-day refresh token. The actual gate is just "did we get a 401, and
+    // is there a refresh token worth trying" — both already handled below.
     const eligibleForRefresh =
       response.status === 401 &&
-      accessToken &&
       !REFRESH_EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix));
 
     if (eligibleForRefresh) {

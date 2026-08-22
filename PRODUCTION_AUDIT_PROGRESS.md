@@ -15,25 +15,105 @@ progresses so another session can resume without losing context.
 9. SEO
 10. Cosmetic polish
 
-## Status: PAUSED — 8 commits landed total (4 from prior session, 4 more from
-this "final launch pass" session), all verified (typecheck/lint/test/build
-green after each, including one final full-repo pass at the very end of
-this session). See final report delivered to the user for the full summary.
+## Status: IN PROGRESS — fifth wave underway. Real staging environment now
+available (user provided live DATABASE_URL/REDIS_URL/Shiprocket/R2/Resend
+credentials this session) — the "single biggest verification gap" flagged
+at the end of the fourth wave is resolved; live-tested against the real
+Railway Postgres/Upstash Redis for the first time this session.
 
-Suggested next-session priorities, in order: (1) stand up a real staging
-environment (.env with DATABASE_URL/JWT secrets/Cashfree sandbox/Shiprocket/
-R2 credentials) so the order flow, payment, and webhook idempotency can
-actually be exercised end-to-end — this remains the single biggest
-verification gap; (2) apply and live-test the drafted CSP in
-apps/web/next.config.ts against real checkout/GTM/Cashfree traffic;
-(3) drizzle-orm's `.as()`/`sql.identifier()` non-exploitability holds only
-as long as no future code adds dynamic identifier construction — worth a
-lint rule or code-review note if the team wants to enforce that going
-forward; (4) Shop by Age visual redesign and PDP zoom-on-hover, both
-subjective design work with no concrete bug behind them; (5) the remaining
-lower-severity nav/SEO/a11y items listed in each earlier wave's section
-above that were found but not fixed (documented with severity in each
-section, not silently dropped).
+## Fifth wave ("staging now available" session) — two P0 root causes found
+and fixed via live testing against the real production DB, not guessed
+
+Branch: `fix/p0-launch-blockers-aug22` (commit 5b52be8). Not yet merged to
+main or deployed — see "Not yet done this wave" below.
+
+### P0: homepage 500 (`/api/proxy/cx/homepage`) — ROOT CAUSE FOUND, FIXED,
+live-verified
+Ran the API locally against the real Railway DB (user-approved — creates
+test data only, no destructive/financial actions). Reproduced the exact
+500 the mission described. `HttpExceptionFilter` was logging only
+drizzle-orm's wrapper message ("Failed query: ...") and never `.cause` —
+drizzle-orm >=0.44 moves the real driver error there (same class of issue
+the fourth wave's dependency-upgrade section already flagged as a risk).
+Fixed the logger to also print `.cause`, re-triggered the same request, and
+got the real error: `relation "cx_browsing_history" does not exist`.
+Traced to migration `0042_cx_platform.sql` (14 tables: cx_customer_profiles,
+cx_browsing_history, cx_recent_searches, cx_compare_sessions/items,
+cx_saved_filters, cx_experience_rules, cx_smart_collections, cx_events,
+cx_recommendation_impressions/clicks/daily, cx_gift_finder_sessions,
+cx_consent_audit) — `__drizzle_migrations` records it as applied, but none
+of its 14 tables actually exist in production. Every statement in 0042 is
+`IF NOT EXISTS`/`ON CONFLICT DO NOTHING` (safe to re-run), so patched
+`database/scripts/run-migrate.cjs`'s `ensureCriticalSchema` — the same
+self-healing pattern already used there for migrations 0050/0055/0056/
+0057/0063 — to re-apply all of 0042. **Live-verified**: `/v1/cx/homepage`
+now returns 200 (was 500 on every single request before the fix).
+Also applied the same `.cause`-logging fix to `InventoryLockService` and
+`EmailQueueProcessorService`, whose periodic background jobs were logging
+the same class of swallowed wrapper-only errors.
+
+### P0: persistent `/api/proxy/users/me` 401 after login — ROOT CAUSE FOUND,
+FIXED, live-verified
+Read `apps/web/app/api/proxy/[...path]/route.ts`'s silent-refresh-on-401
+logic closely: `eligibleForRefresh` required `accessToken` (from the
+`access_token` cookie) to be truthy before ever attempting a refresh.
+`access_token` has `maxAge: 900` (15 minutes) and the browser deletes it
+outright once expired — so on any session older than 15 minutes,
+`accessToken` is already `null` by request time. That's the ordinary,
+majority case for a logged-in user browsing the site, not an edge case —
+refresh was only ever reachable for a *present-but-rejected* token
+(tampered/revoked), never the routine "quietly expired" case. Removed the
+`accessToken` truthy check; the real gate is just "did we get a 401, and is
+there a refresh token worth trying" (both already handled a few lines
+below). **Live-verified** end-to-end against the running dev server with
+curl (PowerShell's `Invoke-WebRequest` silently drops manually-set `Cookie`
+headers — false negative on the first attempt, switched to curl):
+registered a real test account via `/v1/auth/register`, then called
+`/api/proxy/users/me` with **only** a valid `refresh_token` cookie (no
+`access_token` — the exact expired-session scenario) → now returns 200 with
+the correct user and fresh `Set-Cookie: access_token=...` /
+`refresh_token=...` (rotation). Regression-tested the three other cases to
+confirm nothing broke: no cookies at all → 401 (correct, true guest);
+garbage `access_token` + no refresh token → 401 (correct); garbage
+`access_token` + valid refresh token (the case that already worked before
+this fix) → still 200 (confirmed not broken).
+
+### Investigated, concluded NOT a current bug
+- React "Encountered two children with the same key" console warnings
+  (4 recurring product UUIDs) on the homepage: traced via DOM/RSC-payload
+  inspection to a product legitimately appearing in two different homepage
+  sections (e.g. both "Deals of the Day" and "Best Sellers") — each section
+  is its own independent list/React tree, so this does not violate key
+  uniqueness within any single `.map()`. Confirmed the specific IDs
+  reported don't appear duplicated within any single section's own list.
+  Not the same thing as a hydration-crashing bug; did not chase further.
+- Two backend background-job warnings (`InventoryLockService` "could not
+  query expired reservations", `EmailQueueProcessorService` "poll failed")
+  seen firing every cycle for ~10 minutes during this session: with
+  `.cause` logging added, traced to `write CONNECT_TIMEOUT
+  junction.proxy.rlwy.net:52837` / `getaddrinfo ENOTFOUND` — this sandbox's
+  network losing its connection to Railway's Postgres proxy intermittently,
+  not a code bug. Stopped recurring once network connectivity to Railway
+  stabilized. Flagging as an infra/network observation, not fixing in code
+  — the existing warn-and-retry-next-interval behavior is already the
+  correct degraded-mode response to a real DB outage.
+
+### Not yet done this wave (large mission scope remains)
+Everything else in the master prompt: React #418 hydration crash
+specifically on login→account navigation (still needs a real OTP-completed
+browser login to reproduce — the live site's OTP is real-email-gated and
+this session did not have inbox access; used direct `/v1/auth/register` +
+token injection via curl to verify the *backend* auth/proxy contract
+instead, which is what was actually broken), full login→account→home→
+category→product→cart→checkout journey, Shiprocket verification (service
+architecture review, serviceability, safe read-only API tests — credentials
+are now available and unused so far), Cashfree architecture-only review
+(no credentials), order state machine audit, mobile viewport pass, CSP
+deployment, SEO, accessibility, admin panel, production build browser test.
+Continuing.
+
+## Fourth wave ("final launch pass" session) — dependency security,
+category-nav rebuild, and a critical live-verified sticky-positioning bug
 
 ## Fourth wave ("final launch pass" session) — dependency security,
 category-nav rebuild, and a critical live-verified sticky-positioning bug
