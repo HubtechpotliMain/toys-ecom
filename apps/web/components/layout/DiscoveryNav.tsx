@@ -15,7 +15,7 @@ export function DiscoveryNav({ categories = [] }: { categories?: CategoryNode[] 
           <div className="flex h-full min-w-max flex-nowrap items-stretch">
             {/* Primary discovery — mega menu */}
             <div className="flex shrink-0 items-center">
-              <AllCategoriesMegaMenu />
+              <AllCategoriesMegaMenu categories={categories} />
             </div>
 
             {/* Divider */}

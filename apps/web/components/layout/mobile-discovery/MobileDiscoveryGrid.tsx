@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { LayoutGrid, Baby, IndianRupee, Tag, Star, Zap } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { AGE_BANDS, PRICE_BANDS, CATEGORY_NAV } from '@/lib/navigation';
+import { AGE_BANDS, PRICE_BANDS } from '@/lib/navigation';
+import { catalogApi } from '@/lib/api';
+import type { CategoryNode } from '@/lib/api-types';
 import { MobileDiscoverySheet } from './MobileDiscoverySheet';
 
 const catalogApiBase = () =>
@@ -15,6 +17,19 @@ async function fetchBrands() {
   if (!res.ok) return [];
   const json = (await res.json()) as { data?: { name: string; slug: string }[] };
   return json.data ?? [];
+}
+
+// Same real, live source that drives the desktop header's category tabs and
+// "All Categories" dropdown (ServerDiscoveryNav / AllCategoriesMegaMenu) —
+// this component previously sourced from a hardcoded CATEGORY_NAV constant
+// whose category names/hrefs didn't match the real taxonomy.
+async function fetchCategoryNav(): Promise<CategoryNode[]> {
+  try {
+    const res = await catalogApi.getHeaderCategoryNavigation();
+    return res.data?.enabled ? res.data.categories : [];
+  } catch {
+    return [];
+  }
 }
 
 type SheetKey = 'categories' | 'age' | 'price' | 'brands' | null;
@@ -36,6 +51,13 @@ export function MobileDiscoveryGrid() {
     queryFn: fetchBrands,
     staleTime: 5 * 60 * 1000,
     enabled: active === 'brands',
+  });
+
+  const { data: categoryNav = [] } = useQuery({
+    queryKey: ['nav', 'categories'],
+    queryFn: fetchCategoryNav,
+    staleTime: 5 * 60 * 1000,
+    enabled: active === 'categories',
   });
 
   const close = () => setActive(null);
@@ -78,22 +100,33 @@ export function MobileDiscoveryGrid() {
 
       {/* Categories sheet */}
       <MobileDiscoverySheet open={active === 'categories'} onClose={close} title="All Categories">
-        <ul className="divide-y divide-gray-100">
-          {CATEGORY_NAV.filter((c) => c.label !== 'All Categories').map((cat) => (
-            <li key={cat.href}>
-              <Link
-                href={cat.href}
-                onClick={close}
-                className="flex items-center justify-between py-3 text-sm font-medium text-gray-800 hover:text-orange-600"
-              >
-                <span>{cat.label}</span>
-                {cat.columns.length > 0 && (
-                  <span className="text-xs text-gray-400">{cat.columns[0]?.links.slice(0, 2).join(', ')}&hellip;</span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {categoryNav.length === 0 ? (
+          <div className="space-y-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-11 animate-pulse rounded-lg bg-gray-100" />
+            ))}
+          </div>
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {categoryNav.map((cat) => (
+              <li key={cat.id}>
+                <Link
+                  href={`/categories/${cat.slug}`}
+                  onClick={close}
+                  className="flex items-center justify-between py-3 text-sm font-medium text-gray-800 hover:text-orange-600"
+                >
+                  <span>{cat.name}</span>
+                  {cat.subcategories.length > 0 && (
+                    <span className="truncate pl-3 text-xs text-gray-400">
+                      {cat.subcategories.slice(0, 2).map((s) => s.name).join(', ')}
+                      {cat.subcategories.length > 2 ? '…' : ''}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </MobileDiscoverySheet>
 
       {/* Age sheet */}
