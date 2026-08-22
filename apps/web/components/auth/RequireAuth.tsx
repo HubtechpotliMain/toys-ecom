@@ -8,13 +8,15 @@ import { LoadingRows } from '@/components/common/LoadingRows';
 /**
  * Client-side auth gate for the (account) route group.
  *
- * The account pages used to gate on a server-read `access_token` cookie
- * (lib/auth-server.ts) that nothing in the login/register/refresh flow ever
- * set — every visit redirected straight back to /login regardless of session
- * state. Auth actually lives in the client-side token store (see
- * app/providers.tsx AuthBootstrap + lib/auth-store.ts), so the gate has to
- * live on the client too, and has to wait for boot-time hydration before
- * deciding anyone is logged out.
+ * Auth state comes from the `me` TanStack Query (hooks/use-auth.ts), which is
+ * a client-side cache — it does NOT automatically refresh just because a
+ * Server Action set new auth cookies. Any OTP-verify call site MUST
+ * invalidate `queryKeys.me` before navigating here (see LoginForm.tsx,
+ * CheckoutAuthInline.tsx), or this gate will read the pre-login
+ * isAuthenticated === false result and bounce a freshly-signed-in user
+ * straight back to /login. `hasHydrated` exists so we don't redirect during
+ * the query's initial loading state on first mount, before it's had a chance
+ * to resolve either way.
  */
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const router = useRouter();

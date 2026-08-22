@@ -20,7 +20,13 @@ export function FooterBottom() {
         <RailwayTrackDivider dark />
         <div className="flex flex-col items-center gap-3 pt-4 text-center sm:items-stretch sm:text-left">
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <p className="text-sm text-white/90">
+            {/* Server and client independently evaluate `new Date().getFullYear()` at their
+                own render time/clock — on the rare request that straddles a year boundary
+                (or a client with clock skew) the two disagree, which is a textbook React
+                hydration mismatch (#418). The value self-corrects via the effect above
+                regardless, so this is the documented, scoped use of suppressHydrationWarning
+                for exactly this "current date/time" case — not a blanket suppression. */}
+            <p className="text-sm text-white/90" suppressHydrationWarning>
               © {year} {chrome.copyrightText}
             </p>
             <p className="text-sm text-white/70">{chrome.madeInText}</p>

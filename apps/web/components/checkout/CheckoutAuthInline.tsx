@@ -55,7 +55,14 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
         // Safe trigger merge, backend owns authoritative outcome
         await cartApi.merge(guestId, (res.tokens as { accessToken: string }).accessToken).catch(() => {});
       }
-      queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      // `me` is the canonical client-side auth-state query (see useAuth) — router.refresh()
+      // re-renders Server Components with the fresh cookie, but it does NOT touch this
+      // client-side TanStack Query cache, which still holds the pre-login "logged out"
+      // result. Must invalidate it before calling onAuthenticated(), or CheckoutShell can
+      // briefly (or not-so-briefly) still see isAuthenticated === false right after a
+      // successful verify.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
       router.refresh();
       onAuthenticated();
     } else {

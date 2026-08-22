@@ -7,6 +7,21 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasToken = request.cookies.has('access_token') || request.cookies.has('refresh_token');
 
+  // Next.js Server Actions POST to the current page URL carrying a `Next-Action`
+  // header — that request must reach the action handler untouched. A page-level
+  // redirect here (e.g. a stale/about-to-expire token cookie still present while
+  // the OTP form on /login is mid-submit) would intercept that POST and hand the
+  // client a redirect response instead of the action's result, which the
+  // Server Actions runtime can't interpret — surfacing as a confusing
+  // "Failed to find Server Action" / 404 rather than the real "session state
+  // changed under you" case it actually is. Let every Server Action call
+  // through regardless of the redirect rules below; the action itself (and
+  // RequireAuth/page-level auth checks) are the correct place to decide what
+  // an authenticated-but-on-/login submission should do.
+  if (request.headers.has('next-action')) {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith('/account') && !hasToken) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);

@@ -4,8 +4,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
@@ -35,6 +35,17 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
+  // react-hook-form's `isSubmitting` is itself a React state update, so it lags one
+  // render behind an actual click — two taps inside that window both start a Server
+  // Action POST to /login. One of those requests then gets aborted client-side, and
+  // its promise never settles cleanly, which stranded isSubmitting=true forever while
+  // the OTHER (successful) submit's `setStep('otp')` still went through — a real,
+  // reproduced split-brain state: the description text says "enter the code" while the
+  // email form is still rendered, permanently disabled on "Sending code...". A ref
+  // updates synchronously (no render lag), so it closes the race regardless of timing.
+  const emailSubmitLock = useRef(false);
+  const otpSubmitLock = useRef(false);
+
   const {
     register: registerEmail,
     handleSubmit: handleEmailSubmit,
@@ -48,25 +59,41 @@ export function LoginForm() {
   } = useForm<OtpInput>({ resolver: zodResolver(otpSchema) });
 
   const onEmailSubmit = async (data: EmailInput) => {
+    if (emailSubmitLock.current) return;
+    emailSubmitLock.current = true;
     setError(null);
     setEmail(data.email);
-    const res = await sendOtpAction(data.email);
-    if (res.success) {
-      setStep('otp');
-      setCooldown(45);
-      const timer = setInterval(() => {
-        setCooldown((c) => {
-          if (c <= 1) clearInterval(timer);
-          return c - 1;
-        });
-      }, 1000);
-    } else {
-      setError(res.error || 'Failed to send OTP. Please try again.');
+    try {
+      const res = await sendOtpAction(data.email);
+      if (res.success) {
+        setStep('otp');
+        setCooldown(45);
+        const timer = setInterval(() => {
+          setCooldown((c) => {
+            if (c <= 1) clearInterval(timer);
+            return c - 1;
+          });
+        }, 1000);
+      } else {
+        setError(res.error || 'Failed to send OTP. Please try again.');
+      }
+    } finally {
+      emailSubmitLock.current = false;
     }
   };
 
   const onOtpSubmit = async (data: OtpInput) => {
+    if (otpSubmitLock.current) return;
+    otpSubmitLock.current = true;
     setError(null);
+    try {
+      await onOtpSubmitInner(data);
+    } finally {
+      otpSubmitLock.current = false;
+    }
+  };
+
+  const onOtpSubmitInner = async (data: OtpInput) => {
     const res = await verifyLoginOtpAction(email, data.code);
     if (res.success) {
       // The tokens are set in httpOnly cookies by Server Action.
@@ -77,7 +104,15 @@ export function LoginForm() {
         await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         await queryClient.invalidateQueries({ queryKey: queryKeys.wishlist });
       }
-      
+
+      // `me` is the one canonical client-side auth-state query (see useAuth). Without
+      // invalidating it here, its pre-login "logged out" result stays cached (5min
+      // staleTime) after navigation, so RequireAuth reads isAuthenticated === false on
+      // the very next render and bounces the just-signed-in user straight back to
+      // /login — the "works only after a hard refresh" bug. Must resolve before we
+      // navigate, not just fire-and-forget, so the destination route never sees stale
+      // auth state.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
       router.push(redirect);
     } else {
       setError(res.error || 'Invalid OTP');
@@ -104,13 +139,18 @@ export function LoginForm() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <AnimatePresence mode="wait">
+          {/* Deliberately plain conditional rendering, no AnimatePresence/motion.form and
+              no CSS enter animation, unlike the rest of this file. The email->OTP step
+              swap is a customer's one shot at completing sign-in — CheckoutAuthInline.tsx
+              handles the identical transition the same way and has always been reliable.
+              Auth-state UI must never be gated on an animation (library- or CSS-driven)
+              actually committing a frame before the real form becomes interactive (see
+              #8/#30 of the auth hardening brief: animation must never control auth
+              state). If step-transition polish is wanted later, add it back deliberately
+              and verify the underlying form is interactive from the first paint,
+              independent of whether the animation itself ever visually completes. */}
             {step === 'email' && (
-              <motion.form
-                key="email-form"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
+              <form
                 onSubmit={handleEmailSubmit(onEmailSubmit)}
                 className="space-y-4"
               >
@@ -125,28 +165,24 @@ export function LoginForm() {
                 <Button type="submit" className="w-full" disabled={isEmailSubmitting}>
                   {isEmailSubmitting ? 'Sending code...' : 'Continue with Email'}
                 </Button>
-              </motion.form>
+              </form>
             )}
 
             {step === 'otp' && (
-              <motion.form
-                key="otp-form"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
+              <form
                 onSubmit={handleOtpSubmit(onOtpSubmit)}
                 className="space-y-4"
               >
                 <div className="space-y-2">
                   <Label htmlFor="code">Security Code</Label>
-                  <Input 
-                    id="code" 
-                    type="text" 
-                    autoComplete="one-time-code" 
+                  <Input
+                    id="code"
+                    type="text"
+                    autoComplete="one-time-code"
                     inputMode="numeric"
                     maxLength={6}
-                    {...registerOtp('code')} 
-                    placeholder="123456" 
+                    {...registerOtp('code')}
+                    placeholder="123456"
                     className="text-center tracking-widest text-lg"
                   />
                   {otpErrors.code && (
@@ -157,16 +193,16 @@ export function LoginForm() {
                 <Button type="submit" className="w-full" disabled={isOtpSubmitting}>
                   {isOtpSubmitting ? 'Verifying...' : 'Sign In'}
                 </Button>
-                
+
                 <div className="flex flex-col items-center gap-2 mt-4 text-sm">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setStep('email')}
                     className="text-muted-foreground hover:text-foreground underline underline-offset-4"
                   >
                     Change email address
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => handleEmailSubmit(onEmailSubmit)()}
                     disabled={cooldown > 0 || isEmailSubmitting}
@@ -175,9 +211,8 @@ export function LoginForm() {
                     {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
                   </button>
                 </div>
-              </motion.form>
+              </form>
             )}
-          </AnimatePresence>
         </CardContent>
       </Card>
     </motion.div>
