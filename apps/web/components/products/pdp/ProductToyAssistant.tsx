@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Loader2, Send } from 'lucide-react';
+import { Bot, Loader2, MessageCircleQuestion, Send, X } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { productAssistantApi } from '@/lib/api';
@@ -98,6 +98,8 @@ export function ProductToyAssistant({
   categoryName,
   productTypeCode,
 }: ProductToyAssistantProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
@@ -114,9 +116,20 @@ export function ProductToyAssistant({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  const openAssistant = () => {
+    setError(null);
+    setIsOpen(true);
+  };
+
+  const closeAssistant = () => {
+    setError(null);
+    setIsOpen(false);
+  };
+
   const send = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
+    setError(null);
     setMessages((m) => [...m, { role: 'user', text: trimmed }]);
     setInput('');
     setLoading(true);
@@ -127,32 +140,59 @@ export function ProductToyAssistant({
         { role: 'assistant', text: res.data?.answer ?? 'I don\'t have confirmed information about that.' },
       ]);
     } catch {
+      setError('Toy Assistant is temporarily unavailable. Please try again in a moment.');
       setMessages((m) => [
         ...m,
-        { role: 'assistant', text: 'Toy Assistant is temporarily unavailable. Please try again.' },
+        { role: 'assistant', text: 'Toy Assistant is temporarily unavailable. Please try again in a moment.' },
       ]);
     } finally {
       setLoading(false);
     }
   };
 
+  if (!isOpen) {
+    return (
+      <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
+        <button
+          type="button"
+          onClick={openAssistant}
+          aria-label="Open Toy Guide"
+          className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#e8cf59] bg-[#FFD400] px-3.5 py-2.5 text-sm font-semibold text-[#1d1d1b] shadow-[0_18px_38px_rgba(15,23,42,0.18)] transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2"
+        >
+          <MessageCircleQuestion className="h-4 w-4" aria-hidden />
+          <span>Need help?</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="pointer-events-none fixed bottom-24 right-4 z-50 w-[min(22rem,calc(100vw-1.5rem))] md:right-6 md:bottom-6">
+    <div className="fixed bottom-20 right-4 z-50 w-[min(22rem,calc(100vw-1.5rem))] md:bottom-6 md:right-6">
       <section
-        className="pointer-events-auto overflow-hidden rounded-2xl border border-surface-ink/10 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.18)] ring-1 ring-surface-ink/5"
-        aria-label="AI Toy Assistant"
+        className="pointer-events-auto overflow-hidden rounded-[20px] border border-[#eadfb2] bg-white shadow-[0_20px_48px_rgba(15,23,42,0.14)] ring-1 ring-[#f4efe5]"
+        aria-label="Toy guide"
       >
-        <div className="flex items-center gap-3 border-b border-surface-ink/8 bg-surface-cloud/40 px-4 py-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-spark-500">
-            <Bot className="h-4 w-4 text-surface-ink" aria-hidden />
+        <div className="flex items-center gap-3 border-b border-[#f2ebd8] bg-[#fffaf0] px-4 py-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFD400] text-[#1d1d1b]">
+            <Bot className="h-4 w-4" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-display text-sm font-bold text-surface-ink">Toy Assistant</h2>
-            <p className="truncate text-[11px] text-surface-ink-muted">Product guide for {productName}</p>
+            <h2 className="truncate font-display text-sm font-bold text-[#1d1d1b]">Toy Guide</h2>
+            <p className="truncate text-[11px] text-[#5f5b52]">Ask about {productName}</p>
           </div>
-          <span className="flex items-center gap-1 rounded-full bg-forest-500/10 px-2 py-0.5 text-[10px] font-medium text-forest-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-forest-500" aria-hidden /> Online
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1 rounded-full bg-[#fff3bf] px-2 py-0.5 text-[10px] font-semibold text-[#7a5b00]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#d8aa00]" aria-hidden /> Help
+            </span>
+            <button
+              type="button"
+              onClick={closeAssistant}
+              aria-label="Close toy guide"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#5f5b52] transition-colors hover:bg-white hover:text-[#1d1d1b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
         </div>
 
         <div className="max-h-60 overflow-y-auto px-3 py-3">
@@ -162,18 +202,23 @@ export function ProductToyAssistant({
                 <div
                   className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
                     m.role === 'user'
-                      ? 'rounded-br-sm bg-surface-ink text-white'
-                      : 'rounded-bl-sm bg-surface-cloud text-surface-ink'
+                      ? 'rounded-br-sm bg-[#1d1d1b] text-white'
+                      : 'rounded-bl-sm bg-[#f6f3ee] text-[#211f1b]'
                   }`}
                 >
                   {m.text}
                 </div>
               </div>
             ))}
+            {error && (
+              <div className="rounded-xl border border-[#f2d76b] bg-[#fff7de] px-3 py-2 text-xs text-[#7a5b00]">
+                {error}
+              </div>
+            )}
             {loading && (
               <div className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-sm bg-surface-cloud px-3 py-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-surface-ink-muted" />
+                <div className="rounded-2xl rounded-bl-sm bg-[#f6f3ee] px-3 py-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#5f5b52]" />
                 </div>
               </div>
             )}
@@ -181,21 +226,21 @@ export function ProductToyAssistant({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t border-surface-ink/8 px-3 py-2.5">
+        <div className="flex flex-wrap gap-2 border-t border-[#f2ebd8] bg-[#fffdf8] px-3 py-2.5">
           {suggestions.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => send(s)}
               disabled={loading}
-              className="rounded-full border border-surface-ink/15 bg-surface-cloud/60 px-2.5 py-1 text-[11px] font-medium text-surface-ink transition-colors hover:border-spark-500 hover:bg-spark-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-[#e8dfc9] bg-white px-2.5 py-1 text-[11px] font-medium text-[#2f2b26] transition-colors hover:border-[#f0c931] hover:bg-[#fff5c8] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {s}
             </button>
           ))}
         </div>
 
-        <div className="border-t border-surface-ink/8 px-3 py-3">
+        <div className="border-t border-[#f2ebd8] px-3 py-3">
           <form
             className="flex gap-2"
             onSubmit={(e) => {
@@ -207,14 +252,14 @@ export function ProductToyAssistant({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about this toy…"
-              className="h-9 rounded-full border-surface-ink/15 bg-surface-cloud/40 text-sm"
+              className="h-9 rounded-full border-[#e8dfc9] bg-[#f9f7f3] text-sm text-[#1d1d1b] placeholder:text-[#6e6a63]"
               disabled={loading}
               aria-label="Your question"
             />
             <Button
               type="submit"
               size="icon"
-              className="h-9 w-9 shrink-0 rounded-full bg-spark-500 text-surface-ink hover:bg-spark-600 disabled:opacity-50"
+              className="h-9 w-9 shrink-0 rounded-full bg-[#FFD400] text-[#1d1d1b] hover:bg-[#f4c900] disabled:opacity-50"
               disabled={loading || !input.trim()}
               aria-label="Send question"
             >
