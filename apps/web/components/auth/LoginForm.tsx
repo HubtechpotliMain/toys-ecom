@@ -113,6 +113,7 @@ export function LoginForm() {
       // navigate, not just fire-and-forget, so the destination route never sees stale
       // auth state.
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      await queryClient.refetchQueries({ queryKey: queryKeys.me, exact: true });
       router.push(redirect);
     } else {
       setError(res.error || 'Invalid OTP');

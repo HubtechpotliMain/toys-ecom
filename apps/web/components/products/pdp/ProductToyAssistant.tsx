@@ -137,94 +137,92 @@ export function ProductToyAssistant({
   };
 
   return (
-    <section
-      className="overflow-hidden rounded-2xl border border-surface-ink/8 bg-white shadow-soft"
-      aria-label="AI Toy Assistant"
-    >
-      {/* Header */}
-      <div className="flex items-center gap-3 border-b border-surface-ink/8 bg-surface-cloud/40 px-5 py-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-spark-500">
-          <Bot className="h-4 w-4 text-surface-ink" aria-hidden />
+    <div className="pointer-events-none fixed bottom-24 right-4 z-50 w-[min(22rem,calc(100vw-1.5rem))] md:right-6 md:bottom-6">
+      <section
+        className="pointer-events-auto overflow-hidden rounded-2xl border border-surface-ink/10 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.18)] ring-1 ring-surface-ink/5"
+        aria-label="AI Toy Assistant"
+      >
+        <div className="flex items-center gap-3 border-b border-surface-ink/8 bg-surface-cloud/40 px-4 py-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-spark-500">
+            <Bot className="h-4 w-4 text-surface-ink" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-display text-sm font-bold text-surface-ink">Toy Assistant</h2>
+            <p className="truncate text-[11px] text-surface-ink-muted">Product guide for {productName}</p>
+          </div>
+          <span className="flex items-center gap-1 rounded-full bg-forest-500/10 px-2 py-0.5 text-[10px] font-medium text-forest-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-forest-500" aria-hidden /> Online
+          </span>
         </div>
-        <div>
-          <h2 className="font-display text-sm font-bold text-surface-ink">Toy Assistant</h2>
-          <p className="text-xs text-surface-ink-muted">Ask anything about this toy</p>
-        </div>
-        <span className="ml-auto flex items-center gap-1 rounded-full bg-forest-500/10 px-2 py-0.5 text-xs font-medium text-forest-600">
-          <span className="h-1.5 w-1.5 rounded-full bg-forest-500" aria-hidden /> Online
-        </span>
-      </div>
 
-      {/* Chat area */}
-      <div className="max-h-56 overflow-y-auto px-4 py-4">
-        <div className="space-y-3">
-          {messages.map((m, i) => (
-            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  m.role === 'user'
-                    ? 'rounded-br-sm bg-surface-ink text-white'
-                    : 'rounded-bl-sm bg-surface-cloud text-surface-ink'
-                }`}
-              >
-                {m.text}
+        <div className="max-h-60 overflow-y-auto px-3 py-3">
+          <div className="space-y-3">
+            {messages.map((m, i) => (
+              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+                    m.role === 'user'
+                      ? 'rounded-br-sm bg-surface-ink text-white'
+                      : 'rounded-bl-sm bg-surface-cloud text-surface-ink'
+                  }`}
+                >
+                  {m.text}
+                </div>
               </div>
-            </div>
+            ))}
+            {loading && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl rounded-bl-sm bg-surface-cloud px-3 py-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-surface-ink-muted" />
+                </div>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 border-t border-surface-ink/8 px-3 py-2.5">
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => send(s)}
+              disabled={loading}
+              className="rounded-full border border-surface-ink/15 bg-surface-cloud/60 px-2.5 py-1 text-[11px] font-medium text-surface-ink transition-colors hover:border-spark-500 hover:bg-spark-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {s}
+            </button>
           ))}
-          {loading && (
-            <div className="flex justify-start">
-              <div className="rounded-2xl rounded-bl-sm bg-surface-cloud px-4 py-2.5">
-                <Loader2 className="h-4 w-4 animate-spin text-surface-ink-muted" />
-              </div>
-            </div>
-          )}
-          <div ref={bottomRef} />
         </div>
-      </div>
 
-      {/* Suggestions */}
-      <div className="flex flex-wrap gap-2 px-4 pb-3">
-        {suggestions.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => send(s)}
-            disabled={loading}
-            className="rounded-full border border-surface-ink/15 bg-surface-cloud/60 px-3 py-1.5 text-xs font-medium text-surface-ink transition-colors hover:border-spark-500 hover:bg-spark-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+        <div className="border-t border-surface-ink/8 px-3 py-3">
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
           >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      {/* Input */}
-      <div className="border-t border-surface-ink/8 px-4 py-3">
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(input);
-          }}
-        >
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about this toy…"
-            className="h-10 rounded-full border-surface-ink/15 bg-surface-cloud/40 text-sm"
-            disabled={loading}
-            aria-label="Your question"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            className="h-10 w-10 shrink-0 rounded-full bg-spark-500 text-surface-ink hover:bg-spark-600 disabled:opacity-50"
-            disabled={loading || !input.trim()}
-            aria-label="Send question"
-          >
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
-      </div>
-    </section>
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about this toy…"
+              className="h-9 rounded-full border-surface-ink/15 bg-surface-cloud/40 text-sm"
+              disabled={loading}
+              aria-label="Your question"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              className="h-9 w-9 shrink-0 rounded-full bg-spark-500 text-surface-ink hover:bg-spark-600 disabled:opacity-50"
+              disabled={loading || !input.trim()}
+              aria-label="Send question"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </form>
+        </div>
+      </section>
+    </div>
   );
 }

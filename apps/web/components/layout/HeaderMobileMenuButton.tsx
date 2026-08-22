@@ -24,8 +24,8 @@ export function HeaderMobileMenuButton({ onClick, className }: HeaderMobileMenuB
       transition={tapMotion}
       className={cn(
         'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
-        'text-surface-ink-muted transition-[color,transform] duration-swift',
-        'hover:-translate-y-0.5 hover:text-joy-700',
+        'text-surface-ink-muted transition-colors duration-swift',
+        'hover:text-joy-700',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2',
         className,
       )}

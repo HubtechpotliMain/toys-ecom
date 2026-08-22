@@ -32,12 +32,13 @@ export class ComplianceEngineService {
     if (!(CONSENT_TYPES as readonly string[]).includes(input.consentType)) {
       throw new BadRequestException(`Invalid consent type: ${input.consentType}`);
     }
-    const retention = await this.policies.getPolicyConfig('data-retention', {
+    const retention = await this.policies.getPolicyConfig<{ consentVersion?: string }>('data-retention', {
       consentVersion: '1.0',
     });
+    const version = retention?.consentVersion ?? '1.0';
     const [row] = await this.repo.insertConsent({
       ...input,
-      version: retention.consentVersion,
+      version,
     });
     await this.audit.record({
       eventType: 'consent_updated',

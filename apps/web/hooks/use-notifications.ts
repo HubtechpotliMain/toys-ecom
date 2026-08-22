@@ -26,7 +26,11 @@ export function useNotifications(params?: { type?: string; search?: string }) {
       return res.data ?? { data: [], meta: { page: 1, limit: 20, total: 0, unreadCount: 0, hasMore: false } };
     },
     initialPageParam: 1,
-    getNextPageParam: (last) => (last.meta.hasMore ? last.meta.page + 1 : undefined),
+    getNextPageParam: (last) => {
+      const meta = last?.meta ?? {};
+      const page = Number(meta.page ?? 1);
+      return meta.hasMore === true ? page + 1 : undefined;
+    },
     enabled: isAuthenticated && !!token,
   });
 
