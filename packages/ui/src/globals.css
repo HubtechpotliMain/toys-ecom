@@ -210,10 +210,25 @@
   * {
     @apply border-border;
   }
+  /*
+   * overflow-x: hidden here previously broke position:sticky. Setting
+   * `overflow` (in ANY axis, hidden/auto/scroll) on html/body makes that
+   * element a CSS "scroll container", which becomes the containing block
+   * sticky descendants position against — but body never actually scrolls
+   * (html is the real scrolling element; verified live: window.scrollY
+   * tracks html.scrollTop while body.scrollTop stayed 0), so every sticky
+   * element inside body — most importantly the site header — computed its
+   * position against a scroll container that was never actually moving,
+   * and just scrolled off-screen with the rest of the page instead of
+   * staying pinned. `overflow: clip` clips the same as `hidden` but is
+   * specifically speced to NOT establish a scroll container, so it doesn't
+   * interfere with sticky's containing-block calculation.
+   */
   html,
   body {
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
+    overflow-y: visible;
   }
   body {
     @apply bg-surface-cloud font-sans text-foreground antialiased;

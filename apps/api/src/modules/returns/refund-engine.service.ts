@@ -1,7 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createWriteStream, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
+import { sql } from 'drizzle-orm';
+import { createDatabase, withTransaction } from '@repo/database';
 import { ReturnsRepository } from './returns.repository';
 import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
@@ -12,6 +14,7 @@ import { SettingsService } from '../settings/settings.service';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { parseMoney } from '@repo/utils';
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
+import { DRIZZLE } from '../../common/constants';
 
 export interface ProcessRefundInput {
   orderId: string;
@@ -35,6 +38,7 @@ export class RefundEngineService {
     private readonly settings: SettingsService,
     private readonly notifications: OrderNotificationService,
     private readonly analyticsEvents: AnalyticsEventPublisher,
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
   private headers() {
@@ -54,33 +58,52 @@ export class RefundEngineService {
 
     const [txn] = await this.payments.findByOrder(input.orderId);
     const orderTotal = parseMoney(order.totalAmount);
-    const [sumRow] = await this.repo.sumRefundedForOrder(input.orderId);
-    const alreadyRefunded = parseMoney(sumRow?.total ?? '0');
-    const remaining = Math.max(0, orderTotal - alreadyRefunded);
-    const refundAmount = input.amount ?? remaining;
 
-    if (refundAmount <= 0) throw new BadRequestException('Nothing left to refund');
-    if (refundAmount > remaining + 0.01) {
-      throw new BadRequestException(`Refund amount exceeds remaining ₹${remaining.toFixed(2)}`);
-    }
+    // The "how much is already refunded?" read and the "reserve this refund
+    // amount" insert must be atomic w.r.t. other concurrent refund requests
+    // for the SAME order — otherwise two admins (or one admin double-
+    // clicking) can both read "nothing refunded yet" before either row
+    // exists, and both proceed to refund the full order amount. A Postgres
+    // advisory lock keyed by the order id serializes concurrent calls here;
+    // it's scoped to this short transaction (read + insert only), not held
+    // across the slow external Cashfree call below.
+    const { refundAmount, isPartial, refund, refundNumber, alreadyRefunded } = await withTransaction(this.drizzle.db, async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.orderId}))`);
 
-    const isPartial = refundAmount < orderTotal - 0.01 || alreadyRefunded > 0;
-    const refundMethod = input.refundMethod ?? (order.paymentMethod === 'cod' ? 'manual' : 'original');
-    const [countRow] = await this.repo.countRefunds();
-    const refundNumber = `RFN-${String((countRow?.count ?? 0) + 1).padStart(6, '0')}`;
+      const [sumRow] = await this.repo.sumRefundedForOrder(input.orderId, tx);
+      const alreadyRefunded = parseMoney(sumRow?.total ?? '0');
+      const remaining = Math.max(0, orderTotal - alreadyRefunded);
+      const amount = input.amount ?? remaining;
 
-    const [refund] = await this.repo.createRefund({
-      orderId: input.orderId,
-      returnId: input.returnId,
-      paymentId: txn?.id,
-      refundNumber,
-      amount: refundAmount.toFixed(2),
-      refundType: isPartial ? 'partial' : 'full',
-      refundMethod,
-      reason: input.reason ?? 'Customer refund',
-      status: 'pending',
-      createdBy: input.adminId,
+      if (amount <= 0) throw new BadRequestException('Nothing left to refund');
+      if (amount > remaining + 0.01) {
+        throw new BadRequestException(`Refund amount exceeds remaining ₹${remaining.toFixed(2)}`);
+      }
+
+      const partial = amount < orderTotal - 0.01 || alreadyRefunded > 0;
+      const [countRow] = await this.repo.countRefunds();
+      const number = `RFN-${String((countRow?.count ?? 0) + 1).padStart(6, '0')}`;
+
+      const [created] = await this.repo.createRefund(
+        {
+          orderId: input.orderId,
+          returnId: input.returnId,
+          paymentId: txn?.id,
+          refundNumber: number,
+          amount: amount.toFixed(2),
+          refundType: partial ? 'partial' : 'full',
+          refundMethod: input.refundMethod ?? (order.paymentMethod === 'cod' ? 'manual' : 'original'),
+          reason: input.reason ?? 'Customer refund',
+          status: 'pending',
+          createdBy: input.adminId,
+        },
+        tx,
+      );
+
+      return { refundAmount: amount, isPartial: partial, refund: created, refundNumber: number, alreadyRefunded };
     });
+
+    const refundMethod = input.refundMethod ?? (order.paymentMethod === 'cod' ? 'manual' : 'original');
 
     let providerRefundId: string | undefined;
     let providerResponse: unknown = null;

@@ -330,6 +330,7 @@
 
 /* ── Wishlist ── */
 .wishlist {
+  position: relative;
   display: grid;
   place-items: center;
   width: 36px;
@@ -345,6 +346,15 @@
   cursor: pointer;
   opacity: 1;
   transition: opacity var(--pc-duration) var(--pc-ease), transform var(--pc-duration) var(--pc-ease);
+}
+
+/* Invisible hit-slop: keeps the visible circle compact on the card artwork
+   while still giving the most-repeated tappable control on the storefront
+   a ~44px touch target, per WCAG 2.5.5 / mobile tap-target guidance. */
+.wishlist::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .wishlist:hover,

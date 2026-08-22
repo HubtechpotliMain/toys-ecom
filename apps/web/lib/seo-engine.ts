@@ -417,11 +417,13 @@ export function collectionMeta(collection: {
   name: string;
   slug: string;
   description?: string | null;
+  imageUrl?: string | null;
 }): Metadata {
   return buildMetadata(
     {
       pageType: 'collection',
       canonicalPath: `/collections/${collection.slug}`,
+      ogImageUrl: collection.imageUrl ?? undefined,
     },
     { name: collection.name, description: collection.description ?? '' },
   );

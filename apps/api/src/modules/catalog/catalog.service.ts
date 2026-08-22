@@ -632,6 +632,7 @@ export class CatalogService {
       age?: string;
       discount?: string;
       inStock?: boolean | string;
+      subcategory?: string;
     },
   ) {
     const limit = query?.limit ?? 20;
@@ -643,7 +644,8 @@ export class CatalogService {
     const age = query?.age;
     const discount = query?.discount;
     const inStockOnly = query?.inStock === true || query?.inStock === 'true' || query?.inStock === '1';
-    const cacheKey = `category:${slug}:${page}:${limit}:${sort}:${brand ?? ''}:${minPrice ?? ''}:${maxPrice ?? ''}:${age ?? ''}:${discount ?? ''}:${inStockOnly}`;
+    const subcategory = query?.subcategory;
+    const cacheKey = `category:${slug}:${page}:${limit}:${sort}:${brand ?? ''}:${minPrice ?? ''}:${maxPrice ?? ''}:${age ?? ''}:${discount ?? ''}:${inStockOnly}:${subcategory ?? ''}`;
     return this.catalogCache.getOrSet(cacheKey, CACHE_TTL.SHORT, async () => {
     const [category] = await this.repo.findCategoryBySlug(slug);
     if (!category) throw new NotFoundException('Category not found');
@@ -662,11 +664,22 @@ export class CatalogService {
         ageMaxMonths = band.ageMax;
       }
     }
+    // Subcategory slugs are only unique within their parent category (not
+    // globally), so this must be resolved scoped to `category.id` — the
+    // storefront previously tried to link straight to `/categories/{sub
+    // .slug}` as if it were its own top-level category page, which always
+    // 404'd since subcategories aren't rows in the categories table.
+    let subcategoryId: string | undefined;
+    if (subcategory) {
+      const [sub] = await this.repo.findSubcategoryBySlug(category.id, subcategory);
+      subcategoryId = sub?.id;
+    }
 
     const offset = (page - 1) * limit;
     const subcats = await this.repo.listSubcategories(category.id);
     const listFilters = {
       categoryId: category.id,
+      subcategoryId,
       brandId,
       minPrice,
       maxPrice,
@@ -682,6 +695,7 @@ export class CatalogService {
     const products = await this.repo.mapToSearchViews(rows);
     const countResult = await this.repo.countProducts({
       categoryId: category.id,
+      subcategoryId,
       brandId,
       minPrice,
       maxPrice,

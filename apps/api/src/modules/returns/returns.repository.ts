@@ -10,6 +10,7 @@ import {
   returnItems,
   returns,
   users,
+  type DbTransaction,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -229,8 +230,8 @@ export class ReturnsRepository {
       .limit(1);
   }
 
-  createRefund(data: typeof refunds.$inferInsert) {
-    return this.db.insert(refunds).values(data).returning();
+  createRefund(data: typeof refunds.$inferInsert, tx?: DbTransaction) {
+    return (tx ?? this.db).insert(refunds).values(data).returning();
   }
 
   updateRefund(id: string, data: Partial<typeof refunds.$inferInsert>) {
@@ -265,10 +266,19 @@ export class ReturnsRepository {
     return this.db.select({ count: sql<number>`count(*)::int` }).from(creditNotes);
   }
 
-  sumRefundedForOrder(orderId: string) {
-    return this.db
+  /**
+   * Includes 'pending' refunds (not just processed/completed) so a refund
+   * that is mid-flight — provider call not yet returned — is already
+   * counted against the order's remaining refundable balance. Combined with
+   * processRefund() taking a Postgres advisory lock on the order id around
+   * the read-then-insert in RefundEngineService, this closes the race where
+   * two concurrent refund requests both read "nothing refunded yet" before
+   * either's row exists.
+   */
+  sumRefundedForOrder(orderId: string, tx?: DbTransaction) {
+    return (tx ?? this.db)
       .select({
-        total: sql<string>`coalesce(sum(${refunds.amount}) filter (where ${refunds.status} in ('processed', 'completed')), 0)`,
+        total: sql<string>`coalesce(sum(${refunds.amount}) filter (where ${refunds.status} in ('processed', 'completed', 'pending')), 0)`,
       })
       .from(refunds)
       .where(eq(refunds.orderId, orderId));

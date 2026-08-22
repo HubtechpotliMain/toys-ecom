@@ -39,7 +39,7 @@
 .image {
   object-fit: contain;
   object-position: center;
-  padding: 6%;
+  padding: 1.5%;
   transition: transform var(--sbc-duration) var(--sbc-ease);
 }
 

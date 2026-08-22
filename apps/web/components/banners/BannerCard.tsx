@@ -167,7 +167,10 @@ export function BannerCard({
           alt={item.title || 'Banner'}
           fill
           priority={priority}
-          sizes="100vw"
+          // The hero's actual container (HomeSectionRenderer) caps at
+          // lg:w-4/5 max-w-[1440px], not full viewport width — 100vw here
+          // over-requested a larger source than what's ever rendered.
+          sizes="min(80vw, 1440px)"
           className="object-cover object-center"
         />
       </div>

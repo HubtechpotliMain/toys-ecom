@@ -15,7 +15,7 @@ interface CollectionLayoutProps {
 function defaultBreadcrumbs(content: CollectionLandingContent): BreadcrumbItem[] {
   return [
     { label: 'Home', href: '/' },
-    { label: 'Collections', href: '/products' },
+    { label: 'Collections', href: '/collections' },
     { label: content.title },
   ];
 }

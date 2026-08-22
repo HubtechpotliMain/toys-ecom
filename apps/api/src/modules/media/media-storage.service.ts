@@ -127,7 +127,11 @@ export class MediaStorageService {
   async getPresignedUploadUrl(filename: string, contentType: string, size: number, prefix = 'uploads') {
     this.validateUpload(contentType, size);
     const client = this.ensureClient();
-    const key = `${prefix}/${Date.now()}-${generateSecureToken(8)}-${filename}`;
+    // Same sanitization as the direct-upload path (media.service.ts) — the
+    // client-supplied filename is untrusted and was previously passed
+    // straight into the S3 object key, allowing '/' or '..' sequences.
+    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const key = `${prefix}/${Date.now()}-${generateSecureToken(8)}-${safeFilename}`;
     const command = new PutObjectCommand({
       Bucket: this.config.r2.bucketName,
       Key: key,

@@ -98,9 +98,12 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
           </form>
         ) : (
           <div className="space-y-6">
-            <Input 
-              type="text" 
-              placeholder="123456" 
+            <Input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              placeholder="123456"
               maxLength={6}
               disabled={loading}
               onChange={(e) => {

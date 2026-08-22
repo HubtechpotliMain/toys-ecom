@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Inject, forwardRef } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { PaymentsRepository } from './payments.repository';
 import { OrdersRepository } from '../orders/orders.repository';
@@ -6,6 +6,7 @@ import { OrderEngineService } from '../orders/order-engine/order-engine.service'
 import { CheckoutService } from '../checkout/checkout.service';
 import { AppConfigService } from '../../config/config.service';
 import { VelocityEngineService } from '../security/engines/velocity-engine.service';
+import { RefundEngineService } from '../returns/refund-engine.service';
 
 /** Max age in seconds for a Cashfree webhook before it is rejected as a replay. */
 const WEBHOOK_MAX_AGE_SECONDS = 300;
@@ -27,6 +28,8 @@ export class PaymentsService {
     private readonly cart: CartService,
     private readonly config: AppConfigService,
     private readonly velocity: VelocityEngineService,
+    @Inject(forwardRef(() => RefundEngineService))
+    private readonly refundEngine: RefundEngineService,
   ) {}
 
   private webUrl() {
@@ -55,6 +58,30 @@ export class PaymentsService {
     }
     if (guestEmail && guestEmail.trim() && order.guestEmail === guestEmail) return;
     throw new NotFoundException('Order not found');
+  }
+
+  /**
+   * Guards confirmPaidOrder against trusting a payment-success STATUS alone.
+   * A `status === 'PAID'` on a webhook/poll response that reports a
+   * different amount/currency than what this transaction was created for is
+   * not something the current flow can reach under normal operation, but it
+   * is exactly the kind of gap that should fail closed rather than silently
+   * fulfilling an order for the wrong amount. Returns false (no mismatch) if
+   * the gateway response doesn't include the field at all, since Cashfree's
+   * exact response shape has varied across API versions and this must not
+   * false-positive-block legitimate payments.
+   */
+  private amountMismatch(
+    reportedAmount: unknown,
+    reportedCurrency: unknown,
+    txn: { amount: string; currency: string },
+  ): boolean {
+    if (reportedAmount !== undefined && reportedAmount !== null) {
+      const amt = typeof reportedAmount === 'number' ? reportedAmount : parseFloat(String(reportedAmount));
+      if (Number.isFinite(amt) && Math.abs(amt - parseFloat(txn.amount)) > 0.5) return true;
+    }
+    if (reportedCurrency && String(reportedCurrency).toUpperCase() !== txn.currency.toUpperCase()) return true;
+    return false;
   }
 
   /** Wraps fetch with an AbortSignal timeout so Cashfree never hangs a request indefinitely. */
@@ -183,12 +210,12 @@ export class PaymentsService {
     const [txn] = await this.repo.findByOrder(orderId);
     if (!txn?.cashfreeOrderId) throw new NotFoundException('Transaction not found');
 
-    let data: { order_status?: string };
+    let data: { order_status?: string; order_amount?: number; order_currency?: string };
     try {
       const res = await this.cfFetch(`${this.config.cashfree.baseUrl}/orders/${txn.cashfreeOrderId}`, {
         headers: this.headers(),
       });
-      data = (await res.json()) as { order_status?: string };
+      data = (await res.json()) as { order_status?: string; order_amount?: number; order_currency?: string };
     } catch (err) {
       this.logger.warn(`Cashfree verify timed out for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
       return {
@@ -202,6 +229,17 @@ export class PaymentsService {
     const status = String(data.order_status ?? '').toUpperCase();
 
     if (status === 'PAID') {
+      if (this.amountMismatch(data.order_amount, data.order_currency, txn)) {
+        this.logger.error(
+          `Cashfree verify amount/currency mismatch — orderId=${orderId} reported=${data.order_amount} ${data.order_currency} expected=${txn.amount} ${txn.currency}. Refusing to confirm; flagged for manual review.`,
+        );
+        return {
+          status: 'pending' as const,
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          paymentStatus: order.paymentStatus as 'pending',
+        };
+      }
       await this.repo.updateTransaction(txn.id, { status: 'captured' });
       await this.checkout.confirmPaidOrder(orderId);
       return {
@@ -312,6 +350,21 @@ export class PaymentsService {
       const paymentStatus = String(paymentInfo?.payment_status ?? 'UNKNOWN').toUpperCase();
 
       if (paymentStatus === 'SUCCESS' || eventType === 'PAYMENT_SUCCESS_WEBHOOK') {
+        const reportedAmount = paymentInfo?.payment_amount ?? orderInfo?.order_amount;
+        const reportedCurrency = paymentInfo?.payment_currency ?? orderInfo?.order_currency;
+        if (this.amountMismatch(reportedAmount, reportedCurrency, txn)) {
+          this.logger.error(
+            `Cashfree webhook amount/currency mismatch — orderId=${txn.orderId} eventId=${eventId} reported=${reportedAmount} ${reportedCurrency} expected=${txn.amount} ${txn.currency}. Refusing to confirm; flagged for manual review.`,
+          );
+          await this.repo.logPayment({
+            transactionId: txn.id,
+            orderId: txn.orderId,
+            event: eventType,
+            status: 'amount_mismatch',
+            requestPayload: payload,
+          });
+          return { processed: false, reason: 'amount_mismatch' };
+        }
         const cfPaymentId = String(paymentInfo?.cf_payment_id ?? '');
         await this.repo.updateTransaction(txn.id, {
           status: 'captured',
@@ -356,53 +409,17 @@ export class PaymentsService {
     return { processed: true };
   }
 
+  /**
+   * Delegates to RefundEngineService — the single source of truth for how
+   * much has been refunded (it tracks every refund in the `refunds` table
+   * and validates new requests against that sum). This method used to
+   * duplicate refund issuance independently and never recorded into
+   * `refunds`, which meant this endpoint and POST /admin/refunds/orders/:id
+   * couldn't see each other's refunds and an admin could fully refund the
+   * same order twice, once through each endpoint.
+   */
   async refund(orderId: string, amount?: number, adminId?: string) {
-    const [txn] = await this.repo.findByOrder(orderId);
-    const refundAmount = amount ?? parseFloat(txn?.amount ?? '0');
-
-    if (!txn?.cashfreeOrderId) {
-      await this.orderEngine.transition({
-        orderId,
-        toStatus: 'refunded',
-        paymentStatus: 'refunded',
-        actorType: 'admin',
-        actorId: adminId,
-        eventType: 'payment',
-        notes: `Manual refund ₹${refundAmount}`,
-        force: true,
-      });
-      return { manual: true, amount: refundAmount };
-    }
-
-    const body = {
-      refund_amount: refundAmount,
-      refund_id: `refund_${orderId}_${Date.now()}`,
-      refund_note: 'Customer refund',
-    };
-    const res = await this.cfFetch(
-      `${this.config.cashfree.baseUrl}/orders/${txn.cashfreeOrderId}/refunds`,
-      { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
-    );
-    const data = await res.json();
-    if (!res.ok) {
-      this.logger.error(`Cashfree refund failed: ${(data as { message?: string }).message} (order=${orderId})`);
-      throw new BadRequestException((data as { message?: string }).message ?? 'Refund failed');
-    }
-
-    const orderTotal = parseFloat(txn.amount);
-    const isPartial = refundAmount < orderTotal - 0.01;
-    await this.repo.updateTransaction(txn.id, { status: isPartial ? txn.status : 'refunded' });
-    await this.orderEngine.transition({
-      orderId,
-      toStatus: isPartial ? 'partially_refunded' : 'refunded',
-      paymentStatus: isPartial ? 'captured' : 'refunded',
-      actorType: 'admin',
-      actorId: adminId,
-      eventType: 'payment',
-      notes: `Refund processed via Cashfree: ₹${refundAmount}`,
-      metadata: { refundAmount, isPartial },
-      force: true,
-    });
-    return data;
+    const result = await this.refundEngine.processRefund({ orderId, amount, adminId });
+    return result.providerResponse ?? result.refund;
   }
 }

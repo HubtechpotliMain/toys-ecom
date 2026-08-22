@@ -182,11 +182,15 @@ export function CheckoutShell() {
               </div>
               <div className="space-y-2">
                 <Label>Phone</Label>
-                <Input {...form.register('shippingAddress.phone')} />
+                <Input type="tel" inputMode="tel" autoComplete="tel" {...form.register('shippingAddress.phone')} />
               </div>
               <div className="space-y-2">
                 <Label>PIN code</Label>
                 <Input
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  autoComplete="postal-code"
                   {...form.register('shippingAddress.postalCode')}
                   onBlur={(e) => lookupPin(e.target.value)}
                 />

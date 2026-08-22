@@ -64,12 +64,12 @@ export function OrderDetailClient({ id }: { id: string }) {
                 <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="64px" />
               </div>
             )}
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <p className="font-medium">{item.productName}</p>
-              <p className="text-sm text-muted-foreground">SKU: {item.variantSku}</p>
+              <p className="text-sm text-muted-foreground break-all">SKU: {item.variantSku}</p>
               <p className="text-sm">Qty: {item.quantity}</p>
             </div>
-            <p className="font-semibold">{formatPrice(item.totalPrice)}</p>
+            <p className="shrink-0 font-semibold">{formatPrice(item.totalPrice)}</p>
           </div>
         ))}
       </div>

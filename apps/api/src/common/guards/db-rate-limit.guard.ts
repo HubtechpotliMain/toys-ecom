@@ -25,11 +25,13 @@ export class DbRateLimitGuard implements CanActivate {
       return true;
     }
     const method = req.method || 'GET';
-    const identifier =
-      req.user?.sub ||
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.ip ||
-      'anonymous';
+    // req.ip, not the raw X-Forwarded-For header: with `app.set('trust
+    // proxy', 1)` in main.ts, Express resolves req.ip from the one hop we
+    // actually trust (our own edge proxy) and ignores anything a client
+    // prepends into that header. Reading the header directly here let any
+    // anonymous caller set an arbitrary/rotating value to get a fresh rate
+    // limit bucket on every request.
+    const identifier = req.user?.sub || req.ip || 'anonymous';
 
     const result = await this.rateLimits.matchAndCheck(path, method, identifier);
     if (result.matched) {

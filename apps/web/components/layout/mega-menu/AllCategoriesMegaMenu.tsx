@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { LayoutGrid, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
-import { AGE_BANDS, CATEGORY_NAV, PRICE_BANDS, TRENDING_NAV } from '@/lib/navigation';
+import { AGE_BANDS, PRICE_BANDS, TRENDING_NAV } from '@/lib/navigation';
+import type { CategoryNode } from '@/lib/api-types';
 
 const catalogApiBase = () =>
   (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1').replace(/\/v1$/, '/v1');
@@ -118,14 +119,32 @@ function RightPanel() {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function AllCategoriesMegaMenu() {
+interface AllCategoriesMegaMenuProps {
+  /**
+   * Real, live categories (with nested real subcategories) — the same data
+   * ServerDiscoveryNav fetches from /homepage/header-category-navigation to
+   * drive the horizontal category tabs, threaded down through DiscoveryNav.
+   * This used to independently source from a hardcoded CATEGORY_NAV constant
+   * in lib/navigation.ts whose category labels/hrefs (e.g. "Baby Toys",
+   * "Dolls") didn't match the real taxonomy, and every subcategory link in
+   * a column pointed at the same href regardless of which one was clicked.
+   * Reusing this prop keeps the dropdown and the tabs permanently in sync
+   * with zero invented data and no extra API call.
+   */
+  categories: CategoryNode[];
+}
+
+export function AllCategoriesMegaMenu({ categories }: AllCategoriesMegaMenuProps) {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [panelPosition, setPanelPosition] = useState<{ left: number; top: number; width: number } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const activeItem = CATEGORY_NAV[activeIdx]!;
+  // Clamp in case the category list shrinks (e.g. admin disables one) while
+  // a later index was active.
+  const safeIdx = Math.min(activeIdx, Math.max(0, categories.length - 1));
+  const activeItem = categories[safeIdx];
 
   const cancelClose = () => {
     if (closeTimer.current) {
@@ -204,7 +223,7 @@ export function AllCategoriesMegaMenu() {
       </button>
 
       {/* Dropdown panel — max-w-[min(900px,calc(100vw-2rem))] prevents viewport overflow */}
-      {open && panelPosition && createPortal((
+      {open && panelPosition && activeItem && createPortal((
         <div
           className="fixed z-[2000] flex rounded-b-lg border border-t-0 border-gray-200 bg-white shadow-2xl"
           style={panelPosition}
@@ -215,23 +234,22 @@ export function AllCategoriesMegaMenu() {
         >
           {/* Left column — category list */}
           <nav className="w-52 shrink-0 border-r border-gray-100 py-3" aria-label="Category list">
-            {CATEGORY_NAV.map((item, idx) => (
+            {categories.map((item, idx) => (
               <Link
-                key={item.href}
-                href={item.href}
+                key={item.id}
+                href={`/categories/${item.slug}`}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onFocus={() => setActiveIdx(idx)}
                 onClick={() => setOpen(false)}
                 className={cn(
                   'flex items-center justify-between px-5 py-2.5 text-sm transition-colors',
-                  idx === activeIdx
+                  idx === safeIdx
                     ? 'bg-white font-semibold text-[#111827]'
                     : 'text-gray-700 hover:bg-white',
-                  'highlight' in item && item.highlight && 'font-bold text-[#111827]',
                 )}
               >
-                {item.label}
-                {item.columns.length > 0 && (
+                {item.name}
+                {item.subcategories.length > 0 && (
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden />
                 )}
               </Link>
@@ -239,54 +257,84 @@ export function AllCategoriesMegaMenu() {
           </nav>
 
           {/* Center — subcategory columns for active category */}
-          <div className="flex min-w-0 flex-1 flex-wrap gap-6 overflow-hidden p-6">
-            {activeItem.columns.length > 0 ? (
-              <div className="flex min-w-0 flex-wrap gap-6">
-                {activeItem.columns.map((col) => (
-                  <div key={col.title} className="min-w-[140px]">
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400">
-                      {col.title}
-                    </p>
-                    <ul className="space-y-2.5">
-                      {col.links.map((label) => (
-                        <li key={label}>
-                          <Link
-                            href={activeItem.href}
-                            onClick={() => setOpen(false)}
-                            className="text-sm text-gray-700 transition-colors hover:text-orange-500"
-                          >
-                            {label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    <Link
-                      href={activeItem.href}
-                      onClick={() => setOpen(false)}
-                      className="mt-4 inline-block text-xs font-semibold text-orange-500 hover:underline"
-                    >
-                      View all →
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center text-sm text-gray-500">
-                <Link
-                  href={activeItem.href}
-                  onClick={() => setOpen(false)}
-                  className="font-semibold text-orange-500 hover:underline"
-                >
-                  Shop {activeItem.label} →
-                </Link>
-              </div>
-            )}
+          <CategoryColumns
+            category={activeItem}
+            onNavigate={() => setOpen(false)}
+          />
 
-            {/* Right panel */}
+          {/* Right panel */}
+          <div className="shrink-0 overflow-hidden py-6 pr-6">
             <RightPanel />
           </div>
         </div>
       ), document.body)}
+    </div>
+  );
+}
+
+/** Chunks a flat subcategory list into readable columns (~6 items each). */
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+function CategoryColumns({
+  category,
+  onNavigate,
+}: {
+  category: CategoryNode;
+  onNavigate: () => void;
+}) {
+  const columns = useMemo(() => chunk(category.subcategories, 6), [category.subcategories]);
+
+  if (columns.length === 0) {
+    return (
+      <div className="flex min-w-0 flex-1 items-center p-6 text-sm text-gray-500">
+        <Link
+          href={`/categories/${category.slug}`}
+          onClick={onNavigate}
+          className="font-semibold text-orange-500 hover:underline"
+        >
+          Shop {category.name} →
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-wrap gap-6 overflow-hidden p-6">
+      {columns.map((col, i) => (
+        <div key={i} className="min-w-[140px]">
+          {i === 0 && (
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+              Shop by Type
+            </p>
+          )}
+          <ul className={cn('space-y-2.5', i > 0 && 'mt-[26px]')}>
+            {col.map((sub) => (
+              <li key={sub.id}>
+                <Link
+                  href={`/categories/${category.slug}?subcategory=${encodeURIComponent(sub.slug)}`}
+                  onClick={onNavigate}
+                  className="text-sm text-gray-700 transition-colors hover:text-orange-500"
+                >
+                  {sub.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {i === columns.length - 1 && (
+            <Link
+              href={`/categories/${category.slug}`}
+              onClick={onNavigate}
+              className="mt-4 inline-block text-xs font-semibold text-orange-500 hover:underline"
+            >
+              View all →
+            </Link>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

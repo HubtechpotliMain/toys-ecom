@@ -290,6 +290,14 @@ export class BannerSlotsService {
   async createItem(slotId: string, body: unknown) {
     const [slot] = await this.repo.getSlot(slotId);
     if (!slot) throw new NotFoundException('Banner slot not found');
+    // Server-side enforcement, not just the admin UI's "Add item" button —
+    // a direct API call must not be able to bypass the hero-slide cap.
+    if (slot.position === 'hero') {
+      const existing = await this.repo.listItemsForSlot(slotId);
+      if (existing.length >= 7) {
+        throw new BadRequestException('Hero banners are capped at 7 slides');
+      }
+    }
     const parsed = createBannerItemSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const data = parsed.data;

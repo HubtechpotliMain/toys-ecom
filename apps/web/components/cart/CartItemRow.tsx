@@ -105,7 +105,7 @@ export function CartItemRow({ item, onUpdate, onRemove, onSaveForLater, compact 
           <Button
             variant="ghost"
             size="icon"
-            className="ml-auto h-9 w-9 text-destructive sm:h-8 sm:w-8"
+            className="ml-auto h-9 w-9 min-h-[44px] min-w-[44px] text-destructive sm:h-8 sm:w-8 sm:min-h-0 sm:min-w-0"
             onClick={() => onRemove(item.id)}
             aria-label="Remove item"
           >

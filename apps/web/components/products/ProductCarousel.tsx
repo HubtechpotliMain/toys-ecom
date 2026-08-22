@@ -103,7 +103,7 @@ export function ProductCarousel({
               >
                 <ProductCard
                   product={toProductCardProduct(product)}
-                  priority={i < 4}
+                  priority={i < 2}
                   showQuickView
                   onQuickView={() => {
                     onProductEngage(product, i);

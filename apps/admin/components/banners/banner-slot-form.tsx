@@ -444,6 +444,13 @@ export function BannerSlotForm({
   const usesHeroStage =
     position === 'hero' && ['single', 'slider', 'carousel', 'auto_scroll'].includes(layout);
   const currentSizeGuide = usesHeroStage ? HERO_SIZE_GUIDE : SIZE_GUIDE[layout];
+  // Cap hero banners at 7: beyond that, only the first slide is LCP-priority
+  // and the rest are lazy-loaded, but every additional slide still adds
+  // weight to the carousel and to what an admin has to keep curated. Other
+  // placements (promo strips, grids) aren't capped — they're not a rotating
+  // hero and don't carry the same performance trade-off per item.
+  const MAX_HERO_ITEMS = 7;
+  const heroItemLimitReached = usesHeroStage && fields.length >= MAX_HERO_ITEMS;
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -665,10 +672,19 @@ export function BannerSlotForm({
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Banner items</CardTitle>
+          <div>
+            <CardTitle>Banner items</CardTitle>
+            {usesHeroStage ? (
+              <p className="text-xs text-muted-foreground">
+                {fields.length} / {MAX_HERO_ITEMS} hero slides
+              </p>
+            ) : null}
+          </div>
           <Button
             type="button"
             variant="outline"
+            disabled={heroItemLimitReached}
+            title={heroItemLimitReached ? `Hero banners are capped at ${MAX_HERO_ITEMS} slides` : undefined}
             onClick={() =>
               append({
                 title: '',
@@ -689,6 +705,12 @@ export function BannerSlotForm({
             Add item
           </Button>
         </CardHeader>
+        {heroItemLimitReached ? (
+          <p className="px-6 text-xs text-muted-foreground">
+            Hero banners are capped at {MAX_HERO_ITEMS} slides to keep the carousel fast and curated —
+            only the first slide loads at full priority; every additional slide still adds weight.
+          </p>
+        ) : null}
         <CardContent className="space-y-4">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>

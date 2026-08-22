@@ -30,7 +30,7 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid' }: 
             key={product.id}
             product={toProductCardProduct(product)}
             variant="list"
-            priorityImage={i < 4}
+            priorityImage={i < 2}
             showWishlist
             showBadge
           />

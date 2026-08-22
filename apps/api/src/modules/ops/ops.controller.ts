@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import type { Response } from 'express';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
+import { RequireSignedRequest } from '../../common/guards/signed-request.guard';
 import { OpsService } from './ops.service';
 
 class DeployCiDto {
@@ -96,8 +97,9 @@ export class OpsController {
   }
 
   @Public()
+  @RequireSignedRequest()
   @Post('ops/ci/deploy')
-  @ApiOperation({ summary: 'CI: start or complete a deployment record' })
+  @ApiOperation({ summary: 'CI: start or complete a deployment record. Requires an HMAC-signed request (X-Signature/X-Timestamp) — see SignedRequestGuard.' })
   async ciDeploy(@Body() dto: DeployCiDto) {
     if (dto.deploymentId && dto.status) {
       return this.ops.completeDeployment(dto.deploymentId, {
@@ -130,6 +132,7 @@ export class OpsController {
   }
 
   @Public()
+  @RequireSignedRequest()
   @Post('ops/ci/backup')
   async ciBackup(@Body() dto: BackupCiDto) {
     if (dto.backupId && dto.status) {
@@ -162,6 +165,7 @@ export class OpsController {
   }
 
   @Public()
+  @RequireSignedRequest()
   @Post('ops/ci/alert')
   ciAlert(@Body() dto: AlertCiDto) {
     return this.ops.fireAlert(dto);

@@ -26,7 +26,7 @@ interface ProductBuyBoxProps {
 
 export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) {
   const router = useRouter();
-  const { addItem, isAdding } = useCart();
+  const { addItem, isAdding, addError, resetAddError } = useCart();
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem: inCompare } = useCompare();
   const buyBoxRef = useRef<HTMLDivElement>(null);
@@ -50,6 +50,18 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const selectedVariantId = selectedVariant?.id ?? '';
 
   const [quantity, setQuantity] = useState(1);
+  // Cap the stepper at actual available stock (and any admin-set max order
+  // qty) — it previously stopped only at a flat 99, so a shopper could pick
+  // e.g. 20 units of a variant with 3 left, and Add to Cart would silently
+  // fail and revert with zero explanation (the server correctly rejects it,
+  // the UI just never told the customer why).
+  const maxQuantity = Math.max(
+    1,
+    Math.min(
+      selectedVariant?.inventory.quantity ?? 99,
+      selectedVariant?.inventory.maxOrderQty || 99,
+    ),
+  );
 
   const wishlisted = selectedVariantId ? isWishlisted(selectedVariantId) : false;
   const compared = inCompare(product.id);
@@ -67,12 +79,20 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
     onVariantChange?.(selectedVariantId);
   }, [selectedVariantId, onVariantChange]);
 
+  // Clamp down if switching to a variant with less stock than the currently
+  // selected quantity (e.g. picked qty 5 of Blue, then switched to Red which
+  // only has 2 left).
+  useEffect(() => {
+    setQuantity((q) => Math.min(q, maxQuantity));
+  }, [maxQuantity]);
+
   const handleOptionSelect = (optionCode: string, value: string) => {
     setSelections((prev) => ({ ...prev, [optionCode]: value }));
   };
 
   const handleAddToCart = () => {
     if (!selectedVariantId || !variantInStock(selectedVariant)) return;
+    resetAddError();
     addItem({ variantId: selectedVariantId, quantity });
   };
 
@@ -261,32 +281,46 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
       ) : null}
 
       {inStock ? (
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 shrink-0 items-center rounded-sm border border-surface-ink/15">
-            <button
-              type="button"
-              className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
-              onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              disabled={quantity <= 1}
-              aria-label="Decrease quantity"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className="w-9 text-center text-sm font-semibold tabular-nums text-surface-ink">
-              {quantity}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 shrink-0 items-center rounded-sm border border-surface-ink/15">
+              <button
+                type="button"
+                className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
+                onClick={() => {
+                  resetAddError();
+                  setQuantity((q) => Math.max(1, q - 1));
+                }}
+                disabled={quantity <= 1}
+                aria-label="Decrease quantity"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="w-9 text-center text-sm font-semibold tabular-nums text-surface-ink">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
+                onClick={() => {
+                  resetAddError();
+                  setQuantity((q) => Math.min(maxQuantity, q + 1));
+                }}
+                disabled={quantity >= maxQuantity}
+                aria-label="Increase quantity"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <span className="text-sm text-surface-ink-muted">
+              {formatPrice((Number(price) * quantity).toFixed(2))} total
             </span>
-            <button
-              type="button"
-              className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist"
-              onClick={() => setQuantity(Math.min(99, quantity + 1))}
-              aria-label="Increase quantity"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
           </div>
-          <span className="text-sm text-surface-ink-muted">
-            {formatPrice((Number(price) * quantity).toFixed(2))} total
-          </span>
+          {addError ? (
+            <p className="text-sm font-medium text-destructive" role="alert">
+              {addError}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

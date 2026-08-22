@@ -24,6 +24,7 @@ export function MobileNavigation({ open, onClose }: MobileNavigationProps) {
   const reducedMotion = useReducedMotion();
   const panelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   const { data: brands = [] } = useQuery({
     queryKey: queryKeys.brands,
@@ -64,6 +65,9 @@ export function MobileNavigation({ open, onClose }: MobileNavigationProps) {
 
   useEffect(() => {
     if (!open) return;
+    // Remember whatever had focus (the hamburger button that opened this)
+    // so we can restore it on close instead of dropping focus to <body>.
+    triggerRef.current = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
     const t = requestAnimationFrame(() => closeButtonRef.current?.focus());
     document.addEventListener('keydown', handleKeyDown);
@@ -71,6 +75,7 @@ export function MobileNavigation({ open, onClose }: MobileNavigationProps) {
       cancelAnimationFrame(t);
       document.body.style.overflow = '';
       document.removeEventListener('keydown', handleKeyDown);
+      triggerRef.current?.focus();
     };
   }, [open, handleKeyDown]);
 

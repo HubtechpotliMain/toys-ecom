@@ -18,6 +18,7 @@ import {
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
+import { RequireSignedRequest } from '../../common/guards/signed-request.guard';
 import { QualityService } from './quality.service';
 import { QUALITY_GATE_CHECKS } from './quality.constants';
 
@@ -108,8 +109,9 @@ class DefectDto {
 export class QualityController {
   constructor(private readonly quality: QualityService) {}
 
-  /** CI webhook — ingest without admin session when CI_QUALITY_TOKEN matches (optional soft public) */
+  /** CI webhook — requires an HMAC-signed request (X-Signature/X-Timestamp, API_SIGNING_SECRET). See SignedRequestGuard. */
   @Public()
+  @RequireSignedRequest()
   @Post('quality/ci/ingest')
   @ApiOperation({ summary: 'Ingest CI test results into Quality Platform' })
   ingestCi(@Body() dto: IngestCiDto) {
@@ -117,12 +119,14 @@ export class QualityController {
   }
 
   @Public()
+  @RequireSignedRequest()
   @Post('quality/ci/coverage')
   recordCoveragePublic(@Body() dto: CoverageDto) {
     return this.quality.recordCoverage(dto);
   }
 
   @Public()
+  @RequireSignedRequest()
   @Post('quality/ci/gate')
   evaluateGatePublic(@Body() dto: GateDto) {
     return this.quality.evaluateGate({
@@ -135,6 +139,7 @@ export class QualityController {
   }
 
   @Public()
+  @RequireSignedRequest()
   @Post('quality/ci/lighthouse')
   @ApiOperation({ summary: 'Ingest Lighthouse CI scores into Quality Platform' })
   lighthousePublic(@Body() dto: LighthouseDto) {

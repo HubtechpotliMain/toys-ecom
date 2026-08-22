@@ -5,8 +5,15 @@ import { Button } from '@repo/ui/button';
 // HTTP 404 is already set by Next.js when this boundary activates.
 // The explicit noindex below guards against edge cases (cached CDN responses,
 // less-sophisticated bots) that may not respect the status code alone.
+//
+// `title` must be `{ absolute: ... }`, not a plain string — the root
+// layout's title template ('%s | Khilona Junction') appends the site name
+// to any plain-string title, and this one already included it, producing
+// "Page Not Found | Khilona Junction | Khilona Junction". `absolute`
+// bypasses the template entirely, same fix seo-engine.ts's buildMetadata()
+// already applies everywhere else in the app.
 export const metadata: Metadata = {
-  title: 'Page Not Found | Khilona Junction',
+  title: { absolute: 'Page Not Found | Khilona Junction' },
   robots: { index: false, follow: false },
 };
 

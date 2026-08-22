@@ -20,69 +20,16 @@ export const DESKTOP_HEADER_NAV = [
   { href: '/about', label: 'About' },
 ] as const;
 
-/** Dense marketplace category nav (header row 2) — top-level category with mega-menu subcategory columns */
-export const CATEGORY_NAV = [
-  {
-    href: '/products',
-    label: 'All Categories',
-    columns: [
-      { title: 'Shop by Category', links: ['Baby Toys', 'Kids Toys', 'Dolls', 'Action Figures', 'RC Toys'] },
-      { title: 'Shop by Age', links: ['0–12 Months', '1–3 Years', '3–5 Years', '5–8 Years'] },
-    ],
-  },
-  {
-    href: '/categories/baby-toys',
-    label: 'Baby Toys',
-    columns: [
-      { title: 'Shop by Type', links: ['Rattles', 'Teethers', 'Musical Toys', 'Soft Toys'] },
-      { title: 'Shop by Age', links: ['0–6 Months', '6–12 Months', '1–2 Years'] },
-    ],
-  },
-  {
-    href: '/categories/kids-toys',
-    label: 'Kids Toys',
-    columns: [
-      { title: 'Shop by Type', links: ['Building Sets', 'Play Kitchens', 'Ride-Ons'] },
-      { title: 'Shop by Age', links: ['2–4 Years', '4–6 Years', '6–8 Years'] },
-    ],
-  },
-  {
-    href: '/categories/dolls',
-    label: 'Dolls',
-    columns: [{ title: 'Shop by Type', links: ['Fashion Dolls', 'Baby Dolls', 'Doll Houses', 'Doll Accessories'] }],
-  },
-  {
-    href: '/categories/action-figures',
-    label: 'Action Figures',
-    columns: [{ title: 'Shop by Type', links: ['Superheroes', 'Collectible Figures', 'Playsets'] }],
-  },
-  {
-    href: '/categories/remote-control',
-    label: 'Remote Control',
-    columns: [{ title: 'Shop by Type', links: ['RC Cars', 'RC Drones', 'RC Boats', 'RC Helicopters'] }],
-  },
-  {
-    href: '/categories/educational',
-    label: 'Educational',
-    columns: [{ title: 'Shop by Skill', links: ['STEM Toys', 'Puzzles', 'Flash Cards', 'Coding Kits'] }],
-  },
-  {
-    href: '/categories/outdoor',
-    label: 'Outdoor',
-    columns: [{ title: 'Shop by Type', links: ['Sports Toys', 'Water Toys', 'Sandpits', 'Swings & Slides'] }],
-  },
-  {
-    href: '/categories/games',
-    label: 'Games',
-    columns: [{ title: 'Shop by Type', links: ['Board Games', 'Card Games', 'Puzzles'] }],
-  },
-  {
-    href: '/categories/collectibles',
-    label: 'Collectibles',
-    columns: [{ title: 'Shop by Type', links: ['Trading Cards', 'Die-Cast', 'Limited Edition'] }],
-  },
-  { href: '/collections/offers', label: 'Offers', columns: [], highlight: true },
-] as const;
+// A hardcoded CATEGORY_NAV constant used to live here, backing the desktop
+// "All Categories" mega-menu (AllCategoriesMegaMenu.tsx) and the mobile
+// categories sheet (MobileDiscoveryGrid.tsx). Its category labels/hrefs
+// ("Baby Toys" -> /categories/baby-toys, "Dolls", "Kids Toys", etc.) didn't
+// match the real, live category taxonomy, and every subcategory link within
+// a column pointed at the same href regardless of which one was clicked.
+// Both components now fetch real category+subcategory data from
+// /homepage/header-category-navigation instead — the same source that
+// already correctly drives the horizontal category tabs — so removed rather
+// than left as dead/misleading data.
 
 export const PRICE_BANDS = [
   { label: 'Under ₹299', href: '/explore/budget/under-299' },

@@ -99,7 +99,8 @@ export class WishlistService {
   }
 
   async remove(itemId: string, userId?: string, guestId?: string) {
-    await this.repo.removeItem(itemId);
+    const w = await this.getWishlist(userId, guestId);
+    await this.repo.removeItem(itemId, w.id);
     this.cxEvents?.emit({
       eventType: 'wishlist.removed',
       userId,
@@ -116,10 +117,11 @@ export class WishlistService {
   }
 
   async moveToCart(itemId: string, userId?: string, guestId?: string) {
-    const [item] = await this.repo.findItemById(itemId);
+    const w = await this.getWishlist(userId, guestId);
+    const [item] = await this.repo.findItemById(itemId, w.id);
     if (!item) throw new NotFoundException('Wishlist item not found');
     await this.cart.addItem(item.variantId, 1, userId, guestId);
-    await this.repo.removeItem(itemId);
+    await this.repo.removeItem(itemId, w.id);
     return this.list(userId, guestId);
   }
 

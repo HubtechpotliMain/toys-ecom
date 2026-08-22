@@ -143,7 +143,6 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       <div className="py-4">
         <Breadcrumbs
           items={[
-            { label: 'Home', href: '/' },
             { label: 'All Products', href: '/products' }
           ]}
         />

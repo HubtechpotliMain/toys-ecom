@@ -26,7 +26,7 @@ const BROWSE_FILTERS: { id: BrowseChipId; label: string; href: string }[] = [
   { id: 'trending', label: 'Trending', href: '/products?sort=popular' },
   { id: 'bestsellers', label: 'Best Sellers', href: '/collections/best-sellers' },
   { id: 'new', label: 'New Arrival', href: '/collections/new-arrivals' },
-  { id: 'gifts', label: 'Gifts', href: '/collections/gifts' },
+  { id: 'gifts', label: 'Gifts', href: '/collections/gift-ideas' },
   { id: 'deals', label: 'Deals', href: '/products?onSale=true' },
 ];
 
@@ -98,11 +98,15 @@ function HomepageProductGrid({
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-3 md:grid-cols-3 lg:grid-cols-5 md:gap-4 lg:gap-5">
-      {items.map((product, i) => (
+      {items.map((product) => (
         <ProductCard
           key={product.id}
           product={toProductCardProduct(product)}
-          priority={i < 5}
+          // These rails always render below the hero banner, which is the
+          // actual LCP element and already carries the sole `priority`
+          // image — up to 3 rails (Featured/Best Sellers/New Arrivals) each
+          // marking 5 images priority previously meant as many as 15
+          // preloaded images competing with the hero for network priority.
           showWishlist
           showBadge
           showQuickView
@@ -359,7 +363,6 @@ export function TrendingProducts({ products }: { products: CardView[] }) {
             <ProductCard
               product={toProductCardProduct(featured)}
               variant="boarding"
-              priorityImage
               showWishlist
               showBadge
               showQuickView
@@ -380,11 +383,10 @@ export function TrendingProducts({ products }: { products: CardView[] }) {
 
         {/* Mobile/tablet: static 2-column grid */}
         <div className="grid grid-cols-2 gap-3 sm:gap-3 lg:hidden">
-          {products.slice(0, 6).map((product, i) => (
+          {products.slice(0, 6).map((product) => (
             <ProductCard
               key={product.id}
               product={toProductCardProduct(product)}
-              priority={i < 2}
               showWishlist
               showBadge
             />

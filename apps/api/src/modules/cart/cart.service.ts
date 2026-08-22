@@ -313,7 +313,7 @@ export class CartService {
     if (newQty > stock.available) {
       throw new ConflictException({ message: 'Insufficient stock', available: stock.available });
     }
-    if (existing) await this.repo.updateItem(existing.id, newQty);
+    if (existing) await this.repo.updateItem(existing.id, newQty, cart.id);
     else await this.repo.addItem({ cartId: cart.id, variantId, quantity });
     void this.analytics.recordAddToCart(variantId);
     this.marketingBus.scheduleCartAbandonmentCheck(cart.id, userId, CART_ABANDON_DELAY_MS);
@@ -334,19 +334,21 @@ export class CartService {
   }
 
   async updateItem(itemId: string, quantity: number, userId?: string, guestId?: string) {
-    const [row] = await this.repo.findItemById(itemId);
+    const cart = await this.resolveCart(userId, guestId);
+    const [row] = await this.repo.findItemById(itemId, cart.id);
     if (!row) throw new NotFoundException('Cart item not found');
     const [inv] = await this.repo.getInventory(row.variantId);
     const stock = this.stockInfo(inv ? { quantity: inv.quantity, reservedQuantity: inv.reservedQuantity, lowStockThreshold: inv.lowStockThreshold ?? null } : undefined);
     if (quantity > stock.available) {
       throw new ConflictException({ message: 'Insufficient stock', available: stock.available });
     }
-    await this.repo.updateItem(itemId, quantity);
+    await this.repo.updateItem(itemId, quantity, cart.id);
     return this.getCart(userId, guestId);
   }
 
   async removeItem(itemId: string, userId?: string, guestId?: string) {
-    await this.repo.removeItem(itemId);
+    const cart = await this.resolveCart(userId, guestId);
+    await this.repo.removeItem(itemId, cart.id);
     this.cxEvents?.emit({
       eventType: 'cart.item_removed',
       userId,
@@ -382,36 +384,37 @@ export class CartService {
   }
 
   async saveForLater(itemId: string, userId?: string, guestId?: string) {
-    const [row] = await this.repo.findItemById(itemId);
-    if (!row) throw new NotFoundException('Cart item not found');
     const cart = await this.resolveCart(userId, guestId);
+    const [row] = await this.repo.findItemById(itemId, cart.id);
+    if (!row) throw new NotFoundException('Cart item not found');
     const [existing] = await this.repo.findSavedItem(cart.id, row.variantId);
     if (existing) {
-      await this.repo.updateSavedItem(existing.id, existing.quantity + row.quantity);
+      await this.repo.updateSavedItem(existing.id, existing.quantity + row.quantity, cart.id);
     } else {
       await this.repo.addSavedItem({ cartId: cart.id, variantId: row.variantId, quantity: row.quantity });
     }
-    await this.repo.removeItem(itemId);
+    await this.repo.removeItem(itemId, cart.id);
     return this.getCart(userId, guestId);
   }
 
   async restoreSavedItem(savedId: string, userId?: string, guestId?: string) {
-    const [saved] = await this.repo.findSavedItemById(savedId);
-    if (!saved) throw new NotFoundException('Saved item not found');
     const cart = await this.resolveCart(userId, guestId);
+    const [saved] = await this.repo.findSavedItemById(savedId, cart.id);
+    if (!saved) throw new NotFoundException('Saved item not found');
     const [inv] = await this.repo.getInventory(saved.variantId);
     const stock = this.stockInfo(inv ? { quantity: inv.quantity, reservedQuantity: inv.reservedQuantity, lowStockThreshold: inv.lowStockThreshold ?? null } : undefined);
     if (!stock.inStock) throw new ConflictException('Item is out of stock');
     const [existing] = await this.repo.findItem(cart.id, saved.variantId);
     const qty = Math.min(saved.quantity, stock.available);
-    if (existing) await this.repo.updateItem(existing.id, existing.quantity + qty);
+    if (existing) await this.repo.updateItem(existing.id, existing.quantity + qty, cart.id);
     else await this.repo.addItem({ cartId: cart.id, variantId: saved.variantId, quantity: qty });
-    await this.repo.removeSavedItem(savedId);
+    await this.repo.removeSavedItem(savedId, cart.id);
     return this.getCart(userId, guestId);
   }
 
   async removeSavedItem(savedId: string, userId?: string, guestId?: string) {
-    await this.repo.removeSavedItem(savedId);
+    const cart = await this.resolveCart(userId, guestId);
+    await this.repo.removeSavedItem(savedId, cart.id);
     return this.getCart(userId, guestId);
   }
 
@@ -434,7 +437,7 @@ export class CartService {
     const guestItems = await this.repo.getItems(guestCart.id);
     for (const row of guestItems) {
       const [existing] = await this.repo.findItem(userCart.id, row.item.variantId);
-      if (existing) await this.repo.updateItem(existing.id, existing.quantity + row.item.quantity);
+      if (existing) await this.repo.updateItem(existing.id, existing.quantity + row.item.quantity, userCart.id);
       else await this.repo.addItem({ cartId: userCart.id, variantId: row.item.variantId, quantity: row.item.quantity });
     }
     const guestSaved = await this.repo.getSavedItems(guestCart.id);

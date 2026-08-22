@@ -87,11 +87,6 @@ export class OrdersService {
       const sequence = await this.repo.nextOrderSequence(tx);
       const orderNumber = generateOrderNumber(sequence);
 
-      await this.inventory.reserveStockBatch(
-        cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity })),
-        tx,
-      );
-
       const [order] = await this.repo.create({
         orderNumber, userId, status: 'pending', paymentStatus: 'pending', fulfillmentStatus: 'unfulfilled',
         channel: 'web',
@@ -120,6 +115,19 @@ export class OrdersService {
         };
       });
       await this.repo.addItems(orderItemsData as never, tx);
+
+      // Reserve via InventoryLockService (not inventory.reserveStockBatch directly) so a
+      // `reserved_stock` row exists for this order — cancelOrder/adminCancel and the payment
+      // confirm/fail flows all release or commit reservations by looking them up via orderId.
+      // Reserving stock without that row previously left it permanently locked on cancel, and
+      // silently un-decremented on payment (see checkout.service.ts's own use of the same call).
+      await this.inventoryLock.reserveForOrder(
+        order!.id,
+        cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity })),
+        undefined,
+        tx,
+      );
+
       await this.engine.recordCreated(order!.id, 'Order created (legacy path)', 'customer', tx);
       return order!.id;
     });

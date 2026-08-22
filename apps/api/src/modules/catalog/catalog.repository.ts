@@ -544,6 +544,7 @@ export class CatalogRepository {
 
   listProducts(filters: {
     categoryId?: string;
+    subcategoryId?: string;
     brandId?: string;
     minPrice?: number;
     maxPrice?: number;
@@ -562,6 +563,7 @@ export class CatalogRepository {
     const conds = [isNull(products.deletedAt)];
     if (!filters.includeInactive) conds.push(eq(products.isActive, true));
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
+    if (filters.subcategoryId) conds.push(eq(products.subcategoryId, filters.subcategoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.minPrice !== undefined) conds.push(gte(products.basePrice, String(filters.minPrice)));
     if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));
@@ -585,6 +587,7 @@ export class CatalogRepository {
 
   countProducts(filters: {
     categoryId?: string;
+    subcategoryId?: string;
     brandId?: string;
     q?: string;
     featured?: boolean;
@@ -600,6 +603,7 @@ export class CatalogRepository {
     const conds = [isNull(products.deletedAt)];
     if (!filters.includeInactive) conds.push(eq(products.isActive, true));
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
+    if (filters.subcategoryId) conds.push(eq(products.subcategoryId, filters.subcategoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.q) conds.push(ilike(products.name, `%${filters.q}%`));
     if (filters.featured) conds.push(eq(products.isFeatured, true));

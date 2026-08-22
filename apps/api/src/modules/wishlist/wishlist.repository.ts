@@ -70,16 +70,27 @@ export class WishlistRepository {
       .limit(1);
   }
 
-  findItemById(id: string) {
-    return this.db.select().from(wishlistItems).where(eq(wishlistItems.id, id)).limit(1);
+  /**
+   * Scoped to `wishlistId` — the caller's own resolved wishlist — so an item
+   * UUID belonging to a different user's wishlist can never be read/mutated
+   * (IDOR).
+   */
+  findItemById(id: string, wishlistId: string) {
+    return this.db
+      .select()
+      .from(wishlistItems)
+      .where(and(eq(wishlistItems.id, id), eq(wishlistItems.wishlistId, wishlistId)))
+      .limit(1);
   }
 
   addItem(d: typeof wishlistItems.$inferInsert) {
     return this.db.insert(wishlistItems).values(d).onConflictDoNothing().returning();
   }
 
-  removeItem(id: string) {
-    return this.db.delete(wishlistItems).where(eq(wishlistItems.id, id));
+  removeItem(id: string, wishlistId: string) {
+    return this.db
+      .delete(wishlistItems)
+      .where(and(eq(wishlistItems.id, id), eq(wishlistItems.wishlistId, wishlistId)));
   }
 
   clearItems(wishlistId: string) {

@@ -34,6 +34,7 @@ export function SearchOverlay() {
   const [recentlyViewed, setRecentlyViewed] = useState(loadRecentlyViewed);
   const [activeIndex, setActiveIndex] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const searchSeqRef = useRef(0);
 
   const trending = useMemo(() => {
     const fromApi = results?.trending?.filter(Boolean) ?? [];
@@ -92,19 +93,28 @@ export function SearchOverlay() {
   const runSearch = useCallback(async (q: string) => {
     const trimmed = q.trim();
     if (!trimmed) {
+      searchSeqRef.current += 1; // invalidate any in-flight request too
       setResults(null);
       setIsLoading(false);
       return;
     }
+    // The debounce only collapses bursts within DEBOUNCE_MS — two calls
+    // fired further apart than that can still race on the network. Tag each
+    // request with a sequence number and drop the response if a newer
+    // request has since been kicked off, so a slow "lego" response can't
+    // overwrite the correct results for a since-typed "lego set".
+    const seq = ++searchSeqRef.current;
     setIsLoading(true);
     try {
       const res = await searchApi.search(trimmed, { limit: 5 });
+      if (seq !== searchSeqRef.current) return;
       setResults(res.data ?? null);
       setActiveIndex(0);
     } catch {
+      if (seq !== searchSeqRef.current) return;
       setResults(null);
     } finally {
-      setIsLoading(false);
+      if (seq === searchSeqRef.current) setIsLoading(false);
     }
   }, []);
 
