@@ -45,8 +45,12 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
     router.push('/checkout');
   };
 
+  // Sits directly ABOVE the mobile bottom nav (h-14 = 3.5rem + safe area) so the
+  // two fixed bars stack — content → purchase bar → bottom nav — instead of the
+  // purchase bar covering the nav. Only phones (<md) show both; the nav owns the
+  // safe-area inset, so this bar doesn't re-add it.
   return (
-    <div className="fixed inset-x-0 bottom-0 z-sticky border-t bg-background/95 p-3 shadow-lg backdrop-blur md:hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-sticky border-t bg-background/95 p-3 shadow-lg backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-lg items-center gap-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{product.general.name}</p>

@@ -41,7 +41,7 @@ export function ProductGridSkeleton({ count = 12, className }: ProductGridSkelet
   return (
     <div
       className={cn(
-        'grid grid-cols-2 items-stretch gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 lg:gap-5',
+        'grid grid-cols-2 items-stretch gap-1.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 lg:gap-4',
         className,
       )}
     >
