@@ -15,16 +15,234 @@ progresses so another session can resume without losing context.
 9. SEO
 10. Cosmetic polish
 
-## Status: PAUSED — 4 commits landed, all verified (typecheck/lint/test/build
+## Status: PAUSED — 8 commits landed total (4 from prior session, 4 more from
+this "final launch pass" session), all verified (typecheck/lint/test/build
 green after each). See final report delivered to the user for the full
-summary. Resume point: everything under "Not yet started" below, prioritized
-by the same order used throughout — checkout/payment > security > mobile >
-navigation > performance > core UX > admin > SEO > accessibility > cosmetic.
-Suggested next targets, in order: (1) drizzle-orm/multer/@nestjs dependency
-upgrades with a dedicated test pass, (2) CSP policy authored + verified
-against a live/staging environment, (3) Shop by Age visual redesign, (4) PDP
-zoom-on-hover + variant-to-URL sync, (5) remaining lower-severity nav/SEO
-items listed in each wave's section above.
+summary.
+
+## Fourth wave ("final launch pass" session) — dependency security,
+category-nav rebuild, and a critical live-verified sticky-positioning bug
+
+### Priority 1-4: dependency vulnerabilities, investigated individually (not
+blindly upgraded)
+- **drizzle-orm 0.38.4 -> 0.45.2 + drizzle-kit 0.30.1 -> 0.31.10: UPGRADED.**
+  Advisory (GHSA-gpj5-g38j-94v9, SQL injection via unescaped identifiers) is
+  only reachable through `sql.identifier()` or a dynamic `.as()` call —
+  confirmed via exhaustive grep across apps/api/src, database/src, and
+  packages/db/src that neither is ever used; not exploitable in this
+  codebase even before upgrading. Upgraded anyway for defense in depth once
+  confirmed safe. Found the real breaking change before upgrading (not
+  after): drizzle-orm 0.44+ wraps driver errors in DrizzleQueryError and
+  moves the original Postgres error to `error.cause` instead of exposing
+  `.code` directly — database/src/lib/errors.ts's
+  isUniqueViolation/isForeignKeyViolation/isCheckViolation checked
+  `error.code` directly and would have silently degraded every constraint
+  violation app-wide to a generic 500. Fixed to check both shapes; added
+  tests for both (database/tests/constraints.test.ts).
+- **multer 2.0.2 -> 2.2.0 (via pnpm override, since @nestjs/platform-express
+  pins it directly and hasn't bumped its own range): UPGRADED.** Confirmed
+  FileInterceptor/multer is used in exactly one place
+  (apps/api/src/modules/media/media.controller.ts), and the whole
+  controller is @AdminOnly() — not reachable by unauthenticated or customer
+  traffic. Low exploitability but a clean, same-major-line minor bump.
+- **sharp: investigated, NOT a stale lockfile.** apps/api's own direct sharp
+  dependency was already on the patched 0.35.3. The 0.34.5 instance flagged
+  by pnpm audit is Next.js's own optional dependency for its built-in Image
+  Optimization API — next@15.5.23 (current stable, just upgraded to) itself
+  still declares `sharp: "^0.34.3"`. Not something this repo controls; did
+  not force it outside Next's own declared range with no live environment
+  to verify Next's internal image pipeline still works against it.
+  **However**, while investigating this, found and fixed a real, actively-
+  exploitable issue instead: both apps/web and apps/admin's next.config.ts
+  had `remotePatterns: [{ protocol: 'https', hostname: '**' }]` — a
+  wildcard that turns `/_next/image?url=<anything>` into an open image
+  proxy reachable by any unauthenticated visitor. Combined with Next's
+  still-outdated internal sharp, that's a concrete vector for the libvips
+  CVEs sharp <0.35.0 inherits (CVE-2026-33327/33328/35590/35591 — untrusted-
+  image DoS/memory corruption), and is SSRF-adjacent regardless of the
+  sharp CVE specifically. Scoped `remotePatterns` down to the actual R2/CDN
+  host (read dynamically from `R2_PUBLIC_URL` env var at build time, with
+  R2's default `*.r2.dev`/`*.r2.cloudflarestorage.com` hostnames as
+  fallback) plus localhost — this is the real fix; the sharp version itself
+  remains Next's own upstream choice.
+- **@nestjs/core: NOT upgraded, documented.** Moderate advisory is an SSE
+  event-injection bug in `SseStream._transform()`, patched only in 11.1.18
+  (no 10.x backport exists — the bug was present since it was introduced,
+  across both major lines). Confirmed both real SSE usages in this codebase
+  (notifications.controller.ts, ai-platform.controller.ts) are hand-rolled
+  via raw `res.write()` — neither uses NestJS's `@Sse()` decorator or
+  `SseStream`, so the vulnerable class is never invoked. Not exploitable
+  here. A 10.x -> 11.x major bump would touch guards/interceptors/pipes/
+  decorators across the whole API for a vulnerability that isn't reachable
+  — deferred, not attempted this session. If NestJS 11 is adopted later for
+  other reasons, this advisory becomes moot as a side effect.
+
+### Priority 5: CATEGORY_NAV — resolved (was live, not dead code)
+Traced every import: `AllCategoriesMegaMenu.tsx` (desktop "All Categories"
+dropdown) and `MobileDiscoveryGrid.tsx` (mobile categories sheet) both
+imported the stale `CATEGORY_NAV` constant, and both render on every page
+via SiteChrome. Confirmed its data was genuinely wrong (category labels/
+hrefs not matching the live taxonomy; every subcategory link in a column
+pointing at the same href). Did not invent replacement slugs — rebuilt both
+consumers to source real data from `/homepage/header-category-navigation`,
+the same live endpoint that already correctly drives the horizontal
+category tabs. AllCategoriesMegaMenu now takes `categories` as a prop
+(threaded from the already-server-fetched data, no new API call);
+MobileDiscoveryGrid fetches it client-side on open (matching its existing
+brands-fetch pattern). Deleted the dead CATEGORY_NAV constant.
+
+### Priority 6-7: live/staging verification — attempted for real, blocked
+with concrete evidence, partial value extracted
+Actually tried to start the API (`preview_start` with name "api") to run a
+real order-flow test. **Confirmed failure, not assumed:**
+```
+[Nest] ERROR [ExceptionHandler] Environment validation failed:
+DATABASE_URL: Invalid input
+JWT_ACCESS_SECRET: Required
+JWT_REFRESH_SECRET: Required
+```
+No `.env` file exists anywhere in this worktree — no database, no JWT
+secrets, no payment/shipping/storage credentials. **The API cannot boot in
+this environment.** Full order-flow / payment / webhook / concurrent-
+purchase testing (double-click Buy Now, duplicate webhook, insufficient
+stock races, etc.) is genuinely not possible here — this needs a real
+Postgres instance and real `.env` values, which only exist in the actual
+deployment environment. Not fabricated, not claimed as done.
+
+**However**, the storefront frontend (apps/web) *could* start and partially
+render in degraded mode (data-dependent sections fail gracefully rather
+than crashing), which was enough to find and fix two real, previously-
+unverified bugs — see below. Did NOT attempt to distinguish "real bugs"
+from "artifacts of the missing API" beyond what could be confirmed as
+clearly one or the other (e.g. declined to report a hydration-mismatch
+console error as a production bug, since it's very likely just an artifact
+of every data-dependent component getting inconsistent server/client state
+against a dead backend — could not verify against a working API).
+
+### CRITICAL bug found via live testing: position:sticky was broken
+site-wide (storefront AND admin — they share this CSS file)
+`packages/ui/src/globals.css` set `overflow-x: hidden` on `html, body` to
+prevent horizontal scroll. Setting `overflow` in any axis on an element
+makes it a CSS "scroll container" — the containing block sticky descendants
+position against. But body was never the actual scrolling element here.
+**Live-verified**: after `window.scrollTo(0, 1500)`,
+`document.documentElement.scrollTop` was 1500 (html is the real scroller)
+while `document.body.scrollTop` stayed 0. Every sticky element inside body
+— the site header foremost, but also the admin topbar and the product
+wizard's sticky save bar/left nav/health rail — computed its position
+against a scroll container that never actually moved, so it scrolled
+off-screen with the rest of the page instead of staying pinned (confirmed:
+`header.getBoundingClientRect().top` was -1464px after scrolling). This is
+exactly the "header scrolls away" problem the original mission brief
+described — a previous pass's header component itself was already
+architecturally correct (sticky, right z-index), but this global CSS rule
+silently defeated it underneath, on every page, every viewport.
+
+**Fix**: `overflow-x: clip` instead of `hidden` — speced specifically to
+clip without establishing a scroll container. **Live-verified after the
+fix**: same test now gives `headerTop: 0` (correctly pinned) at both 1920px
+and 390px viewports, while horizontal-overflow prevention still works
+(`scrollWidth === clientWidth` confirmed at both widths).
+
+### Also fixed via live testing: 404 page title duplication
+`apps/web/app/not-found.tsx` set a plain-string title that already included
+"Khilona Junction"; the root layout's title template ('%s | Khilona
+Junction') appended it again, live-confirmed as literally "Page Not Found |
+Khilona Junction | Khilona Junction". Same class of bug the homepage
+already had a documented fix for (`title: { absolute: ... }` bypasses the
+template) — this page just hadn't gotten it. Fixed and re-verified live.
+
+### Priority 8: mobile UX final pass — verified via live browser, not just
+code reading
+Homepage checked for horizontal overflow at 375/390/412px (mobile) and
+1280/1440/1920px (desktop) via `document.documentElement.scrollWidth ===
+clientWidth` — **no overflow at any tested width**, both before and after
+the sticky-header CSS fix.
+
+### Priority 9 (Shop by Age) / 10 (Shop by Category) / 13 (category page
+spacing): verified via code, not re-designed
+- Shop by Category: confirmed the earlier session's whitespace fix
+  (`padding: 1.5%` in category-destination-card.module.css) is still in
+  place, not reverted.
+- Category page spacing (category-hero.module.css, category-plp.module.css):
+  margins/padding are already compact (8-24px range) — no giant gaps found
+  in the CSS. Could not visually re-confirm on a live rendered page (no
+  working API to load real category data through the dev server).
+- Shop by Age: not redesigned — no concrete, evidenced bug found (unlike
+  the category-card whitespace issue, which had verifiable stacked-padding
+  CSS). A visual "make it feel more premium" redesign is subjective design
+  work; did not attempt without either live rendering to evaluate against
+  or explicit new direction.
+
+### Priority 16: CSP — drafted, NOT deployed (cannot verify live)
+Determined the storefront's actual external dependencies by reading code,
+not guessing:
+- **Cashfree** (`@cashfreepayments/cashfree-js` npm package, loaded via
+  dynamic `import()` in apps/web/hooks/use-checkout.ts — not a `<script
+  src>` tag, so `script-src` exposure is smaller than a raw SDK tag would
+  need). Verified required domains directly from the SDK's own README
+  (github.com/cashfree/cashfree-js): `connect-src https://api.cashfree.com`;
+  `frame-src https://sdk.cashfree.com https://api.cashfree.com
+  https://sandbox.cashfree.com https://payments.cashfree.com
+  https://payments-test.cashfree.com`; `script-src https://sdk.cashfree.com`.
+- **GTM** (`apps/web/app/layout.tsx`, `next/script` + an inlined bootstrap
+  snippet): `script-src https://www.googletagmanager.com`. GTM's container
+  can load additional third-party tags dynamically from the GTM dashboard
+  at any time without a code deploy — CSP and GTM are in inherent tension;
+  whatever is configured in GTM must be kept in sync with the CSP by
+  whoever manages GTM tags, not just at initial CSP authoring time.
+  Preemptively included Google Analytics 4 domains
+  (`www.google-analytics.com`, `analytics.google.com`,
+  `*.google-analytics.com`) since GA4-via-GTM is the overwhelmingly common
+  case, but did not verify GA4 is actually configured.
+- **Images**: `img-src` needs the same R2/CDN hosts already scoped in the
+  next.config.ts remotePatterns fix above (R2_PUBLIC_URL's hostname,
+  `*.r2.dev`, `*.r2.cloudflarestorage.com`), plus `'self'` and `data:` (blur
+  placeholders use inline SVG data URIs — see CategoryDestinationCard.tsx).
+- **Fonts**: next/font/google self-hosts at build time — no external font
+  host needed at runtime, `font-src 'self'` is sufficient.
+- **connect-src**: needs the API's own origin (`NEXT_PUBLIC_API_URL`).
+
+Draft policy (storefront, apps/web):
+```
+default-src 'self';
+script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://sdk.cashfree.com;
+style-src 'self' 'unsafe-inline';
+img-src 'self' data: https://*.r2.dev https://*.r2.cloudflarestorage.com <R2_PUBLIC_URL hostname>;
+font-src 'self' data:;
+connect-src 'self' <NEXT_PUBLIC_API_URL origin> https://api.cashfree.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com;
+frame-src https://sdk.cashfree.com https://api.cashfree.com https://sandbox.cashfree.com https://payments.cashfree.com https://payments-test.cashfree.com;
+object-src 'none';
+base-uri 'self';
+frame-ancestors 'none';
+form-action 'self';
+```
+Notes on the tradeoffs actually made, not glossed over:
+- `script-src` needs `'unsafe-inline'` because GTM's bootstrap snippet is
+  inlined directly (`dangerouslySetInnerHTML` in layout.tsx), not loaded
+  from a URL. Removing `'unsafe-inline'` would require a nonce-based CSP —
+  generating a per-request nonce in middleware.ts and threading it through
+  both the GTM inline script and any other inline `<script>`/`<style>` in
+  the app. That's a real, coordinated code change (middleware + layout),
+  not a one-line config tweak, and I did not attempt it blind. `object-src
+  'none'`, `base-uri 'self'`, and `frame-ancestors 'none'` still block the
+  most severe/common XSS-to-impact paths even with `'unsafe-inline'` on
+  script-src, so this is a genuine improvement over no CSP at all, not
+  security theater — but it is not a maximally strict policy.
+- **Why this was not enabled**: the existing `SecurityHeadersService`
+  (apps/api/src/modules/security/engines/security-headers.service.ts) sends
+  headers on *API* responses, not the Next.js-rendered HTML documents — the
+  actual place to set this is apps/web/next.config.ts's `headers()`
+  function (which already exists, currently just setting cache-control).
+  Wiring the CSP there is a one-function change, but I have no live/staging
+  environment to load the actual checkout flow, GTM tags, and Cashfree
+  modal against it and confirm nothing breaks — and breaking checkout is
+  explicitly the one thing this whole mission was told never to risk. This
+  policy is ready to paste in and test in a real environment; I did not
+  apply it blind.
+
+## Fifth wave: none this session — see Not yet started below for the
+prioritized remainder.
 
 ## Baseline checks
 - [x] `pnpm install` — worktree had no node_modules; installed clean (56.9s)
