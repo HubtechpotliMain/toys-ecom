@@ -17,8 +17,23 @@ progresses so another session can resume without losing context.
 
 ## Status: PAUSED — 8 commits landed total (4 from prior session, 4 more from
 this "final launch pass" session), all verified (typecheck/lint/test/build
-green after each). See final report delivered to the user for the full
-summary.
+green after each, including one final full-repo pass at the very end of
+this session). See final report delivered to the user for the full summary.
+
+Suggested next-session priorities, in order: (1) stand up a real staging
+environment (.env with DATABASE_URL/JWT secrets/Cashfree sandbox/Shiprocket/
+R2 credentials) so the order flow, payment, and webhook idempotency can
+actually be exercised end-to-end — this remains the single biggest
+verification gap; (2) apply and live-test the drafted CSP in
+apps/web/next.config.ts against real checkout/GTM/Cashfree traffic;
+(3) drizzle-orm's `.as()`/`sql.identifier()` non-exploitability holds only
+as long as no future code adds dynamic identifier construction — worth a
+lint rule or code-review note if the team wants to enforce that going
+forward; (4) Shop by Age visual redesign and PDP zoom-on-hover, both
+subjective design work with no concrete bug behind them; (5) the remaining
+lower-severity nav/SEO/a11y items listed in each earlier wave's section
+above that were found but not fixed (documented with severity in each
+section, not silently dropped).
 
 ## Fourth wave ("final launch pass" session) — dependency security,
 category-nav rebuild, and a critical live-verified sticky-positioning bug
