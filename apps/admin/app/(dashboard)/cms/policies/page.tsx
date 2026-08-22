@@ -14,6 +14,7 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { cmsExperienceApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
 
@@ -40,6 +41,7 @@ export default function CmsPoliciesPage() {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [actionError, setActionError] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -64,7 +66,11 @@ export default function CmsPoliciesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => cmsExperienceApi.deletePolicy(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.cms.policies.all }),
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: queryKeys.cms.policies.all });
+    },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const columns: ColumnDef<PolicyRow>[] = [
@@ -107,7 +113,19 @@ export default function CmsPoliciesPage() {
           >
             Edit
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => deleteMutation.mutate(row.original.id)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Delete the "${row.original.title}" policy page? This is a legal/customer-facing page (e.g. shipping, returns, privacy) — this cannot be undone.`,
+                )
+              ) {
+                deleteMutation.mutate(row.original.id);
+              }
+            }}
+          >
             Delete
           </Button>
         </div>
@@ -126,6 +144,7 @@ export default function CmsPoliciesPage() {
         <div>
           <div className="mb-4">
             <SearchInput value={search} onChange={setSearch} placeholder="Search policies…" />
+            {actionError ? <p className="mt-2 text-sm text-destructive">{actionError}</p> : null}
           </div>
           {isError ? (
             <ErrorState onRetry={() => refetch()} />

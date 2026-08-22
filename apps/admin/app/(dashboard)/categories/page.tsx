@@ -12,12 +12,14 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { categoriesApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 
 export default function CategoriesPage() {
   const queryClient = getQueryClient();
   const [search, setSearch] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.categories.list({ q: search }),
@@ -30,8 +32,10 @@ export default function CategoriesPage() {
   const deleteMutation = useMutation({
     mutationFn: (row: AdminCategoryListItem) => categoriesApi.delete(row.id),
     onSuccess: () => {
+      setActionError(null);
       queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
     },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const columns: ColumnDef<AdminCategoryListItem>[] = [
@@ -118,6 +122,7 @@ export default function CategoriesPage() {
       />
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search categories..." />
+        {actionError ? <p className="mt-2 text-sm text-destructive">{actionError}</p> : null}
       </div>
       {isError ? (
         <ErrorState onRetry={() => refetch()} />

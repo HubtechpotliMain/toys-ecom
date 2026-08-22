@@ -267,7 +267,11 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                     size="sm"
                     variant="destructive"
                     disabled={cancelMutation.isPending}
-                    onClick={() => cancelMutation.mutate()}
+                    onClick={() => {
+                      if (window.confirm(`Cancel order ${order.orderNumber}? This cannot be undone.`)) {
+                        cancelMutation.mutate();
+                      }
+                    }}
                   >
                     Cancel order
                   </Button>

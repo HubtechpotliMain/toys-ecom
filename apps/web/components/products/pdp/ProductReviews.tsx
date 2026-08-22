@@ -117,9 +117,15 @@ export function ProductReviews({ product }: ProductReviewsProps) {
             )}
             {r.images?.length > 0 && (
               <div className="flex gap-2 pl-1">
-                {r.images.map((url) => (
+                {r.images.map((url, i) => (
                   <div key={url} className="relative h-16 w-16 overflow-hidden rounded-md border">
-                    <Image src={url} alt="" fill className="object-cover" sizes="64px" />
+                    <Image
+                      src={url}
+                      alt={`Photo ${i + 1} from ${r.isAnonymous ? 'a verified buyer' : (r.authorName ?? 'a parent')}'s review`}
+                      fill
+                      className="object-cover"
+                      sizes="64px"
+                    />
                   </div>
                 ))}
               </div>

@@ -7,8 +7,8 @@ import {
 } from '@/components/collections/collection-landing-data';
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { absoluteUrl } from '@/lib/format';
 import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/json-ld';
+import { collectionMeta, fallbackMeta } from '@/lib/seo-engine';
 import type { ProductFilter } from '@repo/types';
 import type { Collection } from '@/lib/api-types';
 
@@ -34,18 +34,20 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
   const api = await fetchCollection(slug, { limit: 1 });
   const landing = resolveCollectionLanding(slug, api);
 
-  if (!landing) return { title: 'Collection Not Found' };
+  // Route through the shared seo-engine (as lib/seo-engine.ts's own header
+  // comment requires) instead of a hand-rolled object — the hand-rolled
+  // version never set og:image/twitter, so every collection page rendered
+  // a blank social-share card. buildMetadata() falls back to a real default
+  // OG image when no collection-specific one is available, and consistently
+  // noindexes the not-found case like every other page type.
+  if (!landing) return fallbackMeta('Collection Not Found');
 
-  return {
-    title: landing.title,
+  return collectionMeta({
+    name: landing.title,
+    slug,
     description: landing.description,
-    openGraph: {
-      title: landing.title,
-      description: landing.description,
-      url: absoluteUrl(`/collections/${slug}`),
-    },
-    alternates: { canonical: `/collections/${slug}` },
-  };
+    imageUrl: api?.imageUrl,
+  });
 }
 
 function ProductGridPlaceholder() {

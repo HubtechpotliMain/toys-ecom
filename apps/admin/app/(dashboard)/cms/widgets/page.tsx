@@ -13,6 +13,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { cmsExperienceApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 
 interface WidgetRow {
@@ -38,6 +39,7 @@ const emptyForm = {
 export default function CmsWidgetsPage() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -78,7 +80,11 @@ export default function CmsWidgetsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => cmsExperienceApi.deleteWidget(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.cms.widgets }),
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: queryKeys.cms.widgets });
+    },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const columns: ColumnDef<WidgetRow>[] = [
@@ -118,7 +124,15 @@ export default function CmsWidgetsPage() {
           >
             Edit
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => deleteMutation.mutate(row.original.id)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              if (window.confirm(`Delete widget "${row.original.name}"?`)) {
+                deleteMutation.mutate(row.original.id);
+              }
+            }}
+          >
             Delete
           </Button>
         </div>
@@ -132,6 +146,7 @@ export default function CmsWidgetsPage() {
 
       <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div>
+          {actionError ? <p className="mb-2 text-sm text-destructive">{actionError}</p> : null}
           {isError ? (
             <ErrorState onRetry={() => refetch()} />
           ) : (

@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { cartApi } from '@/lib/api';
+import { ApiClientError } from '@/lib/api-client';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useCartStore, useCartUI } from '@/stores/cart-store';
@@ -218,10 +219,18 @@ export function useCart() {
     },
   });
 
+  // "Insufficient stock" (and other 4xx rejections) previously reverted the
+  // optimistic add silently — the item briefly appeared then vanished with
+  // no explanation. Surface a real message the caller can render.
+  const addError =
+    addMutation.error instanceof ApiClientError ? addMutation.error.message : null;
+
   return {
     cart: cart ?? query.data ?? null,
     isLoading: query.isLoading,
     isAdding: addMutation.isPending,
+    addError,
+    resetAddError: addMutation.reset,
     undoItem,
     undoRemove,
     addItem: addMutation.mutate,

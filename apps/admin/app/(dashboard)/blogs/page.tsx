@@ -11,6 +11,7 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { blogsApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
 
@@ -57,6 +58,7 @@ const columns: ColumnDef<BlogRow>[] = [
 
 export default function BlogsPage() {
   const [search, setSearch] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -69,7 +71,11 @@ export default function BlogsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => blogsApi.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.blogs.all }),
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: queryKeys.blogs.all });
+    },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   return (
@@ -85,6 +91,7 @@ export default function BlogsPage() {
       />
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search blogs..." />
+        {actionError ? <p className="mt-2 text-sm text-destructive">{actionError}</p> : null}
       </div>
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
@@ -103,7 +110,11 @@ export default function BlogsPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => deleteMutation.mutate(row.original.id)}
+                    onClick={() => {
+                      if (window.confirm(`Delete "${row.original.title}"? This cannot be undone.`)) {
+                        deleteMutation.mutate(row.original.id);
+                      }
+                    }}
                   >
                     Delete
                   </Button>

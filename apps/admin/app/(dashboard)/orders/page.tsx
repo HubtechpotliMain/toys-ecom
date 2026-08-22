@@ -386,7 +386,13 @@ export default function OrdersPage() {
           <select className={selectClass} value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value)}>
             {BULK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <Button size="sm" onClick={() => bulkStatusMut.mutate()} disabled={bulkStatusMut.isPending}>
+          <Button
+            size="sm"
+            onClick={() => {
+              if (confirm(`Update status to "${bulkStatus}" for ${selected.size} order(s)?`)) bulkStatusMut.mutate();
+            }}
+            disabled={bulkStatusMut.isPending}
+          >
             Update status
           </Button>
           <Button

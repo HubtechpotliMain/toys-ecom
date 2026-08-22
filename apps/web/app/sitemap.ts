@@ -31,7 +31,9 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
   url('/products', { freq: 'daily', priority: 0.85 }),
   url('/categories', { freq: 'weekly', priority: 0.75 }),
   url('/brands', { freq: 'weekly', priority: 0.75 }),
-  url('/search', { freq: 'weekly', priority: 0.6 }),
+  // /search is intentionally not listed — searchMeta() (lib/seo-engine.ts)
+  // unconditionally noindexes it regardless of query, so submitting it here
+  // sent Google a contradictory signal and wasted a little crawl budget.
   url('/explore/gift-finder', { freq: 'weekly', priority: 0.8 }),
   url('/blog', { freq: 'weekly', priority: 0.65 }),
   url('/about', { freq: 'yearly', priority: 0.4 }),
