@@ -17,7 +17,10 @@ export function useOrders(params?: {
     queryKey: [...queryKeys.orders, params],
     queryFn: async () => {
       const res = await orderApi.getOrders(token!, params);
-      return res.data;
+      return {
+        data: res.data ?? [],
+        meta: (res as any).meta ?? { page: 1, limit: 20, total: 0 }
+      };
     },
     enabled: isAuthenticated && !!token,
   });

@@ -375,7 +375,7 @@ export const orderApi = {
   getOrders: (
     token: string,
     params?: { page?: number; limit?: number; status?: string; search?: string; sort?: 'newest' | 'oldest' },
-  ) => apiFetch<PaginatedOrders>('/orders', { token, params }),
+  ) => apiFetch<OrderSummary[]>('/orders', { token, params }),
 
   getOrder: (id: string, token: string) => apiFetch<OrderDetail>(`/orders/${id}`, { token }),
 
@@ -788,7 +788,7 @@ export interface NotificationListResponse {
 
 export const notificationsApi = {
   list: (token: string, params?: { page?: number; limit?: number; type?: string; search?: string }) =>
-    apiFetch<NotificationListResponse>('/notifications', { token, params }),
+    apiFetch<NotificationItem[]>('/notifications', { token, params }),
 
   unreadCount: (token: string) =>
     apiFetch<{ unreadCount: number }>('/notifications/unread-count', { token }),

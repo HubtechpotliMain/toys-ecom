@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-08-22T02:16:15.514Z",
+  "projectRoot": "C:\\Toy E com",
+  "structure": {
+    "hasPackageJson": true,
+    "hasTsConfig": false,
+    "hasClaudeConfig": true,
+    "hasClaudeFlow": true
+  },
+  "scannedAt": 1787364975514
+}

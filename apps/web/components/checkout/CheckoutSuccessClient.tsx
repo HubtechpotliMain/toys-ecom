@@ -21,7 +21,7 @@ export function CheckoutSuccessClient() {
     const token = clientAuth.getAccessToken();
     if (!token || !orderNumber) return;
     orderApi.getOrders(token).then((res) => {
-      const match = res.data?.data?.find((o) => o.orderNumber === orderNumber);
+      const match = res.data?.find((o) => o.orderNumber === orderNumber);
       if (match) {
         orderApi.getOrder(match.id, token).then((detail) => setOrder(detail.data ?? null));
       }

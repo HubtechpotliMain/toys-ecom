@@ -23,7 +23,10 @@ export function useNotifications(params?: { type?: string; search?: string }) {
     queryKey: queryKeys.notifications(params),
     queryFn: async ({ pageParam = 1 }) => {
       const res = await notificationsApi.list(token!, { ...params, page: pageParam, limit: 20 });
-      return res.data ?? { data: [], meta: { page: 1, limit: 20, total: 0, unreadCount: 0, hasMore: false } };
+      return {
+        data: res.data ?? [],
+        meta: (res.meta as any) ?? { page: 1, limit: 20, total: 0, unreadCount: 0, hasMore: false }
+      };
     },
     initialPageParam: 1,
     getNextPageParam: (last) => {
