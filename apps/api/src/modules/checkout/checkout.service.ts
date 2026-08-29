@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { CheckoutValidation, CreateOrderInput } from '@repo/types';
 import { generateOrderNumber, lookupPincode, lookupPincodeRemote, parseMoney } from '@repo/utils';
 import { createDatabase, withTransaction } from '@repo/database';
@@ -22,6 +22,8 @@ import { VelocityEngineService } from '../security/engines/velocity-engine.servi
 
 @Injectable()
 export class CheckoutService {
+  private readonly logger = new Logger(CheckoutService.name);
+
   constructor(
     private readonly cart: CartService,
     private readonly orders: OrdersRepository,
@@ -363,14 +365,40 @@ export class CheckoutService {
     }
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
-    await this.invoices.generate(orderId);
-    await this.notifications.sendOrderConfirmed(orderId);
-    if (order.userId) {
-      await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
-    }
+    await this.runPostConfirmSideEffects(order, orderId);
     this.emitOrderEvents(order, { paid: true });
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.orders.findById(orderId);
+  }
+
+  // Invoice PDF generation writes to local disk (see InvoiceService.generate) and both
+  // notification delivery and loyalty accrual call out to third-party providers — none
+  // of these should be able to fail an already-confirmed order. Previously any one of
+  // them throwing (a filesystem hiccup on the host, a flaky provider) surfaced to the
+  // shopper as a bare "An unexpected error occurred" on Place Order even though the
+  // order/payment had already been committed. Best-effort + logged, same pattern
+  // already used for warehouse allocation just above each call site.
+  private async runPostConfirmSideEffects(
+    order: { userId: string | null; totalAmount: string },
+    orderId: string,
+  ) {
+    try {
+      await this.invoices.generate(orderId);
+    } catch (err) {
+      this.logger.error(`Invoice generation failed for order ${orderId}`, err instanceof Error ? err.stack : err);
+    }
+    try {
+      await this.notifications.sendOrderConfirmed(orderId);
+    } catch (err) {
+      this.logger.error(`Order-confirmed notification failed for order ${orderId}`, err instanceof Error ? err.stack : err);
+    }
+    if (order.userId) {
+      try {
+        await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
+      } catch (err) {
+        this.logger.error(`Loyalty award failed for order ${orderId}`, err instanceof Error ? err.stack : err);
+      }
+    }
   }
 
   async confirmCodOrder(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
@@ -413,11 +441,7 @@ export class CheckoutService {
     }
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
-    await this.invoices.generate(orderId);
-    await this.notifications.sendOrderConfirmed(orderId);
-    if (order.userId) {
-      await this.loyalty.awardForOrder(order.userId, orderId, order.totalAmount);
-    }
+    await this.runPostConfirmSideEffects(order, orderId);
     this.emitOrderEvents(order);
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.getOrderDetail(orderId, userId, guestId, guestEmail);
