@@ -38,16 +38,47 @@ export default function AddressesPage() {
     loadAddresses();
   }, []);
 
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const handleDelete = async (id: string) => {
     if (!confirm('Remove this address?')) return;
-    await accountApi.deleteAddress(id, '');
-    loadAddresses();
+    setActionError(null);
+    try {
+      await accountApi.deleteAddress(id, '');
+      loadAddresses();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to remove address');
+    }
   };
 
+  // The backend's AddressDto is a strict allow-list (fullName, phone, line1, line2,
+  // city, state, postalCode, country, isDefault) with forbidNonWhitelisted — spreading
+  // the full Address object (which also carries id/email/landmark/type from
+  // addressSchema) tripped a 400 that was never surfaced, so "Set default" silently
+  // did nothing. Send only the whitelisted fields.
   const handleSetDefault = async (address: Address) => {
     if (!address.id) return;
-    await accountApi.updateAddress(address.id, { ...address, isDefault: true }, '');
-    loadAddresses();
+    setActionError(null);
+    try {
+      await accountApi.updateAddress(
+        address.id,
+        {
+          fullName: address.fullName,
+          phone: address.phone,
+          line1: address.line1,
+          line2: address.line2,
+          city: address.city,
+          state: address.state,
+          postalCode: address.postalCode,
+          country: address.country,
+          isDefault: true,
+        },
+        '',
+      );
+      loadAddresses();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to set default address');
+    }
   };
 
   return (
@@ -57,6 +88,10 @@ export default function AddressesPage() {
           <Button onClick={() => setShowForm(true)}>Add address</Button>
         )}
       </PageHeader>
+
+      {actionError && (
+        <p className="mb-4 text-sm text-destructive" role="alert">{actionError}</p>
+      )}
 
       {(showForm || editing) && (
         <Card className="mb-6">
