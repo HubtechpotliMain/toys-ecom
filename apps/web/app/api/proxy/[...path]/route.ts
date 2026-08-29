@@ -34,6 +34,33 @@ async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens |
   }
 }
 
+// Node's fetch (undici) throws a bare `TypeError: fetch failed` for any
+// connection-level failure (DNS, refused connection, TLS, timeout) — the
+// actual reason lives in `.cause`, not `.message`. Without unwrapping it,
+// every network hiccup between this proxy and the API surfaces to the user
+// as the literal string "fetch failed" (exactly what was reported), with
+// nothing logged server-side to diagnose it. Retry once: the request never
+// reached the API (fetch itself threw, not an HTTP error response), so a
+// retry can't double-apply anything — safe for POST/PATCH/DELETE too.
+async function fetchWithRetry(url: string, options: RequestInit, attempts = 2): Promise<Response> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  const cause = (lastErr as { cause?: unknown })?.cause;
+  console.error(
+    `[api/proxy] upstream fetch failed after ${attempts} attempt(s): ${url}`,
+    lastErr instanceof Error ? lastErr.message : String(lastErr),
+    cause ? `cause: ${String(cause)}` : '',
+  );
+  throw lastErr;
+}
+
 async function forward(req: NextRequest, url: string, accessToken: string | null, guestId: string | null) {
   const headers = new Headers(req.headers);
   headers.delete('host');
@@ -60,7 +87,7 @@ async function forward(req: NextRequest, url: string, accessToken: string | null
     }
   }
 
-  return fetch(url, options);
+  return fetchWithRetry(url, options);
 }
 
 async function handleProxy(req: NextRequest) {
@@ -132,9 +159,22 @@ async function handleProxy(req: NextRequest) {
 
     return nextResponse;
   } catch (err: unknown) {
+    // Network-level failures reach here with a raw, unhelpful message like
+    // "fetch failed" (see fetchWithRetry above, which already logged the
+    // real cause) — never surface that literal string to the user.
+    const isNetworkFailure = err instanceof TypeError || (err as { cause?: unknown })?.cause !== undefined;
     return NextResponse.json(
-      { success: false, error: { message: err instanceof Error ? err.message : 'Proxy Error' } },
-      { status: 500 }
+      {
+        success: false,
+        error: {
+          message: isNetworkFailure
+            ? "We couldn't reach the server. Please check your connection and try again."
+            : err instanceof Error
+              ? err.message
+              : 'Proxy Error',
+        },
+      },
+      { status: 500 },
     );
   }
 }
