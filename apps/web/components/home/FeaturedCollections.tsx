@@ -4,6 +4,7 @@ import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { Button } from '@repo/ui/button';
 import { ArrowRight } from 'lucide-react';
 import type { Collection } from '@/lib/api-types';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 /**
  * Editorial collections: one featured lead + supporting grid (not uniform 3-up).
@@ -42,6 +43,7 @@ export function FeaturedCollections({ collections }: { collections: Collection[]
                 fill
                 className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                 sizes="(max-width: 1024px) 100vw, 58vw"
+                unoptimized={!isOptimizableImageHost(featured.imageUrl)}
               />
             ) : null}
             <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
@@ -72,6 +74,7 @@ export function FeaturedCollections({ collections }: { collections: Collection[]
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                     sizes="80px"
+                    unoptimized={!isOptimizableImageHost(col.imageUrl)}
                   />
                 ) : null}
               </div>

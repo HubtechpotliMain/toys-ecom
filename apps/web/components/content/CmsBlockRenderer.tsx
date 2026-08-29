@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export interface CmsBlock {
   id: string;
@@ -30,6 +31,7 @@ function BlockInner({ block }: { block: CmsBlock }) {
               fill
               className="object-cover opacity-30"
               sizes="100vw"
+              unoptimized={!isOptimizableImageHost(p.imageUrl)}
             />
           ) : null}
           <div className="relative mx-auto max-w-3xl space-y-4">
@@ -72,6 +74,7 @@ function BlockInner({ block }: { block: CmsBlock }) {
                 height={480}
                 className="mx-auto w-full max-w-5xl rounded-lg object-cover"
                 sizes="(max-width: 1280px) 100vw, 1280px"
+                unoptimized={!isOptimizableImageHost(p.imageUrl)}
               />
             </Link>
           ) : (
@@ -82,6 +85,7 @@ function BlockInner({ block }: { block: CmsBlock }) {
               height={480}
               className="mx-auto w-full max-w-5xl rounded-lg object-cover"
               sizes="(max-width: 1280px) 100vw, 1280px"
+              unoptimized={!isOptimizableImageHost(p.imageUrl)}
             />
           )}
         </div>

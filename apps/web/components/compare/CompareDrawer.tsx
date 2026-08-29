@@ -14,6 +14,7 @@ import { useCompare } from '@/hooks/use-compare';
 import { CompareEmpty } from './CompareEmpty';
 import { formatPrice } from '@/lib/format';
 import { LoadingRows } from '@/components/common/LoadingRows';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export function CompareDrawer() {
   const { isOpen, closeCompare, items, products, isLoading, remove } = useCompare();
@@ -46,7 +47,7 @@ export function CompareDrawer() {
                   <li key={item.productId} className="flex items-center gap-3 rounded-friendly border p-2">
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
                       {imageUrl ? (
-                        <Image src={imageUrl} alt={name} fill className="object-cover" sizes="56px" />
+                        <Image src={imageUrl} alt={name} fill className="object-cover" sizes="56px" unoptimized={!isOptimizableImageHost(imageUrl)} />
                       ) : null}
                     </div>
                     <div className="min-w-0 flex-1">

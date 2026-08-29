@@ -6,6 +6,7 @@ import { catalogApi } from '@/lib/api';
 import type { Collection } from '@/lib/api-types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 // The sitemap has always listed /collections, but until now there was no page.tsx
 // for the exact segment — only /collections/[slug] — so the URL 404'd.
@@ -36,7 +37,7 @@ export default async function CollectionsPage() {
             >
               {collection.imageUrl ? (
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md">
-                  <Image src={collection.imageUrl} alt={collection.name} fill className="object-cover" sizes="48px" />
+                  <Image src={collection.imageUrl} alt={collection.name} fill className="object-cover" sizes="48px" unoptimized={!isOptimizableImageHost(collection.imageUrl)} />
                 </div>
               ) : (
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-lg font-bold">

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Button } from '@repo/ui/button';
 import type { SavedCartItem } from '@repo/types';
 import { formatPrice, variantLabel } from '@/lib/format';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface SavedForLaterSectionProps {
   items: SavedCartItem[];
@@ -27,7 +28,7 @@ export function SavedForLaterSection({ items, onRestore, onRemove }: SavedForLat
             <li key={item.id} className="flex gap-4 p-4">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-muted">
                 {product.thumbnailUrl ? (
-                  <Image src={product.thumbnailUrl} alt={product.name} fill className="object-cover" sizes="80px" />
+                  <Image src={product.thumbnailUrl} alt={product.name} fill className="object-cover" sizes="80px" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
                 ) : null}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2">

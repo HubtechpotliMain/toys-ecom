@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import type { BoxContentItem } from '@repo/types';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface ProductWhatsInBoxProps {
   items: BoxContentItem[];
@@ -15,7 +16,7 @@ export function ProductWhatsInBox({ items }: ProductWhatsInBoxProps) {
           <li key={item.name} className="flex items-center gap-3 border border-surface-ink/10 p-3">
             {item.imageUrl ? (
               <div className="relative h-12 w-12 shrink-0 overflow-hidden bg-surface-mist">
-                <Image src={item.imageUrl} alt="" fill className="object-cover" sizes="48px" />
+                <Image src={item.imageUrl} alt="" fill className="object-cover" sizes="48px" unoptimized={!isOptimizableImageHost(item.imageUrl)} />
               </div>
             ) : (
               <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-surface-mist text-xs font-medium text-surface-ink-muted">

@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import styles from './category-destination-card.module.css';
 import type { HomepageCategoryItem } from './types';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface CategoryDestinationCardProps {
   category: HomepageCategoryItem;
@@ -53,6 +54,7 @@ function CategoryMedia({
             priority={priority}
             placeholder="blur"
             blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmY2ZiZjgiLz48L3N2Zz4="
+            unoptimized={!isOptimizableImageHost(src)}
           />
         ) : (
           <div className={styles.imagePlaceholder} aria-hidden />
