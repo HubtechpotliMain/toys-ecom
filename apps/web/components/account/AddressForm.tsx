@@ -29,13 +29,29 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
 
   const onSubmit = async (data: Address) => {
     setError(null);
+    // The backend's AddressDto is a strict allow-list with forbidNonWhitelisted — but
+    // react-hook-form's defaultValues (set to the existing `address`, which carries
+    // `id`/`isDefault` from the API response) end up in `data` even though only a
+    // subset of fields is registered as an input. Sending those through 400'd silently,
+    // so editing an existing address never actually saved.
+    const payload = {
+      fullName: data.fullName,
+      phone: data.phone,
+      line1: data.line1,
+      line2: data.line2 || undefined,
+      city: data.city,
+      state: data.state,
+      postalCode: data.postalCode,
+      country: data.country || 'IN',
+      isDefault: address?.isDefault,
+    };
     // Auth is via HttpOnly cookie attached by /api/proxy server-side — pass '' as the
     // client-side "token" is never readable from JS.
     try {
       if (address?.id) {
-        await accountApi.updateAddress(address.id, data, '');
+        await accountApi.updateAddress(address.id, payload, '');
       } else {
-        await accountApi.createAddress(data, '');
+        await accountApi.createAddress(payload, '');
       }
       onSuccess?.();
     } catch (err) {

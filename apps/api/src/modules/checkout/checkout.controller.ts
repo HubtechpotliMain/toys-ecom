@@ -4,17 +4,23 @@ import { Public, OptionalAuth } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CheckoutService } from './checkout.service';
-import { IsEmail, IsEnum, IsObject, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
+import { IsEmail, IsEnum, IsInt, IsObject, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
 
 class ValidateCheckoutDto {
   @IsObject() shippingAddress!: Record<string, unknown>;
+  // billingAddress/buyNow* are sent on every /checkout/validate call (see
+  // apps/web/hooks/use-checkout.ts) — with the global ValidationPipe's
+  // forbidNonWhitelisted:true, omitting them here rejected every request with a
+  // generic "Validation failed", blocking checkout for every shopper.
+  @IsOptional() @IsObject() billingAddress?: Record<string, unknown>;
   @IsOptional() @IsString() couponCode?: string;
   @IsOptional() @IsString() pincode?: string;
   @IsOptional() @IsBoolean() giftWrap?: boolean;
+  @IsOptional() @IsString() buyNowVariantId?: string;
+  @IsOptional() @IsInt() buyNowQuantity?: number;
 }
 
 class CreateCheckoutOrderDto extends ValidateCheckoutDto {
-  @IsOptional() @IsObject() billingAddress?: Record<string, unknown>;
   @IsUUID() idempotencyKey!: string;
   @IsOptional() @IsString() notes?: string;
   @IsOptional() @IsEmail() guestEmail?: string;

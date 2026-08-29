@@ -12,9 +12,10 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
+import { Badge } from '@repo/ui/badge';
 import { useCart } from '@/hooks/use-cart';
 import { useCheckout } from '@/hooks/use-checkout';
-import { checkoutApi, cartApi } from '@/lib/api';
+import { checkoutApi, cartApi, accountApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { CheckoutProgress } from './CheckoutProgress';
 import { CheckoutOrderSummary } from './CheckoutOrderSummary';
@@ -35,6 +36,12 @@ export function CheckoutShell() {
   const checkout = useCheckout();
   const [error, setError] = useState<string | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
+  // Amazon/Flipkart-style checkout: a signed-in shopper who already has saved
+  // addresses picks one instead of retyping everything they already told us in
+  // Account > Addresses. "Add a new address" reveals the manual form.
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [addingNewAddress, setAddingNewAddress] = useState(false);
+  const [saveNewAddress, setSaveNewAddress] = useState(true);
 
   const form = useForm<z.infer<typeof addressFormSchema>>({
     resolver: zodResolver(addressFormSchema),
@@ -90,6 +97,33 @@ export function CheckoutShell() {
     staleTime: 30_000,
   });
 
+  const savedAddresses = useQuery({
+    queryKey: ['checkout-saved-addresses'],
+    queryFn: async () => {
+      // Auth is via HttpOnly cookie forwarded by /api/proxy — '' is the right
+      // client-side "token" placeholder, same as the rest of the account pages.
+      const res = await accountApi.getAddresses('');
+      return res.data ?? [];
+    },
+    enabled: isAuthenticated,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    const addresses = savedAddresses.data;
+    if (!addresses || addresses.length === 0 || selectedAddressId || addingNewAddress) return;
+    const preferred = addresses.find((a) => a.isDefault) ?? addresses[0]!;
+    setSelectedAddressId(preferred.id ?? null);
+    checkout.setShippingAddress(preferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedAddresses.data]);
+
+  const selectAddress = (addr: Address) => {
+    setSelectedAddressId(addr.id ?? null);
+    setAddingNewAddress(false);
+    checkout.setShippingAddress(addr);
+  };
+
   const lookupPin = async (pin: string) => {
     if (pin.length !== 6) return;
     setPinLoading(true);
@@ -110,22 +144,50 @@ export function CheckoutShell() {
   const goNext = async () => {
     setError(null);
     if (checkout.step === 'address') {
-      const valid = await form.trigger();
-      if (!valid) return;
-      const values = form.getValues();
-      if (!isAuthenticated && !values.guestEmail) {
-        setError('Email is required for guest checkout');
-        return;
+      const usingSavedAddress = isAuthenticated && !addingNewAddress && !!selectedAddressId;
+      let shippingAddress: Address;
+      if (usingSavedAddress) {
+        // Already validated when it was saved to the address book — no need to
+        // re-run the form's field validation.
+        shippingAddress = checkout.shippingAddress as Address;
+      } else {
+        const valid = await form.trigger();
+        if (!valid) return;
+        const values = form.getValues();
+        if (!isAuthenticated && !values.guestEmail) {
+          setError('Email is required for guest checkout');
+          return;
+        }
+        shippingAddress = values.shippingAddress;
+        checkout.setGuestEmail(values.guestEmail ?? '');
       }
-      checkout.setShippingAddress(values.shippingAddress);
-      checkout.setGuestEmail(values.guestEmail ?? '');
-      checkout.setPincode(values.shippingAddress.postalCode);
+      checkout.setShippingAddress(shippingAddress);
+      checkout.setPincode(shippingAddress.postalCode);
       try {
         // Previously unguarded — a validation failure (e.g. unserviceable pincode, a 5xx)
         // threw here and was never caught, so the button just appeared to do nothing:
         // isValidating settles back to false, but no error is shown and the step never
         // advances.
         await checkout.validateCheckout();
+        // Best-effort: save a manually-entered address to the account for next time,
+        // same as Amazon/Flipkart do at checkout. Never blocks the order on failure.
+        if (!usingSavedAddress && isAuthenticated && saveNewAddress) {
+          accountApi
+            .createAddress(
+              {
+                fullName: shippingAddress.fullName,
+                phone: shippingAddress.phone,
+                line1: shippingAddress.line1,
+                line2: shippingAddress.line2 || undefined,
+                city: shippingAddress.city,
+                state: shippingAddress.state,
+                postalCode: shippingAddress.postalCode,
+                country: shippingAddress.country || 'IN',
+              },
+              '',
+            )
+            .catch(() => {});
+        }
         checkout.setStep('delivery');
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not validate address');
@@ -183,40 +245,97 @@ export function CheckoutShell() {
             {checkout.step === 'address' && (
               <Card>
                 <CardHeader><CardTitle>Shipping address</CardTitle></CardHeader>
-                <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2 space-y-2">
-                <Label>Full name</Label>
-                <Input {...form.register('shippingAddress.fullName')} />
-              </div>
-              <div className="space-y-2">
-                <Label>Phone</Label>
-                <Input type="tel" inputMode="tel" autoComplete="tel" {...form.register('shippingAddress.phone')} />
-              </div>
-              <div className="space-y-2">
-                <Label>PIN code</Label>
-                <Input
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  autoComplete="postal-code"
-                  {...form.register('shippingAddress.postalCode')}
-                  onBlur={(e) => lookupPin(e.target.value)}
-                />
-                {pinLoading && <p className="text-xs text-muted-foreground">Looking up PIN...</p>}
-              </div>
-              <div className="sm:col-span-2 space-y-2">
-                <Label>Address line 1</Label>
-                <Input {...form.register('shippingAddress.line1')} />
-              </div>
-              <div className="space-y-2">
-                <Label>City</Label>
-                <Input {...form.register('shippingAddress.city')} />
-              </div>
-              <div className="space-y-2">
-                <Label>State</Label>
-                <Input {...form.register('shippingAddress.state')} />
-              </div>
-              </CardContent>
+                <CardContent className="space-y-4">
+                {savedAddresses.data && savedAddresses.data.length > 0 && !addingNewAddress ? (
+                  <div className="space-y-3">
+                    {savedAddresses.data.map((addr) => (
+                      <label
+                        key={addr.id}
+                        className={`flex cursor-pointer items-start gap-3 rounded-friendly border p-4 text-sm transition-colors ${
+                          selectedAddressId === addr.id ? 'border-joy-600 bg-joy-50/50' : ''
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="saved-address"
+                          className="mt-1"
+                          checked={selectedAddressId === addr.id}
+                          onChange={() => selectAddress(addr)}
+                        />
+                        <div>
+                          <div className="mb-1 flex items-center gap-2">
+                            <span className="font-medium">{addr.fullName}</span>
+                            {addr.isDefault && <Badge variant="secondary">Default</Badge>}
+                          </div>
+                          <p className="text-muted-foreground">{addr.line1}{addr.line2 ? `, ${addr.line2}` : ''}</p>
+                          <p className="text-muted-foreground">{addr.city}, {addr.state} {addr.postalCode}</p>
+                          <p className="text-muted-foreground">{addr.phone}</p>
+                        </div>
+                      </label>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setAddingNewAddress(true);
+                        setSelectedAddressId(null);
+                      }}
+                    >
+                      + Add a new address
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {savedAddresses.data && savedAddresses.data.length > 0 && (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setAddingNewAddress(false)}>
+                        ← Use a saved address
+                      </Button>
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2 space-y-2">
+                        <Label>Full name</Label>
+                        <Input {...form.register('shippingAddress.fullName')} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone</Label>
+                        <Input type="tel" inputMode="tel" autoComplete="tel" {...form.register('shippingAddress.phone')} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>PIN code</Label>
+                        <Input
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          autoComplete="postal-code"
+                          {...form.register('shippingAddress.postalCode')}
+                          onBlur={(e) => lookupPin(e.target.value)}
+                        />
+                        {pinLoading && <p className="text-xs text-muted-foreground">Looking up PIN...</p>}
+                      </div>
+                      <div className="sm:col-span-2 space-y-2">
+                        <Label>Address line 1</Label>
+                        <Input {...form.register('shippingAddress.line1')} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>City</Label>
+                        <Input {...form.register('shippingAddress.city')} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>State</Label>
+                        <Input {...form.register('shippingAddress.state')} />
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={saveNewAddress}
+                        onChange={(e) => setSaveNewAddress(e.target.checked)}
+                      />
+                      Save this address to my account
+                    </label>
+                  </div>
+                )}
+                </CardContent>
             </Card>
           )}
         {checkout.step === 'delivery' && (
