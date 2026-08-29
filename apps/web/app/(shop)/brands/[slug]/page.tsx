@@ -10,6 +10,7 @@ import { catalogApi } from '@/lib/api';
 import { ApiClientError } from '@/lib/api-client';
 import { brandJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld';
 import { brandMeta, fallbackMeta } from '@/lib/seo-engine';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -65,7 +66,7 @@ export default async function BrandDetailPage({ params }: PageProps) {
         <div className="flex flex-col items-center gap-6 py-10 text-center md:flex-row md:text-left">
           {brand.logoUrl && (
             <div className="relative h-24 w-24 overflow-hidden rounded-friendly bg-surface-mist">
-              <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain p-2" />
+              <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain p-2" unoptimized={!isOptimizableImageHost(brand.logoUrl)} />
             </div>
           )}
           <div>

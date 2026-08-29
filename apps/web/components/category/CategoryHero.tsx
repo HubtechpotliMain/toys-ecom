@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import styles from './category-hero.module.css';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export interface CategoryHeroSubcategory {
   id: string;
@@ -84,6 +85,7 @@ export function CategoryHero({
                       fill
                       sizes="(max-width: 767px) 28vw, 120px"
                       className={styles.subcardImage}
+                      unoptimized={!isOptimizableImageHost(sub.imageUrl)}
                     />
                   ) : (
                     <span className={styles.subcardPlaceholder} aria-hidden />

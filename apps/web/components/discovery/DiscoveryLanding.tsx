@@ -10,6 +10,7 @@ import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkele
 import { catalogApi } from '@/lib/api';
 import type { DiscoveryLandingPayload } from '@/lib/api-types';
 import { discoveryJsonLd } from '@/lib/json-ld';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 const SAFETY_TIPS: Record<string, string> = {
   age: 'Always check age labels, avoid small parts for children under 3, and supervise play with batteries or magnets.',
@@ -70,6 +71,7 @@ export async function DiscoveryLanding({ data }: DiscoveryLandingProps) {
                   className="object-cover"
                   sizes="(max-width: 768px) 100vw, 50vw"
                   priority
+                  unoptimized={!isOptimizableImageHost(dimension.heroImageUrl)}
                 />
               </div>
             )}

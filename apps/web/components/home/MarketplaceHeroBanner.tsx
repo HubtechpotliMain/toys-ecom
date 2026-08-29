@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface BannerSlide {
   id: string;
@@ -146,6 +147,7 @@ export function MarketplaceHeroBanner({ slides = DEFAULT_SLIDES }: MarketplaceHe
                 height={220}
                 className="h-auto max-h-[220px] w-auto object-contain"
                 priority={current === 0}
+                unoptimized={!isOptimizableImageHost(slide.image)}
               />
             </div>
           )}

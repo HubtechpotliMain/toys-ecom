@@ -8,6 +8,7 @@ import { Minus, Plus, Trash2, Bookmark } from 'lucide-react';
 import type { CartItem } from '@repo/types';
 import { formatPrice, variantLabel, calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface CartItemRowProps {
   item: CartItem;
@@ -32,7 +33,7 @@ export function CartItemRow({ item, onUpdate, onRemove, onSaveForLater, compact 
         className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-muted"
       >
         {product.thumbnailUrl ? (
-          <Image src={product.thumbnailUrl} alt={product.name} fill className="object-cover" sizes="96px" />
+          <Image src={product.thumbnailUrl} alt={product.name} fill className="object-cover" sizes="96px" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No img</div>
         )}

@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { RecommendationBlock } from '@repo/types';
 import { RecommendationsService } from '../../recommendations/recommendations.service';
 import { AiGatewayService } from '../../ai/gateway/ai-gateway.service';
@@ -18,6 +18,8 @@ const CX_AB_TEST_SLUG = 'cx-recommendation-strategy';
  */
 @Injectable()
 export class RecommendationGatewayService {
+  private readonly logger = new Logger(RecommendationGatewayService.name);
+
   constructor(
     private readonly recommendations: RecommendationsService,
     private readonly ai: AiGatewayService,
@@ -45,6 +47,19 @@ export class RecommendationGatewayService {
     return (aliases[strategy] ?? strategy) as RecommendationBlock;
   }
 
+  /**
+   * The personalization/profile/AI layers below all read from the CX
+   * platform tables (cx_customer_profiles, cx_experience_rules, ...) — the
+   * exact tables a prior wave found could be "marked applied in
+   * __drizzle_migrations but not actually present" on a given production
+   * DB (migration 0042; see PRODUCTION_AUDIT_PROGRESS.md). A recommendation
+   * rail is non-critical UX (unlike checkout/orders) — it should never 500
+   * the page or spam the console; on any failure here, log the real cause
+   * and fall back to the plain, personalization-free recommendation query
+   * (RecommendationsService.getBlock), which only touches core catalog
+   * tables that are known-good. Only if even that fails do we return an
+   * empty rail instead of throwing.
+   */
   async getRecommendations(
     strategy: CxRecommendationStrategy | string,
     opts: {
@@ -57,6 +72,49 @@ export class RecommendationGatewayService {
       searchQuery?: string;
       surface?: string;
     } = {},
+  ) {
+    try {
+      return await this.getRecommendationsUnsafe(strategy, opts);
+    } catch (err) {
+      this.logger.error(
+        `getRecommendations(${strategy}) failed, falling back to plain catalog recommendations: ${String(err)}`,
+        (err as { cause?: unknown })?.cause ? String((err as { cause?: unknown }).cause) : undefined,
+      );
+      try {
+        const block = this.mapStrategy(strategy);
+        const result = await this.recommendations.getBlock(block, {
+          productId: opts.productId,
+          userId: opts.userId,
+          guestId: opts.guestId,
+          limit: opts.limit ?? 8,
+        });
+        return {
+          block: strategy,
+          products: result.products,
+          source: 'fallback_no_personalization',
+          boost: 1,
+          abVariant: null,
+          brandId: opts.brandId ?? null,
+        };
+      } catch (fallbackErr) {
+        this.logger.error(`Fallback recommendations also failed for ${strategy}: ${String(fallbackErr)}`);
+        return { block: strategy, products: [], source: 'error', boost: 1, abVariant: null, brandId: opts.brandId ?? null };
+      }
+    }
+  }
+
+  private async getRecommendationsUnsafe(
+    strategy: CxRecommendationStrategy | string,
+    opts: {
+      productId?: string;
+      userId?: string;
+      guestId?: string;
+      brandId?: string;
+      limit?: number;
+      cartProductIds?: string[];
+      searchQuery?: string;
+      surface?: string;
+    },
   ) {
     const limit = opts.limit ?? 8;
     const cacheKey = `cx:rec:${strategy}:${opts.brandId ?? 'all'}:${opts.productId ?? 'none'}:${opts.userId ?? opts.guestId ?? 'anon'}:${limit}`;

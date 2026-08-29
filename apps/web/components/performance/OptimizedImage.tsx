@@ -1,5 +1,5 @@
 import Image, { type ImageProps } from 'next/image';
-import { IMAGE_BLUR_DATA_URL, pickBlurHash } from '@/lib/image-utils';
+import { IMAGE_BLUR_DATA_URL, isOptimizableImageHost, pickBlurHash } from '@/lib/image-utils';
 
 type OptimizedImageProps = ImageProps & {
   blurHash?: string | null;
@@ -31,6 +31,11 @@ export function OptimizedImage({
 
   const customBlur = pickBlurHash(blurHash);
   const useBlur = placeholder === 'blur' || customBlur || blurDataURL || !priority;
+  // Catalog/banner image URLs sometimes point at hosts outside next.config's
+  // (deliberately narrow) remotePatterns allowlist — routing those through
+  // /_next/image 400s instead of rendering. Fall back to an unoptimized
+  // <img> (browser fetches it directly) so the image still displays.
+  const canOptimize = typeof src === 'string' ? isOptimizableImageHost(src) : true;
 
   return (
     <Image
@@ -42,6 +47,7 @@ export function OptimizedImage({
       loading={loading ?? (priority ? undefined : 'lazy')}
       placeholder={useBlur ? 'blur' : 'empty'}
       blurDataURL={blurDataURL ?? customBlur ?? IMAGE_BLUR_DATA_URL}
+      unoptimized={props.unoptimized ?? !canOptimize}
     />
   );
 }

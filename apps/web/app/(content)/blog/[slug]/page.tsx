@@ -8,6 +8,7 @@ import { blogPostingJsonLd, breadcrumbJsonLd, graphJsonLd } from '@/lib/json-ld'
 import { blogMeta, fallbackMeta } from '@/lib/seo-engine';
 import { ContentPageShell } from '@/components/content/page-kit';
 import { COMPANY_RELATED } from '@/components/content/page-kit/related';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -86,6 +87,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             className="object-cover"
             sizes="100vw"
             priority
+            unoptimized={!isOptimizableImageHost(post.coverImageUrl)}
           />
         </div>
       ) : null}

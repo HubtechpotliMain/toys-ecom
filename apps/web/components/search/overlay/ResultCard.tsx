@@ -6,6 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import { formatPrice } from '@/lib/format';
 import type { SearchNavItem } from '@/lib/search/search-types';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface ResultCardProps {
   item: SearchNavItem;
@@ -29,7 +30,7 @@ export function ResultCard({ item, isActive, onSelect }: ResultCardProps) {
       >
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
           {product.thumbnailUrl ? (
-            <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="64px" loading="lazy" />
+            <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="64px" loading="lazy" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
           ) : null}
         </div>
         <div className="min-w-0 flex-1">
