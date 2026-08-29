@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MarketingRepository } from './marketing.repository';
 import { CouponEngineService } from './engines/coupon-engine.service';
 import { PromotionEngineService } from './engines/promotion-engine.service';
@@ -45,9 +45,33 @@ export class MarketingService {
     return { ...coupon, applicability, usage };
   }
 
+  /**
+   * A percentage coupon with value > 100 would increase the order total
+   * rather than discount it (DiscountCalculatorService.calculate's
+   * 'percentage' branch does `base * value / 100` with no upper clamp on
+   * `value` itself), and expiresAt/endsAt before startsAt silently produces
+   * a coupon/promotion that can never be valid. The DTOs already reject
+   * negative values; this catches the type-dependent and cross-field rules
+   * DTOs can't express.
+   */
+  private assertValidDiscount(type: string, value: number, startsAt?: string, expiresAt?: string) {
+    if (type === 'percentage' && value > 100) {
+      throw new BadRequestException('Percentage value cannot exceed 100');
+    }
+    if (startsAt && expiresAt && new Date(expiresAt).getTime() <= new Date(startsAt).getTime()) {
+      throw new BadRequestException('Expiry/end date must be after the start date');
+    }
+  }
+
   async createCoupon(data: Record<string, unknown>, adminUserId?: string) {
     const applicability = (data.applicability as Array<{ entityType: string; entityId: string }>) ?? [];
     delete data.applicability;
+    this.assertValidDiscount(
+      String(data.type),
+      Number(data.value),
+      data.startsAt as string | undefined,
+      data.expiresAt as string | undefined,
+    );
 
     const [coupon] = await this.repo.createCoupon({
       ...data,
@@ -65,6 +89,17 @@ export class MarketingService {
   async updateCoupon(id: string, data: Record<string, unknown>, adminUserId?: string) {
     const applicability = data.applicability as Array<{ entityType: string; entityId: string }> | undefined;
     delete data.applicability;
+
+    if (data.type !== undefined || data.value !== undefined || data.startsAt !== undefined || data.expiresAt !== undefined) {
+      const [existing] = await this.repo.findCouponById(id);
+      if (!existing) throw new NotFoundException('Coupon not found');
+      this.assertValidDiscount(
+        String(data.type ?? existing.type),
+        Number(data.value ?? existing.value),
+        (data.startsAt as string | undefined) ?? existing.startsAt?.toISOString(),
+        (data.expiresAt as string | undefined) ?? existing.expiresAt?.toISOString(),
+      );
+    }
 
     const [coupon] = await this.repo.updateCoupon(id, { ...data, updatedBy: adminUserId } as never);
     if (!coupon) throw new NotFoundException('Coupon not found');
@@ -102,6 +137,12 @@ export class MarketingService {
   async createPromotion(data: Record<string, unknown>, adminUserId?: string) {
     const productIds = (data.productIds as string[]) ?? [];
     delete data.productIds;
+    this.assertValidDiscount(
+      String(data.discountType),
+      Number(data.discountValue),
+      data.startsAt as string | undefined,
+      data.endsAt as string | undefined,
+    );
 
     const [promo] = await this.repo.createPromotion({
       ...data,
@@ -118,6 +159,22 @@ export class MarketingService {
   async updatePromotion(id: string, data: Record<string, unknown>, adminUserId?: string) {
     const productIds = data.productIds as string[] | undefined;
     delete data.productIds;
+
+    if (
+      data.discountType !== undefined ||
+      data.discountValue !== undefined ||
+      data.startsAt !== undefined ||
+      data.endsAt !== undefined
+    ) {
+      const [existing] = await this.repo.findPromotionById(id);
+      if (!existing) throw new NotFoundException('Promotion not found');
+      this.assertValidDiscount(
+        String(data.discountType ?? existing.discountType),
+        Number(data.discountValue ?? existing.discountValue),
+        (data.startsAt as string | undefined) ?? existing.startsAt?.toISOString(),
+        (data.endsAt as string | undefined) ?? existing.endsAt?.toISOString(),
+      );
+    }
 
     const [promo] = await this.repo.updatePromotion(id, { ...data, updatedBy: adminUserId } as never);
     if (!promo) throw new NotFoundException('Promotion not found');

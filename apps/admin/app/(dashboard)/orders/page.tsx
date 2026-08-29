@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Download } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
@@ -13,6 +14,7 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { ordersApi, warehouseApi, type OrderListItem } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -180,12 +182,20 @@ export default function OrdersPage() {
   const bulkStatusMut = useMutation({
     mutationFn: () =>
       ordersApi.bulkStatus({ orderIds: [...selected], status: bulkStatus }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      toast.success('Order status updated');
+    },
+    onError: (err: unknown) => toast.error(`Bulk status update failed — ${getQueryErrorMessage(err)}`),
   });
 
   const bulkCancelMut = useMutation({
     mutationFn: () => ordersApi.bulkCancel({ orderIds: [...selected] }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      toast.success('Orders cancelled');
+    },
+    onError: (err: unknown) => toast.error(`Bulk cancel failed — ${getQueryErrorMessage(err)}`),
   });
 
   const exportMut = useMutation({
@@ -211,6 +221,7 @@ export default function OrdersPage() {
       if (!payload?.csv) return;
       downloadCsv(payload.csv, `orders-export-${new Date().toISOString().slice(0, 10)}.csv`);
     },
+    onError: (err: unknown) => toast.error(`Export failed — ${getQueryErrorMessage(err)}`),
   });
 
   const columns: ColumnDef<OrderListItem>[] = useMemo(

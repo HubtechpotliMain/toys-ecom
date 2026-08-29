@@ -586,6 +586,77 @@ async function ensureCriticalSchema(client) {
       ('cx.cross_sell', 'CX Cross Sell', 'cx', 'Cross-sell and upsell suggestions', 'active')
     ON CONFLICT ("slug") DO NOTHING;
   `);
+
+  // Cashfree + Shiprocket production hardening (migration 0065) — same class
+  // of bug as 0042 above (journal can record "applied" without every
+  // statement actually landing). This one guards payment/shipping-critical
+  // tables, so it gets the self-heal treatment even though only one prior
+  // incident (0042) has been confirmed in production so far.
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "shiprocket_webhook_events" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "payload_hash" varchar(64) NOT NULL UNIQUE,
+      "awb_code" varchar(50),
+      "event_type" varchar(100),
+      "processed" boolean DEFAULT false NOT NULL,
+      "processed_at" timestamp with time zone,
+      "raw_payload" jsonb NOT NULL,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+    );
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_sr_webhook_events_awb" ON "shiprocket_webhook_events" ("awb_code");
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_sr_webhook_events_created" ON "shiprocket_webhook_events" ("created_at");
+  `);
+  await client.unsafe(`
+    ALTER TABLE "shiprocket_orders" ADD COLUMN IF NOT EXISTS "manifest_url" text;
+  `);
+  await client.unsafe(`
+    ALTER TABLE "shiprocket_orders" ADD COLUMN IF NOT EXISTS "invoice_url" text;
+  `);
+  await client.unsafe(`
+    ALTER TABLE "shiprocket_orders" ADD COLUMN IF NOT EXISTS "pickup_scheduled_at" timestamp with time zone;
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_transactions_status" ON "transactions" ("status");
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_transactions_created" ON "transactions" ("created_at");
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_cashfree_webhooks_event_type" ON "cashfree_webhooks" ("event_type");
+  `);
+
+  // Announcement bar (migration 0064) — same self-heal treatment; the live
+  // announcement bar reads from this table on every homepage/layout render.
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "announcement_items" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "message" varchar(255) NOT NULL,
+      "link_url" text,
+      "open_in_new_tab" boolean NOT NULL DEFAULT false,
+      "is_active" boolean NOT NULL DEFAULT true,
+      "sort_order" integer NOT NULL DEFAULT 0,
+      "created_at" timestamp with time zone NOT NULL DEFAULT now(),
+      "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+      "deleted_at" timestamp with time zone
+    );
+  `);
+  await client.unsafe(`
+    CREATE INDEX IF NOT EXISTS "idx_announcement_items_active_order"
+      ON "announcement_items" ("is_active", "sort_order");
+  `);
+  await client.unsafe(`
+    INSERT INTO "announcement_items" ("message", "sort_order", "is_active") VALUES
+      ('Free Shipping on Eligible Orders', 0, true),
+      ('Fast Delivery Across India',       1, true),
+      ('Cash on Delivery Available',       2, true),
+      ('Easy Returns',                      3, true)
+    ON CONFLICT DO NOTHING;
+  `);
 }
 
 async function main() {

@@ -146,7 +146,14 @@ export default function CatalogRulesPage() {
                   <td className="px-4 py-3">{r.scope}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{(r.requiredAttributes ?? []).join(', ')}</td>
                   <td className="px-4 py-3 text-right">
-                    <Button variant="ghost" size="sm" onClick={() => remove.mutate(r.id)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={remove.isPending}
+                      onClick={() => {
+                        if (confirm(`Delete rule "${r.name}"? This cannot be undone.`)) remove.mutate(r.id);
+                      }}
+                    >
                       Delete
                     </Button>
                   </td>
