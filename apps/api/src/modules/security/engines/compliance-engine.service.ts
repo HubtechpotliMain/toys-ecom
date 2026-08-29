@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   CONSENT_TYPES,
   DATA_REQUEST_TYPES,
@@ -11,6 +11,8 @@ import { PermissionPolicyService } from './permission-policy.service';
 
 @Injectable()
 export class ComplianceEngineService {
+  private readonly logger = new Logger(ComplianceEngineService.name);
+
   constructor(
     private readonly repo: SecurityRepository,
     private readonly audit: SecurityAuditGatewayService,
@@ -36,10 +38,19 @@ export class ComplianceEngineService {
       consentVersion: '1.0',
     });
     const version = retention?.consentVersion ?? '1.0';
-    const [row] = await this.repo.insertConsent({
-      ...input,
-      version,
-    });
+    let row: Awaited<ReturnType<SecurityRepository['insertConsent']>>[number] | undefined;
+    try {
+      [row] = await this.repo.insertConsent({
+        ...input,
+        version,
+      });
+    } catch (err) {
+      // Consent logging must never break the storefront (it fires 3x on every banner
+      // interaction, before/during login). Log and degrade gracefully instead of 500ing —
+      // the client already treats this call as fire-and-forget.
+      this.logger.warn(`Failed to record consent: ${(err as Error).message}`);
+      return { consentType: input.consentType, granted: input.granted, recorded: false };
+    }
     await this.audit.record({
       eventType: 'consent_updated',
       severity: 'info',

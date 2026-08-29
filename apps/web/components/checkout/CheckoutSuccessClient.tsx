@@ -8,7 +8,6 @@ import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/common/PageHeader';
 import { useSearchParams } from 'next/navigation';
 import { orderApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
 import type { OrderDetail } from '@/lib/api-types';
 import { formatPrice } from '@/lib/format';
 
@@ -18,13 +17,15 @@ export function CheckoutSuccessClient() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
 
   useEffect(() => {
-    const token = clientAuth.getAccessToken();
-    if (!token || !orderNumber) return;
-    orderApi.getOrders(token).then((res) => {
+    // Auth is via HttpOnly cookie attached by /api/proxy server-side.
+    if (!orderNumber) return;
+    orderApi.getOrders('').then((res) => {
       const match = res.data?.find((o) => o.orderNumber === orderNumber);
       if (match) {
-        orderApi.getOrder(match.id, token).then((detail) => setOrder(detail.data ?? null));
+        orderApi.getOrder(match.id, '').then((detail) => setOrder(detail.data ?? null));
       }
+    }).catch(() => {
+      // Guest checkout has no session to list orders from — order summary stays hidden.
     });
   }, [orderNumber]);
 

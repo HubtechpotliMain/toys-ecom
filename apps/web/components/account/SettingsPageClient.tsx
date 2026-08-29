@@ -4,25 +4,21 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { PreferencesForm } from '@/components/account/PreferencesForm';
 import { Button } from '@repo/ui/button';
 import { accountApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
 import { useRouter } from 'next/navigation';
 
 export function SettingsPageClient() {
   const router = useRouter();
 
+  // Auth is via HttpOnly cookie attached by /api/proxy server-side.
   const handleDeactivate = async () => {
     if (!confirm('Deactivate your account? You can contact support to reactivate.')) return;
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
-    await accountApi.deactivate(token);
+    await accountApi.deactivate('');
     router.push('/login');
   };
 
   const handleDeleteRequest = async () => {
     if (!confirm('Request permanent account deletion? Our team will review your request.')) return;
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
-    await accountApi.requestDelete(token);
+    await accountApi.requestDelete('');
     alert('Deletion request submitted.');
   };
 
