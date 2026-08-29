@@ -10,7 +10,6 @@ import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent } from '@repo/ui/card';
 import { accountApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
 import type { UserProfile } from '@/lib/api-types';
 
 const profileSchema = z.object({
@@ -34,9 +33,10 @@ export default function ProfilePage() {
   } = useForm<ProfileForm>({ resolver: zodResolver(profileSchema) });
 
   useEffect(() => {
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
-    accountApi.getProfile(token).then((res) => {
+    // The access token lives in an HttpOnly cookie and is never readable from client JS —
+    // requests go through /api/proxy, which attaches it server-side. Gating on
+    // clientAuth.getAccessToken() (always null) meant this fetch never ran.
+    accountApi.getProfile('').then((res) => {
       if (res.data) {
         setProfile(res.data);
         reset({
@@ -51,10 +51,8 @@ export default function ProfilePage() {
   const onSubmit = async (data: ProfileForm) => {
     setError(null);
     setSuccess(false);
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
     try {
-      const res = await accountApi.updateProfile(data, token);
+      const res = await accountApi.updateProfile(data, '');
       if (res.data) {
         setProfile(res.data);
         setSuccess(true);
