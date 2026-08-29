@@ -64,6 +64,24 @@ export class InventoryLockService implements OnModuleInit {
 
   async commitForOrder(orderId: string) {
     const rows = await this.repo.findReservationsByOrder(orderId);
+    if (rows.length === 0) {
+      // Payment for this order captured, but its stock reservation is gone
+      // — either it already expired and was released back to the pool by
+      // releaseExpired() (default TTL 30min; a slow/delayed UPI approval or
+      // webhook can plausibly outlast that), or commitForOrder was called
+      // twice. Either way there is nothing left to atomically commit here,
+      // so this order may have been confirmed with **no stock actually
+      // held for it** — a silent oversell risk. This must not fail the
+      // payment confirmation itself (the customer has already paid), but it
+      // must not pass silently either — surface it loudly for ops to
+      // reconcile inventory manually.
+      this.logger.error(
+        `commitForOrder(${orderId}): no active reservation found to commit — payment was captured but ` +
+          `inventory may not be held for this order (reservation likely expired before payment completed). ` +
+          `Manual inventory reconciliation required.`,
+      );
+      return;
+    }
     for (const row of rows) {
       await this.inventory.commitStock(row.variantId, row.quantity, orderId);
     }

@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/commo
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsEmail, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { RbacAdminService } from './rbac-admin.service';
 
 class CreateRoleDto {
@@ -136,13 +138,13 @@ export class RbacController {
 
   @RequirePermissions('admins:write')
   @Post('admins')
-  createAdmin(@Body() dto: CreateAdminDto) {
-    return this.rbacAdmin.createAdmin(dto);
+  createAdmin(@Body() dto: CreateAdminDto, @CurrentUser() admin: JwtPayload) {
+    return this.rbacAdmin.createAdmin(dto, { id: admin.sub, role: admin.role });
   }
 
   @RequirePermissions('admins:write')
   @Patch('admins/:id')
-  updateAdmin(@Param('id') id: string, @Body() dto: UpdateAdminDto) {
-    return this.rbacAdmin.updateAdmin(id, dto);
+  updateAdmin(@Param('id') id: string, @Body() dto: UpdateAdminDto, @CurrentUser() admin: JwtPayload) {
+    return this.rbacAdmin.updateAdmin(id, dto, { id: admin.sub, role: admin.role });
   }
 }

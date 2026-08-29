@@ -18,7 +18,7 @@ export class SupportController {
   }
 
   @ApiBearerAuth() @Get('tickets') myTickets(@CurrentUser() user: JwtPayload) { return this.support.listUserTickets(user.sub); }
-  @ApiBearerAuth() @Get('tickets/:id') get(@Param('id') id: string) { return this.support.getTicket(id); }
+  @ApiBearerAuth() @Get('tickets/:id') get(@Param('id') id: string, @CurrentUser() user: JwtPayload) { return this.support.getTicket(id, user.sub); }
   @ApiBearerAuth() @Post('tickets/:id/messages') reply(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() body: { message: string }) {
     return this.support.reply(id, 'user', user.sub, body.message);
   }

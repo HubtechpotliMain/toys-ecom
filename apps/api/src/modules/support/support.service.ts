@@ -35,14 +35,26 @@ export class SupportService {
     }));
   }
 
-  async getTicket(id: string) {
+  /**
+   * `requestingUserId` scopes ownership: a customer may only read their own
+   * ticket. Pass `undefined` for admin-context callers (already gated by
+   * @AdminOnly()/@RequirePermissions on the controller) to skip the check.
+   */
+  async getTicket(id: string, requestingUserId?: string) {
     const [t] = await this.repo.findTicket(id);
     if (!t) throw new NotFoundException('Ticket not found');
+    if (requestingUserId && t.userId !== requestingUserId) {
+      throw new NotFoundException('Ticket not found');
+    }
     const messages = await this.repo.getMessages(id);
     return { ...t, messages };
   }
 
   async reply(ticketId: string, senderType: string, senderId: string | undefined, message: string) {
+    if (senderType === 'user') {
+      const [t] = await this.repo.findTicket(ticketId);
+      if (!t || t.userId !== senderId) throw new NotFoundException('Ticket not found');
+    }
     return this.repo.addMessage({ ticketId, senderType, senderId, message });
   }
 

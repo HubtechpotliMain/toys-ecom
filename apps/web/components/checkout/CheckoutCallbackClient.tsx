@@ -1,14 +1,28 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCheckout } from '@/hooks/use-checkout';
 import { useCheckoutStore } from '@/stores/checkout-store';
+
+// UPI collect/intent payments routinely take 15-90s for the customer to
+// approve in their banking app after Cashfree's modal reports "processing".
+// A single immediate verify call sees the payment as neither captured nor
+// failed (still genuinely in progress) and would wrongly send the customer
+// to the failure page while their payment goes on to succeed moments later
+// via webhook. Poll a few times with backoff before giving up.
+const POLL_INTERVAL_MS = 4000;
+const MAX_POLLS = 10; // ~40s of polling, matching typical UPI approval latency
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export function CheckoutCallbackClient() {
   const router = useRouter();
   const params = useSearchParams();
   const { verifyPayment } = useCheckout();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const cfOrderId = params.get('order_id');
@@ -22,20 +36,48 @@ export function CheckoutCallbackClient() {
       router.replace(`/checkout/success?order=${orderNumber}`);
       return;
     }
-    verifyPayment(orderId)
-      .then((result) => {
-        if (result?.paymentStatus === 'captured') {
-          router.replace(`/checkout/success?order=${result.orderNumber}`);
-        } else {
-          router.replace(`/checkout/failure?order=${orderNumber}`);
+
+    let cancelled = false;
+
+    async function poll() {
+      for (let i = 0; i < MAX_POLLS; i++) {
+        if (cancelled) return;
+        setAttempt(i + 1);
+        try {
+          const result = await verifyPayment(orderId as string);
+          if (result?.paymentStatus === 'captured') {
+            router.replace(`/checkout/success?order=${result.orderNumber}`);
+            return;
+          }
+          if (result?.status === 'failed') {
+            router.replace(`/checkout/failure?order=${orderNumber}`);
+            return;
+          }
+          // still 'pending' — wait and retry
+        } catch {
+          // network hiccup — keep polling rather than failing the order outright
         }
-      })
-      .catch(() => router.replace(`/checkout/failure?order=${orderNumber}`));
+        await sleep(POLL_INTERVAL_MS);
+      }
+      if (!cancelled) {
+        // Genuinely still unresolved after ~40s — send to failure with a
+        // clear "still processing" message rather than a flat "failed" one;
+        // the webhook will still confirm the order if it settles later.
+        router.replace(`/checkout/failure?order=${orderNumber}&pending=1`);
+      }
+    }
+
+    void poll();
+    return () => {
+      cancelled = true;
+    };
   }, [params, router, verifyPayment]);
 
   return (
     <div className="flex min-h-[40vh] items-center justify-center">
-      <p className="text-muted-foreground" role="status" aria-live="polite">Verifying payment...</p>
+      <p className="text-muted-foreground" role="status" aria-live="polite">
+        {attempt > 1 ? 'Still confirming your payment…' : 'Verifying payment...'}
+      </p>
     </div>
   );
 }
