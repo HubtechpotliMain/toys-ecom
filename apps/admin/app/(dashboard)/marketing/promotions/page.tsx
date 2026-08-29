@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
+import { toast } from 'sonner';
 import { Button } from '@repo/ui/button';
 import { Badge } from '@repo/ui/badge';
 import { PageHeader } from '@/components/page-header';
@@ -11,6 +12,7 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { marketingApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
 
@@ -77,6 +79,7 @@ export default function MarketingPromotionsPage() {
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       marketingApi.updatePromotion(id, { isActive: !isActive }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.marketing.promotions.all }),
+    onError: (err: unknown) => toast.error(`Could not update promotion — ${getQueryErrorMessage(err)}`),
   });
 
   return (

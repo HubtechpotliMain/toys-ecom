@@ -3,6 +3,190 @@
 Autonomous overnight session started 2026-08-22. This file is updated as work
 progresses so another session can resume without losing context.
 
+## Sixth wave (2026-08-29) — "launch within 1 day" pass, 8 parallel
+background audits + fixes for everything financially/security-critical found
+
+Baseline re-verified clean before starting: `pnpm install`, `pnpm typecheck`
+(12/12 pass), `pnpm lint` (0 errors, same 15 pre-existing warnings), `pnpm
+build` re-run after all fixes below (see result appended at the end of this
+section). Branch: `claude/website-production-ready-7f17ba` on top of `main`
+(already includes all 5 prior waves).
+
+Ran 8 read-only background audit agents in parallel (checkout/payment/order
+end-to-end, admin panel split 6 ways by area, deployment/env/config) — none
+re-covering ground the 5 prior waves already closed. Full findings are in
+each agent's own report (not persisted verbatim here); this section records
+what was fixed as a direct result.
+
+### P0 — FIXED: cancelling an already-paid order never triggered a refund
+`apps/api/src/modules/orders/orders.service.ts` — `canCancel()` allows
+cancelling orders with `paymentStatus: 'captured'` (i.e. money already taken
+by Cashfree), but `cancelOrder()`/`adminCancel()` only released inventory and
+transitioned to `'cancelled'` — never called `RefundEngineService`. A
+customer or admin cancelling a paid order left the money captured at the
+gateway with the order showing "cancelled" and no refund anywhere. Fixed by
+adding `cancelWithRefundIfPaid()`: if `paymentStatus === 'captured'`, calls
+`RefundEngineService.processRefund()` first (which itself transitions the
+order to `refunded`/`partially_refunded` per the existing order-lifecycle
+rules — `confirmed/processing/packed/ready_to_ship -> refunded` is already a
+valid direct transition) *before* releasing inventory, so a refund failure
+(e.g. gateway down) leaves the order untouched rather than "cancelled" with
+stock released but no money back. Unpaid orders (COD, or online payment
+never captured) still take the original release-and-cancel path unchanged.
+
+### P1 — FIXED: cross-tenant IDOR on support tickets
+`apps/api/src/modules/support/support.controller.ts` /
+`support.service.ts` — `GET support/tickets/:id` and `POST
+support/tickets/:id/messages` required only a valid customer JWT with zero
+ownership check; any authenticated customer could view or reply into any
+other customer's support ticket by ID. Fixed: `getTicket()` and `reply()`
+now verify `ticket.userId` matches the requesting user (admin-context calls
+pass no `requestingUserId` and skip the check, since those routes are
+already `@AdminOnly()`-gated separately).
+
+### P1 — FIXED: RBAC privilege escalation via admin/role assignment
+`apps/api/src/modules/rbac/rbac-admin.service.ts` — `createAdmin`/
+`updateAdmin` accepted an arbitrary `roleId` with no restriction on which
+roles the caller may grant. Any admin holding just `admins:write` (not
+necessarily `super_admin`) could create or promote an account to
+`super_admin`. Fixed: `assertMayGrantRole()` blocks granting the
+`super_admin` role unless the caller already is one. Also added a
+self-lockout guard on `updateAdmin`: an admin can no longer deactivate their
+own account or remove their own `super_admin` role via this endpoint.
+
+### P1 — FIXED: coupon/promotion create/update accepted unvalidated input
+`apps/api/src/modules/marketing/marketing.controller.ts` — `createCoupon`/
+`updateCoupon`/`createPromotion`/`updatePromotion` took
+`Record<string, unknown>` with zero validation. A negative `value`/
+`discountValue` would pass straight through to
+`DiscountCalculatorService.calculate()`, which has no lower-bound guard —
+a negative percentage/fixed discount **increases** the order total instead
+of discounting it. Fixed: added real class-validator DTOs (non-negative
+value, valid `type`/`discountType` enum, positive integer usage/buyX/getY
+limits, ISO date fields, slug/code format) plus a service-level
+`assertValidDiscount()` covering what DTOs can't express alone
+(percentage-type value capped at 100; expiry/end date must be after start
+date, checked against the existing record on partial updates too). Only an
+authenticated admin with `marketing:write` can reach this today (no create
+UI exists yet — see "not done" below), but it's a real gap for a
+"production ready" API surface regardless.
+
+### P1 — FIXED: known "migration marked applied but tables missing" bug
+class extended to migrations 0064/0065 (payment/shipping)
+`database/scripts/run-migrate.cjs`'s `ensureCriticalSchema()` self-heals a
+migration only if it's been explicitly added there — the fifth wave found
+and fixed exactly this failure mode for migration 0042 (CX platform tables).
+8 migrations (0058-0067) postdated the last one covered (0063) with zero
+self-heal coverage. Added self-heal blocks for the two highest-risk ones:
+**0065_cashfree_shiprocket_production.sql** (creates
+`shiprocket_webhook_events`, the webhook idempotency-dedup table; adds
+`manifest_url`/`invoice_url`/`pickup_scheduled_at` to `shiprocket_orders`;
+payment/webhook reconciliation indexes) and **0064** (`announcement_items`,
+which the live announcement bar reads on every page). Did not add self-heal
+for 0058-0063/0066/0067 (PIM/catalog-rules/CMS-merchandising/order-number-
+sequence) — lower blast radius if they turn out to have the same issue, and
+time-boxed to the payment/shipping-critical ones this session.
+
+### P2 — FIXED: unauthenticated infra-recon endpoint
+`apps/api/src/modules/health/health.controller.ts` — `GET /debug/runtime`
+was `@Public()`, returning hostname, memory usage, DB/Redis/Meilisearch/
+queue connection status, and Node env to any unauthenticated caller. Gated
+behind `@AdminOnly()`; uptime/load-balancer probes should use
+`/health/live` instead (unchanged, still public).
+
+### P1 — FIXED: payment verification had no retry, so a slow-but-successful
+UPI payment could read as "failed"
+`apps/web/components/checkout/CheckoutCallbackClient.tsx` called
+`verifyPayment` exactly once right after the Cashfree modal closed, and
+anything other than `'captured'` (including a legitimate `'pending'` —
+Cashfree's own in-progress state) routed straight to `/checkout/failure`.
+UPI collect/intent approval commonly takes 15-90s, well past a single
+near-instant check. Fixed: added a polling loop (10 attempts, 4s apart,
+~40s total) that only stops early on a definitive `'captured'` or
+`'failed'` result, matching what the backend (`payments.service.ts
+verifyPayment()`) actually distinguishes. If still unresolved after ~40s,
+routes to failure with a `pending=1` flag; `CheckoutFailureClient.tsx` uses
+that to show "still confirming" messaging instead of a flat "payment
+failed", and warns before letting the customer retry (avoiding a
+confusing double-payment attempt while the original might still settle via
+webhook).
+
+### P1 — Documented, partially mitigated (not fully fixed): reservation-TTL
+expiry can let a late payment confirm with zero inventory actually held
+`apps/api/src/modules/inventory/inventory-lock.service.ts` — a 30-minute
+reservation TTL is released by a background cron independent of the order's
+payment state; if payment then completes after release (delayed webhook,
+slow UPI approval outlasting 30 min), `confirmPaidOrder()` still marks the
+order paid/confirmed via the already-fixed `claimPaymentCapture` atomic
+claim, but `commitForOrder()` silently commits nothing (the reservation is
+already gone) — a silent oversell with no signal anywhere. Full fix (e.g.
+auto-transitioning the order to a distinct failed/needs-review state when
+its reservation expires unpaid) needs new cross-module wiring
+(InventoryModule doesn't currently depend on OrdersModule/OrderEngineService
+— adding it means a new forward-ref cycle) that wasn't safe to make blind in
+this session. Partial mitigation applied: `commitForOrder()` now logs a
+loud `Logger.error` (was previously silent) when it finds nothing to commit,
+so this can be alerted on / manually reconciled instead of going completely
+unnoticed.
+
+### Not done this wave — real gaps found, need dedicated follow-up sessions
+(full findings are in each background agent's report; summarized here so
+they aren't lost)
+- **Admin Settings pages (payments/shipping/tax/api-keys/webhooks) are
+  non-functional stubs** — the backend (`settings.controller.ts`) fully
+  supports `GET/POST admin/settings`, but no admin UI form exists to save
+  any of it; `settingsApi.update()` is never called from any component.
+  Same gap for **Admins & Roles management** — fully CRUD-ready API, but the
+  admin pages are read-only lists with no create/edit/delete UI at all (an
+  admin can only be onboarded today via direct API call or DB access). This
+  is the single largest remaining gap for a "manage everything from the
+  admin panel" launch bar — flagged P0 by the audit but out of scope to
+  build blind in this session (multiple full CRUD forms, not a bug fix).
+- **Coupons/Promotions admin UI**: Create/Edit forms don't exist (buttons
+  permanently disabled "coming soon"); only activate/deactivate toggle
+  works. Backend fully supports create/update/delete.
+- **Customers/Coupons/Promotions/Inventory/Returns/Refunds admin lists are
+  hard-capped at 50 rows** with no page param wired from the UI to the
+  already-paginated backend — anything past the first 50 records is
+  invisible in the admin panel. Only the Orders list has real pagination.
+- **Admin session revoke is incomplete**: the Security > Sessions page can
+  only revoke customer sessions; admin-session revoke explicitly rejects
+  with "Use admin revoke via API" — no way to kill a compromised admin
+  session from the UI during an incident.
+- CMS page editor / banner image upload / blog editor: several
+  save/publish/restore mutations have no error handling at all (silent
+  failure — admin believes work is saved when it isn't); banner image
+  upload swallows errors with no toast. No unsaved-changes warning anywhere
+  in the admin app despite the dirty-tracking infrastructure already
+  existing in the product wizard.
+- Warehouses admin page is read-only despite full create/update API
+  support. Refunds admin search box is wired to a UI field the backend
+  never reads (silently ignored filter).
+- Confirmation dialogs still missing on: catalog rules delete (now fixed —
+  see below), returns approve/reject/refund actions, banner active/inactive
+  toggle, promotion toggle, CMS page "Restore version", bulk variant
+  disable.
+- Full mobile-viewport re-verification and a live/staging environment pass
+  (real checkout with real Cashfree/Shiprocket credentials, concurrent
+  double-click/webhook-replay testing) were not possible in this sandbox —
+  same limitation the fourth/fifth waves already documented; no `.env`/live
+  DB credentials available here.
+
+### Smaller fixes also applied this wave
+- Bulk order "Update status"/"Cancel"/"Export" (admin orders list) now show
+  a real error toast on failure instead of silently doing nothing —
+  `apps/admin/app/(dashboard)/orders/page.tsx`.
+- Promotion activate/deactivate toggle now shows an error toast on failure
+  — `apps/admin/app/(dashboard)/marketing/promotions/page.tsx`.
+- Catalog rule delete now requires confirmation and disables the button
+  while the delete is in flight — `apps/admin/app/(dashboard)/catalog/rules/page.tsx`.
+
+### Verification
+`pnpm typecheck` (12/12 pass) and `pnpm lint` (0 errors, same pre-existing
+warning baseline) re-run clean after all fixes above. `pnpm build` re-run
+at the end of this wave — see repo history / CI for the result at commit
+time (not pasted here to keep this file from growing unbounded).
+
 ## Priority order (per user's explicit instruction)
 1. Build/runtime errors
 2. Checkout/payment/order

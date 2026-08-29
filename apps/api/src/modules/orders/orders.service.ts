@@ -12,6 +12,7 @@ import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { ShippingRepository } from '../shipping/shipping.repository';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { ReturnsRepository } from '../returns/returns.repository';
+import { RefundEngineService } from '../returns/refund-engine.service';
 import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
 import { DRIZZLE } from '../../common/constants';
 
@@ -29,6 +30,7 @@ export class OrdersService {
     private readonly shipping: ShippingRepository,
     private readonly notifications: OrderNotificationService,
     private readonly returns: ReturnsRepository,
+    private readonly refundEngine: RefundEngineService,
     private readonly analytics: OmsAnalyticsService,
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
@@ -262,16 +264,11 @@ export class OrdersService {
     if (!this.canCancel(order)) {
       throw new BadRequestException('This order cannot be cancelled');
     }
-    await this.inventoryLock.releaseForOrder(id);
-    await this.repo.clearItemsReserved(id);
-    await this.engine.transition({
-      orderId: id,
-      toStatus: 'cancelled',
+    await this.cancelWithRefundIfPaid(order, {
       actorType: 'customer',
       actorId: userId,
-      notes: input.reason ?? 'Cancelled by customer',
+      reason: input.reason ?? 'Cancelled by customer',
     });
-    await this.notifications.sendOrderCancelled(id);
     return this.getOrderDetail(id, userId);
   }
 
@@ -281,17 +278,55 @@ export class OrdersService {
     if (!this.canCancel(order)) {
       throw new BadRequestException('This order cannot be cancelled');
     }
-    await this.inventoryLock.releaseForOrder(id);
-    await this.repo.clearItemsReserved(id);
-    await this.engine.transition({
-      orderId: id,
-      toStatus: 'cancelled',
+    await this.cancelWithRefundIfPaid(order, {
       actorType: 'admin',
       actorId: adminId,
-      notes: reason ?? 'Cancelled by admin',
+      reason: reason ?? 'Cancelled by admin',
     });
-    await this.notifications.sendOrderCancelled(id);
     return this.getOrderDetail(id);
+  }
+
+  /**
+   * Cancels an order and, if payment has already been captured, issues a
+   * full refund through RefundEngineService as part of the same cancel
+   * action — a customer/admin cancelling a paid order must never be left in
+   * a state where the order shows "cancelled" but the money is still held
+   * at the gateway. Orders that haven't captured payment (COD, or online
+   * payment never completed) just transition straight to "cancelled" as
+   * before — nothing to refund.
+   */
+  private async cancelWithRefundIfPaid(
+    order: { id: string; paymentStatus: string; orderNumber: string },
+    input: { actorType: 'customer' | 'admin'; actorId: string; reason: string },
+  ) {
+    if (order.paymentStatus === 'captured') {
+      // processRefund transitions the order to refunded/partially_refunded
+      // itself (order-lifecycle allows confirmed/processing/packed/
+      // ready_to_ship -> refunded directly) and sends the refund
+      // notification — do this before releasing inventory so a failed
+      // refund (e.g. gateway down) leaves the order untouched rather than
+      // "cancelled" with stock released but no refund issued.
+      await this.refundEngine.processRefund({
+        orderId: order.id,
+        reason: input.reason,
+        adminId: input.actorType === 'admin' ? input.actorId : undefined,
+      });
+      await this.inventoryLock.releaseForOrder(order.id);
+      await this.repo.clearItemsReserved(order.id);
+      await this.notifications.sendOrderCancelled(order.id);
+      return;
+    }
+
+    await this.inventoryLock.releaseForOrder(order.id);
+    await this.repo.clearItemsReserved(order.id);
+    await this.engine.transition({
+      orderId: order.id,
+      toStatus: 'cancelled',
+      actorType: input.actorType,
+      actorId: input.actorId,
+      notes: input.reason,
+    });
+    await this.notifications.sendOrderCancelled(order.id);
   }
 
   async adminTransition(id: string, status: string, adminId: string, notes?: string) {

@@ -22,6 +22,10 @@ export class RbacRepository {
     return this.db.select().from(adminRoles).orderBy(adminRoles.name);
   }
 
+  findRoleById(id: string) {
+    return this.db.select().from(adminRoles).where(eq(adminRoles.id, id)).limit(1);
+  }
+
   createRole(data: typeof adminRoles.$inferInsert) {
     return this.db.insert(adminRoles).values(data).returning();
   }
