@@ -6,7 +6,6 @@ import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Textarea } from '@repo/ui/textarea';
 import { supportApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDateTime } from '@/lib/utils';
@@ -18,22 +17,20 @@ export function SupportTickets() {
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const token = clientAuth.getAccessToken();
+  // Auth is via HttpOnly cookie attached by /api/proxy server-side.
   const { data: tickets, refetch, isLoading } = useQuery({
     queryKey: queryKeys.supportTickets,
     queryFn: async () => {
-      const res = await supportApi.listTickets(token!);
+      const res = await supportApi.listTickets('');
       return res.data ?? [];
     },
-    enabled: !!token,
   });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
     setSubmitting(true);
     try {
-      await supportApi.createTicket({ email, subject, message }, token);
+      await supportApi.createTicket({ email, subject, message }, '');
       setSubject('');
       setMessage('');
       await refetch();

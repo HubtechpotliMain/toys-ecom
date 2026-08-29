@@ -6,7 +6,6 @@ import { Button } from '@repo/ui/button';
 import { Card, CardContent } from '@repo/ui/card';
 import { AddressForm } from '@/components/account/AddressForm';
 import { accountApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
 import type { Address } from '@repo/types';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@repo/ui/badge';
@@ -20,12 +19,13 @@ export default function AddressesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
+  // Auth is via HttpOnly cookies attached by /api/proxy server-side — there is no
+  // client-readable access token to gate on (clientAuth.getAccessToken() always
+  // returns null), so these calls pass '' and rely on the proxy for auth.
   const loadAddresses = async () => {
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
     setLoadError(false);
     try {
-      const res = await accountApi.getAddresses(token);
+      const res = await accountApi.getAddresses('');
       setAddresses(res.data ?? []);
     } catch {
       setLoadError(true);
@@ -40,16 +40,13 @@ export default function AddressesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Remove this address?')) return;
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
-    await accountApi.deleteAddress(id, token);
+    await accountApi.deleteAddress(id, '');
     loadAddresses();
   };
 
   const handleSetDefault = async (address: Address) => {
-    const token = clientAuth.getAccessToken();
-    if (!token || !address.id) return;
-    await accountApi.updateAddress(address.id, { ...address, isDefault: true }, token);
+    if (!address.id) return;
+    await accountApi.updateAddress(address.id, { ...address, isDefault: true }, '');
     loadAddresses();
   };
 

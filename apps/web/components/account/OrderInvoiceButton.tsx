@@ -1,15 +1,14 @@
 'use client';
 
 import { Button } from '@repo/ui/button';
-import { clientAuth } from '@/lib/auth-client';
 
 export function OrderInvoiceButton({ orderId }: { orderId: string }) {
   const download = async () => {
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
-    const res = await fetch(`${base}/orders/${orderId}/invoice`, {
-      headers: { Authorization: `Bearer ${token}` },
+    // Route through the BFF proxy so the HttpOnly access-token cookie is attached
+    // server-side — a direct fetch to the API here never carried a valid Authorization
+    // header, since the client-side token is never readable from JS.
+    const res = await fetch(`/api/proxy/orders/${orderId}/invoice`, {
+      credentials: 'include',
     });
     if (!res.ok) return;
     const blob = await res.blob();

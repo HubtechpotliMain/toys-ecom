@@ -120,8 +120,16 @@ export function CheckoutShell() {
       checkout.setShippingAddress(values.shippingAddress);
       checkout.setGuestEmail(values.guestEmail ?? '');
       checkout.setPincode(values.shippingAddress.postalCode);
-      await checkout.validateCheckout();
-      checkout.setStep('delivery');
+      try {
+        // Previously unguarded — a validation failure (e.g. unserviceable pincode, a 5xx)
+        // threw here and was never caught, so the button just appeared to do nothing:
+        // isValidating settles back to false, but no error is shown and the step never
+        // advances.
+        await checkout.validateCheckout();
+        checkout.setStep('delivery');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not validate address');
+      }
       return;
     }
     if (checkout.step === 'delivery') {

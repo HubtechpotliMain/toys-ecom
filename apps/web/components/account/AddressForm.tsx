@@ -8,7 +8,6 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { accountApi } from '@/lib/api';
-import { clientAuth } from '@/lib/auth-client';
 
 interface AddressFormProps {
   address?: Address;
@@ -30,13 +29,13 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
 
   const onSubmit = async (data: Address) => {
     setError(null);
-    const token = clientAuth.getAccessToken();
-    if (!token) return;
+    // Auth is via HttpOnly cookie attached by /api/proxy server-side — pass '' as the
+    // client-side "token" is never readable from JS.
     try {
       if (address?.id) {
-        await accountApi.updateAddress(address.id, data, token);
+        await accountApi.updateAddress(address.id, data, '');
       } else {
-        await accountApi.createAddress(data, token);
+        await accountApi.createAddress(data, '');
       }
       onSuccess?.();
     } catch (err) {
