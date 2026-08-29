@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useProductReviews, useReviewVote } from '@/hooks/use-reviews';
 import { ReviewRatingSummary } from '@/components/reviews/ReviewRatingSummary';
 import { WriteReviewForm } from '@/components/reviews/WriteReviewForm';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface ProductReviewsProps {
   product: PDPView;
@@ -125,6 +126,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
                       fill
                       className="object-cover"
                       sizes="64px"
+                      unoptimized={!isOptimizableImageHost(url)}
                     />
                   </div>
                 ))}

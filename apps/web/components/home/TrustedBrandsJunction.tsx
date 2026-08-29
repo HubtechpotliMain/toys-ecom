@@ -7,6 +7,7 @@ import type { TrustedBrandCard, TrustedBrandsPayload } from '@repo/types';
 import { DEFAULT_TRUSTED_BRANDS_CONFIG } from '@repo/types';
 import { PremiumTrackDivider } from '@/components/content/premium-theme';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 const CARD_W = 220;
 const CARD_H = 190;
@@ -94,6 +95,7 @@ function BrandCard({ brand }: { brand: TrustedBrandCard }) {
               height={48}
               className="max-h-12 w-auto object-contain"
               style={{ maxHeight: 48 }}
+              unoptimized={!isOptimizableImageHost(logo)}
             />
           ) : (
             <span className="font-display text-lg font-bold tracking-tight text-[#0B1220]">

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Card, CardContent } from '@repo/ui/card';
 import type { Category } from '@/lib/api-types';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface CategoryGridProps {
   categories: Category[];
@@ -23,6 +24,7 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
                   fill
                   className="object-cover"
                   sizes="(max-width: 640px) 50vw, 25vw"
+                  unoptimized={!isOptimizableImageHost(category.imageUrl)}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-2xl font-bold text-muted-foreground/30">

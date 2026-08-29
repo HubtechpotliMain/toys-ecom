@@ -6,6 +6,7 @@ import type { AdventureCampaignCard } from '@repo/types';
 import { cn } from '@/lib/utils';
 import { adventureImageSrc } from '@/components/home/adventure/adventure-utils';
 import styles from '@/components/home/adventure/adventure.module.css';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export interface AdventurePosterCardProps {
   campaign: AdventureCampaignCard;
@@ -51,6 +52,7 @@ export function AdventurePosterCard({
             sizes={sizes}
             className={styles.image}
             style={{ borderRadius: 0 }}
+            unoptimized={!isOptimizableImageHost(src)}
           />
         ) : (
           <span className={styles.fallback} />

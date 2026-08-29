@@ -7,6 +7,7 @@ import { mobileNavFade } from '@/components/layout/mobile-nav/MobileNavMotion';
 import { formatPrice } from '@/lib/format';
 import type { CardView } from '@repo/types';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface RecentlyVisitedProps {
   products: CardView[];
@@ -40,7 +41,7 @@ export function RecentlyVisited({ products, onNavigate }: RecentlyVisitedProps) 
             >
               <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
                 {product.thumbnailUrl ? (
-                  <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="48px" loading="lazy" />
+                  <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="48px" loading="lazy" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">

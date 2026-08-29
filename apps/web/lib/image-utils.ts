@@ -16,3 +16,31 @@ export function pickBlurHash(blurHash?: string | null): string | undefined {
   if (!blurHash?.startsWith('data:')) return undefined;
   return blurHash;
 }
+
+/**
+ * next.config.ts's `images.remotePatterns` is intentionally scoped to just
+ * R2/localhost (a wildcard `hostname: '**'` is an open image-proxy/SSRF
+ * risk — see the comment there). Real catalog/banner data can still contain
+ * image URLs on other hosts (stock-photo sites, scraped thumbnails, etc.
+ * entered as a raw URL rather than uploaded to R2) — Next's image optimizer
+ * (`/_next/image`) 400s on any host not in that allowlist, breaking the
+ * <img> entirely rather than just skipping optimization for it. Mirror the
+ * same allowlist here (client-safe: no server env access) so callers can
+ * pass `unoptimized` for anything that would otherwise 400 — the browser
+ * then fetches the URL directly (no optimization, but it displays).
+ */
+export function isOptimizableImageHost(src: string): boolean {
+  if (!src.startsWith('http://') && !src.startsWith('https://')) return true; // local/relative asset
+  try {
+    const { hostname, protocol } = new URL(src);
+    if (protocol === 'http:' && hostname === 'localhost') return true;
+    if (protocol !== 'https:') return false;
+    if (hostname.endsWith('.r2.dev') || hostname.endsWith('.r2.cloudflarestorage.com')) return true;
+    if (typeof window !== 'undefined' && hostname === window.location.hostname) return true;
+    const r2Hostname = process.env.NEXT_PUBLIC_R2_HOSTNAME;
+    if (r2Hostname && hostname === r2Hostname) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}

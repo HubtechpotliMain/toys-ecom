@@ -13,6 +13,7 @@ import { OrderDetailActions } from '@/components/account/OrderDetailActions';
 import { OrderShipmentCard } from '@/components/account/OrderShipmentCard';
 import { LoadingRows } from '@/components/common/LoadingRows';
 import { Skeleton } from '@repo/ui/skeleton';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 const OrderTimelineAnimated = dynamic(
   () => import('@/components/account/OrderTimelineAnimated').then((m) => m.OrderTimelineAnimated),
@@ -61,7 +62,7 @@ export function OrderDetailClient({ id }: { id: string }) {
           <div key={item.id} className="flex gap-4 rounded-lg border p-4">
             {item.imageUrl && (
               <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md">
-                <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="64px" />
+                <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="64px" unoptimized={!isOptimizableImageHost(item.imageUrl)} />
               </div>
             )}
             <div className="min-w-0 flex-1">

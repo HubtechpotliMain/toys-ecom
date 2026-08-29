@@ -11,6 +11,7 @@ import { productCardHover } from '@repo/ui/motion';
 import type { WishlistItem } from '@repo/types';
 import { formatPrice, calculateDiscount } from '@/lib/format';
 import { WishlistPriceDropBadge } from './WishlistPriceDropBadge';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface WishlistCardProps {
   item: WishlistItem;
@@ -37,6 +38,7 @@ export function WishlistCard({ item, onMoveToCart, onRemove }: WishlistCardProps
             fill
             className="object-cover"
             sizes="(max-width:640px) 50vw, 25vw"
+            unoptimized={!isOptimizableImageHost(card.thumbnailUrl)}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-muted-foreground">No image</div>

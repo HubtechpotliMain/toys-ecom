@@ -8,6 +8,7 @@ import { Dialog, DialogContent } from '@repo/ui/dialog';
 import { usePrefersReducedMotion } from '@repo/ui/motion';
 import type { ProductImageDetail, ProductVideo } from '@repo/types';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface ProductGalleryProps {
   name: string;
@@ -74,7 +75,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
               <Play className="h-4 w-4 text-surface-ink-muted" />
             </div>
           ) : (
-            <Image src={slide.url} alt="" fill className="object-cover" sizes="80px" />
+            <Image src={slide.url} alt="" fill className="object-cover" sizes="80px" unoptimized={!isOptimizableImageHost(slide.url)} />
           )}
         </button>
       ))}
@@ -100,7 +101,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
               {current?.type === 'video' ? (
                 <div className="relative flex h-full items-center justify-center bg-surface-ink">
                   {current.thumbnailUrl ? (
-                    <Image src={current.thumbnailUrl} alt={current.alt ?? name} fill className="object-cover opacity-60" sizes="(max-width: 1024px) 100vw, 50vw" />
+                    <Image src={current.thumbnailUrl} alt={current.alt ?? name} fill className="object-cover opacity-60" sizes="(max-width: 1024px) 100vw, 50vw" unoptimized={!isOptimizableImageHost(current.thumbnailUrl)} />
                   ) : null}
                   <a href={current.url} target="_blank" rel="noopener noreferrer" className="absolute inset-0 flex items-center justify-center" aria-label="Play product video">
                     <span className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-surface-ink shadow-lg">
@@ -116,6 +117,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                   priority
                   className={cn('object-contain p-3 transition-transform duration-300 ease-out', zooming && 'scale-150')}
                   sizes="(max-width: 1024px) 100vw, 50vw"
+                  unoptimized={!isOptimizableImageHost(current.url)}
                 />
               ) : null}
             </motion.div>
@@ -177,7 +179,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                   <Play className="h-4 w-4 text-surface-ink-muted" />
                 </div>
               ) : (
-                <Image src={slide.url} alt="" fill className="object-cover" sizes="64px" />
+                <Image src={slide.url} alt="" fill className="object-cover" sizes="64px" unoptimized={!isOptimizableImageHost(slide.url)} />
               )}
             </button>
           ))}
@@ -190,7 +192,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
         <DialogContent className="max-w-4xl bg-surface-cloud p-0">
           {current?.type === 'image' && (
             <div className="relative aspect-square w-full">
-              <Image src={current.url} alt={current.alt ?? name} fill className="object-contain" sizes="100vw" />
+              <Image src={current.url} alt={current.alt ?? name} fill className="object-contain" sizes="100vw" unoptimized={!isOptimizableImageHost(current.url)} />
             </div>
           )}
         </DialogContent>

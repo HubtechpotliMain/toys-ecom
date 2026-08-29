@@ -6,6 +6,7 @@ import {
   CategoryCard as CategoryCardBase,
   type CategoryCardProps,
 } from '@repo/ui/patterns/category-card';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 type Props = Omit<CategoryCardProps, 'renderLink' | 'renderImage'> & {
   imageSizes?: string;
@@ -24,7 +25,7 @@ export function CategoryCard({
         </Link>
       )}
       renderImage={({ src, alt, className }) => (
-        <Image src={src} alt={alt} fill className={className} sizes={imageSizes} />
+        <Image src={src} alt={alt} fill className={className} sizes={imageSizes} unoptimized={!isOptimizableImageHost(src)} />
       )}
     />
   );

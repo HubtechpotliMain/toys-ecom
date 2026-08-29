@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ContentPageShell } from '@/components/content/page-kit';
 import { COMPANY_RELATED } from '@/components/content/page-kit/related';
 import { buildContentMetadata } from '@/components/content/page-kit';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export const metadata: Metadata = buildContentMetadata({
   title: 'Blog',
@@ -51,6 +52,7 @@ export default async function BlogPage() {
                 className="object-cover"
                 sizes="100vw"
                 priority
+                unoptimized={!isOptimizableImageHost(featured.coverImageUrl)}
               />
             </div>
           ) : null}
@@ -82,6 +84,7 @@ export default async function BlogPage() {
                     fill
                     className="object-cover transition-transform group-hover:scale-105"
                     sizes="(max-width: 640px) 100vw, 33vw"
+                    unoptimized={!isOptimizableImageHost(post.coverImageUrl)}
                   />
                 </div>
               )}

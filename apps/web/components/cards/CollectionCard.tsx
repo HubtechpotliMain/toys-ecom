@@ -6,6 +6,7 @@ import {
   CollectionCard as CollectionCardBase,
   type CollectionCardProps,
 } from '@repo/ui/patterns/collection-card';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 type Props = Omit<CollectionCardProps, 'renderLink' | 'renderImage'> & {
   imageSizes?: string;
@@ -24,7 +25,7 @@ export function CollectionCard({
         </Link>
       )}
       renderImage={({ src, alt, className }) => (
-        <Image src={src} alt={alt} fill className={className} sizes={imageSizes} />
+        <Image src={src} alt={alt} fill className={className} sizes={imageSizes} unoptimized={!isOptimizableImageHost(src)} />
       )}
     />
   );

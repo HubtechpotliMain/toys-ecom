@@ -36,6 +36,14 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  // Inject the R2 hostname into the client bundle (regardless of prefix)
+  // so lib/image-utils.ts's isOptimizableImageHost() can mirror the exact
+  // same allowlist as `images.remotePatterns` below, client-side — without
+  // this, a custom (non-*.r2.dev) R2_PUBLIC_URL would make every real
+  // product image look "unoptimizable" to that client-side check.
+  env: {
+    NEXT_PUBLIC_R2_HOSTNAME: r2Hostname ?? '',
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],

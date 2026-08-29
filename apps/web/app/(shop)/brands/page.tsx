@@ -6,6 +6,7 @@ import { catalogApi } from '@/lib/api';
 import type { Brand } from '@/lib/api-types';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export const metadata: Metadata = {
   title: 'Brands',
@@ -34,7 +35,7 @@ export default async function BrandsPage() {
             >
               {brand.logoUrl ? (
                 <div className="relative h-12 w-12 shrink-0">
-                  <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain" sizes="48px" />
+                  <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain" sizes="48px" unoptimized={!isOptimizableImageHost(brand.logoUrl)} />
                 </div>
               ) : (
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-lg font-bold">

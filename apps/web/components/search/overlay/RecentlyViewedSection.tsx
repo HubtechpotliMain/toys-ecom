@@ -6,6 +6,7 @@ import type { CardView } from '@repo/types';
 import { SearchSection } from '@/components/search/overlay/SearchSection';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface RecentlyViewedSectionProps {
   products: CardView[];
@@ -42,7 +43,7 @@ export function RecentlyViewedSection({
               >
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
                   {product.thumbnailUrl ? (
-                    <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="56px" loading="lazy" />
+                    <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="56px" loading="lazy" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
                   ) : null}
                 </div>
                 <div className="min-w-0 flex-1">

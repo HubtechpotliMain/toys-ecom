@@ -9,6 +9,7 @@ import { formatPrice } from '@/lib/format';
 import { rowsAreDifferent } from '@/lib/compare-utils';
 import { cn } from '@/lib/utils';
 import { pdpMediaImages } from '@/lib/product-view/adapters';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface CompareTableProps {
   products: PDPView[];
@@ -85,7 +86,7 @@ export function CompareTable({ products, showDiffOnly = false, onRemove }: Compa
                     </Button>
                     <div className="relative mx-auto h-24 w-24 overflow-hidden rounded-friendly bg-muted">
                       {thumb ? (
-                        <Image src={thumb} alt={p.general.name} fill className="object-cover" sizes="96px" />
+                        <Image src={thumb} alt={p.general.name} fill className="object-cover" sizes="96px" unoptimized={!isOptimizableImageHost(thumb)} />
                       ) : null}
                     </div>
                     <Link href={`/products/${p.slug}`} className="line-clamp-2 font-medium hover:text-primary">

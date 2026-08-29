@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRef, useState, useCallback } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ContentSectionDto, ContentSectionItemDto } from '@repo/types';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface Props {
   section: ContentSectionDto;
@@ -26,6 +27,7 @@ function CarouselCard({ item, index }: { item: ContentSectionItemDto; index: num
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 200px, (max-width: 1024px) 25vw, 220px"
             loading={index < 4 ? 'eager' : 'lazy'}
+            unoptimized={!isOptimizableImageHost(imgSrc)}
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-muted text-muted-foreground">

@@ -10,6 +10,7 @@ import { QuantityControl } from '@/components/cart/mini-cart/QuantityControl';
 import { formatPrice, variantLabel } from '@/lib/format';
 import { headerEaseOut, tapMotion } from '@/lib/header-motion';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface MiniCartItemProps {
   item: CartItem;
@@ -37,7 +38,7 @@ export const MiniCartItem = memo(function MiniCartItem({ item, onUpdate, onRemov
         className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-surface-mist"
       >
         {product.thumbnailUrl ? (
-          <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="80px" loading="lazy" />
+          <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="80px" loading="lazy" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
         ) : null}
       </Link>
 

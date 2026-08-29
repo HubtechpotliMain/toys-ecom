@@ -8,6 +8,7 @@ import { Button } from '@repo/ui/button';
 import { featuredPanelMotion } from '@/components/layout/mega-menu/MegaMenuMotion';
 import type { StationPlatform } from '@/lib/mega-menu-stations';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageHost } from '@/lib/image-utils';
 
 interface FeaturedJourneyPanelProps {
   platform: StationPlatform;
@@ -35,6 +36,7 @@ export function FeaturedJourneyPanel({ platform }: FeaturedJourneyPanelProps) {
             className="object-cover"
             sizes="(max-width: 1400px) 35vw"
             loading="lazy"
+            unoptimized={!isOptimizableImageHost(featured.imageUrl)}
           />
         ) : (
           <div
