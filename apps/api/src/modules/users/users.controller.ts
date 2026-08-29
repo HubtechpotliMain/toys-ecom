@@ -4,13 +4,23 @@ import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+
+// India-only storefront: 10-digit mobile (6-9 first digit) and 6-digit PIN
+// (never starts with 0) — matches the client-side addressSchema in
+// packages/types/src/common.ts. The client already normalizes a +91/0
+// prefix before submitting, so this only needs to accept the bare 10 digits.
+const INDIA_MOBILE_PATTERN = /^[6-9]\d{9}$/;
+const INDIA_PINCODE_PATTERN = /^[1-9]\d{5}$/;
 
 class UpdateProfileDto { @IsOptional() @IsString() firstName?: string; @IsOptional() @IsString() lastName?: string; @IsOptional() @IsString() phone?: string; @IsOptional() @IsString() avatarUrl?: string; }
 class AddressDto {
-  @IsString() fullName!: string; @IsString() phone!: string; @IsString() line1!: string;
+  @IsString() fullName!: string;
+  @Matches(INDIA_MOBILE_PATTERN, { message: 'phone must be a valid 10-digit Indian mobile number' }) phone!: string;
+  @IsString() line1!: string;
   @IsOptional() @IsString() line2?: string; @IsString() city!: string; @IsString() state!: string;
-  @IsString() postalCode!: string; @IsOptional() @IsString() country?: string; @IsOptional() @IsBoolean() isDefault?: boolean;
+  @Matches(INDIA_PINCODE_PATTERN, { message: 'postalCode must be a valid 6-digit Indian PIN code' }) postalCode!: string;
+  @IsOptional() @IsString() country?: string; @IsOptional() @IsBoolean() isDefault?: boolean;
 }
 class PreferencesDto {
   @IsOptional() @IsBoolean() notificationEmail?: boolean;

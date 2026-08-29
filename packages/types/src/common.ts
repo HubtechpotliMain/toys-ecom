@@ -41,17 +41,33 @@ export type ApiResponse<T> = {
 
 export const addressTypeSchema = z.enum(['home', 'office', 'other']);
 
+// India-only storefront: phone is a 10-digit mobile number (optionally
+// entered with a +91/91/0 prefix, which we strip) and PIN code is the
+// standard 6-digit Indian postal code (first digit 1-9, never 0).
+const INDIA_MOBILE_RE = /^[6-9]\d{9}$/;
+const INDIA_PINCODE_RE = /^[1-9]\d{5}$/;
+
 export const addressSchema = z.object({
   id: z.string().uuid().optional(),
   fullName: z.string().min(2).max(100),
-  phone: z.string().min(10).max(15),
+  phone: z
+    .string()
+    .transform((v) => v.replace(/[\s-]/g, '').replace(/^(?:\+91|91|0)/, ''))
+    .refine((v) => INDIA_MOBILE_RE.test(v), {
+      message: 'Enter a valid 10-digit Indian mobile number',
+    }),
   email: z.string().email().optional(),
   line1: z.string().min(5).max(255),
   line2: z.string().max(255).optional(),
   landmark: z.string().max(255).optional(),
   city: z.string().min(2).max(100),
   state: z.string().min(2).max(100),
-  postalCode: z.string().min(5).max(10),
+  postalCode: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ''))
+    .refine((v) => INDIA_PINCODE_RE.test(v), {
+      message: 'Enter a valid 6-digit PIN code',
+    }),
   country: z.string().default('IN'),
   type: addressTypeSchema.optional(),
   isDefault: z.boolean().optional(),

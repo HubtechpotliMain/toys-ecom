@@ -23,6 +23,7 @@ import { CartTrustStrip } from '@/components/cart/CartTrustStrip';
 import { useAuth } from '@/hooks/use-auth';
 import { useSearchParams } from 'next/navigation';
 import { CheckoutAuthInline } from './CheckoutAuthInline';
+import { IndiaStateCityFields } from '@/components/shared/IndiaStateCityFields';
 
 const addressFormSchema = z.object({
   shippingAddress: addressSchema,
@@ -298,7 +299,20 @@ export function CheckoutShell() {
                       </div>
                       <div className="space-y-2">
                         <Label>Phone</Label>
-                        <Input type="tel" inputMode="tel" autoComplete="tel" {...form.register('shippingAddress.phone')} />
+                        <Input
+                          type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={10}
+                          autoComplete="tel"
+                          placeholder="10-digit mobile number"
+                          {...form.register('shippingAddress.phone')}
+                        />
+                        {form.formState.errors.shippingAddress?.phone && (
+                          <p className="text-xs text-destructive">
+                            {form.formState.errors.shippingAddress.phone.message}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-2">
                         <Label>PIN code</Label>
@@ -316,14 +330,20 @@ export function CheckoutShell() {
                         <Label>Address line 1</Label>
                         <Input {...form.register('shippingAddress.line1')} />
                       </div>
-                      <div className="space-y-2">
-                        <Label>City</Label>
-                        <Input {...form.register('shippingAddress.city')} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>State</Label>
-                        <Input {...form.register('shippingAddress.state')} />
-                      </div>
+                      <IndiaStateCityFields
+                        state={form.watch('shippingAddress.state') ?? ''}
+                        city={form.watch('shippingAddress.city') ?? ''}
+                        onStateChange={(v) =>
+                          form.setValue('shippingAddress.state', v, { shouldValidate: true, shouldDirty: true })
+                        }
+                        onCityChange={(v) =>
+                          form.setValue('shippingAddress.city', v, { shouldValidate: true, shouldDirty: true })
+                        }
+                        stateError={form.formState.errors.shippingAddress?.state?.message}
+                        cityError={form.formState.errors.shippingAddress?.city?.message}
+                        stateId="checkout-state"
+                        cityId="checkout-city"
+                      />
                     </div>
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
                       <input

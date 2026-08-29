@@ -8,6 +8,7 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { accountApi } from '@/lib/api';
+import { IndiaStateCityFields } from '@/components/shared/IndiaStateCityFields';
 
 interface AddressFormProps {
   address?: Address;
@@ -21,11 +22,16 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Address>({
     resolver: zodResolver(addressSchema),
     defaultValues: address ?? { country: 'IN' },
   });
+
+  const state = watch('state');
+  const city = watch('city');
 
   const onSubmit = async (data: Address) => {
     setError(null);
@@ -69,7 +75,17 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
         </div>
         <div className="space-y-2">
           <Label htmlFor="phone">Phone</Label>
-          <Input id="phone" type="tel" inputMode="tel" autoComplete="tel" {...register('phone')} />
+          <Input
+            id="phone"
+            type="tel"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={10}
+            autoComplete="tel"
+            placeholder="10-digit mobile number"
+            {...register('phone')}
+          />
+          {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="postalCode">PIN code</Label>
@@ -79,8 +95,10 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
             pattern="[0-9]*"
             maxLength={6}
             autoComplete="postal-code"
+            placeholder="6-digit PIN code"
             {...register('postalCode')}
           />
+          {errors.postalCode && <p className="text-sm text-destructive">{errors.postalCode.message}</p>}
         </div>
         <div className="sm:col-span-2 space-y-2">
           <Label htmlFor="line1">Address line 1</Label>
@@ -90,14 +108,16 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
           <Label htmlFor="line2">Address line 2</Label>
           <Input id="line2" {...register('line2')} />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="city">City</Label>
-          <Input id="city" {...register('city')} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="state">State</Label>
-          <Input id="state" {...register('state')} />
-        </div>
+        <IndiaStateCityFields
+          state={state ?? ''}
+          city={city ?? ''}
+          onStateChange={(v) => setValue('state', v, { shouldValidate: true, shouldDirty: true })}
+          onCityChange={(v) => setValue('city', v, { shouldValidate: true, shouldDirty: true })}
+          stateError={errors.state?.message}
+          cityError={errors.city?.message}
+          stateId="address-form-state"
+          cityId="address-form-city"
+        />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex gap-2">
