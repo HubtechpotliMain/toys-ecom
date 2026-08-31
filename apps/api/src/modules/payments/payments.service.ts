@@ -14,6 +14,9 @@ const WEBHOOK_MAX_AGE_SECONDS = 300;
 /** Timeout for Cashfree API calls in milliseconds. */
 const CF_TIMEOUT_MS = 15_000;
 
+/** Matches the 10-digit Indian mobile format Cashfree requires for `customer_phone`. */
+const INDIA_MOBILE_RE = /^[6-9]\d{9}$/;
+
 import { CartService } from '../cart/cart.service';
 
 @Injectable()
@@ -34,6 +37,22 @@ export class PaymentsService {
 
   private webUrl() {
     return this.config.corsOrigins[0] ?? 'http://localhost:3000';
+  }
+
+  /**
+   * `shippingAddress` is stored as an unvalidated free-form object (the
+   * checkout DTO only requires `@IsObject()`), so an address saved before
+   * the account-address form started normalizing phone numbers — or one
+   * with a lingering `+91`/`91`/`0` prefix or stray spaces/dashes — reaches
+   * here as-is. Cashfree rejects anything but a bare 10-digit number with
+   * "customer phone number is not valid", and degrades its hosted checkout
+   * to UPI-only when customer validation fails. Normalize the same way the
+   * address form does before handing it to Cashfree, falling back to the
+   * placeholder number (as before) if it still isn't a valid mobile number.
+   */
+  private normalizeCashfreePhone(raw: string | undefined | null): string {
+    const cleaned = (raw ?? '').replace(/[\s-]/g, '').replace(/^(?:\+91|91|0)/, '');
+    return INDIA_MOBILE_RE.test(cleaned) ? cleaned : '9999999999';
   }
 
   private headers() {
@@ -150,7 +169,7 @@ export class PaymentsService {
       customer_details: {
         customer_id: userId ?? order.guestId ?? order.id,
         customer_email: customerEmail,
-        customer_phone: shipping.phone ?? '9999999999',
+        customer_phone: this.normalizeCashfreePhone(shipping.phone),
       },
       order_meta: {
         return_url: `${this.webUrl()}/checkout/callback?order_id={order_id}`,
