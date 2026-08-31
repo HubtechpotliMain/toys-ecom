@@ -143,16 +143,40 @@ export class OrdersService {
     const offset = (page - 1) * limit;
     const rows = await this.repo.listByUser(userId, limit, offset, query);
     const [countRow] = await this.repo.countByUser(userId, query.status);
+
+    // itemCount was previously hardcoded to 0 and the order card showed no
+    // product thumbnail/name at all — a customer scanning their order
+    // history couldn't tell orders apart without opening each one. One
+    // batch query for the whole page, then grouped in memory by orderId.
+    const items = await this.repo.getItemsForOrders(rows.map((o) => o.id));
+    const itemsByOrder = new Map<string, typeof items>();
+    for (const item of items) {
+      const list = itemsByOrder.get(item.orderId) ?? [];
+      list.push(item);
+      itemsByOrder.set(item.orderId, list);
+    }
+
     return {
-      data: rows.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        status: o.status,
-        paymentStatus: o.paymentStatus,
-        totalAmount: o.totalAmount,
-        createdAt: o.createdAt.toISOString(),
-        itemCount: 0,
-      })),
+      data: rows.map((o) => {
+        const orderItemsList = itemsByOrder.get(o.id) ?? [];
+        return {
+          id: o.id,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          paymentStatus: o.paymentStatus,
+          totalAmount: o.totalAmount,
+          createdAt: o.createdAt.toISOString(),
+          itemCount: orderItemsList.length,
+          // Capped preview — the order card shows thumbnails, not a full
+          // line-item breakdown (that's what the detail page is for).
+          itemsPreview: orderItemsList.slice(0, 3).map((i) => ({
+            productName: i.productName,
+            imageUrl: i.imageUrl,
+            productSlug: i.productSlug,
+            quantity: i.quantity,
+          })),
+        };
+      }),
       meta: { page, limit, total: countRow?.count ?? 0 },
     };
   }
@@ -255,6 +279,76 @@ export class OrdersService {
       allowedTransitions: this.engine.getAllowedTransitions(order.status),
       warehouseId: order.warehouseId,
       invoiceUrl: `/orders/${id}/invoice`,
+    };
+  }
+
+  /**
+   * Public, unauthenticated order lookup for the /track-order page's
+   * logged-out flow — by design returns a narrower payload than
+   * getOrderDetail (no full address, no payment method) and only after the
+   * caller proves they know a contact detail that matches the order, not
+   * just the order number alone (order numbers are sequential, so knowing
+   * one isn't proof of ownership). Every failure path — order number doesn't
+   * exist, or it exists but the contact doesn't match — throws the exact
+   * same generic message, so a scripted attempt can't distinguish "wrong
+   * order number" from "right order number, wrong contact" and enumerate
+   * valid order numbers by binary search. Rate-limited at the controller.
+   */
+  async trackGuestOrder(orderNumberRaw: string, contactRaw: string) {
+    const orderNumber = orderNumberRaw.trim();
+    const contact = contactRaw.trim().toLowerCase();
+    const isEmail = contact.includes('@');
+    // Same normalization as addressSchema (packages/types) so a phone typed
+    // with +91/91/0 or spaces still matches what checkout stored.
+    const normalizedPhone = contact.replace(/[\s-]/g, '').replace(/^(?:\+91|91|0)/, '');
+    const notFoundMessage = "We couldn't find an order matching those details.";
+
+    if (!orderNumber || !contact) throw new NotFoundException(notFoundMessage);
+
+    const [order] = await this.repo.findByNumberInsensitive(orderNumber);
+    if (!order) throw new NotFoundException(notFoundMessage);
+
+    const shippingAddress = (order.shippingAddress ?? {}) as { phone?: string; email?: string };
+    let matched =
+      (isEmail && shippingAddress.email?.toLowerCase() === contact) ||
+      (!isEmail && shippingAddress.phone === normalizedPhone) ||
+      (isEmail && order.guestEmail?.toLowerCase() === contact) ||
+      false;
+
+    if (!matched && order.userId) {
+      const [customer] = await this.repo.findCustomer(order.userId);
+      if (customer) {
+        matched =
+          (isEmail && customer.email?.toLowerCase() === contact) ||
+          (!isEmail && customer.phone === normalizedPhone);
+      }
+    }
+
+    if (!matched) throw new NotFoundException(notFoundMessage);
+
+    const items = await this.repo.getItems(order.id);
+    const [shipment] = await this.shipping.findByOrder(order.id);
+
+    return {
+      orderNumber: order.orderNumber,
+      status: order.status,
+      createdAt: order.createdAt.toISOString(),
+      items: items.map((i) => ({
+        productName: i.productName,
+        imageUrl: i.imageUrl,
+        productSlug: i.productSlug,
+        quantity: i.quantity,
+      })),
+      shipment: shipment
+        ? {
+            awbCode: shipment.awbCode,
+            courierName: shipment.courierName,
+            status: shipment.status,
+            trackingUrl:
+              shipment.trackingUrl ??
+              (shipment.awbCode ? `https://shiprocket.co/tracking/${shipment.awbCode}` : null),
+          }
+        : null,
     };
   }
 

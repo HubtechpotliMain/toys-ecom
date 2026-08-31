@@ -8,6 +8,7 @@ import type {
   AddToCartInput,
   OrderSummary,
   OrderDetail,
+  GuestOrderTracking,
   CreateOrderInput,
   CheckoutValidateInput,
   CheckoutValidation,
@@ -384,6 +385,11 @@ export const orderApi = {
 
   reorder: (id: string, token: string) =>
     apiFetch<{ message: string; itemCount: number }>(`/orders/${id}/reorder`, { method: 'POST', token }),
+
+  /** Public, unauthenticated lookup for the logged-out /track-order flow —
+   * see OrdersService.trackGuestOrder. No token/cookie needed. */
+  trackGuest: (orderNumber: string, contact: string) =>
+    apiFetch<GuestOrderTracking>('/orders/track', { method: 'POST', body: { orderNumber, contact } }),
 
   createOrder: (input: CreateOrderInput, token?: string | null, guestId?: string | null) =>
     withAuth(

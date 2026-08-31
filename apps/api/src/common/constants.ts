@@ -37,5 +37,14 @@ export const MAX_OTP_ATTEMPTS = 5;
 export const MAX_LOGIN_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 export const REFRESH_TTL_MS = 7 * 86400000;
-export const REFRESH_TTL_REMEMBER_MS = 30 * 86400000;
+// Customer OTP/magic-link login defaults to rememberMe: true (see
+// verifyLoginOtp in auth.service.ts), so this is the TTL nearly every
+// storefront customer actually gets. 180 days matches the "stay signed in
+// for months, like Flipkart/Amazon" expectation — and it's a genuine sliding
+// window: auth.service.ts `refresh()` re-grants the full 180 days on every
+// silent refresh (which happens automatically, well before the 15-minute
+// access token expires, on any active visit), so an actively-shopping
+// customer effectively never sees this ceiling. It only bites if the device
+// sits completely untouched for 180 straight days.
+export const REFRESH_TTL_REMEMBER_MS = 180 * 86400000;
 export const ADMIN_SESSION_TTL_MS = 8 * 3600000;

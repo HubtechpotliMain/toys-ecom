@@ -225,6 +225,9 @@ export interface OrderItem {
   unitPrice: string;
   totalPrice: string;
   imageUrl?: string | null;
+  /** Null if the product has since been deleted — the order item snapshot
+   * (productName/variantSku above) always survives that, the link doesn't. */
+  productSlug?: string | null;
 }
 
 export interface OrderDetail extends OrderSummary {
@@ -248,11 +251,27 @@ export interface OrderDetail extends OrderSummary {
     courierName: string | null;
     trackingUrl: string | null;
     estimatedDelivery: string | null;
+    status: string | null;
   } | null;
   paymentMethod?: string | null;
   canCancel?: boolean;
   canReturn?: boolean;
   invoiceUrl?: string | null;
+}
+
+/** Response shape for the public /orders/track lookup — deliberately a
+ * narrower subset of OrderDetail (no addresses, no payment method). */
+export interface GuestOrderTracking {
+  orderNumber: string;
+  status: string;
+  createdAt: string;
+  items: Array<{ productName: string; imageUrl: string | null; productSlug: string | null; quantity: number }>;
+  shipment: {
+    awbCode: string | null;
+    courierName: string | null;
+    status: string | null;
+    trackingUrl: string | null;
+  } | null;
 }
 
 export interface PaginatedOrders {

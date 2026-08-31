@@ -343,12 +343,24 @@ export class AuthService implements OnModuleInit {
     const [user] = await this.repo.findUserById(stored.userId);
     if (!user) throw new UnauthorizedException('User not found');
 
+    // Carry the original session's "remember me" duration across rotation.
+    // The refresh_tokens row has no rememberMe column, so it's inferred from
+    // the token's actual granted lifetime (createdAt → expiresAt) rather than
+    // defaulting rememberMe to false here: that default previously reset
+    // every 30-day remembered session down to the base 7-day TTL on its very
+    // first silent refresh (which happens within minutes of sign-in, since
+    // access tokens live only 15 minutes) — a signed-in customer's session
+    // would then quietly die a week later instead of the 30 days they were
+    // promised, surfacing as an unexplained, seemingly random logout.
+    const priorTtlMs = stored.expiresAt.getTime() - stored.createdAt.getTime();
+    const rememberMe = priorTtlMs > REFRESH_TTL_MS;
+
     await this.repo.revokeRefreshToken(stored.id);
-    const session = await this.issueSession(user, {});
+    const session = await this.issueSession(user, {}, rememberMe);
 
     return {
       ...session.tokens,
-      refreshTtlMs: REFRESH_TTL_MS,
+      refreshTtlMs: session.refreshTtlMs,
     };
   }
 

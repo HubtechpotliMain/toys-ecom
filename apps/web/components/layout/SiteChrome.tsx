@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { AnnouncementBarClient } from '@/components/layout/AnnouncementBarClient';
 import { Header } from '@/components/layout/Header';
 import { SkipLink } from '@/components/layout/SkipLink';
@@ -15,6 +16,14 @@ import { ServerDiscoveryNav } from '@/components/layout/ServerDiscoveryNav';
 
 export async function SiteChrome({ children }: { children: React.ReactNode }) {
   const chrome = await fetchSiteChrome();
+  // The full yellow discovery block (desktop "ALL CATEGORIES" bar + mobile
+  // category/age/price/brand tile grid) is a discovery aid that belongs on
+  // the homepage — repeating it above every category/product/cart/account
+  // page (SiteChrome wraps all of them) read as a wall of yellow rather than
+  // navigation. `x-pathname` is set by middleware.ts, the only place a
+  // Server Component can read the current path from.
+  const pathname = (await headers()).get('x-pathname');
+  const isHomepage = pathname === '/';
 
   return (
     <SiteChromeProvider value={chrome}>
@@ -22,9 +31,9 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       <ScrollProgress />
       <div className="flex min-h-screen flex-col">
         <AnnouncementBarClient />
-        <Header discoveryNav={<ServerDiscoveryNav />} />
-        {/* Mobile-only discovery grid — sits below sticky header, scrolls with page */}
-        <MobileDiscoveryGrid />
+        <Header discoveryNav={isHomepage ? <ServerDiscoveryNav /> : null} />
+        {/* Mobile-only discovery grid — homepage only, see comment above */}
+        {isHomepage ? <MobileDiscoveryGrid /> : null}
         <main id="main-content" className="flex-1" tabIndex={-1}>
           {children}
         </main>

@@ -102,7 +102,11 @@ export class MagicLinkEngineService {
     }
     if (!user) throw new UnauthorizedException('User not found');
 
-    const session = await this.auth.issueSessionForUser(user, meta ?? {});
+    // Match verifyLoginOtp's default: a passwordless customer sign-in should
+    // grant the same long-lived remembered session as OTP login, not the
+    // base 7-day TTL — otherwise "sign in with a magic link" quietly gets a
+    // shorter session than "sign in with OTP" for no product reason.
+    const session = await this.auth.issueSessionForUser(user, meta ?? {}, true);
     await this.audit.record({
       eventType: 'login_success',
       severity: 'info',

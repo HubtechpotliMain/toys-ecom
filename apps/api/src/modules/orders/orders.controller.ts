@@ -1,15 +1,21 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { createReadStream, existsSync } from 'fs';
 import { join } from 'path';
-import { AdminOnly, RequirePermissions } from '../../common/decorators';
+import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { OrdersService } from './orders.service';
 import { InvoiceService } from '../invoices/invoice.service';
 import { IsInt, IsObject, IsOptional, IsString, IsUUID, ArrayMaxSize, ArrayMinSize } from 'class-validator';
 import { Transform } from 'class-transformer';
+
+class TrackOrderDto {
+  @IsString() orderNumber!: string;
+  @IsString() contact!: string;
+}
 
 class CheckoutValidateDto { @IsObject() shippingAddress!: Record<string, unknown>; @IsOptional() @IsString() couponCode?: string; }
 class CreateOrderDto extends CheckoutValidateDto {
@@ -70,6 +76,17 @@ export class OrdersController {
     private readonly orders: OrdersService,
     private readonly invoices: InvoiceService,
   ) {}
+
+  // Public guest order-tracking lookup — see OrdersService.trackGuestOrder
+  // for why it requires a matching contact detail, not just the order
+  // number. Throttled well below the other @Public auth endpoints (OTP send
+  // is 10/min) since this is a direct data-lookup, not a message-send.
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Post('track')
+  track(@Body() dto: TrackOrderDto) {
+    return this.orders.trackGuestOrder(dto.orderNumber, dto.contact);
+  }
 
   @Post('checkout/validate') validate(@CurrentUser() user: JwtPayload, @GuestId() guestId: string | undefined, @Body() dto: CheckoutValidateDto) {
     return this.orders.validateCheckout(user?.sub, guestId, dto);

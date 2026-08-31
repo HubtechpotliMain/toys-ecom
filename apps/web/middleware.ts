@@ -34,6 +34,18 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(redirectUrl, request.url));
   }
 
+  // Forwarded as `x-pathname` so Server Components (SiteChrome in particular)
+  // can tell the homepage apart from every other page without each of the
+  // four route-group layouts needing its own copy of this logic — the App
+  // Router gives Server Components no other way to read the current path.
+  // Used to confine the full yellow discovery block (desktop "ALL
+  // CATEGORIES" bar + mobile category/age/price/brand tile grid) to the
+  // homepage, where it aids discovery, instead of repeating it on every
+  // category/product/cart/account page as a wall of yellow.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-pathname', pathname);
+  const requestInit = { request: { headers: requestHeaders } };
+
   // Assign a guest_id before the request reaches any Server Component.
   // `cookies().set()` is only valid inside a Server Action or Route Handler —
   // apps/web/lib/auth-server.ts's ensureGuestId() was calling it from plain
@@ -49,7 +61,7 @@ export function middleware(request: NextRequest) {
   if (!request.cookies.get(GUEST_ID_COOKIE)) {
     const guestId = `guest_${crypto.randomUUID()}`;
     request.cookies.set(GUEST_ID_COOKIE, guestId);
-    const response = NextResponse.next({ request });
+    const response = NextResponse.next(requestInit);
     response.cookies.set(GUEST_ID_COOKIE, guestId, {
       path: '/',
       maxAge: 60 * 60 * 24 * 365,
@@ -59,7 +71,7 @@ export function middleware(request: NextRequest) {
     return response;
   }
 
-  return NextResponse.next();
+  return NextResponse.next(requestInit);
 }
 
 export const config = {
