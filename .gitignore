@@ -49,3 +49,4 @@ packages/db/drizzle/meta/
 .claude-flow/data/
 .claude-flow/logs/
 .claude-flow/sessions/
+.env*
