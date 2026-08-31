@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
+import { Package } from 'lucide-react';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -58,21 +60,45 @@ export function OrderDetailClient({ id }: { id: string }) {
       </p>
 
       <div className="space-y-4">
-        {order.items.map((item) => (
-          <div key={item.id} className="flex gap-4 rounded-lg border p-4">
-            {item.imageUrl && (
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md">
-                <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="64px" unoptimized={!isOptimizableImageHost(item.imageUrl)} />
+        {order.items.map((item) => {
+          const content = (
+            <>
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-muted/40">
+                {item.imageUrl ? (
+                  <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="64px" unoptimized={!isOptimizableImageHost(item.imageUrl)} />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                    <Package className="h-6 w-6" aria-hidden />
+                  </span>
+                )}
               </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{item.productName}</p>
-              <p className="text-sm text-muted-foreground break-all">SKU: {item.variantSku}</p>
-              <p className="text-sm">Qty: {item.quantity}</p>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{item.productName}</p>
+                <p className="text-sm text-muted-foreground break-all">SKU: {item.variantSku}</p>
+                <p className="text-sm">Qty: {item.quantity}</p>
+              </div>
+              <p className="shrink-0 font-semibold">{formatPrice(item.totalPrice)}</p>
+            </>
+          );
+
+          // productSlug is null if the product has since been deleted from
+          // the catalog — the order line item itself still renders fine
+          // (productName/SKU are a point-in-time snapshot), it just isn't
+          // clickable to a page that no longer exists.
+          return item.productSlug ? (
+            <Link
+              key={item.id}
+              href={`/products/${item.productSlug}`}
+              className="flex gap-4 rounded-lg border p-4 transition-colors hover:bg-muted/50"
+            >
+              {content}
+            </Link>
+          ) : (
+            <div key={item.id} className="flex gap-4 rounded-lg border p-4">
+              {content}
             </div>
-            <p className="shrink-0 font-semibold">{formatPrice(item.totalPrice)}</p>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
@@ -84,7 +110,7 @@ export function OrderDetailClient({ id }: { id: string }) {
           />
         </div>
         <div className="space-y-6">
-          {order.shipment && <OrderShipmentCard shipment={order.shipment} />}
+          <OrderShipmentCard orderNumber={order.orderNumber} shipment={order.shipment ?? null} />
           <div className="rounded-lg border p-6">
             <h2 className="mb-4 font-semibold">Order Summary</h2>
             <div className="space-y-2 text-sm">
@@ -96,10 +122,6 @@ export function OrderDetailClient({ id }: { id: string }) {
                 <span className="text-muted-foreground">Shipping</span>
                 <span>{formatPrice(order.shippingAmount)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Tax</span>
-                <span>{formatPrice(order.taxAmount)}</span>
-              </div>
               {parseFloat(order.discountAmount) > 0 && (
                 <div className="flex justify-between text-success">
                   <span>Discount</span>
@@ -110,6 +132,14 @@ export function OrderDetailClient({ id }: { id: string }) {
                 <span>Total</span>
                 <span>{formatPrice(order.totalAmount)}</span>
               </div>
+              {/* GST is already inside Subtotal (every listed price is
+                  tax-inclusive) — an informational note, not another line
+                  the customer might read as added on top of Total. */}
+              {parseFloat(order.taxAmount) > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Inclusive of all taxes (GST {formatPrice(order.taxAmount)})
+                </p>
+              )}
             </div>
           </div>
         </div>

@@ -25,12 +25,30 @@ export async function verifyLoginOtpAction(email: string, code: string) {
     });
     
     if (res.data?.tokens) {
-      await setAuthTokens(res.data.tokens as AuthTokens);
+      await setAuthTokens(res.data.tokens as AuthTokens, res.data?.refreshTtlMs as number | undefined);
     }
-    
+
     return { success: true, user: res.data?.user, tokens: res.data?.tokens };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Invalid OTP';
+    return { success: false, error: message };
+  }
+}
+
+export async function verifyMagicLinkAction(email: string, token: string) {
+  try {
+    const res = await apiFetch<Record<string, unknown>>('/auth/magic-link/verify', {
+      method: 'POST',
+      body: { email, token },
+    });
+
+    if (res.data?.tokens) {
+      await setAuthTokens(res.data.tokens as AuthTokens, res.data?.refreshTtlMs as number | undefined);
+    }
+
+    return { success: true, user: res.data?.user };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Magic link expired or invalid';
     return { success: false, error: message };
   }
 }

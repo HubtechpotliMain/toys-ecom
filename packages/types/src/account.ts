@@ -91,6 +91,7 @@ export interface AccountDashboard {
     status: string;
     totalAmount: string;
     createdAt: string;
+    items?: Array<{ productName: string; imageUrl: string | null; productSlug: string | null; quantity: number }>;
   }>;
   recentNotifications: Array<{
     id: string;

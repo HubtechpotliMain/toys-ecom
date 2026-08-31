@@ -93,13 +93,7 @@ export class UsersService {
         loyaltyTier: loyalty.tier,
         returnCount: returnCountRow?.count ?? 0,
       },
-      recentOrders: recentOrderRows.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        status: o.status,
-        totalAmount: o.totalAmount,
-        createdAt: o.createdAt.toISOString(),
-      })),
+      recentOrders: await this.attachOrderPreviews(recentOrderRows),
       recentNotifications: notifRows.map((n) => ({
         id: n.id,
         title: n.title,
@@ -110,6 +104,37 @@ export class UsersService {
       })),
       accountCompletion: this.computeAccountCompletion(user, addresses.length > 0),
     };
+  }
+
+  /** Same product-preview enrichment as OrdersService.listOrders, for the
+   * dashboard's "Recent orders" widget — the widget previously showed only
+   * order number/date/total, with no way to tell orders apart at a glance. */
+  private async attachOrderPreviews(
+    orderRows: Array<{ id: string; orderNumber: string; status: string; totalAmount: string; createdAt: Date }>,
+  ) {
+    const items = await this.orders.getItemsForOrders(orderRows.map((o) => o.id));
+    const itemsByOrder = new Map<string, typeof items>();
+    for (const item of items) {
+      const list = itemsByOrder.get(item.orderId) ?? [];
+      list.push(item);
+      itemsByOrder.set(item.orderId, list);
+    }
+    return orderRows.map((o) => {
+      const orderItems = itemsByOrder.get(o.id) ?? [];
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        totalAmount: o.totalAmount,
+        createdAt: o.createdAt.toISOString(),
+        items: orderItems.slice(0, 3).map((i) => ({
+          productName: i.productName,
+          imageUrl: i.imageUrl,
+          productSlug: i.productSlug,
+          quantity: i.quantity,
+        })),
+      };
+    });
   }
 
   async getPreferences(userId: string): Promise<CustomerPreferences> {

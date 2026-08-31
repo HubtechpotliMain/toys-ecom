@@ -27,7 +27,17 @@ export async function getGuestId(): Promise<string | null> {
   return cookieStore.get(GUEST_ID_KEY)?.value ?? null;
 }
 
-export async function setAuthTokens(tokens: AuthTokens): Promise<void> {
+/**
+ * `refreshTtlMs` should be the `refreshTtlMs` the API returned alongside the
+ * tokens (auth.service.ts issues 30 days for the customer OTP/magic-link
+ * flows via `rememberMe`, 7 days otherwise). Without it, this used to
+ * hardcode 7 days regardless of what the API actually granted — so the
+ * browser silently deleted a still-valid 30-day refresh token's cookie after
+ * only 7 days, logging the user out well before their session should have
+ * expired. Falls back to 7 days only if the caller doesn't have the API's
+ * value (e.g. an older API response shape).
+ */
+export async function setAuthTokens(tokens: AuthTokens, refreshTtlMs?: number): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(ACCESS_TOKEN_KEY, tokens.accessToken, {
     ...COOKIE_OPTIONS,
@@ -37,7 +47,7 @@ export async function setAuthTokens(tokens: AuthTokens): Promise<void> {
   cookieStore.set(REFRESH_TOKEN_KEY, tokens.refreshToken, {
     ...COOKIE_OPTIONS,
     httpOnly: true,
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: Math.round((refreshTtlMs ?? 60 * 60 * 24 * 7 * 1000) / 1000),
   });
 }
 

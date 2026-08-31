@@ -61,11 +61,19 @@ export function CartSummary({
                 <Row label="Coupon" value={`-${formatPrice(totals.couponDiscount)}`} className="text-joy-700" />
               )}
               <Row label="Shipping" value={parseMoney(totals.shipping) === 0 ? 'FREE' : formatPrice(totals.shipping)} />
-              <Row label="Tax (GST)" value={formatPrice(totals.tax)} />
               {parseMoney(totals.giftWrap) > 0 && <Row label="Gift wrap" value={formatPrice(totals.giftWrap)} />}
               <div className="border-t pt-2">
                 <Row label="Total" value={formatPrice(totals.grandTotal)} bold />
               </div>
+              {/* GST is already inside every listed price (see ProductPricing's
+                  "Inclusive of GST" label) — shown here as an informational
+                  note, not as another line the customer might read as being
+                  added on top of Total. */}
+              {parseMoney(totals.tax) > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Inclusive of all taxes (GST {formatPrice(totals.tax)})
+                </p>
+              )}
               {savings && parseMoney(savings) > 0 && (
                 <p className="text-center text-sm font-medium text-joy-700">
                   You save {formatPrice(savings)} on this order

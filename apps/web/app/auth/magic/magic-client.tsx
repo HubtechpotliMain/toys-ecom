@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+import { useQueryClient } from '@tanstack/react-query';
+import { verifyMagicLinkAction } from '@/app/actions/auth';
+import { queryKeys } from '@/lib/query-keys';
 
 export default function MagicLinkClient() {
   const params = useSearchParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<'verifying' | 'ok' | 'error'>('verifying');
   const [message, setMessage] = useState('Signing you in…');
 
@@ -22,21 +24,26 @@ export default function MagicLinkClient() {
 
     void (async () => {
       try {
-        const res = await fetch(`${API_BASE}/auth/magic-link/verify`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ email, token }),
-        });
-        const json = await res.json();
-        if (!res.ok || !json.success) {
+        // Goes through a Server Action (not a direct client fetch to the API
+        // origin) so the resulting tokens land as HttpOnly cookies on THIS
+        // app's origin via setAuthTokens — a client-side fetch straight to
+        // the API host would have its Set-Cookie response scoped to that
+        // (different-port, different-origin) host, invisible to this app,
+        // which is why this previously fell back to stashing the raw access
+        // token in localStorage: readable by any injected script, never
+        // refreshed, and never actually consulted by the real auth check
+        // (useAuth/RequireAuth read the HttpOnly cookie via the API proxy),
+        // so a magic-link sign-in silently failed to persist at all.
+        const result = await verifyMagicLinkAction(email, token);
+        if (!result.success) {
           setStatus('error');
-          setMessage(json?.error?.message ?? 'Magic link expired or invalid');
+          setMessage(result.error ?? 'Magic link expired or invalid');
           return;
         }
-        if (json.data?.tokens?.accessToken) {
-          window.localStorage.setItem('access_token', json.data.tokens.accessToken);
-        }
+        // The `me` query cache predates this sign-in — without invalidating
+        // it, RequireAuth on /account reads the stale logged-out result and
+        // bounces straight back to /login (see RequireAuth.tsx).
+        await queryClient.invalidateQueries({ queryKey: queryKeys.me });
         setStatus('ok');
         setMessage('Signed in — redirecting…');
         setTimeout(() => router.replace('/account'), 800);
@@ -45,7 +52,7 @@ export default function MagicLinkClient() {
         setMessage('Unable to verify magic link');
       }
     })();
-  }, [params, router]);
+  }, [params, router, queryClient]);
 
   return (
     <main className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center px-4 text-center">

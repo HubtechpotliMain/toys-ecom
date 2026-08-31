@@ -22,9 +22,10 @@ interface ProfileMenuProps {
 }
 
 export function ProfileMenu({ variant = 'default' }: ProfileMenuProps) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const label = isAuthenticated ? user?.firstName || 'Account' : 'Login';
 
   const handleLogout = async () => {
     await logoutAction();
@@ -38,17 +39,26 @@ export function ProfileMenu({ variant = 'default' }: ProfileMenuProps) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          aria-label="Account menu"
+          size={variant === 'header' ? 'default' : 'icon'}
+          aria-label={isAuthenticated ? `Account menu — signed in as ${label}` : 'Account menu — sign in'}
           className={cn(
             variant === 'header' &&
-              'h-11 w-11 rounded-full p-0 transition-[box-shadow,transform] duration-swift hover:-translate-y-0.5 hover:ring-2 hover:ring-joy-500/25 focus-visible:ring-joy-500',
+              'h-11 gap-2 rounded-full px-2 transition-[box-shadow,transform] duration-swift hover:-translate-y-0.5 hover:ring-2 hover:ring-joy-500/25 focus-visible:ring-joy-500',
           )}
         >
           {variant === 'header' ? (
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-mist text-surface-ink-muted">
-              <User className="h-5 w-5" strokeWidth={1.75} />
-            </span>
+            <>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-mist text-surface-ink-muted">
+                <User className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+              {/* Text label, not just an icon — an unlabeled account glyph reads as
+                  ambiguous next to the other labeled header actions (Track Order,
+                  Support, Cart). Truncated so a long first name never pushes the
+                  header's fixed-height row into wrapping. */}
+              <span className="max-w-[6rem] truncate text-mp-sm font-semibold text-mp-text-primary">
+                {label}
+              </span>
+            </>
           ) : (
             <User className="h-5 w-5" />
           )}
