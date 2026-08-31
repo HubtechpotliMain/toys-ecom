@@ -1,25 +1,60 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { HeaderDesktop } from '@/components/layout/HeaderDesktop';
 import { HeaderMobile } from '@/components/layout/HeaderMobile';
+import { MobileInnerHeader } from '@/components/layout/MobileInnerHeader';
 import { MobileNavHost } from '@/components/layout/mobile-nav/MobileNavHost';
 import { LocationModal } from '@/components/layout/LocationModal';
 import { LocationAutoPrefill } from '@/components/layout/LocationAutoPrefill';
 
+/**
+ * Top-level site header — distinct layouts for desktop vs mobile, and for
+ * the homepage vs inner pages:
+ *
+ * Desktop (≥lg): full sticky header with logo, search, discovery nav, promo.
+ *
+ * Mobile homepage: logo row scrolls away with the page; search bar + location
+ * becomes sticky once the logo is off-screen (Flipkart / Amazon scroll pattern).
+ *
+ * Mobile inner pages (product, account, categories, cart, …): minimal sticky
+ * bar with back arrow | search | cart badge only — no logo, no hamburger.
+ * Bottom nav handles primary navigation.
+ *
+ * usePathname() is the authoritative source for isHomepage because it
+ * updates on every client-side navigation, unlike server-side x-pathname
+ * which can be stale when a shared layout is preserved across navigations.
+ */
 export function Header({ discoveryNav }: { discoveryNav?: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const isHomepage = pathname === '/';
 
   return (
     <>
-      <header className="sticky top-0 z-sticky">
-        <HeaderDesktop discoveryNav={discoveryNav} />
-        <HeaderMobile onOpenMenu={() => setMobileOpen(true)} discoveryNav={discoveryNav} />
+      {/* ── Desktop: always-sticky full marketplace header ── */}
+      <header className="sticky top-0 z-sticky hidden lg:block">
+        <HeaderDesktop discoveryNav={isHomepage ? discoveryNav : null} />
       </header>
 
-      <MobileNavHost open={mobileOpen} onClose={() => setMobileOpen(false)} />
-      {/* Single shared instance — HeaderDesktop and HeaderMobile both mount at once (CSS-hidden,
-          not conditionally rendered), so the modal must live here to avoid double-mounting. */}
+      {/* ── Mobile homepage: full header — logo scrolls, search sticks ── */}
+      {isHomepage && (
+        <>
+          <header className="lg:hidden" aria-label="Site header">
+            <HeaderMobile
+              onOpenMenu={() => setMobileOpen(true)}
+              discoveryNav={discoveryNav}
+            />
+          </header>
+          <MobileNavHost open={mobileOpen} onClose={() => setMobileOpen(false)} />
+        </>
+      )}
+
+      {/* ── Mobile inner pages: minimal back + search + cart, sticky ── */}
+      {!isHomepage && <MobileInnerHeader />}
+
+      {/* Shared modals — always present regardless of page */}
       <LocationModal />
       <LocationAutoPrefill />
     </>

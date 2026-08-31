@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { LayoutGrid, Baby, IndianRupee, Tag, Star, Zap } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -44,7 +45,14 @@ const TILES = [
 ];
 
 export function MobileDiscoveryGrid() {
+  const pathname = usePathname();
   const [active, setActive] = useState<SheetKey>(null);
+
+  // Client-side guard — SiteChrome already gates this to homepage via server-
+  // side x-pathname, but shared layouts can be preserved across client
+  // navigations without re-running the server component.  usePathname() is
+  // reactive to every Link click, so this is the authoritative runtime check.
+  if (pathname !== '/') return null;
 
   const { data: brands = [] } = useQuery({
     queryKey: ['nav', 'brands'],
