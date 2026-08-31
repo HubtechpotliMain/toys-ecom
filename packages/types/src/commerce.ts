@@ -218,6 +218,14 @@ export interface PaymentSessionResponse {
   cashfreeOrderId: string;
   orderId: string;
   transactionId: string;
+  /**
+   * The Cashfree environment the session was created in. The frontend MUST
+   * initialise the Cashfree SDK with this exact mode — a session created in
+   * sandbox but opened with a production-mode SDK (or vice versa) is rejected
+   * by Cashfree with `payment_session_id_invalid`. Making the backend the
+   * single source of truth removes any chance of the two drifting apart.
+   */
+  paymentEnv: 'sandbox' | 'production';
 }
 
 export interface PaymentVerifyResponse {

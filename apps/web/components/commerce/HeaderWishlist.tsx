@@ -18,6 +18,9 @@ export function HeaderWishlist({ className }: HeaderWishlistProps) {
   const reducedMotion = useReducedMotion();
   const prevCount = useRef(count);
   const [pulse, setPulse] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => { setHasMounted(true); }, []);
 
   useEffect(() => {
     if (count > prevCount.current) {
@@ -29,7 +32,8 @@ export function HeaderWishlist({ className }: HeaderWishlistProps) {
     prevCount.current = count;
   }, [count]);
 
-  const hasItems = count > 0;
+  // During SSR and initial hydration, render empty state to match server output.
+  const hasItems = hasMounted && count > 0;
 
   return (
     <Link

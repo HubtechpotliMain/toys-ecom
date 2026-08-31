@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ShoppingBag } from 'lucide-react';
 import { CartBadge } from '@/components/commerce/CartBadge';
@@ -23,7 +23,13 @@ export function HeaderShoppingBag({ className, showLabel = false }: HeaderShoppi
   const { openCart } = useCartUI();
   const { cart } = useCart();
   const reducedMotion = useReducedMotion();
-  const itemCount = cart?.itemCount ?? 0;
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => { setHasMounted(true); }, []);
+
+  // During SSR and initial hydration, render 0 to match server output and avoid error #418.
+  // After mount, show the real count from the persisted cart store.
+  const itemCount = hasMounted ? (cart?.itemCount ?? 0) : 0;
 
   const handleClick = useCallback(() => {
     openCart();
