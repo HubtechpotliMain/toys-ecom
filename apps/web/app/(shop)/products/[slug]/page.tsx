@@ -128,7 +128,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
         />
         <JsonLd data={breadcrumbLd} />
         {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
-        <Breadcrumbs items={breadcrumbItems} />
+        {/* Breadcrumbs hidden on mobile — MobileInnerHeader's back arrow serves navigation */}
+        <div className="hidden lg:block">
+          <Breadcrumbs items={breadcrumbItems} />
+        </div>
         <RecentlyViewedTracker
           product={{
             id: product.id,

@@ -86,7 +86,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
     <div className="flex flex-col gap-3 lg:flex-row-reverse">
       <div className="flex-1 space-y-3 lg:sticky lg:top-24 lg:self-start">
         <div
-          className="group relative aspect-square overflow-hidden rounded-2xl bg-surface-mist"
+          className="group relative -mx-4 aspect-square overflow-hidden bg-white md:mx-0 md:rounded-2xl md:bg-surface-mist"
           onMouseEnter={() => setZooming(true)}
           onMouseLeave={() => setZooming(false)}
         >
@@ -115,7 +115,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                   alt={current.alt ?? name}
                   fill
                   priority
-                  className={cn('object-contain p-3 transition-transform duration-300 ease-out', zooming && 'scale-150')}
+                  className={cn('object-contain md:p-3 transition-transform duration-300 ease-out', zooming && 'md:scale-150')}
                   sizes="(max-width: 1024px) 100vw, 50vw"
                   unoptimized={!isOptimizableImageHost(current.url)}
                 />
@@ -160,30 +160,25 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
           )}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden" role="tablist" aria-label="Product images">
-          {slides.map((slide, i) => (
-            <button
-              key={slide.id}
-              type="button"
-              role="tab"
-              aria-selected={active === i}
-              aria-label={`View slide ${i + 1}`}
-              onClick={() => setActive(i)}
-              className={cn(
-                'relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-surface-mist transition-colors',
-                active === i ? 'border-spark-500' : 'border-transparent',
-              )}
-            >
-              {slide.type === 'video' ? (
-                <div className="flex h-full items-center justify-center">
-                  <Play className="h-4 w-4 text-surface-ink-muted" />
-                </div>
-              ) : (
-                <Image src={slide.url} alt="" fill className="object-cover" sizes="64px" unoptimized={!isOptimizableImageHost(slide.url)} />
-              )}
-            </button>
-          ))}
-        </div>
+        {/* Mobile: Flipkart-style dot indicators */}
+        {slides.length > 1 && (
+          <div className="flex justify-center gap-1.5 py-1 md:hidden" role="tablist" aria-label="Product images">
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={active === i}
+                aria-label={`View slide ${i + 1}`}
+                onClick={() => setActive(i)}
+                className={cn(
+                  'h-1.5 shrink-0 rounded-full transition-all duration-200',
+                  active === i ? 'w-5 bg-spark-500' : 'w-1.5 bg-surface-ink/25',
+                )}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {slides.length > 1 && <div className="hidden lg:block">{thumbs}</div>}

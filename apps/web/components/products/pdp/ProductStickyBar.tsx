@@ -63,7 +63,7 @@ export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBa
           disabled={isAdding}
         >
           <ShoppingCart className="mr-1.5 h-4 w-4" aria-hidden />
-          Cart
+          Add to Cart
         </Button>
         <Button
           className="min-h-12 shrink-0 border-transparent bg-spark-400 text-surface-ink hover:bg-spark-500"
