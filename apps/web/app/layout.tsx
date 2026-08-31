@@ -92,7 +92,7 @@ const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? 'GTM-TBS6L6VM';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
         <JsonLd data={homepageGraphJsonLd()} />
