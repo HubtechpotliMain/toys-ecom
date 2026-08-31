@@ -255,7 +255,7 @@ export function FeaturedProducts({
   };
 
   return (
-    <section className="mp-container py-8 md:py-12">
+    <section className="mp-container overflow-hidden py-8 md:py-12">
       {/* Section header — title + View All on same row */}
       <SectionHeader
         title="Featured Products"

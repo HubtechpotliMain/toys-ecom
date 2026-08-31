@@ -216,13 +216,9 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
         </div>
       </div>
 
-      {(selectedVariant?.sku || selectedVariant?.mpn) && (
-        <p className="text-xs text-surface-ink-muted">
-          {selectedVariant?.sku ? <>SKU: {selectedVariant.sku}</> : null}
-          {selectedVariant?.sku && selectedVariant?.mpn ? ' · ' : null}
-          {selectedVariant?.mpn ? <>MPN: {selectedVariant.mpn}</> : null}
-        </p>
-      )}
+      {/* Price immediately after name — first thing a buyer looks for after
+          knowing what the product is. Reviews are secondary social proof. */}
+      <ProductPricing price={price} compareAt={compareAt} discount={discount} gstRate={product.pricing.gstRate} />
 
       {reviewCount > 0 && (
         <div className="flex items-center gap-2">
@@ -233,7 +229,13 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
         </div>
       )}
 
-      <ProductPricing price={price} compareAt={compareAt} discount={discount} gstRate={product.pricing.gstRate} />
+      {(selectedVariant?.sku || selectedVariant?.mpn) && (
+        <p className="text-xs text-surface-ink-muted">
+          {selectedVariant?.sku ? <>SKU: {selectedVariant.sku}</> : null}
+          {selectedVariant?.sku && selectedVariant?.mpn ? ' · ' : null}
+          {selectedVariant?.mpn ? <>MPN: {selectedVariant.mpn}</> : null}
+        </p>
+      )}
 
       <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
         {needsOptionSelection ? (

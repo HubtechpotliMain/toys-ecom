@@ -10,7 +10,10 @@ class AddWishlistDto {
   @IsUUID() variantId!: string;
 }
 class MergeWishlistDto {
-  @IsOptional() @IsArray() @IsUUID('4', { each: true }) variantIds?: string[];
+  // Use version-agnostic @IsUUID() — variant IDs are generated server-side
+  // (Node crypto.randomUUID() = v4) but the add endpoint only validates
+  // @IsUUID() (any version), so locally-cached guest items might be any version.
+  @IsOptional() @IsArray() @IsUUID(undefined, { each: true }) variantIds?: string[];
   @IsOptional() guestId?: string;
 }
 

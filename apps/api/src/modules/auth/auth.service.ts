@@ -197,6 +197,7 @@ export class AuthService implements OnModuleInit {
     const session = await this.issueSession(
       { id: user!.id, email: user!.email, roleId: role.id },
       meta,
+      true, // 180-day refresh token — matches OTP / magic-link behaviour
     );
 
     return {

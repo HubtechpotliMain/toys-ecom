@@ -158,7 +158,7 @@ export class OauthEngineService {
     const [user] = await this.authRepo.findUserById(userId);
     if (!user) throw new UnauthorizedException('User not found');
 
-    const session = await this.auth.issueSessionForUser(user, input.meta ?? {});
+    const session = await this.auth.issueSessionForUser(user, input.meta ?? {}, true); // 180-day refresh token
     await this.audit.record({
       eventType: 'login_success',
       severity: 'info',

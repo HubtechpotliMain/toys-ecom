@@ -13,15 +13,22 @@ export function useCompare() {
   const query = useQuery({
     queryKey: ['compare', ...slugs],
     queryFn: async () => {
-      const results = await Promise.all(
+      const results = await Promise.allSettled(
         slugs.map(async (slug) => {
           const res = await catalogApi.getProduct(slug);
           return res.data?.product ?? null;
         }),
       );
-      return results.filter((p): p is PDPView => Boolean(p));
+      return results
+        .filter((r): r is PromiseFulfilledResult<PDPView | null> => r.status === 'fulfilled')
+        .map((r) => r.value)
+        .filter((p): p is PDPView => Boolean(p));
     },
     enabled: slugs.length > 0,
+    // Don't retry on server errors — a consistent 5xx on a compare slug
+    // should not hammer the backend with repeated retries on every mount.
+    retry: (failureCount, error) =>
+      failureCount < 1 && !(error instanceof Error && 'status' in error && (error as { status: number }).status >= 500),
   });
 
   const add = (entry: CompareEntry) => {

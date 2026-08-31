@@ -96,7 +96,7 @@ export function ImageCardCarouselSection({ section }: Props) {
 
   return (
     <section
-      className="py-12 md:py-16"
+      className="overflow-hidden py-12 md:py-16"
       aria-label={section.title ?? section.name}
       style={(section.backgroundStyle as React.CSSProperties) ?? undefined}
     >

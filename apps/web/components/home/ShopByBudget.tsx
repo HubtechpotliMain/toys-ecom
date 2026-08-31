@@ -11,7 +11,7 @@ const BUDGET_BANDS = [
 
 export function ShopByBudget() {
   return (
-    <section className="py-8 md:py-12">
+    <section className="overflow-hidden py-8 md:py-12">
       <div className="mp-container">
         <SectionHeader
           title="Shop by Budget"
