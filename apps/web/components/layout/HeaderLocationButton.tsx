@@ -11,6 +11,7 @@ import { useLocationStore } from '@/stores/location-store';
  */
 export function HeaderLocationButton({ className }: { className?: string }) {
   const location = useLocationStore((s) => s.location);
+  const hasHydrated = useLocationStore((s) => s.hasHydrated);
   const openModal = useLocationStore((s) => s.openModal);
 
   return (
@@ -23,7 +24,7 @@ export function HeaderLocationButton({ className }: { className?: string }) {
       }
     >
       <MapPin className="h-4 w-4 shrink-0" aria-hidden />
-      {location ? (
+      {hasHydrated && location ? (
         <span className="flex flex-col items-start leading-tight">
           <span className="text-[11px] text-mp-text-secondary">Deliver to</span>
           <span className="font-semibold text-mp-text-primary">

@@ -209,6 +209,10 @@ export class PaymentsService {
       cashfreeOrderId: cfOrderId,
       orderId,
       transactionId: txn!.id,
+      // Tell the frontend exactly which Cashfree environment this session
+      // belongs to so its SDK loads the matching mode. Prevents the
+      // sandbox/production drift that surfaces as `payment_session_id_invalid`.
+      paymentEnv: this.config.cashfree.env === 'production' ? 'production' : 'sandbox',
     };
   }
 

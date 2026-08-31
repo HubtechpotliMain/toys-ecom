@@ -1,5 +1,5 @@
 'use client';
-
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Grid3X3, Search, Heart, User } from 'lucide-react';
@@ -11,7 +11,9 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const open = useSearchOverlay((s) => s.open);
   const { count: wishlistCount } = useWishlist();
+  const [hasMounted, setHasMounted] = useState(false);
 
+  useEffect(() => { setHasMounted(true); }, []);
   const itemCls = 'flex h-full flex-1 min-w-0 flex-col items-center justify-center text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2 focus-visible:rounded hover:text-surface-ink';
 
   return (
@@ -66,7 +68,7 @@ export function MobileBottomNav() {
       >
         <div className="relative mb-0.5 shrink-0">
           <Heart className="h-5 w-5" />
-          {wishlistCount > 0 && (
+          {hasMounted && wishlistCount > 0 && (
             <span className="absolute -right-2 -top-1.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-spark-500 text-[8px] font-bold text-white">
               {wishlistCount > 99 ? '99+' : wishlistCount}
               <span className="sr-only">items in wishlist</span>
