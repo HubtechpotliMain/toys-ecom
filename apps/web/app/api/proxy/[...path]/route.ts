@@ -11,7 +11,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v
 // avoid refresh-looping on the login/refresh/otp endpoints themselves.
 const REFRESH_EXCLUDED_PREFIXES = ['/auth/'];
 
-type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number };
+type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshTtlMs: number };
 
 async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens | null> {
   try {
@@ -28,6 +28,10 @@ async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens |
       accessToken: json.data.accessToken,
       refreshToken: json.data.refreshToken,
       expiresIn: json.data.expiresIn ?? 900,
+      // Falls back to 7 days only if the API response is missing it (older
+      // API build) — the API now preserves the original "remember me" TTL
+      // across rotation (see auth.service.ts `refresh()`).
+      refreshTtlMs: json.data.refreshTtlMs ?? 60 * 60 * 24 * 7 * 1000,
     };
   } catch {
     return null;
@@ -147,7 +151,12 @@ async function handleProxy(req: NextRequest) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
-        maxAge: 60 * 60 * 24 * 7,
+        // Honor the API's actual TTL (30 days for a "remember me" session,
+        // now preserved across rotation server-side — see auth.service.ts
+        // `refresh()`) instead of hardcoding 7 days, which previously reset
+        // every remembered session's cookie lifetime down to 7 days on its
+        // very first silent refresh.
+        maxAge: Math.round(refreshed.refreshTtlMs / 1000),
       });
     } else if (eligibleForRefresh) {
       // Refresh was attempted and failed (or no refresh token was present) — the session

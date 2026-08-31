@@ -180,6 +180,13 @@ export interface CompareItem {
   ageMax: number | null;
 }
 
+export interface OrderItemPreview {
+  productName: string;
+  imageUrl: string | null;
+  productSlug: string | null;
+  quantity: number;
+}
+
 export interface OrderSummary {
   id: string;
   orderNumber: string;
@@ -188,6 +195,10 @@ export interface OrderSummary {
   totalAmount: string;
   createdAt: string;
   itemCount: number;
+  /** Up to 3 items, for order-card thumbnails — see OrdersService.listOrders.
+   * Named distinctly from OrderDetail's full `items: OrderItem[]` (which
+   * extends this interface) so the two don't collide. */
+  itemsPreview?: OrderItemPreview[];
 }
 
 export interface CheckoutValidation {

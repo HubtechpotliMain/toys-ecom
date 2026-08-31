@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
-import { createDatabase, orderItems, orderStatusHistory, orders, productVariants, products, users, type DbTransaction } from '@repo/database';
+import { createDatabase, orderItems, orderStatusHistory, orders, productImages, productVariants, products, users, type DbTransaction } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 export interface OrderListQuery {
@@ -27,6 +27,11 @@ export class OrdersRepository {
   addItems(items: (typeof orderItems.$inferInsert)[], tx?: DbTransaction) { return (tx ?? this.db).insert(orderItems).values(items).returning(); }
   findById(id: string) { return this.db.select().from(orders).where(eq(orders.id, id)).limit(1); }
   findByNumber(num: string) { return this.db.select().from(orders).where(eq(orders.orderNumber, num)).limit(1); }
+  /** Case-insensitive exact match — for the public guest-tracking lookup,
+   * where a customer may type the order number in a different case than it
+   * was generated with. `ilike` with no `%` wildcards is an exact match, just
+   * case-insensitive, not a substring search. */
+  findByNumberInsensitive(num: string) { return this.db.select().from(orders).where(ilike(orders.orderNumber, num)).limit(1); }
   findByIdempotency(key: string, tx?: DbTransaction) { return (tx ?? this.db).select().from(orders).where(eq(orders.idempotencyKey, key)).limit(1); }
 
   listByUser(userId: string, limit: number, offset: number, query: OrderListQuery = {}) {
@@ -155,7 +160,64 @@ export class OrdersRepository {
     return this.db.select().from(orders).orderBy(desc(orders.createdAt)).limit(limit).offset(offset);
   }
 
-  getItems(orderId: string) { return this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId)); }
+  async getItems(orderId: string) {
+    const rows = await this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+    return this.enrichItemsWithMedia(rows);
+  }
+
+  /** Batch equivalent of getItems for a page of orders (order list / order-card
+   * previews) — one query per table regardless of how many orders are in the
+   * page, instead of N+1 lookups. */
+  async getItemsForOrders(orderIds: string[]) {
+    if (!orderIds.length) return [];
+    const rows = await this.db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds));
+    return this.enrichItemsWithMedia(rows);
+  }
+
+  /**
+   * order_items stores the product name/SKU as a point-in-time snapshot (so
+   * historical orders read correctly even after a product is renamed or
+   * deleted) but was never given its own image column — there's no
+   * "imageUrl" anywhere on the row. The frontend order list/detail pages
+   * have always had an `imageUrl` field in their types but it silently
+   * resolved to undefined at runtime, which is why order cards showed no
+   * product thumbnail. Joins through the real variantId FK (never denormalized,
+   * so it can't go stale) to the product's current primary image and slug.
+   */
+  private async enrichItemsWithMedia<T extends { variantId: string }>(rows: T[]) {
+    if (!rows.length) return rows.map((r) => ({ ...r, imageUrl: null as string | null, productSlug: null as string | null }));
+
+    const variantIds = [...new Set(rows.map((r) => r.variantId))];
+    const variantProductRows = await this.db
+      .select({ variantId: productVariants.id, productId: productVariants.productId, slug: products.slug })
+      .from(productVariants)
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .where(inArray(productVariants.id, variantIds));
+    const variantToProduct = new Map(variantProductRows.map((v) => [v.variantId, v]));
+
+    const productIds = [...new Set(variantProductRows.map((v) => v.productId))];
+    const images = productIds.length
+      ? await this.db
+          .select({ productId: productImages.productId, url: productImages.url, sortOrder: productImages.sortOrder })
+          .from(productImages)
+          .where(inArray(productImages.productId, productIds))
+      : [];
+    const primaryImageByProduct = new Map<string, { url: string; sortOrder: number }>();
+    for (const img of images) {
+      const current = primaryImageByProduct.get(img.productId);
+      if (!current || img.sortOrder < current.sortOrder) primaryImageByProduct.set(img.productId, img);
+    }
+
+    return rows.map((r) => {
+      const vp = variantToProduct.get(r.variantId);
+      const image = vp ? primaryImageByProduct.get(vp.productId) : undefined;
+      return {
+        ...r,
+        imageUrl: image?.url ?? null,
+        productSlug: vp?.slug ?? null,
+      };
+    });
+  }
   update(id: string, d: Partial<typeof orders.$inferInsert>, tx?: DbTransaction) {
     return (tx ?? this.db).update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
   }

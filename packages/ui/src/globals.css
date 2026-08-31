@@ -97,7 +97,6 @@
     --mp-color-warning: hsl(var(--color-sunrise-500));
     --mp-color-error: hsl(var(--color-ember-500));
     --mp-color-info: hsl(var(--color-sky-500));
-  }
 
   /* ─── Marketplace token layer (FirstCry-inspired density) ─────────────── */
   /* Typography — compact e-commerce scale */
@@ -158,6 +157,7 @@
   --kj-mp-header-h2: 40px;
   --kj-mp-header-h3: 32px;
   --kj-mp-header-total: 120px;
+  }
 
   .dark {
     --surface-cloud: 0 0% 6%;
