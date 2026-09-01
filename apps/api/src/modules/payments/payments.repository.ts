@@ -29,4 +29,21 @@ export class PaymentsRepository {
   logPayment(d: typeof paymentLogs.$inferInsert) { return this.db.insert(paymentLogs).values(d); }
   saveWebhook(d: typeof cashfreeWebhooks.$inferInsert) { return this.db.insert(cashfreeWebhooks).values(d).returning(); }
   findWebhook(eventId: string) { return this.db.select().from(cashfreeWebhooks).where(eq(cashfreeWebhooks.eventId, eventId)).limit(1); }
+
+  /**
+   * Marks a webhook as fully handled.
+   *
+   * The `processed_at` column already existed but was never written, and the
+   * duplicate check only tested for the row's existence — so a webhook whose
+   * processing threw part-way (confirmPaidOrder, inventory commit, a provider
+   * hiccup) left a row behind that made Cashfree's retry look like a duplicate.
+   * The retry was then dropped and the payment was never applied. Recording
+   * completion separately from receipt is what makes those retries work.
+   */
+  markWebhookProcessed(eventId: string) {
+    return this.db
+      .update(cashfreeWebhooks)
+      .set({ processedAt: new Date() })
+      .where(eq(cashfreeWebhooks.eventId, eventId));
+  }
 }

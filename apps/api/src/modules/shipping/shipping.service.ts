@@ -11,6 +11,7 @@ import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-
 import { PackingService } from '../fulfillment/packing/packing.service';
 import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
+import { estimatePackage, normalizeIndianMobile } from './package-estimator';
 
 /** Timeout for Shiprocket API calls in milliseconds. */
 const SR_TIMEOUT_MS = 20_000;
@@ -198,29 +199,16 @@ export class ShippingService {
     return res.json();
   }
 
+  /** Delegates to the pure estimator in ./package-estimator (unit tested there). */
   private computePackage(
-    items: Array<{ variantId: string; quantity: number }>,
+    items: Array<{ variantId: string; quantity: number; variantSku?: string | null }>,
     variants: Array<{ variant: { id: string; weightGrams: number | null; lengthCm: string | null; widthCm: string | null; heightCm: string | null } }>,
   ) {
-    const variantById = new Map(variants.map((v) => [v.variant.id, v.variant]));
-    let totalWeightGrams = 0;
-    let maxL = 0;
-    let maxW = 0;
-    let maxH = 0;
-    for (const item of items) {
-      const v = variantById.get(item.variantId);
-      const qty = item.quantity ?? 1;
-      totalWeightGrams += Math.max(0, Number(v?.weightGrams ?? 0)) * qty;
-      maxL = Math.max(maxL, Number(v?.lengthCm ?? 0));
-      maxW = Math.max(maxW, Number(v?.widthCm ?? 0));
-      maxH = Math.max(maxH, Number(v?.heightCm ?? 0));
-    }
-    return {
-      weightKg: Math.max(0.1, totalWeightGrams / 1000),
-      length: maxL > 0 ? maxL : 10,
-      breadth: maxW > 0 ? maxW : 10,
-      height: maxH > 0 ? maxH : 10,
-    };
+    return estimatePackage(items, variants);
+  }
+
+  private normalizeShippingPhone(raw: string | undefined | null): string | null {
+    return normalizeIndianMobile(raw);
   }
 
   async getShipment(orderId: string) {
@@ -263,8 +251,52 @@ export class ShippingService {
     const breadth = packing?.breadthCm ? Number(packing.breadthCm) : dims.breadth;
     const height = packing?.heightCm ? Number(packing.heightCm) : dims.height;
 
+    // Never hand Shiprocket invented package data.
+    //
+    // This used to floor the weight at 0.1 kg and default any missing dimension
+    // to 10 cm, so an order whose variants carry no logistics data shipped as a
+    // 100 g, 10x10x10 parcel. Shiprocket quotes against that, reconciles against
+    // the real parcel at the hub, and re-bills the seller — silently, per
+    // shipment. Failing here instead makes the gap visible and actionable: the
+    // admin either completes the variant's logistics fields or enters real
+    // measurements on the packing job, which overrides this block entirely.
+    const invalid: string[] = [];
+    if (!(weightKg > 0)) {
+      invalid.push(
+        `weight is missing for ${dims.itemsMissingWeight.length ? dims.itemsMissingWeight.join(', ') : 'this order'}`,
+      );
+    }
+    if (!(length > 0) || !(breadth > 0) || !(height > 0)) {
+      invalid.push(
+        `dimensions are missing for ${dims.itemsMissingDims.length ? dims.itemsMissingDims.join(', ') : 'this order'}`,
+      );
+    }
+    if (invalid.length) {
+      throw new BadRequestException(
+        `Cannot create the shipment because ${invalid.join(' and ')}. ` +
+          `Add the missing weight/dimensions to the product variant, or record the measured package on this order's packing job, then retry.`,
+      );
+    }
+    if (dims.itemsMissingWeight.length && !packing?.packageWeightKg) {
+      // Partial data still under-declares. Loud, but not blocking: some real
+      // weight is better than none and the order can still go out.
+      this.logger.warn(
+        `Order ${orderId} shipped with partial weight data — no weight on: ${dims.itemsMissingWeight.join(', ')}`,
+      );
+    }
+
     const email = (freshOrder ?? order).guestEmail || addr.email || 'customer@example.com';
     const isCod = (freshOrder ?? order).paymentMethod === 'cod';
+
+    // A parcel with no reachable phone number fails at the delivery attempt, not
+    // at creation — so validate it here rather than letting Shiprocket accept a
+    // blank/malformed number and discovering it days later as an NDR.
+    const phone = this.normalizeShippingPhone(addr.phone);
+    if (!phone) {
+      throw new BadRequestException(
+        `Cannot create the shipment: the delivery address has no valid 10-digit mobile number (got "${addr.phone ?? ''}"). Correct the order's shipping address and retry.`,
+      );
+    }
 
     const pickupLocation = this.config.shiprocket.pickupLocation;
 
@@ -280,7 +312,7 @@ export class ShippingService {
       billing_state: addr.state ?? '',
       billing_country: addr.country ?? 'IN',
       billing_email: email,
-      billing_phone: addr.phone ?? '',
+      billing_phone: phone,
       shipping_is_billing: true,
       order_items: items.map((i) => ({
         name: i.productName,
@@ -543,7 +575,13 @@ export class ShippingService {
     const pickupPincode = this.config.shiprocket.pickupPincode;
     const deliveryPincode = addr.postalCode ?? '';
     const isCod = order.paymentMethod === 'cod';
-    const rates = (await this.getRates(pickupPincode, deliveryPincode, dims.weightKg, isCod)) as {
+    // Quoting, unlike createShipment, must still return something when catalogue
+    // weights are incomplete — an admin needs to see courier options even for an
+    // order that isn't shippable yet. Floor the weight so Shiprocket's
+    // serviceability call has a usable figure; `estimated` tells the caller the
+    // quote is not based on complete data.
+    const quoteWeightKg = dims.weightKg > 0 ? dims.weightKg : 0.5;
+    const rates = (await this.getRates(pickupPincode, deliveryPincode, quoteWeightKg, isCod)) as {
       data?: {
         available_courier_companies?: Array<{
           courier_company_id: number;
@@ -556,7 +594,10 @@ export class ShippingService {
     };
     return {
       couriers: rates?.data?.available_courier_companies ?? [],
-      weightKg: dims.weightKg,
+      weightKg: quoteWeightKg,
+      estimated: dims.weightKg <= 0 || dims.itemsMissingWeight.length > 0,
+      itemsMissingWeight: dims.itemsMissingWeight,
+      itemsMissingDimensions: dims.itemsMissingDims,
       deliveryPincode,
     };
   }
@@ -600,8 +641,15 @@ export class ShippingService {
   async handleWebhook(payload: Record<string, unknown>) {
     // ─── Idempotency: hash the entire payload to detect duplicates ──────────
     const payloadHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    // Only an event that ran to COMPLETION counts as a duplicate. The row is
+    // written before processing so concurrent deliveries are rejected, but the
+    // check used to fire on mere existence — so if the handler then threw
+    // part-way (a shipment lookup, a status transition, a notification), the
+    // row left behind made Shiprocket's retry look like a duplicate and the
+    // tracking update was lost for good. `processed` was already being tracked
+    // and marked; it just wasn't consulted here.
     const [existing] = await this.repo.findWebhookByHash(payloadHash);
-    if (existing) {
+    if (existing?.processed) {
       this.logger.debug(`Shiprocket webhook duplicate ignored (hash=${payloadHash.slice(0, 16)}…)`);
       return { processed: false, reason: 'duplicate' };
     }
@@ -609,14 +657,17 @@ export class ShippingService {
     const awb = String(payload.awb ?? payload.awb_code ?? '');
     const eventType = String(payload.current_status ?? payload.status ?? 'updated');
 
-    // Save the event record immediately so concurrent duplicates are rejected.
-    const [webhookEvent] = await this.repo.saveWebhookEvent({
-      payloadHash,
-      awbCode: awb || undefined,
-      eventType,
-      processed: false,
-      rawPayload: payload,
-    });
+    // Reuse the existing unprocessed row on a retry — payload_hash is the
+    // dedupe key, so re-inserting it would collide.
+    const [webhookEvent] = existing
+      ? [existing]
+      : await this.repo.saveWebhookEvent({
+          payloadHash,
+          awbCode: awb || undefined,
+          eventType,
+          processed: false,
+          rawPayload: payload,
+        });
 
     // ─── Find shipment by AWB or shipment_id ───────────────────────────────
     let [sr] = awb ? await this.repo.findByAwb(awb) : [undefined];

@@ -7,6 +7,7 @@ import { CheckoutService } from '../checkout/checkout.service';
 import { AppConfigService } from '../../config/config.service';
 import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 import { RefundEngineService } from '../returns/refund-engine.service';
+import { deriveWebhookEventId } from './webhook-identity';
 
 /** Max age in seconds for a Cashfree webhook before it is rejected as a replay. */
 const WEBHOOK_MAX_AGE_SECONDS = 300;
@@ -17,7 +18,6 @@ const CF_TIMEOUT_MS = 15_000;
 /** Matches the 10-digit Indian mobile format Cashfree requires for `customer_phone`. */
 const INDIA_MOBILE_RE = /^[6-9]\d{9}$/;
 
-import { CartService } from '../cart/cart.service';
 
 @Injectable()
 export class PaymentsService {
@@ -28,7 +28,6 @@ export class PaymentsService {
     private readonly orders: OrdersRepository,
     private readonly orderEngine: OrderEngineService,
     private readonly checkout: CheckoutService,
-    private readonly cart: CartService,
     private readonly config: AppConfigService,
     private readonly velocity: VelocityEngineService,
     @Inject(forwardRef(() => RefundEngineService))
@@ -114,7 +113,7 @@ export class PaymentsService {
     }
   }
 
-  async createPaymentSession(orderId: string, userId?: string, guestEmail?: string, buyNowVariantId?: string, buyNowQuantity?: number) {
+  async createPaymentSession(orderId: string, userId?: string, guestEmail?: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     this.assertOrderAccess(order, userId, guestEmail);
@@ -139,32 +138,41 @@ export class PaymentsService {
     const shipping = order.shippingAddress as { email?: string; phone?: string; postalCode?: string };
     const customerEmail = guestEmail ?? order.guestEmail ?? shipping.email ?? 'customer@example.com';
 
-    // Revalidate cart total before payment creation to prevent stale checkout totals
-    // Crucially respect the context (Buy Now vs Persistent Cart)
-    const pincode = shipping?.postalCode;
-    const cart = buyNowVariantId
-      ? await this.cart.previewBuyNowCart(
-          buyNowVariantId,
-          buyNowQuantity || 1,
-          userId,
-          order.guestId ?? undefined,
-          { couponCode: order.couponId ?? undefined, pincode }
-        )
-      : await this.cart.previewCart(userId, order.guestId ?? undefined, {
-          couponCode: order.couponId ?? undefined,
-          pincode,
-        });
-    const revalidatedTotal = parseFloat(cart.totals?.grandTotal || order.totalAmount);
-    
-    // Update order if price changed
-    if (revalidatedTotal !== parseFloat(order.totalAmount)) {
-       await this.orders.update(orderId, { totalAmount: revalidatedTotal.toFixed(2) });
-       order.totalAmount = revalidatedTotal.toFixed(2);
+    // The stored order total is the ONLY authority for what we charge.
+    //
+    // This used to re-price the order here by previewing the CURRENT cart — and
+    // when `buyNowVariantId`/`buyNowQuantity` were supplied it previewed those
+    // instead. Both come straight from the request body (PaymentsController's
+    // SessionDto, unvalidated), and the result overwrote `orders.total_amount`.
+    // That made the order total attacker-controlled after checkout:
+    //
+    //   1. place an order for ₹50,000 worth of goods, don't pay
+    //   2. POST /payments/session/:orderId {"buyNowVariantId":"<a ₹99 variant>"}
+    //   3. the order's total_amount is rewritten to 99.00
+    //   4. the Cashfree session — and the transaction row the webhook later
+    //      validates against — are both created for ₹99, so the amount-mismatch
+    //      guard compares 99 against 99 and sees nothing wrong
+    //   5. pay ₹99, order confirms with ₹50,000 of goods
+    //
+    // Even without an attacker it misfired: the preview reads whatever is in the
+    // shopper's cart *now*, which after a completed purchase is empty — so
+    // retrying payment on an older pending order repriced it to ~zero.
+    //
+    // createPendingOrder already computes every total server-side from the cart
+    // inside a transaction and snapshots per-item prices onto order_items, so
+    // there is nothing to recompute here. Stale-price drift is handled where it
+    // belongs: the inventory reservation carries a TTL and InventoryLockService
+    // .releaseExpired() sweeps it, while commitForOrder() records when payment
+    // landed after expiry. An order is never silently re-priced.
+    const chargeAmount = parseFloat(order.totalAmount);
+    if (!Number.isFinite(chargeAmount) || chargeAmount <= 0) {
+      this.logger.error(`Refusing to create a payment session for a non-positive total — orderId=${orderId} total=${order.totalAmount}`);
+      throw new BadRequestException('This order cannot be paid. Please start checkout again.');
     }
 
     const body = {
       order_id: cfOrderId,
-      order_amount: revalidatedTotal,
+      order_amount: chargeAmount,
       order_currency: order.currency,
       customer_details: {
         customer_id: userId ?? order.guestId ?? order.id,
@@ -326,17 +334,24 @@ export class PaymentsService {
   async handleWebhook(payload: Record<string, unknown>, signature: string, rawBody: string, timestamp?: string) {
     const valid = this.verifyWebhookSignature(rawBody, signature, timestamp);
 
-    // Compute idempotency key: Cashfree includes event_id in the payload for 2023-08-01.
-    const dataBlock = payload.data as Record<string, Record<string, unknown>> | undefined;
-    const eventId = String(payload.event_id ?? dataBlock?.['order']?.['order_id'] ?? payload.order_id ?? `evt_${rawBody.slice(0, 32)}`);
+    const eventType = String(payload.type ?? payload.event ?? 'unknown');
 
+    // See deriveWebhookEventId — the fallback must be unique per EVENT, not
+    // per order, or distinct events for one order collapse onto one key.
+    const eventId = deriveWebhookEventId(payload, eventType, rawBody);
+    // Only a webhook that ran to completion counts as a duplicate. One that was
+    // received but never finished (processedAt still null) must be allowed to
+    // run again on Cashfree's retry — otherwise a transient failure mid-handler
+    // loses the payment permanently. Re-running is safe: confirmPaidOrder claims
+    // the capture atomically and is a no-op the second time.
     const [existing] = await this.repo.findWebhook(eventId);
-    if (existing) {
+    if (existing?.processedAt) {
       this.logger.debug(`Cashfree webhook duplicate ignored: ${eventId}`);
       return { processed: false, reason: 'duplicate' };
     }
-
-    const eventType = String(payload.type ?? payload.event ?? 'unknown');
+    if (existing) {
+      this.logger.warn(`Cashfree webhook ${eventId} was received but never completed — reprocessing`);
+    }
     const orderData = payload.data as Record<string, unknown> | undefined;
     const orderInfo = orderData?.order as Record<string, unknown> | undefined;
     const paymentInfo = orderData?.payment as Record<string, unknown> | undefined;
@@ -344,14 +359,22 @@ export class PaymentsService {
     const cfOrderId = String(orderInfo?.order_id ?? payload.order_id ?? '');
 
     const [txn] = cfOrderId ? await this.repo.findByCashfreeOrder(cfOrderId) : [undefined];
-    await this.repo.saveWebhook({
-      eventId,
-      eventType,
-      payload,
-      signatureValid: valid,
-      orderId: txn?.orderId ?? null,
-    });
+    // Only insert on first receipt — event_id is UNIQUE, so re-inserting on the
+    // reprocess path above would throw.
+    if (!existing) {
+      await this.repo.saveWebhook({
+        eventId,
+        eventType,
+        payload,
+        signatureValid: valid,
+        orderId: txn?.orderId ?? null,
+      });
+    }
 
+    // The three early returns below deliberately do NOT mark the event
+    // processed, so a Cashfree retry can still succeed once the cause clears:
+    // a bad signature may be a misconfigured secret, and "transaction not
+    // found" is usually the webhook beating createTransaction's commit.
     if (!valid) {
       this.logger.warn(`Cashfree webhook signature invalid — eventId=${eventId}`);
       return { processed: false, reason: 'invalid_signature' };
@@ -429,6 +452,10 @@ export class PaymentsService {
       status: String(paymentInfo?.payment_status ?? refundInfo?.refund_status ?? 'unknown'),
       requestPayload: payload,
     });
+    // Reached only if every step above completed. Anything that threw leaves
+    // processedAt null, so Cashfree's retry re-runs the handler instead of
+    // being discarded as a duplicate.
+    await this.repo.markWebhookProcessed(eventId);
     return { processed: true };
   }
 

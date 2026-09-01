@@ -8,10 +8,15 @@ import { PaymentsService } from './payments.service';
 import { IsEmail, IsNumber, IsOptional } from 'class-validator';
 
 class RefundDto { @IsOptional() @IsNumber() amount?: number; }
+/**
+ * Deliberately carries no cart/pricing inputs. It used to accept
+ * `buyNowVariantId`/`buyNowQuantity`, which PaymentsService fed into a cart
+ * preview whose total then OVERWROTE the stored order total — making the
+ * amount charged attacker-controlled after checkout. What we charge now comes
+ * solely from the order row. See createPaymentSession().
+ */
 class SessionDto {
   @IsOptional() @IsEmail() guestEmail?: string;
-  @IsOptional() buyNowVariantId?: string;
-  @IsOptional() @IsNumber() buyNowQuantity?: number;
 }
 
 @ApiTags('payments')
@@ -28,7 +33,7 @@ export class PaymentsController {
     @Param('orderId') orderId: string,
     @Body() body: SessionDto,
   ) {
-    return this.payments.createPaymentSession(orderId, user?.sub, body.guestEmail, body.buyNowVariantId, body.buyNowQuantity);
+    return this.payments.createPaymentSession(orderId, user?.sub, body.guestEmail);
   }
 
   @Public()

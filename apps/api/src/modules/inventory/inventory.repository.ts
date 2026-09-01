@@ -119,6 +119,22 @@ export class InventoryRepository {
     return this.db.delete(reservedStock).where(eq(reservedStock.orderId, orderId));
   }
 
+  /**
+   * Atomically claim an order's reservations: deletes them and returns exactly
+   * the rows this call removed.
+   *
+   * Releasing used to be select-then-release-then-delete, which is a TOCTOU
+   * race. Two failure signals for the same order arriving together — a
+   * PAYMENT_FAILED webhook alongside a USER_DROPPED one, or the expiry sweeper
+   * firing while a failure webhook is in flight — both read the same rows and
+   * both called releaseStock, handing the same units back to the pool twice.
+   * That inflates available stock and oversells. DELETE ... RETURNING is
+   * serialized per row by Postgres, so only one caller ever receives them.
+   */
+  claimReservationsByOrder(orderId: string) {
+    return this.db.delete(reservedStock).where(eq(reservedStock.orderId, orderId)).returning();
+  }
+
   findExpiredReservations(before: Date) {
     return this.db.select().from(reservedStock).where(lt(reservedStock.expiresAt, before));
   }

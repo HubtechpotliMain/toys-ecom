@@ -53,7 +53,17 @@ class CompletePackDto {
 export class ShippingController {
   constructor(private readonly shipping: ShippingService) {}
 
-  @Public()
+  /**
+   * Raw Shiprocket serviceability, including per-courier freight and COD
+   * charges — our INTERNAL logistics cost, not the shipping fee the customer
+   * is quoted. It was @Public(), so anyone could read our courier rate card
+   * and, because it proxies straight through, burn the merchant Shiprocket
+   * quota for free. No app calls it: the storefront uses /shipping/estimate,
+   * which returns only serviceability and ETA.
+   */
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('shipping:write')
   @Get('rates')
   rates(@Query() q: RatesQueryDto) {
     return this.shipping.getRates(q.pickupPincode, q.deliveryPincode, q.weight);
@@ -65,7 +75,16 @@ export class ShippingController {
     return this.shipping.estimateDelivery(pincode, weight ? Number(weight) : 500);
   }
 
-  @Public()
+  /**
+   * Returns Shiprocket's raw tracking payload, which carries consignee
+   * details. Keyed only on an AWB — a guessable, sequential courier number —
+   * it was an unauthenticated lookup of another customer's delivery data.
+   * Customers track through POST /orders/track, which requires the order
+   * number AND a matching contact detail (see OrdersService.trackGuestOrder).
+   */
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('shipping:write')
   @Get('track/:awb')
   track(@Param('awb') awb: string) {
     return this.shipping.track(awb);

@@ -54,16 +54,25 @@ export class InventoryLockService implements OnModuleInit {
     return expiresAt;
   }
 
+  /**
+   * Claim-then-release, not select-then-release-then-delete: two failure
+   * signals for the same order (a PAYMENT_FAILED webhook alongside a
+   * USER_DROPPED one, or the expiry sweeper racing a failure webhook) both used
+   * to read the same reservation rows and hand the same units back to the pool
+   * twice, inflating stock. The DELETE ... RETURNING claims the rows atomically,
+   * so the loser gets an empty list and releases nothing.
+   */
   async releaseForOrder(orderId: string) {
-    const rows = await this.repo.findReservationsByOrder(orderId);
+    const rows = await this.repo.claimReservationsByOrder(orderId);
     for (const row of rows) {
       await this.inventory.releaseStock(row.variantId, row.quantity);
     }
-    await this.repo.deleteReservationsByOrder(orderId);
   }
 
   async commitForOrder(orderId: string) {
-    const rows = await this.repo.findReservationsByOrder(orderId);
+    // Same claim-first rule as releaseForOrder — a commit racing a release (or
+    // another commit) must not double-count either direction.
+    const rows = await this.repo.claimReservationsByOrder(orderId);
     if (rows.length === 0) {
       // Payment for this order captured, but its stock reservation is gone
       // — either it already expired and was released back to the pool by
@@ -85,7 +94,7 @@ export class InventoryLockService implements OnModuleInit {
     for (const row of rows) {
       await this.inventory.commitStock(row.variantId, row.quantity, orderId);
     }
-    await this.repo.deleteReservationsByOrder(orderId);
+    // Rows were already removed by the claim above.
   }
 
   async releaseExpired() {
