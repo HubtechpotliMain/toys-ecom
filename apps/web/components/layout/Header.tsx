@@ -3,58 +3,60 @@
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { HeaderDesktop } from '@/components/layout/HeaderDesktop';
-import { HeaderMobile } from '@/components/layout/HeaderMobile';
+import { HeaderMobileTopBar, HeaderMobileSearchBar } from '@/components/layout/HeaderMobile';
 import { MobileInnerHeader } from '@/components/layout/MobileInnerHeader';
+import { CategoryNavigation } from '@/components/layout/CategoryNavigation';
+import { PromoStrip } from '@/components/layout/PromoStrip';
 import { MobileNavHost } from '@/components/layout/mobile-nav/MobileNavHost';
 import { LocationModal } from '@/components/layout/LocationModal';
 import { LocationAutoPrefill } from '@/components/layout/LocationAutoPrefill';
+import type { CategoryNode } from '@/lib/api-types';
 
 /**
- * Top-level site header — distinct layouts for desktop vs mobile, and for
- * the homepage vs inner pages:
+ * Top-level site header.
  *
- * Desktop (≥lg): full sticky header with logo, search, discovery nav, promo.
+ * Document order is the one the design calls for:
  *
- * Mobile homepage: logo row scrolls away with the page; search bar + location
- * becomes sticky once the logo is off-screen (Flipkart / Amazon scroll pattern).
+ *   Announcement bar   (SiteChrome)
+ *   Main header        ← sticky group ┐
+ *   Category nav       ← sticky group ┘
+ *   Trust / promo strip  (scrolls away)
+ *   Page content
  *
- * Mobile inner pages (product, account, categories, cart, …): minimal sticky
- * bar with back arrow | search | cart badge only — no logo, no hamburger.
- * Bottom nav handles primary navigation.
+ * There is exactly ONE sticky container. Previously the desktop header and
+ * the mobile search tier were two independent `position: sticky` siblings
+ * and the category bar was a prop threaded into both header variants, which
+ * painted it twice on desktop. Collapsing them into a single sticky group
+ * means no duplicate DOM, no competing sticky offsets, one z-index, and no
+ * per-breakpoint `top` arithmetic to keep in sync.
  *
  * usePathname() is the authoritative source for isHomepage because it
  * updates on every client-side navigation, unlike server-side x-pathname
  * which can be stale when a shared layout is preserved across navigations.
  */
-export function Header({ discoveryNav }: { discoveryNav?: React.ReactNode }) {
+export function Header({ categories = [] }: { categories?: CategoryNode[] }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const isHomepage = pathname === '/';
 
   return (
     <>
-      {/* ── Desktop: always-sticky full marketplace header ── */}
-      <header className="sticky top-0 z-sticky hidden lg:block">
-        <HeaderDesktop discoveryNav={isHomepage ? discoveryNav : null} />
-      </header>
+      {/* Mobile homepage tier 1 — logo row, deliberately outside the sticky
+          group so it scrolls away (Flipkart / Amazon mobile pattern). */}
+      {isHomepage && <HeaderMobileTopBar onOpenMenu={() => setMobileOpen(true)} />}
 
-      {/* ── Mobile homepage: full header — logo scrolls, search sticks ──
-           HeaderMobile returns a Fragment so its two children are siblings here,
-           not inside a common bounded parent. The sticky search tier therefore
-           sticks to the viewport root (SiteChrome's min-h-screen container)
-           rather than being bounded by a small header wrapper. */}
-      {isHomepage && (
-        <>
-          <HeaderMobile
-            onOpenMenu={() => setMobileOpen(true)}
-            discoveryNav={discoveryNav}
-          />
-          <MobileNavHost open={mobileOpen} onClose={() => setMobileOpen(false)} />
-        </>
-      )}
+      <div className="sticky top-0 z-sticky">
+        <HeaderDesktop />
+        {isHomepage ? <HeaderMobileSearchBar /> : <MobileInnerHeader />}
+        {isHomepage && <CategoryNavigation categories={categories} />}
+      </div>
 
-      {/* ── Mobile inner pages: minimal back + search + cart, sticky ── */}
-      {!isHomepage && <MobileInnerHeader />}
+      {/* Trust strip — below the sticky group, so it scrolls away and does
+          not eat vertical space for the whole session. Desktop-only (the
+          component is hidden lg:block) and shown on every page, as before. */}
+      <PromoStrip />
+
+      {isHomepage && <MobileNavHost open={mobileOpen} onClose={() => setMobileOpen(false)} />}
 
       {/* Shared modals — always present regardless of page */}
       <LocationModal />

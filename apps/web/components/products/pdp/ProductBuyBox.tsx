@@ -14,7 +14,7 @@ import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { getDisplayPrice, variantInStock } from './utils';
+import { getDisplayPrice, variantInStock, splitProductTitle } from './utils';
 import { ProductPricing } from './ProductPricing';
 import { pdpMediaImages } from '@/lib/product-view/adapters';
 import { VariantSelector, extractOptions, resolveVariant } from './VariantSelector';
@@ -153,6 +153,17 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
     }
   };
 
+  // Catalogue names are SEO strings, not headings — see splitProductTitle().
+  // The full name still lives in the <h1> text content (visually hidden tail)
+  // so search engines and screen readers get it verbatim.
+  const { display: displayTitle, highlights: titleHighlights } = useMemo(
+    () => splitProductTitle(product.general.name),
+    [product.general.name],
+  );
+  const titleRemainder = product.general.name.startsWith(displayTitle)
+    ? product.general.name.slice(displayTitle.length).trim()
+    : null;
+
   const avgRating = product.reviews.summary.averageRating;
   const reviewCount = product.reviews.summary.reviewCount;
 
@@ -176,9 +187,15 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
               {product.general.brand.name}
             </Link>
           )}
-          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-surface-ink sm:text-[1.75rem]">
-            {product.general.name}
+          <h1 className="font-display text-xl font-bold leading-snug tracking-tight text-surface-ink sm:text-[1.75rem]">
+            {displayTitle}
+            {titleRemainder ? <span className="sr-only"> {titleRemainder}</span> : null}
           </h1>
+          {titleHighlights.length > 0 && (
+            <p className="text-[13px] leading-snug text-surface-ink-muted">
+              {titleHighlights.join(' · ')}
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pt-1">
@@ -218,7 +235,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
 
       {/* Price immediately after name — first thing a buyer looks for after
           knowing what the product is. Reviews are secondary social proof. */}
-      <ProductPricing price={price} compareAt={compareAt} discount={discount} gstRate={product.pricing.gstRate} />
+      <ProductPricing price={price} compareAt={compareAt} discount={discount} />
 
       {reviewCount > 0 && (
         <div className="flex items-center gap-2">
@@ -229,15 +246,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
         </div>
       )}
 
-      {(selectedVariant?.sku || selectedVariant?.mpn) && (
-        <p className="text-xs text-surface-ink-muted">
-          {selectedVariant?.sku ? <>SKU: {selectedVariant.sku}</> : null}
-          {selectedVariant?.sku && selectedVariant?.mpn ? ' · ' : null}
-          {selectedVariant?.mpn ? <>MPN: {selectedVariant.mpn}</> : null}
-        </p>
-      )}
-
-      <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
+            <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
         {needsOptionSelection ? (
           <span className="text-surface-ink-muted">Select options to check availability</span>
         ) : inStock ? (

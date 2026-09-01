@@ -5,18 +5,19 @@ import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
-import { PromoStrip } from '@/components/layout/PromoStrip';
-import { DiscoveryNav } from '@/components/layout/DiscoveryNav';
 import { HeaderLocationButton } from '@/components/layout/HeaderLocationButton';
 import { HeaderTrackOrder } from '@/components/layout/HeaderTrackOrder';
 import { HeaderSupport } from '@/components/layout/HeaderSupport';
 
 /**
- * Marketplace header (desktop):
- * 1. logo (left) · prominent search (center) · delivery/track/support/account/
- *    wishlist/cart (right)
- * 2. yellow discovery nav (All Categories, By Age, By Price, Brands, quick links)
- * 3. compact promo strip
+ * Marketplace header row (desktop): logo (left) · prominent search (center) ·
+ * delivery/track/support/account/wishlist/cart (right).
+ *
+ * The category navigation and the promo strip are siblings rendered by
+ * `Header`, not children of this row — this component used to accept the nav
+ * as a `discoveryNav` node, and the same node was also handed to
+ * `HeaderMobile`, which painted it a second time on desktop. See
+ * CategoryNavigation.tsx.
  *
  * h-20 (up from h-16): the row previously had the logo/search/actions
  * crammed into 64px with a lot of unused side padding — a taller row gives
@@ -25,7 +26,7 @@ import { HeaderSupport } from '@/components/layout/HeaderSupport';
  * feeling cramped, and reads closer to a real marketplace header than a thin
  * utility bar.
  */
-export function HeaderDesktop({ discoveryNav }: { discoveryNav?: React.ReactNode }) {
+export function HeaderDesktop() {
   return (
     <div className="hidden border-b border-mp-border bg-mp-surface-base lg:block">
       <div className="container mx-auto flex h-20 items-center gap-mp-11 px-mp-9">
@@ -46,13 +47,6 @@ export function HeaderDesktop({ discoveryNav }: { discoveryNav?: React.ReactNode
           </div>
         </div>
       </div>
-
-      {/* `undefined` (prop omitted) falls back to the default nav; an explicit
-          `null` (SiteChrome hiding it on non-homepage pages) must stay hidden —
-          `discoveryNav || <DiscoveryNav />` would have treated both the same. */}
-      {discoveryNav === undefined ? <DiscoveryNav /> : discoveryNav}
-
-      <PromoStrip />
     </div>
   );
 }

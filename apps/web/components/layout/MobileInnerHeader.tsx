@@ -14,13 +14,17 @@ import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
  *
  * No logo, no hamburger — bottom nav handles primary navigation on mobile.
  * The back button uses router.back() which mirrors the browser Back gesture.
+ *
+ * Stickiness belongs to the single chrome group in Header.tsx. This element
+ * used to carry its own `sticky top-0 z-sticky`, which inside that group
+ * would be a nested sticky with a duplicate z-index to keep in sync.
  */
 export function MobileInnerHeader() {
   const router = useRouter();
 
   return (
     <header
-      className="sticky top-0 z-sticky border-b border-mp-border bg-white pt-[env(safe-area-inset-top)] lg:hidden"
+      className="border-b border-mp-border bg-white pt-[env(safe-area-inset-top)] lg:hidden"
       aria-label="Page header"
     >
       <div className="flex h-14 items-center gap-2 px-3">

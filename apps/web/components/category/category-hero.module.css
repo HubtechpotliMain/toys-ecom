@@ -1,81 +1,28 @@
-﻿/**
- * Category PLP hero -- compact editorial, calm paper.
- * Includes full Shop Now subcategory card grid.
+/**
+ * Category PLP header — compact by design.
+ *
+ * The whole block is capped at roughly 130px on mobile (was ~430px with the
+ * old image-card grid + "Show All" button) so the first product row is
+ * reachable without scrolling on a 375×812 viewport.
  */
 
 .hero {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #faf8f4;
-  padding: 16px 16px 14px;
-  margin-bottom: 0;
-}
-
-@media (min-width: 1024px) {
-  .hero {
-    padding: 24px 28px 20px;
-  }
-}
-
-.accent {
-  position: absolute;
-  inset-block: 8px;
-  right: 0;
-  width: min(40%, 320px);
-  opacity: 0.15;
-  pointer-events: none;
-  mask-image: linear-gradient(90deg, transparent 0%, #000 40%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%);
-}
-
-@media (max-width: 1023px) {
-  .accent {
-    width: min(55%, 220px);
-    opacity: 0.1;
-    inset-block: 4px;
-  }
-}
-
-.accentImage {
-  object-fit: contain;
-  object-position: right center;
-}
-
-.row {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
+  padding: 0 0 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
 }
 
 .copy {
   min-width: 0;
-  flex: 1 1 58%;
-  max-width: 36rem;
-}
-
-.artSpacer {
-  display: none;
-  flex: 0 0 36%;
-  max-width: 280px;
-  min-height: 0;
-}
-
-@media (min-width: 1024px) {
-  .artSpacer {
-    display: block;
-  }
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 0 0 8px;
-  padding: 4px 10px;
+  margin: 0 0 6px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: hsl(var(--color-joy-500) / 0.1);
   color: hsl(var(--color-joy-700));
@@ -86,10 +33,17 @@
   line-height: 1;
 }
 
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
 .title {
   margin: 0;
   font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -98,272 +52,108 @@
 
 @media (min-width: 1024px) {
   .title {
-    font-size: 1.75rem;
+    font-size: 1.625rem;
   }
 }
 
 .count {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 0.8125rem;
   font-weight: 500;
   color: #6b7280;
 }
 
 .subtitle {
-  margin: 6px 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
   color: #6b7280;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  max-width: 62ch;
 }
 
 @media (min-width: 1024px) {
   .subtitle {
-    -webkit-line-clamp: 3;
-    font-size: 0.9375rem;
+    -webkit-line-clamp: 2;
+    font-size: 0.875rem;
   }
 }
 
-/* ========================
-   SHOP NOW SECTION
-   ======================== */
+/* ── Subcategory chips ─────────────────────────────────────────── */
 
-.shopNowSection {
-  position: relative;
-  z-index: 1;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.shopNowLabel {
-  margin: 0 0 10px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #9ca3af;
-}
-
-/* Mobile: horizontal scroll strip */
-.subgrid {
+.chipRail {
   display: flex;
-  gap: 10px;
+  gap: 8px;
+  margin-top: 10px;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  scroll-snap-type: inline mandatory;
-  scroll-padding-inline: 0;
-  padding-bottom: 4px;
+  /* Bleed to the container edge on mobile so the rail reads as scrollable
+     rather than as a clipped row. */
+  margin-inline: -16px;
+  padding-inline: 16px;
+  padding-bottom: 2px;
+  scroll-snap-type: inline proximity;
 }
 
-.subgrid::-webkit-scrollbar {
+.chipRail::-webkit-scrollbar {
   display: none;
 }
 
-/* Desktop: wrap into grid */
 @media (min-width: 1024px) {
-  .subgrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 10px;
-    overflow: visible;
-    padding-bottom: 0;
-    scroll-snap-type: none;
+  .chipRail {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+    row-gap: 8px;
   }
 }
 
-/* ── Subcategory card ── */
-.subcard {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
+.chip {
+  display: inline-flex;
   flex: 0 0 auto;
-  width: 88px;
-  padding: 10px 8px 10px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 8px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
   background: #ffffff;
-  text-decoration: none;
   color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
   scroll-snap-align: start;
   transition:
-    border-color 200ms ease-out,
-    box-shadow 200ms ease-out,
-    transform 200ms ease-out;
-}
-
-@media (min-width: 1024px) {
-  .subcard {
-    flex: unset;
-    width: 100%;
-    padding: 12px 8px 12px;
-    border-radius: 8px;
-  }
+    border-color 150ms ease-out,
+    background 150ms ease-out,
+    color 150ms ease-out;
 }
 
 @media (hover: hover) {
-  .subcard:hover {
-    border-color: hsl(var(--color-joy-500));
-    box-shadow: 0 4px 12px hsl(var(--color-joy-500) / 0.15);
-    transform: translateY(-2px);
-  }
-
-  .subcard:hover .subcardCta {
-    background: hsl(var(--color-joy-500));
-    color: #fff;
-    border-color: hsl(var(--color-joy-500));
-  }
-
-  .subcard:hover .subcardImage {
-    transform: scale(1.04);
+  .chip:hover {
+    border-color: rgba(0, 0, 0, 0.35);
   }
 }
 
-.subcard:focus-visible {
+.chip:focus-visible {
   outline: 2px solid hsl(var(--color-joy-500));
   outline-offset: 2px;
 }
 
-.subcardMedia {
-  position: relative;
-  width: 54px;
-  height: 54px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #f3f4f6;
-  flex-shrink: 0;
-}
-
-@media (min-width: 1024px) {
-  .subcardMedia {
-    width: 64px;
-    height: 64px;
-  }
-}
-
-.subcardImage {
-  object-fit: contain;
-  object-position: center;
-  transition: transform 220ms ease-out;
-}
-
-.subcardPlaceholder {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
-}
-
-.subcardName {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: #1f2937;
-  text-align: center;
-  line-height: 1.3;
-  max-width: 100%;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-/* ── Shop Now CTA pill on card ── */
-.subcardCta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid hsl(var(--color-joy-500) / 0.4);
-  background: hsl(var(--color-joy-500) / 0.06);
-  color: hsl(var(--color-joy-500));
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition:
-    background 200ms ease-out,
-    color 200ms ease-out,
-    border-color 200ms ease-out;
-}
-
-/* On mobile, always show filled state */
-@media (max-width: 1023px) {
-  .subcardCta {
-    background: hsl(var(--color-joy-500));
-    color: #fff;
-    border-color: hsl(var(--color-joy-500));
-    font-size: 9px;
-    min-height: 22px;
-    padding: 0 8px;
-  }
-}
-
-/* ── Show All button ── */
-.showAllBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 40px;
-  margin-top: 12px;
-  border: 1.5px dashed rgba(0, 0, 0, 0.15);
-  border-radius: 6px;
-  background: transparent;
-  color: #6b7280;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    border-color 180ms ease-out,
-    color 180ms ease-out,
-    background 180ms ease-out;
-}
-
-.showAllBtn:hover,
-.showAllBtn:focus-visible {
-  border-color: hsl(var(--color-joy-500));
-  color: hsl(var(--color-joy-500));
-  background: hsl(var(--color-joy-500) / 0.04);
-  outline: none;
-}
-
-.showAllBtn:focus-visible {
-  outline: 2px solid hsl(var(--color-joy-500));
-  outline-offset: 2px;
-}
-
-/* Mobile: strong visible button */
-@media (max-width: 1023px) {
-  .showAllBtn {
-    min-height: 44px;
-    font-size: 13px;
-    border: 2px solid hsl(var(--color-joy-500));
-    color: hsl(var(--color-joy-500));
-    background: hsl(var(--color-joy-500) / 0.04);
-    border-radius: 8px;
-  }
+.chipActive {
+  border-color: #1f2937;
+  background: #1f2937;
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .subcard,
-  .subcardImage,
-  .subcardCta {
+  .chip {
     transition: none;
-  }
-  .subcard:hover {
-    transform: none;
-  }
-  .subcard:hover .subcardImage {
-    transform: none;
   }
 }

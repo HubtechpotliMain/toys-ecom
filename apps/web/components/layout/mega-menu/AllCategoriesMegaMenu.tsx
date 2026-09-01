@@ -122,8 +122,8 @@ function RightPanel() {
 interface AllCategoriesMegaMenuProps {
   /**
    * Real, live categories (with nested real subcategories) — the same data
-   * ServerDiscoveryNav fetches from /homepage/header-category-navigation to
-   * drive the horizontal category tabs, threaded down through DiscoveryNav.
+   * SiteChrome fetches from /homepage/header-category-navigation to
+   * drive the horizontal category tabs, threaded down through CategoryNavigation.
    * This used to independently source from a hardcoded CATEGORY_NAV constant
    * in lib/navigation.ts whose category labels/hrefs (e.g. "Baby Toys",
    * "Dolls") didn't match the real taxonomy, and every subcategory link in

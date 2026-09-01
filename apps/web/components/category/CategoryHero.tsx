@@ -1,11 +1,9 @@
-﻿'use client';
+'use client';
 
-import { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 import styles from './category-hero.module.css';
-import { isOptimizableImageHost } from '@/lib/image-utils';
 
 export interface CategoryHeroSubcategory {
   id: string;
@@ -18,95 +16,86 @@ interface CategoryHeroProps {
   name: string;
   description?: string | null;
   productCount: number;
-  imageUrl?: string | null;
   subcategories?: CategoryHeroSubcategory[];
   categorySlug: string;
   isFeatured?: boolean;
 }
 
-const INITIAL_SHOW = 6;
-
+/**
+ * Category page header — title, one-line description, and a horizontal
+ * subcategory chip rail.
+ *
+ * It previously rendered a "SHOP NOW" grid of 88px image cards plus a
+ * full-width dashed "Show All (43)" button, which on a phone pushed the first
+ * product row roughly a full viewport below the fold: the shopper had to
+ * scroll past a decorative block before seeing a single product. Subcategory
+ * refinement is a filter, so it now reads as one line of chips — the same
+ * navigation, a fraction of the vertical cost, and the active chip reflects
+ * the `?subcategory=` currently applied.
+ */
 export function CategoryHero({
   name,
   description,
   productCount,
-  imageUrl,
   subcategories = [],
   categorySlug,
   isFeatured = false,
 }: CategoryHeroProps) {
-  const countLabel = `${productCount.toLocaleString('en-IN')} ${productCount === 1 ? 'Product' : 'Products'}`;
-  const [showAll, setShowAll] = useState(false);
+  const searchParams = useSearchParams();
+  const activeSub = searchParams.get('subcategory');
+  const countLabel = `${productCount.toLocaleString('en-IN')} ${productCount === 1 ? 'product' : 'products'}`;
 
-  const visibleSubs = showAll ? subcategories : subcategories.slice(0, INITIAL_SHOW);
-  const hasMore = subcategories.length > INITIAL_SHOW;
+  // Preserve every other filter/sort param when switching subcategory —
+  // dropping them would silently reset the shopper's brand/price refinement.
+  const hrefFor = (slug: string | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (slug) params.set('subcategory', slug);
+    else params.delete('subcategory');
+    params.delete('page');
+    const qs = params.toString();
+    return qs ? `/categories/${categorySlug}?${qs}` : `/categories/${categorySlug}`;
+  };
 
   return (
     <header className={styles.hero}>
-      {imageUrl ? (
-        <div className={styles.accent} aria-hidden>
-          <Image src={imageUrl} alt="" fill className={styles.accentImage} unoptimized sizes="360px" />
-        </div>
-      ) : null}
-
-      <div className={styles.row}>
-        <div className={styles.copy}>
-          {isFeatured ? (
-            <p className={styles.badge}>
-              <span aria-hidden>★</span> Collection
-            </p>
-          ) : null}
+      <div className={styles.copy}>
+        {isFeatured ? (
+          <p className={styles.badge}>
+            <span aria-hidden>★</span> Collection
+          </p>
+        ) : null}
+        <div className={styles.titleRow}>
           <h1 className={styles.title}>{name}</h1>
           <p className={styles.count}>{countLabel}</p>
-          {description ? <p className={styles.subtitle}>{description}</p> : null}
         </div>
-        <div className={styles.artSpacer} aria-hidden />
+        {description ? <p className={styles.subtitle}>{description}</p> : null}
       </div>
 
       {subcategories.length > 0 ? (
-        <nav className={styles.shopNowSection} aria-label="Shop by subcategory">
-          <p className={styles.shopNowLabel}>SHOP NOW</p>
-
-          <div className={styles.subgrid}>
-            {visibleSubs.map((sub) => (
+        <nav className={styles.chipRail} aria-label="Filter by subcategory">
+          <Link
+            href={hrefFor(null)}
+            aria-current={activeSub ? undefined : 'page'}
+            className={activeSub ? styles.chip : `${styles.chip} ${styles.chipActive}`}
+          >
+            All
+          </Link>
+          {subcategories.map((sub) => {
+            const active = activeSub === sub.slug;
+            return (
               <Link
                 key={sub.id}
                 // Subcategory slugs are unique only within their parent
-                // category, not globally — linking to `/categories/{sub
-                // .slug}` as if it were its own category page always 404'd.
-                href={`/categories/${categorySlug}?subcategory=${encodeURIComponent(sub.slug)}`}
-                className={styles.subcard}
+                // category, not globally — linking to `/categories/{sub.slug}`
+                // as if it were its own category page always 404'd.
+                href={hrefFor(sub.slug)}
+                aria-current={active ? 'page' : undefined}
+                className={active ? `${styles.chip} ${styles.chipActive}` : styles.chip}
               >
-                <span className={styles.subcardMedia}>
-                  {sub.imageUrl ? (
-                    <Image
-                      src={sub.imageUrl}
-                      alt=""
-                      fill
-                      sizes="(max-width: 767px) 28vw, 120px"
-                      className={styles.subcardImage}
-                      unoptimized={!isOptimizableImageHost(sub.imageUrl)}
-                    />
-                  ) : (
-                    <span className={styles.subcardPlaceholder} aria-hidden />
-                  )}
-                </span>
-                <span className={styles.subcardName}>{sub.name}</span>
-                <span className={styles.subcardCta}>Shop Now</span>
+                {sub.name}
               </Link>
-            ))}
-          </div>
-
-          {hasMore && (
-            <button
-              type="button"
-              className={styles.showAllBtn}
-              onClick={() => setShowAll((v) => !v)}
-              aria-expanded={showAll}
-            >
-              {showAll ? 'Show Less ▲' : `Show All (${subcategories.length}) ▼`}
-            </button>
-          )}
+            );
+          })}
         </nav>
       ) : null}
     </header>

@@ -152,11 +152,15 @@
   --kj-mp-info: var(--info);
   --kj-mp-discount: var(--color-forest-500);
 
-  /* Header dimensions */
-  --kj-mp-header-h1: 48px;
-  --kj-mp-header-h2: 40px;
-  --kj-mp-header-h3: 32px;
-  --kj-mp-header-total: 120px;
+  /* Header dimensions — the ONE sticky chrome group (see Header.tsx).
+     h1: desktop logo/search row (h-20). h2: category navigation bar.
+     h3: promo strip, which scrolls away and so is NOT part of the total.
+     header-total is the sticky offset inner pages should anchor to: on
+     every page except the homepage the sticky group is the h1 row alone. */
+  --kj-mp-header-h1: 80px;
+  --kj-mp-header-h2: 44px;
+  --kj-mp-header-h3: 28px;
+  --kj-mp-header-total: 80px;
   }
 
   .dark {

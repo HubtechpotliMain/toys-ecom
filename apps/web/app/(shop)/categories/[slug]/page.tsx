@@ -193,15 +193,16 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           </p>
         ) : null}
 
-        <CategoryHero
-          name={category.name}
-          description={category.description}
-          productCount={total}
-          imageUrl={category.imageUrl}
-          subcategories={category.subcategories}
-          categorySlug={category.slug}
-          isFeatured={Boolean(category.isFeatured)}
-        />
+        <Suspense fallback={<div className="h-24" aria-hidden />}>
+          <CategoryHero
+            name={category.name}
+            description={category.description}
+            productCount={total}
+            subcategories={category.subcategories}
+            categorySlug={category.slug}
+            isFeatured={Boolean(category.isFeatured)}
+          />
+        </Suspense>
 
         <Suspense fallback={<div className="mb-3 h-11" aria-hidden />}>
           <PlpToolbar facets={facets} />

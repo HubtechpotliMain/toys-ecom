@@ -72,6 +72,12 @@ export function ProductTabs({ product }: ProductTabsProps) {
               <dd className="text-muted-foreground">{defaultVariant.mpn}</dd>
             </div>
           ) : null}
+          {product.pricing?.gstRate ? (
+            <div className="flex justify-between gap-4 border-b py-2 text-sm">
+              <dt className="font-medium">GST</dt>
+              <dd className="text-muted-foreground">{product.pricing.gstRate}% (included in price)</dd>
+            </div>
+          ) : null}
           {age ? (
             <div className="flex justify-between gap-4 border-b py-2 text-sm">
               <dt className="font-medium">Recommended age</dt>

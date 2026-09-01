@@ -1,0 +1,54 @@
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wash {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(168deg, #fffaf0 0%, #fff3d6 46%, #ffe6d2 100%);
+}
+
+.glowWarm {
+  position: absolute;
+  top: -18%;
+  right: -10%;
+  width: 62vw;
+  height: 62vw;
+  max-width: 780px;
+  max-height: 780px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 234, 0, 0.34) 0%, rgba(255, 234, 0, 0) 68%);
+}
+
+.glowCool {
+  position: absolute;
+  bottom: -22%;
+  left: -14%;
+  width: 58vw;
+  height: 58vw;
+  max-width: 720px;
+  max-height: 720px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.2) 0%, rgba(249, 115, 22, 0) 68%);
+}
+
+/* Decorative toys are desktop-only: on a phone the viewport belongs to the
+   form, and scattering vector art behind a centred card at 375px just adds
+   noise behind the input. */
+.toys {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .toys {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}

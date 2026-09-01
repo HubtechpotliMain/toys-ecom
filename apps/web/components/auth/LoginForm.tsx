@@ -11,6 +11,7 @@ import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
+import { JunctionMascot, type MascotState } from '@/components/auth/mascot/JunctionMascot';
 import { mergeCommerceOnLogin } from '@/lib/commerce-merge';
 import { queryKeys } from '@/lib/query-keys';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,6 +36,14 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
+  // Mascot state machine inputs. Purely presentational — the mascot never
+  // gates, delays or reorders anything the form does, so a dropped frame or
+  // a disabled animation can never strand sign-in (same rule as the step
+  // swap below).
+  const [focused, setFocused] = useState(false);
+  const [emailDraft, setEmailDraft] = useState('');
+  const [celebrating, setCelebrating] = useState(false);
+
   // react-hook-form's `isSubmitting` is itself a React state update, so it lags one
   // render behind an actual click — two taps inside that window both start a Server
   // Action POST to /login. One of those requests then gets aborted client-side, and
@@ -57,6 +66,8 @@ export function LoginForm() {
     handleSubmit: handleOtpSubmit,
     formState: { errors: otpErrors, isSubmitting: isOtpSubmitting },
   } = useForm<OtpInput>({ resolver: zodResolver(otpSchema) });
+
+  const emailField = registerEmail('email');
 
   const onEmailSubmit = async (data: EmailInput) => {
     if (emailSubmitLock.current) return;
@@ -114,11 +125,30 @@ export function LoginForm() {
       // auth state.
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
       await queryClient.refetchQueries({ queryKey: queryKeys.me, exact: true });
+      // Purely a visual beat. router.push fires on the very next line either
+      // way — the celebration never delays or gates the navigation.
+      setCelebrating(true);
       router.push(redirect);
     } else {
       setError(res.error || 'Invalid OTP');
     }
   };
+
+  const emailLooksValid = emailSchema.safeParse({ email: emailDraft }).success;
+
+  const mascotState: MascotState = celebrating
+    ? 'success'
+    : isEmailSubmitting || isOtpSubmitting
+      ? 'loading'
+      : error
+        ? 'error'
+        : step === 'otp' || emailLooksValid
+          ? 'valid'
+          : emailDraft.length > 0
+            ? 'typing'
+            : focused
+              ? 'focus'
+              : 'idle';
 
   return (
     <motion.div
@@ -127,14 +157,21 @@ export function LoginForm() {
       transition={{ duration: 0.35 }}
       className="w-full max-w-md"
     >
-      <Card className="border-0 shadow-lg">
-        <CardHeader className="space-y-3">
+      {/* MascotLayer — above the card so the mobile reading order is
+          brand → mascot → form, and the email input stays near the top of
+          the viewport where the keyboard will not cover it. */}
+      <JunctionMascot state={mascotState} className="mx-auto mb-[-18px] w-40 sm:w-48" />
+
+      <Card className="relative border-0 shadow-[0_18px_48px_-24px_rgba(17,24,39,0.35)]">
+        <CardHeader className="space-y-2 pb-4">
           <div className="flex justify-center">
-            <BrandLogoLink height={48} />
+            <BrandLogoLink height={40} />
           </div>
-          <CardTitle className="text-2xl text-center">Welcome back</CardTitle>
+          <CardTitle className="text-center text-2xl">
+            {step === 'email' ? 'Welcome to the Junction' : 'Check your inbox'}
+          </CardTitle>
           <CardDescription className="text-center">
-            {step === 'email' 
+            {step === 'email'
               ? 'Sign in or create an account with your email.'
               : `Enter the 6-digit code sent to ${email}`}
           </CardDescription>
@@ -157,7 +194,25 @@ export function LoginForm() {
               >
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" autoComplete="email" {...registerEmail('email')} placeholder="you@example.com" />
+                  {/* register() supplies its own onChange/onBlur — they must be
+                      called first, then the mascot state updated, never replaced. */}
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    {...emailField}
+                    onFocus={() => setFocused(true)}
+                    onChange={(e) => {
+                      void emailField.onChange(e);
+                      setEmailDraft(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    onBlur={(e) => {
+                      void emailField.onBlur(e);
+                      setFocused(false);
+                    }}
+                  />
                   {emailErrors.email && (
                     <p className="text-sm text-destructive">{emailErrors.email.message}</p>
                   )}
