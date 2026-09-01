@@ -182,6 +182,32 @@ describeIfDb('CatalogRepository — filter correctness (real DB)', () => {
     // apps/api catalog.service.ts getCategory() calls this exact repository
     // method with categoryId set — verifying it here covers both /products
     // and /categories/[slug] with one assertion, since they share this code path.
+    //
+    // The full filter set has to be passed for the result to be comparable to
+    // the combined-filter test above. This previously sent only inStockOnly +
+    // discountBucket while still asserting the four-filter answer, so it failed
+    // against a real database: `wrongAge` (22.2% off, in stock) and
+    // `wrongPrice` (25% off, in stock) both legitimately satisfy those two
+    // filters, and only the age and price predicates exclude them.
+    const rows = await repo.listProducts({
+      categoryId,
+      limit: 50,
+      offset: 0,
+      ageMinMonths: 36,
+      ageMaxMonths: 60,
+      minPrice: 500,
+      maxPrice: 1000,
+      discountBucket: '30',
+      inStockOnly: true,
+    });
+    expect(rows.map((r) => r.id)).toEqual([PRODUCT_IDS.allMatch]);
+  });
+
+  it('applies each filter independently rather than only in combination', async () => {
+    // Guards the opposite mistake to the one above: a predicate that silently
+    // does nothing would still pass the combined test if the other three
+    // filters happened to narrow the set on their own. With only stock and
+    // discount applied, everything in stock and discounted must come back.
     const rows = await repo.listProducts({
       categoryId,
       limit: 50,
@@ -189,6 +215,8 @@ describeIfDb('CatalogRepository — filter correctness (real DB)', () => {
       inStockOnly: true,
       discountBucket: '30',
     });
-    expect(rows.map((r) => r.id)).toEqual([PRODUCT_IDS.allMatch]);
+    expect(rows.map((r) => r.id).sort()).toEqual(
+      [PRODUCT_IDS.allMatch, PRODUCT_IDS.wrongAge, PRODUCT_IDS.wrongPrice].sort(),
+    );
   });
 });
