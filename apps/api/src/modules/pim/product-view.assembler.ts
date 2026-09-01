@@ -5,6 +5,7 @@ import {
   attributes,
   brands,
   categories,
+  subcategories,
   collectionProducts,
   productSpecifications,
   productVariants,
@@ -70,15 +71,19 @@ export class ProductViewAssembler {
       .limit(1);
     if (!p) throw new NotFoundException('Product not found');
 
-    // category/brand are both independent lookups off `p` — were sequential
-    // awaits (2 round-trips) even though neither depends on the other.
-    const [[category], brandRows] = await Promise.all([
+    // category/brand/subcategory are all independent lookups — resolved in one
+    // parallel round-trip instead of sequential awaits.
+    const [[category], brandRows, subcategoryRows] = await Promise.all([
       this.db.select().from(categories).where(eq(categories.id, p.categoryId)).limit(1),
       p.brandId
         ? this.db.select().from(brands).where(eq(brands.id, p.brandId)).limit(1)
         : Promise.resolve([]),
+      p.subcategoryId
+        ? this.db.select().from(subcategories).where(eq(subcategories.id, p.subcategoryId)).limit(1)
+        : Promise.resolve([]),
     ]);
     const brand = brandRows[0] ?? null;
+    const subcategory = subcategoryRows[0] ?? null;
 
     const [ext, seo, compliance, contentRows, gifting, searchMeta, attrValues, intel, resolvedMediaMap] =
       await Promise.all([
@@ -247,6 +252,9 @@ export class ProductViewAssembler {
         category: category
           ? { id: category.id, name: category.name, slug: category.slug, parentId: category.parentId }
           : { id: p.categoryId, name: 'Category', slug: 'category' },
+        subcategory: subcategory
+          ? { id: subcategory.id, name: subcategory.name, slug: subcategory.slug, parentId: category?.id ?? null }
+          : null,
         collectionIds: collections.map((c) => c.collectionId),
         productTypeId: ext?.productTypeId,
         familyId: ext?.familyId,

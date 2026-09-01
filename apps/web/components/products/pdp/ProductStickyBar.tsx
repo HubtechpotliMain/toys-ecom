@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart, Zap } from 'lucide-react';
 import { Button } from '@repo/ui/button';
@@ -17,24 +16,12 @@ interface ProductStickyBarProps {
 export function ProductStickyBar({ product, selectedVariantId }: ProductStickyBarProps) {
   const router = useRouter();
   const { addItem, isAdding } = useCart();
-  const [visible, setVisible] = useState(false);
   const variant = product.variants.find((v) => v.id === selectedVariantId);
   const { price } = getDisplayPrice(product, variant);
 
-  useEffect(() => {
-    const target = document.getElementById('product-buy-box');
-    if (!target) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setVisible(!entry?.isIntersecting);
-      },
-      { threshold: 0.1 },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, []);
-
-  if (!visible || !variantInStock(variant)) return null;
+  // Always show on mobile — Buy Now + Add to Cart should never need scrolling
+  // (Amazon / Flipkart style: CTAs are permanently visible at bottom)
+  if (!variantInStock(variant)) return null;
 
   const handleAdd = () => {
     addItem({ variantId: selectedVariantId, quantity: 1 });

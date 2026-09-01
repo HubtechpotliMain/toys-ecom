@@ -854,10 +854,12 @@
   }
 
   .title {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.35;
-    min-height: calc(1.35em * 2);
+    /* Smaller, lighter weight — cleaner enterprise look (Amazon/Flipkart style) */
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.4;
+    min-height: calc(1.4em * 2);
+    letter-spacing: 0;
   }
 
   .priceCurrent {

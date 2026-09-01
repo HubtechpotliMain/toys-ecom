@@ -38,15 +38,17 @@ export function Header({ discoveryNav }: { discoveryNav?: React.ReactNode }) {
         <HeaderDesktop discoveryNav={isHomepage ? discoveryNav : null} />
       </header>
 
-      {/* ── Mobile homepage: full header — logo scrolls, search sticks ── */}
+      {/* ── Mobile homepage: full header — logo scrolls, search sticks ──
+           HeaderMobile returns a Fragment so its two children are siblings here,
+           not inside a common bounded parent. The sticky search tier therefore
+           sticks to the viewport root (SiteChrome's min-h-screen container)
+           rather than being bounded by a small header wrapper. */}
       {isHomepage && (
         <>
-          <header className="lg:hidden" aria-label="Site header">
-            <HeaderMobile
-              onOpenMenu={() => setMobileOpen(true)}
-              discoveryNav={discoveryNav}
-            />
-          </header>
+          <HeaderMobile
+            onOpenMenu={() => setMobileOpen(true)}
+            discoveryNav={discoveryNav}
+          />
           <MobileNavHost open={mobileOpen} onClose={() => setMobileOpen(false)} />
         </>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Expand, Play } from 'lucide-react';
@@ -27,10 +27,22 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
   const [fullscreen, setFullscreen] = useState(false);
   const [zooming, setZooming] = useState(false);
   const current = slides[active];
+  const touchStartX = useRef<number | null>(null);
 
   const go = useCallback((dir: -1 | 1) => {
     setActive((i) => (i + dir + slides.length) % slides.length);
   }, [slides.length]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+    if (Math.abs(dx) >= 40) go(dx < 0 ? 1 : -1);
+    touchStartX.current = null;
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,6 +101,8 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
           className="group relative -mx-4 aspect-square overflow-hidden bg-white md:mx-0 md:rounded-2xl md:bg-surface-mist"
           onMouseEnter={() => setZooming(true)}
           onMouseLeave={() => setZooming(false)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
         >
           <AnimatePresence mode="wait">
             <motion.div
@@ -140,11 +154,12 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
 
           {slides.length > 1 && (
             <>
+              {/* Arrow buttons hidden on mobile — swipe with finger instead (touch handlers above) */}
               <button
                 type="button"
                 aria-label="Previous image"
                 onClick={() => go(-1)}
-                className="absolute left-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur"
+                className="absolute left-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur md:grid"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -152,7 +167,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                 type="button"
                 aria-label="Next image"
                 onClick={() => go(1)}
-                className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur"
+                className="absolute right-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur md:grid"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

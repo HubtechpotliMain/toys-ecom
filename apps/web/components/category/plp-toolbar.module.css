@@ -34,7 +34,8 @@
 /* Mobile: prominent sticky bar */
 .mobileSticky {
   position: sticky;
-  top: var(--kj-mp-header-total, 4rem);
+  /* MobileInnerHeader is h-14 = 3.5rem (56px); override fallback from 4rem */
+  top: 3.5rem;
   z-index: 30;
   margin: 10px -16px 14px;
   background: #ffffff;
