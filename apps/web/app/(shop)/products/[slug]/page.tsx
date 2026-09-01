@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     const res = await catalogApi.getProduct(slug, token, guestId);
     data = res.data ?? undefined;
   } catch (err) {
-    // Confirmed 404 from the API → hard 404; other errors → graceful noindex fallback
+    // Confirmed 404 from the API → hard 404; other errors → graceful fallback
     if (err instanceof ApiClientError && err.status === 404) notFound();
     return fallbackMeta('Product Not Found');
   }

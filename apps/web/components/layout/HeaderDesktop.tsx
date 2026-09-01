@@ -1,7 +1,7 @@
 'use client';
 
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
-import { HeaderSearch } from '@/components/layout/HeaderSearch';
+import { HeaderSearchInline } from '@/components/layout/HeaderSearchInline';
 import { HeaderWishlist } from '@/components/commerce/HeaderWishlist';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
 import { ProfileMenu } from '@/components/layout/ProfileMenu';
@@ -32,7 +32,9 @@ export function HeaderDesktop() {
       <div className="container mx-auto flex h-20 items-center gap-mp-11 px-mp-9">
         <BrandLogoLink size="desktop" priority className="shrink-0" />
 
-        <HeaderSearch className="max-w-[680px] flex-1" />
+        {/* A real input with its suggestions anchored beneath it — desktop
+            has the room, so search never leaves the page you are on. */}
+        <HeaderSearchInline className="max-w-[680px] flex-1" />
 
         <div className="flex shrink-0 items-center gap-mp-10">
           <HeaderLocationButton />

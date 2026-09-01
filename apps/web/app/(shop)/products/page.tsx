@@ -43,15 +43,15 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
       firstParam(sp.inStock),
   );
 
-  // Filtered/searched views duplicate the dedicated category/brand/search pages —
-  // keep them out of the index but still crawlable so filters remain discoverable.
-  // The unfiltered listing is indexable; only page 1 is treated as canonical for it.
+  // Filtered views are de-duplicated by canonical, not by a robots directive:
+  // a facet view points its canonical at the unfiltered listing, so search
+  // consolidates it there instead of dropping it. Only page 1 of the
+  // unfiltered listing is canonical to itself.
   return buildMetadata({
     pageType: 'page',
     title: 'All Products',
     description: 'Browse our full collection of quality toys for kids of all ages.',
-    canonicalPath: page > 1 ? `/products?page=${page}` : '/products',
-    noindex: hasFacetFilter,
+    canonicalPath: hasFacetFilter || page === 1 ? '/products' : `/products?page=${page}`,
   }, { title: 'All Products', description: 'Browse our full collection of quality toys for kids of all ages.' });
 }
 
@@ -156,12 +156,31 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         </Suspense>
       </div>
 
-      <div className="flex gap-6 lg:mt-6">
-        <Suspense fallback={null}>
-          <FilterSidebar brands={facets.brands} ages={facets.ages} />
-        </Suspense>
+      {/*
+        Same two-column shape the category PLP uses (see
+        components/category/category-plp.module.css): a fixed 260px rail and a
+        `minmax(0, 1fr)` main column.
 
-        <div className="flex-1">
+        This used to be `flex gap-6` with an unsized sidebar (`width: 100%`)
+        next to a `flex-1` main column. Nothing pinned the split — the sidebar
+        asked for the full row and the grid only held its ground because the
+        product card's clamped title gave it a wide min-content floor. Remove
+        the clamp and the sidebar swallowed ~80% of the row, wrapping titles
+        one character per line. An explicit track sizes the rail directly, and
+        `minmax(0, …)` stops the grid's content from feeding back into it.
+
+        Below lg the rail is hidden: the filter bar above opens the same
+        filters in a drawer, and the sidebar was otherwise rendering as a
+        squashed strip beside the product grid on phones.
+      */}
+      <div className="mt-4 lg:mt-6 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <aside className="hidden lg:block" aria-label="Product filters">
+          <Suspense fallback={null}>
+            <FilterSidebar brands={facets.brands} ages={facets.ages} />
+          </Suspense>
+        </aside>
+
+        <div className="min-w-0">
           <Suspense fallback={null}>
             <ActiveFilters brands={facets.brands} ages={facets.ages} />
           </Suspense>

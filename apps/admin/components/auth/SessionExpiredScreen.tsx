@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
@@ -12,7 +11,6 @@ import { useSessionManager } from '@/lib/session-manager';
 const COUNTDOWN_SEC = 8;
 
 export function SessionExpiredScreen() {
-  const router = useRouter();
   const session = useSessionManager();
   const [seconds, setSeconds] = useState(COUNTDOWN_SEC);
   const [paused, setPaused] = useState(false);
@@ -20,15 +18,31 @@ export function SessionExpiredScreen() {
   const returnTo = sanitizeAdminRedirect(session.returnTo);
   const signInHref = `/login?redirect=${encodeURIComponent(returnTo)}&reason=session_expired`;
 
+  /**
+   * A FULL page load, not router.replace().
+   *
+   * The dead session's `admin_refresh_token` is httpOnly, so only the server
+   * can delete it — middleware.ts does that when it sees
+   * `reason=session_expired`. A client-side replace() resolves the middleware
+   * response inside the router instead of navigating, which is how pressing
+   * Sign In ended up at /dashboard?redirect=…&reason=session_expired: the
+   * router applied the middleware's bounce but kept the query it started with,
+   * and the sign-in page was never reached at all. A document navigation makes
+   * the browser follow the response for real, cookies and address bar included.
+   */
+  const goToSignIn = useCallback(() => {
+    window.location.assign(signInHref);
+  }, [signInHref]);
+
   useEffect(() => {
     if (paused) return;
     if (seconds <= 0) {
-      router.replace(signInHref);
+      goToSignIn();
       return;
     }
     const t = setTimeout(() => setSeconds((s) => s - 1), 1_000);
     return () => clearTimeout(t);
-  }, [seconds, paused, router, signInHref]);
+  }, [seconds, paused, goToSignIn]);
 
   return (
     <div
@@ -49,7 +63,7 @@ export function SessionExpiredScreen() {
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Button className="w-full" onClick={() => router.replace(signInHref)} data-testid="session-expired-sign-in">
+          <Button className="w-full" onClick={goToSignIn} data-testid="session-expired-sign-in">
             Sign In
           </Button>
           <p className="text-center text-xs text-muted-foreground">

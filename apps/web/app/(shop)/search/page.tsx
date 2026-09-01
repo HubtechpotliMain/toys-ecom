@@ -38,9 +38,7 @@ async function loadBrandFacet() {
   }
 }
 
-// Internal search results are noindexed regardless of query — Google explicitly
-// discourages indexing site-search result pages, and every ?q= value is a
-// near-infinite, low-value duplicate of the underlying catalog.
+// Search result metadata. Like every other page here it emits index,follow.
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
   const { q } = await searchParams;
   return searchMeta(q?.trim());

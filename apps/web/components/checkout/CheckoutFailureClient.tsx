@@ -21,8 +21,6 @@ export function CheckoutFailureClient() {
   const stillPending = params.get('pending') === '1';
   const orderId = useCheckoutStore((s) => s.orderId);
   const guestEmail = useCheckoutStore((s) => s.guestEmail);
-  const buyNowVariantId = useCheckoutStore((s) => s.buyNowVariantId);
-  const buyNowQuantity = useCheckoutStore((s) => s.buyNowQuantity);
   const [retrying, setRetrying] = useState(false);
 
   const retryPayment = async () => {
@@ -37,9 +35,14 @@ export function CheckoutFailureClient() {
     try {
       const token = clientAuth.getAccessToken();
       const guestId = clientAuth.ensureGuestId();
-      const session = await paymentApi.createSession(orderId, guestEmail || undefined, buyNowVariantId || undefined, buyNowQuantity || undefined, token, guestId);
+      const session = await paymentApi.createSession(orderId, guestEmail || undefined, token, guestId);
       if (session.data?.paymentSessionId) {
-        const mode = process.env.NEXT_PUBLIC_CASHFREE_ENV === 'production' ? 'production' : 'sandbox';
+        // The SDK mode MUST match the environment the session was created in,
+        // or Cashfree rejects it with `payment_session_id_invalid`. Trust the
+        // backend-reported env; the public env var is only a fallback.
+        const mode =
+          session.data.paymentEnv ??
+          (process.env.NEXT_PUBLIC_CASHFREE_ENV === 'production' ? 'production' : 'sandbox');
         const { load } = await import('@cashfreepayments/cashfree-js');
         const cashfree = await load({ mode });
         await cashfree.checkout({ paymentSessionId: session.data.paymentSessionId, redirectTarget: '_modal' });

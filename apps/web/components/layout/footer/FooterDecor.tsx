@@ -41,24 +41,33 @@ export function FooterTrainMarquee() {
             'repeating-linear-gradient(90deg, #0B1220 0 16px, transparent 16px 26px)',
         }}
       />
-      {reduce ? (
-        <TrainSvg className="absolute left-1/2 top-1/2 h-7 w-auto -translate-x-1/2 -translate-y-1/2" />
-      ) : (
-        <motion.div
-          className="absolute top-1/2 will-change-transform"
-          style={{ y: '-50%' }}
-          initial={{ x: '-12%' }}
-          animate={{ x: '112vw' }}
-          transition={{
-            duration: 18,
-            ease: 'linear',
-            repeat: Infinity,
-            repeatDelay: 8,
-          }}
-        >
-          <TrainSvg className="h-7 w-auto" />
-        </motion.div>
-      )}
+      {/*
+        One element tree AND one initial transform for both motion preferences,
+        never a `reduce ? A : B` swap.
+
+        useReducedMotion() returns null during SSR and its real value after
+        mount. Branching on it rendered a bare <svg> on the server and a
+        <div><svg></div> on the client — a hydration mismatch that threw away
+        and re-rendered the whole footer subtree on every page showing it.
+        `initial` has to match for the same reason: it is serialised into the
+        SSR style attribute, so it cannot depend on a value the server does not
+        have. Only `animate`/`transition` vary, and those run after mount —
+        reduced motion parks the train mid-bar instantly instead of driving it
+        across.
+      */}
+      <motion.div
+        className="absolute top-1/2 will-change-transform"
+        style={{ y: '-50%' }}
+        initial={{ x: '-12%' }}
+        animate={reduce ? { x: '50vw' } : { x: '112vw' }}
+        transition={
+          reduce
+            ? { duration: 0 }
+            : { duration: 18, ease: 'linear', repeat: Infinity, repeatDelay: 8 }
+        }
+      >
+        <TrainSvg className="h-7 w-auto" />
+      </motion.div>
     </div>
   );
 }

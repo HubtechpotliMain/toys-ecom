@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -47,6 +48,16 @@ export class UpsertComplianceDto {
   @IsOptional() @IsObject() extra?: Record<string, unknown>;
 }
 
+/**
+ * Collapses any robots directive to `index,follow`. Exported so the AI SEO
+ * service and anything else writing this column can reuse the exact rule.
+ */
+export function normalizeRobots(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') return null;
+  return /noindex|nofollow|none/i.test(value) ? 'index,follow' : value;
+}
+
 export class UpsertSeoDto {
   @IsOptional() @IsString() @MaxLength(255) metaTitle?: string | null;
   @IsOptional() @IsString() metaDescription?: string | null;
@@ -56,7 +67,22 @@ export class UpsertSeoDto {
   @IsOptional() @IsString() ogDescription?: string | null;
   @IsOptional() @IsString() ogImageUrl?: string | null;
   @IsOptional() @IsString() @MaxLength(40) twitterCard?: string | null;
-  @IsOptional() @IsString() @MaxLength(120) robots?: string | null;
+  /**
+   * Normalised on write: any `noindex` / `nofollow` token is stripped and the
+   * value collapses to `index,follow`.
+   *
+   * A single product saved with `noindex` — by hand, or by the AI SEO
+   * generator hallucinating one — silently disappears from search with
+   * nothing in the storefront to show for it, and nobody notices for weeks.
+   * The storefront ignores this field entirely (see productMeta() in
+   * apps/web/lib/seo-engine.ts); sanitising it here means the stored data
+   * cannot disagree with what is actually served either.
+   */
+  @IsOptional()
+  @Transform(({ value }) => normalizeRobots(value))
+  @IsString()
+  @MaxLength(120)
+  robots?: string | null;
   @IsOptional() @IsBoolean() generatedByAi?: boolean;
 }
 

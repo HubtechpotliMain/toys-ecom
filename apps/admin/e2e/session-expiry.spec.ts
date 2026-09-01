@@ -36,6 +36,36 @@ test.describe('Admin session expiry UX', () => {
     });
   });
 
+  /**
+   * Regression: pressing Sign In on the Session Expired screen landed the user
+   * on /dashboard?redirect=…&reason=session_expired instead of the sign-in
+   * form. An expired session leaves admin_refresh_token in the browser (it is
+   * httpOnly, so nothing client-side can remove it), middleware read the mere
+   * presence of that cookie as "signed in", and bounced every arrival at
+   * /login back to the dashboard — which re-detected the dead session and sent
+   * the user straight back. `reason=session_expired` now opts out of that
+   * bounce.
+   */
+  test('stale refresh cookie does not bounce a session-expired arrival to dashboard', async ({
+    context,
+    page,
+  }) => {
+    await context.addCookies([
+      {
+        name: 'admin_refresh_token',
+        value: 'stale-but-still-present',
+        domain: 'localhost',
+        path: '/',
+      },
+    ]);
+    await page.goto('/login?redirect=%2Fproduct-dashboard&reason=session_expired');
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/redirect=/);
+    await expect(page.locator('input[type="password"]').first()).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
   test('authenticated hard expiry shows Session Expired and returns after login', async ({
     page,
   }) => {

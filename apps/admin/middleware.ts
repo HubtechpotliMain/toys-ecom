@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server';
 const PUBLIC_PATHS = ['/login'];
 const PRESENCE_COOKIE = 'admin_presence';
 const LEGACY_SESSION_COOKIE = 'admin_session';
+const REFRESH_COOKIE = 'admin_refresh_token';
 
 function clearPresenceCookies(res: NextResponse) {
   res.cookies.set(PRESENCE_COOKIE, '', { path: '/', maxAge: 0 });
@@ -11,8 +12,8 @@ function clearPresenceCookies(res: NextResponse) {
 }
 
 export function middleware(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
-  const refresh = request.cookies.get('admin_refresh_token')?.value;
+  const { pathname, search, searchParams } = request.nextUrl;
+  const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
   const presence =
     request.cookies.get(PRESENCE_COOKIE)?.value ||
     request.cookies.get(LEGACY_SESSION_COOKIE)?.value;
@@ -20,6 +21,29 @@ export function middleware(request: NextRequest) {
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
   if (isPublic) {
+    // The app itself has decided this session is dead and sent the user here
+    // to sign in again. Middleware cannot verify a refresh token — it can only
+    // see that the COOKIE still exists — so without this check the presence of
+    // an expired-but-not-yet-deleted admin_refresh_token bounced every such
+    // arrival straight back to /dashboard, which re-detected the dead session
+    // and sent them here again. That is the loop behind:
+    //
+    //   Session Expired → [Sign In] → /dashboard?reason=session_expired
+    //
+    // Signing in overwrites the stale refresh cookie, so it is deliberately
+    // NOT deleted here — deleting it would also delete the FRESH one if this
+    // middleware ran again (a prefetch, a reload) after a successful login on
+    // this very URL. Only the presence hint is cleared.
+    //
+    // Gated on `reason` alone, not on the presence of `redirect`: a signed-in
+    // admin following a stale /login?redirect=… link should still be bounced
+    // to the dashboard rather than dumped on a sign-in form.
+    if (searchParams.get('reason') === 'session_expired') {
+      const res = NextResponse.next();
+      clearPresenceCookies(res);
+      return res;
+    }
+
     // Only bounce away from login when a REAL refresh session exists.
     if (refresh) {
       return NextResponse.redirect(new URL('/dashboard', request.url));

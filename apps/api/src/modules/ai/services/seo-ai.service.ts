@@ -4,6 +4,7 @@ import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { normalizeSeoMetaFields } from '../gateway/parse-ai-json';
 import { AiContentService } from './ai-content.service';
 import { ProviderManagerService } from '../providers/provider-manager.service';
+import { normalizeRobots } from '../../pim/dto/pim-write.dto';
 
 export type SeoMetaField =
   | 'meta_title'
@@ -188,7 +189,12 @@ Example: {"meta_title":"...","meta_description":"...","focus_keyword":"...","can
       fields.includes('og_title') ? normalized.og_title || metaTitle : undefined;
     const ogDescription =
       fields.includes('og_description') ? normalized.og_description || metaDescription : undefined;
-    const robots = fields.includes('robots') ? normalized.robots || 'index,follow' : undefined;
+    // Run the model's suggestion through the same normaliser the write DTO
+    // uses — an LLM asked for a robots directive will occasionally volunteer
+    // "noindex, nofollow" for a perfectly ordinary product.
+    const robots = fields.includes('robots')
+      ? (normalizeRobots(normalized.robots) ?? 'index,follow')
+      : undefined;
     const twitterCard =
       fields.includes('twitter_card') ? normalized.twitter_card || 'summary_large_image' : undefined;
 

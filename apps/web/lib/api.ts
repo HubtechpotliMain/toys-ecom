@@ -346,12 +346,23 @@ export const checkoutApi = {
 };
 
 export const paymentApi = {
-  createSession: (orderId: string, guestEmail?: string, buyNowVariantId?: string, buyNowQuantity?: number, token?: string | null, guestId?: string | null) =>
+  /**
+   * Deliberately sends ONLY `guestEmail`.
+   *
+   * The API's SessionDto whitelists that single field and the global
+   * ValidationPipe runs with `forbidNonWhitelisted: true`, so the
+   * `buyNowVariantId` / `buyNowQuantity` this used to attach made every Buy
+   * Now payment fail with a bare "Validation failed" the moment the shopper
+   * pressed Pay. They are not merely unused server-side, they are refused on
+   * purpose: the amount charged comes solely from the stored order row, so no
+   * cart/pricing input may travel with the session request.
+   */
+  createSession: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) =>
         apiFetch<PaymentSessionResponse>(`/payments/session/${orderId}`, {
           method: 'POST',
-          body: { guestEmail, buyNowVariantId, buyNowQuantity },
+          body: guestEmail ? { guestEmail } : {},
           token: t,
           guestId: g,
         }),

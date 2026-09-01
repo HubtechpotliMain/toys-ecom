@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SeoRepository } from '../seo.repository';
+import { normalizeRobots } from '../../pim/dto/pim-write.dto';
 
 export interface MetaContext {
   entityType: string;
@@ -75,12 +76,16 @@ export class MetaEngineService {
       twitterTitle: o?.twitterTitle ?? ogTitle,
       twitterDescription: o?.twitterDescription ?? ogDescription,
       twitterImage: o?.twitterImage ?? o?.ogImageUrl ?? null,
-      robots: o?.robots ?? t?.robotsDefault ?? 'index,follow',
+      // Always index,follow. Both the per-page override and the site-wide
+      // default are normalised, so a stored noindex can never reach a page.
+      robots: normalizeRobots(o?.robots ?? t?.robotsDefault) ?? 'index,follow',
       keywords: o?.keywords ?? null,
       author: o?.author ?? siteTitle,
       lang: o?.lang ?? 'en',
-      noindex: o?.noindex ?? false,
-      nofollow: o?.nofollow ?? false,
+      // Kept in the shape for compatibility with stored records, but pinned:
+      // nothing this app serves is withheld from search.
+      noindex: false,
+      nofollow: false,
       priority: String(o?.priority ?? t?.priorityDefault ?? '0.5'),
       changeFrequency: o?.changeFrequency ?? t?.changeFreqDefault ?? 'weekly',
     };

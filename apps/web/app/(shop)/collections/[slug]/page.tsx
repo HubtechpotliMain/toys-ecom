@@ -38,8 +38,7 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
   // comment requires) instead of a hand-rolled object — the hand-rolled
   // version never set og:image/twitter, so every collection page rendered
   // a blank social-share card. buildMetadata() falls back to a real default
-  // OG image when no collection-specific one is available, and consistently
-  // noindexes the not-found case like every other page type.
+  // OG image when no collection-specific one is available.
   if (!landing) return fallbackMeta('Collection Not Found');
 
   return collectionMeta({

@@ -97,7 +97,7 @@ export async function apiFetch<T>(
 
   if (!response.ok || !json.success) {
     throw new ApiClientError(
-      json.error?.message ?? `Request failed with status ${response.status}`,
+      describeApiError(json.error, response.status),
       response.status,
       json.error?.code,
       json.error?.details,
@@ -105,6 +105,28 @@ export async function apiFetch<T>(
   }
 
   return json;
+}
+
+/**
+ * The API's exception filter collapses every field-level failure into the bare
+ * string "Validation failed" and moves the real cause into `details`. Surfacing
+ * only the former left shoppers (and us) staring at an unactionable message at
+ * the worst possible moment — the Pay button. Fold the details back in.
+ */
+function describeApiError(
+  error: ApiResponse<unknown>['error'] | undefined,
+  status: number,
+): string {
+  const base = error?.message ?? `Request failed with status ${status}`;
+  const details = error?.details;
+  if (!Array.isArray(details) || details.length === 0) return base;
+  const parts = details
+    .map((d) => {
+      const field = d?.field && d.field !== 'general' ? `${d.field}: ` : '';
+      return d?.message ? `${field}${d.message}` : null;
+    })
+    .filter((v): v is string => Boolean(v));
+  return parts.length > 0 ? `${base} — ${parts.join('; ')}` : base;
 }
 
 export function getApiUrl(): string {

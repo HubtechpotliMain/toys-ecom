@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@repo/ui/button';
 
-// HTTP 404 is already set by Next.js when this boundary activates.
-// The explicit noindex below guards against edge cases (cached CDN responses,
-// less-sophisticated bots) that may not respect the status code alone.
+// HTTP 404 is already set by Next.js when this boundary activates; the status
+// code is what keeps this page out of the index. No robots directive is set
+// anywhere in this app — see lib/seo-engine.ts.
 //
 // `title` must be `{ absolute: ... }`, not a plain string — the root
 // layout's title template ('%s | Khilona Junction') appends the site name
@@ -14,7 +14,6 @@ import { Button } from '@repo/ui/button';
 // already applies everywhere else in the app.
 export const metadata: Metadata = {
   title: { absolute: 'Page Not Found | Khilona Junction' },
-  robots: { index: false, follow: false },
 };
 
 export default function NotFound() {

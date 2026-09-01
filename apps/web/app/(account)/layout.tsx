@@ -1,11 +1,6 @@
-import type { Metadata } from 'next';
 import { AccountSidebar } from '@/components/account/AccountSidebar';
 import { SiteChrome } from '@/components/layout/SiteChrome';
 import { RequireAuth } from '@/components/auth/RequireAuth';
-
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (

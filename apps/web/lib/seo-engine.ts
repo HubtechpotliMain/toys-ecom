@@ -32,10 +32,15 @@ export interface SeoContext {
   canonicalPath?: string | null;
   /** OG image URL (absolute or relative) */
   ogImageUrl?: string | null;
-  /** Robots directive */
-  robots?: string | null;
-  /** Whether this page should be noindexed */
-  noindex?: boolean;
+  /**
+   * There is deliberately NO robots/noindex knob here.
+   *
+   * Every page this site serves is meant to be indexable, and a single
+   * misplaced `noindex` is invisible in the UI while silently removing a page
+   * from search entirely. Keeping the directive out of the context type means
+   * no call site can reintroduce one by accident. buildMetadata() emits a
+   * fixed `index,follow` below.
+   */
   /** Extra OpenGraph fields */
   og?: {
     title?: string | null;
@@ -253,9 +258,8 @@ export function buildMetadata(
       ? twitterCardRaw
       : 'summary_large_image';
 
-  const robotsDirective = ctx.noindex
-    ? 'noindex,nofollow'
-    : (ctx.robots ?? 'index,follow');
+  // Fixed, not derived. See the note on SeoContext above.
+  const robotsDirective = 'index,follow';
 
   const metadata: Metadata = {
     // `absolute` bypasses the root layout's `%s | Khilona Junction` title
@@ -309,6 +313,12 @@ export function productMeta(product: {
   ogImageUrl?: string | null;
   ogTitle?: string | null;
   ogDescription?: string | null;
+  /**
+   * Accepted (the PIM stores one per product) but deliberately NOT forwarded
+   * to buildMetadata — a stored `noindex` on a live product silently removes
+   * it from search with nothing in the storefront to show for it. Every page
+   * emits `index,follow`.
+   */
   robots?: string | null;
   focusKeyword?: string | null;
   keywords?: string | null;
@@ -336,7 +346,6 @@ export function productMeta(product: {
       // rather than being trusted as-is.
       canonicalPath: resolveCanonical(product.canonicalUrl, `/products/${product.slug}`),
       ogImageUrl: product.ogImageUrl ?? product.imageUrl,
-      robots: product.robots,
       keywords,
       og: {
         type: 'product',
@@ -372,8 +381,9 @@ export function categoryMeta(category: {
   /** Current pagination page (1-based). Page 2+ gets its own self-referential canonical
    *  instead of collapsing into page 1, so deeper category pages remain indexable. */
   page?: number;
-  /** True when a facet filter (brand/age/price) is active — these are noindexed since
-   *  they're subsets of the base category page rather than distinct content. */
+  /** True when a facet filter (brand/age/price) is active. Facet views keep
+   *  the base category's canonical, which is what de-duplicates them for
+   *  search — they are no longer noindexed. */
   hasFacetFilter?: boolean;
 }): Metadata {
   const basePath = category.exploreCanonicalPath ?? `/categories/${category.slug}`;
@@ -387,7 +397,6 @@ export function categoryMeta(category: {
       description: category.metaDescription ?? category.description,
       canonicalPath,
       ogImageUrl: category.imageUrl,
-      noindex: category.hasFacetFilter,
     },
     { name: category.name },
   );
@@ -490,10 +499,7 @@ export function policyMeta(policy: {
 }
 
 export function searchMeta(query?: string): Metadata {
-  if (!query) {
-    return buildMetadata({ pageType: 'search', noindex: true }, { query: '' });
-  }
-  return buildMetadata({ pageType: 'search', noindex: true }, { query });
+  return buildMetadata({ pageType: 'search' }, { query: query ?? '' });
 }
 
 export function exploreMeta(dimension: {
@@ -522,11 +528,8 @@ export function giftFinderMeta(): Metadata {
 /** Fallback for pages with no specific data */
 /**
  * Used exclusively for "not found" / fetch-failure fallbacks (every call site
- * across the app is a `return fallbackMeta('X Not Found')` catch branch) — so
- * it noindexes by default. Confirmed live: without this, a transient fetch
- * failure rendered a real product as "Product Not Found" with HTTP 200 and
- * index,follow robots, making it eligible for indexing as thin/duplicate content.
+ * across the app is a `return fallbackMeta('X Not Found')` catch branch).
  */
 export function fallbackMeta(title: string, description?: string): Metadata {
-  return buildMetadata({ pageType: 'page', title, description: description ?? undefined, noindex: true });
+  return buildMetadata({ pageType: 'page', title, description: description ?? undefined });
 }

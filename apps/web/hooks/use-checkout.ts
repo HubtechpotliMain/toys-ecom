@@ -119,8 +119,6 @@ export function useCheckout() {
     const session = await paymentApi.createSession(
       order.id,
       store.guestEmail || undefined,
-      store.buyNowVariantId || undefined,
-      store.buyNowQuantity || undefined,
       token,
       guestId,
     );
