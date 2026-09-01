@@ -4,51 +4,31 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  /* Painted behind the artwork so there is never a white flash before it
+     decodes, and so any letterboxing at extreme aspect ratios reads as part of
+     the illustration rather than as a gap. Sampled from the plate's own
+     background. */
+  background-color: #f6ead2;
 }
 
-.wash {
+.art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The composition keeps its subject in the lower half on mobile and in the
+     lower corners on desktop; anchoring to the bottom means the toys stay in
+     frame when a tall viewport crops the plate. */
+  object-position: center bottom;
+  display: block;
+}
+
+.scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(168deg, #fffaf0 0%, #fff3d6 46%, #ffe6d2 100%);
-}
-
-.glowWarm {
-  position: absolute;
-  top: -18%;
-  right: -10%;
-  width: 62vw;
-  height: 62vw;
-  max-width: 780px;
-  max-height: 780px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 234, 0, 0.34) 0%, rgba(255, 234, 0, 0) 68%);
-}
-
-.glowCool {
-  position: absolute;
-  bottom: -22%;
-  left: -14%;
-  width: 58vw;
-  height: 58vw;
-  max-width: 720px;
-  max-height: 720px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(249, 115, 22, 0.2) 0%, rgba(249, 115, 22, 0) 68%);
-}
-
-/* Decorative toys are desktop-only: on a phone the viewport belongs to the
-   form, and scattering vector art behind a centred card at 375px just adds
-   noise behind the input. */
-.toys {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .toys {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
+  background: radial-gradient(
+    ellipse 62% 48% at 50% 46%,
+    rgba(255, 253, 247, 0.85) 0%,
+    rgba(255, 253, 247, 0.5) 45%,
+    rgba(255, 253, 247, 0) 78%
+  );
 }

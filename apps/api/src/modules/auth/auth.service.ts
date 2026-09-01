@@ -32,6 +32,7 @@ import {
   QUEUE_NAMES,
   REFRESH_TTL_MS,
   REFRESH_TTL_REMEMBER_MS,
+  REFRESH_ROTATION_GRACE_MS,
 } from '../../common/constants';
 import { softModuleInit } from '../../common/utils/soft-module-init';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -87,6 +88,14 @@ export class AuthService implements OnModuleInit {
     user: { id: string; email: string; roleId: string },
     meta: { ip?: string; userAgent?: string; deviceFingerprint?: string },
     rememberMe?: boolean,
+    /**
+     * When this issuance is a rotation of an existing device session, pass that
+     * session's id so it is re-pointed at the new refresh token instead of a
+     * fresh row being inserted. Rotation happens every ~15 minutes per device,
+     * so inserting here meant `sessions` grew ~96 rows per device per day and
+     * /auth/sessions listed phantom devices.
+     */
+    existingSessionId?: string,
   ) {
     const [userRole] = await this.repo.findRoleById(user.roleId);
     const roleName = userRole?.name ?? DEFAULT_CUSTOMER_ROLE;
@@ -101,15 +110,25 @@ export class AuthService implements OnModuleInit {
       tokenHash: issued.refreshTokenHash,
       expiresAt: refreshExpiry,
     });
-    await this.repo.createSession({
-      userId: user.id,
-      refreshTokenId: rt!.id,
-      ipAddress: meta.ip,
-      userAgent: meta.userAgent,
-      deviceFingerprint: meta.deviceFingerprint,
-      expiresAt: refreshExpiry,
-    });
-    await this.repo.updateUser(user.id, { lastLoginAt: new Date() });
+    if (existingSessionId) {
+      await this.repo.touchSession(existingSessionId, {
+        refreshTokenId: rt!.id,
+        expiresAt: refreshExpiry,
+      });
+    } else {
+      await this.repo.createSession({
+        userId: user.id,
+        refreshTokenId: rt!.id,
+        ipAddress: meta.ip,
+        userAgent: meta.userAgent,
+        deviceFingerprint: meta.deviceFingerprint,
+        expiresAt: refreshExpiry,
+      });
+    }
+    // Only a real sign-in updates lastLoginAt — a silent rotation is not a login.
+    if (!existingSessionId) {
+      await this.repo.updateUser(user.id, { lastLoginAt: new Date() });
+    }
     if (meta.userAgent || meta.ip) {
       await this.repo.upsertDeviceHistory({
         userId: user.id,
@@ -326,19 +345,67 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  /**
+   * Treat a presented-but-already-consumed refresh token as a harmless
+   * concurrent replay if it was consumed by a *rotation* (not a logout,
+   * password change or reuse defence) within the grace window.
+   */
+  private isConcurrentReplay(rotatedAt: Date | null | undefined): boolean {
+    if (!rotatedAt) return false;
+    return Date.now() - rotatedAt.getTime() <= REFRESH_ROTATION_GRACE_MS;
+  }
+
+  private async denyAsReuse(userId: string): Promise<never> {
+    await this.repo.revokeAllUserTokens(userId);
+    await this.repo.revokeAllSessions(userId);
+    throw new UnauthorizedException('Refresh token reuse detected');
+  }
+
+  /**
+   * Rotate a refresh token.
+   *
+   * The previous implementation treated ANY already-revoked token as theft and
+   * responded by revoking every refresh token and every session for the user.
+   * That fired constantly in normal use: the frontend proxy refreshes on any
+   * 401, and once the 15-minute access token expires a single page load 401s on
+   * several concurrent API calls at once, all carrying the same refresh cookie.
+   * One request won the rotation, its siblings arrived a few milliseconds later
+   * holding the now-revoked token, and the reuse handler destroyed the brand-new
+   * session the winner had just created — logging the customer out of every
+   * device. That is the "random / roughly hourly / logged out on refresh"
+   * report.
+   *
+   * Now: rotation is a compare-and-set, losers of that race fall into a bounded
+   * replay window, and only a token consumed outside that window (or revoked by
+   * something other than rotation) is treated as genuine reuse.
+   */
   async refresh(refreshToken: string) {
     const tokenHash = hashToken(refreshToken);
     const [stored] = await this.repo.findRefreshTokenByHash(tokenHash);
     if (!stored) throw new UnauthorizedException('Invalid refresh token');
 
-    if (stored.revokedAt) {
-      await this.repo.revokeAllUserTokens(stored.userId);
-      await this.repo.revokeAllSessions(stored.userId);
-      throw new UnauthorizedException('Refresh token reuse detected');
-    }
-
+    // Expiry is checked before the revocation branch: an expired token is just
+    // an expired session, never a security incident, and must not nuke a user's
+    // other devices.
     if (stored.expiresAt <= new Date()) {
       throw new UnauthorizedException('Refresh token expired');
+    }
+
+    if (stored.revokedAt) {
+      if (!this.isConcurrentReplay(stored.rotatedAt)) {
+        await this.denyAsReuse(stored.userId);
+      }
+      this.logger.debug(`Concurrent refresh replay accepted for user ${stored.userId}`);
+    } else {
+      const won = await this.repo.consumeRefreshTokenForRotation(stored.id);
+      if (!won) {
+        // Another request rotated this exact row between our SELECT and UPDATE.
+        // Re-read to see whether that was a rotation (fine) or a revocation.
+        const [current] = await this.repo.findRefreshTokenByHash(tokenHash);
+        if (!this.isConcurrentReplay(current?.rotatedAt)) {
+          await this.denyAsReuse(stored.userId);
+        }
+      }
     }
 
     const [user] = await this.repo.findUserById(stored.userId);
@@ -356,8 +423,10 @@ export class AuthService implements OnModuleInit {
     const priorTtlMs = stored.expiresAt.getTime() - stored.createdAt.getTime();
     const rememberMe = priorTtlMs > REFRESH_TTL_MS;
 
-    await this.repo.revokeRefreshToken(stored.id);
-    const session = await this.issueSession(user, {}, rememberMe);
+    // Carry the device's existing session forward rather than creating a new
+    // one on every rotation (see issueSession's `existingSessionId`).
+    const [existingSession] = await this.repo.findSessionByRefreshTokenId(stored.id);
+    const session = await this.issueSession(user, {}, rememberMe, existingSession?.id);
 
     return {
       ...session.tokens,
@@ -365,15 +434,26 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  /**
+   * `refreshToken` present → log out THIS device only.
+   * `refreshToken` absent  → log out every device (the /auth/logout-all path).
+   *
+   * The single-device branch used to call revokeAllSessions(userId) behind an
+   * `if (stored.id)` that is always true, so "log out" on one browser silently
+   * signed the customer out everywhere — including the phone in their pocket.
+   */
   async logout(userId: string, refreshToken?: string) {
     if (refreshToken) {
       const tokenHash = hashToken(refreshToken);
       const [stored] = await this.repo.findRefreshTokenByHash(tokenHash);
       if (stored) {
-        await this.repo.revokeRefreshToken(stored.id);
-        if (stored.id) {
-          await this.repo.revokeAllSessions(userId);
+        // Belongs to someone else — never let one user's cookie revoke another's
+        // session just because the access token said they were signed in.
+        if (stored.userId !== userId) {
+          throw new UnauthorizedException('Refresh token does not belong to this user');
         }
+        await this.repo.revokeRefreshToken(stored.id);
+        await this.repo.revokeSessionByRefreshTokenId(userId, stored.id);
       }
     } else {
       await this.repo.revokeAllUserTokens(userId);

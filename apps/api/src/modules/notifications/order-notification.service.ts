@@ -4,6 +4,7 @@ import { AppConfigService } from '../../config/config.service';
 import { OrdersRepository } from '../orders/orders.repository';
 import { NotificationDispatchService } from './notification-dispatch.service';
 import { renderBrandedEmail } from './email-template';
+import { sendViaResend } from './resend-send';
 
 @Injectable()
 export class OrderNotificationService {
@@ -25,7 +26,7 @@ export class OrderNotificationService {
 
   private async sendResendDirect(email: string, subject: string, html: string) {
     if (email && this.resend) {
-      await this.resend.emails.send({
+      await sendViaResend(this.resend, {
         from: this.config.resend.fromAddress,
         to: email,
         subject,

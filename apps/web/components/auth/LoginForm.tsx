@@ -11,7 +11,7 @@ import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
 import { BrandLogoLink } from '@/components/common/BrandLogoLink';
-import { JunctionMascot, type MascotState } from '@/components/auth/mascot/JunctionMascot';
+import { JunctionMascot, type MascotState } from '@repo/ui/patterns/junction-mascot';
 import { mergeCommerceOnLogin } from '@/lib/commerce-merge';
 import { queryKeys } from '@/lib/query-keys';
 import { useQueryClient } from '@tanstack/react-query';

@@ -1,69 +1,54 @@
 import styles from './auth-background.module.css';
 
 /**
- * Layered backdrop for the auth screens.
+ * Full-bleed brand artwork behind the auth card.
  *
- * Replaces a single flat five-stop rainbow gradient dotted with twelve
- * emoji glyphs — emoji render differently on every platform (Segoe UI Emoji
- * vs Apple Color Emoji vs Noto), so the page literally looked like a
- * different design per device, and twelve independently animated spans was
- * twelve compositor layers for decoration.
+ * A <picture> rather than next/image or a pair of CSS-hidden <img>s, because
+ * this needs genuine art direction: the desktop plate is 16:9 with its toys in
+ * the lower corners, the mobile plate is 9:16 with a different composition, and
+ * they are not crops of one another. <picture> is also the only option here
+ * that guarantees exactly ONE download — `hidden md:block` on two <img>s does
+ * not stop the preload scanner fetching both, and next/image has no
+ * art-direction story.
  *
- * Three deliberate layers instead:
- *   1. a warm two-stop wash — brand cream into a soft blush
- *   2. two large, low-opacity radial "lights" for depth
- *   3. a small set of original vector toys, drawn once as an SVG sprite,
- *      hidden below `md` because on a phone the form should own the screen
+ * The source PNGs the brand supplied are ~1.24 MB each. They are checked in
+ * under public/Login/ as the originals; what actually ships is the AVIF/WebP
+ * pair generated from them (~28 KB / ~39 KB — a 98% reduction), so a phone on
+ * a slow connection isn't downloading a megabyte of decoration before it can
+ * sign in.
  *
- * No motion at all: the mascot is the thing that moves.
+ * `fetchPriority="high"` + eager decoding: this is the LCP element on the auth
+ * route, so it must not be lazily discovered.
  */
 export function AuthBackground() {
   return (
     <div className={styles.root} aria-hidden>
-      <div className={styles.wash} />
-      <div className={styles.glowWarm} />
-      <div className={styles.glowCool} />
+      <picture>
+        <source
+          type="image/avif"
+          media="(min-width: 768px)"
+          srcSet="/login/login-desktop.avif"
+        />
+        <source
+          type="image/webp"
+          media="(min-width: 768px)"
+          srcSet="/login/login-desktop.webp"
+        />
+        <source type="image/avif" srcSet="/login/login-mobile.avif" />
+        <source type="image/webp" srcSet="/login/login-mobile.webp" />
+        <img
+          src="/login/login-mobile.webp"
+          alt=""
+          className={styles.art}
+          fetchPriority="high"
+          decoding="async"
+        />
+      </picture>
 
-      <svg className={styles.toys} viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-        {/* Ferris wheel */}
-        <g transform="translate(150 180)" stroke="#B4530A" strokeWidth="3" fill="none" opacity="0.16">
-          <circle r="72" />
-          <circle r="14" />
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-            <line
-              key={deg}
-              x1="0"
-              y1="0"
-              x2={72 * Math.cos((deg * Math.PI) / 180)}
-              y2={72 * Math.sin((deg * Math.PI) / 180)}
-            />
-          ))}
-          <path d="M-40 100 0 14 40 100" />
-        </g>
-
-        {/* Building blocks */}
-        <g transform="translate(1210 640)" opacity="0.15">
-          <rect x="0" y="60" width="62" height="62" rx="8" fill="#B4530A" />
-          <rect x="70" y="60" width="62" height="62" rx="8" fill="#8A6A12" />
-          <rect x="35" y="-4" width="62" height="62" rx="8" fill="#B4530A" />
-        </g>
-
-        {/* Toy train */}
-        <g transform="translate(1180 190)" opacity="0.14" fill="#8A6A12">
-          <rect x="0" y="30" width="96" height="40" rx="8" />
-          <rect x="72" y="4" width="34" height="30" rx="6" />
-          <circle cx="22" cy="78" r="13" />
-          <circle cx="74" cy="78" r="13" />
-        </g>
-
-        {/* Kite */}
-        <g transform="translate(210 690)" opacity="0.15" stroke="#B4530A" strokeWidth="3" fill="none">
-          <path d="M40 0 80 44 40 96 0 44Z" />
-          <path d="M40 0v96M0 44h80" />
-          <path d="M40 96q18 22 0 42t0 34" />
-        </g>
-
-      </svg>
+      {/* Soft scrim: the artwork's centre is deliberately empty, but the card
+          still has to hold contrast at every viewport size where the toys drift
+          inward. Kept very light so the illustration stays the hero. */}
+      <div className={styles.scrim} />
     </div>
   );
 }

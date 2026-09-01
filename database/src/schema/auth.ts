@@ -92,6 +92,15 @@ export const refreshTokens = pgTable(
     tokenHash: varchar('token_hash', { length: 255 }).notNull().unique(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /**
+     * Set ONLY when this token was consumed by a normal refresh rotation —
+     * never when it was revoked by logout, password change or reuse defence.
+     * That distinction is what lets refresh() tell a harmless concurrent
+     * replay (several tabs/requests refreshing at once with the same cookie)
+     * apart from genuine token theft. Without it, every parallel refresh was
+     * read as a stolen token and nuked every session on every device.
+     */
+    rotatedAt: timestamp('rotated_at', { withTimezone: true }),
     ...timestamps,
   },
   (table) => [

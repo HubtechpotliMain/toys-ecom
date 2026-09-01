@@ -4,12 +4,10 @@ import { useCallback, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { MobileStationHeader } from '@/components/layout/mobile-nav/MobileStationHeader';
-import { StationDirectoryTitle } from '@/components/layout/mobile-nav/StationDirectoryTitle';
-import { PlatformList } from '@/components/layout/mobile-nav/PlatformList';
+import { MobileNavSections } from '@/components/layout/mobile-nav/MobileNavSections';
 import { RecentlyVisited } from '@/components/layout/mobile-nav/RecentlyVisited';
 import { mobileNavBackdrop, mobileNavDrawer } from '@/components/layout/mobile-nav/MobileNavMotion';
 import { overlayMotion } from '@/lib/header-motion';
-import { buildStationDirectory } from '@/lib/mega-menu-stations';
 import { loadRecentlyViewed } from '@/lib/search/recently-viewed';
 import { catalogApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -33,7 +31,17 @@ export function MobileNavigation({ open, onClose }: MobileNavigationProps) {
     staleTime: 60_000,
   });
 
-  const stations = useMemo(() => buildStationDirectory(brands), [brands]);
+  // Same live source that drives the header category bar and the homepage —
+  // the drawer used to invent its own "platform" taxonomy instead.
+  const { data: categories = [] } = useQuery({
+    queryKey: ['nav', 'categories'],
+    queryFn: async () => {
+      const res = await catalogApi.getHeaderCategoryNavigation();
+      return res.data?.enabled ? res.data.categories : [];
+    },
+    enabled: open,
+    staleTime: 5 * 60 * 1000,
+  });
   const recentlyVisited = useMemo(() => (open ? loadRecentlyViewed() : []), [open]);
 
   const handleKeyDown = useCallback(
@@ -113,12 +121,11 @@ export function MobileNavigation({ open, onClose }: MobileNavigationProps) {
             )}
             role="dialog"
             aria-modal="true"
-            aria-label="Khilona Junction station directory"
+            aria-label="Shop menu"
           >
             <MobileStationHeader onClose={onClose} closeButtonRef={closeButtonRef} />
             <div className="flex-1 overflow-y-auto overscroll-contain">
-              <StationDirectoryTitle />
-              <PlatformList stations={stations} onNavigate={onClose} />
+              <MobileNavSections categories={categories} brands={brands} onNavigate={onClose} />
               <RecentlyVisited products={recentlyVisited} onNavigate={onClose} />
             </div>
           </motion.aside>

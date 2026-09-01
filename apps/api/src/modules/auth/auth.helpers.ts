@@ -7,6 +7,7 @@ import { DEFAULT_CUSTOMER_ROLE, MAX_OTP_ATTEMPTS, OTP_EXPIRY_MINUTES, QUEUE_NAME
 import { QueueService } from '../../queue/queue.module';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { renderBrandedEmail } from '../notifications/email-template';
+import { sendViaResend } from '../notifications/resend-send';
 
 @Injectable()
 export class TokenService {
@@ -63,6 +64,11 @@ export class TokenService {
 export class EmailService {
   private resend: Resend | null = null;
 
+  /** Whether a Resend client could be constructed (i.e. RESEND_API_KEY is set). */
+  get providerConfigured(): boolean {
+    return this.resend !== null;
+  }
+
   constructor(
     private readonly config: AppConfigService,
     private readonly queue: QueueService,
@@ -90,10 +96,18 @@ export class EmailService {
    * truth instead of reporting "OTP sent" when nothing was actually sent.
    */
   private async dispatchCritical(name: string, data: Record<string, string>) {
-    if (this.queue.enabled) {
-      const job = await this.queue.addJob(QUEUE_NAMES.EMAIL, name, data);
-      if (job) return;
+    // The provider check has to happen BEFORE the enqueue, not after it.
+    // Previously a successful `addJob` returned early, so this guard was only
+    // ever reachable on the no-queue fallback path — and production runs with
+    // queues enabled. A missing RESEND_API_KEY therefore produced a queued job,
+    // a cheerful "OTP sent successfully" to the customer, and a worker that
+    // silently stub-logged the mail and dropped it.
+    if (!this.resend && this.config.isProduction) {
+      throw new Error("Email provider is not configured");
     }
+    // Send inline rather than via the queue. This is the one email a customer is
+    // actively blocked on, and it is the only way the caller can learn whether the
+    // send actually succeeded — a queued job resolves long after the HTTP response.
     await this.processEmailJob(name, data, { requireProvider: true });
   }
 
@@ -187,7 +201,7 @@ export class EmailService {
         cta: { label: 'Secure my account', url: `${webAppUrl}/account/security` },
       });
     }
-    await this.resend.emails.send({
+    await sendViaResend(this.resend, {
       from: this.config.resend.fromAddress,
       to: to ?? '',
       subject: finalSubject,

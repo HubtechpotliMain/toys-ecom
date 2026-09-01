@@ -87,16 +87,29 @@
 .chipRail {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  /* Bleed to the container edge on mobile so the rail reads as scrollable
-     rather than as a clipped row. */
-  margin-inline: -16px;
-  padding-inline: 16px;
+  /* Bleed on the RIGHT only, so chips scroll out under the page edge while the
+     first chip stays on the page's own gutter — flush with the breadcrumb,
+     the heading and the first product card. Bleeding both sides (which this
+     did) pulled the filled "All" pill hard against the screen edge and broke
+     that vertical alignment; a solid pill reads heavier there than text does,
+     so it looked wrong even where the geometry nearly matched. */
+  margin-inline-end: -16px;
+  padding-inline-end: 16px;
   padding-bottom: 2px;
   scroll-snap-type: inline proximity;
+  /* Keep a snapped chip clear of the left edge when scrolling back. */
+  scroll-padding-inline-start: 0;
+}
+
+@media (min-width: 640px) {
+  .chipRail {
+    margin-inline-end: -24px;
+    padding-inline-end: 24px;
+  }
 }
 
 .chipRail::-webkit-scrollbar {
@@ -107,8 +120,8 @@
   .chipRail {
     flex-wrap: wrap;
     overflow-x: visible;
-    margin-inline: 0;
-    padding-inline: 0;
+    margin-inline-end: 0;
+    padding-inline-end: 0;
     row-gap: 8px;
   }
 }

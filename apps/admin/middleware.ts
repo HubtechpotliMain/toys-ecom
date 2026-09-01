@@ -44,5 +44,15 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api).*)'],
+  // Static assets must be excluded by EXTENSION, not just by the `_next/`
+  // prefix. Anything under public/ (logo.png, favicon.png, the login artwork)
+  // otherwise matched this middleware, failed the `refresh || presence` check
+  // for a signed-out visitor and was 302'd to /login — so the request for
+  // /logo.png came back as login HTML with `content-type: text/html` and the
+  // browser rendered a broken image on the sign-in screen itself. The login
+  // background only escaped this by accident, because its URLs happen to start
+  // with /login and so matched PUBLIC_PATHS.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|api|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|woff|woff2|ttf|txt|xml|json)$).*)',
+  ],
 };

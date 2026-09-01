@@ -23,7 +23,7 @@ export function MobileStationHeader({ onClose, closeButtonRef }: MobileStationHe
           type="button"
           ref={closeButtonRef}
           onClick={onClose}
-          aria-label="Close station directory"
+          aria-label="Close menu"
           className={cn(
             'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
             'text-muted-foreground transition-colors duration-swift hover:bg-surface-mist hover:text-foreground',

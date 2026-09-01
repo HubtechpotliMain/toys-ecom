@@ -13,6 +13,37 @@ const REFRESH_EXCLUDED_PREFIXES = ['/auth/'];
 
 type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshTtlMs: number };
 
+/**
+ * Single-flight refresh.
+ *
+ * A page load fires many API calls at once. Once the 15-minute access cookie
+ * expires they all 401 together, and every one of them used to POST
+ * /auth/refresh with the same cookie. Rotation makes the first one win and the
+ * rest arrive holding a token that was just consumed — which the API read as
+ * token theft and answered by revoking every session on every device. That is
+ * the root cause of the "logged out on refresh / after about an hour" reports.
+ *
+ * Keyed by the refresh token itself, so two different signed-in users served by
+ * the same warm lambda never share an entry. The entry is deleted as soon as it
+ * settles, so a later genuine refresh is never served a stale result.
+ *
+ * This dedupes within one server instance. It is deliberately paired with the
+ * bounded replay window on the API (REFRESH_ROTATION_GRACE_MS) which covers the
+ * cross-instance case — neither is sufficient on its own.
+ */
+const inFlightRefreshes = new Map<string, Promise<RefreshedTokens | null>>();
+
+function refreshOnce(refreshToken: string): Promise<RefreshedTokens | null> {
+  const existing = inFlightRefreshes.get(refreshToken);
+  if (existing) return existing;
+
+  const pending = tryRefreshTokens(refreshToken).finally(() => {
+    inFlightRefreshes.delete(refreshToken);
+  });
+  inFlightRefreshes.set(refreshToken, pending);
+  return pending;
+}
+
 async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
@@ -120,7 +151,7 @@ async function handleProxy(req: NextRequest) {
     if (eligibleForRefresh) {
       const refreshToken = await getRefreshToken();
       if (refreshToken) {
-        refreshed = await tryRefreshTokens(refreshToken);
+        refreshed = await refreshOnce(refreshToken);
         if (refreshed) {
           response = await forward(req, url, refreshed.accessToken, guestId);
         }

@@ -2,10 +2,73 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 const GUEST_ID_COOKIE = 'guest_id';
+const ACCESS_COOKIE = 'access_token';
+const REFRESH_COOKIE = 'refresh_token';
 
-export function middleware(request: NextRequest) {
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
+
+type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshTtlMs: number };
+
+/**
+ * Server-side silent refresh for document navigations.
+ *
+ * Server Components read the access-token cookie directly (lib/auth-server.ts)
+ * and call the API server-side, bypassing the /api/proxy route that handles
+ * refresh for client fetches. The access cookie lives 15 minutes, so on any
+ * hard navigation after that — a page refresh, a new tab, reopening the
+ * browser — the server rendered the page as signed-out even though a valid
+ * 180-day refresh token was sitting right there. Server Components cannot set
+ * cookies, so they could not fix it themselves.
+ *
+ * Middleware is the only pre-render place that can both read and write cookies,
+ * so the restore happens here. Mutating `request.cookies` before
+ * NextResponse.next({ request }) makes the new access token visible to the
+ * Server Component tree on this same request, so the first paint is already
+ * authenticated — no flash of a logged-out header, no redirect loop.
+ */
+async function refreshTokens(refreshToken: string): Promise<RefreshedTokens | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { success?: boolean; data?: Partial<RefreshedTokens> };
+    if (!json.success || !json.data?.accessToken || !json.data?.refreshToken) return null;
+    return {
+      accessToken: json.data.accessToken,
+      refreshToken: json.data.refreshToken,
+      expiresIn: json.data.expiresIn ?? 900,
+      refreshTtlMs: json.data.refreshTtlMs ?? 60 * 60 * 24 * 7 * 1000,
+    };
+  } catch {
+    // Never let an API hiccup turn a normal page view into a logout.
+    return null;
+  }
+}
+
+function applyAuthCookies(response: NextResponse, tokens: RefreshedTokens) {
+  const secure = process.env.NODE_ENV === 'production';
+  response.cookies.set(ACCESS_COOKIE, tokens.accessToken, {
+    httpOnly: true,
+    secure,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: tokens.expiresIn,
+  });
+  response.cookies.set(REFRESH_COOKIE, tokens.refreshToken, {
+    httpOnly: true,
+    secure,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: Math.round(tokens.refreshTtlMs / 1000),
+  });
+}
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasToken = request.cookies.has('access_token') || request.cookies.has('refresh_token');
 
   // Next.js Server Actions POST to the current page URL carrying a `Next-Action`
   // header — that request must reach the action handler untouched. A page-level
@@ -21,6 +84,31 @@ export function middleware(request: NextRequest) {
   if (request.headers.has('next-action')) {
     return NextResponse.next();
   }
+
+  // Restore the session BEFORE any redirect decision or Server Component render.
+  // Only runs when the short-lived access cookie is gone but the long-lived
+  // refresh cookie is still present — i.e. exactly the "came back after a while"
+  // case, not on every request.
+  const hadAccessCookie = request.cookies.has(ACCESS_COOKIE);
+  const refreshCookie = request.cookies.get(REFRESH_COOKIE)?.value;
+
+  let restored: RefreshedTokens | null = null;
+  let refreshRejected = false;
+  if (!hadAccessCookie && refreshCookie) {
+    restored = await refreshTokens(refreshCookie);
+    if (restored) {
+      // Visible to Server Components on this very request.
+      request.cookies.set(ACCESS_COOKIE, restored.accessToken);
+      request.cookies.set(REFRESH_COOKIE, restored.refreshToken);
+    } else {
+      refreshRejected = true;
+    }
+  }
+
+  // Authenticated if we still hold a live access token, or just minted one.
+  // A refresh token the API rejected is dead: treat the visitor as signed out
+  // rather than bouncing them around /account on a doomed credential.
+  const hasToken = hadAccessCookie || restored !== null;
 
   if (pathname.startsWith('/account') && !hasToken) {
     const loginUrl = new URL('/login', request.url);
@@ -42,10 +130,6 @@ export function middleware(request: NextRequest) {
   // CATEGORIES" bar + mobile category/age/price/brand tile grid) to the
   // homepage, where it aids discovery, instead of repeating it on every
   // category/product/cart/account page as a wall of yellow.
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-pathname', pathname);
-  const requestInit = { request: { headers: requestHeaders } };
-
   // Assign a guest_id before the request reaches any Server Component.
   // `cookies().set()` is only valid inside a Server Action or Route Handler —
   // apps/web/lib/auth-server.ts's ensureGuestId() was calling it from plain
@@ -58,20 +142,44 @@ export function middleware(request: NextRequest) {
   // it can write cookies, and — per Next.js's documented pattern — mutating
   // `request.cookies` before `NextResponse.next({ request })` makes the new
   // cookie visible to the Server Component tree for this same request too.
-  if (!request.cookies.get(GUEST_ID_COOKIE)) {
-    const guestId = `guest_${crypto.randomUUID()}`;
-    request.cookies.set(GUEST_ID_COOKIE, guestId);
-    const response = NextResponse.next(requestInit);
-    response.cookies.set(GUEST_ID_COOKIE, guestId, {
+  const newGuestId = request.cookies.get(GUEST_ID_COOKIE)
+    ? null
+    : `guest_${crypto.randomUUID()}`;
+  if (newGuestId) {
+    request.cookies.set(GUEST_ID_COOKIE, newGuestId);
+  }
+
+  // Built AFTER every `request.cookies` mutation above (guest id, and any
+  // access/refresh token restored by the silent refresh), then the `cookie`
+  // header is re-serialised from them explicitly. This header object is a
+  // snapshot — cloning it before those writes, as this used to, would hand the
+  // Server Component tree the ORIGINAL cookie string and none of the new
+  // values would be visible on this request.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-pathname', pathname);
+  requestHeaders.set('cookie', request.cookies.toString());
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+
+  if (newGuestId) {
+    response.cookies.set(GUEST_ID_COOKIE, newGuestId, {
       path: '/',
       maxAge: 60 * 60 * 24 * 365,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
     });
-    return response;
   }
 
-  return NextResponse.next(requestInit);
+  // Persist a session restored above so the very next navigation already has a
+  // live access token and doesn't pay for another refresh round-trip.
+  if (restored) {
+    applyAuthCookies(response, restored);
+  } else if (refreshRejected) {
+    response.cookies.delete(ACCESS_COOKIE);
+    response.cookies.delete(REFRESH_COOKIE);
+  }
+
+  return response;
 }
 
 export const config = {

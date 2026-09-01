@@ -60,6 +60,12 @@ export class HealthService {
         bullmqConnections: this.queues.bullmqConnections,
         queuesEnabled: this.queues.enabled,
         searchEnabled: this.config.searchEnabled,
+        // Whether RESEND_API_KEY is present. Without it every transactional
+        // email — most importantly the sign-in OTP — is silently dropped, and
+        // that was invisible from the outside. Reports configuration only; it
+        // never exposes the key itself.
+        emailProvider: this.config.resend.apiKey ? 'configured' : 'missing',
+        emailFrom: this.config.resend.fromAddress,
       },
     };
   }

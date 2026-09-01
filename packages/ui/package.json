@@ -52,7 +52,8 @@
     "./patterns/scroll-progress": "./src/patterns/scroll-progress.tsx",
     "./patterns/product-quick-view": "./src/patterns/product-quick-view.tsx",
     "./patterns/brand-logo": "./src/patterns/brand-logo.tsx",
-    "./utils": "./src/lib/utils.ts"
+    "./utils": "./src/lib/utils.ts",
+    "./patterns/junction-mascot": "./src/patterns/junction-mascot.tsx"
   },
   "scripts": {
     "lint": "eslint src/",

@@ -5,6 +5,7 @@ import { createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 import { AppConfigService } from '../../config/config.service';
 import { softModuleInit } from '../../common/utils/soft-module-init';
+import { sendViaResend } from './resend-send';
 
 interface EmailQueueRow {
   id: string;
@@ -92,12 +93,15 @@ export class EmailQueueProcessorService implements OnModuleInit, OnModuleDestroy
       let failed = 0;
       for (const row of rows) {
         try {
-          await this.resend!.emails.send({
+          // Throws on a Resend-rejected send, so the catch below records a real
+          // failure and retries instead of marking the row `sent` for a message
+          // that was never accepted.
+          await sendViaResend(this.resend!, {
             from: this.config.resend.fromAddress,
             to: row.to_email,
             subject: row.subject,
-            html: row.body_html ?? undefined,
-            text: row.body_text ?? '',
+            ...(row.body_html ? { html: row.body_html } : {}),
+            ...(row.body_text ? { text: row.body_text } : {}),
           });
           await this.db.execute(sql`
             UPDATE email_queue

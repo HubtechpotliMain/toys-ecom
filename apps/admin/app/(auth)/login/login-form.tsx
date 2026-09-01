@@ -10,6 +10,8 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { BrandLogo } from '@repo/ui/patterns/brand-logo';
+import { JunctionMascot, type MascotState } from '@repo/ui/patterns/junction-mascot';
+import { AdminAuthBackground } from '@/components/auth/AdminAuthBackground';
 import { FormInput } from '@/components/forms';
 import { loginAdmin } from '@/lib/auth';
 import { ApiError } from '@/lib/api-client';
@@ -24,6 +26,11 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const sessionExpired = searchParams.get('reason') === 'session_expired';
 
+  // Mascot state machine inputs. Purely presentational — the mascot never
+  // gates, delays or reorders anything the sign-in form does.
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+
   const {
     control,
     handleSubmit,
@@ -37,6 +44,7 @@ export default function LoginForm() {
     setError(null);
     try {
       await loginAdmin(data.email, data.password);
+      setSignedIn(true);
       sessionManager.reset();
       const redirect = sanitizeAdminRedirect(
         searchParams.get('redirect') ?? sessionManager.getReturnTo(),
@@ -63,58 +71,29 @@ export default function LoginForm() {
     }
   };
 
-  return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
-      {/* Warm toy-store gradient */}
-      <div
-        className="absolute inset-0 -z-10"
-        style={{
-          background:
-            'linear-gradient(135deg, #fff8e1 0%, #ffe0b2 30%, #fce4ec 65%, #e8eaf6 100%)',
-        }}
-      />
-      {/* Floating toy decorations */}
-      <div className="pointer-events-none absolute inset-0 -z-10 select-none overflow-hidden">
-        {(
-          [
-            { e: '🧸', s: 52, x: 4,  y: 6,  d: 13, dl: 0   },
-            { e: '🚂', s: 42, x: 90, y: 10, d: 16, dl: 2   },
-            { e: '🎮', s: 38, x: 18, y: 72, d: 19, dl: 1   },
-            { e: '🎲', s: 34, x: 78, y: 58, d: 14, dl: 3   },
-            { e: '🪀', s: 40, x: 52, y: 88, d: 17, dl: 1.5 },
-            { e: '🚀', s: 46, x: 94, y: 80, d: 12, dl: 2.5 },
-            { e: '🎡', s: 54, x: 42, y: 4,  d: 24, dl: 0   },
-            { e: '🧩', s: 30, x: 30, y: 52, d: 21, dl: 3.5 },
-            { e: '🎠', s: 44, x: 82, y: 34, d: 11, dl: 1   },
-            { e: '🪁', s: 36, x: 2,  y: 90, d: 20, dl: 5   },
-          ] as const
-        ).map(({ e, s, x, y, d, dl }) => (
-          <span
-            key={e}
-            style={{
-              position: 'absolute',
-              left: `${x}%`,
-              top: `${y}%`,
-              fontSize: s,
-              lineHeight: 1,
-              opacity: 0.45,
-              animation: `kj-adm-float ${d}s ease-in-out ${dl}s infinite alternate`,
-              willChange: 'transform',
-            }}
-          >
-            {e}
-          </span>
-        ))}
-        <style>{`
-          @keyframes kj-adm-float {
-            0%   { transform: translateY(0px) rotate(-5deg) scale(1); }
-            50%  { transform: translateY(-16px) rotate(4deg) scale(1.07); }
-            100% { transform: translateY(6px) rotate(-2deg) scale(0.96); }
-          }
-        `}</style>
-      </div>
+  const mascotState: MascotState = signedIn
+    ? 'success'
+    : isSubmitting
+      ? 'loading'
+      : error
+        ? 'error'
+        : focusedField === 'password'
+          ? 'typing'
+          : focusedField
+            ? 'focus'
+            : 'idle';
 
-      <Card className="w-full max-w-md shadow-2xl">
+  return (
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden px-4 pb-10 pt-8 sm:justify-center sm:py-12">
+      <AdminAuthBackground />
+
+      <div className="relative w-full max-w-md">
+        {/* MascotLayer — the same Guddu the storefront uses, so both sign-in
+            screens read as one product. Sits above the card so the mobile
+            reading order is brand -> mascot -> form. */}
+        <JunctionMascot state={mascotState} className="mx-auto mb-[-18px] w-40 sm:w-48" />
+
+        <Card className="relative w-full border-0 shadow-[0_18px_48px_-24px_rgba(17,24,39,0.35)]">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
             <BrandLogo className="h-14 w-auto" />
@@ -131,7 +110,15 @@ export default function LoginForm() {
               Your session expired for security reasons. Sign in again to continue where you left off.
             </div>
           ) : null}
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {/* Focus is tracked on the form rather than per input: FormInput does
+              not forward onFocus, and React surfaces focus/blur as bubbling
+              focusin/focusout, so one pair of handlers covers every field. */}
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="space-y-4"
+            onFocus={(e) => setFocusedField((e.target as HTMLElement).getAttribute('name'))}
+            onBlur={() => setFocusedField(null)}
+          >
             <FormInput
               control={control}
               name="email"
@@ -165,7 +152,8 @@ export default function LoginForm() {
             </Button>
           </form>
         </CardContent>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

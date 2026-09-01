@@ -470,6 +470,13 @@
       "when": 1786700100000,
       "tag": "0067_order_number_sequence",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1786700200000,
+      "tag": "0068_refresh_token_rotation_grace",
+      "breakpoints": true
     }
   ]
 }

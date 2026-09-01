@@ -47,4 +47,14 @@ export const REFRESH_TTL_MS = 7 * 86400000;
 // customer effectively never sees this ceiling. It only bites if the device
 // sits completely untouched for 180 straight days.
 export const REFRESH_TTL_REMEMBER_MS = 180 * 86400000;
+/**
+ * How long after a refresh token is rotated it may still be replayed.
+ *
+ * Once the 15-minute access token expires, a single page load fires several
+ * API calls at once and they all attempt a refresh with the same cookie. Those
+ * siblings are legitimate, not theft. This window lets them through; anything
+ * presenting a rotated token later than this is treated as genuine reuse and
+ * still triggers the full family revocation.
+ */
+export const REFRESH_ROTATION_GRACE_MS = 60_000;
 export const ADMIN_SESSION_TTL_MS = 8 * 3600000;
