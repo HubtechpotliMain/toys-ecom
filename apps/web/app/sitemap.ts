@@ -47,13 +47,18 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
-    const [navRes, brandsRes, collectionsRes, categoriesRes, blogsRes] = await Promise.all([
-      discoveryApi.getNav().catch(() => ({ data: null })),
-      catalogApi.getBrands().catch(() => ({ data: [] })),
-      catalogApi.getCollections().catch(() => ({ data: [] })),
-      catalogApi.getCategories().catch(() => ({ data: [] })),
-      cmsApi.getBlogs().catch(() => ({ data: [] })),
-    ]);
+    const [navRes, brandsRes, collectionsRes, categoriesRes, categoryTreeRes, blogsRes] =
+      await Promise.all([
+        discoveryApi.getNav().catch(() => ({ data: null })),
+        catalogApi.getBrands().catch(() => ({ data: [] })),
+        catalogApi.getCollections().catch(() => ({ data: [] })),
+        catalogApi.getCategories().catch(() => ({ data: [] })),
+        // /categories is the flat top-level list and carries no children; the
+        // header-navigation payload is the one place that returns each
+        // category WITH its subcategories.
+        catalogApi.getHeaderCategoryNavigation().catch(() => ({ data: null })),
+        cmsApi.getBlogs().catch(() => ({ data: [] })),
+      ]);
 
     // Discovery dimensions
     const discoveryRoutes: MetadataRoute.Sitemap = [];
@@ -74,6 +79,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastmod: c.updatedAt ?? undefined,
         images: resolveImage(c.imageUrl),
       }),
+    );
+
+    // Subcategory routes.
+    //
+    // A subcategory lives at /categories/<category>?subcategory=<sub> and is a
+    // destination in its own right — it has its own self-referential canonical
+    // and its own title/description (see categoryMeta in lib/seo-engine.ts).
+    // Listing them here is what gets them crawled: nothing else in the sitemap
+    // points at a subcategory, so they were previously reachable only by
+    // clicking through the category page.
+    const subcategoryRoutes: MetadataRoute.Sitemap = (
+      categoryTreeRes.data?.categories ?? []
+    ).flatMap((c) =>
+      (c.subcategories ?? []).map((sc) =>
+        url(`/categories/${c.slug}?subcategory=${encodeURIComponent(sc.slug)}`, {
+          freq: 'weekly',
+          // Just under the parent category: a subcategory is more specific, so
+          // it converts well, but the parent is the stronger landing page.
+          priority: 0.7,
+          images: resolveImage(sc.imageUrl),
+        }),
+      ),
     );
 
     // Brand routes
@@ -145,6 +172,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...STATIC_ROUTES,
       ...discoveryRoutes,
       ...categoryRoutes,
+      ...subcategoryRoutes,
       ...brandRoutes,
       ...collectionRoutes,
       ...blogRoutes,

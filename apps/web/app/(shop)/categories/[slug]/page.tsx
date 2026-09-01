@@ -28,15 +28,20 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   const { slug } = await params;
   const sp = await searchParams;
   const page = parsePage(sp.page);
+  // `subcategory` is deliberately NOT in this list. It names a real
+  // destination ("Rally Cars", "Soft Toys for Newborns") that shoppers search
+  // for directly, so it gets its own canonical and its own title/description
+  // below — unlike brand/age/price, which are refinements of whatever page
+  // they are applied to.
   const hasFacetFilter = Boolean(
     firstParam(sp.brand) ||
       firstParam(sp.age) ||
       firstParam(sp.minPrice) ||
       firstParam(sp.maxPrice) ||
       firstParam(sp.discount) ||
-      firstParam(sp.inStock) ||
-      firstParam(sp.subcategory),
+      firstParam(sp.inStock),
   );
+  const subcategorySlug = firstParam(sp.subcategory);
   // notFound() outside try-catch so it fires before streaming begins — same issue as products.
   let category;
   try {
@@ -47,6 +52,15 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
     return fallbackMeta('Category Not Found');
   }
   if (!category) notFound();
+
+  // Resolved against the category's real subcategory list so an unknown or
+  // hand-typed ?subcategory= value falls back to the parent's metadata rather
+  // than minting a canonical for a page that does not exist.
+  const subcategory =
+    subcategorySlug
+      ? (category.subcategories ?? []).find((sc) => sc.slug === subcategorySlug) ?? null
+      : null;
+
   return categoryMeta({
     name: category.name,
     slug: category.slug,
@@ -57,6 +71,7 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
     exploreCanonicalPath: category.exploreCanonicalPath ?? null,
     page,
     hasFacetFilter,
+    subcategory: subcategory ? { name: subcategory.name, slug: subcategory.slug } : null,
   });
 }
 

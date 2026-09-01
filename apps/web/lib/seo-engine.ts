@@ -383,12 +383,45 @@ export function categoryMeta(category: {
   page?: number;
   /** True when a facet filter (brand/age/price) is active. Facet views keep
    *  the base category's canonical, which is what de-duplicates them for
-   *  search — they are no longer noindexed. */
+   *  search — they are no longer noindexed. A subcategory is NOT a facet: see
+   *  the `subcategory` field below. */
   hasFacetFilter?: boolean;
+  /**
+   * The active subcategory, when one is selected.
+   *
+   * A subcategory is a destination in its own right — "Diecast Toys → Rally
+   * Cars" is what a shopper actually searches for — not a filter on the parent
+   * page. It used to be lumped in with brand/age/price, which meant its view
+   * both carried the parent's canonical AND was noindexed: two independent
+   * reasons it could never appear in search. Now it gets its own
+   * self-referential canonical and its own title/description off the
+   * `subcategory` template.
+   */
+  subcategory?: { name: string; slug: string } | null;
 }): Metadata {
-  const basePath = category.exploreCanonicalPath ?? `/categories/${category.slug}`;
+  const categoryPath = category.exploreCanonicalPath ?? `/categories/${category.slug}`;
+  const sub = category.subcategory ?? null;
+
+  // The canonical target for THIS view. A subcategory points at itself, so
+  // search treats it as its own page; brand/age/price facets on top of it
+  // still fold back here rather than to the bare parent category.
+  const basePath = sub
+    ? `${categoryPath}?subcategory=${encodeURIComponent(sub.slug)}`
+    : categoryPath;
   const page = category.page ?? 1;
-  const canonicalPath = page > 1 ? `${basePath}?page=${page}` : basePath;
+  const canonicalPath =
+    page > 1 ? `${basePath}${sub ? '&' : '?'}page=${page}` : basePath;
+
+  if (sub) {
+    return buildMetadata(
+      {
+        pageType: 'subcategory',
+        canonicalPath,
+        ogImageUrl: category.imageUrl,
+      },
+      { name: sub.name, category: category.name },
+    );
+  }
 
   return buildMetadata(
     {

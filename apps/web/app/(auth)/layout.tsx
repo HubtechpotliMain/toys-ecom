@@ -1,5 +1,15 @@
+import type { Metadata } from 'next';
 import { SiteChrome } from '@/components/layout/SiteChrome';
 import { AuthBackground } from '@/components/auth/AuthBackground';
+
+/**
+ * Sign-in / register / password flows. Like the account and checkout groups
+ * these stay out of the index — a login form has nothing to rank for, and it
+ * competes with the real landing pages for the brand query.
+ */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 /**
  * Auth shell.
