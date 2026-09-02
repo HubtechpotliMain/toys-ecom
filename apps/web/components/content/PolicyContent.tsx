@@ -53,6 +53,7 @@ export async function PolicyContent({ slug, fallbackTitle = 'Policy' }: PolicyCo
     <ContentPageShell
       eyebrow="Legal"
       title={title}
+      breadcrumbLabel={title}
       description={`Last updated ${policy.updatedAt ? new Date(policy.updatedAt).toLocaleDateString('en-IN', { dateStyle: 'long' }) : 'recently'}`}
       related={LEGAL_RELATED}
     >
