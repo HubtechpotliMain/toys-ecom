@@ -83,11 +83,15 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        // PDP used to link here; explore only supports age|interest|occasion|budget|trending
         source: '/explore/categories/:slug',
         destination: '/categories/:slug',
         permanent: true,
       },
+      { source: '/privacy', destination: '/policies/privacy-policy', permanent: true },
+      { source: '/terms', destination: '/policies/terms-of-service', permanent: true },
+      { source: '/refund', destination: '/policies/refund-policy', permanent: true },
+      { source: '/shipping-policy', destination: '/policies/shipping-policy', permanent: true },
+      { source: '/cancellation', destination: '/policies/cancellation-policy', permanent: true },
     ];
   },
 };

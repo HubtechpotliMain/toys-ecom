@@ -19,6 +19,7 @@ import {
   productFamilies,
   productGifting,
   productIntelligence,
+  mediaAssets,
   productMedia,
   productSearchMeta,
   productSeo,
@@ -220,7 +221,23 @@ export class PimRepository {
 
   // ── Media ──────────────────────────────────────────────────────────────────
   async getMedia(productId: string) {
-    return this.db.select().from(productMedia).where(eq(productMedia.productId, productId)).orderBy(asc(productMedia.sortOrder));
+    return this.db
+      .select({
+        id: productMedia.id,
+        productId: productMedia.productId,
+        assetId: productMedia.assetId,
+        role: productMedia.role,
+        variantId: productMedia.variantId,
+        sortOrder: productMedia.sortOrder,
+        createdAt: productMedia.createdAt,
+        updatedAt: productMedia.updatedAt,
+        url: mediaAssets.publicUrl,
+        alt: mediaAssets.altText,
+      })
+      .from(productMedia)
+      .innerJoin(mediaAssets, eq(mediaAssets.id, productMedia.assetId))
+      .where(eq(productMedia.productId, productId))
+      .orderBy(asc(productMedia.sortOrder));
   }
 
   async addMedia(productId: string, assetId: string, role: string, variantId?: string | null, sortOrder = 0) {

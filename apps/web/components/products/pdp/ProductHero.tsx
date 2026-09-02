@@ -7,6 +7,7 @@ import { ProductBuyBox } from './ProductBuyBox';
 import { ProductStickyBar } from './ProductStickyBar';
 import { getDisplayPrice } from './utils';
 import { pdpMediaImages, pdpMediaVideos } from '@/lib/product-view/adapters';
+import { resolvePdpGalleryImages } from '@/lib/product-view/variant-media';
 
 interface ProductHeroProps {
   product: PDPView;
@@ -24,33 +25,20 @@ export function ProductHero({ product, sidebar }: ProductHeroProps) {
 
   const filteredImages = useMemo(() => {
     if (!variant) return allImages;
+    return resolvePdpGalleryImages(allImages, variant.id);
+  }, [allImages, variant]);
 
-    const variantIds = new Set<string>();
-    variantIds.add(variant.id);
-
-    const hasVariantMedia = allImages.some((img) => img.variantId);
-    if (!hasVariantMedia) return allImages;
-
-    const selectedColor = variant.attributes.color ?? variant.attributes.colour ?? null;
-
-    if (selectedColor) {
-      for (const v of product.variants) {
-        const vColor = v.attributes.color ?? v.attributes.colour ?? null;
-        if (vColor === selectedColor) variantIds.add(v.id);
-      }
-    }
-
-    const matched = allImages.filter(
-      (img) => !img.variantId || variantIds.has(img.variantId),
-    );
-    return matched.length > 0 ? matched : allImages;
-  }, [allImages, variant, product.variants]);
+  const galleryKey = useMemo(
+    () => `${selectedVariantId}:${filteredImages.map((img) => img.id).join(',')}`,
+    [selectedVariantId, filteredImages],
+  );
 
   return (
     <>
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-7">
           <ProductGallery
+            key={galleryKey}
             name={product.general.name}
             images={filteredImages}
             videos={allVideos}

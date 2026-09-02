@@ -74,6 +74,20 @@ export class CmsController {
   @Public() @Post('contact') contact(@Body() body: Record<string, unknown>) { return this.cms.submitContact(body); }
 
   @Public()
+  @Get('cms/policies')
+  @ApiOperation({ summary: 'List active policies (public)' })
+  publicPolicies() {
+    return this.cms.listPublicPolicies();
+  }
+
+  @Public()
+  @Get('cms/policies/:slug')
+  @ApiOperation({ summary: 'Get active policy by slug (public)' })
+  publicPolicy(@Param('slug') slug: string) {
+    return this.cms.getPublishedPolicy(slug);
+  }
+
+  @Public()
   @Get('cms/pages')
   @ApiOperation({ summary: 'List published CMS pages' })
   publicPages(@Query('type') type?: string) {

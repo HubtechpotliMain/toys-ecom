@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
+import { POLICY_TYPES, POLICY_TYPE_LABELS, policyPublicPath, type PolicyType } from '@repo/types';
 import { Button } from '@repo/ui/button';
 import { Badge } from '@repo/ui/badge';
 import { Input } from '@repo/ui/input';
@@ -12,7 +13,10 @@ import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
-import { StatusBadge } from '@/components/status-badge';
+import { CmsRichTextEditor } from '@/components/cms/cms-rich-text-editor';
+import { ContentPreview } from '@/components/cms/content-preview';
+import { PublishingControls } from '@/components/cms/publishing-controls';
+import { SlugField } from '@/components/cms/slug-field';
 import { cmsExperienceApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
@@ -30,11 +34,11 @@ interface PolicyRow {
 }
 
 const emptyForm = {
-  type: 'shipping',
+  type: 'privacy' as PolicyType,
   title: '',
   slug: '',
   content: '',
-  isActive: true,
+  isActive: false,
 };
 
 export default function CmsPoliciesPage() {
@@ -58,24 +62,30 @@ export default function CmsPoliciesPage() {
         ? cmsExperienceApi.updatePolicy(editingId, form)
         : cmsExperienceApi.createPolicy(form),
     onSuccess: () => {
-      setForm(emptyForm);
-      setEditingId(null);
+      setActionError(null);
       void qc.invalidateQueries({ queryKey: queryKeys.cms.policies.all });
     },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => cmsExperienceApi.deletePolicy(id),
     onSuccess: () => {
       setActionError(null);
-      qc.invalidateQueries({ queryKey: queryKeys.cms.policies.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.cms.policies.all });
     },
     onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const columns: ColumnDef<PolicyRow>[] = [
     { accessorKey: 'title', header: 'Title' },
-    { accessorKey: 'slug', header: 'Slug' },
+    {
+      accessorKey: 'slug',
+      header: 'Public URL',
+      cell: ({ row }) => (
+        <span className="font-mono text-xs">{policyPublicPath(row.original.slug)}</span>
+      ),
+    },
     {
       accessorKey: 'type',
       header: 'Type',
@@ -85,7 +95,11 @@ export default function CmsPoliciesPage() {
     {
       accessorKey: 'isActive',
       header: 'Status',
-      cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'active' : 'inactive'} />,
+      cell: ({ row }) => (
+        <Badge variant={row.original.isActive ? 'default' : 'secondary'}>
+          {row.original.isActive ? 'Published' : 'Unpublished'}
+        </Badge>
+      ),
     },
     {
       accessorKey: 'updatedAt',
@@ -103,7 +117,9 @@ export default function CmsPoliciesPage() {
             onClick={() => {
               setEditingId(row.original.id);
               setForm({
-                type: row.original.type,
+                type: (POLICY_TYPES.includes(row.original.type as PolicyType)
+                  ? row.original.type
+                  : 'custom') as PolicyType,
                 title: row.original.title,
                 slug: row.original.slug,
                 content: row.original.content,
@@ -119,7 +135,7 @@ export default function CmsPoliciesPage() {
             onClick={() => {
               if (
                 window.confirm(
-                  `Delete the "${row.original.title}" policy page? This is a legal/customer-facing page (e.g. shipping, returns, privacy) — this cannot be undone.`,
+                  `Delete "${row.original.title}"? This legal page will no longer be available.`,
                 )
               ) {
                 deleteMutation.mutate(row.original.id);
@@ -133,14 +149,16 @@ export default function CmsPoliciesPage() {
     },
   ];
 
+  const publicUrl = form.slug ? policyPublicPath(form.slug) : undefined;
+
   return (
     <>
       <PageHeader
         title="Policies"
-        description="Legal and store policies (shipping, returns, privacy, etc.)"
+        description="Legal documents — privacy, terms, shipping, returns. Published policies appear at /policies/[slug]."
       />
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_420px]">
         <div>
           <div className="mb-4">
             <SearchInput value={search} onChange={setSearch} placeholder="Search policies…" />
@@ -153,71 +171,85 @@ export default function CmsPoliciesPage() {
           )}
         </div>
 
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">{editingId ? 'Edit policy' : 'New policy'}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1">
-              <Label>Type</Label>
-              <Input
-                value={form.type}
-                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
-                placeholder="shipping | returns | privacy | terms"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Title</Label>
-              <Input
-                value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Slug</Label>
-              <Input
-                value={form.slug}
-                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
-                placeholder="auto from title if empty"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Content (HTML)</Label>
-              <textarea
-                className="min-h-[160px] w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={form.content}
-                onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-              />
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
-              />
-              Active
-            </label>
-            <div className="flex gap-2 pt-2">
-              <Button
-                disabled={!form.title || !form.content || saveMutation.isPending}
-                onClick={() => saveMutation.mutate()}
-              >
-                {saveMutation.isPending ? 'Saving…' : editingId ? 'Update' : 'Create'}
-              </Button>
-              {editingId && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setEditingId(null);
-                    setForm(emptyForm);
-                  }}
+        <div className="space-y-4">
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle className="text-base">{editingId ? 'Edit policy' : 'New policy'}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-1">
+                <Label>Type</Label>
+                <select
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={form.type}
+                  onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as PolicyType }))}
                 >
-                  Cancel
+                  {POLICY_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {POLICY_TYPE_LABELS[t]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label>Title</Label>
+                <Input
+                  value={form.title}
+                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                />
+              </div>
+              <SlugField
+                title={form.title}
+                slug={form.slug}
+                onSlugChange={(slug) => setForm((f) => ({ ...f, slug }))}
+                publicPathPrefix="/policies"
+              />
+              <div className="space-y-1">
+                <Label>Content</Label>
+                <CmsRichTextEditor
+                  value={form.content}
+                  onChange={(content) => setForm((f) => ({ ...f, content }))}
+                  mediaUsage={
+                    editingId
+                      ? { entityType: 'policy', entityId: editingId, field: 'content' }
+                      : undefined
+                  }
+                  minHeight="220px"
+                />
+              </div>
+              <PublishingControls
+                kind="policy"
+                isActive={form.isActive}
+                publicUrl={publicUrl}
+                onPublish={() => setForm((f) => ({ ...f, isActive: true }))}
+                onUnpublish={() => setForm((f) => ({ ...f, isActive: false }))}
+              />
+              <div className="flex gap-2 pt-2">
+                <Button
+                  disabled={!form.title || !form.content || saveMutation.isPending}
+                  onClick={() => saveMutation.mutate()}
+                >
+                  {saveMutation.isPending ? 'Saving…' : editingId ? 'Save changes' : 'Create policy'}
                 </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                {editingId ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setEditingId(null);
+                      setForm(emptyForm);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                ) : null}
+              </div>
+            </CardContent>
+          </Card>
+
+          {form.content ? (
+            <ContentPreview title={form.title} html={form.content} eyebrow="Preview" />
+          ) : null}
+        </div>
       </div>
     </>
   );

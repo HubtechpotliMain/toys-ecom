@@ -38,6 +38,7 @@ import { Label } from '@repo/ui/label';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { MediaPickerField } from '@/components/cms/media-picker';
+import { CmsRichTextEditor } from '@/components/cms/cms-rich-text-editor';
 import { cmsExperienceApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -559,15 +560,89 @@ export default function CmsPageBuilderPage() {
 
                 {'html' in selected.props && (
                   <div className="space-y-1">
-                    <Label>HTML</Label>
-                    <textarea
-                      className="min-h-[120px] w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    <Label>{selected.componentKey === 'custom_html' ? 'HTML (advanced)' : 'Content'}</Label>
+                    <CmsRichTextEditor
                       value={String(selected.props.html ?? '')}
-                      onChange={(e) => updateSelectedProps({ html: e.target.value })}
+                      onChange={(html) => updateSelectedProps({ html })}
+                      mediaUsage={{ entityType: 'cms_page', entityId: id, field: `block:${selected.id}:html` }}
+                      minHeight="160px"
                     />
                   </div>
                 )}
 
+                {selected.componentKey === 'faq' && (
+                  <div className="space-y-2">
+                    <Label>FAQ items</Label>
+                    {(Array.isArray(selected.props.items) ? selected.props.items : []).map(
+                      (item: { question?: string; answer?: string }, idx: number) => (
+                        <div key={idx} className="space-y-2 rounded-md border p-2">
+                          <Input
+                            placeholder="Question"
+                            value={String(item.question ?? '')}
+                            onChange={(e) => {
+                              const items = [...(Array.isArray(selected.props.items) ? selected.props.items : [])];
+                              items[idx] = { ...item, question: e.target.value };
+                              updateSelectedProps({ items });
+                            }}
+                          />
+                          <textarea
+                            className="min-h-[60px] w-full rounded-md border bg-background px-3 py-2 text-sm"
+                            placeholder="Answer"
+                            value={String(item.answer ?? '')}
+                            onChange={(e) => {
+                              const items = [...(Array.isArray(selected.props.items) ? selected.props.items : [])];
+                              items[idx] = { ...item, answer: e.target.value };
+                              updateSelectedProps({ items });
+                            }}
+                          />
+                        </div>
+                      ),
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const items = [...(Array.isArray(selected.props.items) ? selected.props.items : [])];
+                        items.push({ question: 'New question?', answer: 'Answer.' });
+                        updateSelectedProps({ items });
+                      }}
+                    >
+                      Add FAQ item
+                    </Button>
+                  </div>
+                )}
+
+                {selected.componentKey === 'announcement_bar' && (
+                  <div className="space-y-2">
+                    <Label>Messages</Label>
+                    {(Array.isArray(selected.props.messages) ? selected.props.messages : ['']).map(
+                      (msg: string, idx: number) => (
+                        <Input
+                          key={idx}
+                          value={String(msg)}
+                          onChange={(e) => {
+                            const messages = [...(Array.isArray(selected.props.messages) ? selected.props.messages : [])];
+                            messages[idx] = e.target.value;
+                            updateSelectedProps({ messages });
+                          }}
+                        />
+                      ),
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const messages = [...(Array.isArray(selected.props.messages) ? selected.props.messages : [])];
+                        messages.push('New announcement');
+                        updateSelectedProps({ messages });
+                      }}
+                    >
+                      Add message
+                    </Button>
+                  </div>
+                )}
                 {('imageUrl' in selected.props || selected.componentKey === 'hero_banner' || selected.componentKey === 'image_banner') && (
                   <MediaPickerField
                     label="Image"

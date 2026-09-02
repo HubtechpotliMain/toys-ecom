@@ -29,6 +29,12 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
   const current = slides[active];
   const touchStartX = useRef<number | null>(null);
 
+  const mediaFingerprint = images.map((img) => img.id).join(',');
+
+  useEffect(() => {
+    setActive(0);
+  }, [mediaFingerprint]);
+
   const go = useCallback((dir: -1 | 1) => {
     setActive((i) => (i + dir + slides.length) % slides.length);
   }, [slides.length]);

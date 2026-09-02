@@ -210,7 +210,7 @@ export class ProductViewAssembler {
           widthCm: v.widthCm != null ? String(v.widthCm) : null,
           heightCm: v.heightCm != null ? String(v.heightCm) : null,
         },
-        images: [],
+        images: media.filter((m) => m.variantId === v.id),
       };
     });
 

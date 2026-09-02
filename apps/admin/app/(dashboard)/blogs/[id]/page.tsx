@@ -12,6 +12,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { MediaPickerField } from '@/components/cms/media-picker';
+import { CmsRichTextEditor } from '@/components/cms/cms-rich-text-editor';
+import { SeoEditor } from '@/components/cms/seo-editor';
+import { PublishingControls } from '@/components/cms/publishing-controls';
+import { SlugField } from '@/components/cms/slug-field';
+import { ContentPreview } from '@/components/cms/content-preview';
 import { blogsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryErrorMessage } from '@/lib/api-client';
@@ -269,12 +274,11 @@ export default function BlogEditorPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="blog-slug">Slug</Label>
-              <Input
-                id="blog-slug"
-                value={form.slug}
-                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
-                placeholder="auto-generated from title if left empty"
+              <SlugField
+                title={form.title}
+                slug={form.slug}
+                onSlugChange={(slug) => setForm((f) => ({ ...f, slug }))}
+                publicPathPrefix="/blog"
               />
             </div>
             <div className="space-y-1">
@@ -287,13 +291,14 @@ export default function BlogEditorPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="blog-body">Body (HTML)</Label>
-              <textarea
-                id="blog-body"
-                className="min-h-[280px] w-full rounded-md border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <Label>Body</Label>
+              <CmsRichTextEditor
                 value={form.content}
-                onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-                placeholder="Write your blog content here…"
+                onChange={(content) => setForm((f) => ({ ...f, content }))}
+                mediaUsage={
+                  !isNew ? { entityType: 'blog', entityId: id, field: 'content' } : undefined
+                }
+                minHeight="280px"
               />
             </div>
           </CardContent>
@@ -346,28 +351,30 @@ export default function BlogEditorPage() {
             <CardHeader>
               <CardTitle className="text-base">SEO</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="blog-meta-title">Meta title</Label>
-                <Input
-                  id="blog-meta-title"
-                  value={form.metaTitle}
-                  onChange={(e) => setForm((f) => ({ ...f, metaTitle: e.target.value }))}
-                  placeholder="SEO title (defaults to blog title)"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="blog-meta-desc">Meta description</Label>
-                <textarea
-                  id="blog-meta-desc"
-                  className="min-h-[80px] w-full rounded-md border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  value={form.metaDescription}
-                  onChange={(e) => setForm((f) => ({ ...f, metaDescription: e.target.value }))}
-                  placeholder="160-char SEO description"
-                />
-              </div>
+            <CardContent>
+              <SeoEditor
+                metaTitle={form.metaTitle}
+                metaDescription={form.metaDescription}
+                onMetaTitleChange={(metaTitle) => setForm((f) => ({ ...f, metaTitle }))}
+                onMetaDescriptionChange={(metaDescription) => setForm((f) => ({ ...f, metaDescription }))}
+                fallbackTitle={form.title}
+              />
             </CardContent>
           </Card>
+
+          <PublishingControls
+            kind="blog"
+            isPublished={form.isPublished}
+            publicUrl={form.isPublished && form.slug ? `/blog/${form.slug}` : undefined}
+            onPublish={() => publishMutation.mutate()}
+            onUnpublish={() => unpublishMutation.mutate()}
+            publishPending={publishMutation.isPending}
+            unpublishPending={unpublishMutation.isPending}
+          />
+
+          {!isNew && form.content ? (
+            <ContentPreview title={form.title} html={form.content} eyebrow="Preview" />
+          ) : null}
         </div>
       </div>
 

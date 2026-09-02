@@ -12,6 +12,8 @@ import {
   productClassifications,
   productDrafts,
   productImages,
+  productMedia,
+  mediaAssets,
   productTags,
   productVariants,
   productOptions,
@@ -709,14 +711,35 @@ export class PlmRepository {
       .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)))
       .orderBy(asc(productVariants.createdAt));
 
-    const images = await this.db
-      .select({ variantId: productImages.variantId, url: productImages.url })
-      .from(productImages)
-      .where(and(eq(productImages.productId, productId), sql`${productImages.variantId} is not null`));
+    const pimImages = await this.db
+      .select({
+        variantId: productMedia.variantId,
+        url: mediaAssets.publicUrl,
+        sortOrder: productMedia.sortOrder,
+      })
+      .from(productMedia)
+      .innerJoin(mediaAssets, eq(mediaAssets.id, productMedia.assetId))
+      .where(
+        and(eq(productMedia.productId, productId), sql`${productMedia.variantId} is not null`),
+      )
+      .orderBy(asc(productMedia.sortOrder));
 
     const imageByVariant = new Map<string, string>();
-    for (const img of images) {
-      if (img.variantId && !imageByVariant.has(img.variantId)) imageByVariant.set(img.variantId, img.url);
+    for (const img of pimImages) {
+      if (img.variantId && img.url && !imageByVariant.has(img.variantId)) {
+        imageByVariant.set(img.variantId, img.url);
+      }
+    }
+
+    if (imageByVariant.size === 0) {
+      const images = await this.db
+        .select({ variantId: productImages.variantId, url: productImages.url })
+        .from(productImages)
+        .where(and(eq(productImages.productId, productId), sql`${productImages.variantId} is not null`));
+
+      for (const img of images) {
+        if (img.variantId && !imageByVariant.has(img.variantId)) imageByVariant.set(img.variantId, img.url);
+      }
     }
 
     const ids = variants.map((v) => v.id);

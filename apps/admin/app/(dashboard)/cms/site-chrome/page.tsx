@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, Save } from 'lucide-react';
-import { DEFAULT_SITE_CHROME, type SiteChromeConfig } from '@repo/types';
+import { DEFAULT_SITE_CHROME, type SiteChromeConfig, type SiteChromeDestinationType } from '@repo/types';
+import { InternalLinkPicker } from '@/components/cms/internal-link-picker';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
@@ -186,33 +187,32 @@ export default function SiteChromeAdminPage() {
                       }}
                     />
                     {col.links.map((link, linkIdx) => (
-                      <div key={`${link.href}-${linkIdx}`} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1fr_1fr_auto]">
-                        <Input
-                          placeholder="Label"
-                          value={link.label}
-                          onChange={(e) => {
-                            const next = [...form.columns];
-                            const links = [...col.links];
-                            links[linkIdx] = { ...link, label: e.target.value };
-                            next[colIdx] = { ...col, links };
-                            patch('columns', next);
+                      <div key={`${link.label}-${linkIdx}`} className="rounded-md border p-3">
+                        <InternalLinkPicker
+                          value={{
+                            label: link.label,
+                            destinationType: (link.destinationType ?? 'external') as SiteChromeDestinationType,
+                            resourceId: link.resourceId,
+                            href: link.href,
                           }}
-                        />
-                        <Input
-                          placeholder="/path or URL"
-                          value={link.href}
-                          onChange={(e) => {
-                            const next = [...form.columns];
+                          onChange={(next) => {
+                            const nextColumns = [...form.columns];
                             const links = [...col.links];
-                            links[linkIdx] = { ...link, href: e.target.value };
-                            next[colIdx] = { ...col, links };
-                            patch('columns', next);
+                            links[linkIdx] = {
+                              label: next.label,
+                              destinationType: next.destinationType,
+                              resourceId: next.resourceId,
+                              href: next.href,
+                            };
+                            nextColumns[colIdx] = { ...col, links };
+                            patch('columns', nextColumns);
                           }}
                         />
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
+                          size="sm"
+                          className="mt-2"
                           onClick={() => {
                             const next = [...form.columns];
                             next[colIdx] = {
@@ -222,7 +222,7 @@ export default function SiteChromeAdminPage() {
                             patch('columns', next);
                           }}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="mr-1 h-4 w-4" /> Remove link
                         </Button>
                       </div>
                     ))}
@@ -234,7 +234,10 @@ export default function SiteChromeAdminPage() {
                         const next = [...form.columns];
                         next[colIdx] = {
                           ...col,
-                          links: [...col.links, { label: 'New link', href: '/' }],
+                          links: [
+                            ...col.links,
+                            { label: 'New link', destinationType: 'external', href: '/' },
+                          ],
                         };
                         patch('columns', next);
                       }}

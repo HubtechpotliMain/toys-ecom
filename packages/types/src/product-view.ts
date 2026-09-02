@@ -25,6 +25,7 @@ import type {
   ProductSeo,
   PimProductExtension,
 } from './pim';
+import { resolveVariantThumbnailUrl } from './variant-media';
 import type { ProductReviewItem } from './reviews';
 import type { ProductListItem } from './catalog';
 
@@ -344,14 +345,19 @@ export function toCheckoutView(
     throw new Error(`toCheckoutView: no variant for product ${v.id}`);
   }
   const { costPrice: _c, ...pricing } = variant.pricing;
-  const thumb = v.media.find((m) => m.role === 'thumbnail') ?? v.media[0];
+  const thumbUrl =
+    resolveVariantThumbnailUrl(v.media, variant.id) ??
+    v.media.find((m) => m.role === 'thumbnail')?.url ??
+    v.media.find((m) => !m.variantId)?.url ??
+    v.media[0]?.url ??
+    null;
   return {
     id: v.id,
     slug: v.slug,
     name: v.general.name,
     variantId: variant.id,
     sku: variant.sku,
-    thumbnailUrl: thumb?.url ?? null,
+    thumbnailUrl: thumbUrl,
     pricing: {
       sellingPrice: pricing.sellingPrice,
       mrp: pricing.mrp,

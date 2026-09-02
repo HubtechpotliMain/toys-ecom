@@ -121,6 +121,22 @@ export interface BlogDetail extends BlogPost {
   metaDescription: string | null;
 }
 
+export interface PolicySummary {
+  id: string;
+  type: string;
+  title: string;
+  slug: string;
+  version: number;
+  effectiveAt: string | null;
+  updatedAt: string;
+}
+
+export interface PolicyDetail extends PolicySummary {
+  content: string;
+  isActive: boolean;
+  updatedAt?: string;
+}
+
 export interface Faq {
   id: string;
   question: string;

@@ -1,10 +1,46 @@
 import { z } from 'zod';
 
+export const SITE_CHROME_DESTINATION_TYPES = [
+  'policy',
+  'page',
+  'category',
+  'product',
+  'blog',
+  'external',
+] as const;
+
+export type SiteChromeDestinationType = (typeof SITE_CHROME_DESTINATION_TYPES)[number];
+
 export const siteChromeLinkSchema = z.object({
   label: z.string().min(1).max(80),
-  href: z.string().min(1).max(500),
+  destinationType: z.enum(SITE_CHROME_DESTINATION_TYPES).optional(),
+  resourceId: z.string().max(100).optional(),
+  href: z.string().max(500).optional(),
   description: z.string().max(200).optional(),
-});
+}).refine(
+  (link) => Boolean(link.href?.trim()) || Boolean(link.destinationType && link.resourceId),
+  { message: 'Link requires href or destinationType + resourceId' },
+);
+
+export type SiteChromeLinkResolver = {
+  policy?: (id: string) => string | null;
+  page?: (id: string) => string | null;
+  blog?: (id: string) => string | null;
+  category?: (id: string) => string | null;
+  product?: (id: string) => string | null;
+};
+
+/** Resolve a footer link to its public href. Falls back to stored href for legacy links. */
+export function resolveSiteChromeLinkHref(
+  link: z.infer<typeof siteChromeLinkSchema>,
+  resolver?: SiteChromeLinkResolver,
+): string {
+  const type = link.destinationType ?? (link.href ? 'external' : undefined);
+  if (!type || type === 'external') return link.href?.trim() || '#';
+  if (!link.resourceId) return link.href?.trim() || '#';
+  const resolved = resolver?.[type]?.(link.resourceId);
+  return resolved ?? link.href?.trim() || '#';
+}
 
 export const siteChromeColumnSchema = z.object({
   title: z.string().min(1).max(40),
@@ -140,9 +176,9 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
         { label: 'Contact', href: '/contact' },
         { label: 'FAQs', href: '/faq' },
         { label: 'Track Order', href: '/track-order' },
-        { label: 'Shipping', href: '/shipping-policy' },
-        { label: 'Returns', href: '/returns' },
-        { label: 'Cancellation', href: '/cancellation' },
+        { label: 'Shipping', href: '/policies/shipping-policy', destinationType: 'external' as const },
+        { label: 'Returns', href: '/returns', destinationType: 'external' as const },
+        { label: 'Cancellation', href: '/policies/cancellation-policy', destinationType: 'external' as const },
         { label: 'Gift Cards', href: '/gift-cards' },
         { label: 'Support', href: '/support' },
       ],
@@ -163,13 +199,13 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     {
       title: 'Policies',
       links: [
-        { label: 'Privacy Policy', href: '/privacy' },
-        { label: 'Terms', href: '/terms' },
-        { label: 'Refund Policy', href: '/refund' },
-        { label: 'Shipping Policy', href: '/shipping-policy' },
-        { label: 'Cookies', href: '/cookies' },
-        { label: 'Security', href: '/security' },
-        { label: 'Compliance', href: '/compliance' },
+        { label: 'Privacy Policy', href: '/policies/privacy-policy', destinationType: 'external' as const },
+        { label: 'Terms', href: '/policies/terms-of-service', destinationType: 'external' as const },
+        { label: 'Refund Policy', href: '/policies/refund-policy', destinationType: 'external' as const },
+        { label: 'Shipping Policy', href: '/policies/shipping-policy', destinationType: 'external' as const },
+        { label: 'Cookies', href: '/cookies', destinationType: 'external' as const },
+        { label: 'Security', href: '/security', destinationType: 'external' as const },
+        { label: 'Compliance', href: '/compliance', destinationType: 'external' as const },
       ],
     },
   ],

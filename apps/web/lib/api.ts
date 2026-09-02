@@ -741,6 +741,14 @@ export const cmsApi = {
 
   getBlog: (slug: string) => apiFetch<BlogDetail>(`/blogs/${slug}`),
 
+  getPolicies: () => apiFetch<import('./api-types').PolicySummary[]>('/cms/policies', { next: { revalidate: 300, tags: ['policies'] } }),
+
+  getPolicy: (slug: string, opts?: { next?: { revalidate?: number; tags?: string[] } }) =>
+    apiFetch<import('./api-types').PolicyDetail>(`/cms/policies/${slug}`, { ...opts }),
+
+  getPublishedPages: () =>
+    apiFetch<Array<{ id: string; slug: string }>>('/cms/pages', { next: { revalidate: 300, tags: ['cms-pages'] } }),
+
   getFaqs: () => apiFetch<Faq[]>('/faqs'),
 
   getPage: (slug: string, params?: { locale?: string; segments?: string; device?: string }, opts?: { next?: { revalidate?: number; tags?: string[] } }) =>

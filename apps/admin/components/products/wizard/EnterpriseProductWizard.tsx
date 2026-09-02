@@ -26,6 +26,8 @@ import {
 import { AiAssistantDrawer } from './AiAssistantDrawer';
 import { AiJobStatusStrip } from './AiJobStatusStrip';
 import { MediaUploadZone } from './MediaUploadZone';
+import { MediaPreviewCell } from './MediaPreviewCell';
+import { VariantMediaAssignment } from './VariantMediaAssignment';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
 import { ProductPreviewStep } from './ProductPreviewStep';
 import { SpecificationsStep, type SpecRow } from './SpecificationsStep';
@@ -232,6 +234,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   // Specs / media / variants
   const [specRows, setSpecRows] = useState<SpecRow[]>([]);
   const [mediaRows, setMediaRows] = useState<MediaRow[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [focusVariantMediaId, setFocusVariantMediaId] = useState<string | null>(null);
   const [variantPricing, setVariantPricing] = useState<VariantPricingRow[]>([]);
   const [scheduleDraft, setScheduleDraft] = useState<Record<string, ScheduleDraft>>({});
   const [defaultVariantSku, setDefaultVariantSku] = useState('');
@@ -250,6 +254,33 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [contentDraft, setContentDraft] = useState<Record<string, string>>({});
 
   const msg = (e: unknown, fallback: string) => getQueryErrorMessage(e) || fallback;
+
+  const loadMediaRows = useCallback(async (pid: string) => {
+    setMediaLoading(true);
+    try {
+      const res = await pimApi.media(pid);
+      const rows = (res.data ?? []) as MediaRow[];
+      setMediaRows(rows.map((r, i) => ({ ...r, sortOrder: r.sortOrder ?? i })));
+    } catch (e) {
+      setError(msg(e, 'Could not load product media'));
+    } finally {
+      setMediaLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (step !== 'media' || !productId) return;
+    try {
+      const focusId = sessionStorage.getItem('wizard:focusVariantMedia');
+      if (focusId) {
+        setFocusVariantMediaId(focusId);
+        sessionStorage.removeItem('wizard:focusVariantMedia');
+      }
+    } catch {
+      /* ignore */
+    }
+    void loadMediaRows(productId);
+  }, [step, productId, loadMediaRows]);
 
   const templatesQ = useQuery({
     queryKey: ['pim', 'templates'],
@@ -694,10 +725,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         })),
       );
     });
-    void pimApi.media(productId).then((res) => {
-      const rows = (res.data ?? []) as MediaRow[];
-      setMediaRows(rows.map((r, i) => ({ ...r, sortOrder: r.sortOrder ?? i })));
-    });
+    void loadMediaRows(productId);
     void reloadContentDraft(productId);
     void pimApi.compliance(productId).then((res) => {
       const c = res.data as Record<string, string | null | undefined> & { extra?: Record<string, unknown> } | null;
@@ -1912,15 +1940,21 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                     Upload images and assign DAM roles. PIM media API is used when asset IDs are available; gallery URLs
                     fall back to legacy setImages.
                   </p>
+                  {mediaLoading ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div key={i} className="aspect-square animate-pulse rounded bg-muted" />
+                      ))}
+                    </div>
+                  ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {mediaRows.map((row, i) => (
                       <div key={row.id ?? row.assetId ?? i} className="space-y-2 rounded border p-2">
-                        {row.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={row.url} alt="" className="aspect-square w-full rounded object-cover" />
-                        ) : (
-                          <div className="flex aspect-square items-center justify-center rounded bg-muted text-xs">No preview</div>
-                        )}
+                        <MediaPreviewCell
+                          url={row.url}
+                          assetId={row.assetId}
+                          onRetry={productId ? () => void loadMediaRows(productId) : undefined}
+                        />
                         <select
                           className="w-full rounded border px-2 py-1 text-xs"
                           value={row.role}
@@ -2015,6 +2049,19 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       </div>
                     ))}
                   </div>
+                  )}
+                  {productId && (productQ.data?.variants ?? []).length > 0 ? (
+                    <VariantMediaAssignment
+                      mediaRows={mediaRows}
+                      variants={(productQ.data?.variants ?? []) as Array<{
+                        id: string;
+                        sku: string;
+                        attributes?: Record<string, string> | null;
+                      }>}
+                      focusVariantId={focusVariantMediaId}
+                      onChange={setMediaRows}
+                    />
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
                     {productId ? (
                       <MediaUploadZone
@@ -2034,7 +2081,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       onClick={async () => {
                         if (!productId) return;
                         try {
-                          await pimApi.replaceMedia(productId, {
+                          const saved = await pimApi.replaceMedia(productId, {
                             items: mediaRows.map((r, i) => ({
                               assetId: r.assetId,
                               role: r.role,
@@ -2042,6 +2089,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                               sortOrder: r.sortOrder ?? i,
                             })),
                           });
+                          void saved;
+                          await loadMediaRows(productId);
                           setSuccess('Media roles saved');
                         } catch (e) {
                           setError(msg(e, 'Media save failed'));

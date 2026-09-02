@@ -71,6 +71,42 @@ export class CmsCacheInvalidationService {
     await this.invalidateContent('cms_page_published', actorId);
   }
 
+  /** Side effects after policy create / update / delete */
+  async onPolicyChanged(policy: {
+    id: string;
+    slug: string;
+    title?: string;
+    isActive?: boolean;
+  }) {
+    const path = `/policies/${policy.slug}`;
+
+    try {
+      await this.seo.upsertMetadata({
+        entityType: 'policy',
+        entityId: policy.id,
+        path,
+        metaTitle: policy.title ?? null,
+        metaDescription: null,
+      } as never);
+    } catch (err) {
+      this.logger.warn(`SEO upsert failed for policy ${policy.id}: ${err}`);
+    }
+
+    try {
+      await this.seo.enqueueSitemap('policy', policy.id);
+    } catch (err) {
+      this.logger.warn(`Sitemap enqueue failed: ${err}`);
+    }
+
+    await this.revalidateStorefront([
+      'cms',
+      `cms-policy-${policy.slug}`,
+      'policies',
+    ]);
+
+    await this.invalidateContent('cms_policy_changed');
+  }
+
   async revalidateStorefront(tags: string[]) {
     const webUrl = process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? 'http://localhost:3000';
     const secret = process.env.REVALIDATE_SECRET ?? process.env.JWT_ACCESS_SECRET ?? '';

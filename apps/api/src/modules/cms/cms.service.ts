@@ -811,7 +811,7 @@ export class CmsService {
 
   listBlogs() { return this.repo.listBlogs(); }
   async getBlog(slug: string) {
-    const [b] = await this.repo.findBlog(slug);
+    const [b] = await this.repo.findPublishedBlog(slug);
     if (!b) throw new NotFoundException('Blog not found');
     void this.analytics.track({
       entityType: 'blog',
@@ -830,20 +830,21 @@ export class CmsService {
   }
 
   async updateBlog(id: string, data: Record<string, unknown>) {
-    // Fetch current record to preserve publishedAt on already-published blogs.
     const [existing] = await this.repo.findBlogById(id);
     if (!existing) throw new NotFoundException('Blog not found');
 
-    let publishedAt: Date | null | undefined;
-    if (data.isPublished) {
-      // Keep the original publishedAt if already published — do not overwrite.
-      publishedAt = existing.publishedAt ?? new Date();
+    const patch: Record<string, unknown> = { ...data };
+    if (data.isPublished !== undefined) {
+      if (data.isPublished) {
+        patch.publishedAt = existing.publishedAt ?? new Date();
+      } else {
+        patch.publishedAt = null;
+      }
     } else {
-      // Unpublishing: clear the timestamp so it can be re-set correctly on re-publish.
-      publishedAt = null;
+      delete patch.publishedAt;
     }
 
-    const [b] = await this.repo.updateBlog(id, { ...data, publishedAt } as never);
+    const [b] = await this.repo.updateBlog(id, patch as never);
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('update_blog');
     void this.searchSync.publishUpsert('blog', id, 'cms');
@@ -1201,6 +1202,18 @@ export class CmsService {
 
   // Policies (14.3)
   listPolicies(opts?: { q?: string; type?: string }) { return this.repo.listPolicies(opts); }
+  listPublicPolicies() { return this.repo.listActivePolicies(); }
+  async getPublishedPolicy(slug: string) {
+    const [row] = await this.repo.findPolicyBySlug(slug);
+    if (!row) throw new NotFoundException('Policy not found');
+    void this.analytics.track({
+      entityType: 'policy',
+      entityId: String(row.id),
+      eventType: 'policy_view',
+      path: `/policies/${slug}`,
+    });
+    return row;
+  }
   async getPolicy(id: string) {
     const [row] = await this.repo.findPolicyById(id);
     if (!row) throw new NotFoundException('Policy not found');
@@ -1210,18 +1223,21 @@ export class CmsService {
     const slug = (data.slug as string) || slugify(data.title as string);
     const [row] = await this.repo.createPolicy({ ...data, slug } as never);
     this.bumpCache('create_policy');
+    if (row?.isActive) await this.cacheInvalidation.onPolicyChanged(row as never);
     return row;
   }
   async updatePolicy(id: string, data: Record<string, unknown>) {
     const [row] = await this.repo.updatePolicy(id, data as never);
     if (!row) throw new NotFoundException('Policy not found');
     this.bumpCache('update_policy');
+    await this.cacheInvalidation.onPolicyChanged(row as never);
     return row;
   }
   async deletePolicy(id: string) {
     const [row] = await this.repo.softDeletePolicy(id);
     if (!row) throw new NotFoundException('Policy not found');
     this.bumpCache('delete_policy');
+    await this.cacheInvalidation.onPolicyChanged({ ...row, isActive: false } as never);
     return row;
   }
 

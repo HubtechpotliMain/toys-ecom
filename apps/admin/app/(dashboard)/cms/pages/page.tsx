@@ -109,7 +109,7 @@ export default function CmsPagesPage() {
     <>
       <PageHeader
         title="Pages"
-        description="Component-driven pages with visual builder, publishing, and versions"
+        description="Component-driven pages with visual builder. Legal policies belong in CMS → Policies, not here."
         actions={
           <Button onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
             {createMutation.isPending ? 'Creating…' : 'Create Page'}

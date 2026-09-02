@@ -384,6 +384,13 @@ export class CmsRepository {
     return this.db.select().from(blogs).where(and(...conds)).orderBy(desc(blogs.createdAt));
   }
   findBlog(slug: string) { return this.db.select().from(blogs).where(and(eq(blogs.slug, slug), isNull(blogs.deletedAt))).limit(1); }
+  findPublishedBlog(slug: string) {
+    return this.db.select().from(blogs).where(and(
+      eq(blogs.slug, slug),
+      eq(blogs.isPublished, true),
+      isNull(blogs.deletedAt),
+    )).limit(1);
+  }
   findBlogById(id: string) { return this.db.select().from(blogs).where(and(eq(blogs.id, id), isNull(blogs.deletedAt))).limit(1); }
   createBlog(d: typeof blogs.$inferInsert) { return this.db.insert(blogs).values(d).returning(); }
   updateBlog(id: string, d: Partial<typeof blogs.$inferInsert>) { return this.db.update(blogs).set({ ...d, updatedAt: new Date() }).where(eq(blogs.id, id)).returning(); }
@@ -413,6 +420,21 @@ export class CmsRepository {
     if (opts.q) conds.push(or(ilike(policies.title, `%${opts.q}%`), ilike(policies.slug, `%${opts.q}%`))!);
     if (opts.type) conds.push(eq(policies.type, opts.type));
     return this.db.select().from(policies).where(and(...conds)).orderBy(desc(policies.updatedAt));
+  }
+
+  listActivePolicies() {
+    return this.db.select({
+      id: policies.id,
+      type: policies.type,
+      title: policies.title,
+      slug: policies.slug,
+      version: policies.version,
+      effectiveAt: policies.effectiveAt,
+      updatedAt: policies.updatedAt,
+    }).from(policies).where(and(
+      isNull(policies.deletedAt),
+      eq(policies.isActive, true),
+    )).orderBy(asc(policies.type), asc(policies.title));
   }
 
   findPolicyById(id: string) {
@@ -626,6 +648,7 @@ export class CmsRepository {
     return this.db.select().from(pages).where(and(
       eq(pages.pageType, 'homepage'),
       eq(pages.isPublished, true),
+      eq(pages.status, 'published'),
       isNull(pages.deletedAt),
     )).orderBy(desc(pages.publishedAt)).limit(1);
   }

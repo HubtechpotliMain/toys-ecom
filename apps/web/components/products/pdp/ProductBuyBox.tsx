@@ -14,9 +14,10 @@ import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { getDisplayPrice, variantInStock, splitProductTitle } from './utils';
+import { getDisplayPrice, variantInStock } from './utils';
 import { ProductPricing } from './ProductPricing';
 import { pdpMediaImages } from '@/lib/product-view/adapters';
+import { resolvePdpGalleryImages } from '@/lib/product-view/variant-media';
 import { VariantSelector, extractOptions, resolveVariant } from './VariantSelector';
 
 interface ProductBuyBoxProps {
@@ -66,7 +67,10 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
   const wishlisted = selectedVariantId ? isWishlisted(selectedVariantId) : false;
   const compared = inCompare(product.id);
   const { price, compareAt, discount } = getDisplayPrice(product, selectedVariant);
-  const thumb = pdpMediaImages(product)[0]?.url ?? null;
+  const thumb =
+    (selectedVariantId
+      ? resolvePdpGalleryImages(pdpMediaImages(product), selectedVariantId)[0]?.url
+      : null) ?? pdpMediaImages(product)[0]?.url ?? null;
 
   useEffect(() => {
     // Always sync — including the empty-string "no variant currently
@@ -153,16 +157,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
     }
   };
 
-  // Catalogue names are SEO strings, not headings — see splitProductTitle().
-  // The full name still lives in the <h1> text content (visually hidden tail)
-  // so search engines and screen readers get it verbatim.
-  const { display: displayTitle, highlights: titleHighlights } = useMemo(
-    () => splitProductTitle(product.general.name),
-    [product.general.name],
-  );
-  const titleRemainder = product.general.name.startsWith(displayTitle)
-    ? product.general.name.slice(displayTitle.length).trim()
-    : null;
+  const resolvedProductDisplayTitle = product.general.name;
 
   const avgRating = product.reviews.summary.averageRating;
   const reviewCount = product.reviews.summary.reviewCount;
@@ -187,15 +182,9 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
               {product.general.brand.name}
             </Link>
           )}
-          <h1 className="font-display text-xl font-bold leading-snug tracking-tight text-surface-ink sm:text-[1.75rem]">
-            {displayTitle}
-            {titleRemainder ? <span className="sr-only"> {titleRemainder}</span> : null}
+          <h1 className="text-heading-md font-semibold text-surface-ink sm:text-heading-lg">
+            {resolvedProductDisplayTitle}
           </h1>
-          {titleHighlights.length > 0 && (
-            <p className="text-[13px] leading-snug text-surface-ink-muted">
-              {titleHighlights.join(' · ')}
-            </p>
-          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pt-1">
