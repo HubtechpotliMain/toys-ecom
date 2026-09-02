@@ -64,7 +64,10 @@ export function FooterColumns() {
   const chrome = useSiteChrome();
   const columns: Col[] = chrome.columns.map((col) => ({
     title: col.title,
-    links: col.links.map((l) => ({ href: l.href, label: l.label })),
+    links: col.links.map((l) => ({
+      href: l.href?.trim() || '#',
+      label: l.label,
+    })),
   }));
 
   return (
