@@ -39,7 +39,7 @@ export function resolveSiteChromeLinkHref(
   if (!type || type === 'external') return link.href?.trim() || '#';
   if (!link.resourceId) return link.href?.trim() || '#';
   const resolved = resolver?.[type]?.(link.resourceId);
-  return resolved ?? link.href?.trim() || '#';
+  return resolved ?? (link.href?.trim() || '#');
 }
 
 export const siteChromeColumnSchema = z.object({
