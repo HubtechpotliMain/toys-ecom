@@ -134,7 +134,6 @@ export interface PolicySummary {
 export interface PolicyDetail extends PolicySummary {
   content: string;
   isActive: boolean;
-  updatedAt?: string;
 }
 
 export interface Faq {
