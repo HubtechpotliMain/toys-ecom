@@ -168,9 +168,15 @@ export class CacheEngineService {
     return this.invalidateNamespace('search', triggeredBy, actorId);
   }
 
+  /**
+   * One atomic INCR instead of a GET followed by a SET.
+   *
+   * The read-modify-write version cost two round-trips per cache access — and
+   * this is called on every catalog and search cache read — while also losing
+   * increments whenever two requests interleaved, so the hit rate it reported
+   * was understated by exactly the concurrency it was measuring.
+   */
   private async incrementCounter(key: string) {
-    const raw = await this.redis.get(key);
-    const next = String(Number(raw ?? 0) + 1);
-    await this.redis.set(key, next, 86400);
+    await this.redis.incr(key, 86400);
   }
 }

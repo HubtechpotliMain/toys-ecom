@@ -22,7 +22,7 @@ export class HealthEngineService {
     try {
       await this.drizzle.db.execute(sql`SELECT 1`);
       const latencyMs = Date.now() - start;
-      await this.metrics.recordLatency('db_latency', latencyMs);
+      this.metrics.recordLatency('db_latency', latencyMs);
       return { status: 'ok' as const, latencyMs };
     } catch (err) {
       return { status: 'error' as const, error: String(err) };

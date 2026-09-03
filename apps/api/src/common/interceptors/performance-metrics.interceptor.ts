@@ -31,13 +31,13 @@ export class PerformanceMetricsInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap({
         next: () => {
-          void this.metrics.recordLatency('api_latency', Date.now() - started, {
+          this.metrics.recordLatency('api_latency', Date.now() - started, {
             route: `${method} ${route}`,
           });
           void span.end({ status: 'ok', route, method });
         },
         error: () => {
-          void this.metrics.recordLatency('api_latency', Date.now() - started, {
+          this.metrics.recordLatency('api_latency', Date.now() - started, {
             route: `${method} ${route}`,
             error: true,
           });

@@ -47,11 +47,10 @@ export class TraceEngineService {
         };
         this.memory.unshift(span);
         if (this.memory.length > this.maxMemory) this.memory.length = this.maxMemory;
-        await this.redis.setJson(
-          `${PERF_REDIS_PREFIX}trace:last`,
-          span,
-          3600,
-        );
+        // Deliberately no Redis write here. This ran on every HTTP request and
+        // wrote `perf:trace:last` — a key whose only reader was `listRecent`,
+        // which reads the in-memory ring above and never touched Redis at all.
+        // It was a round-trip per request in exchange for nothing.
         return span;
       },
     };

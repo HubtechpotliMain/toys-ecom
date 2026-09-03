@@ -103,7 +103,7 @@ export class SearchService implements OnModuleInit {
     };
     const cached = await this.cache.get<SearchResult>(`results`, cacheKey);
     if (cached) {
-      void this.perfMetrics?.recordLatency('search_latency', cached.latencyMs ?? 0);
+      this.perfMetrics?.recordLatency('search_latency', cached.latencyMs ?? 0);
       return cached;
     }
 
@@ -217,7 +217,7 @@ export class SearchService implements OnModuleInit {
     }));
 
     const latencyMs = Date.now() - started;
-    void this.perfMetrics?.recordLatency('search_latency', latencyMs);
+    this.perfMetrics?.recordLatency('search_latency', latencyMs);
 
     await this.analytics.trackSearch({
       query,
