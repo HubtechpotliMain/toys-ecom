@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthRepository } from '../../auth/auth.repository';
 import { AdminAuthRepository } from '../../admin-auth/admin-auth.repository';
+import { SESSION_REVOKE_REASONS } from '../../admin-auth/admin-session.service';
 import { SecurityAuditGatewayService } from './security-audit-gateway.service';
 
 /**
@@ -41,7 +42,7 @@ export class SessionGatewayService {
 
   async revokeAdmin(adminId: string, sessionId: string, actorId?: string) {
     const [s] = await this.adminRepo.findSessionById(sessionId, adminId);
-    if (s) await this.adminRepo.revokeSession(s.id);
+    if (s) await this.adminRepo.revokeSession(s.id, SESSION_REVOKE_REASONS.ADMIN_REVOKED);
     await this.audit.record({
       eventType: 'session_revoke',
       severity: 'high',

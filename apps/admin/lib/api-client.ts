@@ -8,8 +8,15 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_GET_RETRIES = 2;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 
-/** Matches API `ADMIN_SESSION_TTL_MS` (8h). Presence cookie is a UX hint, not auth. */
-export const ADMIN_PRESENCE_MAX_AGE_SEC = 8 * 3600;
+/**
+ * Matches the API's `ADMIN_SESSION_TTL_MS` (180 days).
+ *
+ * This is only a UX hint that lets middleware avoid a pointless round-trip; it
+ * is never authentication. The real session lives in the HttpOnly
+ * `admin_refresh_token` cookie and is re-validated server-side on every
+ * request, so a forged or stale presence cookie grants exactly nothing.
+ */
+export const ADMIN_PRESENCE_MAX_AGE_SEC = 180 * 24 * 3600;
 export const ADMIN_PRESENCE_COOKIE = 'admin_presence';
 const LEGACY_SESSION_COOKIE = 'admin_session';
 
@@ -41,6 +48,17 @@ export function isAuthFailure(error: unknown): boolean {
   if (error.status === 401) return true;
   if (error.code === 'SESSION_EXPIRED') return true;
   return false;
+}
+
+/**
+ * A sensitive operation was refused because the caller has not re-authenticated
+ * recently. Distinct from an ordinary 403: the UI should open the step-up
+ * dialog and let the user retry, not tell them they lack permission.
+ */
+export function isStepUpRequired(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status !== 403) return false;
+  return error.code === 'STEP_UP_REQUIRED' || /confirm your password/i.test(error.message);
 }
 
 /** Human-readable message for React Query / ErrorState. */
@@ -182,16 +200,51 @@ async function parseJsonResponse<T>(response: Response): Promise<ApiResponse<T> 
   }
 }
 
+/**
+ * Headers every mutating admin request needs to pass the server's CSRF guard.
+ *
+ * The guard rejects any state-changing request that carries the admin session
+ * cookie without an `X-CSRF-Token` matching the readable `csrf_token` cookie.
+ * This lives in one place because the refresh call previously built its headers
+ * by hand and omitted the token — harmless while admin access tokens lasted
+ * eight hours and refresh was rarely exercised, but fatal now that they last
+ * fifteen minutes: every silent refresh would have been rejected and the admin
+ * signed out mid-task, which is precisely the behaviour the long-lived session
+ * design exists to eliminate.
+ */
+function mutatingRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' };
+  if (typeof document !== 'undefined') {
+    const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
+    if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+  }
+  return headers;
+}
+
 let refreshPromise: Promise<string | null> | null = null;
 
+/** Refresh must not outlive a normal request — see REFRESH_TIMEOUT_MS. */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 async function doRefreshAdminToken(): Promise<string | null> {
+  // This call used a bare fetch() with no timeout. Because every 401 awaits the
+  // shared `refreshPromise` mutex below, and that mutex is only cleared in
+  // .finally(), a single stalled /auth/refresh (connection accepted, response
+  // never sent) left the promise permanently unsettled: every subsequent
+  // request in the app then awaited a promise that could never resolve, and
+  // the only escape was a hard reload. It now aborts on a deadline like every
+  // other admin request, so a stalled refresh fails fast and surfaces the
+  // session-expired screen instead of hanging the UI.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
   try {
     const url = new URL(`${getAdminApiBase()}${ADMIN_PREFIX}/auth/refresh`, window.location.origin);
     const res = await fetch(url.toString(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      headers: { 'Content-Type': 'application/json', ...mutatingRequestHeaders() },
       credentials: 'include',
       body: JSON.stringify({}),
+      signal: controller.signal,
     });
     const json = await parseJsonResponse<{ tokens: { accessToken: string } }>(res);
     if (!res.ok || !json?.success) return null;
@@ -201,6 +254,8 @@ async function doRefreshAdminToken(): Promise<string | null> {
     return token;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -294,17 +349,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
   }
 
-  // CSRF guard requires X-Requested-With (or matching csrf cookie) when admin_refresh_token
-  // is present. The csrf cookie is set on the API host, so admin JS often cannot read it
-  // cross-subdomain — always send the header on mutating calls.
+  // The server's CSRF guard requires a matching csrf cookie/header pair on any
+  // mutating call that carries the admin session cookie.
   if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
-    (headers as Record<string, string>)['X-Requested-With'] = 'XMLHttpRequest';
-    if (typeof document !== 'undefined') {
-      const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
-      if (csrf) {
-        (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
-      }
-    }
+    Object.assign(headers, mutatingRequestHeaders());
   }
 
   const fetchInit: RequestInit = {

@@ -654,11 +654,16 @@ export const cmsExperienceApi = {
   createFaq: (data: unknown) => apiClient.post('/cms/faqs', data),
   updateFaq: (id: string, data: unknown) => apiClient.patch(`/cms/faqs/${id}`, data),
   deleteFaq: (id: string) => apiClient.delete(`/cms/faqs/${id}`),
-  listPolicies: (params?: { q?: string; type?: string }) =>
-    apiClient.get('/cms/policies', params),
-  getPolicy: (id: string) => apiClient.get(`/cms/policies/${id}`),
+  // `opts` carries TanStack Query's AbortSignal so superseded search requests
+  // are cancelled rather than left to complete unseen.
+  listPolicies: (params?: { q?: string; type?: string }, opts?: { signal?: AbortSignal }) =>
+    apiClient.get('/cms/policies', params, opts),
+  getPolicy: (id: string, opts?: { signal?: AbortSignal }) =>
+    apiClient.get(`/cms/policies/${id}`, undefined, opts),
   createPolicy: (data: unknown) => apiClient.post('/cms/policies', data),
   updatePolicy: (id: string, data: unknown) => apiClient.patch(`/cms/policies/${id}`, data),
+  publishPolicy: (id: string) => apiClient.post(`/cms/policies/${id}/publish`, {}),
+  unpublishPolicy: (id: string) => apiClient.post(`/cms/policies/${id}/unpublish`, {}),
   deletePolicy: (id: string) => apiClient.delete(`/cms/policies/${id}`),
   getSiteChrome: () => apiClient.get('/cms/site-chrome'),
   updateSiteChrome: (data: unknown) => apiClient.put('/cms/site-chrome', data),
@@ -886,10 +891,16 @@ export const rolesApi = {
     apiClient.post('/rbac/role-permissions', { roleId, permissionId }),
 };
 
+/**
+ * Legacy admin listing, kept for the roles screen's role→admin count.
+ *
+ * Creation and updates are NOT here any more. An administrator is created by
+ * invitation (`POST /v1/admin/admins/invite`) so that nobody ever chooses or
+ * learns another administrator's password, and role/status changes require
+ * step-up re-authentication. See `lib/api/admins.ts`.
+ */
 export const adminsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/rbac/admins', params),
-  create: (data: unknown) => apiClient.post('/rbac/admins', data),
-  update: (id: string, data: unknown) => apiClient.patch(`/rbac/admins/${id}`, data),
 };
 
 export const auditLogsApi = {

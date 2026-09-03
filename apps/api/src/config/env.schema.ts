@@ -17,7 +17,21 @@ export const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  /**
+   * Required in production — see `AppConfigService.assertProductionSecrets()`.
+   * Optional in the schema only so local development can boot without it.
+   */
   JWT_ADMIN_SECRET: z.string().min(32).optional(),
+  /** Optional override for TOTP-secret encryption; derived from the admin secret when unset. */
+  ADMIN_ENCRYPTION_KEY: z.string().min(32).optional(),
+  /** Origin of the admin panel — used to build invitation and password-reset links. */
+  ADMIN_APP_URL: z.string().url().optional(),
+  /**
+   * Enables the one-time first-Super-Admin bootstrap endpoint. Unset it again
+   * once the first account exists — the endpoint refuses to run either way, but
+   * an unused secret in the environment is an unnecessary liability.
+   */
+  ADMIN_BOOTSTRAP_TOKEN: z.string().min(24).optional(),
   API_PORT: z.coerce.number().default(3001),
   API_URL: z.string().url().default('http://localhost:3001'),
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3002'),

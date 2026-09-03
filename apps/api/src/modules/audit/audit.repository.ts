@@ -18,6 +18,7 @@ export class AuditRepository {
     action?: string;
     entityType?: string;
     adminUserId?: string;
+    outcome?: string;
     from?: string;
     to?: string;
   }) {
@@ -25,12 +26,13 @@ export class AuditRepository {
     const offset = opts.offset ?? 0;
     const conds = [];
     if (opts.q) {
-      conds.push(sql`(${auditLogs.action} ILIKE ${'%' + opts.q + '%'} OR ${auditLogs.entityType} ILIKE ${'%' + opts.q + '%'} OR coalesce(${adminUsers.email}, '') ILIKE ${'%' + opts.q + '%'})`);
+      conds.push(sql`(${auditLogs.action} ILIKE ${'%' + opts.q + '%'} OR ${auditLogs.entityType} ILIKE ${'%' + opts.q + '%'} OR coalesce(${auditLogs.actorEmail}, ${adminUsers.email}, '') ILIKE ${'%' + opts.q + '%'})`);
     }
     if (opts.module) conds.push(eq(auditLogs.module, opts.module));
     if (opts.action) conds.push(eq(auditLogs.action, opts.action));
     if (opts.entityType) conds.push(eq(auditLogs.entityType, opts.entityType));
     if (opts.adminUserId) conds.push(eq(auditLogs.adminUserId, opts.adminUserId));
+    if (opts.outcome) conds.push(eq(auditLogs.outcome, opts.outcome));
     if (opts.from) conds.push(gte(auditLogs.createdAt, new Date(opts.from)));
     if (opts.to) conds.push(lte(auditLogs.createdAt, new Date(opts.to)));
 
@@ -38,7 +40,12 @@ export class AuditRepository {
       .select({
         id: auditLogs.id,
         adminUserId: auditLogs.adminUserId,
-        adminName: sql<string>`coalesce(${adminUsers.firstName} || ' ' || ${adminUsers.lastName}, ${adminUsers.email}, 'System')`,
+        // `actor_email` is the snapshot taken at write time; the join is only a
+        // fallback for rows written before that column existed.
+        adminName: sql<string>`coalesce(${adminUsers.firstName} || ' ' || ${adminUsers.lastName}, ${auditLogs.actorEmail}, ${adminUsers.email}, 'System')`,
+        actorEmail: auditLogs.actorEmail,
+        actorRole: auditLogs.actorRole,
+        targetAdminId: auditLogs.targetAdminId,
         action: auditLogs.action,
         entityType: auditLogs.entityType,
         entityId: auditLogs.entityId,
@@ -46,6 +53,9 @@ export class AuditRepository {
         newValues: auditLogs.newValues,
         ipAddress: auditLogs.ipAddress,
         userAgent: auditLogs.userAgent,
+        requestId: auditLogs.requestId,
+        sessionId: auditLogs.sessionId,
+        outcome: auditLogs.outcome,
         module: auditLogs.module,
         reason: auditLogs.reason,
         createdAt: auditLogs.createdAt,

@@ -47,11 +47,25 @@ export const ticketMessages = pgTable(
   (table) => [index('idx_ticket_messages_ticket').on(table.ticketId)],
 );
 
+/**
+ * Append-only audit trail. Migration 0071 installs a BEFORE UPDATE OR DELETE
+ * trigger that raises an exception, so no application path — Super Admin
+ * included — can rewrite or erase history. There is deliberately no
+ * `audit:write` / `audit:delete` permission and no update/delete endpoint.
+ *
+ * Actor email and role are SNAPSHOTS taken at write time: the account may
+ * later be renamed, re-roled or deleted, and the record must still say who
+ * did it and with what authority.
+ */
 export const auditLogs = pgTable(
   'audit_logs',
   {
     id: id(),
     adminUserId: uuid('admin_user_id').references(() => adminUsers.id),
+    actorEmail: varchar('actor_email', { length: 255 }),
+    actorRole: varchar('actor_role', { length: 50 }),
+    /** The admin acted UPON, when different from the actor (role change, 2FA reset…). */
+    targetAdminId: uuid('target_admin_id'),
     action: varchar('action', { length: 100 }).notNull(),
     entityType: varchar('entity_type', { length: 50 }).notNull(),
     entityId: uuid('entity_id'),
@@ -59,6 +73,12 @@ export const auditLogs = pgTable(
     newValues: jsonb('new_values'),
     ipAddress: varchar('ip_address', { length: 45 }),
     userAgent: text('user_agent'),
+    /** Correlation id from `requestIdMiddleware`, tying a burst of writes to one action. */
+    requestId: varchar('request_id', { length: 64 }),
+    /** The device session the action was performed from. */
+    sessionId: uuid('session_id'),
+    /** `success` | `denied` | `error` — denials are the best intrusion signal we have. */
+    outcome: varchar('outcome', { length: 16 }).notNull().default('success'),
     module: varchar('module', { length: 50 }),
     reason: text('reason'),
     ...timestamps,
@@ -67,6 +87,8 @@ export const auditLogs = pgTable(
     index('idx_audit_logs_admin').on(table.adminUserId),
     index('idx_audit_logs_entity').on(table.entityType, table.entityId),
     index('idx_audit_logs_created').on(table.createdAt),
+    index('idx_audit_logs_action').on(table.action),
+    index('idx_audit_logs_target').on(table.targetAdminId),
   ],
 );
 

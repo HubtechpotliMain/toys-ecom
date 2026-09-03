@@ -261,6 +261,30 @@ export const adminRolePermissions = pgTable(
   (table) => [uniqueIndex('uq_admin_role_permission').on(table.roleId, table.permissionId)],
 );
 
+/**
+ * Admin account lifecycle. Kept separate from `twoFactorStatus` so that
+ * authentication state (can this person sign in at all?) is never conflated
+ * with enrolment state (have they finished setting up their authenticator?).
+ */
+export const ADMIN_STATUS = {
+  /** Invited but has not yet accepted the invitation and set a password. */
+  INVITED: 'invited',
+  ACTIVE: 'active',
+  /** Temporarily barred — reversible, retains 2FA enrolment. */
+  SUSPENDED: 'suspended',
+  /** Off-boarded. */
+  DISABLED: 'disabled',
+} as const;
+export type AdminStatus = (typeof ADMIN_STATUS)[keyof typeof ADMIN_STATUS];
+
+export const ADMIN_TWO_FACTOR_STATUS = {
+  /** Must enrol before the account can be used. The default for every admin. */
+  REQUIRED: 'required',
+  ENABLED: 'enabled',
+} as const;
+export type AdminTwoFactorStatus =
+  (typeof ADMIN_TWO_FACTOR_STATUS)[keyof typeof ADMIN_TWO_FACTOR_STATUS];
+
 export const adminUsers = pgTable(
   'admin_users',
   {
@@ -273,16 +297,48 @@ export const adminUsers = pgTable(
       .notNull()
       .references(() => adminRoles.id),
     avatarUrl: text('avatar_url'),
+    /**
+     * Retained as the legacy flag every existing query already filters on, and
+     * kept in lockstep with `status` (true iff status is 'active' or 'invited').
+     * `status` is the source of truth for new code.
+     */
     isActive: boolean('is_active').notNull().default(true),
+    status: varchar('status', { length: 20 }).notNull().default(ADMIN_STATUS.ACTIVE),
+    twoFactorStatus: varchar('two_factor_status', { length: 20 })
+      .notNull()
+      .default(ADMIN_TWO_FACTOR_STATUS.REQUIRED),
+    /** AES-256-GCM ciphertext (`v1:iv:tag:data`). Never returned to any client. */
+    totpSecret: text('totp_secret'),
+    totpEnrolledAt: timestamp('totp_enrolled_at', { withTimezone: true }),
+    passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
+    /**
+     * Bumped whenever the account's privileges or security state change (role
+     * change, disable, password reset, 2FA reset). Access tokens carry the
+     * value they were minted with, so a stale token is rejected on the very
+     * next request instead of retaining old privileges until it expires.
+     */
+    securityVersion: integer('security_version').notNull().default(1),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     failedLoginAttempts: integer('failed_login_attempts').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
     ...timestamps,
     ...softDelete,
   },
-  (table) => [index('idx_admin_users_role').on(table.roleId)],
+  (table) => [
+    index('idx_admin_users_role').on(table.roleId),
+    index('idx_admin_users_status').on(table.status),
+  ],
 );
 
+/**
+ * One row per browser/device. `token_hash` holds the CURRENT refresh
+ * credential; `prev_token_hash` holds the one it replaced so that concurrent
+ * requests racing a rotation are not mistaken for token theft.
+ *
+ * `expires_at` is the ABSOLUTE ceiling (created_at + 180 days) and is never
+ * extended by a rotation — the long-lived experience comes from the session
+ * row surviving, not from the access token living long.
+ */
 export const adminSessions = pgTable(
   'admin_sessions',
   {
@@ -291,13 +347,101 @@ export const adminSessions = pgTable(
       .notNull()
       .references(() => adminUsers.id, { onDelete: 'cascade' }),
     tokenHash: varchar('token_hash', { length: 255 }).notNull().unique(),
+    prevTokenHash: varchar('prev_token_hash', { length: 255 }),
+    rotatedAt: timestamp('rotated_at', { withTimezone: true }),
     ipAddress: varchar('ip_address', { length: 45 }),
     userAgent: text('user_agent'),
+    /** Coarse, non-fingerprinting labels parsed from the UA for the sessions list. */
+    clientName: varchar('client_name', { length: 80 }),
+    clientOs: varchar('client_os', { length: 80 }),
+    deviceLabel: varchar('device_label', { length: 120 }),
+    lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the second factor was satisfied for this device session. */
+    mfaVerifiedAt: timestamp('mfa_verified_at', { withTimezone: true }),
+    /** Rolling step-up re-authentication timestamp for sensitive operations. */
+    stepUpVerifiedAt: timestamp('step_up_verified_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokeReason: varchar('revoke_reason', { length: 64 }),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_admin_sessions_user').on(table.adminUserId),
+    index('idx_admin_sessions_prev_token').on(table.prevTokenHash),
+  ],
+);
+
+/**
+ * Pending admin invitations. The raw token is emailed once and never stored:
+ * only its SHA-256 hash lives here, so a database read cannot activate an
+ * account.
+ */
+export const adminInvitations = pgTable(
+  'admin_invitations',
+  {
+    id: id(),
+    adminUserId: uuid('admin_user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    email: varchar('email', { length: 255 }).notNull(),
+    tokenHash: varchar('token_hash', { length: 255 }).notNull().unique(),
+    invitedBy: uuid('invited_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     ...timestamps,
   },
-  (table) => [index('idx_admin_sessions_user').on(table.adminUserId)],
+  (table) => [
+    index('idx_admin_invitations_admin').on(table.adminUserId),
+    index('idx_admin_invitations_email').on(table.email),
+  ],
+);
+
+export const adminPasswordResets = pgTable(
+  'admin_password_resets',
+  {
+    id: id(),
+    adminUserId: uuid('admin_user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    tokenHash: varchar('token_hash', { length: 255 }).notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    /** Whether a Super Admin forced this reset, as opposed to a self-service request. */
+    initiatedBy: uuid('initiated_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    requestIp: varchar('request_ip', { length: 45 }),
+    ...timestamps,
+  },
+  (table) => [index('idx_admin_password_resets_admin').on(table.adminUserId)],
+);
+
+/** Single-use 2FA backup codes. Only bcrypt hashes are stored. */
+export const adminRecoveryCodes = pgTable(
+  'admin_recovery_codes',
+  {
+    id: id(),
+    adminUserId: uuid('admin_user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    codeHash: varchar('code_hash', { length: 255 }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index('idx_admin_recovery_codes_admin').on(table.adminUserId)],
+);
+
+/** Recent password hashes, so a "new" password cannot simply be the old one. */
+export const adminPasswordHistory = pgTable(
+  'admin_password_history',
+  {
+    id: id(),
+    adminUserId: uuid('admin_user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    ...timestamps,
+  },
+  (table) => [index('idx_admin_password_history_admin').on(table.adminUserId)],
 );
 
 export const adminLoginHistory = pgTable(

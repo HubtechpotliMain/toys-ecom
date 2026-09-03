@@ -58,6 +58,12 @@ async function bootstrap() {
   app.useLogger(new ProductionLogger());
   const config = app.get(AppConfigService);
 
+  // Refuse to start a production instance whose admin authentication is
+  // misconfigured. The alternative — discovering it when an administrator
+  // cannot sign in, or worse, when a customer token is accepted by an admin
+  // route — is strictly worse than failing here.
+  config.assertProductionSecrets();
+
   // Trust exactly one hop (Railway's own edge proxy, which terminates TLS in
   // front of this process). Without this, Express takes X-Forwarded-For
   // straight from the client with zero validation — DbRateLimitGuard used it

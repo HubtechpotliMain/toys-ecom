@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from './env.schema';
@@ -75,8 +76,60 @@ export class AppConfigService {
     return this.config.get('JWT_REFRESH_EXPIRES_IN', { infer: true });
   }
 
-  get jwtAdminSecret() {
-    return this.config.get('JWT_ADMIN_SECRET', { infer: true }) ?? this.jwtAccessSecret;
+  /**
+   * Admin access-token signing key.
+   *
+   * This used to fall back to `JWT_ACCESS_SECRET`. That silently collapsed the
+   * boundary between the two identity systems: with the fallback active, a
+   * token minted for a *customer* is signed with the same key the admin guard
+   * verifies against, so the only thing standing between a storefront account
+   * and the admin API was the `type: 'admin'` claim — a value inside the token
+   * an attacker who ever obtained the shared secret could simply set.
+   *
+   * There is no fallback now. In production a missing/short key is a hard
+   * startup failure (see `assertProductionSecrets`); in development a
+   * deterministic key derived from the access secret keeps local setups
+   * working without an extra env var, and it is never the access secret itself.
+   */
+  get jwtAdminSecret(): string {
+    const configured = this.config.get('JWT_ADMIN_SECRET', { infer: true });
+    if (configured) return configured;
+    if (this.isProduction) {
+      throw new Error(
+        'JWT_ADMIN_SECRET is required in production and must not fall back to the customer JWT secret',
+      );
+    }
+    return createHash('sha256')
+      .update(`admin-dev-key:${this.jwtAccessSecret}`)
+      .digest('hex');
+  }
+
+  /**
+   * Key used to encrypt TOTP secrets at rest (AES-256-GCM). Derived from the
+   * admin signing key when not set explicitly so that a fresh deployment is not
+   * blocked on yet another secret, while remaining distinct from the value used
+   * to sign tokens. Set `ADMIN_ENCRYPTION_KEY` to rotate independently.
+   */
+  get adminEncryptionKey(): string {
+    const configured = this.config.get('ADMIN_ENCRYPTION_KEY', { infer: true });
+    const material = configured || this.jwtAdminSecret;
+    return createHash('sha256').update(`admin-field-encryption:${material}`).digest('hex');
+  }
+
+  /**
+   * Fail fast at boot rather than at first admin login. A production instance
+   * running without a dedicated admin secret is a security defect, and the
+   * worst time to discover it is when someone is locked out.
+   */
+  assertProductionSecrets(): void {
+    if (!this.isProduction) return;
+    const adminSecret = this.config.get('JWT_ADMIN_SECRET', { infer: true });
+    if (!adminSecret || adminSecret.length < 32) {
+      throw new Error('JWT_ADMIN_SECRET must be set to at least 32 characters in production');
+    }
+    if (adminSecret === this.jwtAccessSecret) {
+      throw new Error('JWT_ADMIN_SECRET must differ from JWT_ACCESS_SECRET');
+    }
   }
 
   get apiPort() {
@@ -277,5 +330,24 @@ export class AppConfigService {
 
   get webAppUrl() {
     return this.config.get('WEB_APP_URL', { infer: true }) ?? 'http://localhost:3000';
+  }
+
+  /**
+   * Where invitation / password-reset links point. Falls back to the first
+   * configured CORS origin that isn't the storefront, then to the local admin
+   * dev port, so a deployment that forgets `ADMIN_APP_URL` still sends links
+   * somewhere plausible rather than to the customer site.
+   */
+  /** Present only while the first-Super-Admin bootstrap is intended to be possible. */
+  get adminBootstrapToken(): string | undefined {
+    return this.config.get('ADMIN_BOOTSTRAP_TOKEN', { infer: true });
+  }
+
+  get adminAppUrl(): string {
+    const configured = this.config.get('ADMIN_APP_URL', { infer: true });
+    if (configured) return configured.replace(/\/$/, '');
+    const web = this.webAppUrl.replace(/\/$/, '');
+    const candidate = this.corsOrigins.find((o) => o.replace(/\/$/, '') !== web);
+    return (candidate ?? 'http://localhost:3002').replace(/\/$/, '');
   }
 }

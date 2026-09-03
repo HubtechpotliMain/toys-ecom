@@ -2,7 +2,7 @@ import { Controller, Get, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { hostname } from 'os';
-import { AdminOnly, Public } from '../../common/decorators';
+import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { HealthService } from './health.service';
 import { AppConfigService } from '../../config/config.service';
 import { RedisService } from '../../redis/redis.module';
@@ -106,6 +106,7 @@ export class DebugController {
   // Infra reconnaissance (DB/Redis/queue connection state, hostname, memory)
   // — admin-only, not public. Uptime probes should use /health/live instead.
   @AdminOnly()
+  @RequirePermissions('ops:read')
   @Get('runtime')
   async runtime() {
     const check = await this.health.check();

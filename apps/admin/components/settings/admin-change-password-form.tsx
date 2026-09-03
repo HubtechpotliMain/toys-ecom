@@ -1,33 +1,41 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { changePasswordSchema, type ChangePasswordInput } from '@repo/types';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
-import { FormInput } from '@/components/forms/form-input';
+import { Input } from '@repo/ui/input';
+import { PasswordFields, passwordPairReady } from '@/components/auth/password-fields';
 import { changeAdminPassword } from '@/lib/auth';
 
-export function AdminChangePasswordForm() {
+interface AdminChangePasswordFormProps {
+  /** Used only for the local "don't put your name in it" hint. */
+  identifiers?: (string | undefined)[];
+}
+
+export function AdminChangePasswordForm({ identifiers = [] }: AdminChangePasswordFormProps) {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { isSubmitting },
-  } = useForm<ChangePasswordInput>({ resolver: zodResolver(changePasswordSchema) });
+  const [busy, setBusy] = useState(false);
 
-  const onSubmit = async (data: ChangePasswordInput) => {
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError(null);
     setMessage(null);
+    setBusy(true);
     try {
-      await changeAdminPassword(data.currentPassword, data.newPassword);
-      setMessage('Password updated. Other sessions signed out.');
-      reset();
+      const result = await changeAdminPassword(currentPassword, password);
+      setMessage(result.message);
+      setCurrentPassword('');
+      setPassword('');
+      setConfirmPassword('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setError(err instanceof Error ? err.message : 'Unable to change your password.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -35,16 +43,61 @@ export function AdminChangePasswordForm() {
     <Card>
       <CardHeader>
         <CardTitle>Change password</CardTitle>
-        <CardDescription>Update your admin account password</CardDescription>
+        <CardDescription>
+          Your other devices will be signed out. This one stays signed in.
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="max-w-md space-y-4">
-          <FormInput control={control} name="currentPassword" label="Current password" type="password" />
-          <FormInput control={control} name="newPassword" label="New password" type="password" />
-          {message && <p className="text-sm text-success">{message}</p>}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" disabled={isSubmitting}>
-            Update password
+        <form onSubmit={submit} className="max-w-md space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="current-password" className="block text-sm font-medium">
+              Current password
+            </label>
+            <Input
+              id="current-password"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </div>
+
+          <PasswordFields
+            password={password}
+            confirmPassword={confirmPassword}
+            onPasswordChange={setPassword}
+            onConfirmChange={setConfirmPassword}
+            identifiers={identifiers}
+          />
+
+          {message ? (
+            <div className="flex items-start gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-100">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {message}
+            </div>
+          ) : null}
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </div>
+          ) : null}
+
+          <Button
+            type="submit"
+            disabled={busy || !currentPassword || !passwordPairReady(password, confirmPassword)}
+          >
+            {busy ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                Updating…
+              </>
+            ) : (
+              'Update password'
+            )}
           </Button>
         </form>
       </CardContent>

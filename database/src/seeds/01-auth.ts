@@ -315,27 +315,35 @@ export async function seedAuth({ db }: SeedContext) {
     }
   }
 
-  const passwordHash = hashSync('Admin@123456', 12);
-  if (superAdminRole) {
+  // Development convenience account ONLY.
+  //
+  // This previously used `onConflictDoUpdate` with a hard-coded password, so
+  // every seed run reset the live super admin's credentials to a value
+  // published in the repository. It is now:
+  //   * refused outright in production — use `pnpm admin:bootstrap` instead;
+  //   * insert-only, so an existing account's password is never overwritten;
+  //   * overridable via SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD.
+  // The account still owes a mandatory 2FA enrolment at first login, exactly
+  // like any other admin.
+  if (process.env['NODE_ENV'] === 'production') {
+    console.warn('[seed] Skipping dev super admin in production — run the admin bootstrap command.');
+  } else if (superAdminRole) {
+    const seedEmail = (process.env['SEED_ADMIN_EMAIL'] ?? 'admin@toyecom.com').toLowerCase();
+    const seedPassword = process.env['SEED_ADMIN_PASSWORD'] ?? 'Admin@123456';
     await db
       .insert(adminUsers)
       .values({
-        email: 'admin@toyecom.com',
-        passwordHash,
+        email: seedEmail,
+        passwordHash: hashSync(seedPassword, 12),
         firstName: 'Super',
         lastName: 'Admin',
         roleId: superAdminRole.id,
         isActive: true,
+        status: 'active',
+        twoFactorStatus: 'required',
+        passwordChangedAt: new Date(),
       })
-      .onConflictDoUpdate({
-        target: adminUsers.email,
-        set: {
-          passwordHash,
-          roleId: superAdminRole.id,
-          isActive: true,
-          updatedAt: new Date(),
-        },
-      });
+      .onConflictDoNothing({ target: adminUsers.email });
   }
 
   return { customerRole, superAdminRole, adminRole, productManagerRole, reviewerRole };

@@ -124,4 +124,17 @@ export class RbacRepository {
     if (!ids.length) return [];
     return this.db.select().from(adminPermissions).where(inArray(adminPermissions.id, ids));
   }
+
+  /** The role currently assigned to an admin — used to block self-escalation. */
+  findAdminRoleId(adminUserId: string) {
+    return this.db
+      .select({ roleId: adminUsers.roleId })
+      .from(adminUsers)
+      .where(eq(adminUsers.id, adminUserId))
+      .limit(1);
+  }
+
+  findPermissionById(id: string) {
+    return this.db.select().from(adminPermissions).where(eq(adminPermissions.id, id)).limit(1);
+  }
 }

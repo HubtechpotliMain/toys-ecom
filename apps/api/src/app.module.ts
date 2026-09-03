@@ -52,6 +52,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AdminAuthGuard } from './common/guards/admin-auth.guard';
+import { StepUpGuard } from './common/guards/step-up.guard';
 import { CsrfGuard } from './common/guards/csrf.guard';
 import { CustomerPermissionsGuard } from './common/guards/customer-permissions.guard';
 import { DbRateLimitGuard } from './common/guards/db-rate-limit.guard';
@@ -122,6 +123,10 @@ import { RequestTimeoutInterceptor } from './common/interceptors/request-timeout
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: AdminAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    // Runs after PermissionsGuard: a caller must hold the permission AND have
+    // re-authenticated recently. Order matters — a 403 for the missing
+    // permission is more useful than a step-up prompt they could not satisfy.
+    { provide: APP_GUARD, useClass: StepUpGuard },
     { provide: APP_GUARD, useClass: CustomerPermissionsGuard },
     { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: PerformanceMetricsInterceptor },

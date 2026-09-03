@@ -17,4 +17,24 @@ export const RequireCustomerPermissions = (...permissions: string[]) =>
 export const IS_ADMIN_KEY = 'isAdmin';
 export const AdminOnly = () => SetMetadata(IS_ADMIN_KEY, true);
 
+/**
+ * Marks a route as requiring recent re-authentication (password + TOTP within
+ * `ADMIN_STEP_UP_TTL_MS`) on top of the caller's normal permissions.
+ *
+ * Apply to operations that are irreversible, move money, or change who can do
+ * what: RBAC edits, admin lifecycle changes, 2FA/password resets on another
+ * account, refund approval, customer export, integration settings.
+ */
+export const REQUIRE_STEP_UP_KEY = 'requireStepUp';
+export const RequireStepUp = () => SetMetadata(REQUIRE_STEP_UP_KEY, true);
+
+/**
+ * Explicit opt-out for admin routes that intentionally carry no permission
+ * requirement. `PermissionsGuard` denies undeclared admin routes by default, so
+ * this exists to make each exception a visible, reviewable decision rather than
+ * an omission.
+ */
+export const NO_PERMISSION_REQUIRED_KEY = 'noPermissionRequired';
+export const NoPermissionRequired = () => SetMetadata(NO_PERMISSION_REQUIRED_KEY, true);
+
 export const GUEST_ID_HEADER = 'x-guest-id';

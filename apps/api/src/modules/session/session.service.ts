@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthRepository } from '../auth/auth.repository';
 import { AdminAuthRepository } from '../admin-auth/admin-auth.repository';
+import { SESSION_REVOKE_REASONS } from '../admin-auth/admin-session.service';
 
 @Injectable()
 export class SessionService {
@@ -27,7 +28,7 @@ export class SessionService {
 
   revokeAdminSession(adminId: string, sessionId: string) {
     return this.adminRepo.findSessionById(sessionId, adminId).then(([s]) => {
-      if (s) return this.adminRepo.revokeSession(s.id);
+      if (s) return this.adminRepo.revokeSession(s.id, SESSION_REVOKE_REASONS.ADMIN_REVOKED);
     });
   }
 }

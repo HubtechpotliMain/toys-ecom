@@ -5,3 +5,4 @@ export * from './date';
 export * from './order-number';
 export * from './crypto';
 export * from './pincode';
+export * from './totp';

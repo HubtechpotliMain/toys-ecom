@@ -1,7 +1,21 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login'];
+/**
+ * Routes reachable without a session.
+ *
+ * Invitation acceptance and password reset MUST be here: the person following
+ * one of those links has no session by definition, and bouncing them to /login
+ * strands them with a link they can never use.
+ */
+const PUBLIC_PATHS = ['/login', '/setup', '/accept-invitation', '/forgot-password', '/reset-password'];
+
+/**
+ * Of those, the ones a SIGNED-IN admin should still be allowed to open.
+ * Bouncing an authenticated user away from an invitation or reset link would
+ * break the flow for anyone who happens to be signed in on that browser.
+ */
+const ALWAYS_ACCESSIBLE = ['/setup', '/accept-invitation', '/forgot-password', '/reset-password'];
 const PRESENCE_COOKIE = 'admin_presence';
 const LEGACY_SESSION_COOKIE = 'admin_session';
 const REFRESH_COOKIE = 'admin_refresh_token';
@@ -19,6 +33,11 @@ export function middleware(request: NextRequest) {
     request.cookies.get(LEGACY_SESSION_COOKIE)?.value;
 
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+
+  // These are always rendered as-is, signed in or not — see ALWAYS_ACCESSIBLE.
+  if (ALWAYS_ACCESSIBLE.some((p) => pathname.startsWith(p))) {
+    return NextResponse.next();
+  }
 
   if (isPublic) {
     // The app itself has decided this session is dead and sent the user here

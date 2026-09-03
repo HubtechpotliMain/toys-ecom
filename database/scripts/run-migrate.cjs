@@ -657,6 +657,34 @@ async function ensureCriticalSchema(client) {
       ('Easy Returns',                      3, true)
     ON CONFLICT DO NOTHING;
   `);
+
+  // Admin authentication / 2FA / device sessions (migration 0071).
+  // Listed here as well because admin LOGIN itself reads these columns: a
+  // skipped or partial journal would lock every administrator out of the panel,
+  // which is the one failure with no in-app recovery path.
+  await client.unsafe(`
+    ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "status" varchar(20) DEFAULT 'active' NOT NULL;
+    ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "two_factor_status" varchar(20) DEFAULT 'required' NOT NULL;
+    ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "totp_secret" text;
+    ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "totp_enrolled_at" timestamptz;
+    ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "password_changed_at" timestamptz;
+    ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "security_version" integer DEFAULT 1 NOT NULL;
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "prev_token_hash" varchar(255);
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "rotated_at" timestamptz;
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "client_name" varchar(80);
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "client_os" varchar(80);
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "device_label" varchar(120);
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "last_activity_at" timestamptz DEFAULT now() NOT NULL;
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "mfa_verified_at" timestamptz;
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "step_up_verified_at" timestamptz;
+    ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "revoke_reason" varchar(64);
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "actor_email" varchar(255);
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "actor_role" varchar(50);
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "target_admin_id" uuid;
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "request_id" varchar(64);
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "session_id" uuid;
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "outcome" varchar(16) DEFAULT 'success' NOT NULL;
+  `);
 }
 
 async function main() {

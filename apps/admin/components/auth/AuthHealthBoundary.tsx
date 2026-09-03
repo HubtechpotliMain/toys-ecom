@@ -2,11 +2,27 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { getAdminAccessToken } from '@/lib/auth-store';
-import { getJwtExpiryMs, isJwtExpired, msUntilSessionWarn } from '@/lib/auth/jwt-expiry';
+import { getJwtExpiryMs, isJwtExpired } from '@/lib/auth/jwt-expiry';
 import { refreshAdminAccessToken } from '@/lib/api-client';
 import { sessionManager, useSessionManager } from '@/lib/session-manager';
 import { SessionExpiredScreen } from './SessionExpiredScreen';
 import { SessionExpiringBanner } from './SessionExpiringBanner';
+
+/**
+ * Refresh this far before the access token expires.
+ *
+ * The token lives 15 minutes; the device session lives up to 180 days. So an
+ * expiring access token is a NON-EVENT — it is renewed silently and the admin
+ * never sees it. This component used to warn the user 60 seconds before token
+ * expiry, which under the old 8-hour token meant a once-a-shift banner but
+ * under a 15-minute token would mean a "your session is expiring" interruption
+ * every fourteen minutes. Warning is now reserved for a refresh that actually
+ * FAILS, which is the only case where the admin really is about to lose access.
+ */
+const REFRESH_LEAD_MS = 3 * 60_000;
+
+/** Never schedule a timer tighter than this; avoids a refresh storm on skew. */
+const MIN_REFRESH_DELAY_MS = 5_000;
 
 function SessionToast() {
   const { toastMessage } = useSessionManager();
@@ -25,48 +41,51 @@ function SessionToast() {
 
 export function AuthHealthBoundary({ children }: { children: React.ReactNode }) {
   const session = useSessionManager();
-  const warnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const scheduleWarn = useCallback(() => {
-    if (warnTimerRef.current) {
-      clearTimeout(warnTimerRef.current);
-      warnTimerRef.current = null;
+  const clearTimer = () => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
     }
+  };
+
+  /**
+   * Keep the access token fresh ahead of time.
+   *
+   * Recursion is via the scheduled callback rather than a `useEffect`
+   * dependency chain, so one timer is live at a time and each refresh schedules
+   * the next from the NEW token's expiry.
+   */
+  const scheduleRefresh = useCallback(() => {
+    clearTimer();
     if (sessionManager.isExpired()) return;
 
     const token = getAdminAccessToken();
-    const expMs = getJwtExpiryMs(token);
-    const untilWarn = msUntilSessionWarn(token);
+    if (!token) return;
 
-    if (token && isJwtExpired(token)) {
-      // Access JWT already past exp — try silent refresh before hard expiry.
+    const expMs = getJwtExpiryMs(token);
+    if (expMs == null) return;
+
+    const delay = Math.max(expMs - REFRESH_LEAD_MS - Date.now(), MIN_REFRESH_DELAY_MS);
+
+    refreshTimerRef.current = setTimeout(() => {
       void refreshAdminAccessToken().then((refreshed) => {
         if (refreshed) {
-          scheduleWarn();
+          scheduleRefresh();
           return;
         }
-        sessionManager.forceExpired({ reason: 'jwt_expired' });
+        // The device session is genuinely gone: revoked, or past its 180-day
+        // ceiling. This is the only path to the expired screen.
+        sessionManager.forceExpired({ reason: 'refresh_failed' });
       });
-      return;
-    }
-
-    if (untilWarn == null) return;
-
-    if (untilWarn <= 0) {
-      const secondsLeft =
-        expMs != null ? Math.max(0, Math.ceil((expMs - Date.now()) / 1000)) : null;
-      sessionManager.warnExpiring({ secondsLeft: secondsLeft ?? undefined, expMs });
-      return;
-    }
-
-    warnTimerRef.current = setTimeout(() => {
-      const t = getAdminAccessToken();
-      const exp = getJwtExpiryMs(t);
-      const secondsLeft = exp != null ? Math.max(0, Math.ceil((exp - Date.now()) / 1000)) : null;
-      sessionManager.warnExpiring({ secondsLeft: secondsLeft ?? undefined, expMs: exp });
-    }, untilWarn);
+    }, delay);
   }, []);
 
+  /**
+   * On focus or tab visibility, catch up on time the timer slept through —
+   * a laptop that was closed for two hours wakes with a stale token.
+   */
   const healthProbe = useCallback(() => {
     if (sessionManager.isExpired()) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -75,18 +94,18 @@ export function AuthHealthBoundary({ children }: { children: React.ReactNode }) 
     if (!token || isJwtExpired(token)) {
       void refreshAdminAccessToken().then((refreshed) => {
         if (refreshed) {
-          scheduleWarn();
+          scheduleRefresh();
           return;
         }
         sessionManager.forceExpired({ reason: 'focus_probe_failed' });
       });
       return;
     }
-    scheduleWarn();
-  }, [scheduleWarn]);
+    scheduleRefresh();
+  }, [scheduleRefresh]);
 
   useEffect(() => {
-    scheduleWarn();
+    scheduleRefresh();
     const onVis = () => {
       if (document.visibilityState === 'visible') healthProbe();
     };
@@ -94,18 +113,18 @@ export function AuthHealthBoundary({ children }: { children: React.ReactNode }) 
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onFocus);
     return () => {
-      if (warnTimerRef.current) clearTimeout(warnTimerRef.current);
+      clearTimer();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onFocus);
     };
-  }, [healthProbe, scheduleWarn]);
+  }, [healthProbe, scheduleRefresh]);
 
-  // Re-schedule when token may have changed (extend / login)
+  // Re-arm after a sign-in or a manual extend swapped the token.
   useEffect(() => {
     if (session.status === 'healthy' && session.extendPhase === 'idle') {
-      scheduleWarn();
+      scheduleRefresh();
     }
-  }, [session.status, session.extendPhase, session.revision, scheduleWarn]);
+  }, [session.status, session.extendPhase, session.revision, scheduleRefresh]);
 
   if (session.status === 'expired') {
     return (

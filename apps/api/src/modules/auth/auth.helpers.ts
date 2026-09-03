@@ -3,7 +3,15 @@ import { JwtService } from '@nestjs/jwt';
 import { Resend } from 'resend';
 import { generateOtp, generateSecureToken, hashToken } from '@repo/utils';
 import { AppConfigService } from '../../config/config.service';
-import { DEFAULT_CUSTOMER_ROLE, MAX_OTP_ATTEMPTS, OTP_EXPIRY_MINUTES, QUEUE_NAMES } from '../../common/constants';
+import {
+  ADMIN_ACCESS_TOKEN_EXPIRES_IN,
+  ADMIN_ACCESS_TOKEN_TTL_SECONDS,
+  ADMIN_MFA_CHALLENGE_TTL_MS,
+  DEFAULT_CUSTOMER_ROLE,
+  MAX_OTP_ATTEMPTS,
+  OTP_EXPIRY_MINUTES,
+  QUEUE_NAMES,
+} from '../../common/constants';
 import { QueueService } from '../../queue/queue.module';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { renderBrandedEmail } from '../notifications/email-template';
@@ -36,18 +44,75 @@ export class TokenService {
     };
   }
 
-  async issueAdminToken(admin: { id: string; email: string; role: string }) {
+  /**
+   * Mint a SHORT-LIVED admin access token.
+   *
+   * Was 8 hours, which meant a demoted or disabled administrator kept the
+   * privileges encoded in their token — including the super-admin bypass — for
+   * up to eight hours after the change. It is now 15 minutes, and carries
+   * `sv` (security version) and `sid` (device session) so the guard can reject
+   * a token the instant either becomes stale. The long-lived experience comes
+   * from the session row, not from the token.
+   */
+  async issueAdminToken(admin: {
+    id: string;
+    email: string;
+    role: string;
+    securityVersion: number;
+    sessionId?: string;
+  }) {
     const payload: JwtPayload = {
       sub: admin.id,
       email: admin.email,
       role: admin.role,
       type: 'admin',
+      sv: admin.securityVersion,
+      ...(admin.sessionId ? { sid: admin.sessionId } : {}),
     };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.config.jwtAdminSecret,
-      expiresIn: '8h',
+      expiresIn: ADMIN_ACCESS_TOKEN_EXPIRES_IN,
     });
-    return { accessToken, expiresIn: 8 * 3600 };
+    return { accessToken, expiresIn: ADMIN_ACCESS_TOKEN_TTL_SECONDS };
+  }
+
+  /**
+   * Short-lived, single-purpose token issued after a correct password but
+   * before the second factor.
+   *
+   * It is NOT an access token: `type` is `admin_mfa`, so `AdminAuthGuard`
+   * rejects it on every protected route. It authorises exactly one thing —
+   * completing (or enrolling in) 2FA for the admin it names.
+   */
+  async issueMfaChallengeToken(admin: {
+    id: string;
+    email: string;
+    purpose: 'verify' | 'enrol';
+  }) {
+    return this.jwt.signAsync(
+      { sub: admin.id, email: admin.email, type: 'admin_mfa', purpose: admin.purpose },
+      {
+        secret: this.config.jwtAdminSecret,
+        expiresIn: Math.floor(ADMIN_MFA_CHALLENGE_TTL_MS / 1000),
+      },
+    );
+  }
+
+  async verifyMfaChallengeToken(
+    token: string,
+  ): Promise<{ sub: string; email: string; purpose: 'verify' | 'enrol' } | null> {
+    try {
+      const payload = await this.jwt.verifyAsync<{
+        sub: string;
+        email: string;
+        type: string;
+        purpose: 'verify' | 'enrol';
+      }>(token, { secret: this.config.jwtAdminSecret });
+      if (payload.type !== 'admin_mfa') return null;
+      return { sub: payload.sub, email: payload.email, purpose: payload.purpose };
+    } catch {
+      return null;
+    }
   }
 
   private parseExpirySeconds(exp: string): number {
