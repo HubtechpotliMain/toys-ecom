@@ -27,6 +27,36 @@ import {
 import { DRIZZLE } from '../../common/constants';
 import { MediaResolverService } from '../pim/media-resolver.service';
 
+/**
+ * The exact columns a product card needs.
+ *
+ * `db.select()` with no argument selects all 38 columns of `products`,
+ * including four values that are large and never rendered on a card:
+ * `description`, `pdpContent` (the entire PDP body), `schemaMarkup` and
+ * `safetyCertifications`. Those push a row past the inline threshold, so each
+ * one additionally costs a TOAST fetch and decompression — up to 100 extra
+ * index lookups into pg_toast_products for a single 20-item page.
+ *
+ * `mapToSearchViews`, the only consumer of these rows, reads exactly the
+ * columns listed here. Projecting explicitly is also what allows the partial
+ * PLP indexes to serve an index-only scan.
+ */
+export const PRODUCT_CARD_COLUMNS = {
+  id: products.id,
+  name: products.name,
+  slug: products.slug,
+  basePrice: products.basePrice,
+  compareAtPrice: products.compareAtPrice,
+  isFeatured: products.isFeatured,
+  brandId: products.brandId,
+  categoryId: products.categoryId,
+  averageRating: products.averageRating,
+  reviewCount: products.reviewCount,
+  ageMin: products.ageMin,
+  ageMax: products.ageMax,
+  updatedAt: products.updatedAt,
+} as const;
+
 @Injectable()
 export class CatalogRepository {
   constructor(
@@ -577,7 +607,7 @@ export class CatalogRepository {
     conds.push(...this.discountFilterConds(filters.discountBucket));
     if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db
-      .select()
+      .select(PRODUCT_CARD_COLUMNS)
       .from(products)
       .where(and(...conds))
       .orderBy(this.productOrder(filters.sort))
@@ -989,11 +1019,38 @@ export class CatalogRepository {
       .where(and(...conds))
       .orderBy(desc(recentlyViewed.viewedAt))
       .limit(limit);
-    if (!rows.length) return [];
+    return this.hydrateRecentlyViewed(rows.map((r) => r.productId));
+  }
+
+  /**
+   * Recently-viewed for a visitor, without excluding the product being viewed.
+   *
+   * The PDP resolves this in parallel with its cached payload, so the current
+   * product id is not known yet — the caller filters it out afterwards. Fetches
+   * one extra row so removing the current product still leaves a full list.
+   */
+  async listRecentlyViewedForVisitor(userId?: string, guestId?: string, limit = 9) {
+    if (!userId && !guestId) return [];
+    const conds = userId ? [eq(recentlyViewed.userId, userId)] : [eq(recentlyViewed.guestId, guestId!)];
+    const rows = await this.db
+      .select({ productId: recentlyViewed.productId })
+      .from(recentlyViewed)
+      .where(and(...conds))
+      .orderBy(desc(recentlyViewed.viewedAt))
+      .limit(limit);
+    return this.hydrateRecentlyViewed(rows.map((r) => r.productId));
+  }
+
+  private async hydrateRecentlyViewed(productIds: string[]) {
+    if (!productIds.length) return [];
+    // Explicit projection: mapToSearchViews reads 13 columns, while a bare
+    // select() drags description, pdp_content, schema_markup and
+    // safety_certifications along with it — and those exceed the inline
+    // threshold, so each row also costs a TOAST fetch.
     const productRows = await this.db
-      .select()
+      .select(PRODUCT_CARD_COLUMNS)
       .from(products)
-      .where(and(inArray(products.id, rows.map((r) => r.productId)), eq(products.isActive, true), isNull(products.deletedAt)));
+      .where(and(inArray(products.id, productIds), eq(products.isActive, true), isNull(products.deletedAt)));
     return this.mapToCardViews(productRows);
   }
 
@@ -1041,7 +1098,7 @@ export class CatalogRepository {
 
   findSimilarProducts(categoryId: string, excludeId: string, limit = 8) {
     return this.db
-      .select()
+      .select(PRODUCT_CARD_COLUMNS)
       .from(products)
       .where(and(eq(products.categoryId, categoryId), sql`${products.id} != ${excludeId}`, eq(products.isActive, true), isNull(products.deletedAt)))
       .orderBy(desc(products.viewCount))
@@ -1052,7 +1109,7 @@ export class CatalogRepository {
     if (ageMax == null) return Promise.resolve([]);
     const nextMin = ageMax + 1;
     return this.db
-      .select()
+      .select(PRODUCT_CARD_COLUMNS)
       .from(products)
       .where(and(
         gte(products.ageMin, nextMin),
