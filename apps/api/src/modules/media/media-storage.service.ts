@@ -158,7 +158,31 @@ export class MediaStorageService {
     return Buffer.concat(chunks);
   }
 
-  async uploadBuffer(key: string, buffer: Buffer, contentType: string) {
+  /**
+   * Cache policy for content-addressed derivatives (`variants/<assetId>/...`),
+   * whose keys carry a random token and therefore never change in place.
+   * Without an explicit header, R2 and Cloudflare fall back to short default
+   * TTLs and browsers revalidate images that cannot possibly have changed —
+   * paying latency on every repeat view and egress on every revalidation.
+   */
+  private static readonly IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+  /**
+   * Private documents (invoices, credit notes) are served through an
+   * authenticated route, never a public URL, so they must not be cached by any
+   * shared intermediary.
+   */
+  private static readonly PRIVATE_CACHE_CONTROL = 'private, no-store';
+
+  private defaultCacheControl(key: string) {
+    if (key.startsWith('invoices/') || key.startsWith('credit-notes/')) {
+      return MediaStorageService.PRIVATE_CACHE_CONTROL;
+    }
+    if (key.startsWith('variants/')) return MediaStorageService.IMMUTABLE_CACHE_CONTROL;
+    return undefined;
+  }
+
+  async uploadBuffer(key: string, buffer: Buffer, contentType: string, cacheControl?: string) {
     const client = this.ensureClient();
     await client.send(
       new PutObjectCommand({
@@ -166,6 +190,7 @@ export class MediaStorageService {
         Key: key,
         Body: buffer,
         ContentType: contentType,
+        CacheControl: cacheControl ?? this.defaultCacheControl(key),
       }),
     );
     return { key, publicUrl: this.buildPublicUrl(key), sizeBytes: buffer.length };
