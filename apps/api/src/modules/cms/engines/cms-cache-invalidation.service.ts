@@ -107,6 +107,39 @@ export class CmsCacheInvalidationService {
     await this.invalidateContent('cms_policy_changed');
   }
 
+  /**
+   * Side effects after blog create / update / publish / unpublish / delete.
+   *
+   * Blogs had no handler at all: publishing a post only bumped the internal API
+   * cache, so the storefront kept serving the previous ISR render for up to its
+   * 60s revalidate window with no way to push the change through. Pages and
+   * policies have had this since they were built.
+   */
+  async onBlogChanged(blog: { id: string; slug: string; title?: string; isPublished?: boolean }) {
+    const path = `/blog/${blog.slug}`;
+
+    try {
+      await this.seo.upsertMetadata({
+        entityType: 'blog',
+        entityId: blog.id,
+        path,
+        metaTitle: blog.title ?? null,
+        metaDescription: null,
+      } as never);
+    } catch (err) {
+      this.logger.warn(`SEO upsert failed for blog ${blog.id}: ${err}`);
+    }
+
+    try {
+      await this.seo.enqueueSitemap('blog', blog.id);
+    } catch (err) {
+      this.logger.warn(`Sitemap enqueue failed: ${err}`);
+    }
+
+    await this.revalidateStorefront(['cms', `cms-blog-${blog.slug}`, 'blogs']);
+    await this.invalidateContent('cms_blog_changed');
+  }
+
   async revalidateStorefront(tags: string[]) {
     const webUrl = process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? 'http://localhost:3000';
     const secret = process.env.REVALIDATE_SECRET ?? process.env.JWT_ACCESS_SECRET ?? '';

@@ -9,6 +9,7 @@ import { blogMeta, fallbackMeta } from '@/lib/seo-engine';
 import { ContentPageShell } from '@/components/content/page-kit';
 import { COMPANY_RELATED } from '@/components/content/page-kit/related';
 import { isOptimizableImageHost } from '@/lib/image-utils';
+import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -93,7 +94,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       ) : null}
       <div
         className="prose prose-sm max-w-none rounded-3xl border border-black/5 bg-white/80 p-6 shadow-soft backdrop-blur-sm sm:prose-base md:p-10"
-        dangerouslySetInnerHTML={{ __html: post.content }}
+        // Blog bodies are admin-authored HTML and must go through the same
+        // allow-list sanitizer as policies and CMS pages before rendering.
+        dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(post.content ?? '') }}
       />
     </ContentPageShell>
   );

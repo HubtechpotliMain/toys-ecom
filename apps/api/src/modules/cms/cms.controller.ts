@@ -525,6 +525,23 @@ export class CmsController {
     return this.cms.updatePolicy(id, body);
   }
 
+  // Policies previously had no publish route at all, so the admin's Publish
+  // button could only toggle a local flag. Both calls are idempotent and write
+  // their audit event in the same transaction as the flag.
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/policies/:id/publish')
+  @ApiOperation({ summary: 'Publish a policy (idempotent)' })
+  publishPolicy(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.setPolicyPublished(id, true, admin.sub);
+  }
+
+  @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
+  @Post('admin/cms/policies/:id/unpublish')
+  @ApiOperation({ summary: 'Unpublish a policy (idempotent)' })
+  unpublishPolicy(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.cms.setPolicyPublished(id, false, admin.sub);
+  }
+
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
   @Delete('admin/cms/policies/:id')
   deletePolicy(@Param('id') id: string) { return this.cms.deletePolicy(id); }

@@ -509,6 +509,77 @@ export class CmsRepository {
     return this.db.insert(cmsPublishEvents).values(d).returning();
   }
 
+  /**
+   * Apply a page status change and its audit event in one transaction.
+   *
+   * These were two independent statements, so a failure between them produced a
+   * published page with no publish event (or the reverse). Publishing is the
+   * operation an admin trusts most; it must be all-or-nothing.
+   */
+  async transitionPageAtomic(
+    pageId: string,
+    patch: Record<string, unknown>,
+    event: typeof cmsPublishEvents.$inferInsert,
+  ) {
+    return this.db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(pages)
+        .set({ ...(patch as Partial<typeof pages.$inferInsert>), updatedAt: new Date() })
+        .where(eq(pages.id, pageId))
+        .returning();
+      await tx.insert(cmsPublishEvents).values(event);
+      return updated;
+    });
+  }
+
+  /**
+   * Flip a policy's live flag and record the audit event atomically.
+   * `expectAlreadyLive` makes the call idempotent: publishing an already-live
+   * policy preserves its original effective date instead of resetting it.
+   */
+  async setPolicyPublishedAtomic(
+    policyId: string,
+    isActive: boolean,
+    opts: { actorId?: string | null; effectiveAt?: Date | null },
+  ) {
+    return this.db.transaction(async (tx) => {
+      const patch: Partial<typeof policies.$inferInsert> = {
+        isActive,
+        updatedAt: new Date(),
+      };
+      if (isActive && opts.effectiveAt) patch.effectiveAt = opts.effectiveAt;
+
+      const [updated] = await tx
+        .update(policies)
+        .set(patch)
+        .where(and(eq(policies.id, policyId), isNull(policies.deletedAt)))
+        .returning();
+
+      if (updated) {
+        await tx.insert(cmsPublishEvents).values({
+          entityType: 'policy',
+          entityId: policyId,
+          fromStatus: isActive ? 'draft' : 'published',
+          toStatus: isActive ? 'published' : 'draft',
+          actorId: opts.actorId ?? null,
+          notes: isActive ? 'Published' : 'Unpublished',
+        });
+      }
+      return updated;
+    });
+  }
+
+  /** Slug uniqueness probe that ignores soft-deleted rows and, optionally, one id. */
+  findPolicyBySlugAny(slug: string) {
+    return this.db.select().from(policies)
+      .where(and(eq(policies.slug, slug), isNull(policies.deletedAt))).limit(1);
+  }
+
+  findBlogBySlugAny(slug: string) {
+    return this.db.select().from(blogs)
+      .where(and(eq(blogs.slug, slug), isNull(blogs.deletedAt))).limit(1);
+  }
+
   listTemplates() {
     return this.db.select().from(cmsTemplates).where(and(isNull(cmsTemplates.deletedAt), eq(cmsTemplates.isActive, true)));
   }

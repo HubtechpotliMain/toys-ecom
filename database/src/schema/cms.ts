@@ -521,6 +521,23 @@ export const pages = pgTable(
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     metaTitle: varchar('meta_title', { length: 255 }),
     metaDescription: text('meta_description'),
+
+    // ── Published snapshot ───────────────────────────────────────────────────
+    // The columns above are the DRAFT the admin is editing. These hold the copy
+    // the storefront serves, written only by publish(). Before this split the
+    // row held one version of the content, so saving an edit had to flip
+    // is_published to false to avoid showing half-written text — which silently
+    // took live pages off the site the moment anyone opened the editor. Now a
+    // draft can be edited freely while the published snapshot keeps serving.
+    publishedTitle: varchar('published_title', { length: 255 }),
+    publishedContent: text('published_content'),
+    publishedBlocks: jsonb('published_blocks'),
+    publishedExcerpt: text('published_excerpt'),
+    publishedCoverImageUrl: text('published_cover_image_url'),
+    publishedMetaTitle: varchar('published_meta_title', { length: 255 }),
+    publishedMetaDescription: text('published_meta_description'),
+    /** Draft edits exist that are not in the published snapshot. */
+    hasUnpublishedChanges: boolean('has_unpublished_changes').notNull().default(false),
     createdBy: uuid('created_by'),
     updatedBy: uuid('updated_by'),
     lockedBy: uuid('locked_by'),

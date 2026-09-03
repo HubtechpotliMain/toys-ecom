@@ -11,6 +11,20 @@ export class PublishingEngineService {
     return allowed.includes(to);
   }
 
+  /**
+   * Move a page between workflow states and record the audit event atomically.
+   *
+   * Two things this deliberately gets right, because the previous version did
+   * not:
+   *
+   *  - **Idempotent.** Re-publishing an already-published page keeps the
+   *    original `publishedAt` instead of resetting it, so a double-click or a
+   *    client retry cannot rewrite history. (Blog publish already worked this
+   *    way; pages did not.)
+   *  - **Atomic.** The status update and the publish event are written in one
+   *    transaction. Previously they were two unwrapped statements, so a failure
+   *    between them left a published page with no audit trail.
+   */
   async transitionPage(
     pageId: string,
     toStatus: string,
@@ -32,16 +46,30 @@ export class PublishingEngineService {
 
     if (toStatus === 'published') {
       patch.isPublished = true;
-      patch.publishedAt = new Date();
+      // Preserve the first publish time across repeat publishes.
+      patch.publishedAt = page.isPublished && page.publishedAt ? page.publishedAt : new Date();
+      // Promote the draft into the snapshot the storefront reads. This is the
+      // only place these columns are written, which is what lets an editor save
+      // freely without changing what customers see.
+      patch.publishedTitle = page.title;
+      patch.publishedContent = page.content;
+      patch.publishedBlocks = page.blocks;
+      patch.publishedExcerpt = page.excerpt;
+      patch.publishedCoverImageUrl = page.coverImageUrl;
+      patch.publishedMetaTitle = page.metaTitle;
+      patch.publishedMetaDescription = page.metaDescription;
+      patch.hasUnpublishedChanges = false;
     }
     if (toStatus === 'archived' || toStatus === 'draft') {
       if (fromStatus === 'published') {
         patch.isPublished = false;
+        // Keep the snapshot on disk so re-publishing restores exactly what was
+        // live before, but flag that the draft is no longer represented.
+        patch.hasUnpublishedChanges = true;
       }
     }
 
-    const [updated] = await this.repo.updatePage(pageId, patch as never);
-    await this.repo.insertPublishEvent({
+    return this.repo.transitionPageAtomic(pageId, patch, {
       entityType: 'page',
       entityId: pageId,
       fromStatus,
@@ -49,8 +77,6 @@ export class PublishingEngineService {
       actorId: actorId ?? null,
       notes: notes ?? null,
     });
-
-    return updated;
   }
 
   async publishPage(pageId: string, actorId?: string) {

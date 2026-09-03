@@ -13,6 +13,7 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { cmsExperienceApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
 
@@ -62,6 +63,10 @@ const columns: ColumnDef<PageRow>[] = [
 
 export default function CmsPagesPage() {
   const [search, setSearch] = useState('');
+  // Every mutation on this page previously failed silently: none had an
+  // onError, so a rejected publish just re-enabled the button as if nothing
+  // had been attempted.
+  const [actionError, setActionError] = useState<string | null>(null);
   const qc = useQueryClient();
   const router = useRouter();
 
@@ -75,12 +80,20 @@ export default function CmsPagesPage() {
 
   const publishMutation = useMutation({
     mutationFn: (id: string) => cmsExperienceApi.publishPage(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all }),
+    onSuccess: () => {
+      setActionError(null);
+      void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all });
+    },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const unpublishMutation = useMutation({
     mutationFn: (id: string) => cmsExperienceApi.unpublishPage(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all }),
+    onSuccess: () => {
+      setActionError(null);
+      void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all });
+    },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   const createMutation = useMutation({
@@ -99,10 +112,12 @@ export default function CmsPagesPage() {
         ],
       }),
     onSuccess: (res) => {
+      setActionError(null);
       void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all });
       const created = res.data as { id?: string } | null;
       if (created?.id) router.push(`/cms/pages/${created.id}`);
     },
+    onError: (err) => setActionError(getQueryErrorMessage(err)),
   });
 
   return (
@@ -118,6 +133,11 @@ export default function CmsPagesPage() {
       />
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search pages..." />
+        {actionError ? (
+          <p className="mt-2 text-sm text-destructive" role="alert">
+            {actionError}
+          </p>
+        ) : null}
       </div>
       {isError ? (
         <ErrorState error={error} onRetry={() => refetch()} />
@@ -133,21 +153,35 @@ export default function CmsPagesPage() {
                   <Button variant="ghost" size="sm" asChild>
                     <Link href={`/cms/pages/${row.original.id}`}>Edit</Link>
                   </Button>
+                  {/* Disabled while this row's own request is in flight. These
+                      had no guard at all, so a double-click sent two publishes. */}
                   {row.original.isPublished ? (
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={
+                        unpublishMutation.isPending &&
+                        unpublishMutation.variables === row.original.id
+                      }
                       onClick={() => unpublishMutation.mutate(row.original.id)}
                     >
-                      Unpublish
+                      {unpublishMutation.isPending &&
+                      unpublishMutation.variables === row.original.id
+                        ? 'Working…'
+                        : 'Unpublish'}
                     </Button>
                   ) : (
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={
+                        publishMutation.isPending && publishMutation.variables === row.original.id
+                      }
                       onClick={() => publishMutation.mutate(row.original.id)}
                     >
-                      Publish
+                      {publishMutation.isPending && publishMutation.variables === row.original.id
+                        ? 'Publishing…'
+                        : 'Publish'}
                     </Button>
                   )}
                 </div>

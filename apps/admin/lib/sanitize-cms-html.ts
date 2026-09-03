@@ -4,7 +4,12 @@ const ALLOWED_TAGS = [
   'p', 'br', 'hr',
   'h1', 'h2', 'h3', 'h4',
   'ul', 'ol', 'li',
-  'strong', 'b', 'em', 'i', 'u',
+  // `s`/`del` matter: TipTap's StarterKit enables the strike mark (Ctrl+Shift+X
+  // and the `~~text~~` input rule), and omitting them here meant strikethrough
+  // was silently discarded on save — the author saw it, the database never did.
+  // This list must stay a subset of the storefront allow-list in
+  // apps/web/lib/sanitize-cms.ts, which already permits these.
+  'strong', 'b', 'em', 'i', 'u', 's', 'del', 'mark', 'sub', 'sup',
   'blockquote', 'q', 'cite',
   'a', 'img',
   'table', 'thead', 'tbody', 'tr', 'th', 'td', 'caption',

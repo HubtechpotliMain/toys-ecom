@@ -1,6 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { slugify } from '@repo/utils';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CmsRepository } from '../cms.repository';
+import { allocateSlug, normalizeSlug, withSlugConflict } from '../cms-slug.util';
 import { ComponentRegistryService } from './component-registry.service';
 import { PublishingEngineService } from './publishing-engine.service';
 import { VersionManagerService } from './version-manager.service';
@@ -48,7 +53,19 @@ export class PageEngineService {
       }
       throw new NotFoundException('Page not found');
     }
-    return page;
+    // Serve the published snapshot, never the working draft. Legacy rows
+    // published before the snapshot columns existed fall back to the live
+    // fields so nothing 404s during rollout.
+    return {
+      ...page,
+      title: page.publishedTitle ?? page.title,
+      content: page.publishedContent ?? page.content,
+      blocks: page.publishedBlocks ?? page.blocks,
+      excerpt: page.publishedExcerpt ?? page.excerpt,
+      coverImageUrl: page.publishedCoverImageUrl ?? page.coverImageUrl,
+      metaTitle: page.publishedMetaTitle ?? page.metaTitle,
+      metaDescription: page.publishedMetaDescription ?? page.metaDescription,
+    };
   }
 
   async create(data: Record<string, unknown>, actorId?: string) {
@@ -58,24 +75,29 @@ export class PageEngineService {
     const blocks = (data.blocks as CmsPageBlock[]) ?? [];
     this.assertBlocks(blocks);
 
-    // When the caller provides an explicit slug, enforce uniqueness strictly.
-    // When the slug is derived from the title (quick-create flow), auto-suffix
-    // with a timestamp so repeated clicks never fail with "Slug already exists".
+    // An explicit slug is the author's decision — a collision is a real 409 they
+    // must resolve. A derived slug is ours to disambiguate, so it takes the next
+    // free `-2`/`-3` suffix. This replaces the old `${base}-${Date.now()}`
+    // fallback, which dodged collisions at the cost of permanently unreadable
+    // URLs like `new-page-1786936473154`.
+    const isTaken = async (candidate: string) => {
+      const [existing] = await this.repo.findPageBySlug(candidate);
+      return Boolean(existing);
+    };
+
     let slug: string;
     if (data.slug) {
-      slug = String(data.slug);
-      const [existing] = await this.repo.findPageBySlug(slug);
-      if (existing) throw new BadRequestException('Slug already exists');
-    } else {
-      const base = slugify(title);
-      slug = base;
-      const [existing] = await this.repo.findPageBySlug(slug);
-      if (existing) {
-        slug = `${base}-${Date.now()}`;
+      slug = normalizeSlug(String(data.slug));
+      if (await isTaken(slug)) {
+        throw new ConflictException('That URL slug is already in use. Choose a different one.');
       }
+    } else {
+      slug = await allocateSlug(title, isTaken, { fallback: 'page' });
     }
 
-    const [page] = await this.repo.createPage({
+    // The check-then-insert above is inherently racy; the partial unique index
+    // is the real guarantee, so translate its violation into a 409 too.
+    const [page] = await withSlugConflict(() => this.repo.createPage({
       title,
       slug,
       content: String(data.content ?? ''),
@@ -92,7 +114,7 @@ export class PageEngineService {
       createdBy: actorId ?? null,
       updatedBy: actorId ?? null,
       isPublished: false,
-    } as never);
+    } as never));
 
     return page;
   }
@@ -110,19 +132,35 @@ export class PageEngineService {
 
     const patch: Record<string, unknown> = { updatedBy: actorId };
     for (const key of [
-      'title', 'slug', 'content', 'pageType', 'locale', 'blocks', 'excerpt',
+      'title', 'pageType', 'locale', 'blocks', 'excerpt',
       'coverImageUrl', 'coverAssetId', 'templateId', 'metaTitle', 'metaDescription', 'scheduledAt',
     ]) {
       if (data[key] !== undefined) patch[key] = data[key];
     }
+    if (data.content !== undefined) patch.content = data.content;
 
-    // Editing a published page moves it back to draft unless publishing explicitly
-    if (page.status === 'published' && !data.status) {
-      patch.status = 'draft';
-      patch.isPublished = false;
+    // A slug change is a URL change — validate it like a create rather than
+    // letting it through raw and hitting the unique index as a 500.
+    if (data.slug !== undefined && data.slug !== null) {
+      const nextSlug = normalizeSlug(String(data.slug));
+      if (nextSlug !== page.slug) {
+        const [clash] = await this.repo.findPageBySlug(nextSlug);
+        if (clash && clash.id !== id) {
+          throw new ConflictException('That URL slug is already in use. Choose a different one.');
+        }
+        patch.slug = nextSlug;
+      }
     }
 
-    const [updated] = await this.repo.updatePage(id, patch as never);
+    // Editing NO LONGER unpublishes. The draft columns being written here are
+    // separate from the published snapshot the storefront reads, so a live page
+    // stays live while it is being edited; we only record that the draft has
+    // moved ahead of what is published.
+    if (page.isPublished) {
+      patch.hasUnpublishedChanges = true;
+    }
+
+    const [updated] = await withSlugConflict(() => this.repo.updatePage(id, patch as never));
     return updated;
   }
 

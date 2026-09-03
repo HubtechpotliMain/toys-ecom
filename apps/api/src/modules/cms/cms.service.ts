@@ -1,4 +1,12 @@
-import { forwardRef, Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  forwardRef,
+  Inject,
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { allocateSlug, normalizeSlug, withSlugConflict } from './cms-slug.util';
 import {
   DEFAULT_ADVENTURE_SECTION_CONFIG,
   DEFAULT_SHOP_BY_CATEGORY_CONFIG,
@@ -822,10 +830,26 @@ export class CmsService {
     return b;
   }
   async createBlog(data: Record<string, unknown>) {
-    const slug = (data.slug as string) || slugify(data.title as string);
-    const [b] = await this.repo.createBlog({ ...data, slug, publishedAt: data.isPublished ? new Date() : null } as never);
+    const isTaken = async (candidate: string) => {
+      const [existing] = await this.repo.findBlogBySlugAny(candidate);
+      return Boolean(existing);
+    };
+    let slug: string;
+    if (data.slug) {
+      slug = normalizeSlug(String(data.slug));
+      if (await isTaken(slug)) {
+        throw new ConflictException('That URL slug is already in use. Choose a different one.');
+      }
+    } else {
+      slug = await allocateSlug(String(data.title ?? ''), isTaken, { fallback: 'post' });
+    }
+
+    const [b] = await withSlugConflict(() =>
+      this.repo.createBlog({ ...data, slug, publishedAt: data.isPublished ? new Date() : null } as never),
+    );
     this.bumpCache('create_blog');
     void this.searchSync.publishUpsert('blog', b!.id, 'cms');
+    if (b?.isPublished) await this.cacheInvalidation.onBlogChanged(b as never);
     return b;
   }
 
@@ -844,10 +868,22 @@ export class CmsService {
       delete patch.publishedAt;
     }
 
-    const [b] = await this.repo.updateBlog(id, patch as never);
+    if (data.slug !== undefined && data.slug !== null) {
+      const nextSlug = normalizeSlug(String(data.slug));
+      if (nextSlug !== existing.slug) {
+        const [clash] = await this.repo.findBlogBySlugAny(nextSlug);
+        if (clash && clash.id !== id) {
+          throw new ConflictException('That URL slug is already in use. Choose a different one.');
+        }
+      }
+      patch.slug = nextSlug;
+    }
+
+    const [b] = await withSlugConflict(() => this.repo.updateBlog(id, patch as never));
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('update_blog');
     void this.searchSync.publishUpsert('blog', id, 'cms');
+    await this.cacheInvalidation.onBlogChanged(b as never);
     return b;
   }
 
@@ -868,6 +904,9 @@ export class CmsService {
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('publish_blog');
     void this.searchSync.publishUpsert('blog', id, 'cms');
+    // Blogs never triggered storefront revalidation, so a published post could
+    // sit behind ISR for up to 60s with no way to force it through.
+    await this.cacheInvalidation.onBlogChanged(b as never);
     return b;
   }
 
@@ -880,6 +919,7 @@ export class CmsService {
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('unpublish_blog');
     void this.searchSync.publishUpsert('blog', id, 'cms');
+    await this.cacheInvalidation.onBlogChanged(b as never);
     return b;
   }
 
@@ -907,6 +947,7 @@ export class CmsService {
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('delete_blog');
     void this.searchSync.publishDelete('blog', id, 'cms');
+    await this.cacheInvalidation.onBlogChanged({ ...b, isPublished: false } as never);
     return b;
   }
   async getAdminHomepage() {
@@ -1220,16 +1261,79 @@ export class CmsService {
     return row;
   }
   async createPolicy(data: Record<string, unknown>) {
-    const slug = (data.slug as string) || slugify(data.title as string);
-    const [row] = await this.repo.createPolicy({ ...data, slug } as never);
+    const isTaken = async (candidate: string) => {
+      const [existing] = await this.repo.findPolicyBySlugAny(candidate);
+      return Boolean(existing);
+    };
+    // Explicit slug = the author's call, so a clash is a 409 they must resolve.
+    // Derived slug = ours to disambiguate. Either way the unique index is the
+    // real guarantee, so the insert is wrapped to turn 23505 into a 409 instead
+    // of the raw 500 this used to produce.
+    let slug: string;
+    if (data.slug) {
+      slug = normalizeSlug(String(data.slug));
+      if (await isTaken(slug)) {
+        throw new ConflictException('That URL slug is already in use. Choose a different one.');
+      }
+    } else {
+      slug = await allocateSlug(String(data.title ?? ''), isTaken, { fallback: 'policy' });
+    }
+
+    const [row] = await withSlugConflict(() =>
+      this.repo.createPolicy({ ...data, slug } as never),
+    );
     this.bumpCache('create_policy');
     if (row?.isActive) await this.cacheInvalidation.onPolicyChanged(row as never);
     return row;
   }
   async updatePolicy(id: string, data: Record<string, unknown>) {
-    const [row] = await this.repo.updatePolicy(id, data as never);
+    const [current] = await this.repo.findPolicyById(id);
+    if (!current) throw new NotFoundException('Policy not found');
+
+    const patch: Record<string, unknown> = { ...data };
+    if (data.slug !== undefined && data.slug !== null) {
+      const nextSlug = normalizeSlug(String(data.slug));
+      if (nextSlug !== current.slug) {
+        const [clash] = await this.repo.findPolicyBySlugAny(nextSlug);
+        if (clash && clash.id !== id) {
+          throw new ConflictException('That URL slug is already in use. Choose a different one.');
+        }
+      }
+      patch.slug = nextSlug;
+    }
+
+    const [row] = await withSlugConflict(() => this.repo.updatePolicy(id, patch as never));
     if (!row) throw new NotFoundException('Policy not found');
     this.bumpCache('update_policy');
+    await this.cacheInvalidation.onPolicyChanged(row as never);
+    return row;
+  }
+
+  /**
+   * Publish / unpublish a policy.
+   *
+   * These endpoints did not exist. The admin's "Publish" button could only flip
+   * a local form flag and hope the operator also pressed Save, which is why
+   * publishing a policy appeared to do nothing. Both calls are idempotent — a
+   * repeat publish keeps the original effective date — and each writes its
+   * audit event in the same transaction as the flag.
+   */
+  async setPolicyPublished(id: string, isActive: boolean, actorId?: string) {
+    const [current] = await this.repo.findPolicyById(id);
+    if (!current) throw new NotFoundException('Policy not found');
+
+    if (isActive && !String(current.content ?? '').trim()) {
+      throw new BadRequestException('Add content before publishing this policy.');
+    }
+
+    const row = await this.repo.setPolicyPublishedAtomic(id, isActive, {
+      actorId,
+      // Preserve the original effective date across repeat publishes.
+      effectiveAt: current.isActive && current.effectiveAt ? current.effectiveAt : new Date(),
+    });
+    if (!row) throw new NotFoundException('Policy not found');
+
+    this.bumpCache(isActive ? 'publish_policy' : 'unpublish_policy');
     await this.cacheInvalidation.onPolicyChanged(row as never);
     return row;
   }

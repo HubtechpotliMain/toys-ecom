@@ -1,26 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { POLICY_TYPES, POLICY_TYPE_LABELS, policyPublicPath, type PolicyType } from '@repo/types';
+import { Plus } from 'lucide-react';
+import { POLICY_TYPE_LABELS, policyPublicPath, type PolicyType } from '@repo/types';
 import { Button } from '@repo/ui/button';
 import { Badge } from '@repo/ui/badge';
-import { Input } from '@repo/ui/input';
-import { Label } from '@repo/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
-import { CmsRichTextEditor } from '@/components/cms/cms-rich-text-editor';
-import { ContentPreview } from '@/components/cms/content-preview';
-import { PublishingControls } from '@/components/cms/publishing-controls';
-import { SlugField } from '@/components/cms/slug-field';
 import { cmsExperienceApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 interface PolicyRow {
   id: string;
@@ -33,34 +29,48 @@ interface PolicyRow {
   updatedAt: string;
 }
 
-const emptyForm = {
-  type: 'privacy' as PolicyType,
-  title: '',
-  slug: '',
-  content: '',
-  isActive: false,
-};
+type StatusFilter = 'all' | 'published' | 'unpublished';
 
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'published', label: 'Published' },
+  { value: 'unpublished', label: 'Unpublished' },
+];
+
+/**
+ * Policies index.
+ *
+ * The editor used to live in a 420px card beside this table, which is why
+ * writing a legal document here was painful. Editing now happens on its own
+ * route; this page is a list, and nothing more.
+ */
 export default function CmsPoliciesPage() {
-  const [search, setSearch] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(emptyForm);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const router = useRouter();
   const qc = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.cms.policies.list({ q: search }),
-    queryFn: async () => {
-      const res = await cmsExperienceApi.listPolicies({ q: search || undefined });
+    // Forward TanStack's abort signal so a superseded search request is
+    // actually cancelled instead of running to completion in the background.
+    queryFn: async ({ signal }) => {
+      const res = await cmsExperienceApi.listPolicies({ q: search || undefined }, { signal });
       return (res.data ?? []) as PolicyRow[];
     },
   });
 
-  const saveMutation = useMutation({
-    mutationFn: () =>
-      editingId
-        ? cmsExperienceApi.updatePolicy(editingId, form)
-        : cmsExperienceApi.createPolicy(form),
+  const rows = useMemo(() => {
+    const all = data ?? [];
+    if (status === 'published') return all.filter((p) => p.isActive);
+    if (status === 'unpublished') return all.filter((p) => !p.isActive);
+    return all;
+  }, [data, status]);
+
+  const publishMutation = useMutation({
+    mutationFn: ({ id, next }: { id: string; next: boolean }) =>
+      next ? cmsExperienceApi.publishPolicy(id) : cmsExperienceApi.unpublishPolicy(id),
     onSuccess: () => {
       setActionError(null);
       void qc.invalidateQueries({ queryKey: queryKeys.cms.policies.all });
@@ -78,18 +88,36 @@ export default function CmsPoliciesPage() {
   });
 
   const columns: ColumnDef<PolicyRow>[] = [
-    { accessorKey: 'title', header: 'Title' },
+    {
+      accessorKey: 'title',
+      header: 'Title',
+      cell: ({ row }) => (
+        <button
+          type="button"
+          className="text-left font-medium hover:underline"
+          onClick={() => router.push(`/cms/policies/${row.original.id}`)}
+        >
+          {row.original.title}
+        </button>
+      ),
+    },
     {
       accessorKey: 'slug',
       header: 'Public URL',
       cell: ({ row }) => (
-        <span className="font-mono text-xs">{policyPublicPath(row.original.slug)}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {policyPublicPath(row.original.slug)}
+        </span>
       ),
     },
     {
       accessorKey: 'type',
       header: 'Type',
-      cell: ({ row }) => <Badge variant="outline">{row.original.type}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {POLICY_TYPE_LABELS[row.original.type as PolicyType] ?? row.original.type}
+        </Badge>
+      ),
     },
     { accessorKey: 'version', header: 'Ver' },
     {
@@ -109,148 +137,94 @@ export default function CmsPoliciesPage() {
     {
       id: 'actions',
       header: '',
-      cell: ({ row }) => (
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setEditingId(row.original.id);
-              setForm({
-                type: (POLICY_TYPES.includes(row.original.type as PolicyType)
-                  ? row.original.type
-                  : 'custom') as PolicyType,
-                title: row.original.title,
-                slug: row.original.slug,
-                content: row.original.content,
-                isActive: row.original.isActive,
-              });
-            }}
-          >
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Delete "${row.original.title}"? This legal page will no longer be available.`,
-                )
-              ) {
-                deleteMutation.mutate(row.original.id);
+      cell: ({ row }) => {
+        const busy = publishMutation.isPending && publishMutation.variables?.id === row.original.id;
+        return (
+          <div className="flex justify-end gap-1">
+            <Button variant="ghost" size="sm" onClick={() => router.push(`/cms/policies/${row.original.id}`)}>
+              Edit
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              // Disabled while its own request is in flight — the old buttons had
+              // no guard at all, so a double-click sent two mutations.
+              disabled={busy}
+              onClick={() =>
+                publishMutation.mutate({ id: row.original.id, next: !row.original.isActive })
               }
-            }}
-          >
-            Delete
-          </Button>
-        </div>
-      ),
+            >
+              {busy ? '…' : row.original.isActive ? 'Unpublish' : 'Publish'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              disabled={deleteMutation.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Delete "${row.original.title}"? This legal page will no longer be available at ${policyPublicPath(row.original.slug)}.`,
+                  )
+                ) {
+                  deleteMutation.mutate(row.original.id);
+                }
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        );
+      },
     },
   ];
-
-  const publicUrl = form.slug ? policyPublicPath(form.slug) : undefined;
 
   return (
     <>
       <PageHeader
         title="Policies"
         description="Legal documents — privacy, terms, shipping, returns. Published policies appear at /policies/[slug]."
+        actions={
+          <Button onClick={() => router.push('/cms/policies/new')}>
+            <Plus className="mr-2 h-4 w-4" />
+            New policy
+          </Button>
+        }
       />
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_420px]">
-        <div>
-          <div className="mb-4">
-            <SearchInput value={search} onChange={setSearch} placeholder="Search policies…" />
-            {actionError ? <p className="mt-2 text-sm text-destructive">{actionError}</p> : null}
-          </div>
-          {isError ? (
-            <ErrorState onRetry={() => refetch()} />
-          ) : (
-            <DataTable columns={columns} data={data ?? []} loading={isLoading} />
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <Card className="h-fit">
-            <CardHeader>
-              <CardTitle className="text-base">{editingId ? 'Edit policy' : 'New policy'}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-1">
-                <Label>Type</Label>
-                <select
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                  value={form.type}
-                  onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as PolicyType }))}
-                >
-                  {POLICY_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {POLICY_TYPE_LABELS[t]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label>Title</Label>
-                <Input
-                  value={form.title}
-                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                />
-              </div>
-              <SlugField
-                title={form.title}
-                slug={form.slug}
-                onSlugChange={(slug) => setForm((f) => ({ ...f, slug }))}
-                publicPathPrefix="/policies"
-              />
-              <div className="space-y-1">
-                <Label>Content</Label>
-                <CmsRichTextEditor
-                  value={form.content}
-                  onChange={(content) => setForm((f) => ({ ...f, content }))}
-                  mediaUsage={
-                    editingId
-                      ? { entityType: 'policy', entityId: editingId, field: 'content' }
-                      : undefined
-                  }
-                  minHeight="220px"
-                />
-              </div>
-              <PublishingControls
-                kind="policy"
-                isActive={form.isActive}
-                publicUrl={publicUrl}
-                onPublish={() => setForm((f) => ({ ...f, isActive: true }))}
-                onUnpublish={() => setForm((f) => ({ ...f, isActive: false }))}
-              />
-              <div className="flex gap-2 pt-2">
-                <Button
-                  disabled={!form.title || !form.content || saveMutation.isPending}
-                  onClick={() => saveMutation.mutate()}
-                >
-                  {saveMutation.isPending ? 'Saving…' : editingId ? 'Save changes' : 'Create policy'}
-                </Button>
-                {editingId ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setEditingId(null);
-                      setForm(emptyForm);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-
-          {form.content ? (
-            <ContentPreview title={form.title} html={form.content} eyebrow="Preview" />
-          ) : null}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SearchInput value={search} onChange={setSearch} placeholder="Search policies…" />
+        <div className="flex items-center gap-1 rounded-md border p-0.5" role="group" aria-label="Filter by status">
+          {STATUS_FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              aria-pressed={status === f.value}
+              onClick={() => setStatus(f.value)}
+              className={cn(
+                'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                status === f.value
+                  ? 'bg-secondary text-secondary-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
       </div>
+
+      {actionError ? (
+        <p className="mb-3 text-sm text-destructive" role="alert">
+          {actionError}
+        </p>
+      ) : null}
+
+      {isError ? (
+        <ErrorState onRetry={() => refetch()} />
+      ) : (
+        <DataTable columns={columns} data={rows} loading={isLoading} />
+      )}
     </>
   );
 }

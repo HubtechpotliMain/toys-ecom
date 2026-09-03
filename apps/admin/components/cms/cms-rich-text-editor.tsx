@@ -10,7 +10,7 @@ import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
 import Placeholder from '@tiptap/extension-placeholder';
 import Underline from '@tiptap/extension-underline';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bold,
   Code,
@@ -25,6 +25,7 @@ import {
   ListOrdered,
   Minus,
   Quote,
+  Strikethrough,
   Table2,
   UnderlineIcon,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import { Button } from '@repo/ui/button';
 import { cn } from '@/lib/utils';
 import { sanitizeCmsHtmlForSave } from '@/lib/sanitize-cms-html';
 import { MediaPicker, type MediaPickerSelection } from '@/components/cms/media-picker';
+import { LinkDialog, type LinkValue } from '@/components/cms/link-dialog';
 
 interface CmsRichTextEditorProps {
   value: string;
@@ -77,6 +79,7 @@ export function CmsRichTextEditor({
   mediaUsage,
 }: CmsRichTextEditorProps) {
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
 
   const editor = useEditor({
     extensions: [
@@ -119,17 +122,31 @@ export function CmsRichTextEditor({
     }
   }, [editor, value]);
 
-  const setLink = useCallback(() => {
-    if (!editor) return;
-    const prev = editor.getAttributes('link').href as string | undefined;
-    const url = window.prompt('Link URL', prev ?? 'https://');
-    if (url === null) return;
-    if (!url.trim()) {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      return;
-    }
-    if (url.toLowerCase().startsWith('javascript:')) return;
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
+  const currentLink = useMemo<LinkValue | null>(() => {
+    if (!editor?.isActive('link')) return null;
+    const attrs = editor.getAttributes('link');
+    return { href: String(attrs.href ?? ''), newTab: attrs.target === '_blank' };
+  }, [editor, linkOpen]);
+
+  const applyLink = useCallback(
+    (value: LinkValue) => {
+      if (!editor) return;
+      editor
+        .chain()
+        .focus()
+        .extendMarkRange('link')
+        .setLink({
+          href: value.href,
+          target: value.newTab ? '_blank' : null,
+          rel: value.newTab ? 'noopener noreferrer' : null,
+        })
+        .run();
+    },
+    [editor],
+  );
+
+  const removeLink = useCallback(() => {
+    editor?.chain().focus().extendMarkRange('link').unsetLink().run();
   }, [editor]);
 
   const insertImage = useCallback(
@@ -167,6 +184,9 @@ export function CmsRichTextEditor({
         <ToolbarButton active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline">
           <UnderlineIcon className="h-4 w-4" />
         </ToolbarButton>
+        <ToolbarButton active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()} title="Strikethrough">
+          <Strikethrough className="h-4 w-4" />
+        </ToolbarButton>
         <ToolbarButton active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bullet list">
           <List className="h-4 w-4" />
         </ToolbarButton>
@@ -176,14 +196,17 @@ export function CmsRichTextEditor({
         <ToolbarButton active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()} title="Quote">
           <Quote className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton active={editor.isActive('link')} onClick={setLink} title="Link">
+        <ToolbarButton active={editor.isActive('link')} onClick={() => setLinkOpen(true)} title="Link">
           <Link2 className="h-4 w-4" />
         </ToolbarButton>
-        {mediaUsage ? (
-          <ToolbarButton onClick={() => setMediaOpen(true)} title="Insert image">
-            <ImageIcon className="h-4 w-4" />
-          </ToolbarButton>
-        ) : null}
+        {/* Always rendered. This used to be gated on , which callers
+            only supply once an entity has an id — so on a NEW policy or page the
+            image button simply did not exist and image insertion looked broken.
+            DAM usage tracking is the only thing that needs the id, and it is
+            best-effort inside MediaPicker. */}
+        <ToolbarButton onClick={() => setMediaOpen(true)} title="Insert image">
+          <ImageIcon className="h-4 w-4" />
+        </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} title="Table">
           <Table2 className="h-4 w-4" />
         </ToolbarButton>
@@ -197,15 +220,20 @@ export function CmsRichTextEditor({
       <div style={{ minHeight }}>
         <EditorContent editor={editor} />
       </div>
-      {mediaUsage ? (
-        <MediaPicker
-          open={mediaOpen}
-          onOpenChange={setMediaOpen}
-          onSelect={insertImage}
-          usage={mediaUsage}
-          title="Insert image"
-        />
-      ) : null}
+      <MediaPicker
+        open={mediaOpen}
+        onOpenChange={setMediaOpen}
+        onSelect={insertImage}
+        usage={mediaUsage}
+        title="Insert image"
+      />
+      <LinkDialog
+        open={linkOpen}
+        onOpenChange={setLinkOpen}
+        initial={currentLink}
+        onSubmit={applyLink}
+        onRemove={currentLink ? removeLink : undefined}
+      />
     </div>
   );
 }

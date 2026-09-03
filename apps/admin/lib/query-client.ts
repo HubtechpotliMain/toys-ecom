@@ -37,10 +37,13 @@ export function makeQueryClient() {
         refetchOnReconnect: true,
       },
       mutations: {
-        retry: (failureCount, error) => {
-          if (isAuthFailure(error)) return false;
-          return failureCount < 1;
-        },
+        // Never retry automatically. Mutations here are POST/PATCH/DELETE —
+        // a request that timed out or lost its response may well have been
+        // applied server-side, so a blind retry can create a duplicate record
+        // or re-run a publish. Transient 502/503/504s on *idempotent* GETs are
+        // still retried in the transport layer (isRetryableMethod); anything
+        // that changes state surfaces the error and lets the operator decide.
+        retry: false,
         retryDelay: getRetryDelay,
       },
     },

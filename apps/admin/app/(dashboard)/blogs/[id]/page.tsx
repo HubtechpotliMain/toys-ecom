@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ import { CmsRichTextEditor } from '@/components/cms/cms-rich-text-editor';
 import { SeoEditor } from '@/components/cms/seo-editor';
 import { PublishingControls } from '@/components/cms/publishing-controls';
 import { SlugField } from '@/components/cms/slug-field';
+import { PublicPath } from '@/components/cms/public-path';
 import { ContentPreview } from '@/components/cms/content-preview';
 import { blogsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -108,8 +109,16 @@ export default function BlogEditorPage() {
     enabled: !isNew,
   });
 
+  // Seed once per blog. This ran on every `data` identity change, which
+  // includes any refetch (window refocus, cache invalidation) — so a refetch
+  // landing mid-edit silently replaced what the author had just typed with the
+  // last-saved server copy.
+  const hydratedFor = useRef<string | null>(null);
+
   useEffect(() => {
     if (!data) return;
+    if (hydratedFor.current === data.id) return;
+    hydratedFor.current = data.id;
     setForm({
       title: data.title,
       slug: data.slug,
@@ -371,6 +380,15 @@ export default function BlogEditorPage() {
             publishPending={publishMutation.isPending}
             unpublishPending={unpublishMutation.isPending}
           />
+
+          {/* Copyable public path. PublishingControls only printed the URL as
+              static text, so there was no way to get it out of the admin
+              except by retyping it. */}
+          {form.slug ? (
+            <div className="rounded-md border p-3">
+              <PublicPath path={`/blog/${form.slug}`} live={form.isPublished} />
+            </div>
+          ) : null}
 
           {!isNew && form.content ? (
             <ContentPreview title={form.title} html={form.content} eyebrow="Preview" />

@@ -737,9 +737,15 @@ export const shippingApi = {
 };
 
 export const cmsApi = {
-  getBlogs: () => apiFetch<BlogPost[]>('/blogs'),
+  // Tagged so the admin's publish/unpublish can push the change through
+  // immediately via revalidateTag, instead of waiting out the route's ISR
+  // window. Policies and pages were already tagged; blogs were not.
+  getBlogs: () => apiFetch<BlogPost[]>('/blogs', { next: { revalidate: 60, tags: ['blogs'] } }),
 
-  getBlog: (slug: string) => apiFetch<BlogDetail>(`/blogs/${slug}`),
+  getBlog: (slug: string) =>
+    apiFetch<BlogDetail>(`/blogs/${slug}`, {
+      next: { revalidate: 60, tags: ['blogs', `cms-blog-${slug}`] },
+    }),
 
   getPolicies: () => apiFetch<import('./api-types').PolicySummary[]>('/cms/policies', { next: { revalidate: 300, tags: ['policies'] } }),
 

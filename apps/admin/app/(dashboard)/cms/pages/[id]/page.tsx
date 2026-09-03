@@ -38,6 +38,8 @@ import { Label } from '@repo/ui/label';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { MediaPickerField } from '@/components/cms/media-picker';
+import { SlugField } from '@/components/cms/slug-field';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { CmsRichTextEditor } from '@/components/cms/cms-rich-text-editor';
 import { cmsExperienceApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -256,7 +258,12 @@ export default function CmsPageBuilderPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [device, setDevice] = useState<Device>('desktop');
   const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
   const [dirty, setDirty] = useState(false);
+  // None of this page's six mutations had an onError, so every failure — a
+  // slug conflict, a 500, an expired session — left the button back at its
+  // idle label with nothing shown. This is rendered under the header.
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -283,6 +290,7 @@ export default function CmsPageBuilderPage() {
     if (!page) return;
     setBlocks((page.blocks as CmsBlock[]) ?? []);
     setTitle(page.title);
+    setSlug(page.slug ?? '');
     setDirty(false);
   }, [page]);
 
@@ -296,28 +304,46 @@ export default function CmsPageBuilderPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await cmsExperienceApi.updatePage(id, { title });
+      await cmsExperienceApi.updatePage(id, { title, slug });
       return cmsExperienceApi.saveBlocks(id, blocks);
     },
     onSuccess: () => {
       setDirty(false);
+      setMutationError(null);
       void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.detail(id) });
       void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all });
     },
+    onError: (err) => setMutationError(getQueryErrorMessage(err)),
   });
 
   const publishMutation = useMutation({
+    // Always flush before publishing rather than trusting the `dirty` flag read
+    // from a render closure — a click landing in the same tick as a keystroke
+    // used to publish the pre-edit blocks. Saving is cheap and idempotent here.
     mutationFn: async () => {
-      if (dirty) {
-        await cmsExperienceApi.updatePage(id, { title });
-        await cmsExperienceApi.saveBlocks(id, blocks);
-      }
+      await cmsExperienceApi.updatePage(id, { title, slug });
+      await cmsExperienceApi.saveBlocks(id, blocks);
       return cmsExperienceApi.publishPage(id);
     },
     onSuccess: () => {
       setDirty(false);
+      setMutationError(null);
       void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.detail(id) });
+      // Publishing from here never refreshed the list, so its Status column
+      // stayed stale until a manual reload.
+      void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all });
     },
+    onError: (err) => setMutationError(getQueryErrorMessage(err)),
+  });
+
+  const unpublishMutation = useMutation({
+    mutationFn: () => cmsExperienceApi.unpublishPage(id),
+    onSuccess: () => {
+      setMutationError(null);
+      void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.detail(id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.cms.pages.all });
+    },
+    onError: (err) => setMutationError(getQueryErrorMessage(err)),
   });
 
   function onDragEnd(event: DragEndEvent) {
@@ -396,17 +422,32 @@ export default function CmsPageBuilderPage() {
               {saveMutation.isPending ? 'Saving…' : dirty ? 'Save draft' : 'Saved'}
             </Button>
             <Button
-              disabled={publishMutation.isPending}
+              disabled={publishMutation.isPending || unpublishMutation.isPending}
               onClick={() => publishMutation.mutate()}
             >
-              {publishMutation.isPending ? 'Publishing…' : 'Publish'}
+              {publishMutation.isPending ? 'Publishing…' : page?.isPublished ? 'Republish' : 'Publish'}
             </Button>
+            {page?.isPublished ? (
+              <Button
+                variant="outline"
+                disabled={publishMutation.isPending || unpublishMutation.isPending}
+                onClick={() => unpublishMutation.mutate()}
+              >
+                {unpublishMutation.isPending ? 'Working…' : 'Unpublish'}
+              </Button>
+            ) : null}
           </div>
         }
       />
 
-      <div className="mb-4 flex items-end gap-4">
-        <div className="max-w-md flex-1 space-y-1">
+      {mutationError ? (
+        <p className="mb-3 text-sm text-destructive" role="alert">
+          {mutationError}
+        </p>
+      ) : null}
+
+      <div className="mb-4 flex flex-wrap items-end gap-4">
+        <div className="min-w-[220px] flex-1 space-y-1">
           <Label htmlFor="page-title">Title</Label>
           <Input
             id="page-title"
@@ -415,6 +456,20 @@ export default function CmsPageBuilderPage() {
               setTitle(e.target.value);
               setDirty(true);
             }}
+          />
+        </div>
+        {/* Slug was not editable here at all, so a page stuck with a generated
+            slug could never be given a real URL. */}
+        <div className="min-w-[220px] flex-1 space-y-1">
+          <SlugField
+            title={title}
+            slug={slug}
+            autoFromTitle={false}
+            onSlugChange={(next) => {
+              setSlug(next);
+              setDirty(true);
+            }}
+            publicPathPrefix="/pages"
           />
         </div>
         <div className="flex gap-1 rounded-md border p-1">
