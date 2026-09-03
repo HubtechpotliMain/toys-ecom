@@ -18,7 +18,7 @@ export function DashboardMain({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        'mx-auto w-full p-6 lg:p-8',
+        'mx-auto w-full min-w-0 p-6 lg:p-8',
         wizard ? 'max-w-none' : 'container max-w-7xl',
       )}
     >

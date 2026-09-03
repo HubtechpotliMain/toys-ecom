@@ -7,6 +7,7 @@ import type {
 } from '@repo/types';
 import { getAdminApiBase, getAdminMediaUploadBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
+import { getAdminAccessToken } from '../auth-store';
 
 export { ApiError };
 
@@ -46,6 +47,9 @@ export interface OrderDetail extends OrderListItem {
     quantity: number;
     unitPrice: string;
     totalPrice: string;
+    variantSku?: string;
+    imageUrl?: string | null;
+    productSlug?: string | null;
   }[];
   shippingAddress: Record<string, string>;
   billingAddress?: Record<string, string>;
@@ -338,6 +342,24 @@ export const ordersApi = {
     apiClient.post('/orders/bulk/cancel', data),
   export: (data: { orderIds?: string[]; filters?: Record<string, string | undefined> }) =>
     apiClient.post<{ csv: string; count: number }>('/orders/export', data),
+  /**
+   * Streams the order invoice PDF. Not routed through apiClient — that helper
+   * always expects a JSON `{ success, data }` envelope, and this response body
+   * is a raw PDF — so it builds the request by hand with the same bearer-token
+   * auth apiClient uses.
+   */
+  downloadInvoice: async (id: string): Promise<Blob> => {
+    const base = getAdminApiBase();
+    const token = getAdminAccessToken();
+    const headers: HeadersInit = {};
+    if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${base}/admin/orders/${id}/invoice`, {
+      headers,
+      credentials: 'include',
+    });
+    if (!res.ok) throw new ApiError('Invoice download failed', 'INVOICE_DOWNLOAD_FAILED', res.status);
+    return res.blob();
+  },
 };
 
 export const fulfillmentApi = {
@@ -911,8 +933,6 @@ export const auditLogsApi = {
     return `${base}/admin/audit-logs/export${qs ? `?${qs}` : ''}`;
   },
 };
-
-import { getAdminAccessToken } from '../auth-store';
 
 function guessImageMime(filename: string): string | null {
   const ext = filename.split('.').pop()?.toLowerCase();
