@@ -140,7 +140,10 @@ export class OrdersController {
 @AdminOnly()
 @Controller('admin/orders')
 export class OrdersAdminController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly invoices: InvoiceService,
+  ) {}
 
   @RequirePermissions('orders:read')
   @Get('dashboard/summary')
@@ -221,6 +224,21 @@ export class OrdersAdminController {
   @Get(':id')
   detail(@Param('id') id: string) {
     return this.orders.getOrderDetail(id);
+  }
+
+  @RequirePermissions('orders:read')
+  @Get(':id/invoice')
+  async invoice(@Param('id') id: string, @Res() res: Response) {
+    // Admin path — no userId ownership check, unlike the customer-facing
+    // GET /orders/:id/invoice above which scopes to the requesting customer.
+    await this.orders.getOrderDetail(id);
+    const inv = await this.invoices.getForOrder(id);
+    if (!inv?.pdfUrl) throw new Error('Invoice not found');
+    const filePath = join(process.cwd(), inv.pdfUrl.replace(/^\//, ''));
+    if (!existsSync(filePath)) throw new Error('Invoice file not found');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.pdf"`);
+    createReadStream(filePath).pipe(res);
   }
 
   @RequirePermissions('orders:update')

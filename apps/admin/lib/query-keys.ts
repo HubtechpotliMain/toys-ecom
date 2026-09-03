@@ -49,6 +49,7 @@ export const queryKeys = {
   },
   fulfillment: {
     packingQueue: (params?: Record<string, unknown>) => ['fulfillment', 'packing-queue', params] as const,
+    packingJob: (orderId: string) => ['fulfillment', 'packing-job', orderId] as const,
   },
   shipping: {
     shipment: (orderId: string) => ['shipping', 'shipment', orderId] as const,
