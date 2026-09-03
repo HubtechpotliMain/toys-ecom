@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PimRepository } from './pim.repository';
 import { DynamicFormService } from './dynamic-form.service';
 import { ProductIntelligenceService } from './product-intelligence.service';
@@ -213,8 +213,38 @@ export class PimService {
   media(productId: string) {
     return this.repo.getMedia(productId);
   }
+  /**
+   * Reject media rows that reference a variant of a different product or an
+   * asset that does not exist. Client-supplied variant↔media relationships are
+   * never trusted: a bad mapping is unreachable in the storefront and leaves
+   * an orphan row behind, so it is refused rather than written and ignored.
+   */
+  private async assertMediaRefsValid(
+    productId: string,
+    items: Array<{ assetId: string; variantId?: string | null }>,
+  ) {
+    if (!items.length) return;
+
+    const assetIds = [...new Set(items.map((i) => i.assetId))];
+    const knownAssets = new Set(await this.repo.existingAssetIds(assetIds));
+    const missingAsset = assetIds.find((id) => !knownAssets.has(id));
+    if (missingAsset) {
+      throw new BadRequestException(`Unknown media asset: ${missingAsset}`);
+    }
+
+    const variantIds = [...new Set(items.map((i) => i.variantId).filter((v): v is string => !!v))];
+    if (!variantIds.length) return;
+    const owned = new Set(await this.repo.variantIdsForProduct(productId));
+    const foreign = variantIds.find((id) => !owned.has(id));
+    if (foreign) {
+      throw new BadRequestException(`Variant ${foreign} does not belong to this product`);
+    }
+  }
+
   async replaceMedia(productId: string, data: ReplaceMediaDto) {
-    const rows = await this.repo.replaceMedia(productId, data.items ?? []);
+    const items = data.items ?? [];
+    await this.assertMediaRefsValid(productId, items);
+    const rows = await this.repo.replaceMedia(productId, items);
     this.lifecycle.emit('media.updated', productId);
     return rows;
   }
@@ -222,6 +252,7 @@ export class PimService {
     productId: string,
     body: { assetId: string; role: string; variantId?: string | null; sortOrder?: number },
   ) {
+    await this.assertMediaRefsValid(productId, [body]);
     const row = await this.repo.addMedia(productId, body.assetId, body.role, body.variantId, body.sortOrder ?? 0);
     this.lifecycle.emit('media.updated', productId);
     return row;

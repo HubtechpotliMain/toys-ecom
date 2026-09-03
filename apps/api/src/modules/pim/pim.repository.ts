@@ -29,6 +29,7 @@ import {
   brandPimDefaults,
   productSpecifications,
   collectionProducts,
+  productVariants,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -238,6 +239,25 @@ export class PimRepository {
       .innerJoin(mediaAssets, eq(mediaAssets.id, productMedia.assetId))
       .where(eq(productMedia.productId, productId))
       .orderBy(asc(productMedia.sortOrder));
+  }
+
+  /** Variant ids that actually belong to this product — used to reject cross-product mappings. */
+  async variantIdsForProduct(productId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .where(eq(productVariants.productId, productId));
+    return rows.map((r) => r.id);
+  }
+
+  /** Media asset ids that exist, out of the given candidates. */
+  async existingAssetIds(assetIds: string[]): Promise<string[]> {
+    if (!assetIds.length) return [];
+    const rows = await this.db
+      .select({ id: mediaAssets.id })
+      .from(mediaAssets)
+      .where(inArray(mediaAssets.id, assetIds));
+    return rows.map((r) => r.id);
   }
 
   async addMedia(productId: string, assetId: string, role: string, variantId?: string | null, sortOrder = 0) {

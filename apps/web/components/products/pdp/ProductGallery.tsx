@@ -1,14 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Expand, Play } from 'lucide-react';
 import { Dialog, DialogContent } from '@repo/ui/dialog';
-import { usePrefersReducedMotion } from '@repo/ui/motion';
 import type { ProductImageDetail, ProductVideo } from '@repo/types';
 import { cn } from '@/lib/utils';
 import { isOptimizableImageHost } from '@/lib/image-utils';
+import { resolveActiveIndex, swipeDirection, wrapIndex } from './gallery-navigation';
 
 interface ProductGalleryProps {
   name: string;
@@ -17,42 +16,125 @@ interface ProductGalleryProps {
   discount?: number | null;
 }
 
+type Slide =
+  | { kind: 'image'; id: string; url: string; alt: string }
+  | { kind: 'video'; id: string; url: string; thumbnailUrl: string | null; alt: string };
+
+/**
+ * Product media gallery.
+ *
+ * State model — deliberately minimal, so a variant change can never leave the
+ * gallery inconsistent for even one render:
+ *
+ *   props.images (already resolved for the selected variant)
+ *        ↓ useMemo
+ *   slides[]                        ← keyed by stable media id
+ *        ↓ derive (no effect, no setState)
+ *   activeIndex = indexOf(activeId), falling back to 0
+ *
+ * `activeId` is the ONLY navigation state. When the media set changes the
+ * active index is re-derived in the same render: if the previously viewed
+ * media is still present it stays selected, otherwise the gallery snaps to the
+ * first slide. There is no effect that "corrects" the index afterwards, so
+ * there is no intermediate frame showing the previous variant's photo.
+ *
+ * Every slide stays mounted in a translated track rather than being swapped
+ * through an unmount/mount transition — that is what used to flash white
+ * between swipes while the incoming <Image> decoded.
+ */
 export function ProductGallery({ name, images, videos = [], discount }: ProductGalleryProps) {
-  const reducedMotion = usePrefersReducedMotion();
-  const slides = [
-    ...images.map((img) => ({ type: 'image' as const, ...img })),
-    ...videos.map((v) => ({ type: 'video' as const, id: v.id, url: v.url, thumbnailUrl: v.thumbnailUrl, alt: v.title ?? name })),
-  ];
-  const [active, setActive] = useState(0);
+  const slides = useMemo<Slide[]>(
+    () => [
+      ...images.map((img) => ({
+        kind: 'image' as const,
+        id: img.id,
+        url: img.url,
+        alt: img.alt ?? name,
+      })),
+      ...videos.map((v) => ({
+        kind: 'video' as const,
+        id: v.id,
+        url: v.url,
+        thumbnailUrl: v.thumbnailUrl ?? null,
+        alt: v.title ?? name,
+      })),
+    ],
+    [images, videos, name],
+  );
+
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [zooming, setZooming] = useState(false);
-  const current = slides[active];
+  const [dragX, setDragX] = useState(0);
+
+  // Derived, never stored: an id that no longer exists resolves to slide 0.
+  const activeIndex = useMemo(
+    () => resolveActiveIndex(slides.map((s) => s.id), activeId),
+    [slides, activeId],
+  );
+
+  const current = slides[activeIndex];
+  const count = slides.length;
+
+  const goTo = useCallback(
+    (index: number) => {
+      const next = slides[wrapIndex(index, count)];
+      if (next) setActiveId(next.id);
+    },
+    [slides, count],
+  );
+
+  const go = useCallback((dir: -1 | 1) => goTo(activeIndex + dir), [goTo, activeIndex]);
+
+  // --- touch / drag -------------------------------------------------------
   const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+  const axis = useRef<'x' | 'y' | null>(null);
+  // The gesture's own offset. `dragX` state exists purely to drive the
+  // transform; reading it back in touchend would lag by a render, and a quick
+  // flick whose move+end land in one React batch would be dropped.
+  const dragRef = useRef(0);
 
-  const mediaFingerprint = images.map((img) => img.id).join(',');
-
-  useEffect(() => {
-    setActive(0);
-  }, [mediaFingerprint]);
-
-  const go = useCallback((dir: -1 | 1) => {
-    setActive((i) => (i + dir + slides.length) % slides.length);
-  }, [slides.length]);
+  const setDrag = (v: number) => {
+    dragRef.current = v;
+    setDragX(v);
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0]?.clientX ?? null;
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+    axis.current = null;
+    setDrag(0);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null) return;
-    const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
-    if (Math.abs(dx) >= 40) go(dx < 0 ? 1 : -1);
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const dx = (e.touches[0]?.clientX ?? 0) - touchStartX.current;
+    const dy = (e.touches[0]?.clientY ?? 0) - touchStartY.current;
+    // Lock the gesture axis once so a vertical page scroll never drags slides.
+    if (axis.current === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      axis.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (axis.current !== 'x') return;
+    // Resist dragging past the ends instead of hard-stopping.
+    const atEdge = (dx > 0 && activeIndex === 0) || (dx < 0 && activeIndex === count - 1);
+    setDrag(atEdge ? dx * 0.25 : dx);
+  };
+
+  const handleTouchEnd = () => {
+    const dir = swipeDirection(dragRef.current, axis.current === 'x');
+    if (dir !== 0) go(dir);
+    setDrag(0);
     touchStartX.current = null;
+    touchStartY.current = null;
+    axis.current = null;
   };
 
+  // --- keyboard -----------------------------------------------------------
   useEffect(() => {
+    if (!fullscreen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!fullscreen) return;
       if (e.key === 'Escape') setFullscreen(false);
       if (e.key === 'ArrowLeft') go(-1);
       if (e.key === 'ArrowRight') go(1);
@@ -61,15 +143,28 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
     return () => window.removeEventListener('keydown', onKey);
   }, [fullscreen, go]);
 
-  if (!slides.length) {
+  const onViewportKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      go(-1);
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      go(1);
+    }
+  };
+
+  if (!count) {
     return (
-      <div className="flex aspect-square items-center justify-center rounded-2xl bg-surface-mist text-surface-ink-muted">
-        No media available
+      <div className="flex aspect-square items-center justify-center rounded-2xl border border-surface-ink/8 bg-surface-mist text-sm text-surface-ink-muted">
+        No images available for this product
       </div>
     );
   }
 
-  const thumbs = slides.length > 1 && (
+  const hasMany = count > 1;
+
+  const thumbRail = (
     <div
       className="flex gap-2 overflow-x-auto pb-1 lg:w-20 lg:shrink-0 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0"
       role="tablist"
@@ -80,71 +175,126 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
           key={slide.id}
           type="button"
           role="tab"
-          aria-selected={active === i}
-          aria-label={`View slide ${i + 1}`}
-          onClick={() => setActive(i)}
+          aria-selected={activeIndex === i}
+          aria-label={
+            slide.kind === 'video' ? `Play video ${i + 1}` : `Show image ${i + 1} of ${count}`
+          }
+          onClick={() => setActiveId(slide.id)}
           className={cn(
             'relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-surface-mist transition-colors lg:h-20 lg:w-20',
-            active === i ? 'border-spark-500' : 'border-transparent hover:border-surface-ink/15',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-1',
+            activeIndex === i ? 'border-spark-500' : 'border-transparent hover:border-surface-ink/20',
           )}
         >
-          {slide.type === 'video' ? (
-            <div className="flex h-full items-center justify-center">
+          {slide.kind === 'video' && !slide.thumbnailUrl ? (
+            <span className="flex h-full items-center justify-center">
               <Play className="h-4 w-4 text-surface-ink-muted" />
-            </div>
+            </span>
           ) : (
-            <Image src={slide.url} alt="" fill className="object-cover" sizes="80px" unoptimized={!isOptimizableImageHost(slide.url)} />
+            <Image
+              src={slide.kind === 'video' ? slide.thumbnailUrl! : slide.url}
+              alt=""
+              fill
+              className="object-cover"
+              sizes="80px"
+              unoptimized={!isOptimizableImageHost(slide.kind === 'video' ? slide.thumbnailUrl! : slide.url)}
+            />
           )}
+          {slide.kind === 'video' && slide.thumbnailUrl ? (
+            <span className="absolute inset-0 grid place-items-center bg-surface-ink/30">
+              <Play className="h-4 w-4 fill-white text-white" />
+            </span>
+          ) : null}
         </button>
       ))}
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-3 lg:flex-row-reverse">
-      <div className="flex-1 space-y-3 lg:sticky lg:top-24 lg:self-start">
+    <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start">
+      <div className="flex-1 space-y-3">
         <div
-          className="group relative -mx-4 aspect-square overflow-hidden bg-white md:mx-0 md:rounded-2xl md:bg-surface-mist"
+          className="group relative -mx-4 aspect-square touch-pan-y overflow-hidden bg-white md:mx-0 md:rounded-2xl md:bg-surface-mist"
           onMouseEnter={() => setZooming(true)}
           onMouseLeave={() => setZooming(false)}
           onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
+          onKeyDown={onViewportKeyDown}
+          role="group"
+          aria-roledescription="carousel"
+          aria-label={`${name} — image ${activeIndex + 1} of ${count}`}
+          tabIndex={0}
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={current?.id ?? active}
-              initial={reducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0 }}
-              className="relative h-full w-full"
-            >
-              {current?.type === 'video' ? (
-                <div className="relative flex h-full items-center justify-center bg-surface-ink">
-                  {current.thumbnailUrl ? (
-                    <Image src={current.thumbnailUrl} alt={current.alt ?? name} fill className="object-cover opacity-60" sizes="(max-width: 1024px) 100vw, 50vw" unoptimized={!isOptimizableImageHost(current.thumbnailUrl)} />
-                  ) : null}
-                  <a href={current.url} target="_blank" rel="noopener noreferrer" className="absolute inset-0 flex items-center justify-center" aria-label="Play product video">
-                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-surface-ink shadow-lg">
-                      <Play className="h-8 w-8 fill-current" />
-                    </span>
-                  </a>
+          {/* One track holding every slide. Nothing unmounts between slides, so
+              a swipe reveals an already-decoded image instead of a blank frame. */}
+          <div
+            className={cn(
+              'flex h-full w-full',
+              dragX === 0 && 'transition-transform duration-300 ease-out motion-reduce:transition-none',
+            )}
+            style={{ transform: `translate3d(calc(${-activeIndex * 100}% + ${dragX}px), 0, 0)` }}
+          >
+            {slides.map((slide, i) => {
+              const near = Math.abs(i - activeIndex) <= 1;
+              return (
+                <div key={slide.id} className="relative h-full w-full shrink-0 grow-0 basis-full">
+                  {slide.kind === 'video' ? (
+                    <div className="relative flex h-full items-center justify-center bg-surface-ink">
+                      {slide.thumbnailUrl ? (
+                        <Image
+                          src={slide.thumbnailUrl}
+                          alt={slide.alt}
+                          fill
+                          className="object-cover opacity-60"
+                          sizes="(max-width: 1024px) 100vw, 50vw"
+                          unoptimized={!isOptimizableImageHost(slide.thumbnailUrl)}
+                        />
+                      ) : null}
+                      <a
+                        href={slide.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="absolute inset-0 flex items-center justify-center"
+                        aria-label="Play product video"
+                        tabIndex={i === activeIndex ? 0 : -1}
+                      >
+                        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-surface-ink shadow-lg">
+                          <Play className="h-8 w-8 fill-current" />
+                        </span>
+                      </a>
+                    </div>
+                  ) : (
+                    <Image
+                      src={slide.url}
+                      alt={slide.alt}
+                      fill
+                      // First slide is the LCP candidate; its immediate
+                      // neighbours are preloaded so a swipe never waits on a
+                      // network round trip. The rest stay lazy.
+                      //
+                      // `priority` and `loading` are mutually exclusive in
+                      // next/image — passing both throws, and slide 0 stops
+                      // being "near" as soon as the shopper moves two slides
+                      // along, which is exactly when it used to blow up.
+                      {...(i === 0
+                        ? { priority: true }
+                        : { loading: near ? ('eager' as const) : ('lazy' as const) })}
+                      className={cn(
+                        'object-contain transition-transform duration-300 ease-out md:p-3',
+                        zooming && i === activeIndex && 'md:scale-150',
+                      )}
+                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 55vw, 640px"
+                      unoptimized={!isOptimizableImageHost(slide.url)}
+                    />
+                  )}
                 </div>
-              ) : current ? (
-                <Image
-                  src={current.url}
-                  alt={current.alt ?? name}
-                  fill
-                  priority
-                  className={cn('object-contain md:p-3 transition-transform duration-300 ease-out', zooming && 'md:scale-150')}
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  unoptimized={!isOptimizableImageHost(current.url)}
-                />
-              ) : null}
-            </motion.div>
-          </AnimatePresence>
+              );
+            })}
+          </div>
 
           {discount != null && discount > 0 && (
-            <span className="absolute left-3 top-3 z-10 rounded-md bg-joy-600 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
+            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-joy-600 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
               {discount}% Off
             </span>
           )}
@@ -153,19 +303,19 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
             type="button"
             aria-label="View fullscreen"
             onClick={() => setFullscreen(true)}
-            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+            className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
           >
             <Expand className="h-4 w-4" />
           </button>
 
-          {slides.length > 1 && (
+          {hasMany && (
             <>
-              {/* Arrow buttons hidden on mobile — swipe with finger instead (touch handlers above) */}
+              {/* Desktop arrows. On touch the gesture is the control. */}
               <button
                 type="button"
                 aria-label="Previous image"
                 onClick={() => go(-1)}
-                className="absolute left-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur md:grid"
+                className="absolute left-2 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur transition-colors hover:bg-white md:grid"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -173,44 +323,89 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                 type="button"
                 aria-label="Next image"
                 onClick={() => go(1)}
-                className="absolute right-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur md:grid"
+                className="absolute right-2 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm backdrop-blur transition-colors hover:bg-white md:grid"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
+              <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-surface-ink/70 px-2 py-0.5 text-[11px] font-medium text-white md:hidden">
+                {activeIndex + 1}/{count}
+              </span>
             </>
           )}
         </div>
 
-        {/* Mobile: Flipkart-style dot indicators */}
-        {slides.length > 1 && (
+        {/* Mobile pagination dots */}
+        {hasMany && (
           <div className="flex justify-center gap-1.5 py-1 md:hidden" role="tablist" aria-label="Product images">
-            {slides.map((_, i) => (
+            {slides.map((slide, i) => (
               <button
-                key={i}
+                key={slide.id}
                 type="button"
                 role="tab"
-                aria-selected={active === i}
-                aria-label={`View slide ${i + 1}`}
-                onClick={() => setActive(i)}
+                aria-selected={activeIndex === i}
+                aria-label={`Show image ${i + 1} of ${count}`}
+                onClick={() => setActiveId(slide.id)}
                 className={cn(
                   'h-1.5 shrink-0 rounded-full transition-all duration-200',
-                  active === i ? 'w-5 bg-spark-500' : 'w-1.5 bg-surface-ink/25',
+                  activeIndex === i ? 'w-5 bg-spark-500' : 'w-1.5 bg-surface-ink/25',
                 )}
               />
             ))}
           </div>
         )}
+
+        {/* Tablet thumbnail strip — the rail below only appears from lg up. */}
+        {hasMany && <div className="hidden md:block lg:hidden">{thumbRail}</div>}
       </div>
 
-      {slides.length > 1 && <div className="hidden lg:block">{thumbs}</div>}
+      {hasMany && <div className="hidden lg:block">{thumbRail}</div>}
 
       <Dialog open={fullscreen} onOpenChange={setFullscreen}>
-        <DialogContent className="max-w-4xl bg-surface-cloud p-0">
-          {current?.type === 'image' && (
-            <div className="relative aspect-square w-full">
-              <Image src={current.url} alt={current.alt ?? name} fill className="object-contain" sizes="100vw" unoptimized={!isOptimizableImageHost(current.url)} />
-            </div>
-          )}
+        <DialogContent className="max-w-5xl bg-surface-cloud p-0">
+          <div className="relative aspect-square w-full">
+            {current?.kind === 'image' ? (
+              <Image
+                src={current.url}
+                alt={current.alt}
+                fill
+                className="object-contain"
+                sizes="100vw"
+                unoptimized={!isOptimizableImageHost(current.url)}
+              />
+            ) : current?.thumbnailUrl ? (
+              <Image
+                src={current.thumbnailUrl}
+                alt={current.alt}
+                fill
+                className="object-contain"
+                sizes="100vw"
+                unoptimized={!isOptimizableImageHost(current.thumbnailUrl)}
+              />
+            ) : null}
+            {hasMany && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={() => go(-1)}
+                  className="absolute left-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={() => go(1)}
+                  className="absolute right-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-surface-ink/10 bg-white/90 text-surface-ink shadow-sm"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-surface-ink/70 px-2.5 py-0.5 text-xs font-medium text-white">
+                  {activeIndex + 1}/{count}
+                </span>
+              </>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

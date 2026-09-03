@@ -18,37 +18,24 @@ import { getDisplayPrice, variantInStock } from './utils';
 import { ProductPricing } from './ProductPricing';
 import { pdpMediaImages } from '@/lib/product-view/adapters';
 import { resolvePdpGalleryImages } from '@/lib/product-view/variant-media';
-import { VariantSelector, extractOptions, resolveVariant } from './VariantSelector';
+import { VariantSelector } from './VariantSelector';
+import type { VariantSelection } from './useVariantSelection';
 
 interface ProductBuyBoxProps {
   product: PDPView;
-  onVariantChange?: (variantId: string) => void;
+  /** Lifted variant selection — owned by ProductHero so the gallery stays in sync. */
+  selection: VariantSelection;
 }
 
-export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) {
+export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
   const router = useRouter();
   const { addItem, isAdding, addError, resetAddError } = useCart();
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem: inCompare } = useCompare();
   const buyBoxRef = useRef<HTMLDivElement>(null);
 
-  const options = useMemo(() => extractOptions(product.variants), [product.variants]);
-  const hasOptions = options.length > 0;
-
-  const defaultVariant =
-    product.variants.find((v) => v.isDefault && v.inventory?.inStock) ??
-    product.variants.find((v) => v.inventory?.inStock) ??
-    product.variants[0];
-
-  const [selections, setSelections] = useState<Record<string, string>>(() => {
-    if (!defaultVariant || !hasOptions) return {};
-    return { ...defaultVariant.attributes };
-  });
-
-  const selectedVariant = hasOptions
-    ? resolveVariant(product.variants, selections)
-    : defaultVariant;
-  const selectedVariantId = selectedVariant?.id ?? '';
+  const { selections, selectedVariant, selectedVariantId, hasOptions, selectOption, selectVariant } =
+    selection;
 
   const [quantity, setQuantity] = useState(1);
   // Cap the stepper at actual available stock (and any admin-set max order
@@ -72,27 +59,12 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
       ? resolvePdpGalleryImages(pdpMediaImages(product), selectedVariantId)[0]?.url
       : null) ?? pdpMediaImages(product)[0]?.url ?? null;
 
-  useEffect(() => {
-    // Always sync — including the empty-string "no variant currently
-    // resolved" case. The previous `if (selectedVariantId)` guard meant that
-    // once a shopper changed from a valid combination to an incomplete one
-    // (e.g. picked a new Color that has no matching Size yet), the parent's
-    // (and therefore the mobile ProductStickyBar's) selectedVariantId stayed
-    // stuck on the last valid variant — risking the sticky bar's Buy Now
-    // adding a variant the shopper had since moved away from.
-    onVariantChange?.(selectedVariantId);
-  }, [selectedVariantId, onVariantChange]);
-
   // Clamp down if switching to a variant with less stock than the currently
   // selected quantity (e.g. picked qty 5 of Blue, then switched to Red which
   // only has 2 left).
   useEffect(() => {
     setQuantity((q) => Math.min(q, maxQuantity));
   }, [maxQuantity]);
-
-  const handleOptionSelect = (optionCode: string, value: string) => {
-    setSelections((prev) => ({ ...prev, [optionCode]: value }));
-  };
 
   const handleAddToCart = () => {
     if (!selectedVariantId || !variantInStock(selectedVariant)) return;
@@ -253,7 +225,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
         <VariantSelector
           variants={product.variants}
           selections={selections}
-          onSelect={handleOptionSelect}
+          onSelect={selectOption}
         />
       ) : product.variants.length > 1 ? (
         <div>
@@ -264,7 +236,7 @@ export function ProductBuyBox({ product, onVariantChange }: ProductBuyBoxProps) 
                 key={variant.id}
                 type="button"
                 disabled={!variant.inventory.inStock}
-                onClick={() => setSelections(variant.attributes)}
+                onClick={() => selectVariant(variant)}
                 className={cn(
                   'min-h-11 rounded-sm border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   selectedVariantId === variant.id

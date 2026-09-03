@@ -16,13 +16,16 @@ interface ProductTrustStripProps {
 /** Compact horizontal strip — not four separate cards */
 export function ProductTrustStrip({ items }: ProductTrustStripProps) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-4 sm:grid-cols-4">
+    // Two columns at every width. A four-across strip clipped the labels
+    // ("Genuine Pro…", "Secure Pay…") in the narrow buy-box column, and a
+    // truncated trust signal is worse than no trust signal.
+    <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-4">
       {items.map((item) => {
         const Icon = ICONS[item.icon] ?? ShieldCheck;
         return (
-          <div key={item.title} className="flex items-center gap-2 text-sm" title={item.description}>
-            <Icon className="h-4 w-4 shrink-0 text-forest-600" aria-hidden />
-            <p className="truncate font-medium text-surface-ink">{item.title}</p>
+          <div key={item.title} className="flex items-start gap-2 text-sm" title={item.description}>
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden />
+            <p className="font-medium leading-snug text-surface-ink">{item.title}</p>
           </div>
         );
       })}

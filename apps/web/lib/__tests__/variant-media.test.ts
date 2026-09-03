@@ -30,19 +30,52 @@ describe('resolveMediaForVariant', () => {
     baseMedia({ id: 'm4', url: 'https://cdn/common.jpg', variantId: null, sortOrder: 3 }),
   ];
 
-  it('returns exact variant media only', () => {
+  it('returns exact variant media first, then shared product media', () => {
     const resolved = resolveMediaForVariant(media, black132);
-    expect(resolved.map((m) => m.url)).toEqual(['https://cdn/black-132.jpg']);
+    expect(resolved.map((m) => m.url)).toEqual(['https://cdn/black-132.jpg', 'https://cdn/common.jpg']);
   });
 
   it('never returns another variant media when exact variant has its own', () => {
     const resolved = resolveMediaForVariant(media, black132);
     expect(resolved.some((m) => m.url?.includes('black-124'))).toBe(false);
+    expect(resolved.some((m) => m.url?.includes('red-124'))).toBe(false);
   });
 
-  it('falls back to product-level media when variant has none', () => {
+  it('falls back to shared product media when variant has none', () => {
     const resolved = resolveMediaForVariant(media, 'v-no-media');
     expect(resolved.map((m) => m.url)).toEqual(['https://cdn/common.jpg']);
+  });
+
+  it('excludes product-level rows whose asset belongs to another variant', () => {
+    // The admin keeps the product-level row when tagging an asset to a
+    // variant, so the same assetId appears twice. The untagged copy of a
+    // variant-owned asset must not leak into another colour's gallery.
+    const withDualRows = [
+      baseMedia({ id: 'm-red-shared', url: 'https://cdn/red.jpg', variantId: null, sortOrder: 0 }),
+      { ...baseMedia({ id: 'm-red-tag', url: 'https://cdn/red.jpg', variantId: 'v-red', sortOrder: 1 }), assetId: 'asset-m-red-shared' },
+      baseMedia({ id: 'm-black-tag', url: 'https://cdn/black.jpg', variantId: 'v-black', sortOrder: 2 }),
+      baseMedia({ id: 'm-box', url: 'https://cdn/box.jpg', variantId: null, sortOrder: 3 }),
+    ];
+    expect(resolveMediaForVariant(withDualRows, 'v-black').map((m) => m.url)).toEqual([
+      'https://cdn/black.jpg',
+      'https://cdn/box.jpg',
+    ]);
+  });
+
+  it('never returns an empty gallery when every asset belongs to another variant', () => {
+    const allTagged = [
+      baseMedia({ id: 'x1', url: 'https://cdn/a.jpg', variantId: 'v-a' }),
+      baseMedia({ id: 'x2', url: 'https://cdn/b.jpg', variantId: 'v-b' }),
+    ];
+    expect(resolveMediaForVariant(allTagged, 'v-orphan')).toHaveLength(2);
+  });
+
+  it('deduplicates rows that point at the same asset', () => {
+    const dupes = [
+      { ...baseMedia({ id: 'd1', url: 'https://cdn/a.jpg', variantId: 'v1', sortOrder: 0 }), assetId: 'asset-a' },
+      { ...baseMedia({ id: 'd2', url: 'https://cdn/a.jpg', variantId: null, sortOrder: 1 }), assetId: 'asset-a' },
+    ];
+    expect(resolveMediaForVariant(dupes, 'v1')).toHaveLength(1);
   });
 
   it('returns all media when nothing is variant-tagged (legacy)', () => {

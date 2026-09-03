@@ -1,54 +1,75 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { PDPView } from '@repo/types';
 import { ProductGallery } from './ProductGallery';
 import { ProductBuyBox } from './ProductBuyBox';
 import { ProductStickyBar } from './ProductStickyBar';
 import { getDisplayPrice } from './utils';
+import { useVariantSelection } from './useVariantSelection';
 import { pdpMediaImages, pdpMediaVideos } from '@/lib/product-view/adapters';
 import { resolvePdpGalleryImages } from '@/lib/product-view/variant-media';
 
 interface ProductHeroProps {
   product: PDPView;
   sidebar?: React.ReactNode;
+  /**
+   * Real product facts. On large screens they sit beneath the gallery, filling
+   * the media column — a square image is far shorter than the buy column, so
+   * the left side used to end in several hundred pixels of dead space. On
+   * small screens grid order puts them after the buy box, where they belong.
+   * Rendered exactly once either way.
+   */
+  underGallery?: React.ReactNode;
 }
 
-export function ProductHero({ product, sidebar }: ProductHeroProps) {
-  const defaultVariant = product.variants.find((v) => v.isDefault) ?? product.variants[0];
-  const [selectedVariantId, setSelectedVariantId] = useState(defaultVariant?.id ?? '');
-  const variant = product.variants.find((v) => v.id === selectedVariantId);
-  const { discount } = getDisplayPrice(product, variant);
+export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps) {
+  // One owner for the selected variant. Both the gallery and the buy box read
+  // from it in the same render, so the swatch and the photos can never
+  // disagree — not even for a frame.
+  const selection = useVariantSelection(product);
+  const { selectedVariant, selectedVariantId } = selection;
+  const { discount } = getDisplayPrice(product, selectedVariant);
 
   const allImages = useMemo(() => pdpMediaImages(product), [product]);
   const allVideos = useMemo(() => pdpMediaVideos(product), [product]);
 
-  const filteredImages = useMemo(() => {
-    if (!variant) return allImages;
-    return resolvePdpGalleryImages(allImages, variant.id);
-  }, [allImages, variant]);
+  const galleryImages = useMemo(
+    () => resolvePdpGalleryImages(allImages, selectedVariantId || null),
+    [allImages, selectedVariantId],
+  );
 
-  const galleryKey = useMemo(
-    () => `${selectedVariantId}:${filteredImages.map((img) => img.id).join(',')}`,
-    [selectedVariantId, filteredImages],
+  // Videos follow the same rule: a clip tagged to a variant belongs to that
+  // variant only; untagged clips are shared by every variant.
+  const galleryVideos = useMemo(
+    () =>
+      selectedVariantId
+        ? allVideos.filter((v) => !v.variantId || v.variantId === selectedVariantId)
+        : allVideos,
+    [allVideos, selectedVariantId],
   );
 
   return (
     <>
-      <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-7">
+      {/* Explicit row placement at lg: gallery and the facts block share the
+          left column (rows 1 and 2) while the buy column spans both. Below lg
+          the same three children simply stack in source order. */}
+      <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1">
           <ProductGallery
-            key={galleryKey}
             name={product.general.name}
-            images={filteredImages}
-            videos={allVideos}
+            images={galleryImages}
+            videos={galleryVideos}
             discount={discount}
           />
         </div>
-        <div className="space-y-6 lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
-          <ProductBuyBox product={product} onVariantChange={setSelectedVariantId} />
+        <div className="space-y-6 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
+          <ProductBuyBox product={product} selection={selection} />
           {sidebar}
         </div>
+        {underGallery ? (
+          <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2">{underGallery}</div>
+        ) : null}
       </div>
       <ProductStickyBar product={product} selectedVariantId={selectedVariantId} />
     </>

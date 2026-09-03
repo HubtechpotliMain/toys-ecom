@@ -1,4 +1,4 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ValidateNested,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -121,7 +122,13 @@ export class MediaItemDto {
 }
 
 export class ReplaceMediaDto {
-  @IsArray() items!: MediaItemDto[];
+  // @IsArray() alone never validated the elements — every field of every item
+  // reached Drizzle unchecked. ValidateNested + Type are what make MediaItemDto
+  // actually run.
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MediaItemDto)
+  items!: MediaItemDto[];
 }
 
 export class SaveAttributeValueDto {

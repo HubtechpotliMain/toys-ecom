@@ -477,6 +477,13 @@
       "when": 1786700200000,
       "tag": "0068_refresh_token_rotation_grace",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1786700300000,
+      "tag": "0069_product_media_variant_unique",
+      "breakpoints": true
     }
   ]
 }
