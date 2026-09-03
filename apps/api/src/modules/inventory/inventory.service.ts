@@ -128,6 +128,38 @@ export class InventoryService {
     ]);
   }
 
+  /**
+   * Puts sold units back into available stock, in one batch.
+   *
+   * This is the inverse of the `sale`/`available` half of {@link commitStock},
+   * and deliberately *not* the inverse of its `sale`/`reserved` half: once a
+   * sale is committed the reservation is gone, so there is nothing to hand
+   * back to the reserved bucket. Adding to `available` is the whole job.
+   *
+   * Batched rather than looped because the caller holds no transaction and a
+   * per-item loop here is ~8 statements per line (see StockMovementService).
+   */
+  async restockSoldStock(
+    items: Array<{ variantId: string; quantity: number }>,
+    referenceId?: string,
+    warehouseId?: string,
+  ) {
+    if (!items.length) return;
+    const whId = warehouseId ?? (await this.movement.getDefaultWarehouseId());
+    await this.movement.executeBatch(
+      items.map((item) => ({
+        variantId: item.variantId,
+        warehouseId: whId,
+        movementType: 'return' as const,
+        bucket: 'available' as const,
+        quantity: item.quantity,
+        referenceType: 'order',
+        referenceId,
+        reason: 'order_cancelled_restock',
+      })),
+    );
+  }
+
   async list(params: InventoryListParams = {}) {
     const [rows, countResult] = await this.repo.listEnriched(params);
     const total = countResult[0]?.count ?? 0;

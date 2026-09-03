@@ -1,6 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
-import { createDatabase, inventory, products, productVariants, reservedStock, stockHistory, type DbTransaction } from '@repo/database';
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import {
+  createDatabase,
+  inventory,
+  orderItems,
+  orders,
+  products,
+  productVariants,
+  reservedStock,
+  stockHistory,
+  type DbTransaction,
+} from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
 export interface InventoryListParams {
@@ -137,6 +147,54 @@ export class InventoryRepository {
 
   findExpiredReservations(before: Date) {
     return this.db.select().from(reservedStock).where(lt(reservedStock.expiresAt, before));
+  }
+
+  /**
+   * Records that this order's reserved units became a sale. Read back by
+   * {@link claimStockRestore} to decide whether a cancellation must restock.
+   */
+  markStockCommitted(orderId: string, tx?: DbTransaction) {
+    return (tx ?? this.db)
+      .update(orders)
+      .set({ stockCommittedAt: new Date() })
+      .where(and(eq(orders.id, orderId), isNull(orders.stockCommittedAt)));
+  }
+
+  /**
+   * Atomically claim the right to restock a committed order, mirroring
+   * `claimReservationsByOrder`'s claim-first rule for the other half of the
+   * problem.
+   *
+   * A confirmed order has no reservation rows left — `commitForOrder` already
+   * consumed them — so the release path finds nothing and returns nothing to
+   * stock. Restocking from `order_items` instead is correct but not naturally
+   * idempotent: a double cancel, or a cancel racing an admin cancel, would
+   * credit the same units twice and oversell.
+   *
+   * The conditional UPDATE is the serialization point. Postgres locks the row,
+   * re-evaluates the WHERE against the committed value, and only one caller
+   * gets a row back. Everyone else gets zero rows and does nothing.
+   */
+  claimStockRestore(orderId: string) {
+    return this.db
+      .update(orders)
+      .set({ stockRestoredAt: new Date() })
+      .where(
+        and(
+          eq(orders.id, orderId),
+          isNotNull(orders.stockCommittedAt),
+          isNull(orders.stockRestoredAt),
+        ),
+      )
+      .returning({ id: orders.id });
+  }
+
+  /** Line items for a committed order, used to compute what to put back. */
+  getOrderItemsForRestock(orderId: string) {
+    return this.db
+      .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, orderId));
   }
 
   updateSettings(variantId: string, patch: { lowStockThreshold?: number }) {

@@ -218,6 +218,18 @@ export const orders = pgTable(
     guestId: varchar('guest_id', { length: 255 }),
     paymentMethod: varchar('payment_method', { length: 20 }).notNull().default('online'),
     reservationExpiresAt: timestamp('reservation_expires_at', { withTimezone: true }),
+    /**
+     * Set when this order's reserved stock was converted into a sale. Non-null
+     * means the units have left available stock, so cancelling must restock
+     * them rather than release a reservation that no longer exists.
+     */
+    stockCommittedAt: timestamp('stock_committed_at', { withTimezone: true }),
+    /**
+     * Claim marker for the restock path. Written by a single conditional
+     * UPDATE so repeated or concurrent cancellations restock exactly once —
+     * the same claim-first rule `claimReservationsByOrder` uses for releases.
+     */
+    stockRestoredAt: timestamp('stock_restored_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     notes: text('notes'),
