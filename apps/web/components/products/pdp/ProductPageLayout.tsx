@@ -9,6 +9,9 @@ import { ProductComplianceBlock } from './ProductComplianceBlock';
 import { ProductGiftSection } from './ProductGiftSection';
 import { ProductFaqsSection } from './ProductFaqsSection';
 import { ProductQuickDetails } from './ProductQuickDetails';
+// Statically imported: it renders in two responsive slots, and a next/dynamic
+// boundary duplicated across them made the server and client trees disagree.
+import { ProductHighlights } from './ProductHighlights';
 import { LazySection } from '@/components/performance/LazySection';
 import { pdpContentSections, pdpDefaultVariant, pdpTrustBullets } from '@/lib/product-view/adapters';
 
@@ -18,7 +21,6 @@ const ProductDevelopmentBenefits = dynamic(() =>
 );
 const ProductSizeComparison = dynamic(() => import('./ProductSizeComparison').then((m) => m.ProductSizeComparison));
 const ProductWhatsInBox = dynamic(() => import('./ProductWhatsInBox').then((m) => m.ProductWhatsInBox));
-const ProductHighlights = dynamic(() => import('./ProductHighlights').then((m) => m.ProductHighlights));
 const ProductWhyParentsLove = dynamic(() => import('./ProductWhyParentsLove').then((m) => m.ProductWhyParentsLove));
 const ProductFrequentlyBoughtTogether = dynamic(() =>
   import('./ProductFrequentlyBoughtTogether').then((m) => m.ProductFrequentlyBoughtTogether),
@@ -54,20 +56,29 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
     </div>
   );
 
+  // Real, data-backed facts that fill the desktop media column beneath the
+  // gallery. Both pieces already render nothing when the product carries no
+  // such data, so a sparse product simply shows less — never filler.
+  const underGallery = (
+    <div className="space-y-8">
+      <ProductQuickDetails product={product} />
+      {pdp?.highlights ? <ProductHighlights items={pdp.highlights} /> : null}
+    </div>
+  );
+
   // Clear the fixed mobile bars: bottom nav (visible <lg) + sticky purchase bar
   // (visible <md, stacked above the nav). Padding drops to 0 at lg where no
   // fixed bars remain.
   return (
     <article className="pb-[calc(8rem+env(safe-area-inset-bottom))] lg:pb-0">
-      <ProductHero product={product} sidebar={sidebar} />
+      <ProductHero product={product} sidebar={sidebar} underGallery={underGallery} />
 
       <div className="container mx-auto mt-12 space-y-16 px-4 md:space-y-24">
-        <ProductQuickDetails product={product} />
+        {/* Quick details and highlights now render once, inside the hero grid
+            (see `underGallery`) — under the gallery at lg, after the buy box
+            below it. */}
         <LazySection minHeight="8rem">
           {pdp?.perfectFor && <ProductPerfectFor items={pdp.perfectFor} />}
-        </LazySection>
-        <LazySection minHeight="8rem">
-          {pdp?.highlights && <ProductHighlights items={pdp.highlights} />}
         </LazySection>
         <LazySection minHeight="8rem">
           {pdp?.developmentBenefits && <ProductDevelopmentBenefits items={pdp.developmentBenefits} />}

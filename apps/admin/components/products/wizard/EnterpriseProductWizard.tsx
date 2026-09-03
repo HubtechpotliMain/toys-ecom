@@ -27,6 +27,7 @@ import { AiAssistantDrawer } from './AiAssistantDrawer';
 import { AiJobStatusStrip } from './AiJobStatusStrip';
 import { MediaUploadZone } from './MediaUploadZone';
 import { MediaPreviewCell } from './MediaPreviewCell';
+import { shouldClearSubcategory, shouldSeedFormFromServer } from './form-hydration';
 import { VariantMediaAssignment } from './VariantMediaAssignment';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
 import { ProductPreviewStep } from './ProductPreviewStep';
@@ -339,8 +340,23 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     },
   });
 
+  // Drop a subcategory that no longer belongs to the chosen category. Runs
+  // only once the new list has actually loaded, so switching category never
+  // wipes a selection the user is in the middle of making.
+  useEffect(() => {
+    if (!subcategoryId) return;
+    const options = subcategoriesQ.data;
+    if (!options) return;
+    if (!shouldClearSubcategory(options, subcategoryId)) return;
+    setSubcategoryId('');
+  }, [subcategoriesQ.data, subcategoryId]);
+
   const productQ = useQuery({
     enabled: !!productId,
+    // A long-lived editing form must not re-pull server state just because the
+    // window regained focus — on Windows a native <select> popup does exactly
+    // that every time it closes.
+    refetchOnWindowFocus: false,
     queryKey: productId ? queryKeys.products.detail(productId) : ['products', 'none'],
     queryFn: async () => {
       const res = await productsApi.get(productId!);
@@ -518,9 +534,35 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
   const aiProviderReady = aiHealthQ.data?.hasLiveProvider !== false;
 
+  // The wizard form owns its fields once it has been seeded. This effect used
+  // to run on every `productQ.data` identity change — which includes any
+  // refetch (autosave invalidation, and `refetchOnWindowFocus`, which fires
+  // when a native <select> popup returns focus to the window). That silently
+  // overwrote whatever the user had just picked with the last-persisted
+  // server value, which is why Subcategory (and any other field touched right
+  // before a refetch settled) appeared to need a second selection to "stick".
+  // Seed once per product id instead; a genuine reload uses `hydratedFor`.
+  const hydratedFor = useRef<string | null>(null);
+  // Read through a ref so the effect does not need `dirty` as a dependency
+  // (which would re-run it the instant the form goes clean again).
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty || saveManager.saving;
+
   useEffect(() => {
     const p = productQ.data;
     if (!p) return;
+    // Explicit refetches (after variant CRUD, AI completion, …) still refresh
+    // the form — but only while there is nothing unsaved to lose.
+    if (
+      !shouldSeedFormFromServer({
+        hydratedProductId: hydratedFor.current,
+        serverProductId: p.id,
+        hasUnsavedEdits: dirtyRef.current,
+      })
+    ) {
+      return;
+    }
+    hydratedFor.current = p.id;
     setName(p.name ?? '');
     setSlug(p.slug ?? '');
     setShortDesc(p.shortDescription ?? '');

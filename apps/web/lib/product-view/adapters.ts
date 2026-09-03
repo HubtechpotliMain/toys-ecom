@@ -122,6 +122,7 @@ export function pdpMediaImages(product: PDPView) {
     .filter((m) => m.role !== 'video' && m.url)
     .map((m, i) => ({
       id: m.id,
+      assetId: m.assetId ?? null,
       url: m.url!,
       alt: (m as { alt?: string | null }).alt ?? product.general.name,
       sortOrder: m.sortOrder ?? i,
@@ -141,6 +142,7 @@ export function pdpMediaVideos(product: PDPView) {
       thumbnailUrl: null as string | null,
       title: null as string | null,
       sortOrder: m.sortOrder ?? i,
+      variantId: m.variantId ?? null,
     }));
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeCmsHtmlForSave } from '../lib/sanitize-cms-html';
+import { sanitizeCmsHtmlForSave } from '../sanitize-cms-html';
 
 describe('sanitizeCmsHtmlForSave', () => {
   it('strips script tags', () => {

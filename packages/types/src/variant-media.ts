@@ -3,6 +3,8 @@ import type { ProductMedia } from './pim';
 /** Minimal media shape for variant resolution (PDP, cart, checkout). */
 export interface VariantResolvableMedia {
   id: string;
+  /** Underlying media asset. Stable across the product-level and variant-tagged rows. */
+  assetId?: string | null;
   url?: string | null;
   alt?: string | null;
   sortOrder?: number;
@@ -22,11 +24,39 @@ function isDisplayableImage(m: VariantResolvableMedia): boolean {
   return IMAGE_ROLES.has(m.role) || !['video', 'manual_pdf', 'certificate'].includes(m.role);
 }
 
+/** Stable identity for a media row: prefer the underlying asset, then url, then row id. */
+function mediaKey(m: VariantResolvableMedia): string {
+  return m.assetId ?? m.url ?? m.id;
+}
+
+function dedupeByAsset<T extends VariantResolvableMedia>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = mediaKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 /**
  * Resolve gallery images for an exact variant.
- * 1. Exact variant media (variantId match)
- * 2. Product-level common media (variantId null)
- * 3. Legacy: all media when nothing is variant-tagged
+ *
+ * Data model: `product_media` holds one row per (asset, variant) pair. An asset
+ * assigned to a variant keeps its product-level row (variantId null) AND gains a
+ * variant-tagged row, so identity must be collapsed by assetId — never by array
+ * position and never by row id alone.
+ *
+ * Resolution order (deterministic, never empty when any media exists):
+ *   1. media tagged to this exact variant, followed by *shared* media — the
+ *      product-level rows whose asset is not tagged to any variant (packaging,
+ *      size chart, in-use shots that apply to every colour).
+ *   2. shared media alone, when this variant has none of its own.
+ *   3. every product-level row (legacy products that predate variant tagging).
+ *   4. everything displayable — a last-resort guarantee that variant filtering
+ *      can never blank the gallery.
  */
 export function resolveMediaForVariant<T extends VariantResolvableMedia>(
   media: T[],
@@ -35,16 +65,23 @@ export function resolveMediaForVariant<T extends VariantResolvableMedia>(
   const images = media.filter(isDisplayableImage);
   if (!images.length) return [];
 
-  const hasVariantTagged = images.some((m) => m.variantId);
+  const taggedAssetKeys = new Set(images.filter((m) => m.variantId).map(mediaKey));
+
   const variantSpecific = images.filter((m) => m.variantId === variantId);
-  if (variantSpecific.length > 0) return sortByOrder(variantSpecific);
+  // Shared = product-level rows for assets that no variant claims.
+  const shared = images.filter((m) => !m.variantId && !taggedAssetKeys.has(mediaKey(m)));
+
+  if (variantSpecific.length > 0) {
+    return dedupeByAsset([...sortByOrder(variantSpecific), ...sortByOrder(shared)]);
+  }
+  if (shared.length > 0) return dedupeByAsset(sortByOrder(shared));
 
   const productLevel = images.filter((m) => !m.variantId);
-  if (productLevel.length > 0) return sortByOrder(productLevel);
+  if (productLevel.length > 0) return dedupeByAsset(sortByOrder(productLevel));
 
-  if (!hasVariantTagged) return sortByOrder(images);
-
-  return [];
+  // Every asset belongs to some *other* variant and this variant has none.
+  // Showing the full library beats showing an empty gallery.
+  return dedupeByAsset(sortByOrder(images));
 }
 
 /** Pick best thumbnail URL for cart/checkout — exact variant first, then product-level. */
@@ -55,13 +92,16 @@ export function resolveVariantThumbnailUrl(
   const resolved = resolveMediaForVariant(media, variantId);
   if (!resolved.length) return null;
 
-  const byRole = (role: string) => resolved.find((m) => m.role === role && m.url);
-  return (
-    byRole('thumbnail')?.url ??
-    byRole('primary')?.url ??
-    resolved.find((m) => m.url)?.url ??
-    null
-  );
+  // The resolved gallery deliberately carries shared product media after the
+  // variant's own shots. For a cart/checkout line the variant's own image is
+  // the whole point, so it outranks a product-level `thumbnail` role.
+  const variantOwned = resolved.filter((m) => m.variantId === variantId);
+  const pick = (pool: typeof resolved) => {
+    const byRole = (role: string) => pool.find((m) => m.role === role && m.url);
+    return byRole('thumbnail')?.url ?? byRole('primary')?.url ?? pool.find((m) => m.url)?.url ?? null;
+  };
+
+  return pick(variantOwned) ?? pick(resolved);
 }
 
 /** Derive per-variant images from canonical product.media (read-only projection). */

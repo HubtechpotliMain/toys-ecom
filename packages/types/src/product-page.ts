@@ -58,6 +58,8 @@ export interface ProductImageDetail extends ProductImage {
   width: number | null;
   height: number | null;
   variantId: string | null;
+  /** Underlying media asset — stable identity across product-level and variant rows. */
+  assetId?: string | null;
 }
 
 export interface BrandRef {

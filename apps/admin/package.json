@@ -8,7 +8,7 @@
     "start": "next start --port 3002",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts",
+    "test:unit": "tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts components/products/wizard/form-hydration.test.ts",
     "test:e2e": "playwright test",
     "clean": "rimraf .next"
   },

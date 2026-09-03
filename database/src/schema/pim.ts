@@ -271,7 +271,18 @@ export const productMedia = pgTable(
     ...timestamps,
   },
   (t) => [
-    uniqueIndex('uq_product_media_role').on(t.productId, t.assetId, t.role),
+    // variantId is part of the identity of a media row: one asset can be a
+    // product-level gallery image AND be assigned to several variants, which
+    // is exactly one row each. Without variantId in the key, assigning an
+    // already-uploaded image to a colour collided with its product-level row
+    // and the whole media save was rejected. NULLS NOT DISTINCT keeps the
+    // product-level row (variant_id IS NULL) unique too.
+    // NOTE: the live index (migration 0069) is declared NULLS NOT DISTINCT so
+    // that two product-level rows (variant_id IS NULL) for the same asset+role
+    // still collide. drizzle-orm 0.45's uniqueIndex builder cannot express
+    // that, so the column list below is the closest equivalent — treat
+    // migration 0069 as authoritative and do not regenerate this index.
+    uniqueIndex('uq_product_media_role').on(t.productId, t.assetId, t.role, t.variantId),
     index('idx_product_media_product').on(t.productId, t.sortOrder),
     index('idx_product_media_asset').on(t.assetId),
   ],
