@@ -7,12 +7,24 @@ import { createBullMqConnection, RedisService } from '../redis/redis.module';
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
-/** Default critical queues when QUEUE_ENABLED is selective — still share 2 connections. */
-const DEFAULT_QUEUE_SET = new Set<string>([
+/**
+ * Queues whose workers must run even on an instance configured to prioritise
+ * serving HTTP. Everything else can be deferred to a dedicated worker process.
+ *
+ * This is deliberately *not* a list of which queues exist — every declared
+ * queue is always created as a producer. Restricting which queues existed was
+ * the previous design, and it meant `addJob` silently returned null for ten of
+ * the fourteen queues, dropping media processing, webhooks, bulk operations,
+ * product import, publish scheduling, analytics, CX, marketing, performance and
+ * SEO jobs with no error at the call site.
+ */
+const CRITICAL_WORKER_SET = new Set<string>([
   QUEUE_NAMES.EMAIL,
   QUEUE_NAMES.SEARCH_SYNC,
   QUEUE_NAMES.AI,
 ]);
+
+const ALL_QUEUES = Object.values(QUEUE_NAMES) as QueueName[];
 
 @Injectable()
 export class QueueService implements OnModuleDestroy {
@@ -21,14 +33,22 @@ export class QueueService implements OnModuleDestroy {
   private readonly workers: Worker[] = [];
   private producerConnection: Redis | null = null;
   private workerConnection: Redis | null = null;
+  /** Queues this process will actually consume from. */
+  private readonly workerQueues: Set<string>;
   readonly enabled: boolean;
-  /** Always 0 or 1 — never one connection per queue. */
+  /** Whether this process consumes jobs, produces them, or both. */
+  readonly role: 'api' | 'worker' | 'all';
+  /** Always 0 or 1 each — never one connection per queue. */
   readonly bullmqConnections = { producer: 0, worker: 0 };
 
   constructor(
     private readonly config: AppConfigService,
     private readonly redis: RedisService,
   ) {
+    this.role = this.config.queueRole;
+    this.workerQueues =
+      this.config.queueMode === 'critical' ? CRITICAL_WORKER_SET : new Set(ALL_QUEUES);
+
     const queuesWanted = this.config.queueEnabled && !this.redis.usingMemoryFallback;
     this.enabled = queuesWanted;
 
@@ -37,31 +57,46 @@ export class QueueService implements OnModuleDestroy {
       return;
     }
 
-    // REQUIRE exactly two shared connections for all Queues / Workers.
+    // Producers are cheap, so every declared queue always gets one. A job
+    // enqueued against a queue nobody is consuming yet is merely delayed; a job
+    // enqueued against a queue that does not exist is lost.
     this.producerConnection = createBullMqConnection(this.config.redisUrl);
-    this.workerConnection = createBullMqConnection(this.config.redisUrl);
     this.bullmqConnections.producer = 1;
-    this.bullmqConnections.worker = 1;
-
-    const names = this.resolveQueueNames();
-    for (const name of names) {
+    for (const name of ALL_QUEUES) {
       this.queues.set(
         name,
         new Queue(name, {
           connection: this.producerConnection as unknown as ConnectionOptions,
-          defaultJobOptions: { removeOnComplete: true, removeOnFail: 100 },
+          defaultJobOptions: {
+            removeOnComplete: true,
+            removeOnFail: 100,
+            // Transient Redis/network blips should not lose a job that
+            // represents real customer-visible work (an order email, an
+            // invoice, a search reindex).
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 2000 },
+          },
         }),
       );
     }
+
+    // Workers each hold a blocking Redis connection, so they are the part worth
+    // gating. An `api`-role instance produces jobs but consumes none, leaving a
+    // dedicated worker service to drain them.
+    if (this.consumesJobs) {
+      this.workerConnection = createBullMqConnection(this.config.redisUrl, true);
+      this.bullmqConnections.worker = 1;
+    }
+
     this.logger.log(
-      `BullMQ ready: ${names.length} queues on 2 shared Redis connections (producer+worker)`,
+      `BullMQ ready: role=${this.role}, ${this.queues.size} producer queues, ` +
+        `${this.consumesJobs ? `${this.workerQueues.size} worker queue(s)` : 'no workers (api role)'}`,
     );
   }
 
-  private resolveQueueNames(): QueueName[] {
-    const all = Object.values(QUEUE_NAMES) as QueueName[];
-    if (this.config.queueMode === 'all') return all;
-    return all.filter((n) => DEFAULT_QUEUE_SET.has(n));
+  /** True when this process should run BullMQ workers. */
+  get consumesJobs() {
+    return this.role !== 'api';
   }
 
   getQueue(name: QueueName): Queue {
@@ -83,11 +118,20 @@ export class QueueService implements OnModuleDestroy {
       return null;
     }
     const queue = this.queues.get(queueName);
-    if (!queue) return null;
+    if (!queue) {
+      // Previously a silent `return null`. A caller that believes it queued
+      // work and did not deserves to find out from the logs, not from a
+      // customer asking where their email went.
+      this.logger.error(
+        `Cannot enqueue ${queueName}/${jobName} — no such queue. ` +
+          `Add it to QUEUE_NAMES; the job has been dropped.`,
+      );
+      return null;
+    }
     try {
       return await queue.add(jobName, data, opts);
     } catch (err) {
-      this.logger.warn(
+      this.logger.error(
         `Failed to enqueue ${queueName}/${jobName}: ${err instanceof Error ? err.message : String(err)}`,
       );
       return null;
@@ -99,21 +143,44 @@ export class QueueService implements OnModuleDestroy {
     processor: (job: { name: string; data: T }) => Promise<void>,
     concurrency = 1,
   ) {
-    if (!this.enabled || !this.workerConnection) return null;
-    if (!this.queues.has(queueName)) {
-      this.logger.warn(`Worker skipped for disabled queue ${queueName}`);
+    if (!this.enabled || !this.consumesJobs || !this.workerConnection) return null;
+    if (!this.workerQueues.has(queueName)) {
+      this.logger.log(`Worker for ${queueName} not started on this instance (QUEUE_MODE=critical)`);
       return null;
     }
-    const worker = new Worker(
-      queueName,
-      async (job) => processor({ name: job.name, data: job.data as T }),
-      {
-        connection: this.workerConnection as unknown as ConnectionOptions,
-        concurrency,
-      },
-    );
+    // A worker that cannot start is a degraded background pipeline, never a
+    // reason for the storefront API to refuse to boot. MediaProcessingService
+    // constructs its worker inline and had no guard of its own, so one bad
+    // Redis option took the entire application down at startup with a
+    // NestJS ExceptionHandler crash. Callers that already try/catch keep
+    // working; the ones that don't are covered here.
+    let worker: Worker;
+    try {
+      worker = new Worker(
+        queueName,
+        async (job) => processor({ name: job.name, data: job.data as T }),
+        {
+          connection: this.workerConnection as unknown as ConnectionOptions,
+          concurrency: this.config.queueConcurrency ?? concurrency,
+        },
+      );
+    } catch (err) {
+      this.logger.error(
+        `Worker for ${queueName} failed to start — jobs on this queue will not be consumed by ` +
+          `this instance: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    }
     worker.on('error', (err) => {
       this.logger.warn(`Worker ${queueName} error: ${err.message}`);
+    });
+    worker.on('failed', (job, err) => {
+      // A job exhausting its retries is a real failure that would otherwise
+      // vanish into removeOnFail. Surface it so it reaches error tracking.
+      this.logger.error(
+        `Job ${queueName}/${job?.name ?? 'unknown'} failed after ${job?.attemptsMade ?? 0} attempt(s): ${err.message}`,
+        err.stack,
+      );
     });
     this.workers.push(worker);
     return worker;
@@ -121,10 +188,9 @@ export class QueueService implements OnModuleDestroy {
 
   async onModuleDestroy() {
     if (!this.enabled) return;
-    await Promise.allSettled([
-      ...this.workers.map((w) => w.close()),
-      ...[...this.queues.values()].map((q) => q.close()),
-    ]);
+    // Workers first so in-flight jobs finish before their queues close.
+    await Promise.allSettled(this.workers.map((w) => w.close()));
+    await Promise.allSettled([...this.queues.values()].map((q) => q.close()));
     await Promise.allSettled([
       this.producerConnection?.quit(),
       this.workerConnection?.quit(),

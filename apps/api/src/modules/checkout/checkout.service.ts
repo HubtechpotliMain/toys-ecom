@@ -2,7 +2,8 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import type { CheckoutValidation, CreateOrderInput } from '@repo/types';
 import { generateOrderNumber, lookupPincode, lookupPincodeRemote, parseMoney } from '@repo/utils';
 import { createDatabase, withTransaction } from '@repo/database';
-import { DRIZZLE } from '../../common/constants';
+import { DRIZZLE, QUEUE_NAMES } from '../../common/constants';
+import { QueueService } from '../../queue/queue.module';
 import { CartService } from '../cart/cart.service';
 import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { OrdersRepository } from '../orders/orders.repository';
@@ -41,8 +42,21 @@ export class CheckoutService {
     private readonly analyticsEvents: AnalyticsEventPublisher,
     private readonly cxEvents: CxEventPublisher,
     private readonly velocity: VelocityEngineService,
+    private readonly queue: QueueService,
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
-  ) {}
+  ) {
+    // Drains the work that schedulePostConfirmSideEffects hands off. Runs on
+    // whichever instances have QUEUE_ROLE worker or all.
+    this.queue.registerWorker<{ orderId: string; userId: string | null; totalAmount: string }>(
+      QUEUE_NAMES.ORDER_POST_CONFIRM,
+      async (job) =>
+        this.runPostConfirmSideEffects(
+          { userId: job.data.userId, totalAmount: job.data.totalAmount },
+          job.data.orderId,
+        ),
+      2,
+    );
+  }
 
   private emitOrderEvents(order: {
     id: string;
@@ -365,18 +379,49 @@ export class CheckoutService {
     }
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
-    await this.runPostConfirmSideEffects(order, orderId);
+    await this.schedulePostConfirmSideEffects(order, orderId);
     this.emitOrderEvents(order, { paid: true });
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.orders.findById(orderId);
   }
 
-  // Invoice PDF generation writes to local disk (see InvoiceService.generate) and both
-  // notification delivery and loyalty accrual call out to third-party providers — none
-  // of these should be able to fail an already-confirmed order. Previously any one of
-  // them throwing (a filesystem hiccup on the host, a flaky provider) surfaced to the
-  // shopper as a bare "An unexpected error occurred" on Place Order even though the
-  // order/payment had already been committed. Best-effort + logged, same pattern
+  /**
+   * Hands post-confirmation work to a background queue.
+   *
+   * Invoice rendering is CPU-bound PDFKit work followed by an R2 upload, the
+   * confirmation email is a third-party HTTP call, and loyalty accrual is
+   * another write — none of it is needed to tell the shopper their order was
+   * placed, yet all of it used to run sequentially before the response. On the
+   * payment-webhook path that is worse still: a slow email provider became a
+   * webhook timeout, and Cashfree then retried the confirmation.
+   *
+   * If the queue is unavailable (Redis down) the work runs inline exactly as
+   * before rather than being dropped — slow beats lost for a customer's
+   * invoice.
+   */
+  private async schedulePostConfirmSideEffects(
+    order: { userId: string | null; totalAmount: string },
+    orderId: string,
+  ) {
+    const queued = await this.queue.addJob(QUEUE_NAMES.ORDER_POST_CONFIRM, 'post-confirm', {
+      orderId,
+      userId: order.userId,
+      totalAmount: order.totalAmount,
+    });
+    if (!queued) {
+      this.logger.warn(
+        `ORDER_POST_CONFIRM enqueue failed for order ${orderId} — running side effects inline`,
+      );
+      await this.runPostConfirmSideEffects(order, orderId);
+    }
+  }
+
+  // Invoice generation, notification delivery and loyalty accrual all call out
+  // to third parties or do heavy work — none of them should be able to fail an
+  // already-confirmed order. Previously any one of them throwing (a filesystem
+  // hiccup on the host, a flaky provider) surfaced to the shopper as a bare
+  // "An unexpected error occurred" on Place Order even though the order and
+  // payment had already been committed. Best-effort + logged, same pattern
   // already used for warehouse allocation just above each call site.
   private async runPostConfirmSideEffects(
     order: { userId: string | null; totalAmount: string },
@@ -441,7 +486,7 @@ export class CheckoutService {
     }
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
-    await this.runPostConfirmSideEffects(order, orderId);
+    await this.schedulePostConfirmSideEffects(order, orderId);
     this.emitOrderEvents(order);
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.getOrderDetail(orderId, userId, guestId, guestEmail);

@@ -203,12 +203,29 @@ export class RedisService implements OnModuleDestroy {
   }
 }
 
-function createIoredisClient(url: string, opts?: { maxRetriesPerRequest?: number | null }) {
+function createIoredisClient(
+  url: string,
+  opts?: { maxRetriesPerRequest?: number | null; blocking?: boolean },
+) {
+  // `?? 2` would have turned an EXPLICIT null straight back into 2 — nullish
+  // coalescing falls back on null, which is exactly the value BullMQ requires.
+  // That silently broke every worker in the app: BullMQ refuses a blocking
+  // connection whose maxRetriesPerRequest is set, so email, search-sync, AI and
+  // media workers all logged "init skipped (non-critical)" and never consumed a
+  // job. Read the key's presence, not its truthiness.
+  const maxRetriesPerRequest =
+    opts && 'maxRetriesPerRequest' in opts ? (opts.maxRetriesPerRequest ?? null) : 2;
+
   const redis = new Redis(url, {
-    maxRetriesPerRequest: opts?.maxRetriesPerRequest ?? 2,
+    maxRetriesPerRequest,
     connectTimeout: 5_000,
-    commandTimeout: 3_000,
-    enableOfflineQueue: false,
+    // A blocking worker connection parks on BRPOPLPUSH for far longer than any
+    // command timeout, so a 3s cap would abort every poll. Only the ordinary
+    // request/response clients get one.
+    ...(opts?.blocking ? {} : { commandTimeout: 3_000 }),
+    // BullMQ reconnects on its own; dropping commands while offline would lose
+    // worker acknowledgements rather than merely delay them.
+    enableOfflineQueue: opts?.blocking ?? false,
     lazyConnect: true,
     retryStrategy: (times) => Math.min(times * 200, 5_000),
   });
@@ -250,9 +267,12 @@ async function createRedisBackend(config: AppConfigService): Promise<RedisBacken
   }
 }
 
-/** Shared BullMQ ioredis factories — maxRetriesPerRequest must be null for BullMQ. */
-export function createBullMqConnection(redisUrl: string): Redis {
-  return createIoredisClient(redisUrl, { maxRetriesPerRequest: null });
+/**
+ * Shared BullMQ ioredis factory — maxRetriesPerRequest must be null for BullMQ,
+ * and worker connections additionally must not carry a command timeout.
+ */
+export function createBullMqConnection(redisUrl: string, blocking = false): Redis {
+  return createIoredisClient(redisUrl, { maxRetriesPerRequest: null, blocking });
 }
 
 @Global()

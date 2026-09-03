@@ -57,7 +57,15 @@ export class AppConfigService {
   }
 
   get queueMode(): 'critical' | 'all' {
-    return this.config.get('QUEUE_MODE', { infer: true }) ?? 'critical';
+    return this.config.get('QUEUE_MODE', { infer: true }) ?? 'all';
+  }
+
+  get queueRole(): 'api' | 'worker' | 'all' {
+    return this.config.get('QUEUE_ROLE', { infer: true }) ?? 'all';
+  }
+
+  get queueConcurrency(): number | undefined {
+    return this.config.get('QUEUE_CONCURRENCY', { infer: true });
   }
 
   get jwtAccessSecret() {

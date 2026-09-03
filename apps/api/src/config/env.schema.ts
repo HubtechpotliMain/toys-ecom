@@ -11,8 +11,21 @@ export const envSchema = z.object({
   MEILI_MASTER_KEY: z.string().optional(),
   SEARCH_ENABLED: z.string().optional(),
   QUEUE_ENABLED: z.string().optional(),
-  /** `critical` = email+search-sync+ai only; `all` = every queue name */
-  QUEUE_MODE: z.enum(['critical', 'all']).default('critical'),
+  /**
+   * Which queues this instance runs *workers* for. Producers always exist for
+   * every declared queue, so enqueueing can never silently drop a job.
+   * `critical` = email+search-sync+ai only; `all` = every queue.
+   */
+  QUEUE_MODE: z.enum(['critical', 'all']).default('all'),
+  /**
+   * Whether this process serves HTTP, drains queues, or both.
+   * `api`    — produces jobs, runs no workers (pair with a worker service)
+   * `worker` — drains queues; HTTP is still up for health checks
+   * `all`    — single-process deployment (the default)
+   */
+  QUEUE_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
+  /** Overrides each worker's per-queue concurrency. Keep low on a shared API instance. */
+  QUEUE_CONCURRENCY: z.coerce.number().int().min(1).max(50).optional(),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
