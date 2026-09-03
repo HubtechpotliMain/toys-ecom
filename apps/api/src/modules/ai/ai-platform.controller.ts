@@ -336,8 +336,11 @@ export class AiPlatformController {
   @Post('stream')
   async stream(@Body() dto: StreamDto, @Res() res: Response, @CurrentUser() admin: JwtPayload) {
     res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    // Without this, Railway's edge buffers the whole stream and the caller sees
+    // one batched response at the end instead of incremental tokens.
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
     try {

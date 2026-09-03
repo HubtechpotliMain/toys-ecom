@@ -36,18 +36,53 @@ export class NotificationsController {
   @Get('stream')
   async stream(@CurrentUser() user: JwtPayload, @Res() res: Response) {
     res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
+    // `no-transform` is both the standard "do not re-encode this" signal to
+    // intermediaries and the explicit opt-out our compression filter checks.
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    // Railway's edge and most nginx-family proxies buffer responses by default,
+    // which defeats SSE just as thoroughly as the old compression middleware did.
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
+    // Tells the browser's EventSource how long to wait before reconnecting.
+    // Without it the default is implementation-defined and typically 3s, which
+    // is needlessly aggressive for a 15s poll.
+    res.write('retry: 15000\n\n');
+
+    let closed = false;
+
     const send = async () => {
-      const state = await this.notifications.streamState(user.sub);
-      res.write(`data: ${JSON.stringify(state)}\n\n`);
+      if (closed) return;
+      try {
+        const state = await this.notifications.streamState(user.sub);
+        if (closed) return;
+        // `write` can still return false under backpressure; for a payload this
+        // small that only means the socket is congested, and the next tick will
+        // carry fresh state anyway, so there is nothing useful to await here.
+        res.write(`event: state\ndata: ${JSON.stringify(state)}\n\n`);
+      } catch {
+        // A transient database error must not kill the stream or surface as an
+        // unhandled rejection inside the interval. Emit a comment line as a
+        // keepalive so the connection (and any proxy idle timer) stays alive,
+        // and let the next tick retry.
+        if (!closed) res.write(': keepalive\n\n');
+      }
     };
 
     await send();
-    const timer = setInterval(send, 15000);
-    res.on('close', () => clearInterval(timer));
+    const timer = setInterval(() => void send(), 15_000);
+
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(timer);
+    };
+    // 'close' fires when the client disconnects; 'error' covers a broken socket
+    // that never emits 'close'. Both must clear the timer or it leaks for the
+    // lifetime of the process.
+    res.on('close', cleanup);
+    res.on('error', cleanup);
   }
 
   @Patch('read-all')
