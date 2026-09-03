@@ -1,6 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { createWriteStream, existsSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { sql } from 'drizzle-orm';
 import { createDatabase, withTransaction } from '@repo/database';
@@ -15,6 +13,7 @@ import { OrderNotificationService } from '../notifications/order-notification.se
 import { parseMoney } from '@repo/utils';
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 import { DRIZZLE } from '../../common/constants';
+import { MediaStorageService } from '../media/media-storage.service';
 
 export interface ProcessRefundInput {
   orderId: string;
@@ -28,6 +27,8 @@ export interface ProcessRefundInput {
 
 @Injectable()
 export class RefundEngineService {
+  private readonly logger = new Logger(RefundEngineService.name);
+
   constructor(
     private readonly repo: ReturnsRepository,
     private readonly orders: OrdersRepository,
@@ -38,6 +39,7 @@ export class RefundEngineService {
     private readonly settings: SettingsService,
     private readonly notifications: OrderNotificationService,
     private readonly analyticsEvents: AnalyticsEventPublisher,
+    private readonly storage: MediaStorageService,
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
@@ -225,14 +227,15 @@ export class RefundEngineService {
     const taxRatio = parseMoney(order.totalAmount) > 0 ? parseMoney(order.taxAmount) / parseMoney(order.totalAmount) : 0;
     const taxAmount = Number((input.amount * taxRatio).toFixed(2));
 
-    const uploadsDir = join(process.cwd(), 'uploads', 'credit-notes');
-    if (!existsSync(uploadsDir)) mkdirSync(uploadsDir, { recursive: true });
-    const filePath = join(uploadsDir, `${creditNoteNumber}.pdf`);
-
-    await new Promise<void>((resolve, reject) => {
+    // Rendered in memory and stored in R2. Railway's filesystem is ephemeral,
+    // so the previous local-disk write meant every credit note disappeared on
+    // the next redeploy while the DB row still pointed at the vanished path.
+    const pdf = await new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ margin: 50 });
-      const stream = createWriteStream(filePath);
-      doc.pipe(stream);
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
       doc.fontSize(20).text(publicSettings.store_name ?? 'Khilona Junction', { align: 'center' });
       doc.moveDown();
       doc.fontSize(14).text('CREDIT NOTE', { align: 'center' });
@@ -251,16 +254,25 @@ export class RefundEngineService {
       doc.fontSize(14).text(`Credit Amount: ₹${input.amount.toFixed(2)}`, { underline: true });
       if (publicSettings.gstin) doc.moveDown().text(`GSTIN: ${publicSettings.gstin}`);
       doc.end();
-      stream.on('finish', () => resolve());
-      stream.on('error', reject);
     });
+
+    const key = `credit-notes/${creditNoteNumber}.pdf`;
+    let pdfUrl = `/uploads/credit-notes/${creditNoteNumber}.pdf`;
+    if (this.storage.isConfigured) {
+      await this.storage.uploadBuffer(key, pdf, 'application/pdf');
+      pdfUrl = key;
+    } else {
+      this.logger.warn(
+        `R2 not configured — credit note ${creditNoteNumber} was not durably stored. Only safe in development.`,
+      );
+    }
 
     const [cn] = await this.repo.createCreditNote({
       orderId: input.orderId,
       refundId: input.refundId,
       invoiceId: invoice?.id,
       creditNoteNumber,
-      pdfUrl: `/uploads/credit-notes/${creditNoteNumber}.pdf`,
+      pdfUrl,
       amount: input.amount.toFixed(2),
       taxAmount: taxAmount.toFixed(2),
       reason: input.reason ?? 'Refund',

@@ -22,6 +22,6 @@ import { SecurityModule } from '../security/security.module';
     MediaDamService,
     MediaAiService,
   ],
-  exports: [MediaService],
+  exports: [MediaService, MediaStorageService],
 })
 export class MediaModule {}
