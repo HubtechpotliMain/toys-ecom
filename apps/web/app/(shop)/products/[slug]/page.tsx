@@ -8,7 +8,6 @@ import { ProductPageLayout } from '@/components/products/pdp';
 import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/json-ld';
-import { getAccessToken, ensureGuestId } from '@/lib/auth-server';
 import { productMeta, fallbackMeta } from '@/lib/seo-engine';
 import type { StorefrontPdpResponse } from '@repo/types';
 import { pdpContentSections, pdpMediaImages } from '@/lib/product-view/adapters';
@@ -26,9 +25,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   // because the (shop) RSC chain may have already begun when the page component throws.
   let data: StorefrontPdpResponse | undefined;
   try {
-    const guestId = await ensureGuestId();
-    const token = await getAccessToken();
-    const res = await catalogApi.getProduct(slug, token, guestId);
+    const res = await catalogApi.getProduct(slug);
     data = res.data ?? undefined;
   } catch (err) {
     // Confirmed 404 from the API → hard 404; other errors → graceful fallback
@@ -62,12 +59,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const guestId = await ensureGuestId();
-  const token = await getAccessToken();
 
   let data: StorefrontPdpResponse | undefined;
   try {
-    const res = await catalogApi.getProduct(slug, token, guestId);
+    // Anonymous and therefore cacheable — see catalogApi.getProduct. Reading
+    // cookies here would also opt this route back into dynamic rendering,
+    // undoing the SiteChrome fix.
+    const res = await catalogApi.getProduct(slug);
     data = res.data ?? undefined;
   } catch {
     notFound();

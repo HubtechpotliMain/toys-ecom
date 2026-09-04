@@ -32,6 +32,11 @@ const remotePatterns: NonNullable<NextConfig['images']>['remotePatterns'] = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lets a production build target its own output directory. Without this, a
+  // `next build` run while a dev server is live on the same checkout share
+  // `.next`, and the dev server's writes corrupt the build's manifests
+  // mid-collection ("Cannot find module for page: /_document").
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   transpilePackages: ['@repo/ui', '@repo/types'],
   compress: true,
   poweredByHeader: false,

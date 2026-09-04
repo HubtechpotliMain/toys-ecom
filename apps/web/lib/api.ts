@@ -73,19 +73,30 @@ export const catalogApi = {
   getProducts: (filters?: ProductFilter & { featured?: boolean }, token?: string | null) =>
     apiFetch<SearchView[]>('/products', { params: filters as Record<string, string | number | boolean | undefined>, token }),
 
-  getProduct: (slug: string, token?: string | null, guestId?: string | null) =>
-    withAuth(
-      (t, g) =>
-        apiFetch<StorefrontPdpResponse>(`/products/${slug}`, {
-          token: t,
-          guestId: g,
-          next: { revalidate: 60, tags: ['product', `product:${slug}`] },
-        }),
-      token,
-      guestId,
-    ),
+  /**
+   * Product detail. Deliberately anonymous.
+   *
+   * This used to forward the caller's token and guest id, and api-client sets
+   * an X-Guest-Id header whenever one is present. Next derives the Data Cache
+   * key from the fetch URL *and its options, headers included*, and middleware
+   * mints a fresh guest_<uuid> per visitor — so the entry was keyed per visitor
+   * per product and the revalidate window below could never be shared, while
+   * the cache grew one entry per visitor per product.
+   *
+   * Nothing rendered needed them: the response's only per-visitor field is
+   * `recentlyViewed`, and the product page never reads it. Dropping them makes
+   * the payload genuinely shareable, which is also what lets the API's own
+   * public s-maxage apply.
+   */
+  getProduct: (slug: string) =>
+    apiFetch<StorefrontPdpResponse>(`/products/${slug}`, {
+      next: { revalidate: 300, tags: ['product', `product:${slug}`] },
+    }),
 
-  getCategories: () => apiFetch<Category[]>('/categories'),
+  getCategories: () =>
+    apiFetch<Category[]>('/categories', {
+      next: { revalidate: 300, tags: ['taxonomy', 'categories'] },
+    }),
   getCategoryTree: (options?: FetchOptions) => apiFetch<CategoryNode[]>('/categories/tree', options),
 
   /** slug -> Google Product Category path, maintained server-side (apps/api google-product-taxonomy.ts) */
@@ -97,9 +108,13 @@ export const catalogApi = {
       next: { revalidate: 300, tags: ['category', `category:${slug}`] },
     }),
 
-  getBrands: () => apiFetch<Brand[]>('/brands'),
+  getBrands: () =>
+    apiFetch<Brand[]>('/brands', { next: { revalidate: 3600, tags: ['taxonomy', 'brands'] } }),
 
-  getCollections: () => apiFetch<Collection[]>('/collections'),
+  getCollections: () =>
+    apiFetch<Collection[]>('/collections', {
+      next: { revalidate: 300, tags: ['taxonomy', 'collections'] },
+    }),
 
   getCollection: (slug: string, filters?: ProductFilter) =>
     apiFetch<Collection>(`/collections/${slug}`, {

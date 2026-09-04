@@ -54,3 +54,6 @@ packages/db/drizzle/meta/
 # Claude Code worktrees — each is a full checkout of this repo. Untracked but
 # previously un-ignored, so a single `git add -A` would have committed all of them.
 .claude/worktrees/
+
+# Isolated production build output (NEXT_DIST_DIR), used when a dev server holds .next
+.next-build/
