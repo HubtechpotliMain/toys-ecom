@@ -698,7 +698,15 @@ async function main() {
     throw new Error('Could not locate database/drizzle migrations folder');
   }
 
-  const client = postgres(connectionString, { max: 1 });
+  // Deliberately NOT given a statement_timeout: index creation on a large
+  // table legitimately runs for minutes, and a timeout here would abort a
+  // migration halfway. application_name makes it identifiable in
+  // pg_stat_activity so a long-running migration is not mistaken for a stuck
+  // API query.
+  const client = postgres(connectionString, {
+    max: 1,
+    connection: { application_name: 'khilona-migrate' },
+  });
   const db = drizzle(client);
 
   console.log(`[migrate] Applying migrations from ${migrationsFolder}`);
