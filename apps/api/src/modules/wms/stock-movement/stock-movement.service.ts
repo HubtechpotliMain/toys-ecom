@@ -13,6 +13,7 @@ import {
   lowStockAlerts,
   stockHistory,
   warehouses,
+  withRetryableTransaction,
   withTransaction,
   type DbTransaction,
 } from '@repo/database';
@@ -33,14 +34,24 @@ export class StockMovementService {
     return this.drizzle.db;
   }
 
-  async getDefaultWarehouseId(): Promise<string> {
-    const [row] = await this.db
+  /**
+   * Pass the open transaction when calling this from inside one.
+   *
+   * Without it the lookup asks the pool for a *second* connection while the
+   * caller's transaction still holds the first. At `max: 10`, ten concurrent
+   * checkouts hold all ten connections and every one of them then waits for an
+   * eleventh that can never be handed out — the pool deadlocks against itself,
+   * and no Postgres timeout fires because the query never reaches the server.
+   */
+  async getDefaultWarehouseId(executor?: DbTransaction): Promise<string> {
+    const runner = executor ?? this.db;
+    const [row] = await runner
       .select({ id: warehouses.id })
       .from(warehouses)
       .where(and(eq(warehouses.isDefault, true), eq(warehouses.isActive, true)))
       .limit(1);
     if (row) return row.id;
-    const [fallback] = await this.db
+    const [fallback] = await runner
       .select({ id: warehouses.id })
       .from(warehouses)
       .where(eq(warehouses.isActive, true))
@@ -157,9 +168,15 @@ export class StockMovementService {
   }
 
   async executeBatch(contexts: StockMovementContext[]) {
-    return withTransaction(this.db, async (tx) => {
+    // Same deterministic lock order as reserveStockBatch. The sort is stable, so
+    // several movements against one variant (the available/reserved pair a sale
+    // writes) keep the order the caller gave them.
+    const ordered = [...contexts].sort((a, b) =>
+      a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : 0,
+    );
+    return withRetryableTransaction(this.db, async (tx) => {
       const results = [];
-      for (const ctx of contexts) {
+      for (const ctx of ordered) {
         results.push(await this.executeInTransaction(tx, ctx));
       }
       return results;

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { withTransaction, type DbTransaction } from '@repo/database';
+import { withRetryableTransaction, type DbTransaction } from '@repo/database';
 import { InventoryRepository, InventoryListParams } from './inventory.repository';
 import { StockMovementService } from '../wms/stock-movement/stock-movement.service';
 import { DRIZZLE } from '../../common/constants';
@@ -66,13 +66,26 @@ export class InventoryService {
   }
 
   async reserveStockBatch(items: Array<{ variantId: string; quantity: number }>, tx?: DbTransaction) {
-    const warehouseId = await this.movement.getDefaultWarehouseId();
     // The pre-check is intentionally omitted here. The stock availability check and
     // optimistic-locking update in StockMovementService.executeInTransaction() are the
     // authoritative gate — reading the aggregate table outside a transaction would create
     // a TOCTOU window where two concurrent reservations could both pass a stale check.
+    //
+    // Deterministic lock order. Each reservation takes a row lock on
+    // inventory_locations at its UPDATE, and the locks are held until the
+    // transaction commits. Two carts containing the same two variants in
+    // opposite order would each hold the row the other is waiting for, and
+    // Postgres would kill one with 40P01. Sorting by variantId means every
+    // transaction in the system walks the rows in the same direction, so the
+    // second one blocks and waits instead of deadlocking. Sorting here rather
+    // than in the callers covers every path into the batch reserve.
+    const ordered = [...items].sort((a, b) => (a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : 0));
+
     const run = async (activeTx: DbTransaction) => {
-      for (const item of items) {
+      // Resolved on the active transaction, never on the pool: see
+      // StockMovementService.getDefaultWarehouseId.
+      const warehouseId = await this.movement.getDefaultWarehouseId(activeTx);
+      for (const item of ordered) {
         await this.movement.execute(
           {
             variantId: item.variantId,
@@ -86,7 +99,9 @@ export class InventoryService {
       }
       return true;
     };
-    return tx ? run(tx) : withTransaction(this.drizzle.db, run);
+    // Only the transaction we own may be retried. When the caller passes one in
+    // (checkout order creation) the retry decision belongs to whoever opened it.
+    return tx ? run(tx) : withRetryableTransaction(this.drizzle.db, run);
   }
 
   async releaseStock(variantId: string, qty: number, warehouseId?: string) {

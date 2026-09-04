@@ -91,7 +91,13 @@ export async function checkDatabaseHealth(
   }
 }
 
-export { withTransaction, type DbTransaction } from './lib/transactions';
+export {
+  withTransaction,
+  withRetryableTransaction,
+  isRetryableTransactionError,
+  type DbTransaction,
+  type RetryableTransactionOptions,
+} from './lib/transactions';
 export * from './lib/errors';
 export * from './queries';
 export * from './schema';
