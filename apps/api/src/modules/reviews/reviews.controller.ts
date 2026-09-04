@@ -6,6 +6,7 @@ import type { JwtPayload } from '../../common/decorators/current-user.decorator'
 import type { CreateReviewInput } from '@repo/types';
 import { ReviewsService } from './reviews.service';
 import { IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { clampLimit, clampPage } from '../../common/utils/clamp-limit';
 
 class CreateReviewDto {
   @IsUUID() productId!: string;
@@ -46,8 +47,8 @@ export class ReviewsController {
     @Query('search') search?: string,
   ) {
     return this.reviews.listByProduct(productId, {
-      page: page ? Number(page) : 1,
-      limit: limit ? Number(limit) : 20,
+      page: clampPage(page),
+      limit: clampLimit(limit, 20, 50),
       sort,
       rating: rating ? Number(rating) : undefined,
       verified: verified === 'true',
@@ -59,7 +60,7 @@ export class ReviewsController {
   @Public()
   @Get('reviews/featured')
   featured(@Query('limit') limit?: string) {
-    return this.reviews.listFeatured(limit ? Number(limit) : 6);
+    return this.reviews.listFeatured(clampLimit(limit, 6, 24));
   }
 
   @ApiBearerAuth()

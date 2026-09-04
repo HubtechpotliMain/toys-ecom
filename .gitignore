@@ -50,3 +50,7 @@ packages/db/drizzle/meta/
 .claude-flow/logs/
 .claude-flow/sessions/
 .env*
+
+# Claude Code worktrees — each is a full checkout of this repo. Untracked but
+# previously un-ignored, so a single `git add -A` would have committed all of them.
+.claude/worktrees/

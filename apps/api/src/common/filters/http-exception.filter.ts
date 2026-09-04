@@ -13,6 +13,7 @@ import type { ApiResponse } from '@repo/types';
 import { isCheckViolation, isForeignKeyViolation, isUniqueViolation } from '@repo/database';
 import { ZodError } from 'zod';
 import { ErrorTrackerService } from '../../modules/performance/engines/error-tracker.service';
+import { captureException } from '../observability/sentry';
 
 @Catch()
 @Injectable()
@@ -114,6 +115,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
       method: request.method,
       stack: status >= 500 ? stack : undefined,
     });
+
+    // Server faults go to Sentry. This filter catches every exception before it
+    // can reach Sentry's own global handlers, so without an explicit call here
+    // nothing was ever reported. 4xx is deliberately excluded — client mistakes
+    // are not incidents and would drown the signal.
+    if (status >= 500) {
+      captureException(exception, {
+        path: request.originalUrl ?? request.url,
+        method: request.method,
+        code,
+        requestId: request.headers['x-request-id'],
+      });
+    }
 
     const body: ApiResponse<null> = {
       success: false,
