@@ -2,6 +2,7 @@ import { Sidebar } from '@/components/sidebar';
 import { Topbar } from '@/components/topbar';
 import { AuthHealthBoundary } from '@/components/auth/AuthHealthBoundary';
 import { DashboardMain } from '@/components/dashboard-main';
+import { PermissionGate } from '@/components/permission-gate';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -11,7 +12,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar />
           <main className="flex-1 overflow-y-auto overflow-x-hidden">
-            <DashboardMain>{children}</DashboardMain>
+            <DashboardMain>
+              <PermissionGate>{children}</PermissionGate>
+            </DashboardMain>
           </main>
         </div>
       </div>

@@ -51,6 +51,21 @@ export function isAuthFailure(error: unknown): boolean {
 }
 
 /**
+ * The caller is authenticated but their role does not carry the permission.
+ *
+ * Deliberately distinct from `isAuthFailure`: a 403 must never bounce the user
+ * to the login screen. They are signed in correctly; sending them back to a
+ * login form they will pass and then fail again is the 403 loop this guards
+ * against. Step-up 403s are excluded — those are re-authentication prompts, not
+ * authorization failures.
+ */
+export function isPermissionDenied(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status !== 403) return false;
+  return !isStepUpRequired(error);
+}
+
+/**
  * A sensitive operation was refused because the caller has not re-authenticated
  * recently. Distinct from an ordinary 403: the UI should open the step-up
  * dialog and let the user retry, not tell them they lack permission.

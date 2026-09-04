@@ -51,7 +51,6 @@ import {
   Share2,
   CircleDollarSign,
   Receipt,
-  Wand2,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -88,7 +87,7 @@ export const navigation: NavGroup[] = [
       { title: 'Forecasts', href: '/analytics/forecasts', icon: TrendingUp, permission: 'analytics:read' },
       { title: 'AI Insights', href: '/analytics/insights', icon: Sparkles, permission: 'analytics:read' },
       { title: 'Alerts', href: '/analytics/alerts', icon: Bell, permission: 'analytics:read' },
-      { title: 'Classic Reports', href: '/reports', icon: BarChart3 },
+      { title: 'Classic Reports', href: '/reports', icon: BarChart3, permission: 'analytics:read' },
     ],
   },
   {
@@ -103,8 +102,8 @@ export const navigation: NavGroup[] = [
       { title: 'Attribute Sets', href: '/catalog/attribute-sets', icon: Boxes, permission: 'plm:read' },
       { title: 'Templates', href: '/catalog/templates', icon: LayoutTemplate, permission: 'plm:read' },
       { title: 'Catalog Rules', href: '/catalog/rules', icon: ClipboardList, permission: 'plm:read' },
-      { title: 'Brands', href: '/brands', icon: Store },
-      { title: 'Categories', href: '/categories', icon: FolderTree },
+      { title: 'Brands', href: '/brands', icon: Store, permission: 'catalog:read' },
+      { title: 'Categories', href: '/categories', icon: FolderTree, permission: 'catalog:read' },
     ],
   },
   {
@@ -118,20 +117,19 @@ export const navigation: NavGroup[] = [
       // then filled its table with a 403 — the least legible way to be denied.
       { title: 'Product Dashboard', href: '/product-dashboard', icon: LayoutDashboard, permission: 'plm:read' },
       { title: 'Products', href: '/products', icon: Package, permission: 'plm:read' },
-      { title: 'Collections', href: '/collections', icon: Boxes },
+      { title: 'Collections', href: '/collections', icon: Boxes, permission: 'catalog:read' },
       { title: 'Variants', href: '/variants', icon: Layers, permission: 'variants:read' },
-      { title: 'Reviews', href: '/reviews', icon: Star },
+      { title: 'Reviews', href: '/reviews', icon: Star, permission: 'reviews:read' },
       { title: 'Product Approval', href: '/approval-queue', icon: Shield, permission: 'plm:approve' },
       { title: 'Product Validation', href: '/validation-dashboard', icon: CheckCircle, permission: 'plm:read' },
-      { title: 'Media Library', href: '/media', icon: Image },
+      { title: 'Media Library', href: '/media', icon: Image, permission: 'media:read' },
       { title: 'Product Analytics', href: '/product-analytics', icon: BarChart3, permission: 'analytics:read' },
       { title: 'Relationships', href: '/product-relationships', icon: GitBranch, permission: 'plm:write' },
       { title: 'Publishing', href: '/publishing', icon: Package, permission: 'plm:publish' },
       { title: 'Import', href: '/import-products', icon: FileUp, permission: 'plm:bulk' },
       { title: 'Export', href: '/export-products', icon: FileDown, permission: 'plm:bulk' },
       { title: 'Bulk Operations', href: '/bulk-operations', icon: Boxes, permission: 'plm:bulk' },
-      { title: 'Bulk AI SEO', href: '/bulk-ai-seo', icon: Wand2, permission: 'ai:seo:write' },
-      { title: 'Discovery', href: '/discovery', icon: Gift },
+      { title: 'Discovery', href: '/discovery', icon: Gift, permission: 'catalog:read' },
     ],
   },
   {
@@ -166,9 +164,9 @@ export const navigation: NavGroup[] = [
     id: 'customers',
     icon: Users,
     items: [
-      { title: 'Customers', href: '/customers', icon: Users },
-      { title: 'Customer Groups', href: '/customers/groups', icon: Users },
-      { title: 'Addresses', href: '/customers/addresses', icon: Home },
+      { title: 'Customers', href: '/customers', icon: Users, permission: 'customers:read' },
+      { title: 'Customer Groups', href: '/customers/groups', icon: Users, permission: 'customers:read' },
+      { title: 'Addresses', href: '/customers/addresses', icon: Home, permission: 'customers:read' },
       { title: 'Wishlist', href: '/cx/wishlist', icon: Star, permission: 'cx:read' },
       { title: 'CX Hub', href: '/cx', icon: Sparkles, permission: 'cx:read' },
       { title: 'Recommendations', href: '/cx/recommendations', icon: TrendingUp, permission: 'cx:read' },
@@ -187,7 +185,7 @@ export const navigation: NavGroup[] = [
       { title: 'Promotions', href: '/marketing/promotions', icon: Percent, permission: 'marketing:read' },
       { title: 'Campaigns', href: '/marketing/campaigns', icon: Megaphone, permission: 'marketing:read' },
       { title: 'Email Marketing', href: '/marketing/email', icon: Mail, permission: 'marketing:read' },
-      { title: 'Notifications', href: '/notifications', icon: Bell },
+      { title: 'Notifications', href: '/notifications', icon: Bell, permission: 'notifications:write' },
       { title: 'Referrals', href: '/marketing/referrals', icon: Share2, permission: 'marketing:read' },
       { title: 'A/B Tests', href: '/marketing/ab-tests', icon: GitBranch, permission: 'marketing:read' },
       { title: 'AI Marketing', href: '/marketing/ai', icon: Sparkles, permission: 'marketing:write' },
@@ -226,13 +224,13 @@ export const navigation: NavGroup[] = [
     items: [
       { title: 'CMS Hub', href: '/cms', icon: LayoutTemplate, permission: 'cms:read' },
       { title: 'Pages', href: '/cms/pages', icon: FileText, permission: 'cms:read' },
-      { title: 'Blogs', href: '/blogs', icon: FileText },
+      { title: 'Blogs', href: '/blogs', icon: FileText, permission: 'cms:read' },
       { title: 'FAQ', href: '/cms/faqs', icon: HelpCircle, permission: 'cms:read' },
-      { title: 'Banners', href: '/banners', icon: Image },
+      { title: 'Banners', href: '/banners', icon: Image, permission: 'cms:read' },
       { title: 'Merchandising', href: '/content', icon: Layers, permission: 'cms:read' },
       { title: 'Sections', href: '/content/sections', icon: LayoutTemplate, permission: 'cms:read' },
       { title: 'Age Groups', href: '/content/age-groups', icon: Users, permission: 'cms:read' },
-      { title: 'Homepage Builder', href: '/homepage', icon: Home },
+      { title: 'Homepage Builder', href: '/homepage', icon: Home, permission: 'cms:read' },
       { title: 'Templates', href: '/cms/templates', icon: LayoutTemplate, permission: 'cms:read' },
       { title: 'Menus', href: '/cms/menus', icon: ListOrdered, permission: 'cms:read' },
       { title: 'Widgets', href: '/cms/widgets', icon: Puzzle, permission: 'cms:read' },
@@ -248,8 +246,8 @@ export const navigation: NavGroup[] = [
     icon: CircleDollarSign,
     items: [
       { title: 'Revenue', href: '/analytics/sales', icon: CircleDollarSign, permission: 'analytics:read' },
-      { title: 'Payouts', href: '/sales/payouts', icon: CircleDollarSign },
-      { title: 'Coupons (legacy)', href: '/coupons', icon: Ticket },
+      { title: 'Payouts', href: '/sales/payouts', icon: CircleDollarSign, permission: 'orders:read' },
+      { title: 'Coupons (legacy)', href: '/coupons', icon: Ticket, permission: 'marketing:read' },
     ],
   },
   {
@@ -257,17 +255,17 @@ export const navigation: NavGroup[] = [
     id: 'settings',
     icon: Settings,
     items: [
-      { title: 'General', href: '/settings', icon: Settings },
-      { title: 'Shipping', href: '/settings/shipping', icon: Truck },
-      { title: 'Payments', href: '/settings/payments', icon: CircleDollarSign },
-      { title: 'Tax', href: '/settings/tax', icon: Receipt },
+      { title: 'General', href: '/settings', icon: Settings, permission: 'settings:read' },
+      { title: 'Shipping', href: '/settings/shipping', icon: Truck, permission: 'settings:read' },
+      { title: 'Payments', href: '/settings/payments', icon: CircleDollarSign, permission: 'settings:write' },
+      { title: 'Tax', href: '/settings/tax', icon: Receipt, permission: 'settings:write' },
       { title: 'Users', href: '/admins', icon: Users, permission: 'admins:read' },
       { title: 'Roles & Permissions', href: '/roles', icon: Shield, permission: 'rbac:read' },
-      { title: 'API Keys', href: '/settings/api-keys', icon: Key },
-      { title: 'Webhooks', href: '/settings/webhooks', icon: Webhook },
-      { title: 'Audit Logs', href: '/audit-logs', icon: FileText },
+      { title: 'API Keys', href: '/settings/api-keys', icon: Key, permission: 'settings:write' },
+      { title: 'Webhooks', href: '/settings/webhooks', icon: Webhook, permission: 'settings:write' },
+      { title: 'Audit Logs', href: '/audit-logs', icon: FileText, permission: 'audit:read' },
       { title: 'Profile', href: '/settings/profile', icon: User },
-      { title: 'Security', href: '/settings/security', icon: Lock },
+      { title: 'Security', href: '/settings/security', icon: Lock, permission: 'security:read' },
       { title: 'Feature Flags', href: '/settings/feature-flags', icon: Flag, permission: 'system:write' },
     ],
   },
@@ -291,7 +289,7 @@ export const navigation: NavGroup[] = [
       { title: 'Ops Hub', href: '/ops', icon: Activity, permission: 'ops:read' },
       { title: 'Deployments', href: '/ops/deployments', icon: GitBranch, permission: 'ops:read' },
       { title: 'Incidents', href: '/ops/incidents', icon: Bell, permission: 'ops:read' },
-      { title: 'Support Tickets', href: '/support', icon: HelpCircle },
+      { title: 'Support Tickets', href: '/support', icon: HelpCircle, permission: 'support:read' },
     ],
   },
 ];
@@ -302,6 +300,9 @@ export function canAccessNavItem(
   role?: string,
 ): boolean {
   if (!item.permission) return true;
+  // super_admin short-circuits here exactly as RbacService does server-side:
+  // the role is treated as holding every permission rather than being granted
+  // them row by row, so a permission added tomorrow needs no backfill.
   if (role === 'super_admin') return true;
   return permissions.includes(item.permission);
 }

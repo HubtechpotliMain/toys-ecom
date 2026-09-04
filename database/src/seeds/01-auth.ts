@@ -104,72 +104,223 @@ export const ADMIN_PERMISSIONS = [
   { name: 'media:read', module: 'media' },
 ];
 
-export const PRODUCT_MANAGER_PERMISSIONS = [
+/**
+ * ─── Role permission sets ────────────────────────────────────────────────────
+ *
+ * Four roles, deliberately broad. This is a ~6-person startup: the cost of an
+ * operator hitting "you don't have permission" on a page they need every day is
+ * far higher than the cost of them being able to read a report they don't.
+ *
+ * The sets below build additively from a common read baseline, and the only
+ * things withheld are capabilities that can compromise the platform or the
+ * company. Those live in SUPER_ADMIN_ONLY_PERMISSIONS below and are enforced by
+ * assertRoleSetsAreSafe(), so a later careless append to one of these arrays
+ * fails the seed instead of quietly handing out admin management.
+ */
+
+/** Read access every administrator needs to do any job at all. */
+const BASELINE_READ = [
+  'analytics:read',
+  'catalog:read',
   'plm:read',
+  'variants:read',
+  'attributes:read',
+  'inventory:read',
+  'warehouse:read',
+  'orders:read',
+  'customers:read',
+  'reviews:read',
+  'support:read',
+  'media:read',
+  'cms:read',
+  'seo:read',
+  'search:read',
+  'marketing:read',
+  'cx:read',
+  'pricing:read',
+  'ai:read',
+  // Read-only audit visibility is explicitly allowed for every role; mutating
+  // or deleting audit records is not a permission anyone holds.
+  'audit:read',
+];
+
+/**
+ * The broad product / content / growth role.
+ *
+ * There is no separate seo_admin, marketing_admin or content_admin: everyone
+ * doing product upload, SEO, marketing, blogs, CMS or merchandising carries
+ * this one role, so it owns write access across all of those surfaces.
+ */
+export const PRODUCT_MANAGER_PERMISSIONS = [
+  ...BASELINE_READ,
+
+  // Catalog & products — the core of the role.
+  'catalog:write',
   'plm:write',
   'plm:approve',
   'plm:publish',
   'plm:bulk',
   'plm:override',
-  'variants:read',
   'variants:write',
-  'attributes:read',
   'attributes:write',
-  'ai:seo:write',
-  'ai:content:approve',
-  'ai:read',
-  'ai:write',
-  'ai:prompt',
-  'ai:analytics',
-  'media:read',
-  'media:write',
-  'catalog:read',
-  'catalog:write',
-  'inventory:read',
-  'inventory:write',
-  'warehouse:read',
-  'warehouse:write',
-  'pricing:read',
   'pricing:write',
-  'marketing:read',
-  'marketing:write',
-  'seo:read',
-  'seo:write',
-  'analytics:read',
-  'search:read',
-  'orders:read',
-];
 
-export const REVIEWER_PERMISSIONS = ['plm:read', 'plm:approve', 'audit:read'];
+  // Inventory is part of the product workflow here, not a separate department.
+  'inventory:write',
+  'warehouse:write',
 
-/**
- * A general operations admin: reads everything it needs to work an order, and
- * writes only in the order lifecycle.
- *
- * `plm:read` is here because the Products screen is a PLM screen — it calls
- * `GET /admin/plm/products/search`, which requires `plm:read`, not the
- * `catalog:read` this list was written against. The two are not aliases (see
- * common/rbac/permission-aliases.ts), so an admin with `catalog:read` alone got
- * a 403 on the page every other grant in this list assumes they can see. The
- * grant is read-only: `plm:write`, `plm:approve`, `plm:publish`, `plm:bulk` and
- * `plm:override` stay with product_manager and reviewer.
- */
-export const ADMIN_LIMITED_PERMISSIONS = [
-  'catalog:read',
-  'plm:read',
-  'inventory:read',
-  'orders:read',
+  // Orders: operational work, but not money movement. orders:refund and
+  // orders:cancel are deliberately absent — they stay with admin/super_admin.
   'orders:write',
   'orders:update',
-  'orders:cancel',
   'orders:ship',
-  'warehouse:read',
-  'customers:read',
-  'support:read',
-  'analytics:read',
+  'orders:invoice',
+  'orders:return',
+
+  // SEO — the whole surface, since no seo_admin role exists.
+  'seo:write',
+  'search:write',
+
+  // Content & CMS — pages, blogs, FAQ, banners, homepage, menus, widgets.
+  'cms:write',
+  'media:write',
+
+  // Marketing — coupons, promotions, campaigns, email, referrals, A/B tests.
+  'marketing:write',
+  'notifications:write',
+  'cx:write',
+
+  // AI tooling used for product copy, SEO and merchandising.
+  'ai:write',
+  'ai:prompt',
+  'ai:seo:write',
+  'ai:content:approve',
+  'ai:analytics',
+
+  // Reporting on their own work.
+  'analytics:write',
+  'analytics:export',
 ];
 
+/**
+ * Read-and-approve. A reviewer signs work off; they do not author it.
+ *
+ * This was previously three permissions (plm:read, plm:approve, audit:read),
+ * which meant a reviewer could not open the dashboard, see an order, or read
+ * the CMS page they were being asked to approve.
+ */
+export const REVIEWER_PERMISSIONS = [
+  ...BASELINE_READ,
+  // The review actions themselves — the only writes this role gets.
+  'plm:approve',
+  'ai:content:approve',
+];
+
+/**
+ * The general business administrator.
+ *
+ * Everything product_manager can do, plus the financially sensitive order
+ * actions and customer/support writes. What it does NOT get is the
+ * platform-compromising group: admin management, RBAC, security configuration,
+ * infrastructure, API keys, webhooks and feature flags.
+ *
+ * Notably `admin` cannot invite or create another administrator — that is
+ * admins:write, and it belongs to super_admin alone.
+ */
+export const ADMIN_LIMITED_PERMISSIONS = [
+  ...PRODUCT_MANAGER_PERMISSIONS,
+
+  // Order money movement and cancellation.
+  'orders:cancel',
+  'orders:refund',
+  'customers:write',
+  'reviews:write',
+  'support:write',
+  'shipping:write',
+
+  // Warehouse / WMS operations.
+  'wms:purchase:read',
+  'wms:purchase:write',
+  'wms:transfer:read',
+  'wms:transfer:write',
+  'wms:transfer:approve',
+  'wms:import',
+  'wms:export',
+
+  // Read-only visibility into platform health. The System sidebar group is
+  // gated on these, so product_manager and reviewer do not see it at all —
+  // their job is product, content and growth, not infrastructure.
+  // Nothing here can change infrastructure: ops:write/manage, security:write,
+  // settings:write and system:write are all super-admin-only.
+  'settings:read',
+  'ops:read',
+  'security:read',
+  'fraud:read',
+  'compliance:read',
+  'quality:read',
+  'quality:write',
+  'performance:read',
+  'performance:write',
+  'ai:logs',
+  'ai:cost',
+];
+
+/**
+ * Capabilities reserved for super_admin, listed explicitly so the intent is
+ * auditable and so assertRoleSetsAreSafe() can prove no other role holds them.
+ *
+ * settings:write is here because it is the single permission behind API keys,
+ * webhooks, feature flags and payment/tax configuration — removing one of those
+ * screens without removing the permission would achieve nothing.
+ */
+export const SUPER_ADMIN_ONLY_PERMISSIONS = [
+  'admins:read',
+  'admins:write',
+  'rbac:read',
+  'rbac:write',
+  'security:write',
+  'security:manage',
+  'system:write',
+  'ops:write',
+  'ops:manage',
+  'settings:write',
+  'payments:write',
+  'analytics:manage',
+  'quality:manage',
+  'fraud:write',
+  'compliance:write',
+  'ai:provider',
+];
+
+/**
+ * Fails the seed rather than silently granting a dangerous permission, if
+ * someone later appends to one of the lists above without thinking.
+ */
+export function assertRoleSetsAreSafe(): void {
+  const restricted = new Set(SUPER_ADMIN_ONLY_PERMISSIONS);
+  const offenders: string[] = [];
+  const roleSets: Array<[string, string[]]> = [
+    ['admin', ADMIN_LIMITED_PERMISSIONS],
+    ['product_manager', PRODUCT_MANAGER_PERMISSIONS],
+    ['reviewer', REVIEWER_PERMISSIONS],
+  ];
+  for (const [role, perms] of roleSets) {
+    for (const perm of perms) {
+      if (restricted.has(perm)) offenders.push(role + ' -> ' + perm);
+    }
+  }
+  if (offenders.length) {
+    throw new Error(
+      'Role definitions grant super-admin-only permissions: ' + offenders.join(', '),
+    );
+  }
+}
+
 export async function seedAuth({ db }: SeedContext) {
+  // Refuse to seed a role model that hands a privileged capability to a
+  // non-super-admin role, rather than discovering it in production.
+  assertRoleSetsAreSafe();
+
   const [customerRole] = await db
     .insert(roles)
     .values({ name: 'customer', description: 'Default customer role' })

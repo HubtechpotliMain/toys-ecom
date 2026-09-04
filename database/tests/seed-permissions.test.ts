@@ -39,9 +39,13 @@ describe('seeded role grants', () => {
     expect(ADMIN_LIMITED_PERMISSIONS).toContain('plm:read');
   });
 
-  it('keeps the operations admin out of every product mutation', () => {
-    // The fix for the lockout must stay a read grant. If someone later widens
-    // it, this is where that decision has to be made deliberately.
+  it('lets the general admin do product work', () => {
+    // This assertion used to be its inverse: `admin` was held to read-only on
+    // the catalogue. That was the deliberate decision at the time, and it has
+    // been deliberately reversed — `admin` is now the broad business role, and
+    // the boundary that matters is platform control (admins, RBAC, security,
+    // infrastructure), not whether someone can edit a product. Those are held
+    // super-admin-only and asserted in tests/admin-roles.test.ts.
     for (const write of [
       'plm:write',
       'plm:approve',
@@ -50,7 +54,7 @@ describe('seeded role grants', () => {
       'plm:override',
       'catalog:write',
     ]) {
-      expect(ADMIN_LIMITED_PERMISSIONS).not.toContain(write);
+      expect(ADMIN_LIMITED_PERMISSIONS).toContain(write);
     }
   });
 

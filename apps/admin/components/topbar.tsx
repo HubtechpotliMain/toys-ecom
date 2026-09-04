@@ -8,12 +8,14 @@ import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/utils';
 import { CommandPalette } from '@/components/command-palette';
 import { buildBreadcrumbs } from '@/lib/navigation';
+import { useAdminPermissions } from '@/lib/permissions';
 
 const STOREFRONT_URL = process.env.NEXT_PUBLIC_WEB_URL ?? 'https://khilonajunction.com';
 
 export function Topbar() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { can } = useAdminPermissions();
   const crumbs = buildBreadcrumbs(pathname ?? '/');
 
   useEffect(() => {
@@ -77,16 +79,18 @@ export function Topbar() {
         </button>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 text-muted-foreground hover:text-foreground"
-            asChild
-          >
-            <Link href="/notifications" aria-label="Notifications" title="Notifications">
-              <Bell className="h-4 w-4" />
-            </Link>
-          </Button>
+          {can('notifications:write') && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 text-muted-foreground hover:text-foreground"
+              asChild
+            >
+              <Link href="/notifications" aria-label="Notifications" title="Notifications">
+                <Bell className="h-4 w-4" />
+              </Link>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -103,12 +107,16 @@ export function Topbar() {
               <ArrowUpRight className="h-4 w-4" />
             </a>
           </Button>
-          <Button size="sm" className="h-9 gap-1.5 font-semibold" asChild>
-            <Link href="/products/new">
-              <Plus className="h-4 w-4" />
-              New product
-            </Link>
-          </Button>
+          {/* A reviewer cannot create a product, so offering the button only
+              buys them a 403 on the next screen. */}
+          {can('plm:write') && (
+            <Button size="sm" className="h-9 gap-1.5 font-semibold" asChild>
+              <Link href="/products/new">
+                <Plus className="h-4 w-4" />
+                New product
+              </Link>
+            </Button>
+          )}
         </div>
       </header>
       <CommandPalette open={open} onOpenChange={setOpen} />

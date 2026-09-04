@@ -79,7 +79,11 @@ export class UsersController {
 export class AdminCustomersController {
   constructor(private readonly users: UsersService) {}
 
-  @RequirePermissions('orders:read')
+  // Listing customers is customer data, not order data. This required
+  // `orders:read`, so anyone who could work an order could enumerate the
+  // customer base, while a role granted `customers:read` for exactly this
+  // screen got a 403 on it.
+  @RequirePermissions('customers:read')
   @Get()
   list(@Query('q') q?: string, @Query('limit') limit?: string, @Query('page') page?: string) {
     const lim = limit ? Number(limit) : 50;
