@@ -4,20 +4,29 @@ interface PageHeaderProps {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Status pills, counts or filters that belong beside the title. */
+  meta?: ReactNode;
 }
 
-export function PageHeader({ title, description, actions }: PageHeaderProps) {
+/**
+ * Page title block. Breadcrumbs live in the topbar, so this stays deliberately
+ * compact — an operator console wants rows on screen, not a magazine headline.
+ */
+export function PageHeader({ title, description, actions, meta }: PageHeaderProps) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground lg:text-4xl">
-          {title}
-        </h1>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
+            {title}
+          </h1>
+          {meta}
+        </div>
         {description && (
-          <p className="mt-1.5 text-base text-muted-foreground">{description}</p>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

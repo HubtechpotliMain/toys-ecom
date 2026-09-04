@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { ArrowRight, Compass } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 
 type RelatedLink = { href: string; label: string };
@@ -28,8 +28,8 @@ export function EnterpriseModulePage({
   title,
   description,
   children,
-  emptyTitle = 'Ready for operations',
-  emptyDescription = 'This module is registered in the admin shell. Connect data below or use related tools to continue.',
+  emptyTitle = 'Nothing here yet',
+  emptyDescription = 'This module is registered and reachable. Connect its data source, or jump to a related tool below to keep working.',
   primaryAction,
   related = [],
 }: EnterpriseModulePageProps) {
@@ -37,26 +37,31 @@ export function EnterpriseModulePage({
     <>
       <PageHeader title={title} description={description} />
       {children ?? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">{emptyTitle}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">{emptyDescription}</p>
-            <div className="flex flex-wrap gap-2">
+        <div className="rounded-[12px] border border-dashed border-black/[0.12] bg-card/60 px-8 py-14 text-center shadow-soft">
+          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <Compass className="h-5 w-5" />
+          </span>
+          <h2 className="text-base font-semibold text-foreground">{emptyTitle}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{emptyDescription}</p>
+
+          {(primaryAction || related.length > 0) && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
               {primaryAction ? (
-                <Button asChild>
-                  <Link href={primaryAction.href}>{primaryAction.label}</Link>
+                <Button size="sm" asChild>
+                  <Link href={primaryAction.href}>
+                    {primaryAction.label}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </Button>
               ) : null}
               {related.map((r) => (
-                <Button key={r.href} variant="outline" asChild>
+                <Button key={r.href} variant="outline" size="sm" asChild>
                   <Link href={r.href}>{r.label}</Link>
                 </Button>
               ))}
             </div>
-          </CardContent>
-        </Card>
+          )}
+        </div>
       )}
     </>
   );

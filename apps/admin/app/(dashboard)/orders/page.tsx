@@ -6,7 +6,6 @@ import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Download } from 'lucide-react';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
@@ -16,7 +15,9 @@ import { StatusBadge } from '@/components/status-badge';
 import { ordersApi, warehouseApi, type OrderListItem } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import { formatCurrency, formatDateTime } from '@/lib/utils';
+import { formatCurrency, formatDateTime, formatNumber } from '@/lib/utils';
+import { KpiStrip } from '@/components/kpi-strip';
+import { FilterBar, FilterField } from '@/components/filter-bar';
 
 const STATUS_FILTERS = [
   { value: '', label: 'All statuses' },
@@ -159,6 +160,20 @@ export default function OrdersPage() {
 
   const items = data?.items ?? [];
   const pagination = data?.pagination;
+
+  const activeFilters = [status, paymentStatus, paymentMethod, channel, warehouseId, fromDate, toDate];
+  const activeFilterCount = activeFilters.filter(Boolean).length;
+
+  const clearFilters = () => {
+    setStatus('');
+    setPaymentStatus('');
+    setPaymentMethod('');
+    setChannel('');
+    setWarehouseId('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -307,77 +322,33 @@ export default function OrdersPage() {
           </Button>
         }
       />
-      {summary ? (
-        <div className="mb-6 grid gap-4 md:grid-cols-4 lg:grid-cols-7">
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Today</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.todayOrders}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{formatCurrency(summary.todayRevenue)}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Pending</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold text-amber-600">{summary.pendingOrders}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Processing</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.processingOrders}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Shipped</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.shippedOrders}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Failed Pay</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold text-red-600">{summary.failedPayments}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">COD</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.codOrders}</p></CardContent>
-          </Card>
-        </div>
-      ) : null}
+      <KpiStrip
+        loading={!summary}
+        items={[
+          { label: 'Today', value: formatNumber(summary?.todayOrders) },
+          { label: 'Revenue', value: formatCurrency(summary?.todayRevenue) },
+          { label: 'Pending', value: formatNumber(summary?.pendingOrders), tone: 'warning' },
+          { label: 'Processing', value: formatNumber(summary?.processingOrders), tone: 'info' },
+          { label: 'Shipped', value: formatNumber(summary?.shippedOrders), tone: 'info' },
+          { label: 'Failed pay', value: formatNumber(summary?.failedPayments), tone: 'danger' },
+          { label: 'COD', value: formatNumber(summary?.codOrders) },
+        ]}
+      />
 
-      <div className="mb-4 flex flex-col gap-3">
-        <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search order #, email, phone, name..." />
-        <div className="flex flex-wrap gap-2">
-          <select className={selectClass} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-            {STATUS_FILTERS.map((f) => <option key={f.value || 'all'} value={f.value}>{f.label}</option>)}
-          </select>
-          <select className={selectClass} value={paymentStatus} onChange={(e) => { setPaymentStatus(e.target.value); setPage(1); }}>
-            {PAYMENT_STATUS.map((f) => <option key={f.value || 'pay'} value={f.value}>{f.label}</option>)}
-          </select>
-          <select className={selectClass} value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value); setPage(1); }}>
-            {PAYMENT_METHOD.map((f) => <option key={f.value || 'method'} value={f.value}>{f.label}</option>)}
-          </select>
-          <select className={selectClass} value={channel} onChange={(e) => { setChannel(e.target.value); setPage(1); }}>
-            {CHANNELS.map((f) => <option key={f.value || 'ch'} value={f.value}>{f.label}</option>)}
-          </select>
-          <select className={selectClass} value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setPage(1); }}>
-            <option value="">All warehouses</option>
-            {(warehouses ?? []).map((w) => (
-              <option key={w.id} value={w.id}>{w.name}</option>
-            ))}
-          </select>
-          <input
-            type="date"
-            className={selectClass}
-            value={fromDate}
-            onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
-            aria-label="From date"
+      <FilterBar
+        search={
+          <SearchInput
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+            placeholder="Search order #, email, phone, name…"
           />
-          <input
-            type="date"
-            className={selectClass}
-            value={toDate}
-            onChange={(e) => { setToDate(e.target.value); setPage(1); }}
-            aria-label="To date"
-          />
-          <select className={selectClass} value={sort} onChange={(e) => setSort(e.target.value)}>
-            {SORTS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-          </select>
+        }
+        activeCount={activeFilterCount}
+        onClear={clearFilters}
+        actions={
           <Button
             variant="outline"
             size="sm"
@@ -388,8 +359,123 @@ export default function OrdersPage() {
             <Download className="mr-1 h-4 w-4" />
             Export CSV
           </Button>
-        </div>
-      </div>
+        }
+      >
+        <FilterField label="Status">
+          <select
+            className={selectClass}
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+          >
+            {STATUS_FILTERS.map((f) => (
+              <option key={f.value || 'all'} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Payment">
+          <select
+            className={selectClass}
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value);
+              setPage(1);
+            }}
+          >
+            {PAYMENT_STATUS.map((f) => (
+              <option key={f.value || 'pay'} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Method">
+          <select
+            className={selectClass}
+            value={paymentMethod}
+            onChange={(e) => {
+              setPaymentMethod(e.target.value);
+              setPage(1);
+            }}
+          >
+            {PAYMENT_METHOD.map((f) => (
+              <option key={f.value || 'method'} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Channel">
+          <select
+            className={selectClass}
+            value={channel}
+            onChange={(e) => {
+              setChannel(e.target.value);
+              setPage(1);
+            }}
+          >
+            {CHANNELS.map((f) => (
+              <option key={f.value || 'ch'} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="Warehouse">
+          <select
+            className={selectClass}
+            value={warehouseId}
+            onChange={(e) => {
+              setWarehouseId(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All warehouses</option>
+            {(warehouses ?? []).map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label="From">
+          <input
+            type="date"
+            className={selectClass}
+            value={fromDate}
+            onChange={(e) => {
+              setFromDate(e.target.value);
+              setPage(1);
+            }}
+            aria-label="From date"
+          />
+        </FilterField>
+        <FilterField label="To">
+          <input
+            type="date"
+            className={selectClass}
+            value={toDate}
+            onChange={(e) => {
+              setToDate(e.target.value);
+              setPage(1);
+            }}
+            aria-label="To date"
+          />
+        </FilterField>
+        <FilterField label="Sort">
+          <select className={selectClass} value={sort} onChange={(e) => setSort(e.target.value)}>
+            {SORTS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </FilterBar>
 
       {selected.size > 0 ? (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-4 py-3">

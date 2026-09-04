@@ -120,14 +120,13 @@ export default function ProductDashboardPage() {
 
   return (
     <>
-      <div className="mb-8">
-        <p className="text-sm font-medium text-muted-foreground">Product Dashboard</p>
-        <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-foreground lg:text-4xl">
+      {/* The page name is already in the topbar breadcrumb — repeating it here
+          just pushed the greeting down the page. */}
+      <div className="mb-6">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
           {greeting}, {firstName}
         </h1>
-        <p className="mt-1.5 text-base text-muted-foreground">
-          Enterprise product overview
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">Enterprise product overview</p>
       </div>
 
       <WidgetErrorBoundary name="Product KPIs" onReset={() => void refetch()}>

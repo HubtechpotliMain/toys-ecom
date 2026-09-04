@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
+import { HubTile, HubTileGrid } from '@/components/hub-tile';
 import { ErrorState } from '@/components/error-state';
 import { marketingApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -43,31 +44,19 @@ export default function MarketingOverviewPage() {
         description="Enterprise marketing automation — coupons, promotions, campaigns, and growth tools"
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+      <HubTileGrid>
         {stats.map((s) => (
-          <Card key={s.label}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{s.label}</CardTitle>
-              <s.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <div className="h-8 w-16 animate-pulse rounded bg-muted" />
-              ) : (
-                <>
-                  <p className="text-3xl font-bold">{s.value}</p>
-                  {'total' in s && s.total !== undefined && (
-                    <p className="text-xs text-muted-foreground mt-1">{s.total} total</p>
-                  )}
-                  <Button variant="link" className="px-0 mt-2 h-auto" asChild>
-                    <Link href={s.href}>Manage →</Link>
-                  </Button>
-                </>
-              )}
-            </CardContent>
-          </Card>
+          <HubTile
+            key={s.label}
+            label={s.label}
+            value={s.value}
+            hint={'total' in s && s.total !== undefined ? `${s.total} total` : undefined}
+            icon={s.icon}
+            href={s.href}
+            loading={isLoading}
+          />
         ))}
-      </div>
+      </HubTileGrid>
 
       <Card>
         <CardHeader>

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
+import { HubTile, HubTileGrid } from '@/components/hub-tile';
 import { ErrorState } from '@/components/error-state';
 import { cmsExperienceApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -53,29 +54,19 @@ export default function CmsHubPage() {
         }
       />
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <HubTileGrid>
         {cards.map((c) => (
-          <Card key={c.label}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{c.label}</CardTitle>
-              <c.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <div className="h-8 w-16 animate-pulse rounded bg-muted" />
-              ) : (
-                <>
-                  <p className="text-3xl font-bold">{c.value}</p>
-                  {'sub' in c && c.sub && <p className="mt-1 text-xs text-muted-foreground">{c.sub}</p>}
-                  <Button variant="link" className="mt-2 h-auto px-0" asChild>
-                    <Link href={c.href}>Open →</Link>
-                  </Button>
-                </>
-              )}
-            </CardContent>
-          </Card>
+          <HubTile
+            key={c.label}
+            label={c.label}
+            value={c.value}
+            hint={'sub' in c ? (c.sub as string | undefined) : undefined}
+            icon={c.icon}
+            href={c.href}
+            loading={isLoading}
+          />
         ))}
-      </div>
+      </HubTileGrid>
 
       <Card>
         <CardHeader>
