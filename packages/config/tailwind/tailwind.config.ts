@@ -49,7 +49,11 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
-        signature: ['var(--font-signature)', 'var(--font-signature-fallback)', 'Georgia', 'serif'],
+        // Playfair Display used to sit in this stack as a fallback for
+        // Cormorant — a second *downloaded* italic serif standing in for the
+        // first. If Cormorant loads it is never used; if it fails, Georgia is
+        // already there and costs nothing. Dropped.
+        signature: ['var(--font-signature)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
       fontSize: {

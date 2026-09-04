@@ -64,6 +64,11 @@
     border-color: rgba(26, 26, 26, 0.15);
   }
 
+  /* Only devices that can hover render — and therefore fetch — the second image. */
+  .imageHover {
+    display: block;
+  }
+
   /* Hover: second image fades in if available */
   .card:hover .imageHover,
   .card:focus-within .imageHover {
@@ -228,8 +233,21 @@
   z-index: 1;
 }
 
-/* Second (hover) image — same frame, fades in on hover */
+/*
+ * Second (hover) image — same frame, fades in on hover.
+ *
+ * Kept out of the document by default rather than merely transparent. With
+ * `opacity: 0` the element is still laid out, so once the card scrolled into
+ * view the lazy loader fetched it — and because the swap below lives inside
+ * `@media (hover: hover)`, every touch device downloaded a second image per
+ * card that it could never display. On a 40-card listing that is up to 40
+ * wasted image requests competing with the ones the shopper can actually see.
+ *
+ * `display: none` means the image never intersects the viewport, so a lazy
+ * <img> is never requested at all. It is restored only where hover exists.
+ */
 .imageHover {
+  display: none;
   object-fit: cover !important;
   object-position: center !important;
   opacity: 0;
