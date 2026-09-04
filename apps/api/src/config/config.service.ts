@@ -56,6 +56,12 @@ export class AppConfigService {
     return true;
   }
 
+  /** Opt-out, not opt-in: an unregisterable permission locks admins out silently. */
+  get rbacSyncPermissions(): boolean {
+    const raw = this.config.get('RBAC_SYNC_PERMISSIONS', { infer: true });
+    return raw !== 'false' && raw !== '0';
+  }
+
   get queueMode(): 'critical' | 'all' {
     return this.config.get('QUEUE_MODE', { infer: true }) ?? 'all';
   }

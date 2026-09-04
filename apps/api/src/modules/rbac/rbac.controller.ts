@@ -6,6 +6,7 @@ import { CurrentUser, ClientIp } from '../../common/decorators/current-user.deco
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import type { AdminRequest } from '../../common/guards/admin-auth.guard';
 import { RbacAdminService, type RbacActor } from './rbac-admin.service';
+import { PermissionMatrixService } from './permission-matrix.service';
 
 class CreateRoleDto {
   @IsString()
@@ -59,7 +60,10 @@ class AssignPermissionDto {
 @AdminOnly()
 @Controller('admin/rbac')
 export class RbacController {
-  constructor(private readonly rbacAdmin: RbacAdminService) {}
+  constructor(
+    private readonly rbacAdmin: RbacAdminService,
+    private readonly matrixService: PermissionMatrixService,
+  ) {}
 
   private actor(user: JwtPayload, req: AdminRequest, ip?: string): RbacActor {
     return {
@@ -184,6 +188,21 @@ export class RbacController {
     @Req() req: AdminRequest,
   ) {
     return this.rbacAdmin.removePermission(roleId, permissionId, this.actor(user, req, ip));
+  }
+
+  /**
+   * The full permission matrix: what the code enforces, what the database can
+   * grant, what each role actually has, and which administrators hold it.
+   *
+   * Read-only, and gated on `rbac:read` — the same permission that gates
+   * reading roles and grants — because it describes the authorization model
+   * itself. It is deliberately not visible to administrators who cannot already
+   * see role configuration.
+   */
+  @RequirePermissions('rbac:read')
+  @Get('matrix')
+  matrix() {
+    return this.matrixService.build();
   }
 
   /**

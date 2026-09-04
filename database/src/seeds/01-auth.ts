@@ -11,7 +11,7 @@ import {
 } from '../schema';
 import type { SeedContext } from './types';
 
-const ADMIN_PERMISSIONS = [
+export const ADMIN_PERMISSIONS = [
   { name: 'catalog:read', module: 'catalog' },
   { name: 'catalog:write', module: 'catalog' },
   { name: 'inventory:read', module: 'inventory' },
@@ -104,7 +104,7 @@ const ADMIN_PERMISSIONS = [
   { name: 'media:read', module: 'media' },
 ];
 
-const PRODUCT_MANAGER_PERMISSIONS = [
+export const PRODUCT_MANAGER_PERMISSIONS = [
   'plm:read',
   'plm:write',
   'plm:approve',
@@ -140,10 +140,23 @@ const PRODUCT_MANAGER_PERMISSIONS = [
   'orders:read',
 ];
 
-const REVIEWER_PERMISSIONS = ['plm:read', 'plm:approve', 'audit:read'];
+export const REVIEWER_PERMISSIONS = ['plm:read', 'plm:approve', 'audit:read'];
 
-const ADMIN_LIMITED_PERMISSIONS = [
+/**
+ * A general operations admin: reads everything it needs to work an order, and
+ * writes only in the order lifecycle.
+ *
+ * `plm:read` is here because the Products screen is a PLM screen — it calls
+ * `GET /admin/plm/products/search`, which requires `plm:read`, not the
+ * `catalog:read` this list was written against. The two are not aliases (see
+ * common/rbac/permission-aliases.ts), so an admin with `catalog:read` alone got
+ * a 403 on the page every other grant in this list assumes they can see. The
+ * grant is read-only: `plm:write`, `plm:approve`, `plm:publish`, `plm:bulk` and
+ * `plm:override` stay with product_manager and reviewer.
+ */
+export const ADMIN_LIMITED_PERMISSIONS = [
   'catalog:read',
+  'plm:read',
   'inventory:read',
   'orders:read',
   'orders:write',

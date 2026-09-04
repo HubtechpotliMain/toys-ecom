@@ -9,6 +9,7 @@ import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { AdminActionsMenu } from '@/components/admins/admin-actions-menu';
+import { PermissionMatrixPanel } from '@/components/admins/permission-matrix-panel';
 import { InviteAdminDialog } from '@/components/admins/invite-admin-dialog';
 import { StepUpDialog, useStepUp } from '@/components/settings/step-up-dialog';
 import { listAdmins, type AdminRow } from '@/lib/api/admins';
@@ -35,6 +36,11 @@ export default function AdminsPage() {
   const stepUp = useStepUp();
 
   const { data: me } = useQuery({ queryKey: ['admin-me'], queryFn: getCurrentAdmin });
+
+  // The API enforces `rbac:read` on the matrix regardless; this only avoids
+  // rendering a panel that would 403, and keeps the authorization model out of
+  // sight of administrators who cannot already see role configuration.
+  const canSeeMatrix = (me?.permissions ?? []).includes('rbac:read') || me?.role === 'super_admin';
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admins'],
     queryFn: listAdmins,
@@ -172,6 +178,12 @@ export default function AdminsPage() {
       ) : (
         <DataTable columns={columns} data={filtered} loading={isLoading} />
       )}
+
+      {canSeeMatrix ? (
+        <div className="mt-10 border-t pt-8">
+          <PermissionMatrixPanel />
+        </div>
+      ) : null}
 
       <StepUpDialog
         open={stepUp.open}

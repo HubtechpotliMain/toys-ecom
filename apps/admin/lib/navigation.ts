@@ -112,8 +112,12 @@ export const navigation: NavGroup[] = [
     id: 'products',
     icon: Package,
     items: [
-      { title: 'Product Dashboard', href: '/product-dashboard', icon: LayoutDashboard },
-      { title: 'Products', href: '/products', icon: Package },
+      // `permission` must name what the page's API call actually requires, not
+      // what the page is about. Both of these read the PLM product endpoints,
+      // so an admin without `plm:read` was shown a link that loaded a shell and
+      // then filled its table with a 403 — the least legible way to be denied.
+      { title: 'Product Dashboard', href: '/product-dashboard', icon: LayoutDashboard, permission: 'plm:read' },
+      { title: 'Products', href: '/products', icon: Package, permission: 'plm:read' },
       { title: 'Collections', href: '/collections', icon: Boxes },
       { title: 'Variants', href: '/variants', icon: Layers, permission: 'variants:read' },
       { title: 'Reviews', href: '/reviews', icon: Star },

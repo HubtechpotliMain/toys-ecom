@@ -122,6 +122,12 @@ export const envSchema = z.object({
     .enum(['local', 'development', 'testing', 'staging', 'production', 'preview'])
     .default('local'),
   OPS_ALERT_WEBHOOK_URL: z.string().url().optional(),
+  /**
+   * Register permission slugs that routes enforce but `admin_permissions` does
+   * not yet list, so they can be granted at all. Adds catalog rows only — never
+   * grants anything to a role. Set to 'false' to curate the catalog by hand.
+   */
+  RBAC_SYNC_PERMISSIONS: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
