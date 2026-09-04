@@ -7,6 +7,9 @@ import { createBullMqConnection, RedisService } from '../redis/redis.module';
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
+/** A registered job handler. Handlers ignore job names they do not own. */
+type QueueProcessor = (job: { name: string; data: Record<string, unknown> }) => Promise<void>;
+
 /**
  * Queues whose workers must run even on an instance configured to prioritise
  * serving HTTP. Everything else can be deferred to a dedicated worker process.
@@ -43,6 +46,9 @@ export class QueueService implements OnModuleDestroy {
    * process would produce jobs nobody consumes.
    */
   private readonly pendingWorkers: Array<() => void> = [];
+  /** Handlers per queue. Several services may share one queue and one worker. */
+  private readonly handlers = new Map<QueueName, QueueProcessor[]>();
+  private readonly workerByQueue = new Map<QueueName, Worker>();
   /** Whether this process consumes jobs, produces them, or both. */
   readonly role: 'api' | 'worker' | 'all';
   /** Always 0 or 1 each — never one connection per queue. */
@@ -195,6 +201,29 @@ export class QueueService implements OnModuleDestroy {
       }
       return null;
     }
+    // Two workers on one queue compete for all of its jobs, and BullMQ marks a
+    // job completed when the handler that won it resolves — even if that
+    // handler recognised none of the job's name and did nothing. The CX queue
+    // had exactly that: one service handling `refresh-copurchase`/
+    // `ai-score-batch`, another handling `process-event`/
+    // `recommendation-rollup`, neither with a fallback branch. Roughly half of
+    // every CX event and scheduled rollup was silently dropped with a success
+    // status. Compose onto the existing worker instead: every handler sees
+    // every job and ignores the names it does not own, which is what each of
+    // them was already written to do.
+    const existing = this.handlers.get(queueName);
+    if (existing) {
+      existing.push(processor as QueueProcessor);
+      this.logger.log(
+        `Additional handler registered on queue ${queueName} (${existing.length} total) — ` +
+          `sharing one worker so no job is completed by a handler that ignored it.`,
+      );
+      return this.workerByQueue.get(queueName) ?? null;
+    }
+
+    const handlers: QueueProcessor[] = [processor as QueueProcessor];
+    this.handlers.set(queueName, handlers);
+
     // A worker that cannot start is a degraded background pipeline, never a
     // reason for the storefront API to refuse to boot. MediaProcessingService
     // constructs its worker inline and had no guard of its own, so one bad
@@ -205,7 +234,11 @@ export class QueueService implements OnModuleDestroy {
     try {
       worker = new Worker(
         queueName,
-        async (job) => processor({ name: job.name, data: job.data as T }),
+        async (job) => {
+          for (const handle of handlers) {
+            await handle({ name: job.name, data: job.data as Record<string, unknown> });
+          }
+        },
         {
           connection: this.workerConnection as unknown as ConnectionOptions,
           concurrency: this.config.queueConcurrency ?? concurrency,
@@ -230,6 +263,7 @@ export class QueueService implements OnModuleDestroy {
       );
     });
     this.workers.push(worker);
+    this.workerByQueue.set(queueName, worker);
     return worker;
   }
 
