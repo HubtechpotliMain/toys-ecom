@@ -10,7 +10,7 @@ export function ProductSizeComparison({ data }: ProductSizeComparisonProps) {
   if (!data) return null;
   return (
     <section className="space-y-3">
-      <h2 className="font-display text-lg font-bold text-surface-ink">Size comparison</h2>
+      <h2 className="font-display text-xl font-bold text-surface-ink">Size comparison</h2>
       <p className="font-medium text-surface-ink">{data.label}</p>
       <p className="text-sm text-surface-ink-muted">{data.description}</p>
       {data.imageUrl && (

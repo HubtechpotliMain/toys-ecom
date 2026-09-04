@@ -83,7 +83,12 @@ export function AnnouncementBar({ items, message, href, className }: Announcemen
           ))}
         </ul>
 
-        {reducedMotion ? (
+        {/* A marquee needs something to march past. With a single active
+            announcement the track just repeats the same sentence across the
+            viewport — eight copies of "Free Shipping on Eligible Orders" reads
+            as a glitch, not a promotion. One item gets the static treatment
+            that reduced-motion users already get. */}
+        {reducedMotion || active.length === 1 ? (
           <div className="flex h-full items-center justify-center px-4" aria-hidden>
             <p className="truncate text-center text-xs font-medium text-white">
               {active.map((i) => i.message).join('  •  ')}

@@ -101,11 +101,15 @@ interface VariantSelectorProps {
 export function VariantSelector({ variants, selections, onSelect }: VariantSelectorProps) {
   const options = useMemo(() => extractOptions(variants), [variants]);
 
-  if (options.length === 0 && variants.length <= 1) return null;
+  // A single-valued axis is not a choice — rendering "Colour — Red" with one
+  // swatch the shopper cannot change is UI that asks for a decision already
+  // made for them.
+  const choosable = options.filter((o) => o.values.length > 1);
+  if (choosable.length === 0) return null;
 
   return (
     <div className="space-y-4">
-      {options.map((option) => {
+      {choosable.map((option) => {
         const availability = getAvailableValues(variants, option.code, selections);
         const isColor = isColorOption(option.code);
         const selected = selections[option.code];
@@ -114,13 +118,19 @@ export function VariantSelector({ variants, selections, onSelect }: VariantSelec
           <div key={option.code}>
             <p className="mb-2 text-sm font-medium text-surface-ink">
               {option.label}
+              {/* The chosen value is named in text, never signalled by the
+                  swatch ring alone — colour is not an accessible channel. */}
               {selected && (
                 <span className="ml-1.5 font-normal text-surface-ink-muted">
                   — {selected}
                 </span>
               )}
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div
+              className="-mx-1 flex flex-wrap gap-2 overflow-x-auto px-1 py-1"
+              role="group"
+              aria-label={option.label}
+            >
               {option.values.map((value) => {
                 const info = availability.get(value);
                 const disabled = !info?.inStock;
@@ -137,14 +147,15 @@ export function VariantSelector({ variants, selections, onSelect }: VariantSelec
                       aria-label={`${value}${disabled ? ' (out of stock)' : ''}`}
                       aria-pressed={isSelected}
                       className={cn(
-                        'relative h-10 w-10 rounded-full border-2 transition-all disabled:cursor-not-allowed disabled:opacity-30',
+                        'relative h-9 w-9 rounded-full border transition-all disabled:cursor-not-allowed disabled:opacity-30',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2',
                         isSelected
-                          ? 'border-surface-ink ring-2 ring-surface-ink/20'
-                          : 'border-surface-ink/15 hover:border-surface-ink/40',
+                          ? 'border-surface-ink ring-2 ring-surface-ink ring-offset-2'
+                          : 'border-surface-ink/20 hover:border-surface-ink/50',
                       )}
                     >
                       <span
-                        className="absolute inset-1 rounded-full"
+                        className="absolute inset-[3px] rounded-full"
                         style={{ backgroundColor: hex }}
                       />
                       {disabled && (

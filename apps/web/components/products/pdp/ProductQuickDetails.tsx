@@ -3,7 +3,6 @@ import type { PDPView } from '@repo/types';
 interface QuickDetailItem {
   label: string;
   value: string;
-  emoji: string;
 }
 
 function ageLabel(min: number | null, max: number | null): string | null {
@@ -30,39 +29,50 @@ interface ProductQuickDetailsProps {
   product: PDPView;
 }
 
+/**
+ * At-a-glance facts, straight from product data.
+ *
+ * Rendered as a plain label/value grid rather than a bordered card matrix: on a
+ * product carrying only one or two facts, the old grid drew a half-empty
+ * bordered box with a single filled cell, which reads as a broken layout. It
+ * also no longer opens with emoji — an emoji per row was decoration competing
+ * with the value it labelled.
+ */
 export function ProductQuickDetails({ product }: ProductQuickDetailsProps) {
   const items: QuickDetailItem[] = [];
 
   const age = ageLabel(product.general.ageMin, product.general.ageMax);
-  if (age) items.push({ label: 'Age', value: age, emoji: '👶' });
+  if (age) items.push({ label: 'Age', value: age });
 
   const battery = extractAttribute(product.attributes, 'battery', 'battery_type', 'requires_battery', 'battery_required');
-  if (battery) items.push({ label: 'Battery', value: battery, emoji: '🔋' });
+  if (battery) items.push({ label: 'Battery', value: battery });
 
   const material = extractAttribute(product.attributes, 'material', 'primary_material', 'body_material');
-  if (material) items.push({ label: 'Material', value: material, emoji: '🧱' });
+  if (material) items.push({ label: 'Material', value: material });
 
   const skill = extractAttribute(product.attributes, 'skill', 'skill_development', 'learning_skill');
-  if (skill) items.push({ label: 'Skill', value: skill, emoji: '🧠' });
-
-  const category = product.general.category?.name;
-  if (category && items.length < 5) items.push({ label: 'Category', value: category, emoji: '🏷️' });
+  if (skill) items.push({ label: 'Skill', value: skill });
 
   const assemblyAttr = extractAttribute(product.attributes, 'assembly', 'assembly_required');
-  if (assemblyAttr && items.length < 5) items.push({ label: 'Assembly', value: assemblyAttr, emoji: '🔧' });
+  if (assemblyAttr) items.push({ label: 'Assembly', value: assemblyAttr });
 
-  if (items.length === 0) return null;
+  const category = product.general.category?.name;
+  if (category && items.length < 6) items.push({ label: 'Category', value: category });
+
+  // One lonely fact is not a summary — the specifications table already carries
+  // it, and a single-cell grid looks like a rendering failure.
+  if (items.length < 2) return null;
 
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-surface-ink/8 bg-surface-ink/8 sm:grid-cols-3">
-      {items.map((item) => (
-        <div key={item.label} className="flex flex-col gap-0.5 bg-white p-3">
-          <span className="text-xs font-medium uppercase tracking-wide text-surface-ink-muted">
-            {item.emoji} {item.label}
-          </span>
-          <span className="text-sm font-semibold text-surface-ink">{item.value}</span>
+    <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-y border-surface-ink/8 py-5 sm:grid-cols-3">
+      {items.slice(0, 6).map((item) => (
+        <div key={item.label}>
+          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-surface-ink-muted">
+            {item.label}
+          </dt>
+          <dd className="mt-1 text-sm font-medium text-surface-ink">{item.value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

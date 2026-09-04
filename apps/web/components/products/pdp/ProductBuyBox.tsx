@@ -199,12 +199,21 @@ export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
       <ProductPricing price={price} compareAt={compareAt} discount={discount} />
 
       {reviewCount > 0 && (
-        <div className="flex items-center gap-2">
+        // Clickable: a rating is the shopper's shortcut to the reviews, and a
+        // rating you cannot act on is decoration. Smooth-scrolls rather than
+        // jumping, and never rewrites history.
+        <button
+          type="button"
+          onClick={() =>
+            document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          className="flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2"
+        >
           <RatingStars rating={avgRating} size="sm" />
-          <span className="text-sm text-surface-ink-muted">
-            {avgRating.toFixed(1)} ({reviewCount} reviews)
+          <span className="text-sm text-surface-ink-muted underline-offset-2 hover:underline">
+            {avgRating.toFixed(1)} · {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
           </span>
-        </div>
+        </button>
       )}
 
             <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
@@ -329,7 +338,48 @@ export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
       )}
 
       {product.general.shortDescription && (
-        <p className="text-surface-ink-muted">{product.general.shortDescription}</p>
+        <ShortDescription text={product.general.shortDescription} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Short description, capped at three lines above the fold.
+ *
+ * On a phone an untruncated blurb pushed the trust signals and offers off the
+ * first screen for no gain — the full text is one tap away and repeated in the
+ * Overview tab. The toggle only renders when the text is actually clamped, so
+ * a one-line description carries no dangling "Read more".
+ */
+function ShortDescription({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [clamped, setClamped] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setClamped(el.scrollHeight > el.clientHeight + 1);
+  }, [text]);
+
+  return (
+    <div className="space-y-1">
+      <p
+        ref={ref}
+        className={cn('text-sm leading-relaxed text-surface-ink-muted', !expanded && 'line-clamp-3')}
+      >
+        {text}
+      </p>
+      {(clamped || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="text-sm font-semibold text-surface-ink underline underline-offset-2"
+        >
+          {expanded ? 'Read less' : 'Read more'}
+        </button>
       )}
     </div>
   );

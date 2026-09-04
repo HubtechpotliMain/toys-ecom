@@ -18,7 +18,7 @@ export function ProductGiftSection({ gifting }: ProductGiftSectionProps) {
 
   return (
     <section className="space-y-3 text-sm">
-      <h2 className="flex items-center gap-1.5 font-display text-lg font-bold text-surface-ink">
+      <h2 className="flex items-center gap-1.5 font-display text-xl font-bold text-surface-ink">
         <Gift className="h-4 w-4 text-joy-600" aria-hidden /> Gifting
       </h2>
       {(gifting.occasions?.length ?? 0) > 0 ? (

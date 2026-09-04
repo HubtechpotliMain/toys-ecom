@@ -8,7 +8,7 @@ import { ProductStickyBar } from './ProductStickyBar';
 import { getDisplayPrice } from './utils';
 import { useVariantSelection } from './useVariantSelection';
 import { pdpMediaImages, pdpMediaVideos } from '@/lib/product-view/adapters';
-import { resolvePdpGalleryImages } from '@/lib/product-view/variant-media';
+import { variantPrimaryImageId } from '@/lib/product-view/variant-media';
 
 interface ProductHeroProps {
   product: PDPView;
@@ -31,22 +31,25 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
   const { selectedVariant, selectedVariantId } = selection;
   const { discount } = getDisplayPrice(product, selectedVariant);
 
-  const allImages = useMemo(() => pdpMediaImages(product), [product]);
-  const allVideos = useMemo(() => pdpMediaVideos(product), [product]);
+  // THE COMPLETE PRODUCT GALLERY. Never filtered by variant.
+  //
+  // This used to be `resolvePdpGalleryImages(allImages, selectedVariantId)`,
+  // which keeps only the selected variant's shots plus shared media — so
+  // picking Black deleted every Red and White photo from the gallery and the
+  // counter went from 7 images to 2. A shopper comparing colours had no way
+  // back except re-selecting the swatch.
+  //
+  // Variant selection now moves the HERO (see `focusMediaId`) and changes
+  // nothing about which images exist.
+  const images = useMemo(() => pdpMediaImages(product), [product]);
+  const videos = useMemo(() => pdpMediaVideos(product), [product]);
 
-  const galleryImages = useMemo(
-    () => resolvePdpGalleryImages(allImages, selectedVariantId || null),
-    [allImages, selectedVariantId],
-  );
-
-  // Videos follow the same rule: a clip tagged to a variant belongs to that
-  // variant only; untagged clips are shared by every variant.
-  const galleryVideos = useMemo(
-    () =>
-      selectedVariantId
-        ? allVideos.filter((v) => !v.variantId || v.variantId === selectedVariantId)
-        : allVideos,
-    [allVideos, selectedVariantId],
+  // Which slide the gallery should jump to when the variant changes. Null when
+  // the variant owns no image of its own — the hero then stays put rather than
+  // snapping to something unrelated.
+  const focusMediaId = useMemo(
+    () => variantPrimaryImageId(images, selectedVariantId),
+    [images, selectedVariantId],
   );
 
   return (
@@ -54,13 +57,14 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
       {/* Explicit row placement at lg: gallery and the facts block share the
           left column (rows 1 and 2) while the buy column spans both. Below lg
           the same three children simply stack in source order. */}
-      <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+      <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
         <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1">
           <ProductGallery
             name={product.general.name}
-            images={galleryImages}
-            videos={galleryVideos}
+            images={images}
+            videos={videos}
             discount={discount}
+            focusMediaId={focusMediaId}
           />
         </div>
         <div className="space-y-6 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
