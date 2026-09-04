@@ -2,19 +2,24 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/lib/api';
+import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useEffect, useState } from 'react';
 
 export function useAuth() {
   const [hasHydrated, setHasHydrated] = useState(false);
+  const [hasSessionHint, setHasSessionHint] = useState(false);
 
   useEffect(() => {
     setHasHydrated(true);
+    setHasSessionHint(clientAuth.hasSessionHint());
   }, []);
 
   const query = useQuery({
     queryKey: queryKeys.me,
-    enabled: hasHydrated,
+    // Guests carry no session hint: asking the API would only produce a 401,
+    // which is what every guest page view used to do.
+    enabled: hasHydrated && hasSessionHint,
     queryFn: async () => {
       try {
         // Hit the BFF proxy; HttpOnly cookies are automatically attached.

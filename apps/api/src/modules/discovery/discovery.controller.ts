@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/c
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { DiscoveryService } from './discovery.service';
-import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { PaginationQueryDto, ProductsQueryDto } from '../../common/dto/pagination.dto';
 import { IsOptional, IsString } from 'class-validator';
 
 class DiscoveryQueryDto {
@@ -33,7 +33,7 @@ export class DiscoveryController {
   getProducts(
     @Param('type') type: string,
     @Param('slug') slug: string,
-    @Query() q: PaginationQueryDto & { sort?: string; brand?: string; minPrice?: number; maxPrice?: number },
+    @Query() q: ProductsQueryDto,
   ) {
     return this.discovery.getProducts(type, slug, q);
   }

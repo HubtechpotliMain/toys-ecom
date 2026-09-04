@@ -25,6 +25,23 @@ function numberFromEnv(key: string, fallback: number): number {
   return Number.isFinite(raw) && raw > 0 ? raw : fallback;
 }
 
+/**
+ * Opt-in per-query logging (`DATABASE_QUERY_LOG=1`). Prints one line per
+ * statement with its wall time so a slow endpoint can be profiled by query
+ * count and duration instead of guessed at. Off by default: it is a
+ * console.log per query and belongs in a profiling session, not production.
+ */
+function queryLogger(): { logQuery(query: string, params: unknown[]): void } | undefined {
+  if (process.env['DATABASE_QUERY_LOG'] !== '1') return undefined;
+  let seq = 0;
+  return {
+    logQuery(query: string) {
+      seq += 1;
+      console.log(`[db-query #${seq} ${new Date().toISOString()}] ${query.replace(/\s+/g, ' ').slice(0, 220)}`);
+    },
+  };
+}
+
 export function createDatabase(connectionString: string, pool?: DatabasePoolOptions) {
   const max = pool?.max ?? numberFromEnv('DATABASE_POOL_MAX', 10);
 
@@ -71,7 +88,7 @@ export function createDatabase(connectionString: string, pool?: DatabasePoolOpti
       idle_in_transaction_session_timeout: idleInTxTimeoutMs,
     },
   });
-  const db = drizzle(client, { schema });
+  const db = drizzle(client, { schema, logger: queryLogger() });
   return { db, client };
 }
 

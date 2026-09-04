@@ -28,6 +28,15 @@ export const clientAuth = {
     return getBrowserCookie(GUEST_ID_KEY);
   },
 
+  /**
+   * True when the server has marked this browser as holding a session (the
+   * `kj_auth` hint set alongside the HttpOnly tokens). A guest has no hint, so
+   * the storefront can skip `/users/me` instead of collecting a 401 per page.
+   */
+  hasSessionHint(): boolean {
+    return getBrowserCookie('kj_auth') === '1';
+  },
+
   setGuestId(guestId: string): void {
     if (typeof document === 'undefined') return;
     document.cookie = `${GUEST_ID_KEY}=${encodeURIComponent(guestId)}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;

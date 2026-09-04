@@ -4,6 +4,14 @@ import type { NextRequest } from 'next/server';
 const GUEST_ID_COOKIE = 'guest_id';
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
+/**
+ * Readable-by-JS hint that a session exists. The real tokens are HttpOnly, so
+ * client code cannot tell a guest from a signed-in shopper without asking the
+ * API — and it did, on every page: `/users/me` returned 401 for every guest
+ * view (confirmed live). The hint lets `useAuth` skip that call. It carries
+ * no secret and grants nothing; the API still decides on the real cookies.
+ */
+const AUTH_HINT_COOKIE = 'kj_auth';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 
@@ -49,6 +57,20 @@ async function refreshTokens(refreshToken: string): Promise<RefreshedTokens | nu
   } catch {
     // Never let an API hiccup turn a normal page view into a logout.
     return null;
+  }
+}
+
+function setAuthHint(response: NextResponse, present: boolean) {
+  if (present) {
+    response.cookies.set(AUTH_HINT_COOKIE, '1', {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 180,
+    });
+  } else {
+    response.cookies.delete(AUTH_HINT_COOKIE);
   }
 }
 
@@ -205,6 +227,14 @@ export async function middleware(request: NextRequest) {
   } else if (refreshRejected) {
     response.cookies.delete(ACCESS_COOKIE);
     response.cookies.delete(REFRESH_COOKIE);
+  }
+
+  // Keep the JS-readable hint in step with the real cookies. Only written when
+  // it is wrong, so ordinary page views add no Set-Cookie header.
+  const hasSession = hasToken || Boolean(refreshCookie && !refreshRejected);
+  const hintPresent = request.cookies.has(AUTH_HINT_COOKIE);
+  if (hasSession !== hintPresent) {
+    setAuthHint(response, hasSession);
   }
 
   return response;

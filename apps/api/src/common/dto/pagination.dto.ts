@@ -67,6 +67,60 @@ export class CategoryProductsQueryDto extends PaginationQueryDto {
   subcategory?: string;
 }
 
+/**
+ * Public /products listing.
+ *
+ * This handler used to type its query as `PaginationQueryDto & { ... }`. An
+ * intersection has no runtime class, so ValidationPipe saw `Object`, skipped
+ * transformation, and `limit` reached the repository as the string "24".
+ * Drizzle silently drops a non-numeric `.limit()`, so every call — whatever
+ * the caller asked for — returned the entire catalogue (confirmed live:
+ * `?limit=4` answered with 145 products and 110 KB). A real class restores
+ * both the validation and the coercion.
+ */
+export class ProductsQueryDto extends CategoryProductsQueryDto {
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  /** "true"/"false" — kept as a string; the service normalises it. */
+  @IsOptional()
+  @IsString()
+  featured?: string;
+
+  /** "<type>:<slug>" discovery dimension membership filter. */
+  @IsOptional()
+  @IsString()
+  dimension?: string;
+}
+
+/** Admin catalogue listing — pagination + the same catalogue facets. */
+export class AdminProductsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  brand?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minPrice?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  maxPrice?: number;
+
+  @IsOptional()
+  @IsString()
+  sort?: string;
+}
+
 export class IdParamDto {
   @IsString()
   id!: string;

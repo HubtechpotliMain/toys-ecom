@@ -20,6 +20,22 @@ export class CatalogCacheService {
    */
   private readonly inFlight = new Map<string, Promise<unknown>>();
 
+  /**
+   * In-process tier in front of Redis.
+   *
+   * Everything stored here is public catalogue data that the HTTP layer
+   * already lets shared caches hold for 120–300s (see the Cache-Control
+   * headers in catalog.controller.ts), so a short local copy adds no new
+   * staleness class. What it removes is a Redis round-trip on every read:
+   * measured live, one Redis command costs ~240ms from the API's region,
+   * which made a "cached" listing slower than the database query it cached.
+   * Bounded in size and TTL; namespace invalidations clear it on this
+   * instance, and the TTL bounds the window on any other instance.
+   */
+  private readonly local = new Map<string, { value: unknown; expiresAt: number }>();
+  private static readonly LOCAL_MAX_ENTRIES = 500;
+  private static readonly LOCAL_MAX_TTL_SECONDS = 30;
+
   constructor(
     private readonly redis: RedisService,
     private readonly cacheEngine: CacheEngineService,
@@ -27,10 +43,13 @@ export class CatalogCacheService {
 
   async getOrSet<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
     const fullKey = `${this.prefix}${key}`;
+    const local = this.readLocal<T>(fullKey);
+    if (local !== undefined) return local;
     try {
       const cached = await this.redis.getJson<T>(fullKey);
       if (cached != null) {
         this.cacheEngine.recordCacheAccess('product', true);
+        this.writeLocal(fullKey, cached, ttlSeconds);
         return cached;
       }
     } catch {
@@ -43,6 +62,7 @@ export class CatalogCacheService {
 
     const build = (async () => {
       const value = await fetcher();
+      this.writeLocal(fullKey, value, ttlSeconds);
       try {
         await this.redis.setJson(fullKey, value, ttlSeconds);
       } catch {
@@ -66,9 +86,38 @@ export class CatalogCacheService {
    * for "a CMS editor changed the homepage" — that would evict every cached
    * product listing too. This targets the single key that actually changed.
    */
+  private readLocal<T>(fullKey: string): T | undefined {
+    const hit = this.local.get(fullKey);
+    if (!hit) return undefined;
+    if (hit.expiresAt <= Date.now()) {
+      this.local.delete(fullKey);
+      return undefined;
+    }
+    return hit.value as T;
+  }
+
+  private writeLocal(fullKey: string, value: unknown, ttlSeconds: number) {
+    if (value == null) return;
+    const ttl = Math.min(ttlSeconds, CatalogCacheService.LOCAL_MAX_TTL_SECONDS);
+    if (ttl <= 0) return;
+    if (this.local.size >= CatalogCacheService.LOCAL_MAX_ENTRIES) {
+      // Map iterates in insertion order, so this drops the oldest entry.
+      const oldest = this.local.keys().next().value;
+      if (oldest !== undefined) this.local.delete(oldest);
+    }
+    this.local.delete(fullKey);
+    this.local.set(fullKey, { value, expiresAt: Date.now() + ttl * 1000 });
+  }
+
+  /** Drops every locally held entry on this instance. */
+  clearLocal() {
+    this.local.clear();
+  }
+
   async invalidateKey(key: string) {
     const fullKey = `${this.prefix}${key}`;
     this.inFlight.delete(fullKey);
+    this.local.delete(fullKey);
     try {
       await this.redis.del(fullKey);
     } catch {
@@ -82,6 +131,7 @@ export class CatalogCacheService {
   }
 
   async onProductWrite(triggeredBy = 'catalog_product') {
+    this.clearLocal();
     try {
       return await this.cacheEngine.invalidateCatalogProducts(triggeredBy);
     } catch (err) {
@@ -94,6 +144,7 @@ export class CatalogCacheService {
   }
 
   async onTaxonomyWrite(triggeredBy = 'catalog_taxonomy') {
+    this.clearLocal();
     try {
       return await this.cacheEngine.invalidateCatalogTaxonomy(triggeredBy);
     } catch (err) {

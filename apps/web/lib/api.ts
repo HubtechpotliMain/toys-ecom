@@ -119,6 +119,8 @@ export const catalogApi = {
   getCollection: (slug: string, filters?: ProductFilter) =>
     apiFetch<Collection>(`/collections/${slug}`, {
       params: filters as Record<string, string | number | undefined>,
+      // Mirrors the API's own 60s cache for this response.
+      next: { revalidate: 60, tags: ['collection', `collection:${slug}`] },
     }),
 
   search: (q: string, filters?: SearchFilters) =>
@@ -126,7 +128,8 @@ export const catalogApi = {
       params: { q, ...filters } as Record<string, string | number | boolean | undefined>,
     }),
 
-  getBrand: (slug: string) => apiFetch<BrandDetail>(`/brands/${slug}`),
+  getBrand: (slug: string) =>
+    apiFetch<BrandDetail>(`/brands/${slug}`, { next: { revalidate: 60, tags: ['brand', `brand:${slug}`] } }),
 };
 
 export const searchApi = {
@@ -150,9 +153,19 @@ export const searchApi = {
 };
 
 export const discoveryApi = {
-  getNav: () => apiFetch<DiscoveryNavTree>('/discovery'),
+  getNav: () =>
+    apiFetch<DiscoveryNavTree>('/discovery', { next: { revalidate: 300, tags: ['taxonomy', 'discovery'] } }),
 
-  getByType: (type: string) => apiFetch<DiscoveryDimensionNavItem[]>(`/discovery/${type}`),
+  /**
+   * Dimension lists (age bands, interests…) are taxonomy: they change when an
+   * admin edits them, not per request. Without a revalidate window this was a
+   * `no-store` fetch, so every category render paid a fresh cross-region call
+   * for the same eight age bands.
+   */
+  getByType: (type: string) =>
+    apiFetch<DiscoveryDimensionNavItem[]>(`/discovery/${type}`, {
+      next: { revalidate: 300, tags: ['taxonomy', 'discovery', `discovery:${type}`] },
+    }),
 
   getLanding: (type: string, slug: string, page = 1, filters?: ProductFilter & { brand?: string }) =>
     apiFetch<DiscoveryLandingPayload>(`/discovery/${type}/${slug}`, {

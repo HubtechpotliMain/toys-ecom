@@ -179,6 +179,12 @@ export class MediaStorageService {
       return MediaStorageService.PRIVATE_CACHE_CONTROL;
     }
     if (key.startsWith('variants/')) return MediaStorageService.IMMUTABLE_CACHE_CONTROL;
+    // Direct uploads are keyed `uploads/<epoch-ms>-<name>` and are never
+    // rewritten in place either — a replacement is a new key. Without this the
+    // public R2 URL carried no Cache-Control at all (confirmed live), so the
+    // storefront's image optimizer re-fetched and re-encoded every product
+    // image once its own short TTL lapsed.
+    if (key.startsWith('uploads/')) return MediaStorageService.IMMUTABLE_CACHE_CONTROL;
     return undefined;
   }
 

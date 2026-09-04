@@ -68,6 +68,20 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
+/** One card per product: the deals rail concatenates four rails that overlap heavily. */
+function uniqueProducts<T extends { id: string }>(lists: T[][]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const list of lists) {
+    for (const p of list) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
 export default async function HomePage() {
   const [data, cmsHome, banners, contentSections, ageGroups] = await Promise.all([
     getHomepageData(),
@@ -231,12 +245,12 @@ export default async function HomePage() {
             key: 'deals',
             node: (
               <DealsOfTheDay
-                products={[
-                  ...data.trendingProducts,
-                  ...data.bestSellers,
-                  ...data.newArrivals,
-                  ...data.featuredProducts,
-                ]}
+                products={uniqueProducts([
+                  data.trendingProducts,
+                  data.bestSellers,
+                  data.newArrivals,
+                  data.featuredProducts,
+                ])}
               />
             ),
           },

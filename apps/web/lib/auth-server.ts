@@ -4,6 +4,8 @@ import type { AuthTokens } from '@repo/types';
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
 const GUEST_ID_KEY = 'guest_id';
+/** JS-readable "a session exists" hint; see middleware.ts for the rationale. */
+const AUTH_HINT_KEY = 'kj_auth';
 
 const COOKIE_OPTIONS = {
   httpOnly: false,
@@ -49,12 +51,17 @@ export async function setAuthTokens(tokens: AuthTokens, refreshTtlMs?: number): 
     httpOnly: true,
     maxAge: Math.round((refreshTtlMs ?? 60 * 60 * 24 * 7 * 1000) / 1000),
   });
+  cookieStore.set(AUTH_HINT_KEY, '1', {
+    ...COOKIE_OPTIONS,
+    maxAge: Math.round((refreshTtlMs ?? 60 * 60 * 24 * 7 * 1000) / 1000),
+  });
 }
 
 export async function clearAuthTokens(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ACCESS_TOKEN_KEY);
   cookieStore.delete(REFRESH_TOKEN_KEY);
+  cookieStore.delete(AUTH_HINT_KEY);
 }
 
 /**

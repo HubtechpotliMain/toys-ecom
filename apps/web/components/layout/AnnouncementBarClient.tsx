@@ -12,7 +12,7 @@ const FALLBACK: AnnouncementItem[] = [
   { id: 'f3', message: '↩ Easy Returns',                      linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 3 },
 ];
 
-export function AnnouncementBarClient() {
+export function AnnouncementBarClient({ initialItems }: { initialItems?: AnnouncementItem[] | null }) {
   const { data } = useQuery({
     queryKey: ['announcement-bar'],
     queryFn: async () => {
@@ -22,6 +22,9 @@ export function AnnouncementBarClient() {
     },
     staleTime: 60_000,
     placeholderData: FALLBACK,
+    // Server-rendered list (see SiteChrome). Fresh for staleTime, so a page
+    // view no longer triggers its own request for it.
+    ...(initialItems ? { initialData: initialItems, initialDataUpdatedAt: Date.now() } : {}),
   });
 
   return <AnnouncementBar items={data ?? FALLBACK} />;

@@ -12,8 +12,24 @@ import { fetchSiteChrome } from '@/lib/site-chrome';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { BottomChromeSpacer } from '@/components/layout/BottomChromeSpacer';
 import { MobileDiscoveryGrid } from '@/components/layout/mobile-discovery/MobileDiscoveryGrid';
-import { catalogApi } from '@/lib/api';
+import { catalogApi, cmsApi } from '@/lib/api';
 import type { CategoryNode } from '@/lib/api-types';
+import type { AnnouncementItem } from '@repo/types';
+
+/**
+ * Fetched here (60s revalidate, shared by every visitor) and handed to the
+ * client bar as initial data. It used to be fetched only in the browser, one
+ * cross-region proxy call on every page view for a list that changes when an
+ * admin edits it.
+ */
+async function loadAnnouncements(): Promise<AnnouncementItem[] | null> {
+  try {
+    const res = await cmsApi.getAnnouncementBar();
+    return Array.isArray(res.data) && res.data.length > 0 ? res.data : null;
+  } catch {
+    return null;
+  }
+}
 
 async function loadCategoryNavigation(): Promise<CategoryNode[]> {
   try {
@@ -52,9 +68,10 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
   // Category navigation is now always fetched. It is a 60s-cached call, and
   // paying it on non-homepage routes is far cheaper than making every route in
   // the application dynamic to avoid it.
-  const [chrome, categories] = await Promise.all([
+  const [chrome, categories, announcements] = await Promise.all([
     fetchSiteChrome(),
     loadCategoryNavigation(),
+    loadAnnouncements(),
   ]);
 
   return (
@@ -62,7 +79,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       <SkipLink />
       <ScrollProgress />
       <div className="flex min-h-screen flex-col">
-        <AnnouncementBarClient />
+        <AnnouncementBarClient initialItems={announcements} />
         <Header categories={categories} />
         {/* Mobile-only discovery grid. Self-gating: returns null off the
             homepage via usePathname(), which — unlike a server-rendered gate —

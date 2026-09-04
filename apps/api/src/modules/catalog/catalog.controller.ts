@@ -5,7 +5,12 @@ import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CatalogService } from './catalog.service';
-import { CategoryProductsQueryDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
+import {
+  AdminProductsQueryDto,
+  CategoryProductsQueryDto,
+  PaginationQueryDto,
+  ProductsQueryDto,
+} from '../../common/dto/pagination.dto';
 import { GOOGLE_PRODUCT_CATEGORY_MAP } from './google-product-taxonomy';
 
 @ApiTags('catalog')
@@ -41,7 +46,7 @@ export class CatalogController {
   @Public() @Get('collections/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
   @Public() @Get('products') @Header('Cache-Control', 'public, max-age=30, s-maxage=120')
-  listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string; discount?: string; inStock?: string }) {
+  listProducts(@Query() q: ProductsQueryDto) {
     return this.catalog.listProducts(q);
   }
   @Public() @Get('products/:slugOrId') async getProduct(
@@ -151,7 +156,7 @@ export class CatalogController {
   }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/products') adminListProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string }) {
+  @Get('admin/products') adminListProducts(@Query() q: AdminProductsQueryDto) {
     return this.catalog.adminListProducts(q);
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
@@ -197,7 +202,7 @@ export class CatalogController {
   ) { return this.catalog.deleteProductImage(id, imageId); }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/collections') adminListCollections(@Query() q: PaginationQueryDto & { q?: string }) {
+  @Get('admin/collections') adminListCollections(@Query() q: PaginationQueryDto) {
     return this.catalog.listAllCollections({ q: q.q, limit: q.limit ?? 50 });
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')

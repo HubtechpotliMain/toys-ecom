@@ -87,11 +87,10 @@ export function DealsOfTheDay({ products }: DealsOfTheDayProps) {
 
         {/* Static product grid — 3 columns desktop, 2 columns mobile */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-4 lg:gap-5">
-          {dealProducts.map((product, i) => (
+          {dealProducts.map((product) => (
             <ProductCard
               key={product.id}
               product={toProductCardProduct(product)}
-              priority={i < 3}
               showWishlist
               showBadge
               showQuickView

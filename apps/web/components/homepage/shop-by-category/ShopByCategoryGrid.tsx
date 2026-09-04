@@ -66,7 +66,12 @@ export function ShopByCategoryGrid({
         >
           {visible.map((category, index) => (
             <li key={category.id} className={styles.staticGridItem}>
-              <CategoryDestinationCard category={category} priority={index < desktopColumns} />
+              {/* Never `priority`: that preloads the tile ahead of the hero. On a
+                  phone this whole grid sits below the hero, so six preloaded
+                  tiles competed with the LCP image for bandwidth (confirmed:
+                  18 <link rel=preload as=image> on the live homepage). Lazy
+                  images near the viewport still load immediately. */}
+              <CategoryDestinationCard category={category} />
             </li>
           ))}
         </ul>

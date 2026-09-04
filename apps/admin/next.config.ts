@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@repo/ui', '@repo/types'],
   images: {
     remotePatterns,
+    // Same rationale as apps/web/next.config.ts: upload keys are immutable.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
   },
   /**
    * Browser calls `/api/backend/*` (same origin).

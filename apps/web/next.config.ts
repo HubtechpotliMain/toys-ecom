@@ -53,7 +53,13 @@ const nextConfig: NextConfig = {
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-    minimumCacheTTL: 3600,
+    // R2 objects are keyed by upload timestamp and never rewritten in place,
+    // so an optimized rendition can be held for a long time. With 3600s every
+    // product image expired from the optimizer (and the CDN) hourly and was
+    // re-fetched from R2 and re-encoded — confirmed live as X-Vercel-Cache:
+    // MISS on product images with Cache-Control: max-age=3600. Upstream
+    // Cache-Control, when present, still wins if it is longer.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     qualities: [75, 100],
     remotePatterns,
   },

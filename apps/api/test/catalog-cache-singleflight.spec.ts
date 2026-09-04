@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { CatalogCacheService } from '../src/modules/catalog/catalog-cache.service';
 import { ProductViewTrackingService } from '../src/modules/catalog/product-view-tracking.service';
 
@@ -19,6 +19,9 @@ function fakeRedis() {
     getJson: vi.fn(async (k: string) => (store.has(k) ? store.get(k) : null)),
     setJson: vi.fn(async (k: string, v: unknown) => {
       store.set(k, v);
+    }),
+    del: vi.fn(async (k: string) => {
+      store.delete(k);
     }),
   };
 }
@@ -95,6 +98,63 @@ describe('CatalogCacheService single-flight', () => {
     redis.getJson.mockRejectedValue(new Error('circuit open'));
     const result = await cache.getOrSet('pdp:train', 60, async () => ({ value: 'db' }));
     expect(result).toEqual({ value: 'db' });
+  });
+});
+
+describe('CatalogCacheService in-process tier', () => {
+  let redis: ReturnType<typeof fakeRedis>;
+  let cache: CatalogCacheService;
+
+  beforeEach(() => {
+    redis = fakeRedis();
+    noopCacheEngine.recordCacheAccess.mockClear();
+    cache = new CatalogCacheService(redis as never, noopCacheEngine as never);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('answers a repeat read locally without a Redis round-trip', async () => {
+    await cache.getOrSet('brands', 3600, async () => ({ n: 1 }));
+    redis.getJson.mockClear();
+    const again = await cache.getOrSet('brands', 3600, async () => ({ n: 2 }));
+    expect(again).toEqual({ n: 1 });
+    expect(redis.getJson).not.toHaveBeenCalled();
+  });
+
+  it('caps the local copy at 30s even when the Redis TTL is longer', async () => {
+    await cache.getOrSet('brands', 3600, async () => ({ n: 1 }));
+    redis.getJson.mockClear();
+    vi.advanceTimersByTime(31_000);
+    await cache.getOrSet('brands', 3600, async () => ({ n: 2 }));
+    // Past the local window it must consult Redis again (which still holds it).
+    expect(redis.getJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('populates the local tier from a Redis hit', async () => {
+    redis.store.set('catalog:categories', { from: 'redis' });
+    await cache.getOrSet('categories', 60, async () => ({ from: 'db' }));
+    redis.getJson.mockClear();
+    const second = await cache.getOrSet('categories', 60, async () => ({ from: 'db' }));
+    expect(second).toEqual({ from: 'redis' });
+    expect(redis.getJson).not.toHaveBeenCalled();
+  });
+
+  it('drops the local copy on targeted and namespace invalidation', async () => {
+    await cache.getOrSet('homepage:v1', 60, async () => ({ v: 1 }));
+    await cache.invalidateKey('homepage:v1');
+    let builds = 0;
+    await cache.getOrSet('homepage:v1', 60, async () => ({ v: ++builds }));
+    expect(builds).toBe(1);
+
+    await cache.getOrSet('products:abc', 60, async () => ({ v: 'a' }));
+    cache.clearLocal();
+    redis.store.clear();
+    let rebuilt = 0;
+    await cache.getOrSet('products:abc', 60, async () => ({ v: ++rebuilt }));
+    expect(rebuilt).toBe(1);
   });
 });
 
