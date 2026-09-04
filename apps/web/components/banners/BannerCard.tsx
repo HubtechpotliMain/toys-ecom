@@ -133,6 +133,9 @@ export function BannerCard({
   const desktopSrc = item.desktopImageUrl;
   const tabletSrc = item.tabletImageUrl || desktopSrc;
   const mobileSrc = item.mobileImageUrl || tabletSrc;
+  // When the admin supplied only one image, all three resolve to it — rendering
+  // three <img> elements then downloads three renditions of the same picture.
+  const sameSourceEverywhere = mobileSrc === tabletSrc && tabletSrc === desktopSrc;
 
   const content = (
     <motion.div
@@ -140,40 +143,72 @@ export function BannerCard({
       {...(anim as object)}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Separate sources per breakpoint — never crop desktop onto mobile */}
-      <div className="absolute inset-0 md:hidden">
-        <OptimizedImage
-          src={mobileSrc}
-          alt={item.title || 'Banner'}
-          fill
-          priority={priority}
-          sizes="100vw"
-          className="object-cover object-center"
-        />
-      </div>
-      <div className="absolute inset-0 hidden md:block lg:hidden">
-        <OptimizedImage
-          src={tabletSrc}
-          alt={item.title || 'Banner'}
-          fill
-          priority={priority}
-          sizes="100vw"
-          className="object-cover object-center"
-        />
-      </div>
-      <div className="absolute inset-0 hidden lg:block">
-        <OptimizedImage
-          src={desktopSrc}
-          alt={item.title || 'Banner'}
-          fill
-          priority={priority}
-          // The hero's actual container (HomeSectionRenderer) caps at
-          // lg:w-4/5 max-w-[1440px], not full viewport width — 100vw here
-          // over-requested a larger source than what's ever rendered.
-          sizes="min(80vw, 1440px)"
-          className="object-cover object-center"
-        />
-      </div>
+      {/*
+        All three breakpoint variants used to render with priority. `display: none`
+        does not stop a browser fetching an <img>, and `priority` emits a
+        <link rel="preload"> for each — so a phone preloaded the tablet and
+        desktop heroes too, the desktop one at up to 1440px wide.
+
+        Worse, when the admin uploads only a desktop image the fallback chain
+        above makes all three the same URL with three *different* `sizes`
+        strings, so the browser fetched three separately-optimised renditions of
+        one picture.
+      */}
+      {sameSourceEverywhere ? (
+        // The common case: one image, one `sizes` covering every breakpoint.
+        <div className="absolute inset-0">
+          <OptimizedImage
+            src={desktopSrc}
+            alt={item.title || 'Banner'}
+            fill
+            priority={priority}
+            sizes="(max-width: 1023px) 100vw, min(80vw, 1440px)"
+            className="object-cover object-center"
+          />
+        </div>
+      ) : (
+        <>
+          {/* Genuinely art-directed crops. Only the mobile variant is
+              preloaded — mobile is the dominant traffic here, and preloading
+              all three is what made every device pay for all three. The other
+              two are lazy, so a hidden (non-intersecting) variant is deferred
+              rather than fetched, and the one that is actually displayed loads
+              immediately because it is in the viewport. */}
+          <div className="absolute inset-0 md:hidden">
+            <OptimizedImage
+              src={mobileSrc}
+              alt={item.title || 'Banner'}
+              fill
+              priority={priority}
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+          </div>
+          <div className="absolute inset-0 hidden md:block lg:hidden">
+            <OptimizedImage
+              src={tabletSrc}
+              alt={item.title || 'Banner'}
+              fill
+              loading="lazy"
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+          </div>
+          <div className="absolute inset-0 hidden lg:block">
+            <OptimizedImage
+              src={desktopSrc}
+              alt={item.title || 'Banner'}
+              fill
+              loading="lazy"
+              // The hero's actual container (HomeSectionRenderer) caps at
+              // lg:w-4/5 max-w-[1440px], not full viewport width — 100vw here
+              // over-requested a larger source than what's ever rendered.
+              sizes="min(80vw, 1440px)"
+              className="object-cover object-center"
+            />
+          </div>
+        </>
+      )}
 
       {(item.overlayColor || overlayOpacity > 0) && (
         <div

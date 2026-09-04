@@ -51,6 +51,9 @@ async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens |
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
+      // A hung refresh would block every request waiting on the single-flight
+      // promise below, not just this one.
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as { success?: boolean; data?: Partial<RefreshedTokens> };
@@ -77,19 +80,40 @@ async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens |
 // nothing logged server-side to diagnose it. Retry once: the request never
 // reached the API (fetch itself threw, not an HTTP error response), so a
 // retry can't double-apply anything — safe for POST/PATCH/DELETE too.
+/**
+ * Upstream requests must not hang.
+ *
+ * Without a timeout a stalled API pins this serverless function for the whole
+ * platform limit, and the retry below doubles that. 8s is well above normal
+ * API latency and well below any function timeout.
+ */
+const UPSTREAM_TIMEOUT_MS = 8_000;
+
+/** Retrying these is safe: a repeat cannot create or change anything. */
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 async function fetchWithRetry(url: string, options: RequestInit, attempts = 2): Promise<Response> {
   let lastErr: unknown;
-  for (let i = 0; i < attempts; i++) {
+  // The previous version retried every method. The justification was that
+  // fetch threw before reaching the API — but undici also throws on a socket
+  // error that happens *after* the request was written and processed, so a
+  // retried POST could place a second order or capture a second payment.
+  // Checkout carries an idempotency key; most other writes do not, and a blanket
+  // retry is not something to reason about per-route.
+  const method = (options.method ?? 'GET').toUpperCase();
+  const maxAttempts = IDEMPOTENT_METHODS.has(method) ? attempts : 1;
+
+  for (let i = 0; i < maxAttempts; i++) {
     try {
-      return await fetch(url, options);
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
     } catch (err) {
       lastErr = err;
-      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 300));
+      if (i < maxAttempts - 1) await new Promise((r) => setTimeout(r, 300));
     }
   }
   const cause = (lastErr as { cause?: unknown })?.cause;
   console.error(
-    `[api/proxy] upstream fetch failed after ${attempts} attempt(s): ${url}`,
+    `[api/proxy] upstream fetch failed for ${method} ${url}`,
     lastErr instanceof Error ? lastErr.message : String(lastErr),
     cause ? `cause: ${String(cause)}` : '',
   );

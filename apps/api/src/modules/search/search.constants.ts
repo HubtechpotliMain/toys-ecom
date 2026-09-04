@@ -14,6 +14,10 @@ export const INDEX_CONFIG: Record<
     searchableAttributes: string[];
     filterableAttributes: string[];
     sortableAttributes: string[];
+    /** Overrides Meili's default ranking order. Omit to keep the defaults. */
+    rankingRules?: string[];
+    /** Fields returned in hits. Hits are used only for their id, so this stays minimal. */
+    displayedAttributes?: string[];
   }
 > = {
   products: {
@@ -53,6 +57,25 @@ export const INDEX_CONFIG: Record<
       'reviewCount',
       'boost',
     ],
+    // `boost` was indexed as both filterable and sortable and populated at
+    // index time, but no rankingRules were ever set — so Meili applied its
+    // defaults and boost ranked nothing at all. Relevance tuning was instead
+    // being done in JavaScript after the fact, which is the wrong layer for it.
+    // Appending boost after the defaults keeps textual relevance primary and
+    // uses boost to break ties, which is what a merchandising weight is for.
+    rankingRules: [
+      'words',
+      'typo',
+      'proximity',
+      'attribute',
+      'sort',
+      'exactness',
+      'boost:desc',
+    ],
+    // Product hits are used only for their id — every displayed field is
+    // re-read from Postgres — so there is no reason to ship the full indexed
+    // document, including the untruncated description, back over the wire.
+    displayedAttributes: ['id'],
   },
   categories: {
     searchableAttributes: ['name', 'description'],

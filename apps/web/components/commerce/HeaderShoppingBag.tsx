@@ -1,12 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ShoppingBag } from 'lucide-react';
 import { CartBadge } from '@/components/commerce/CartBadge';
 import { useCartUI } from '@/stores/cart-store';
 import { useCart } from '@/hooks/use-cart';
-import { tapMotion } from '@/lib/header-motion';
+
 import { cn } from '@/lib/utils';
 
 interface HeaderShoppingBagProps {
@@ -22,7 +21,6 @@ interface HeaderShoppingBagProps {
 export function HeaderShoppingBag({ className, showLabel = false }: HeaderShoppingBagProps) {
   const { openCart } = useCartUI();
   const { cart } = useCart();
-  const reducedMotion = useReducedMotion();
   const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => { setHasMounted(true); }, []);
@@ -35,16 +33,18 @@ export function HeaderShoppingBag({ className, showLabel = false }: HeaderShoppi
     openCart();
   }, [openCart]);
 
+  // whileTap replaced by active:scale — a press is a CSS state. This was one of
+  // the few reasons framer-motion reached the shared layout chunk of every
+  // route, for a 150ms transform on a single element.
   if (showLabel) {
     return (
-      <motion.button
+      <button
         type="button"
         tabIndex={0}
         onClick={handleClick}
-        whileTap={reducedMotion ? undefined : { scale: [1, 0.97, 1] }}
-        transition={tapMotion}
         className={cn(
           'flex h-11 items-center gap-2 rounded-full px-3',
+          'active:scale-[0.97] motion-reduce:active:scale-100',
           'text-surface-ink-muted transition-[color,transform,box-shadow] duration-swift ease-delight',
           'hover:-translate-y-0.5 hover:text-joy-600 hover:shadow-soft',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2',
@@ -63,19 +63,18 @@ export function HeaderShoppingBag({ className, showLabel = false }: HeaderShoppi
         <span className="sr-only" aria-live="polite" aria-atomic="true">
           {itemCount} items in shopping bag
         </span>
-      </motion.button>
+      </button>
     );
   }
 
   return (
-    <motion.button
+    <button
       type="button"
       tabIndex={0}
       onClick={handleClick}
-      whileTap={reducedMotion ? undefined : { scale: [1, 0.97, 1] }}
-      transition={tapMotion}
       className={cn(
         'relative flex h-11 w-11 items-center justify-center rounded-full',
+        'active:scale-[0.97] motion-reduce:active:scale-100',
         'text-surface-ink-muted transition-[color,transform,box-shadow] duration-swift ease-delight',
         'hover:-translate-y-0.5 hover:text-joy-600 hover:shadow-soft',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2',
@@ -89,6 +88,6 @@ export function HeaderShoppingBag({ className, showLabel = false }: HeaderShoppi
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {itemCount} items in shopping bag
       </span>
-    </motion.button>
+    </button>
   );
 }

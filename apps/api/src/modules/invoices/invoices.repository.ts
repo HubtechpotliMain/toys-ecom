@@ -15,4 +15,9 @@ export class InvoicesRepository {
   findByOrder(orderId: string) {
     return this.db.select().from(invoices).where(eq(invoices.orderId, orderId)).limit(1);
   }
+
+  /** Repoints a legacy local-disk invoice at its durable R2 object key. */
+  updatePdfUrl(id: string, pdfUrl: string) {
+    return this.db.update(invoices).set({ pdfUrl }).where(eq(invoices.id, id));
+  }
 }

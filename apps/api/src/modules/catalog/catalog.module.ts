@@ -3,6 +3,7 @@ import { CatalogController } from './catalog.controller';
 import { CatalogRepository } from './catalog.repository';
 import { CatalogService } from './catalog.service';
 import { CatalogCacheService } from './catalog-cache.service';
+import { ProductViewTrackingService } from './product-view-tracking.service';
 import { PerformanceModule } from '../performance/performance.module';
 import { ReviewsModule } from '../reviews/reviews.module';
 import { PricingModule } from '../pricing/pricing.module';
@@ -24,7 +25,7 @@ import { PimModule } from '../pim/pim.module';
     forwardRef(() => PimModule),
   ],
   controllers: [CatalogController],
-  providers: [CatalogService, CatalogRepository, CatalogCacheService],
-  exports: [CatalogService, CatalogRepository],
+  providers: [CatalogService, CatalogRepository, CatalogCacheService, ProductViewTrackingService],
+  exports: [CatalogService, CatalogRepository, CatalogCacheService],
 })
 export class CatalogModule {}

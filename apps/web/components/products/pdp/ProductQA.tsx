@@ -41,7 +41,7 @@ export function ProductQA({ productId }: ProductQAProps) {
 
   return (
     <section className="space-y-4">
-      <h2 className="font-display text-lg font-bold text-surface-ink">Have a question about this toy?</h2>
+      <h2 className="font-display text-xl font-bold text-surface-ink">Questions about this product</h2>
       {items.length > 0 && (
         <Input
           placeholder="Search questions…"
@@ -51,25 +51,30 @@ export function ProductQA({ productId }: ProductQAProps) {
           className="h-11 max-w-sm rounded-sm"
         />
       )}
-      <div className="divide-y divide-surface-ink/10 border-t border-surface-ink/10">
-        {filtered.map((q) => (
-          <div key={q.id} className="py-3">
-            <p className="font-medium text-surface-ink">Q: {q.question}</p>
-            {q.answers.map((a, i) => (
-              <p key={i} className="mt-1.5 text-sm text-surface-ink-muted">
-                {a.isOfficial && <span className="mr-1 font-medium text-forest-600">Official · </span>}
-                A: {a.answer}
-              </p>
-            ))}
-            {!q.answers.length && <p className="mt-1.5 text-sm text-surface-ink-muted">Awaiting answer…</p>}
-          </div>
-        ))}
-        {!filtered.length && (
-          <p className="py-3 text-sm text-surface-ink-muted">
-            No questions yet — ask us anything about this toy.
-          </p>
-        )}
-      </div>
+      {filtered.length ? (
+        <div className="divide-y divide-surface-ink/10 border-y border-surface-ink/10">
+          {filtered.map((q) => (
+            <div key={q.id} className="py-3.5">
+              <p className="text-sm font-medium text-surface-ink">{q.question}</p>
+              {q.answers.map((a, i) => (
+                <p key={i} className="mt-1.5 text-sm leading-relaxed text-surface-ink-muted">
+                  {a.isOfficial && <span className="mr-1 font-medium text-forest-600">Official ·</span>}
+                  {a.answer}
+                </p>
+              ))}
+              {!q.answers.length && (
+                <p className="mt-1.5 text-sm italic text-surface-ink-muted">Awaiting an answer</p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        // No border, no dashed frame — the absence of questions is not worth a
+        // container of its own.
+        <p className="text-sm text-surface-ink-muted">
+          {items.length ? 'No questions match your search.' : 'No questions yet.'}
+        </p>
+      )}
       {isAuthenticated ? (
         <div className="flex gap-2">
           <Input

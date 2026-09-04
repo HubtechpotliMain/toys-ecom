@@ -15,6 +15,7 @@ import { createSecurityHeadersMiddleware } from './common/middleware/security-he
 import { ProductionLogger } from './common/logging/production-logger';
 import { isAllowedCorsOrigin } from './config/cors.utils';
 import { RedisService } from './redis/redis.module';
+import { captureException } from './common/observability/sentry';
 import { QueueService } from './queue/queue.module';
 
 const requireFromHere = createRequire(__filename);
@@ -88,7 +89,13 @@ async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({
     origin: (origin, callback) => {
-      if (!origin || isAllowedCorsOrigin(origin, config.corsOrigins)) {
+      if (
+        !origin ||
+        isAllowedCorsOrigin(origin, config.corsOrigins, {
+          vercelScopes: config.corsVercelScopes,
+          allowLocalhost: config.corsAllowLocalhost,
+        })
+      ) {
         callback(null, true);
         return;
       }
@@ -160,9 +167,16 @@ async function bootstrap() {
       '[unhandledRejection]',
       reason instanceof Error ? reason.stack ?? reason.message : reason,
     );
+    captureException(reason, { source: 'unhandledRejection' });
   });
   process.on('uncaughtException', (err) => {
     console.error('[uncaughtException]', err.stack ?? err.message);
+    captureException(err, { source: 'uncaughtException' });
+    // After an uncaught exception the process is in an undefined state — a
+    // half-applied mutation, a released-but-still-referenced handle. Continuing
+    // to serve orders and payments from it is worse than a restart, and Railway
+    // restarts on a non-zero exit. Give the report a moment to flush first.
+    setTimeout(() => process.exit(1), 1_000).unref();
   });
 }
 bootstrap();

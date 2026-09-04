@@ -67,6 +67,62 @@ export class InventoryLockService implements OnModuleInit {
     for (const row of rows) {
       await this.inventory.releaseStock(row.variantId, row.quantity);
     }
+    return rows.length;
+  }
+
+  /**
+   * Return an order's stock to the pool, whichever state it is in.
+   *
+   * An order's units live in exactly one of two places, and cancelling has to
+   * handle both:
+   *
+   *   not yet confirmed → held in `reserved`; release the reservation rows
+   *   confirmed         → already sold out of `available`; restock from items
+   *
+   * `releaseForOrder` only ever handled the first. For the second it claimed
+   * reservation rows that `commitForOrder` had already deleted, got an empty
+   * list, and returned nothing — so every cancelled or refunded confirmed
+   * order permanently reduced sellable inventory.
+   *
+   * Both branches are claim-first and therefore safe to call twice, from two
+   * request handlers at once, or from the expiry sweeper racing a webhook.
+   */
+  async restoreStockForOrder(orderId: string): Promise<'released' | 'restocked' | 'noop'> {
+    // Reservations still present ⇒ never committed. This claim is the
+    // serialization point; a concurrent caller gets an empty list.
+    const released = await this.releaseForOrder(orderId);
+    if (released > 0) return 'released';
+
+    // No reservations. Either this order never held any, or they were consumed
+    // by commitForOrder. Only the latter owes stock back, and only once.
+    const claimed = await this.repo.claimStockRestore(orderId);
+    if (claimed.length === 0) return 'noop';
+
+    const items = await this.repo.getOrderItemsForRestock(orderId);
+    const restockable = items.filter((i) => i.variantId && i.quantity > 0);
+    if (!restockable.length) return 'noop';
+
+    try {
+      await this.inventory.restockSoldStock(
+        restockable.map((i) => ({ variantId: i.variantId as string, quantity: i.quantity })),
+        orderId,
+      );
+    } catch (err) {
+      // The claim is committed but the movement failed, so the units are now
+      // owed to stock with nothing left to reclaim them. Surface it loudly —
+      // this is exactly the silent-loss case this method exists to prevent.
+      this.logger.error(
+        `restoreStockForOrder(${orderId}): restore claimed but stock movement failed — ` +
+          `${restockable.length} line(s) not returned to available stock. Manual reconciliation required.`,
+        err instanceof Error ? err.stack : String(err),
+      );
+      throw err;
+    }
+
+    this.logger.log(
+      `Restocked ${restockable.length} line(s) for cancelled confirmed order ${orderId}`,
+    );
+    return 'restocked';
   }
 
   async commitForOrder(orderId: string) {
@@ -94,7 +150,12 @@ export class InventoryLockService implements OnModuleInit {
     for (const row of rows) {
       await this.inventory.commitStock(row.variantId, row.quantity, orderId);
     }
-    // Rows were already removed by the claim above.
+    // Rows were already removed by the claim above — which is precisely why a
+    // later cancellation cannot find them. Record that these units left
+    // available stock so restoreStockForOrder knows to restock rather than
+    // release. Written after the movements succeed: marking first and then
+    // failing would make a cancel credit stock that was never actually sold.
+    await this.repo.markStockCommitted(orderId);
   }
 
   async releaseExpired() {

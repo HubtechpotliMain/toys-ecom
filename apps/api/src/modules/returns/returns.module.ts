@@ -17,6 +17,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { AppConfigModule } from '../../config/config.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
+import { MediaModule } from '../media/media.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
     forwardRef(() => InvoicesModule),
     AppConfigModule,
     forwardRef(() => AnalyticsModule),
+    MediaModule,
   ],
   controllers: [
     ReturnsController,

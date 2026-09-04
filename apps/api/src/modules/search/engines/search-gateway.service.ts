@@ -79,6 +79,8 @@ export class SearchGatewayService {
       searchableAttributes: cfg.searchableAttributes,
       filterableAttributes: cfg.filterableAttributes,
       sortableAttributes: cfg.sortableAttributes,
+      ...(cfg.rankingRules ? { rankingRules: cfg.rankingRules } : {}),
+      ...(cfg.displayedAttributes ? { displayedAttributes: cfg.displayedAttributes } : {}),
       typoTolerance: { enabled: true, minWordSizeForTypos: { oneTypo: 4, twoTypos: 8 } },
     });
   }

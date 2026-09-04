@@ -57,7 +57,15 @@ export class AppConfigService {
   }
 
   get queueMode(): 'critical' | 'all' {
-    return this.config.get('QUEUE_MODE', { infer: true }) ?? 'critical';
+    return this.config.get('QUEUE_MODE', { infer: true }) ?? 'all';
+  }
+
+  get queueRole(): 'api' | 'worker' | 'all' {
+    return this.config.get('QUEUE_ROLE', { infer: true }) ?? 'all';
+  }
+
+  get queueConcurrency(): number | undefined {
+    return this.config.get('QUEUE_CONCURRENCY', { infer: true });
   }
 
   get jwtAccessSecret() {
@@ -149,6 +157,23 @@ export class AppConfigService {
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean);
+  }
+
+  /**
+   * Vercel team/project slugs whose preview deployments are trusted origins.
+   * Empty means no vercel.app origin is trusted, which is the safe default —
+   * production serves from the custom domains.
+   */
+  get corsVercelScopes() {
+    return (this.config.get('CORS_VERCEL_SCOPE', { infer: true }) ?? '')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean);
+  }
+
+  /** Localhost is a legitimate dev origin and a liability in production. */
+  get corsAllowLocalhost() {
+    return this.nodeEnv !== 'production';
   }
 
   /** Cookie domain for cross-subdomain sharing. Set `COOKIE_DOMAIN=.khilonajunction.com` in prod. */

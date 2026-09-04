@@ -20,6 +20,23 @@ import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.s
 import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher.service';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { ProductViewAssembler } from '../pim/product-view.assembler';
+import { ProductViewTrackingService } from './product-view-tracking.service';
+
+/**
+ * The cacheable half of a PDP response.
+ *
+ * Carries a few identity fields alongside the payload so `getProduct` can emit
+ * analytics and filter recently-viewed without re-reading the product.
+ */
+interface PublicPdpPayload {
+  productId: string;
+  brandId: string | null;
+  categoryId: string;
+  slug: string;
+  name: string;
+  product: PDPView;
+  offers: StorefrontPdpResponse['offers'];
+}
 
 const LEGACY_AGE_SLUGS: Record<string, { ageMin: number; ageMax: number }> = {
   '0-12-months': { ageMin: 0, ageMax: 12 },
@@ -50,6 +67,7 @@ export class CatalogService {
     private readonly settings: SettingsService,
     private readonly analytics: ProductAnalyticsService,
     private readonly productView: ProductViewAssembler,
+    private readonly viewTracking: ProductViewTrackingService,
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
     private readonly cxEvents?: CxEventPublisher,
   ) {}
@@ -785,30 +803,22 @@ export class CatalogService {
     return toPDPView(view);
   }
 
-  async getProduct(slugOrId: string, userId?: string, guestId?: string): Promise<StorefrontPdpResponse> {
+  /**
+   * The visitor-independent 95% of a PDP response.
+   *
+   * Split out so it can be cached: this is ~30 queries across roughly ten
+   * sequential waves — the single most expensive public endpoint in the API,
+   * and previously the only method in this service not wrapped in
+   * `catalogCache.getOrSet` while its neighbours (listProducts, getCategory,
+   * getCollection, getBrand) all were.
+   *
+   * Nothing here depends on who is asking, so one shopper's build serves
+   * everyone for the TTL. Per-visitor data (recently-viewed) is merged in by
+   * the caller and never enters this cache entry.
+   */
+  private async buildPublicPdp(slugOrId: string): Promise<PublicPdpPayload> {
     const view = await this.productView.assembleBySlugOrId(slugOrId, { includeCost: false });
     const productId = view.id;
-
-    // Fire-and-forget: these side-effect writes must not block the PDP response.
-    void Promise.all([
-      this.repo.incrementViewCount(productId).catch(() => null),
-      this.repo.upsertRecentlyViewed(productId, userId, guestId).catch(() => null),
-    ]);
-    this.analytics.recordView(productId);
-    this.cxEvents?.emit({
-      eventType: 'product.viewed',
-      userId,
-      guestId,
-      brandId: view.general.brand?.id,
-      payload: {
-        productId,
-        categoryId: view.general.category.id,
-        brandId: view.general.brand?.id ?? null,
-        slug: view.slug,
-        label: view.general.name,
-      },
-    });
-
     const pdp: PDPView = toPDPView(view);
 
     // Enrich recommendations from catalog relations as CardView projections.
@@ -879,10 +889,9 @@ export class CatalogService {
     };
 
     // Reviews hydrate (assembler stubs empty items)
-    const [reviewRows, reviewBreakdown, recentlyViewedRows, activeCoupons, publicSettings] = await Promise.all([
+    const [reviewRows, reviewBreakdown, activeCoupons, publicSettings] = await Promise.all([
       this.repo.listReviewsByProduct(productId, 10, 0, 'newest'),
       this.repo.getReviewBreakdown(productId),
-      this.repo.listRecentlyViewed(productId, userId, guestId),
       this.pricing.listActiveCoupons(5),
       this.settings.getPublicSettings(),
     ]);
@@ -916,6 +925,11 @@ export class CatalogService {
         : null;
 
     return {
+      productId,
+      brandId: view.general.brand?.id ?? null,
+      categoryId: view.general.category.id,
+      slug: view.slug,
+      name: view.general.name,
       product: pdp,
       offers: {
         freeShippingThreshold,
@@ -926,9 +940,49 @@ export class CatalogService {
           discountValue: c.value,
         })),
       },
-      recentlyViewed: recentlyViewedRows,
     };
   }
+
+  async getProduct(slugOrId: string, userId?: string, guestId?: string): Promise<StorefrontPdpResponse> {
+    // Cached build and per-visitor tail resolved together. The cached half is
+    // identical for every shopper; only recentlyViewed depends on who is asking.
+    const [payload, recentlyViewedRows] = await Promise.all([
+      this.catalogCache.getOrSet(`pdp:${slugOrId}`, CACHE_TTL.SHORT, () =>
+        this.buildPublicPdp(slugOrId),
+      ),
+      this.repo.listRecentlyViewedForVisitor(userId, guestId),
+    ]);
+
+    // Buffered in Redis and flushed periodically rather than written here. This
+    // used to be an UPDATE on the widest table in the schema plus a
+    // read-modify-write upsert, on every product view — a row-level write lock
+    // on the hottest read path, producing a dead tuple per view and bloating
+    // all eleven products indexes.
+    this.viewTracking.recordView(payload.productId, userId, guestId);
+    this.analytics.recordView(payload.productId);
+    this.cxEvents?.emit({
+      eventType: 'product.viewed',
+      userId,
+      guestId,
+      brandId: payload.brandId ?? undefined,
+      payload: {
+        productId: payload.productId,
+        categoryId: payload.categoryId,
+        brandId: payload.brandId,
+        slug: payload.slug,
+        label: payload.name,
+      },
+    });
+
+    return {
+      product: payload.product,
+      offers: payload.offers,
+      // Fetched without the exclusion (the product id was not known yet, since
+      // both halves resolve in parallel), so drop the current product here.
+      recentlyViewed: recentlyViewedRows.filter((r) => r.id !== payload.productId).slice(0, 8),
+    };
+  }
+
 
   async slugExists(slug: string) {
     const [p] = await this.repo.findProductBySlug(slug);

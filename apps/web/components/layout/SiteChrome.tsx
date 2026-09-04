@@ -1,4 +1,3 @@
-import { headers } from 'next/headers';
 import { AnnouncementBarClient } from '@/components/layout/AnnouncementBarClient';
 import { Header } from '@/components/layout/Header';
 import { SkipLink } from '@/components/layout/SkipLink';
@@ -11,6 +10,7 @@ import { ScrollProgress } from '@repo/ui/patterns/scroll-progress';
 import { SiteChromeProvider } from '@/components/layout/footer/SiteChromeContext';
 import { fetchSiteChrome } from '@/lib/site-chrome';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { BottomChromeSpacer } from '@/components/layout/BottomChromeSpacer';
 import { MobileDiscoveryGrid } from '@/components/layout/mobile-discovery/MobileDiscoveryGrid';
 import { catalogApi } from '@/lib/api';
 import type { CategoryNode } from '@/lib/api-types';
@@ -30,20 +30,31 @@ async function loadCategoryNavigation(): Promise<CategoryNode[]> {
 }
 
 export async function SiteChrome({ children }: { children: React.ReactNode }) {
-  // The category navigation + mobile discovery tiles are a discovery aid that
-  // belongs on the homepage — repeating them above every category/product/
-  // cart/account page (SiteChrome wraps all of them) read as a wall of yellow
-  // rather than navigation. `x-pathname` is set by middleware.ts, the only
-  // place a Server Component can read the current path from.
-  const pathname = (await headers()).get('x-pathname');
-  const isHomepage = pathname === '/';
-
-  // Fetched here, once, and passed down as plain data. It used to be passed
-  // as a rendered <ServerDiscoveryNav /> element, which two different header
-  // variants each rendered — running the fetch twice per request.
+  // Deliberately does NOT read headers() to detect the homepage.
+  //
+  // This component wraps (shop), (checkout), (account) and (content) — every
+  // user-facing page — and reading headers() in a layout opts the entire route
+  // tree into dynamic rendering. The build output confirmed the cost:
+  // prerender-manifest.json listed `dynamicRoutes: []` and only five static
+  // entries, the sole real page among them being the one page outside these
+  // route groups. Every `export const revalidate` in the app was therefore
+  // dead code, and every homepage, category and product request paid a full
+  // Vercel-to-Railway render.
+  //
+  // The homepage-only chrome is gated client-side instead, where it already
+  // was: Header derives isHomepage from usePathname() (and its own comment
+  // calls that the authoritative source, because a shared layout can be
+  // preserved across client navigations while x-pathname goes stale), and
+  // MobileDiscoveryGrid returns null off the homepage for the same reason.
+  // Removing the server-side gate loses nothing those two were not already
+  // enforcing.
+  //
+  // Category navigation is now always fetched. It is a 60s-cached call, and
+  // paying it on non-homepage routes is far cheaper than making every route in
+  // the application dynamic to avoid it.
   const [chrome, categories] = await Promise.all([
     fetchSiteChrome(),
-    isHomepage ? loadCategoryNavigation() : Promise.resolve<CategoryNode[]>([]),
+    loadCategoryNavigation(),
   ]);
 
   return (
@@ -53,13 +64,15 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col">
         <AnnouncementBarClient />
         <Header categories={categories} />
-        {/* Mobile-only discovery grid — homepage only, see comment above */}
-        {isHomepage ? <MobileDiscoveryGrid /> : null}
+        {/* Mobile-only discovery grid. Self-gating: returns null off the
+            homepage via usePathname(), which — unlike a server-rendered gate —
+            also reacts to client-side navigations within this shared layout. */}
+        <MobileDiscoveryGrid />
         <main id="main-content" className="flex-1" tabIndex={-1}>
           {children}
         </main>
         <Footer />
-        <div className="h-14 lg:hidden" aria-hidden="true" />
+        <BottomChromeSpacer />
       </div>
       <LazyMiniCartDrawer />
       <LazyNotificationDrawer />

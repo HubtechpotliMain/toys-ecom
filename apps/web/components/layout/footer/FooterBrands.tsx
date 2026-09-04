@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
 import { useSiteChrome } from './SiteChromeContext';
@@ -18,7 +17,10 @@ export function FooterBrands() {
         <StationSign label="Brands" />
         <div className="flex flex-wrap gap-2.5">
           {brands.map((brand) => (
-            <motion.div key={brand.name} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.98 }}>
+            <div
+              key={brand.name}
+              className="transition-transform duration-swift ease-delight hover:scale-[1.04] active:scale-[0.98] motion-reduce:transform-none"
+            >
               <Link
                 href={brand.href}
                 className="inline-flex rounded-full border-2 px-4 py-2 text-sm font-semibold transition-shadow"
@@ -38,7 +40,7 @@ export function FooterBrands() {
               >
                 {brand.name}
               </Link>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>

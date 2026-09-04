@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { DataTable } from '@/components/data-table';
 import { SearchInput } from '@/components/search-input';
@@ -12,7 +11,9 @@ import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { returnsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, formatNumber } from '@/lib/utils';
+import { KpiStrip } from '@/components/kpi-strip';
+import { FilterBar, FilterField } from '@/components/filter-bar';
 
 interface ReturnRow {
   id: string;
@@ -102,39 +103,42 @@ export default function ReturnsPage() {
   return (
     <>
       <PageHeader title="Returns" description="Return requests, QC, and refunds" />
-      {summary ? (
-        <div className="mb-6 grid gap-4 md:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['Requested', summary.requested],
-            ['Approved', summary.approved],
-            ['In transit', summary.inTransit],
-            ['QC pending', summary.qcPending],
-            ['Refunded', summary.refunded],
-            ['Pending refunds', summary.pendingRefunds],
-          ].map(([label, value]) => (
-            <Card key={String(label)}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold">{value as number}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : null}
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search return #, order #, email..." />
-        <select
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          {STATUS_FILTERS.map((f) => (
-            <option key={f.value || 'all'} value={f.value}>{f.label}</option>
-          ))}
-        </select>
-      </div>
+      <KpiStrip
+        loading={!summary}
+        items={[
+          { label: 'Requested', value: formatNumber(summary?.requested), tone: 'warning' },
+          { label: 'Approved', value: formatNumber(summary?.approved), tone: 'success' },
+          { label: 'In transit', value: formatNumber(summary?.inTransit), tone: 'info' },
+          { label: 'QC pending', value: formatNumber(summary?.qcPending), tone: 'warning' },
+          { label: 'Refunded', value: formatNumber(summary?.refunded) },
+          { label: 'Pending refunds', value: formatNumber(summary?.pendingRefunds), tone: 'danger' },
+        ]}
+      />
+      <FilterBar
+        search={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search return #, order #, email…"
+          />
+        }
+        activeCount={status ? 1 : 0}
+        onClear={() => setStatus('')}
+      >
+        <FilterField label="Status">
+          <select
+            className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            {STATUS_FILTERS.map((f) => (
+              <option key={f.value || 'all'} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </FilterBar>
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : (

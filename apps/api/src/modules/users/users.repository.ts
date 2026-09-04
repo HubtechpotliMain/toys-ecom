@@ -16,12 +16,11 @@ export class UsersRepository {
     return this.db.select().from(roles).where(eq(roles.id, id)).limit(1);
   }
 
-  listCustomers(opts: { q?: string; limit?: number; offset?: number } = {}) {
-    const limit = Math.min(opts.limit ?? 50, 100);
-    const offset = opts.offset ?? 0;
+  /** Shared by the row query and the count, so the two can never disagree. */
+  private customerConditions(q?: string) {
     const conditions = [isNull(users.deletedAt)];
-    if (opts.q) {
-      const like = `%${opts.q}%`;
+    if (q) {
+      const like = `%${q}%`;
       conditions.push(
         or(
           ilike(users.email, like),
@@ -31,6 +30,28 @@ export class UsersRepository {
         )!,
       );
     }
+    return conditions;
+  }
+
+  /**
+   * Total customers matching the filter.
+   *
+   * Needed because the admin table paginates server-side now. Without a real
+   * total it could only page within whatever slice it had been handed, so rows
+   * past the fetch limit were unreachable.
+   */
+  async countCustomers(q?: string) {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(users)
+      .where(and(...this.customerConditions(q)));
+    return row?.count ?? 0;
+  }
+
+  listCustomers(opts: { q?: string; limit?: number; offset?: number } = {}) {
+    const limit = Math.min(opts.limit ?? 50, 100);
+    const offset = opts.offset ?? 0;
+    const conditions = this.customerConditions(opts.q);
     return this.db
       .select({
         id: users.id,

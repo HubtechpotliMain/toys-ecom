@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
@@ -43,11 +44,29 @@ export class CatalogController {
   listProducts(@Query() q: PaginationQueryDto & { category?: string; brand?: string; minPrice?: number; maxPrice?: number; sort?: string; featured?: string; age?: string; dimension?: string; discount?: string; inStock?: string }) {
     return this.catalog.listProducts(q);
   }
-  @Public() @Get('products/:slugOrId') getProduct(
+  @Public() @Get('products/:slugOrId') async getProduct(
+    @Res({ passthrough: true }) res: Response,
     @Param('slugOrId') slugOrId: string,
     @CurrentUser() user?: JwtPayload,
     @GuestId() guestId?: string,
-  ) { return this.catalog.getProduct(slugOrId, user?.sub, guestId); }
+  ) {
+    const result = await this.catalog.getProduct(slugOrId, user?.sub, guestId);
+    // This was the only public catalog GET with no Cache-Control at all, while
+    // the listing beside it already sets s-maxage. The response is only
+    // personalised by `recentlyViewed`, so an anonymous request — every crawler
+    // and every first-time visitor, i.e. the SEO-critical path — is fully
+    // shareable and can be served from the CDN. A request carrying an identity
+    // gets a private, short-lived entry instead, so one shopper's
+    // recently-viewed can never be handed to another.
+    res.setHeader(
+      'Cache-Control',
+      user?.sub || guestId
+        ? 'private, max-age=30'
+        : 'public, max-age=30, s-maxage=300, stale-while-revalidate=60',
+    );
+    res.setHeader('Vary', 'Authorization, X-Guest-Id');
+    return result;
+  }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
   @Get('admin/categories') adminListCategories(

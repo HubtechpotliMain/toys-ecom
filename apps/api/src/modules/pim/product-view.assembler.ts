@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { createDatabase } from '@repo/database';
 import {
   attributes,
@@ -32,6 +32,8 @@ import { MediaResolverService } from './media-resolver.service';
  * Storefront and Preview MUST go through this — never ad-hoc table joins in pages.
  * Prefer PIM rows; fall back to legacy columns during Patch 0 dual-read bridge.
  */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class ProductViewAssembler {
   constructor(
@@ -46,18 +48,27 @@ export class ProductViewAssembler {
   }
 
   async assembleBySlugOrId(slugOrId: string, opts?: { includeCost?: boolean }): Promise<ProductView> {
-    let [row] = await this.db
+    // One round-trip, not two. This used to query by slug and then, on a miss,
+    // query again by id — so every id-based lookup (admin preview, related
+    // products) paid a guaranteed wasted round-trip before it started.
+    //
+    // The id comparison is guarded by a UUID check because `products.id` is a
+    // uuid column: passing a slug like "wooden-train" to `eq(products.id, ...)`
+    // makes Postgres fail the whole statement with a cast error rather than
+    // simply not matching.
+    const matchesId = UUID_PATTERN.test(slugOrId);
+    const [row] = await this.db
       .select({ id: products.id })
       .from(products)
-      .where(and(eq(products.slug, slugOrId), isNull(products.deletedAt)))
+      .where(
+        and(
+          matchesId
+            ? or(eq(products.slug, slugOrId), eq(products.id, slugOrId))
+            : eq(products.slug, slugOrId),
+          isNull(products.deletedAt),
+        ),
+      )
       .limit(1);
-    if (!row) {
-      [row] = await this.db
-        .select({ id: products.id })
-        .from(products)
-        .where(and(eq(products.id, slugOrId), isNull(products.deletedAt)))
-        .limit(1);
-    }
     if (!row) throw new NotFoundException('Product not found');
     return this.assemble(row.id, opts);
   }

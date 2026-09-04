@@ -505,6 +505,24 @@ export const recentlyViewed = pgTable(
   (table) => [
     index('idx_recently_viewed_user_product').on(table.userId, table.productId),
     index('idx_recently_viewed_guest').on(table.guestId),
+    // Exactly one of user_id / guest_id is set per row, so a single unique over
+    // both would treat every NULL as distinct and dedupe nothing. Two partial
+    // uniques give the upsert a real conflict target for each visitor kind.
+    uniqueIndex('uq_recently_viewed_user_product')
+      .on(table.userId, table.productId)
+      .where(sql`user_id IS NOT NULL`),
+    uniqueIndex('uq_recently_viewed_guest_product')
+      .on(table.guestId, table.productId)
+      .where(sql`guest_id IS NOT NULL`),
+    // The read is "this visitor, newest first, LIMIT 8" — which the
+    // (user_id, product_id) index above cannot order.
+    index('idx_recently_viewed_user_recent')
+      .on(table.userId, table.viewedAt.desc())
+      .where(sql`user_id IS NOT NULL`),
+    index('idx_recently_viewed_guest_recent')
+      .on(table.guestId, table.viewedAt.desc())
+      .where(sql`guest_id IS NOT NULL`),
+    index('idx_recently_viewed_viewed_at').on(table.viewedAt),
   ],
 );
 

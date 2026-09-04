@@ -47,7 +47,7 @@ export function ProductReviews({ product }: ProductReviewsProps) {
   const hasReviews = (product.reviews?.summary?.reviewCount ?? 0) > 0;
 
   return (
-    <section id="reviews" className="space-y-6">
+    <section id="reviews" className="scroll-mt-24 space-y-6">
       <h2 className="font-display text-xl font-bold text-surface-ink">Customer reviews</h2>
 
       <ReviewRatingSummary summary={product.reviews?.summary ?? { averageRating: 0, reviewCount: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }} />
@@ -95,12 +95,11 @@ export function ProductReviews({ product }: ProductReviewsProps) {
       )}
 
       {!hasReviews && (
-        <div className="border border-dashed border-surface-ink/15 px-6 py-10 text-center">
-          <p className="font-display text-base font-semibold text-surface-ink">No reviews yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-surface-ink-muted">
-            Be the first parent to share how this toy played out at home.
-          </p>
-        </div>
+        // A large dashed box announcing an absence is worse than a quiet line:
+        // it draws the eye to the one thing the page has nothing to show.
+        <p className="text-sm text-surface-ink-muted">
+          No reviews yet — be the first to share how this toy played out at home.
+        </p>
       )}
 
       <div className="space-y-4">

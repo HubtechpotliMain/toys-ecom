@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { Input } from './input';
+import { cn } from '../lib/utils';
 
 export interface SearchInputProps {
   value: string;
@@ -67,7 +68,7 @@ export function SearchInput({
   };
 
   return (
-    <div className={`relative max-w-sm ${className ?? ''}`}>
+    <div className={cn('relative max-w-sm', className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={draft}

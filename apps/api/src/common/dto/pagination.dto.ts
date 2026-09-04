@@ -6,6 +6,10 @@ export class PaginationQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  // Capped because `?page=100000&limit=100` is OFFSET 9,999,900 — Postgres
+  // materialises and discards ten million rows, and sorts them first when no
+  // ordering index applies. Beyond this depth, callers want search or a cursor.
+  @Max(1000)
   page?: number = 1;
 
   @IsOptional()

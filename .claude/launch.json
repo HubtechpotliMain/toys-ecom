@@ -18,6 +18,18 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@toy-ecom/api", "dev"],
       "port": 3001
+    },
+    {
+      "name": "api-stable",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/api/dist/main.js"],
+      "port": 3001
+    },
+    {
+      "name": "web-prod",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@repo/web", "start"],
+      "port": 3000
     }
   ]
 }

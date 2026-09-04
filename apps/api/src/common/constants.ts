@@ -28,6 +28,8 @@ export const QUEUE_NAMES = {
   PERFORMANCE: 'performance',
   /** Phase 17.4 — SEO sitemap + meta generation jobs */
   SEO: 'seo',
+  /** Post-confirmation fulfilment work: invoice PDF, confirmation email, loyalty accrual. */
+  ORDER_POST_CONFIRM: 'order-post-confirm',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';

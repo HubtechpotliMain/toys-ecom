@@ -10,14 +10,17 @@ import { catalogApi } from '@/lib/api';
 import type { CategoryNode } from '@/lib/api-types';
 import { MobileDiscoverySheet } from './MobileDiscoverySheet';
 
-const catalogApiBase = () =>
-  (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1').replace(/\/v1$/, '/v1');
-
+// Routed through the shared client rather than fetching the Railway origin
+// directly. The direct call cost a mobile visitor a fresh DNS lookup, a TLS
+// handshake and a CORS preflight to fetch sixteen brand names — while every
+// other request in the app already goes through the same-origin proxy.
 async function fetchBrands() {
-  const res = await fetch(`${catalogApiBase()}/brands?limit=16`);
-  if (!res.ok) return [];
-  const json = (await res.json()) as { data?: { name: string; slug: string }[] };
-  return json.data ?? [];
+  try {
+    const res = await catalogApi.getBrands();
+    return (res.data ?? []).slice(0, 16).map((b) => ({ name: b.name, slug: b.slug }));
+  } catch {
+    return [];
+  }
 }
 
 // Same real, live source that drives the desktop header's category tabs and

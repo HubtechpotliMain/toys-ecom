@@ -41,6 +41,7 @@ import { CatalogService } from '../catalog/catalog.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { SettingsService } from '../settings/settings.service';
 import { CmsRepository } from './cms.repository';
+import { CatalogCacheService, CACHE_TTL } from '../catalog/catalog-cache.service';
 import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher.service';
 import { PageEngineService } from './engines/page-engine.service';
 import { ComponentRegistryService } from './engines/component-registry.service';
@@ -125,6 +126,7 @@ export class CmsService {
   constructor(
     private readonly repo: CmsRepository,
     private readonly catalog: CatalogService,
+    private readonly catalogCache: CatalogCacheService,
     private readonly reviews: ReviewsService,
     @Inject(forwardRef(() => SearchSyncPublisherService))
     private readonly searchSync: SearchSyncPublisherService,
@@ -282,7 +284,22 @@ export class CmsService {
     };
   }
 
+  /**
+   * Cached homepage payload.
+   *
+   * The build below is roughly 35 queries. It is identical for every visitor,
+   * yet ran in full on every request — the controller had no Cache-Control
+   * anywhere and this method had no Redis cache, unlike its catalog
+   * equivalents. Single-flight in CatalogCacheService also means a TTL boundary
+   * collapses to one build rather than a herd.
+   */
   async getHomepageData() {
+    return this.catalogCache.getOrSet('homepage:v1', CACHE_TTL.SHORT, () =>
+      this.buildHomepageData(),
+    );
+  }
+
+  private async buildHomepageData() {
     const [banners, hero, sections, announcementData] = await Promise.all([
       this.repo.listBanners(),
       this.repo.listHero(),
@@ -290,10 +307,15 @@ export class CmsService {
       this.repo.listActiveAnnouncementItems(),
     ]);
 
-    // Isolated so CMS/mapping failures never blank the whole homepage
-    const shopByCategory = await this.getShopByCategory();
-    const trustedBrands = await this.getTrustedBrands();
-    const chooseYourAdventure = await this.getChooseYourAdventure();
+    // Isolated so CMS/mapping failures never blank the whole homepage. Isolated
+    // does not mean sequential, though: these three share no data, and awaiting
+    // them one after another cost three extra round-trip waves (two queries
+    // each) before the product rails below could even start.
+    const [shopByCategory, trustedBrands, chooseYourAdventure] = await Promise.all([
+      this.getShopByCategory(),
+      this.getTrustedBrands(),
+      this.getChooseYourAdventure(),
+    ]);
 
     // Isolate brands: missing sort_order (or brands query failure) must not
     // take down categories / product rails via Promise.all.

@@ -9,6 +9,17 @@ import { CacheEngineService } from '../performance/engines/cache-engine.service'
 export class CatalogCacheService {
   private readonly prefix = 'catalog:';
 
+  /**
+   * In-flight regenerations, keyed by cache key.
+   *
+   * Without this, every TTL boundary is a thundering herd: the listing and
+   * category caches have a 60s TTL, so once a minute every concurrent request
+   * for the busiest category misses together and each one runs the full
+   * multi-query build. This collapses them to one build per key per instance —
+   * the rest await the same promise.
+   */
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+
   constructor(
     private readonly redis: RedisService,
     private readonly cacheEngine: CacheEngineService,
@@ -26,13 +37,44 @@ export class CatalogCacheService {
       // Redis degraded / circuit OPEN — fall through to DB
     }
     this.cacheEngine.recordCacheAccess('product', false);
-    const value = await fetcher();
+
+    const pending = this.inFlight.get(fullKey);
+    if (pending) return pending as Promise<T>;
+
+    const build = (async () => {
+      const value = await fetcher();
+      try {
+        await this.redis.setJson(fullKey, value, ttlSeconds);
+      } catch {
+        // Never fail the request because a cache write failed
+      }
+      return value;
+    })().finally(() => {
+      // Cleared in `finally` so a failed build does not poison the key —
+      // the next caller retries rather than awaiting a rejected promise.
+      this.inFlight.delete(fullKey);
+    });
+
+    this.inFlight.set(fullKey, build);
+    return build;
+  }
+
+  /**
+   * Drops one cached entry.
+   *
+   * Namespace invalidation is a SCAN plus a delete loop, which is far too blunt
+   * for "a CMS editor changed the homepage" — that would evict every cached
+   * product listing too. This targets the single key that actually changed.
+   */
+  async invalidateKey(key: string) {
+    const fullKey = `${this.prefix}${key}`;
+    this.inFlight.delete(fullKey);
     try {
-      await this.redis.setJson(fullKey, value, ttlSeconds);
+      await this.redis.del(fullKey);
     } catch {
-      // Never fail the request because cache write failed
+      // A failed invalidation is a stale entry for at most one TTL, never an
+      // error the caller should have to handle.
     }
-    return value;
   }
 
   hashQuery(input: Record<string, unknown>): string {

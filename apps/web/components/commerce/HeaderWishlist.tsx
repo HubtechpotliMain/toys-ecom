@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Heart } from 'lucide-react';
 import { WishlistBadge } from '@/components/commerce/WishlistBadge';
 import { useWishlist } from '@/hooks/use-wishlist';
-import { tapMotion, headerMotion, headerEaseOut } from '@/lib/header-motion';
+import { headerMotion } from '@/lib/header-motion';
 import { cn } from '@/lib/utils';
 
 interface HeaderWishlistProps {
@@ -15,7 +14,6 @@ interface HeaderWishlistProps {
 
 export function HeaderWishlist({ className }: HeaderWishlistProps) {
   const { count } = useWishlist();
-  const reducedMotion = useReducedMotion();
   const prevCount = useRef(count);
   const [pulse, setPulse] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
@@ -47,20 +45,21 @@ export function HeaderWishlist({ className }: HeaderWishlistProps) {
       )}
       aria-label={`Wishlist${hasItems ? `, ${count} items` : ''}`}
     >
-      <motion.span
-        animate={
-          pulse && !reducedMotion
-            ? { scale: [1, 1.08, 1] }
-            : { scale: 1 }
-        }
-        transition={{ duration: headerMotion.delight, ease: headerEaseOut }}
-        className="flex items-center justify-center"
+      {/* Was a framer-motion span for a single 250ms pulse. The CSS keyframe
+          is equivalent, and motion-reduce handles the preference the
+          useReducedMotion() hook was reading. */}
+      <span
+        key={pulse ? 'pulse' : 'idle'}
+        className={cn(
+          'flex items-center justify-center',
+          pulse && 'animate-count-pulse motion-reduce:animate-none',
+        )}
       >
         <Heart
           className={cn('h-6 w-6 transition-colors duration-swift', hasItems && 'fill-joy-500 text-joy-600')}
           strokeWidth={1.75}
         />
-      </motion.span>
+      </span>
       <WishlistBadge visible={hasItems} />
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {hasItems ? `${count} items in wishlist` : 'Wishlist empty'}

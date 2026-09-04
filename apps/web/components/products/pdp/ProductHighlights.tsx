@@ -1,50 +1,47 @@
-'use client';
-
 import type { PdpContent } from '@repo/types';
-import { cn } from '@/lib/utils';
 
 interface ProductHighlightsProps {
   items: NonNullable<PdpContent['highlights']>;
 }
 
-// Render an icon: if it looks like an emoji (non-ASCII) use it directly,
-// otherwise fall back to a coloured spark dot.
-function HighlightIcon({ icon }: { icon?: string }) {
-  if (icon && /\p{Emoji}/u.test(icon)) {
-    return (
-      <span className="text-2xl leading-none" aria-hidden>
-        {icon}
-      </span>
-    );
-  }
-  return <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-spark-500" aria-hidden />;
-}
-
+/**
+ * Product highlights.
+ *
+ * Four bordered, shadowed cards for four short phrases was the single loudest
+ * "AI template" tell on the page — a card is a grouping device, and there was
+ * nothing here to group. A two-column list with a restrained marker carries
+ * exactly the same information and lets the product photography stay the
+ * loudest thing in the column.
+ */
 export function ProductHighlights({ items }: ProductHighlightsProps) {
   if (!items?.length) return null;
 
   return (
-    <section aria-label="Why kids love it">
-      <h2 className="mb-5 font-display text-lg font-bold text-surface-ink">Why Kids Love It</h2>
-      <div
-        className={cn(
-          'grid gap-3',
-          items.length <= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4',
-        )}
+    <section aria-labelledby="product-highlights">
+      <h2
+        id="product-highlights"
+        className="mb-4 text-xs font-semibold uppercase tracking-[0.1em] text-surface-ink-muted"
       >
+        Product highlights
+      </h2>
+      <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
         {items.map((item) => (
-          <div
-            key={item.title}
-            className="flex flex-col gap-2 rounded-xl border border-surface-ink/8 bg-white p-4 shadow-soft"
-          >
-            <HighlightIcon icon={item.icon} />
-            <p className="text-sm font-semibold leading-snug text-surface-ink">{item.title}</p>
-            {item.description && (
-              <p className="text-xs leading-relaxed text-surface-ink-muted">{item.description}</p>
-            )}
-          </div>
+          <li key={item.title} className="flex gap-2.5">
+            <span
+              className="mt-[0.55rem] h-1.5 w-1.5 shrink-0 rounded-full bg-spark-500"
+              aria-hidden
+            />
+            <span className="min-w-0">
+              <span className="text-sm font-medium leading-snug text-surface-ink">{item.title}</span>
+              {item.description ? (
+                <span className="block text-sm leading-relaxed text-surface-ink-muted">
+                  {item.description}
+                </span>
+              ) : null}
+            </span>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

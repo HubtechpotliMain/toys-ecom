@@ -405,13 +405,18 @@ export class OrdersService {
         reason: input.reason,
         adminId: input.actorType === 'admin' ? input.actorId : undefined,
       });
-      await this.inventoryLock.releaseForOrder(order.id);
+      // A captured order has already been confirmed, so commitForOrder consumed
+      // its reservation rows and sold the units out of available stock.
+      // releaseForOrder used to run here and find nothing to release, silently
+      // losing that inventory on every refunded order. restoreStockForOrder
+      // handles the committed case by restocking from order_items instead.
+      await this.inventoryLock.restoreStockForOrder(order.id);
       await this.repo.clearItemsReserved(order.id);
       await this.notifications.sendOrderCancelled(order.id);
       return;
     }
 
-    await this.inventoryLock.releaseForOrder(order.id);
+    await this.inventoryLock.restoreStockForOrder(order.id);
     await this.repo.clearItemsReserved(order.id);
     await this.engine.transition({
       orderId: order.id,

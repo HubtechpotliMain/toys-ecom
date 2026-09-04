@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
+import { HubTile, HubTileGrid } from '@/components/hub-tile';
 import { contentSectionsApi, ageGroupsApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { LayoutTemplate, Image, Users } from 'lucide-react';
@@ -58,23 +59,18 @@ export default function ContentHubPage() {
           </Button>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <HubTileGrid>
         {cards.map((c) => (
-          <Card key={c.label}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{c.label}</CardTitle>
-              <c.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-3xl font-bold">{c.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{c.sub}</p>
-              <Button variant="link" className="mt-2 h-auto px-0" asChild>
-                <Link href={c.href}>Manage →</Link>
-              </Button>
-            </CardContent>
-          </Card>
+          <HubTile
+            key={c.label}
+            label={c.label}
+            value={c.value}
+            hint={c.sub}
+            icon={c.icon}
+            href={c.href}
+          />
         ))}
-      </div>
+      </HubTileGrid>
     </>
   );
 }

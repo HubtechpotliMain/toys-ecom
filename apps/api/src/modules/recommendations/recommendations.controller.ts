@@ -6,6 +6,7 @@ import type { JwtPayload } from '../../common/decorators/current-user.decorator'
 import type { RecommendationBlock } from '@repo/types';
 import { RECOMMENDATION_BLOCKS } from '@repo/types';
 import { RecommendationsService } from './recommendations.service';
+import { clampLimit } from '../../common/utils/clamp-limit';
 
 @ApiTags('recommendations')
 @Controller('recommendations')
@@ -28,7 +29,7 @@ export class RecommendationsController {
       productId,
       userId: user?.sub,
       guestId,
-      limit: limit ? Number(limit) : 8,
+      limit: clampLimit(limit, 8, 24),
     });
   }
 }

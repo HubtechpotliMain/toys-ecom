@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { cmsApi } from '@/lib/api';
 import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
@@ -77,13 +76,10 @@ export function FooterNewsletter() {
                 color: FOOTER_COLORS.ink,
               }}
             />
-            <motion.button
+            <button
               type="submit"
               disabled={status === 'loading'}
-              whileHover={{ scale: 1.02 }}
-              whileFocus={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="relative h-12 w-full overflow-hidden text-sm font-bold tracking-wide text-white disabled:opacity-70"
+              className="relative h-12 w-full overflow-hidden text-sm font-bold tracking-wide text-white transition-transform duration-swift ease-delight hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 motion-reduce:transform-none"
               style={{
                 backgroundColor: FOOTER_COLORS.ink,
                 clipPath:
@@ -91,7 +87,7 @@ export function FooterNewsletter() {
               }}
             >
               {status === 'loading' ? 'Boarding…' : chrome.newsletterButtonLabel}
-            </motion.button>
+            </button>
             {status === 'success' ? (
               <p className="text-xs font-medium" style={{ color: FOOTER_COLORS.ink }}>
                 {chrome.newsletterSuccessMessage}

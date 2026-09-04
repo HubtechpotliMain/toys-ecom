@@ -64,6 +64,10 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string;
+  /** Stable key used to persist the expanded/collapsed state of the group. */
+  id: string;
+  /** Shown beside the group label and in the collapsed icon rail. */
+  icon: LucideIcon;
   items: NavItem[];
 }
 
@@ -74,6 +78,8 @@ export interface NavGroup {
 export const navigation: NavGroup[] = [
   {
     label: 'Dashboard',
+    id: 'dashboard',
+    icon: LayoutDashboard,
     items: [
       { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { title: 'Analytics Hub', href: '/analytics', icon: Activity, permission: 'analytics:read' },
@@ -87,6 +93,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Catalog Management',
+    id: 'catalog',
+    icon: Layers,
     items: [
       { title: 'Catalog Hub', href: '/catalog', icon: Layers, permission: 'plm:read' },
       { title: 'Product Types', href: '/catalog/product-types', icon: Puzzle, permission: 'plm:read' },
@@ -101,6 +109,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Product Management',
+    id: 'products',
+    icon: Package,
     items: [
       { title: 'Product Dashboard', href: '/product-dashboard', icon: LayoutDashboard },
       { title: 'Products', href: '/products', icon: Package },
@@ -122,6 +132,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Inventory',
+    id: 'inventory',
+    icon: Warehouse,
     items: [
       { title: 'Warehouses', href: '/warehouses', icon: Store, permission: 'warehouse:read' },
       { title: 'Stock', href: '/inventory', icon: Warehouse, permission: 'inventory:read' },
@@ -130,11 +142,12 @@ export const navigation: NavGroup[] = [
       { title: 'Purchase Orders', href: '/inventory/purchase-orders', icon: FileText, permission: 'inventory:write' },
       { title: 'Suppliers', href: '/inventory/suppliers', icon: Building2, permission: 'inventory:read' },
       { title: 'Barcode', href: '/inventory/barcode', icon: ScanBarcode, permission: 'inventory:read' },
-      { title: 'Fulfillment', href: '/fulfillment', icon: Package, permission: 'orders:ship' },
     ],
   },
   {
     label: 'Orders',
+    id: 'orders',
+    icon: ShoppingCart,
     items: [
       { title: 'Orders', href: '/orders', icon: ShoppingCart, permission: 'orders:read' },
       { title: 'Returns', href: '/returns', icon: FileDown, permission: 'orders:return' },
@@ -146,6 +159,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Customers',
+    id: 'customers',
+    icon: Users,
     items: [
       { title: 'Customers', href: '/customers', icon: Users },
       { title: 'Customer Groups', href: '/customers/groups', icon: Users },
@@ -160,6 +175,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Marketing',
+    id: 'marketing',
+    icon: Megaphone,
     items: [
       { title: 'Marketing Hub', href: '/marketing', icon: Megaphone, permission: 'marketing:read' },
       { title: 'Coupons', href: '/marketing/coupons', icon: Ticket, permission: 'marketing:read' },
@@ -175,11 +192,12 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'AI Platform',
+    id: 'ai',
+    icon: Sparkles,
     items: [
       { title: 'AI Dashboard', href: '/ai', icon: Sparkles, permission: 'ai:read' },
       { title: 'AI SEO', href: '/bulk-ai-seo', icon: Search, permission: 'ai:seo:write' },
-      { title: 'AI Product Generator', href: '/ai/services', icon: Sparkles, permission: 'ai:write' },
-      { title: 'AI Assistant', href: '/ai/services', icon: MessageSquare, permission: 'ai:write' },
+      { title: 'AI Services', href: '/ai/services', icon: MessageSquare, permission: 'ai:write' },
       { title: 'AI Analytics', href: '/ai/analytics', icon: BarChart3, permission: 'ai:analytics' },
       { title: 'Prompt Library', href: '/ai/prompts', icon: FileText, permission: 'ai:prompt' },
       { title: 'AI Jobs', href: '/ai/jobs', icon: ListOrdered, permission: 'ai:read' },
@@ -187,6 +205,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Search Engine',
+    id: 'search',
+    icon: ScanSearch,
     items: [
       { title: 'Search Analytics', href: '/search-platform', icon: ScanSearch, permission: 'search:read' },
       { title: 'Synonyms', href: '/search-platform/synonyms', icon: Tag, permission: 'search:write' },
@@ -197,6 +217,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Content',
+    id: 'content',
+    icon: LayoutTemplate,
     items: [
       { title: 'CMS Hub', href: '/cms', icon: LayoutTemplate, permission: 'cms:read' },
       { title: 'Pages', href: '/cms/pages', icon: FileText, permission: 'cms:read' },
@@ -218,16 +240,18 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'Sales',
+    id: 'sales',
+    icon: CircleDollarSign,
     items: [
-      { title: 'Classic Reports', href: '/reports', icon: BarChart3 },
       { title: 'Revenue', href: '/analytics/sales', icon: CircleDollarSign, permission: 'analytics:read' },
-      { title: 'Tax', href: '/settings/tax', icon: Receipt },
       { title: 'Payouts', href: '/sales/payouts', icon: CircleDollarSign },
       { title: 'Coupons (legacy)', href: '/coupons', icon: Ticket },
     ],
   },
   {
     label: 'Settings',
+    id: 'settings',
+    icon: Settings,
     items: [
       { title: 'General', href: '/settings', icon: Settings },
       { title: 'Shipping', href: '/settings/shipping', icon: Truck },
@@ -245,6 +269,8 @@ export const navigation: NavGroup[] = [
   },
   {
     label: 'System',
+    id: 'system',
+    icon: Activity,
     items: [
       { title: 'Performance Hub', href: '/performance', icon: Activity, permission: 'performance:read' },
       { title: 'Cache Platform', href: '/performance/cache', icon: Boxes, permission: 'performance:read' },
@@ -274,4 +300,104 @@ export function canAccessNavItem(
   if (!item.permission) return true;
   if (role === 'super_admin') return true;
   return permissions.includes(item.permission);
+}
+
+/** Every permitted nav item, flattened, with its owning group. */
+export function flattenNavigation(
+  permissions: string[],
+  role?: string,
+): Array<NavItem & { group: string; groupId: string }> {
+  const out: Array<NavItem & { group: string; groupId: string }> = [];
+  for (const group of navigation) {
+    for (const item of group.items) {
+      if (canAccessNavItem(item, permissions, role)) {
+        out.push({ ...item, group: group.label, groupId: group.id });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Longest-prefix match so a detail route (`/products/abc`) still resolves to
+ * the `Products` entry rather than falling through to nothing.
+ */
+export function findNavMatch(
+  pathname: string,
+): { group: NavGroup; item: NavItem } | null {
+  let best: { group: NavGroup; item: NavItem } | null = null;
+  let bestLength = -1;
+  for (const group of navigation) {
+    for (const item of group.items) {
+      const exact = pathname === item.href;
+      const nested = pathname.startsWith(`${item.href}/`);
+      if (!exact && !nested) continue;
+      if (item.href.length > bestLength) {
+        bestLength = item.href.length;
+        best = { group, item };
+      }
+    }
+  }
+  return best;
+}
+
+export interface Crumb {
+  label: string;
+  href?: string;
+}
+
+const CRUMB_LABEL_OVERRIDES: Record<string, string> = {
+  new: 'New',
+  edit: 'Edit',
+  preview: 'Preview',
+};
+
+function titleiseSegment(segment: string): string {
+  if (CRUMB_LABEL_OVERRIDES[segment]) return CRUMB_LABEL_OVERRIDES[segment]!;
+  // Opaque ids (uuid, cuid, numeric) read as noise in a breadcrumb.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}/i.test(segment) || /^\d+$/.test(segment)) return 'Detail';
+  if (segment.length > 20 && !segment.includes('-')) return 'Detail';
+  return segment
+    .split('-')
+    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
+
+/**
+ * Breadcrumbs for the topbar: group → registered page → any extra path
+ * segments beyond the registered route.
+ */
+export function buildBreadcrumbs(pathname: string): Crumb[] {
+  const match = findNavMatch(pathname);
+  if (!match) {
+    const segments = pathname.split('/').filter(Boolean);
+    return segments.map((segment, i) => ({
+      label: titleiseSegment(segment),
+      href: i < segments.length - 1 ? `/${segments.slice(0, i + 1).join('/')}` : undefined,
+    }));
+  }
+
+  const crumbs: Crumb[] = [];
+  // "Dashboard › Dashboard" reads as a bug, so a group whose name repeats the
+  // page it owns contributes nothing.
+  if (match.group.label.toLowerCase() !== match.item.title.toLowerCase()) {
+    crumbs.push({ label: match.group.label });
+  }
+  crumbs.push({
+    label: match.item.title,
+    href: pathname === match.item.href ? undefined : match.item.href,
+  });
+
+  const rest = pathname.slice(match.item.href.length).split('/').filter(Boolean);
+  rest.forEach((segment, i) => {
+    crumbs.push({
+      label: titleiseSegment(segment),
+      href:
+        i < rest.length - 1
+          ? `${match.item.href}/${rest.slice(0, i + 1).join('/')}`
+          : undefined,
+    });
+  });
+
+  return crumbs;
 }

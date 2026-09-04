@@ -37,7 +37,12 @@ export class SettingsService {
     return flags;
   }
 
-  upsertFlag(data: Record<string, unknown>) {
-    return this.repo.upsertFlag(data as never);
+  async upsertFlag(data: Record<string, unknown>) {
+    const row = await this.repo.upsertFlag(data as never);
+    // getFeatureFlags caches for CACHE_TTL.MEDIUM and this had no invalidation
+    // at all, so a flag flipped to switch off a broken feature stayed inactive
+    // for up to five minutes — which is most of an incident.
+    await this.redis.del('feature-flags');
+    return row;
   }
 }

@@ -88,6 +88,15 @@ export class SeoRepository {
     return this.db.select().from(redirects).where(eq(redirects.fromPath, fromPath)).limit(1);
   }
 
+  /** Used before an update or delete, to invalidate the cache key of the path being replaced. */
+  findRedirectById(id: string) {
+    return this.db
+      .select({ id: redirects.id, fromPath: redirects.fromPath })
+      .from(redirects)
+      .where(eq(redirects.id, id))
+      .limit(1);
+  }
+
   createRedirect(d: typeof redirects.$inferInsert) {
     return this.db.insert(redirects).values(d).returning();
   }

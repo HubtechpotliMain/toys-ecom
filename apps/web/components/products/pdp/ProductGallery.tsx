@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight, Expand, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Expand, ImageOff, Play } from 'lucide-react';
 import { Dialog, DialogContent } from '@repo/ui/dialog';
 import type { ProductImageDetail, ProductVideo } from '@repo/types';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,12 @@ interface ProductGalleryProps {
   images: ProductImageDetail[];
   videos?: ProductVideo[];
   discount?: number | null;
+  /**
+   * Media id the hero should jump to. Supplied by the variant selector: when
+   * the shopper picks a colour the hero moves to that colour's primary photo.
+   * Null means "leave the hero alone" (variant owns no image of its own).
+   */
+  focusMediaId?: string | null;
 }
 
 type Slide =
@@ -23,26 +29,31 @@ type Slide =
 /**
  * Product media gallery.
  *
- * State model — deliberately minimal, so a variant change can never leave the
- * gallery inconsistent for even one render:
+ * State model — three separate concepts, deliberately never collapsed:
  *
- *   props.images (already resolved for the selected variant)
- *        ↓ useMemo
- *   slides[]                        ← keyed by stable media id
- *        ↓ derive (no effect, no setState)
- *   activeIndex = indexOf(activeId), falling back to 0
+ *   images/videos  the COMPLETE product gallery. Every variant's photos, always.
+ *                  Selecting a colour does not remove anything from here.
+ *   activeId       which slide is showing. The only navigation state.
+ *   focusMediaId   where the *variant selector* wants the hero to be.
  *
- * `activeId` is the ONLY navigation state. When the media set changes the
- * active index is re-derived in the same render: if the previously viewed
- * media is still present it stays selected, otherwise the gallery snaps to the
- * first slide. There is no effect that "corrects" the index afterwards, so
- * there is no intermediate frame showing the previous variant's photo.
+ * `activeIndex` is derived from `activeId` in the same render, so a media set
+ * that changes identity can never leave the index pointing outside the array.
+ * `focusMediaId` is applied during render (React's documented "adjust state
+ * when a prop changes" pattern) rather than from an effect, so a swatch click
+ * never produces a frame where the swatch and the hero disagree — and never
+ * scrolls the page.
  *
  * Every slide stays mounted in a translated track rather than being swapped
  * through an unmount/mount transition — that is what used to flash white
  * between swipes while the incoming <Image> decoded.
  */
-export function ProductGallery({ name, images, videos = [], discount }: ProductGalleryProps) {
+export function ProductGallery({
+  name,
+  images,
+  videos = [],
+  discount,
+  focusMediaId = null,
+}: ProductGalleryProps) {
   const slides = useMemo<Slide[]>(
     () => [
       ...images.map((img) => ({
@@ -62,10 +73,26 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
     [images, videos, name],
   );
 
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(focusMediaId);
   const [fullscreen, setFullscreen] = useState(false);
   const [zooming, setZooming] = useState(false);
   const [dragX, setDragX] = useState(0);
+  // Media whose <img> fired onError — a dead CDN URL used to leave a silent
+  // white square with no explanation, indistinguishable from a slow load.
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const markFailed = useCallback(
+    (id: string) => setFailed((prev) => (prev.has(id) ? prev : new Set(prev).add(id))),
+    [],
+  );
+
+  // Follow the variant selector. Compared against the last focus we honoured,
+  // not against activeId — so the shopper stays free to browse other colours'
+  // thumbnails afterwards without the gallery yanking them back.
+  const [lastFocus, setLastFocus] = useState<string | null>(focusMediaId);
+  if (focusMediaId !== lastFocus) {
+    setLastFocus(focusMediaId);
+    if (focusMediaId) setActiveId(focusMediaId);
+  }
 
   // Derived, never stored: an id that no longer exists resolves to slide 0.
   const activeIndex = useMemo(
@@ -166,7 +193,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
 
   const thumbRail = (
     <div
-      className="flex gap-2 overflow-x-auto pb-1 lg:w-20 lg:shrink-0 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0"
+      className="flex gap-2.5 overflow-x-auto pb-1 lg:w-[4.5rem] lg:shrink-0 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0"
       role="tablist"
       aria-label="Product images"
     >
@@ -181,9 +208,11 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
           }
           onClick={() => setActiveId(slide.id)}
           className={cn(
-            'relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-surface-mist transition-colors lg:h-20 lg:w-20',
+            'relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-white transition-colors lg:h-[4.5rem] lg:w-[4.5rem]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-1',
-            activeIndex === i ? 'border-spark-500' : 'border-transparent hover:border-surface-ink/20',
+            activeIndex === i
+              ? 'border-spark-500 ring-1 ring-spark-500'
+              : 'border-surface-ink/10 hover:border-surface-ink/30',
           )}
         >
           {slide.kind === 'video' && !slide.thumbnailUrl ? (
@@ -214,7 +243,7 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
     <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start">
       <div className="flex-1 space-y-3">
         <div
-          className="group relative -mx-4 aspect-square touch-pan-y overflow-hidden bg-white md:mx-0 md:rounded-2xl md:bg-surface-mist"
+          className="group relative -mx-4 aspect-square touch-pan-y overflow-hidden bg-white md:mx-0 md:rounded-xl md:border md:border-surface-ink/8"
           onMouseEnter={() => setZooming(true)}
           onMouseLeave={() => setZooming(false)}
           onTouchStart={handleTouchStart}
@@ -264,11 +293,17 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
                         </span>
                       </a>
                     </div>
+                  ) : failed.has(slide.id) ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-1 bg-surface-mist px-6 text-center">
+                      <ImageOff className="h-6 w-6 text-surface-ink-muted" aria-hidden />
+                      <p className="text-xs text-surface-ink-muted">This image could not be loaded</p>
+                    </div>
                   ) : (
                     <Image
                       src={slide.url}
                       alt={slide.alt}
                       fill
+                      onError={() => markFailed(slide.id)}
                       // First slide is the LCP candidate; its immediate
                       // neighbours are preloaded so a swipe never waits on a
                       // network round trip. The rest stay lazy.
@@ -362,7 +397,12 @@ export function ProductGallery({ name, images, videos = [], discount }: ProductG
 
       <Dialog open={fullscreen} onOpenChange={setFullscreen}>
         <DialogContent className="max-w-5xl bg-surface-cloud p-0">
-          <div className="relative aspect-square w-full">
+          <div
+            className="relative aspect-square w-full touch-pan-y"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+          >
             {current?.kind === 'image' ? (
               <Image
                 src={current.url}

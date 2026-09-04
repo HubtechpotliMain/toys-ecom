@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, OptionalAuth, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -18,11 +18,14 @@ export class CmsController {
 
   // ─── Public (legacy + experience) ──────────────────────────────────────────
 
-  @Public() @Get('homepage') homepage() { return this.cms.getHomepageData(); }
-  @Public() @Get('homepage/categories') homepageCategories() { return this.cms.getShopByCategory(); }
-  @Public() @Get('homepage/header-category-navigation') headerCategoryNavigation() { return this.cms.getHeaderCategoryNavigation(); }
-  @Public() @Get('homepage/trusted-brands') homepageTrustedBrands() { return this.cms.getTrustedBrands(); }
-  @Public() @Get('homepage/choose-your-adventure') homepageAdventure() { return this.cms.getChooseYourAdventure(); }
+  // Identical for every visitor and rebuilt from ~35 queries, yet this
+  // controller had no Cache-Control anywhere. The listing routes in
+  // CatalogController already set s-maxage; these are no less shareable.
+  @Public() @Get('homepage') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepage() { return this.cms.getHomepageData(); }
+  @Public() @Get('homepage/categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepageCategories() { return this.cms.getShopByCategory(); }
+  @Public() @Get('homepage/header-category-navigation') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') headerCategoryNavigation() { return this.cms.getHeaderCategoryNavigation(); }
+  @Public() @Get('homepage/trusted-brands') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepageTrustedBrands() { return this.cms.getTrustedBrands(); }
+  @Public() @Get('homepage/choose-your-adventure') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepageAdventure() { return this.cms.getChooseYourAdventure(); }
   @Public() @Get('homepage/announcement-bar') publicAnnouncementBar() { return this.cms.listPublicAnnouncementItems(); }
 
   @Public()

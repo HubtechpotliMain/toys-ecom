@@ -2,7 +2,6 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/c
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { createReadStream, existsSync } from 'fs';
 import { join } from 'path';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
@@ -124,13 +123,13 @@ export class OrdersController {
   @Get(':id/invoice')
   async invoice(@CurrentUser() user: JwtPayload, @Param('id') id: string, @Res() res: Response) {
     await this.orders.getOrderDetail(id, user.sub);
-    const inv = await this.invoices.getForOrder(id);
-    if (!inv?.pdfUrl) throw new Error('Invoice not found');
-    const filePath = join(process.cwd(), inv.pdfUrl.replace(/^\//, ''));
-    if (!existsSync(filePath)) throw new Error('Invoice file not found');
+    // Invoices live in R2, not on this instance's disk — see InvoiceService.
+    const { buffer, invoiceNumber } = await this.invoices.getPdfBuffer(id);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.pdf"`);
-    createReadStream(filePath).pipe(res);
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="${invoiceNumber}.pdf"`);
+    res.end(buffer);
   }
   @Get(':id') detail(@CurrentUser() user: JwtPayload, @Param('id') id: string) { return this.orders.getOrderDetail(id, user.sub); }
 }
@@ -232,13 +231,12 @@ export class OrdersAdminController {
     // Admin path — no userId ownership check, unlike the customer-facing
     // GET /orders/:id/invoice above which scopes to the requesting customer.
     await this.orders.getOrderDetail(id);
-    const inv = await this.invoices.getForOrder(id);
-    if (!inv?.pdfUrl) throw new Error('Invoice not found');
-    const filePath = join(process.cwd(), inv.pdfUrl.replace(/^\//, ''));
-    if (!existsSync(filePath)) throw new Error('Invoice file not found');
+    const { buffer, invoiceNumber } = await this.invoices.getPdfBuffer(id);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.pdf"`);
-    createReadStream(filePath).pipe(res);
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="${invoiceNumber}.pdf"`);
+    res.end(buffer);
   }
 
   @RequirePermissions('orders:update')

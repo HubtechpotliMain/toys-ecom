@@ -18,8 +18,10 @@ export function DashboardMain({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        'mx-auto w-full min-w-0 p-6 lg:p-8',
-        wizard ? 'max-w-none' : 'container max-w-7xl',
+        'mx-auto w-full min-w-0 px-6 py-6 xl:px-8',
+        // Wide desktops get the extra columns; the cap keeps line lengths and
+        // table rows readable instead of stretching to 2560px.
+        wizard ? 'max-w-none' : 'max-w-[1600px]',
       )}
     >
       {children}

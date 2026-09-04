@@ -1,50 +1,52 @@
-import type { Request, Response, NextFunction } from 'express';
-import { createGzip } from 'zlib';
+import type { Request, Response } from 'express';
+import compression from 'compression';
 
-const MIN_COMPRESS_BYTES = 1024;
+/**
+ * Response compression.
+ *
+ * This used to be a hand-rolled gzip middleware that replaced `res.write` with
+ * a function pushing every chunk into an array and returning `true`, flushing
+ * only inside `res.end`. That silently broke every streaming response in the
+ * API:
+ *
+ *   - The SSE endpoint (notifications.controller.ts) calls `res.flushHeaders()`
+ *     and then `res.write()` on an interval, and never calls `res.end` for the
+ *     life of the connection. Every browser sends `Accept-Encoding: gzip`, so
+ *     the middleware always engaged, and every event accumulated in a buffer
+ *     that was never sent. Clients received headers and then nothing, forever,
+ *     while the buffer grew per connection.
+ *   - Invoice PDF downloads were fully materialised in heap before being sent.
+ *   - Backpressure was discarded (`write` always returned `true`), and the
+ *     `encoding` / `callback` arguments of `write`/`end` were dropped.
+ *   - No `Vary: Accept-Encoding` was set, so a shared cache in front of the API
+ *     could serve a gzipped body to a client that never asked for one — and the
+ *     catalog controller does set `s-maxage`, so a shared cache is intended.
+ *
+ * The `compression` package handles all of that correctly, including Brotli
+ * when the client advertises it, and honours `res.flush()` so streaming works.
+ */
 
-/** Lightweight gzip compression for JSON/text responses */
-export function compressionMiddleware(req: Request, res: Response, next: NextFunction) {
-  const accept = req.headers['accept-encoding'] ?? '';
-  if (!accept.includes('gzip')) {
-    next();
-    return;
-  }
+/** Content types that must reach the client unbuffered, chunk by chunk. */
+const STREAMING_TYPES = ['text/event-stream'];
 
-  const originalWrite = res.write.bind(res);
-  const originalEnd = res.end.bind(res);
-  const chunks: Buffer[] = [];
+const shouldCompress = (req: Request, res: Response): boolean => {
+  const contentType = String(res.getHeader('content-type') ?? '');
+  if (STREAMING_TYPES.some((type) => contentType.includes(type))) return false;
 
-  res.write = ((chunk: unknown, ...args: unknown[]) => {
-    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-    return true;
-  }) as typeof res.write;
+  // Lets a route opt out explicitly, and is also the standard signal to
+  // intermediary proxies not to re-encode a streaming body.
+  const cacheControl = String(res.getHeader('cache-control') ?? '');
+  if (cacheControl.includes('no-transform')) return false;
 
-  res.end = ((chunk?: unknown, ...args: unknown[]) => {
-    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-    const body = Buffer.concat(chunks);
-    const contentType = String(res.getHeader('content-type') ?? '');
-    const compressible =
-      contentType.includes('json') ||
-      contentType.includes('text') ||
-      contentType.includes('javascript');
+  // Already encoded upstream (e.g. a proxied or pre-compressed asset).
+  if (res.getHeader('content-encoding')) return false;
 
-    if (body.length >= MIN_COMPRESS_BYTES && compressible) {
-      const gzip = createGzip();
-      res.setHeader('Content-Encoding', 'gzip');
-      res.removeHeader('Content-Length');
-      gzip.end(body);
-      gzip.on('data', (data) => originalWrite(data));
-      gzip.on('end', () => originalEnd());
-      gzip.on('error', () => {
-        res.removeHeader('Content-Encoding');
-        originalEnd(body);
-      });
-      return res;
-    }
+  return compression.filter(req, res);
+};
 
-    return originalEnd(body);
-  }) as typeof res.end;
-
-  next();
-}
+export const compressionMiddleware = compression({
+  // Below roughly one MTU, compression costs more CPU and latency than the
+  // bytes it saves.
+  threshold: 1024,
+  filter: shouldCompress,
+});

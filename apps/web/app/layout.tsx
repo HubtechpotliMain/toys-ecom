@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
-import { Cormorant_Garamond, Inter, Manrope, Playfair_Display, Roboto } from 'next/font/google';
+import { Cormorant_Garamond, Inter, Manrope, Roboto } from 'next/font/google';
 import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
 import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter';
@@ -26,12 +26,15 @@ const inter = Inter({
   preload: true,
   adjustFontFallback: true,
 });
+// Not preloaded: this face only appears on the filter drawer and sort control,
+// never above the fold, so preloading it made three weights compete with the
+// LCP image for connection and bandwidth on every page.
 const marketplace = Roboto({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-marketplace',
   display: 'swap',
-  preload: true,
+  preload: false,
   adjustFontFallback: true,
 });
 const signature = Cormorant_Garamond({
@@ -42,14 +45,6 @@ const signature = Cormorant_Garamond({
   display: 'swap',
   preload: false,
   adjustFontFallback: true,
-});
-const signatureFallback = Playfair_Display({
-  subsets: ['latin'],
-  weight: ['500'],
-  style: ['italic'],
-  variable: '--font-signature-fallback',
-  display: 'swap',
-  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -98,7 +93,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <JsonLd data={homepageGraphJsonLd()} />
       </head>
       <body
-        className={`${display.variable} ${inter.variable} ${marketplace.variable} ${signature.variable} ${signatureFallback.variable} min-h-screen font-sans antialiased`}
+        className={`${display.variable} ${inter.variable} ${marketplace.variable} ${signature.variable} min-h-screen font-sans antialiased`}
       >
         {/* Google Tag Manager — deferred until after hydration to avoid render-blocking */}
         <Script

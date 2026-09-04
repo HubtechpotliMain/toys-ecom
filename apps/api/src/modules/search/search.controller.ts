@@ -17,6 +17,7 @@ import { SearchService } from './search.service';
 import { IsBoolean, IsNumber, IsOptional, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { SearchFilters, SearchSort } from './search.constants';
+import { clampLimit } from '../../common/utils/clamp-limit';
 
 class SearchQueryDto {
   @IsString()
@@ -115,7 +116,7 @@ export class SearchController {
   @Get('search/trending')
   @ApiOperation({ summary: 'Trending search queries' })
   async trending(@Query('limit') limit = '10') {
-    const rows = await this.search.getTrending(+limit);
+    const rows = await this.search.getTrending(clampLimit(limit, 10, 50));
     return { trending: rows.map((r) => r.query) };
   }
 

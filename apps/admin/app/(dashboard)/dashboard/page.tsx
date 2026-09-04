@@ -32,7 +32,7 @@ function RevenueChartPanel() {
   );
 
   return (
-    <Card className="mb-8">
+    <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div>
           <CardTitle className="text-base font-semibold">Revenue</CardTitle>
@@ -76,27 +76,34 @@ export default function DashboardPage() {
     <>
       <PageHeader title="Dashboard" description="Overview of your store performance" />
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 grid-cols-4">
         <DashboardRevenueWidget />
         <DashboardOrdersWidget />
         <DashboardCustomersWidget />
         <DashboardProductsWidget />
       </div>
 
-      <RevenueChartPanel />
-
-      <div className="mb-8 grid gap-4 sm:grid-cols-2">
-        <DashboardPendingOrdersWidget />
-        <DashboardLowStockWidget />
+      {/* Chart carries the trend; the two operational counters sit beside it so
+          the fold shows performance and today's work at the same time. */}
+      <div className="mb-6 grid gap-4 grid-cols-3">
+        <div className="col-span-2">
+          <RevenueChartPanel />
+        </div>
+        <div className="grid content-start gap-4">
+          <DashboardPendingOrdersWidget />
+          <DashboardLowStockWidget />
+        </div>
       </div>
 
-      <div className="mb-8">
+      <div className="mb-6">
         <DashboardRecentOrdersWidget />
       </div>
 
       <section>
-        <h2 className="mb-4 text-base font-semibold text-foreground">Quick actions</h2>
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Quick actions
+        </h2>
+        <div className="grid gap-3 grid-cols-3">
           <QuickActionTile href="/products/new" label="Add Product" icon={Plus} />
           <QuickActionTile href="/brands/new" label="Add Brand" icon={Tag} />
           <QuickActionTile href="/categories/new" label="Add Category" icon={FolderTree} />

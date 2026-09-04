@@ -1,15 +1,38 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { HeaderDesktop } from '@/components/layout/HeaderDesktop';
 import { HeaderMobileTopBar, HeaderMobileSearchBar } from '@/components/layout/HeaderMobile';
 import { MobileInnerHeader } from '@/components/layout/MobileInnerHeader';
-import { CategoryNavigation } from '@/components/layout/CategoryNavigation';
 import { PromoStrip } from '@/components/layout/PromoStrip';
-import { MobileNavHost } from '@/components/layout/mobile-nav/MobileNavHost';
-import { LocationModal } from '@/components/layout/LocationModal';
 import { LocationAutoPrefill } from '@/components/layout/LocationAutoPrefill';
+
+/**
+ * The mega-menu tree and the mobile nav render on the homepage only, but they
+ * were imported statically — so roughly 865 lines across AllCategoriesMegaMenu,
+ * CategoryMegaMenu, DesktopMegaMenu, StationDirectoryPanel,
+ * FeaturedJourneyPanel and PlatformCard, plus the framer-motion they pull in,
+ * shipped in the shared layout chunk of every route. A PDP, a category page,
+ * the cart and checkout all downloaded and parsed a menu that can never appear
+ * on them.
+ *
+ * ssr: false because none of this is in the initial paint — the mega menu opens
+ * on hover or tap, and the mobile nav on a button press.
+ */
+const CategoryNavigation = dynamic(
+  () => import('@/components/layout/CategoryNavigation').then((m) => m.CategoryNavigation),
+  { ssr: false },
+);
+const MobileNavHost = dynamic(
+  () => import('@/components/layout/mobile-nav/MobileNavHost').then((m) => m.MobileNavHost),
+  { ssr: false },
+);
+const LocationModal = dynamic(
+  () => import('@/components/layout/LocationModal').then((m) => m.LocationModal),
+  { ssr: false },
+);
 import type { CategoryNode } from '@/lib/api-types';
 
 /**

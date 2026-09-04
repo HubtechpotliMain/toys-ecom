@@ -7,6 +7,8 @@ import { QueueService } from '../../queue/queue.module';
 import { QUEUE_NAMES } from '../../common/constants';
 import { generateSecureToken } from '@repo/utils';
 
+const INLINE_FALLBACK_CONCURRENCY = 2;
+
 const VARIANT_SIZES: Array<{ type: string; width: number; format?: 'webp' | 'avif' }> = [
   { type: 'thumbnail', width: 150 },
   { type: 'small', width: 320 },
@@ -18,6 +20,10 @@ const VARIANT_SIZES: Array<{ type: string; width: number; format?: 'webp' | 'avi
 
 @Injectable()
 export class MediaProcessingService {
+  /** Cap on concurrent inline (Redis-down) image processing across this process. */
+  private static inlineInFlight = 0;
+  private static inlineQueue: Promise<unknown> = Promise.resolve();
+
   private readonly logger = new Logger(MediaProcessingService.name);
 
   constructor(
@@ -43,9 +49,36 @@ export class MediaProcessingService {
       jobId: job!.id,
     });
     if (!queued) {
-      await this.processAsset(assetId, job!.id);
+      // Redis is unavailable, so there is no worker to hand this to. Processing
+      // one image is ~8 sharp encodes including AVIF, which is seconds of pegged
+      // CPU on the same event loop that serves customer requests — a bulk upload
+      // of 50 files would stall the whole instance. Run it inline (better than
+      // losing the variants) but never more than a couple at a time.
+      this.logger.warn(
+        `MEDIA_PROCESS enqueue failed for asset ${assetId} — processing inline with bounded concurrency`,
+      );
+      void this.runInline(assetId, job!.id);
     }
     return job;
+  }
+
+  /** Serialises inline fallback work so a burst cannot starve the event loop. */
+  private async runInline(assetId: string, jobId: string) {
+    while (MediaProcessingService.inlineInFlight >= INLINE_FALLBACK_CONCURRENCY) {
+      await MediaProcessingService.inlineQueue;
+    }
+    MediaProcessingService.inlineInFlight += 1;
+    const task = this.processAsset(assetId, jobId)
+      .catch((err) =>
+        this.logger.error(
+          `Inline media processing failed for asset ${assetId}: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+      )
+      .finally(() => {
+        MediaProcessingService.inlineInFlight -= 1;
+      });
+    MediaProcessingService.inlineQueue = task;
+    return task;
   }
 
   async processAsset(assetId: string, jobId: string) {
