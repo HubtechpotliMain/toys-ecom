@@ -59,6 +59,24 @@ export class CatalogCacheService {
     return build;
   }
 
+  /**
+   * Drops one cached entry.
+   *
+   * Namespace invalidation is a SCAN plus a delete loop, which is far too blunt
+   * for "a CMS editor changed the homepage" — that would evict every cached
+   * product listing too. This targets the single key that actually changed.
+   */
+  async invalidateKey(key: string) {
+    const fullKey = `${this.prefix}${key}`;
+    this.inFlight.delete(fullKey);
+    try {
+      await this.redis.del(fullKey);
+    } catch {
+      // A failed invalidation is a stale entry for at most one TTL, never an
+      // error the caller should have to handle.
+    }
+  }
+
   hashQuery(input: Record<string, unknown>): string {
     return createHash('sha256').update(JSON.stringify(input)).digest('hex').slice(0, 24);
   }

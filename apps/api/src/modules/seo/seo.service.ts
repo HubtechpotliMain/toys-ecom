@@ -92,16 +92,43 @@ export class SeoService {
     return this.repo.listRedirects(page, limit);
   }
 
-  createRedirect(data: Record<string, unknown>) {
-    return this.repo.createRedirect(data as never);
+  /**
+   * Redirect writes must clear the resolved cache.
+   *
+   * `resolveRedirect` caches for CACHE_TTL.LONG (an hour) and `invalidateCache`
+   * only ever cleared `seo:meta:` and `seo:full:` — so editing or deleting a
+   * redirect left the old 301 serving for up to an hour, which for a redirect
+   * pointing somewhere wrong is an hour of misrouted traffic and lost link
+   * equity.
+   */
+  private async invalidateRedirect(fromPath?: string | null) {
+    if (!fromPath) return;
+    await this.redis.del(`seo:redir:${fromPath}`).catch(() => null);
   }
 
-  updateRedirect(id: string, data: Record<string, unknown>) {
-    return this.repo.updateRedirect(id, data as never);
+  async createRedirect(data: Record<string, unknown>) {
+    const rows = await this.repo.createRedirect(data as never);
+    await this.invalidateRedirect(data.fromPath as string | undefined);
+    return rows;
   }
 
-  deleteRedirect(id: string) {
-    return this.repo.deleteRedirect(id);
+  async updateRedirect(id: string, data: Record<string, unknown>) {
+    // Clear both paths: the row may be moving from one fromPath to another, and
+    // the old key would otherwise keep serving the previous destination.
+    const [existing] = await this.repo.findRedirectById(id);
+    const rows = await this.repo.updateRedirect(id, data as never);
+    await Promise.all([
+      this.invalidateRedirect(existing?.fromPath),
+      this.invalidateRedirect(data.fromPath as string | undefined),
+    ]);
+    return rows;
+  }
+
+  async deleteRedirect(id: string) {
+    const [existing] = await this.repo.findRedirectById(id);
+    const result = await this.repo.deleteRedirect(id);
+    await this.invalidateRedirect(existing?.fromPath);
+    return result;
   }
 
   // ─── Slug Manager ───────────────────────────────────────────────────────────

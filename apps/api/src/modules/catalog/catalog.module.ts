@@ -26,6 +26,6 @@ import { PimModule } from '../pim/pim.module';
   ],
   controllers: [CatalogController],
   providers: [CatalogService, CatalogRepository, CatalogCacheService, ProductViewTrackingService],
-  exports: [CatalogService, CatalogRepository],
+  exports: [CatalogService, CatalogRepository, CatalogCacheService],
 })
 export class CatalogModule {}

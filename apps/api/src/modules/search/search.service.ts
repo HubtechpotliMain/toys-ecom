@@ -172,18 +172,29 @@ export class SearchService implements OnModuleInit {
 
     // Multi-index entity search (categories, brands, collections, blogs)
     const qLower = query.toLowerCase();
-    const [meiliCategories, meiliBrands, meiliCollections, meiliBlogs, allCategories, allBrands] =
+    // trending was a second, sequential round-trip after the analytics write
+    // below; it shares no data with any of this, so it belongs in this batch.
+    const [meiliCategories, meiliBrands, meiliCollections, meiliBlogs, trending] =
       await Promise.all([
         this.searchIndexSafe(SEARCH_INDEXES.categories, query, 5).catch(() => []),
         this.searchIndexSafe(SEARCH_INDEXES.brands, query, 5).catch(() => []),
         this.searchIndexSafe(SEARCH_INDEXES.collections, query, 5).catch(() => []),
         this.searchIndexSafe(SEARCH_INDEXES.blogs, query, 3).catch(() => []),
-        this.catalog.listCategories(),
-        this.catalog.listBrands().catch((err) => {
-          console.error('[search] listBrands failed', err);
-          return [];
-        }),
+        this.analytics.getTrending(5),
       ]);
+
+    // These two read entire tables and are only ever used as a fallback for a
+    // Meilisearch index that returned nothing — but they used to sit
+    // unconditionally in the batch above, so every search paid for both.
+    const [allCategories, allBrands] = await Promise.all([
+      meiliCategories.length > 0 ? Promise.resolve([]) : this.catalog.listCategories(),
+      meiliBrands.length > 0
+        ? Promise.resolve([])
+        : this.catalog.listBrands().catch((err) => {
+            console.error('[search] listBrands failed', err);
+            return [];
+          }),
+    ]);
 
     const categories =
       meiliCategories.length > 0
@@ -219,15 +230,19 @@ export class SearchService implements OnModuleInit {
     const latencyMs = Date.now() - started;
     this.perfMetrics?.recordLatency('search_latency', latencyMs);
 
-    await this.analytics.trackSearch({
-      query,
-      resultCount: total,
-      latencyMs,
-      filters: { ...(filters ?? {}) } as Record<string, unknown>,
-      userId: opts?.userId,
-      sessionId: opts?.sessionId,
-      source: opts?.source,
-    });
+    // Two writes that the shopper's results do not depend on. Awaiting them
+    // put both on the critical path of every search.
+    void this.analytics
+      .trackSearch({
+        query,
+        resultCount: total,
+        latencyMs,
+        filters: { ...(filters ?? {}) } as Record<string, unknown>,
+        userId: opts?.userId,
+        sessionId: opts?.sessionId,
+        source: opts?.source,
+      })
+      .catch(() => null);
 
     this.cxEvents?.emit({
       eventType: 'search.performed',
@@ -237,8 +252,6 @@ export class SearchService implements OnModuleInit {
       brandId: filters?.brandId,
       payload: { query, resultCount: total, filters: filters ?? {} },
     });
-
-    const trending = await this.analytics.getTrending(5);
 
     const response = {
       products,

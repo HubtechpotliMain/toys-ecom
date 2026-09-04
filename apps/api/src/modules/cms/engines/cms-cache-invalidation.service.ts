@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SeoService } from '../../seo/seo.service';
 import { CmsAnalyticsService } from './cms-analytics.service';
 import { CacheEngineService } from '../../performance/engines/cache-engine.service';
+import { CatalogCacheService } from '../../catalog/catalog-cache.service';
 
 @Injectable()
 export class CmsCacheInvalidationService {
@@ -11,6 +12,7 @@ export class CmsCacheInvalidationService {
     private readonly seo: SeoService,
     private readonly analytics: CmsAnalyticsService,
     private readonly cacheEngine: CacheEngineService,
+    private readonly catalogCache: CatalogCacheService,
   ) {}
 
   /** Invalidate CMS + search caches after content mutations */
@@ -18,6 +20,10 @@ export class CmsCacheInvalidationService {
     await Promise.all([
       this.cacheEngine.invalidateCmsContent(triggeredBy, actorId),
       this.cacheEngine.invalidateSearchCache(triggeredBy, actorId),
+      // The homepage payload is cached under the catalog prefix, so the CMS
+      // namespace sweep above does not reach it. Targeted rather than a
+      // namespace wipe, which would also evict every cached product listing.
+      this.catalogCache.invalidateKey('homepage:v1'),
     ]);
   }
 
