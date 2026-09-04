@@ -203,6 +203,52 @@ export class RedisService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * Increment a counter and read its remaining lifetime in one round trip.
+   *
+   * The rate limiter needs both on every single request, and doing it as
+   * separate INCR/EXPIRE/TTL calls would put three network round trips on the
+   * hot path of every anonymous GET — enough to undo the work that got those
+   * requests down to one Redis command. A MULTI pipelines all three into one.
+   *
+   * EXPIRE is issued unconditionally rather than only on the first hit: as a
+   * separate conditional round trip it leaves a window where the process dies
+   * between INCR and EXPIRE and the counter never expires, permanently rate
+   * limiting whoever owns that key. Refreshing it turns the window into a
+   * sliding one, which for a rate limit is the more useful shape anyway.
+   */
+  async incrWithTtl(
+    key: string,
+    ttlSeconds: number,
+  ): Promise<{ count: number; ttlSeconds: number }> {
+    return this.runRedis(
+      'incrWithTtl',
+      async () => {
+        if (this.backend instanceof InMemoryStore) {
+          const count = await this.backend.incr(key, ttlSeconds);
+          return { count, ttlSeconds: await this.backend.ttl(key) };
+        }
+        const results = await this.backend
+          .multi()
+          .incr(key)
+          .expire(key, ttlSeconds)
+          .ttl(key)
+          .exec();
+        // A null reply means the transaction was discarded; treat it as a miss
+        // rather than guessing, so the caller fails open like any other Redis
+        // error rather than blocking traffic on an unreadable counter.
+        if (!results) throw new Error('Redis MULTI returned no result');
+        const count = Number(results[0]?.[1] ?? 0);
+        const remaining = Number(results[2]?.[1] ?? ttlSeconds);
+        return { count, ttlSeconds: remaining > 0 ? remaining : ttlSeconds };
+      },
+      async () => {
+        const count = await this.memory.incr(key, ttlSeconds);
+        return { count, ttlSeconds: await this.memory.ttl(key) };
+      },
+    );
+  }
+
   async expire(key: string, ttlSeconds: number): Promise<void> {
     await this.runRedis(
       'expire',

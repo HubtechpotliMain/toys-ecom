@@ -3,7 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
-import { RedisModule } from './redis/redis.module';
+import { RedisModule, RedisService } from './redis/redis.module';
 import { QueueModule } from './queue/queue.module';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -57,6 +57,7 @@ import { CsrfGuard } from './common/guards/csrf.guard';
 import { CustomerPermissionsGuard } from './common/guards/customer-permissions.guard';
 import { DbRateLimitGuard } from './common/guards/db-rate-limit.guard';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
+import { RedisThrottlerStorage } from './common/guards/redis-throttler-storage';
 import { SignedRequestGuard } from './common/guards/signed-request.guard';
 import { AppConfigService } from './config/config.service';
 import { RequestTimeoutInterceptor } from './common/interceptors/request-timeout.interceptor';
@@ -64,9 +65,14 @@ import { RequestTimeoutInterceptor } from './common/interceptors/request-timeout
 @Module({
   imports: [
     ThrottlerModule.forRootAsync({
-      inject: [AppConfigService],
-      useFactory: (config: AppConfigService) => ({
+      // Counted in Redis, not per process: with the default in-process storage
+      // the configured limit was really the limit per replica, so the ceiling
+      // rose every time the service scaled out.
+      imports: [RedisModule],
+      inject: [AppConfigService, RedisService],
+      useFactory: (config: AppConfigService, redis: RedisService) => ({
         throttlers: [{ ttl: config.throttleTtlMs, limit: config.throttleLimit }],
+        storage: new RedisThrottlerStorage(redis),
       }),
     }),
     AppConfigModule,
