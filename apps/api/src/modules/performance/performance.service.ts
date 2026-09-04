@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { captureException } from '../../common/observability/sentry';
 import { CacheEngineService } from './engines/cache-engine.service';
 import { QueueEngineService } from './engines/queue-engine.service';
 import { MetricsEngineService } from './engines/metrics-engine.service';
@@ -133,6 +135,52 @@ export class PerformanceService {
 
   clearErrors() {
     return this.errors.clear();
+  }
+
+  /**
+   * A browser-side failure. Persisted with a fingerprint so the admin overview
+   * can group it, mirrored into the in-process tracker for the live summary,
+   * and forwarded to Sentry when a DSN is configured.
+   */
+  async recordClientError(input: {
+    message: string;
+    source: string;
+    path?: string;
+    digest?: string;
+    stack?: string;
+    userAgent?: string;
+  }) {
+    // Numbers (ids, timings) are stripped so the same failure on different
+    // products shares one fingerprint.
+    const normalized = input.message.replace(/[0-9a-f]{8,}|d+/gi, '#').slice(0, 300);
+    const fingerprint = createHash('sha256')
+      .update(`${input.source}|${normalized}`)
+      .digest('hex')
+      .slice(0, 64);
+    this.errors.track({
+      status: 0,
+      code: `client:${input.source}`,
+      message: input.message,
+      path: input.path,
+      method: 'BROWSER',
+    });
+    captureException(new Error(`[client:${input.source}] ${input.message}`), {
+      path: input.path,
+      digest: input.digest,
+      fingerprint,
+      stack: input.stack,
+    });
+    try {
+      await this.repo.insertClientError({ ...input, fingerprint });
+    } catch (err) {
+      this.logger.warn(`client error persist failed: ${String(err)}`, { fingerprint });
+    }
+    return { fingerprint };
+  }
+
+  listClientErrors(hours = 24, limit = 50) {
+    const since = new Date(Date.now() - hours * 3600 * 1000);
+    return this.repo.listClientErrorGroups(since, limit);
   }
 
   recordWebVital(name: string, value: number, path?: string) {

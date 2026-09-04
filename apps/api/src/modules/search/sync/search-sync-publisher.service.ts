@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { QUEUE_NAMES } from '../../../common/constants';
 import { QueueService } from '../../../queue/queue.module';
+import { SearchGatewayService } from '../engines/search-gateway.service';
 import { SearchRepository } from '../search.repository';
 import type { SearchEntityType, SearchSyncEvent, SearchSyncJobPayload } from './search-sync.types';
 
@@ -11,6 +12,7 @@ export class SearchSyncPublisherService {
   constructor(
     private readonly repo: SearchRepository,
     private readonly queue: QueueService,
+    private readonly gateway: SearchGatewayService,
   ) {}
 
   /**
@@ -18,6 +20,12 @@ export class SearchSyncPublisherService {
    * even when Meili/queues/Redis/DB audit table are unavailable.
    */
   async publish(event: SearchSyncEvent) {
+    // No engine, no consumer: SearchIndexService does not register a worker
+    // while Meilisearch is disabled, so every job persisted here would sit in
+    // search_sync_queue (12k pending rows in production by Sept 2026) and in
+    // the Redis queue forever. Enabling Meilisearch later needs a full reindex
+    // (IndexManagerService) anyway, not a replay of stale per-row events.
+    if (!this.gateway.enabled) return null;
     try {
       const [row] = await this.repo.enqueueSyncJob({
         entityType: event.entityType,

@@ -1,6 +1,7 @@
 'use client';
 
-import { TrainFront, Truck } from 'lucide-react';
+import { TrainFront } from 'lucide-react';
+import { CardIcon } from './StarSprite';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
@@ -53,7 +54,7 @@ export function ProductDispatch({
         <>
           <span className={styles.dispatchDot} aria-hidden>·</span>
           <span className={cn(styles.dispatchItem, styles.dispatchFree)}>
-            <Truck className={styles.dispatchIcon} aria-hidden strokeWidth={1.75} />
+            <CardIcon name="truck" className={styles.dispatchIcon} />
             <span className={cn(styles.dispatchText, styles.dispatchFree)}>Free</span>
           </span>
         </>

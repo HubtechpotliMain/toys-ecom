@@ -119,6 +119,7 @@ export const refunds = pgTable(
   },
   (table) => [
     index('idx_refunds_order').on(table.orderId),
+    index('idx_refunds_payment').on(table.paymentId),
     index('idx_refunds_return').on(table.returnId),
     index('idx_refunds_status').on(table.status),
   ],

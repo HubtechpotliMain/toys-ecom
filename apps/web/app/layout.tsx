@@ -10,6 +10,7 @@ import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { getSiteUrl } from '@/lib/format';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { homepageGraphJsonLd } from '@/lib/json-ld';
+import { StarSprite } from '@/components/products/card/StarSprite';
 
 const display = Manrope({
   subsets: ['latin'],
@@ -115,6 +116,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             style={{ display: 'none', visibility: 'hidden' }}
           />
         </noscript>
+        <StarSprite />
         <Providers>
           <CartInitializer />
           <WebVitalsReporter />

@@ -101,3 +101,28 @@ export const performanceCacheInvalidations = pgTable(
   },
   (table) => [index('idx_perf_cache_inv_namespace').on(table.namespace)],
 );
+
+/**
+ * Browser-side failures reported by the storefront (uncaught errors,
+ * unhandled rejections, route error boundaries, React hydration errors).
+ * One row per report; `fingerprint` groups the same failure across users so
+ * the admin overview can answer "what, where, how often".
+ */
+export const performanceClientErrors = pgTable(
+  'performance_client_errors',
+  {
+    id: id(),
+    fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+    message: varchar('message', { length: 500 }).notNull(),
+    source: varchar('source', { length: 40 }).notNull().default('window'),
+    path: varchar('path', { length: 255 }),
+    digest: varchar('digest', { length: 64 }),
+    stack: text('stack'),
+    userAgent: varchar('user_agent', { length: 255 }),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_perf_client_errors_captured').on(table.capturedAt),
+    index('idx_perf_client_errors_fingerprint').on(table.fingerprint, table.capturedAt),
+  ],
+);

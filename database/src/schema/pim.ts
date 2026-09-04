@@ -285,6 +285,7 @@ export const productMedia = pgTable(
     uniqueIndex('uq_product_media_role').on(t.productId, t.assetId, t.role, t.variantId),
     index('idx_product_media_product').on(t.productId, t.sortOrder),
     index('idx_product_media_asset').on(t.assetId),
+    index('idx_product_media_variant').on(t.variantId),
   ],
 );
 

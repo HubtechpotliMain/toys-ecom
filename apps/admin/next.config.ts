@@ -34,6 +34,24 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [];
   },
+  /**
+   * The admin never needs to be framed and never needs device APIs. These were
+   * absent in production (only HSTS was sent). The API sends its own set.
+   */
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -21,6 +21,14 @@ import { QueueService } from './queue/queue.module';
 const requireFromHere = createRequire(__filename);
 
 async function applyPendingMigrations() {
+  // BOOT_MIGRATE=false lets a developer boot this build against a shared
+  // database (profiling, resilience drills) without migrating it. The Railway
+  // start command runs run-migrate.cjs explicitly and the default here stays
+  // "migrate", so production deploys are unchanged.
+  if (process.env.BOOT_MIGRATE === 'false') {
+    console.warn('[migrate] BOOT_MIGRATE=false — skipping boot migration');
+    return;
+  }
   // Railway/Nixpacks often start `node dist/main.js` and skip Dockerfile CMD.
   // Always attempt migrate-on-boot so schema stays ahead of catalog queries.
   const candidates = [

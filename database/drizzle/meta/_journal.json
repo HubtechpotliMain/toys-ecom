@@ -519,6 +519,13 @@
       "when": 1786700800000,
       "tag": "0074_discovery_age_warehouse_default_coupon_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1786700900000,
+      "tag": "0075_observability_and_hot_path_indexes",
+      "breakpoints": true
     }
   ]
 }

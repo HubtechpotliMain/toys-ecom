@@ -1,6 +1,6 @@
 'use client';
 
-import { Heart } from 'lucide-react';
+import { CardIcon } from './StarSprite';
 import { motion } from 'framer-motion';
 import { wishlistHeart } from '@repo/ui/motion';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,7 @@ export function ProductCardWishlist({ active, onToggle, className }: ProductCard
         onToggle();
       }}
     >
-      <Heart className={cn(styles.wishlistIcon, active && styles.wishlistIconFilled)} aria-hidden />
+      <CardIcon name="heart" className={cn(styles.wishlistIcon, active && styles.wishlistIconFilled)} />
     </motion.button>
   );
 }

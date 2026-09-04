@@ -44,14 +44,26 @@ function useCountdown() {
   return timeLeft;
 }
 
+const MAX_DEAL_CARDS = 12;
+
 export function DealsOfTheDay({ products }: DealsOfTheDayProps) {
   const countdown = useCountdown();
 
-  const dealProducts = products.filter((p) => {
-    const compare = Number(p.pricing?.compareAtPrice);
-    const price = Number(p.pricing?.sellingPrice);
-    return Number.isFinite(compare) && Number.isFinite(price) && compare > price;
-  });
+  // The rail scrolls horizontally, so anything past a dozen cards is HTML the
+  // visitor never reaches (the unbounded list put 33 cards / ~240 KB of markup
+  // into the homepage). Deals are curated by discount, largest first.
+  const dealProducts = products
+    .filter((p) => {
+      const compare = Number(p.pricing?.compareAtPrice);
+      const price = Number(p.pricing?.sellingPrice);
+      return Number.isFinite(compare) && Number.isFinite(price) && compare > price;
+    })
+    .sort(
+      (a, b) =>
+        Number(b.pricing?.compareAtPrice) / Number(b.pricing?.sellingPrice) -
+        Number(a.pricing?.compareAtPrice) / Number(a.pricing?.sellingPrice),
+    )
+    .slice(0, MAX_DEAL_CARDS);
 
   if (!dealProducts.length) return null;
 

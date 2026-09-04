@@ -88,6 +88,22 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Baseline browser hardening. The API already sends the equivalent set;
+        // the storefront sent only HSTS (added by Vercel). No CSP here yet: GTM
+        // loads third-party tags dynamically and a wrong policy would blank
+        // analytics or checkout, so that needs a report-only rollout first.
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // Geolocation stays available to this origin for the delivery
+          // location prefill; everything else is off.
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=(self)' },
+          { key: 'X-DNS-Prefetch-Control', value: 'on' },
+        ],
+      },
+      {
         source: '/(.*\\.(?:avif|webp|png|jpg|jpeg|gif|svg|ico|woff2))',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },

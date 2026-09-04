@@ -127,6 +127,7 @@ export const sessions = pgTable(
   },
   (table) => [
     index('idx_sessions_user').on(table.userId),
+    index('idx_sessions_refresh_token').on(table.refreshTokenId),
     index('idx_sessions_expires').on(table.expiresAt),
   ],
 );

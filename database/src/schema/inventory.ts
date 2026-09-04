@@ -98,6 +98,7 @@ export const inventoryLocations = pgTable(
     uniqueIndex('uq_inventory_location').on(table.warehouseId, table.variantId),
     index('idx_inventory_locations_warehouse').on(table.warehouseId),
     index('idx_inventory_locations_variant').on(table.variantId),
+    index('idx_inventory_locations_location').on(table.locationId),
   ],
 );
 
@@ -151,6 +152,7 @@ export const reservedStock = pgTable(
     index('idx_reserved_stock_variant').on(table.variantId),
     index('idx_reserved_stock_expires').on(table.expiresAt),
     index('idx_reserved_stock_order').on(table.orderId),
+    index('idx_reserved_stock_warehouse').on(table.warehouseId),
   ],
 );
 

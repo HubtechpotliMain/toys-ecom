@@ -1,5 +1,6 @@
 import {
   Body,
+  Headers,
   Controller,
   Delete,
   Get,
@@ -14,6 +15,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
@@ -33,6 +35,14 @@ class WebVitalDto {
   @IsString() name!: string;
   @IsNumber() value!: number;
   @IsOptional() @IsString() path?: string;
+}
+
+class ClientErrorDto {
+  @IsString() @MaxLength(500) message!: string;
+  @IsOptional() @IsString() @MaxLength(2000) stack?: string;
+  @IsOptional() @IsString() @MaxLength(40) source?: string;
+  @IsOptional() @IsString() @MaxLength(64) digest?: string;
+  @IsOptional() @IsString() @MaxLength(255) path?: string;
 }
 
 class RateLimitDto {
@@ -66,6 +76,32 @@ export class PerformanceController {
   @ApiOperation({ summary: 'Record Core Web Vitals from storefront' })
   recordVitals(@Body() dto: WebVitalDto) {
     return this.performance.recordWebVital(dto.name, dto.value, dto.path);
+  }
+
+  @Public()
+  @Post('performance/client-errors')
+  @ApiOperation({ summary: 'Record a browser-side error from the storefront' })
+  recordClientError(@Body() dto: ClientErrorDto, @Headers('user-agent') userAgent?: string) {
+    return this.performance.recordClientError({
+      message: dto.message,
+      source: dto.source ?? 'window',
+      path: dto.path,
+      digest: dto.digest,
+      stack: dto.stack,
+      userAgent: userAgent?.slice(0, 255),
+    });
+  }
+
+  @AdminOnly()
+  @RequirePermissions('performance:read')
+  @ApiBearerAuth()
+  @Get('admin/performance/client-errors')
+  @ApiOperation({ summary: 'Browser errors grouped by fingerprint (last 24h by default)' })
+  clientErrors(@Query('hours') hours?: string, @Query('limit') limit?: string) {
+    return this.performance.listClientErrors(
+      Math.min(Math.max(Number(hours) || 24, 1), 24 * 30),
+      Math.min(Math.max(Number(limit) || 50, 1), 200),
+    );
   }
 
   @AdminOnly()

@@ -189,5 +189,8 @@ export const mediaProcessingJobs = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true }),
     ...timestamps,
   },
-  (table) => [index('idx_media_processing_jobs_status').on(table.status, table.createdAt)],
+  (table) => [
+    index('idx_media_processing_jobs_status').on(table.status, table.createdAt),
+    index('idx_media_processing_jobs_asset').on(table.assetId),
+  ],
 );

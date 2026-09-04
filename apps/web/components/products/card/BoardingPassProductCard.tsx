@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, Scale } from 'lucide-react';
+import { CardIcon } from './StarSprite';
 import { calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useWishlist } from '@/hooks/use-wishlist';
@@ -18,7 +18,6 @@ import { ProductDispatch } from './ProductDispatch';
 import { ProductCardActions } from './ProductCardActions';
 import { ProductCardWishlist } from './ProductCardWishlist';
 import {
-  resolveAgeLabel,
   resolveBadge,
   resolveDispatch,
   resolveRating,
@@ -87,7 +86,6 @@ export function BoardingPassProductCard({
   const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
   const dispatch = useMemo(() => resolveDispatch(product), [product]);
-  const ageLabel = useMemo(() => resolveAgeLabel(product), [product]);
 
   const handleWishlist = useCallback(() => {
     toggleWishlist({
@@ -215,7 +213,7 @@ export function BoardingPassProductCard({
               handleCompare();
             }}
           >
-            <Scale className="h-3.5 w-3.5" aria-hidden />
+            <CardIcon name="scale" className="h-3.5 w-3.5" />
           </button>
         ) : null}
 
@@ -231,7 +229,7 @@ export function BoardingPassProductCard({
                 handleQuickView();
               }}
             >
-              <Eye className="h-3.5 w-3.5" aria-hidden />
+              <CardIcon name="eye" className="h-3.5 w-3.5" />
               Quick View
             </button>
           </div>
@@ -248,14 +246,13 @@ export function BoardingPassProductCard({
           </Link>
         </h3>
 
-        {showRating || showCategoryMeta || ageLabel ? (
+        {showRating || showCategoryMeta ? (
           <div className={styles.metaRow}>
             {showRating ? (
               <ProductRating rating={rating} reviewCount={product.reviewCount} />
             ) : showCategoryMeta ? (
               <p className={styles.metaLine}>{product.categoryName}</p>
             ) : null}
-            {ageLabel ? <span className={styles.ageTag}>{ageLabel}</span> : null}
           </div>
         ) : null}
 

@@ -1,6 +1,7 @@
 'use client';
 
-import { Check, ShoppingCart } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { CardIcon } from './StarSprite';
 import { cn } from '@/lib/utils';
 import styles from './product-card.module.css';
 
@@ -53,7 +54,7 @@ export function ProductCardActions({
         {isAdded ? (
           <Check className={cn(styles.btnIcon, styles.btnIconAdded)} aria-hidden />
         ) : !disabled ? (
-          <ShoppingCart className={styles.btnIcon} aria-hidden />
+          <CardIcon name="cart" className={styles.btnIcon} />
         ) : null}
         {text}
       </button>

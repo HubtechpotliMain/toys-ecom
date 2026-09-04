@@ -30,7 +30,12 @@ export function OptimizedImage({
   }
 
   const customBlur = pickBlurHash(blurHash);
-  const useBlur = placeholder === 'blur' || customBlur || blurDataURL || !priority;
+  // A blur placeholder is only worth its bytes when it is a real preview of
+  // the picture (a per-image blurhash / blurDataURL) or the caller asked for
+  // one. The shared grey fallback used to be inlined into every lazy image on
+  // the page — ~760 bytes of SVG each, ~90 KB on the homepage — for a box the
+  // container background already paints.
+  const useBlur = placeholder === 'blur' || Boolean(customBlur) || Boolean(blurDataURL);
   // Catalog/banner image URLs sometimes point at hosts outside next.config's
   // (deliberately narrow) remotePatterns allowlist — routing those through
   // /_next/image 400s instead of rendering. Fall back to an unoptimized

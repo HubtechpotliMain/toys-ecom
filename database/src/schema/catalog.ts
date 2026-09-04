@@ -505,6 +505,7 @@ export const recentlyViewed = pgTable(
   (table) => [
     index('idx_recently_viewed_user_product').on(table.userId, table.productId),
     index('idx_recently_viewed_guest').on(table.guestId),
+    index('idx_recently_viewed_product').on(table.productId),
     // Exactly one of user_id / guest_id is set per row, so a single unique over
     // both would treat every NULL as distinct and dedupe nothing. Two partial
     // uniques give the upsert a real conflict target for each visitor kind.

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@repo/ui/button';
 import { ShopContainer } from '@/components/layout/ShopContainer';
+import { reportClientError } from '@/lib/performance';
 
 export default function ShopError({
   error,
@@ -14,6 +15,8 @@ export default function ShopError({
 }) {
   useEffect(() => {
     console.error('[shop-error]', error.digest ?? error.message, error);
+    // Surfaces in the admin performance overview (and Sentry when configured).
+    reportClientError({ message: error.message, stack: error.stack, source: 'route-boundary', digest: error.digest });
   }, [error]);
 
   return (

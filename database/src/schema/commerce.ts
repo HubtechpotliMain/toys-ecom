@@ -50,6 +50,7 @@ export const cartItems = pgTable(
   (table) => [
     uniqueIndex('uq_cart_variant').on(table.cartId, table.variantId),
     index('idx_cart_items_cart').on(table.cartId),
+    index('idx_cart_items_variant').on(table.variantId),
   ],
 );
 
@@ -108,6 +109,7 @@ export const wishlistItems = pgTable(
   (table) => [
     uniqueIndex('uq_wishlist_variant').on(table.wishlistId, table.variantId),
     index('idx_wishlist_items_wishlist').on(table.wishlistId),
+    index('idx_wishlist_items_variant').on(table.variantId),
   ],
 );
 

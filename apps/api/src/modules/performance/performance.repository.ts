@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { desc, eq, gte, and } from 'drizzle-orm';
+import { desc, eq, gte, and, sql, count, max } from 'drizzle-orm';
 import {
   createDatabase,
   performanceBenchmarkRuns,
   performanceBudgets,
   performanceCacheInvalidations,
+  performanceClientErrors,
   performanceMetricSnapshots,
   performanceSlowQueries,
   rateLimitRules,
@@ -137,6 +138,37 @@ export class PerformanceRepository {
     metadata?: Record<string, unknown>;
   }) {
     return this.db.insert(performanceSlowQueries).values(data).returning();
+  }
+
+  insertClientError(data: {
+    fingerprint: string;
+    message: string;
+    source: string;
+    path?: string;
+    digest?: string;
+    stack?: string;
+    userAgent?: string;
+  }) {
+    return this.db.insert(performanceClientErrors).values(data).returning({ id: performanceClientErrors.id });
+  }
+
+  /** Same failure across users, newest group first. */
+  listClientErrorGroups(since: Date, limit = 50) {
+    return this.db
+      .select({
+        fingerprint: performanceClientErrors.fingerprint,
+        message: max(performanceClientErrors.message),
+        source: max(performanceClientErrors.source),
+        samplePath: max(performanceClientErrors.path),
+        occurrences: count(),
+        affectedPaths: sql<number>`count(distinct ${performanceClientErrors.path})`,
+        lastSeen: max(performanceClientErrors.capturedAt),
+      })
+      .from(performanceClientErrors)
+      .where(gte(performanceClientErrors.capturedAt, since))
+      .groupBy(performanceClientErrors.fingerprint)
+      .orderBy(desc(max(performanceClientErrors.capturedAt)))
+      .limit(limit);
   }
 
   listSlowQueries(limit = 50) {
