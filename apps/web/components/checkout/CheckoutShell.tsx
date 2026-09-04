@@ -23,6 +23,8 @@ import { CartTrustStrip } from '@/components/cart/CartTrustStrip';
 import { useAuth } from '@/hooks/use-auth';
 import { useSearchParams } from 'next/navigation';
 import { CheckoutAuthInline } from './CheckoutAuthInline';
+import { PaymentWindowClosedError } from '@/lib/cashfree-checkout';
+import { useCheckoutStore } from '@/stores/checkout-store';
 import { IndiaStateCityFields } from '@/components/shared/IndiaStateCityFields';
 
 const addressFormSchema = z.object({
@@ -211,14 +213,33 @@ export function CheckoutShell() {
           return;
         }
         if (result.type === 'online' && result.orderId) {
+          // The gateway is navigating the browser to /checkout/callback itself.
+          if (result.outcome === 'redirecting') return;
           const verified = await checkout.verifyPayment(result.orderId);
           if (verified?.paymentStatus === 'captured') {
             router.push(`/checkout/success?order=${verified.orderNumber}`);
+          } else if (verified?.status === 'failed') {
+            router.push(`/checkout/failure?order=${result.order.orderNumber}`);
           } else {
             router.push(`/checkout/callback?order_id=cf_${result.order.orderNumber}`);
           }
         }
       } catch (err) {
+        if (err instanceof PaymentWindowClosedError) {
+          // Closing the modal is not a failure, but a UPI approval may still
+          // be in flight — check once before telling the shopper nothing
+          // happened, so a payment that did land is never reported as unpaid.
+          const orderId = useCheckoutStore.getState().orderId;
+          const verified = orderId ? await checkout.verifyPayment(orderId).catch(() => null) : null;
+          if (verified?.paymentStatus === 'captured') {
+            router.push(`/checkout/success?order=${verified.orderNumber}`);
+            return;
+          }
+          setError(
+            'The payment window was closed before the payment completed. Nothing has been charged — your order is saved, tap Pay now to try again.',
+          );
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Checkout failed');
       }
     }

@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { checkoutApi, paymentApi } from '@/lib/api';
+import { openCashfreeCheckout } from '@/lib/cashfree-checkout';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useCheckoutStore } from '@/stores/checkout-store';
@@ -69,35 +70,6 @@ export function useCheckout() {
     },
   });
 
-  const launchCashfree = useCallback(
-    async (
-      orderId: string,
-      paymentSessionId: string,
-      paymentEnv: 'sandbox' | 'production',
-    ) => {
-      // The SDK mode MUST match the environment the session was created in on
-      // the backend, otherwise Cashfree rejects it with
-      // `payment_session_id_invalid`. We trust the backend-provided env and
-      // only fall back to the public env var / sandbox if it is ever missing.
-      const mode =
-        paymentEnv ??
-        (process.env.NEXT_PUBLIC_CASHFREE_ENV === 'production' ? 'production' : 'sandbox');
-      const { load } = await import('@cashfreepayments/cashfree-js');
-      const cashfree = await load({ mode });
-      const result = await cashfree.checkout({ paymentSessionId, redirectTarget: '_modal' });
-      // In `_modal` mode the SDK resolves (rather than rejects) with an error
-      // object when it cannot open the payment — surface it instead of leaving
-      // the shopper staring at a modal that silently failed.
-      if (result && 'error' in result && result.error) {
-        throw new Error(
-          result.error.message || 'We could not open the payment window. Please try again.',
-        );
-      }
-      return orderId;
-    },
-    [],
-  );
-
   const completeCheckout = useCallback(async () => {
     // Guard against a double-submit creating two orders / two payment sessions.
     if (placeOrderMutation.isPending) {
@@ -122,18 +94,13 @@ export function useCheckout() {
       token,
       guestId,
     );
-    const sessionId = session.data?.paymentSessionId;
-    if (!sessionId || typeof sessionId !== 'string') {
-      throw new Error('Could not start payment. Please try again.');
-    }
-    await launchCashfree(
-      order.id,
-      sessionId,
-      session.data?.paymentEnv ??
-        (process.env.NEXT_PUBLIC_CASHFREE_ENV === 'production' ? 'production' : 'sandbox'),
-    );
-    return { type: 'online' as const, order, orderId: order.id };
-  }, [launchCashfree, placeOrderMutation, queryClient, store]);
+    if (!session.data) throw new Error('Could not start payment. Please try again.');
+    // Throws PaymentWindowClosedError when the shopper dismisses the modal —
+    // the caller turns that into guidance, not an error, and the saved order
+    // stays payable via the same Pay button.
+    const outcome = await openCashfreeCheckout(session.data);
+    return { type: 'online' as const, order, orderId: order.id, outcome };
+  }, [placeOrderMutation, queryClient, store]);
 
   const verifyPayment = useCallback(
     async (orderId: string) => {

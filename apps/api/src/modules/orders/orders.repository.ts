@@ -231,11 +231,32 @@ export class OrdersRepository {
    * MUST treat an empty result as "someone else already captured this order"
    * and skip inventory-commit / notification / loyalty side effects.
    */
+  /**
+   * Atomically claims a payment capture for an order.
+   *
+   * Sets BOTH `payment_status` and `status` in the same conditional UPDATE.
+   * They used to be split: this claim flipped only the payment status, and a
+   * later lifecycle transition moved the order to `confirmed`. That transition
+   * rejected `failed -> confirmed`, so a shopper who retried after a failed or
+   * abandoned attempt paid successfully and then got a 500 — with the order
+   * left as `paymentStatus: captured, status: failed`, which every later
+   * confirmation attempt (webhook retries included) treated as already done.
+   *
+   * Only `pending` and `failed` orders are payable. A capture that lands on any
+   * other state (a cancelled order, say) returns no row so the caller can flag
+   * it for a refund instead of silently fulfilling it.
+   */
   claimPaymentCapture(id: string, tx?: DbTransaction) {
     return (tx ?? this.db)
       .update(orders)
-      .set({ paymentStatus: 'captured', updatedAt: new Date() })
-      .where(and(eq(orders.id, id), sql`${orders.paymentStatus} != 'captured'`))
+      .set({ paymentStatus: 'captured', status: 'confirmed', updatedAt: new Date() })
+      .where(
+        and(
+          eq(orders.id, id),
+          sql`${orders.paymentStatus} != 'captured'`,
+          inArray(orders.status, ['pending', 'failed']),
+        ),
+      )
       .returning();
   }
   updateItemsReserved(orderId: string) {

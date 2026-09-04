@@ -349,8 +349,35 @@ export class CheckoutService {
     const claimed = await this.orders.claimPaymentCapture(orderId);
     if (!claimed.length) {
       const [current] = await this.orders.findById(orderId);
+      if (current && current.paymentStatus !== 'captured') {
+        // Money was taken for an order that is no longer payable (cancelled
+        // while the shopper was inside the payment window, for instance).
+        // Never fulfil it; leave the state untouched and shout for a refund.
+        this.logger.error(
+          `Payment captured for order ${orderId} in status "${current.status}" — order NOT confirmed. Refund required; manual review.`,
+        );
+      }
       return current ?? order;
     }
+
+    // The claim above already moved the row to confirmed/captured, so this is
+    // purely the lifecycle record. It is written directly rather than through
+    // orderEngine.transition(): the transition table forbids failed -> confirmed
+    // and this is the one place a failed order legitimately becomes confirmed
+    // (a successful retry after a failed/abandoned attempt).
+    await this.orders.addStatusHistory({
+      orderId,
+      eventType: 'payment',
+      fromStatus: order.status,
+      toStatus: 'confirmed',
+      paymentStatusFrom: order.paymentStatus,
+      paymentStatusTo: 'captured',
+      fulfillmentStatusFrom: order.fulfillmentStatus,
+      fulfillmentStatusTo: order.fulfillmentStatus,
+      actorType: 'system',
+      notes: order.status === 'failed' ? 'Payment captured on retry' : 'Payment captured',
+      metadata: {},
+    });
 
     await this.inventoryLock.commitForOrder(orderId);
     await this.orders.clearItemsReserved(orderId);
@@ -359,14 +386,6 @@ export class CheckoutService {
     } catch {
       // Non-blocking: packing can allocate later
     }
-    await this.orderEngine.transition({
-      orderId,
-      toStatus: 'confirmed',
-      paymentStatus: 'captured',
-      actorType: 'system',
-      eventType: 'payment',
-      notes: 'Payment captured',
-    });
 
     if (order.couponId && order.userId) {
       await this.pricing.incrementUsage(order.couponId);
@@ -492,10 +511,22 @@ export class CheckoutService {
     return this.getOrderDetail(orderId, userId, guestId, guestEmail);
   }
 
-  async handlePaymentFailed(orderId: string) {
+  /**
+   * Moves a pending order to `failed` and hands its stock back.
+   *
+   * Idempotent: a FAILED webhook, a USER_DROPPED webhook and the verify poll
+   * can all report the same attempt; only the first one does any work.
+   *
+   * `notify` is false when the shopper simply closed the payment window —
+   * they know they didn't pay, and a "payment failed" email for every closed
+   * modal is noise. The notification is best-effort either way: a mail
+   * provider hiccup must not turn the verify poll or the webhook into a 500.
+   */
+  async handlePaymentFailed(orderId: string, opts: { notify?: boolean } = {}) {
     const [order] = await this.orders.findById(orderId);
     if (!order) return;
     if (order.paymentStatus === 'captured') return;
+    if (order.status !== 'pending') return;
     await this.inventoryLock.releaseForOrder(orderId);
     await this.orders.clearItemsReserved(orderId);
     await this.orderEngine.transition({
@@ -506,7 +537,60 @@ export class CheckoutService {
       eventType: 'payment',
       notes: 'Payment failed — reservation released',
     });
-    await this.notifications.sendPaymentFailed(orderId);
+    if (opts.notify === false) return;
+    try {
+      await this.notifications.sendPaymentFailed(orderId);
+    } catch (err) {
+      this.logger.error(`Payment-failed notification failed for order ${orderId}`, err instanceof Error ? err.stack : err);
+    }
+  }
+
+  /**
+   * Makes a `failed` order payable again for a retry.
+   *
+   * When an attempt fails, the reservation is released so other shoppers can
+   * buy the stock. A retry therefore has to reserve it again, from the order's
+   * own line items, BEFORE a new payment session is issued — otherwise the
+   * shopper can pay for stock that was sold out from under them, and the
+   * capture path confirms the order with nothing held for it.
+   *
+   * Throws a customer-readable error when the stock is genuinely gone, so the
+   * shopper is steered back to the cart instead of into the payment window.
+   */
+  async reopenFailedOrder(orderId: string) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.status !== 'failed') return order;
+
+    if (!(await this.inventoryLock.hasActiveReservation(orderId))) {
+      const items = await this.orders.getItems(orderId);
+      const lines = items
+        .filter((i) => i.variantId && i.quantity > 0)
+        .map((i) => ({ variantId: i.variantId as string, quantity: i.quantity }));
+      if (!lines.length) throw new BadRequestException('This order has no items to pay for.');
+      let expiresAt: Date;
+      try {
+        expiresAt = await this.inventoryLock.reserveForOrder(orderId, lines);
+      } catch (err) {
+        this.logger.warn(
+          `Could not re-reserve stock for retry of order ${orderId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        throw new BadRequestException(
+          'Some items in this order are no longer in stock. Please return to your cart and place a new order.',
+        );
+      }
+      await this.orders.updateItemsReserved(orderId);
+      await this.orders.update(orderId, { reservationExpiresAt: expiresAt } as never);
+    }
+
+    return this.orderEngine.transition({
+      orderId,
+      toStatus: 'pending',
+      paymentStatus: 'pending',
+      actorType: 'customer',
+      eventType: 'payment',
+      notes: 'Payment retried — inventory reserved again',
+    });
   }
 
   async getOrderStatus(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {

@@ -89,10 +89,33 @@ async function tryRefreshTokens(refreshToken: string): Promise<RefreshedTokens |
  */
 const UPSTREAM_TIMEOUT_MS = 8_000;
 
+/**
+ * Payment and checkout routes call Cashfree synchronously (the API allows
+ * that call 15s), and order creation reserves stock inside a transaction.
+ * With the generic 8s budget the proxy gave up while the API was still
+ * working: the shopper saw "couldn't reach the server" at the Pay button
+ * while a payment session (or the order itself) was created behind their
+ * back. Give those routes room to finish; `maxDuration` below makes sure the
+ * platform does not cut the function off first.
+ */
+const PAYMENT_TIMEOUT_MS = 25_000;
+const PAYMENT_PATH_PREFIXES = ['/payments/', '/checkout/'];
+
+function upstreamTimeoutFor(path: string) {
+  return PAYMENT_PATH_PREFIXES.some((p) => path.startsWith(p)) ? PAYMENT_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
+}
+
+export const maxDuration = 30;
+
 /** Retrying these is safe: a repeat cannot create or change anything. */
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-async function fetchWithRetry(url: string, options: RequestInit, attempts = 2): Promise<Response> {
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number,
+  attempts = 2,
+): Promise<Response> {
   let lastErr: unknown;
   // The previous version retried every method. The justification was that
   // fetch threw before reaching the API — but undici also throws on a socket
@@ -105,7 +128,7 @@ async function fetchWithRetry(url: string, options: RequestInit, attempts = 2): 
 
   for (let i = 0; i < maxAttempts; i++) {
     try {
-      return await fetch(url, { ...options, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
     } catch (err) {
       lastErr = err;
       if (i < maxAttempts - 1) await new Promise((r) => setTimeout(r, 300));
@@ -146,7 +169,8 @@ async function forward(req: NextRequest, url: string, accessToken: string | null
     }
   }
 
-  return fetchWithRetry(url, options);
+  const apiPath = req.nextUrl.pathname.replace('/api/proxy', '');
+  return fetchWithRetry(url, options, upstreamTimeoutFor(apiPath));
 }
 
 async function handleProxy(req: NextRequest) {

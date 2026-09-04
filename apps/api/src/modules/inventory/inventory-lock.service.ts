@@ -62,6 +62,12 @@ export class InventoryLockService implements OnModuleInit {
    * twice, inflating stock. The DELETE ... RETURNING claims the rows atomically,
    * so the loser gets an empty list and releases nothing.
    */
+  /** True while the order's stock is still held in `reserved` (not yet committed or released). */
+  async hasActiveReservation(orderId: string) {
+    const rows = await this.repo.findReservationsByOrder(orderId);
+    return rows.length > 0;
+  }
+
   async releaseForOrder(orderId: string) {
     const rows = await this.repo.claimReservationsByOrder(orderId);
     for (const row of rows) {

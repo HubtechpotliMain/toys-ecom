@@ -1,10 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { useCancelOrder, useReorder } from '@/hooks/use-orders';
 import { OrderInvoiceButton } from './OrderInvoiceButton';
+import { paymentApi } from '@/lib/api';
+import { clientAuth } from '@/lib/auth-client';
+import { openCashfreeCheckout, PaymentWindowClosedError } from '@/lib/cashfree-checkout';
+import { queryKeys } from '@/lib/query-keys';
 import type { OrderDetail } from '@/lib/api-types';
 
 interface OrderDetailActionsProps {
@@ -13,8 +19,11 @@ interface OrderDetailActionsProps {
 
 export function OrderDetailActions({ order }: OrderDetailActionsProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const cancel = useCancelOrder();
   const reorder = useReorder();
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
 
   const handleCancel = async () => {
     if (!confirm('Cancel this order?')) return;
@@ -27,8 +36,59 @@ export function OrderDetailActions({ order }: OrderDetailActionsProps) {
     router.push('/cart');
   };
 
+  // An online order whose payment never completed (modal closed, bank
+  // declined, browser died mid-payment) stays payable from the account page.
+  // This is the recovery path that avoids placing a second order: the same
+  // order gets a fresh payment session, and the backend re-holds its stock.
+  const awaitingPayment =
+    order.paymentMethod !== 'cod' &&
+    order.paymentStatus !== 'captured' &&
+    (order.status === 'pending' || order.status === 'failed');
+
+  const handlePayNow = async () => {
+    setPayError(null);
+    setPaying(true);
+    try {
+      const session = await paymentApi.createSession(order.id, undefined, '', clientAuth.ensureGuestId());
+      if (!session.data) throw new Error('Could not start payment. Please try again.');
+      const outcome = await openCashfreeCheckout(session.data);
+      if (outcome === 'redirecting') return;
+      const verified = await paymentApi.verify(order.id, undefined, '', clientAuth.ensureGuestId());
+      if (verified.data?.paymentStatus === 'captured') {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.order(order.id) });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.orders });
+        router.push(`/checkout/success?order=${verified.data.orderNumber}`);
+        return;
+      }
+      if (verified.data?.status === 'failed') {
+        setPayError('That attempt did not go through. Nothing has been charged — you can try again.');
+        return;
+      }
+      setPayError('Your bank is still confirming the payment. This page will show the result — refresh in a moment.');
+      await queryClient.invalidateQueries({ queryKey: queryKeys.order(order.id) });
+    } catch (err) {
+      if (err instanceof PaymentWindowClosedError) {
+        setPayError('The payment window was closed. Nothing has been charged — you can try again whenever you are ready.');
+      } else {
+        setPayError(err instanceof Error ? err.message : 'Could not start the payment. Please try again.');
+      }
+    } finally {
+      setPaying(false);
+    }
+  };
+
   return (
     <div className="flex flex-wrap gap-2">
+      {awaitingPayment && (
+        <Button size="sm" onClick={handlePayNow} disabled={paying}>
+          {paying ? 'Opening payment…' : 'Complete payment'}
+        </Button>
+      )}
+      {payError && (
+        <p className="basis-full text-sm text-destructive" role="alert">
+          {payError}
+        </p>
+      )}
       {order.canCancel && (
         <Button variant="outline" size="sm" onClick={handleCancel} disabled={cancel.isPending}>
           Cancel order

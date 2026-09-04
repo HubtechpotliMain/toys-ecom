@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, Inject, forwardRef } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Inject, ServiceUnavailableException, forwardRef } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { PaymentsRepository } from './payments.repository';
 import { OrdersRepository } from '../orders/orders.repository';
@@ -120,6 +120,17 @@ export class PaymentsService {
     if (order.paymentStatus === 'captured') throw new BadRequestException('Order already paid');
     if (order.paymentMethod === 'cod') throw new BadRequestException('COD orders do not require online payment');
 
+    // Only pending and failed orders are payable. A failed one (previous
+    // attempt failed or was abandoned) has had its stock released, so it must
+    // be reopened — stock re-reserved, status back to pending — before we
+    // take money for it. Anything else (cancelled, already confirmed...) is
+    // refused up front rather than after the shopper has paid.
+    if (order.status === 'failed') {
+      await this.checkout.reopenFailedOrder(orderId);
+    } else if (order.status !== 'pending') {
+      throw new BadRequestException('This order can no longer be paid online. Please place a new order.');
+    }
+
     const paymentRisk = await this.velocity.paymentVelocity(userId, orderId);
     if (!paymentRisk.allow) {
       throw new BadRequestException('Payment blocked by fraud protection. Contact support.');
@@ -185,14 +196,29 @@ export class PaymentsService {
       },
     };
 
-    const res = await this.cfFetch(`${this.config.cashfree.baseUrl}/orders`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(body),
-    });
-    const data = (await res.json()) as Record<string, string>;
-    if (!res.ok) {
-      this.logger.error(`Cashfree order create failed: ${data.message} (order=${orderId})`);
+    // A gateway timeout or a non-JSON upstream error page used to escape as an
+    // unhandled exception — a bare 500 "Internal server error" at the Pay
+    // button. Nothing has been charged at this point, so tell the shopper to
+    // try again rather than leaving them guessing whether they were.
+    let res: Response;
+    let data: Record<string, string>;
+    try {
+      res = await this.cfFetch(`${this.config.cashfree.baseUrl}/orders`, {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify(body),
+      });
+      data = (await res.json()) as Record<string, string>;
+    } catch (err) {
+      this.logger.error(
+        `Cashfree order create unreachable (order=${orderId}): ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw new ServiceUnavailableException(
+        'The payment gateway did not respond. You have not been charged — please try again.',
+      );
+    }
+    if (!res.ok || typeof data.payment_session_id !== 'string' || !data.payment_session_id) {
+      this.logger.error(`Cashfree order create failed: ${data.message ?? res.status} (order=${orderId})`);
       throw new BadRequestException(data.message ?? 'Payment session creation failed');
     }
 
@@ -420,13 +446,28 @@ export class PaymentsService {
         await this.checkout.confirmPaidOrder(txn.orderId);
         this.logger.log(`Payment captured via webhook: orderId=${txn.orderId} cfPaymentId=${cfPaymentId}`);
 
-      } else if (paymentStatus === 'FAILED' || eventType === 'PAYMENT_FAILED_WEBHOOK') {
-        await this.repo.updateTransaction(txn.id, { status: 'failed' });
-        await this.checkout.handlePaymentFailed(txn.orderId);
+      } else if (
+        paymentStatus === 'FAILED' ||
+        eventType === 'PAYMENT_FAILED_WEBHOOK' ||
+        paymentStatus === 'USER_DROPPED' ||
+        eventType === 'PAYMENT_USER_DROPPED_WEBHOOK'
+      ) {
+        const dropped = paymentStatus === 'USER_DROPPED' || eventType === 'PAYMENT_USER_DROPPED_WEBHOOK';
+        await this.repo.updateTransaction(txn.id, { status: dropped ? 'user_dropped' : 'failed' });
 
-      } else if (paymentStatus === 'USER_DROPPED' || eventType === 'PAYMENT_USER_DROPPED_WEBHOOK') {
-        await this.repo.updateTransaction(txn.id, { status: 'user_dropped' });
-        await this.checkout.handlePaymentFailed(txn.orderId);
+        // A failure only speaks for the order if it is about the LATEST
+        // attempt. Cashfree delivers USER_DROPPED for a closed modal with a
+        // delay, by which time the shopper has often already opened a new
+        // attempt; failing the order then would release the stock under a
+        // payment in progress and confirm it later with nothing held.
+        const [latest] = await this.repo.findByOrder(txn.orderId);
+        if (latest && latest.id !== txn.id) {
+          this.logger.log(
+            `Cashfree ${eventType} for superseded attempt ${cfOrderId} (order ${txn.orderId}) — transaction marked, order untouched`,
+          );
+        } else {
+          await this.checkout.handlePaymentFailed(txn.orderId, { notify: !dropped });
+        }
       }
     }
 

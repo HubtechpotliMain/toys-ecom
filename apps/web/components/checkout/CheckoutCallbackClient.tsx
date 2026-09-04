@@ -33,7 +33,11 @@ export function CheckoutCallbackClient() {
     const orderNumber = cfOrderId.replace(/^cf_/, '');
     const orderId = useCheckoutStore.getState().orderId;
     if (!orderId) {
-      router.replace(`/checkout/success?order=${orderNumber}`);
+      // No local record of the order (different browser, cleared storage,
+      // or the store was already reset because this order is done). We
+      // cannot verify from here, so never claim success — the webhook
+      // settles the order server-side and the account page shows the truth.
+      router.replace(`/checkout/failure?order=${orderNumber}&pending=1`);
       return;
     }
 
