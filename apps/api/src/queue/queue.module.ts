@@ -35,7 +35,14 @@ export class QueueService implements OnModuleDestroy {
   private workerConnection: Redis | null = null;
   /** Queues this process will actually consume from. */
   private readonly workerQueues: Set<string>;
-  readonly enabled: boolean;
+  private queuesReady = false;
+  /**
+   * Workers requested before Redis was available. Every consumer registers in
+   * its own onModuleInit, which happens long before a later reconnect, so the
+   * requests are kept and replayed on recovery. Without this a recovered
+   * process would produce jobs nobody consumes.
+   */
+  private readonly pendingWorkers: Array<() => void> = [];
   /** Whether this process consumes jobs, produces them, or both. */
   readonly role: 'api' | 'worker' | 'all';
   /** Always 0 or 1 each — never one connection per queue. */
@@ -49,13 +56,33 @@ export class QueueService implements OnModuleDestroy {
     this.workerQueues =
       this.config.queueMode === 'critical' ? CRITICAL_WORKER_SET : new Set(ALL_QUEUES);
 
-    const queuesWanted = this.config.queueEnabled && !this.redis.usingMemoryFallback;
-    this.enabled = queuesWanted;
-
-    if (!this.enabled) {
-      this.logger.warn('Background queues disabled (Redis unavailable or QUEUE_ENABLED=false)');
+    if (!this.config.queueEnabled) {
+      this.logger.warn('Background queues disabled (QUEUE_ENABLED=false)');
       return;
     }
+
+    if (this.redis.usingMemoryFallback) {
+      // Not a permanent verdict any more. RedisService keeps probing, and this
+      // process wires BullMQ up the moment a real backend appears — previously
+      // a Redis that was merely slow to start meant no background work at all
+      // until someone noticed and restarted the service.
+      this.logger.warn(
+        'Background queues waiting for Redis — will start automatically once it is reachable.',
+      );
+      this.redis.onRecovered(() => this.startQueues());
+      return;
+    }
+
+    this.startQueues();
+  }
+
+  /** True when jobs can actually be enqueued and consumed right now. */
+  get enabled(): boolean {
+    return this.queuesReady;
+  }
+
+  private startQueues() {
+    if (this.queuesReady) return;
 
     // Producers are cheap, so every declared queue always gets one. A job
     // enqueued against a queue nobody is consuming yet is merely delayed; a job
@@ -88,9 +115,16 @@ export class QueueService implements OnModuleDestroy {
       this.bullmqConnections.worker = 1;
     }
 
+    this.queuesReady = true;
+
+    // Replay anything that asked for a worker while Redis was down.
+    const deferred = this.pendingWorkers.splice(0);
+    for (const start of deferred) start();
+
     this.logger.log(
       `BullMQ ready: role=${this.role}, ${this.queues.size} producer queues, ` +
-        `${this.consumesJobs ? `${this.workerQueues.size} worker queue(s)` : 'no workers (api role)'}`,
+        `${this.consumesJobs ? `${this.workerQueues.size} worker queue(s)` : 'no workers (api role)'}` +
+        `${deferred.length ? `, ${deferred.length} deferred worker(s) started` : ''}`,
     );
   }
 
@@ -143,9 +177,22 @@ export class QueueService implements OnModuleDestroy {
     processor: (job: { name: string; data: T }) => Promise<void>,
     concurrency = 1,
   ) {
-    if (!this.enabled || !this.consumesJobs || !this.workerConnection) return null;
+    if (!this.consumesJobs) return null;
     if (!this.workerQueues.has(queueName)) {
       this.logger.log(`Worker for ${queueName} not started on this instance (QUEUE_MODE=critical)`);
+      return null;
+    }
+    if (!this.enabled || !this.workerConnection) {
+      // Redis is not up yet. Consumers register during their own module init,
+      // which is over long before a reconnect, so remember the request instead
+      // of dropping it — otherwise a recovered process produces jobs that
+      // nothing on it will ever consume. Only queued when queues are wanted at
+      // all; QUEUE_ENABLED=false leaves pendingWorkers empty and unreplayed.
+      if (this.config.queueEnabled) {
+        this.pendingWorkers.push(() => {
+          this.registerWorker(queueName, processor, concurrency);
+        });
+      }
       return null;
     }
     // A worker that cannot start is a degraded background pipeline, never a

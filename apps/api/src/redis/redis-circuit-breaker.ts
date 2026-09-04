@@ -74,9 +74,25 @@ export class RedisCircuitBreaker {
     return false;
   }
 
-  recordSuccess(): void {
+  /**
+   * @param op the operation that succeeded. A quota is a rolling window, not a
+   * permanent state, so a real command getting through means the window has
+   * reset — but only a *real* command proves that. PING is quota-exempt on
+   * Upstash and answers happily while every GET/SET is being rejected, which is
+   * why the boot probe does a SET/GET/DEL round-trip rather than a ping. Letting
+   * a successful ping clear the flag would reopen exactly the hole that probe
+   * closes.
+   */
+  recordSuccess(op?: string): void {
     this.consecutiveFailures = 0;
     this.halfOpenInFlight = false;
+    if (op !== undefined && op !== 'ping') {
+      // Previously never cleared. One quota error therefore pinned `isDegraded`
+      // for the lifetime of the process: the circuit itself closed and Redis
+      // I/O resumed, while every job silently returned null from addJob and
+      // rate limiting stayed failed-open until someone restarted the service.
+      this.quotaExceeded = false;
+    }
     if (this.state !== 'closed') {
       this.state = 'closed';
       this.loggedOpen = false;
@@ -99,6 +115,20 @@ export class RedisCircuitBreaker {
     if (this.consecutiveFailures >= FAILURE_THRESHOLD) {
       this.tripOpen();
     }
+  }
+
+  /**
+   * Back to a clean slate. Used when the process reconnects to a different
+   * Redis client entirely — failures recorded against the old, unreachable
+   * backend say nothing about the new one.
+   */
+  reset(): void {
+    this.state = 'closed';
+    this.consecutiveFailures = 0;
+    this.halfOpenInFlight = false;
+    this.loggedOpen = false;
+    this.quotaExceeded = false;
+    this.openedAt = 0;
   }
 
   private tripOpen(): void {

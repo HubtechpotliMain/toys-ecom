@@ -7,16 +7,90 @@ import { RedisCircuitBreaker } from './redis-circuit-breaker';
 
 export type RedisBackend = Redis | InMemoryStore;
 
+/** How often a process stuck on the in-memory fallback retries the real Redis. */
+const RECOVERY_PROBE_MS = 30_000;
+
 @Injectable()
 export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
-  readonly usingMemoryFallback: boolean;
   readonly circuit = new RedisCircuitBreaker();
   /** In-process fallback used when circuit is OPEN or Redis ops fail. */
   private readonly memory = new InMemoryStore();
 
-  constructor(@Inject(REDIS_CLIENT) private readonly backend: RedisBackend) {
-    this.usingMemoryFallback = backend instanceof InMemoryStore;
+  private backend: RedisBackend;
+  private recoveryTimer: ReturnType<typeof setInterval> | null = null;
+  private recovering = false;
+  private readonly recoveryListeners: Array<() => void | Promise<void>> = [];
+
+  constructor(
+    @Inject(REDIS_CLIENT) backend: RedisBackend,
+    private readonly config: AppConfigService,
+  ) {
+    this.backend = backend;
+    if (this.usingMemoryFallback) this.startRecoveryProbe();
+  }
+
+  /**
+   * True while this process is serving from a per-process Map instead of Redis.
+   *
+   * This used to be a readonly field decided once, in a factory that ran a
+   * single time at boot — so a Redis that was merely slow to start, or briefly
+   * unreachable during a deploy, permanently disabled caching, rate limiting
+   * and every background queue for the life of the process. Nothing recovered
+   * it, and nothing restarted the container either: the Railway healthcheck
+   * hits `/v1/health/live`, which stays green throughout. It is now a live
+   * reading, re-probed on a timer.
+   */
+  get usingMemoryFallback(): boolean {
+    return this.backend instanceof InMemoryStore;
+  }
+
+  /** Run when this process reconnects to real Redis after a fallback. */
+  onRecovered(listener: () => void | Promise<void>) {
+    this.recoveryListeners.push(listener);
+  }
+
+  private startRecoveryProbe() {
+    if (this.recoveryTimer) return;
+    this.recoveryTimer = setInterval(() => {
+      void this.tryRecover();
+    }, RECOVERY_PROBE_MS);
+    // Never hold the event loop open for a retry.
+    this.recoveryTimer.unref?.();
+  }
+
+  private async tryRecover() {
+    if (this.recovering || !this.usingMemoryFallback) return;
+    this.recovering = true;
+    try {
+      // Same probe the boot path uses, for the same reason: a quota-exhausted
+      // backend answers PING and fails every real command.
+      const client = await probeRedis(this.config.redisUrl);
+      if (!client) return;
+
+      this.backend = client;
+      this.circuit.reset();
+      if (this.recoveryTimer) {
+        clearInterval(this.recoveryTimer);
+        this.recoveryTimer = null;
+      }
+      this.logger.log('Redis reachable again — switched off the in-memory fallback.');
+
+      // Keys written while degraded lived in this process only and were never
+      // shared, so they are not migrated: cache entries simply re-populate, and
+      // per-process rate-limit counters would be wrong to carry over anyway.
+      for (const listener of this.recoveryListeners) {
+        try {
+          await listener();
+        } catch (err) {
+          this.logger.error(
+            `Redis recovery listener failed: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+    } finally {
+      this.recovering = false;
+    }
   }
 
   get client(): RedisBackend {
@@ -62,7 +136,7 @@ export class RedisService implements OnModuleDestroy {
 
     try {
       const result = await fn();
-      this.circuit.recordSuccess();
+      this.circuit.recordSuccess(op);
       return result;
     } catch (err) {
       this.circuit.recordFailure(err);
@@ -195,6 +269,10 @@ export class RedisService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
+    if (this.recoveryTimer) {
+      clearInterval(this.recoveryTimer);
+      this.recoveryTimer = null;
+    }
     try {
       await this.backend.quit();
     } catch {
@@ -235,24 +313,30 @@ function createIoredisClient(
   return redis;
 }
 
-async function createRedisBackend(config: AppConfigService): Promise<RedisBackend> {
-  const logger = new Logger('RedisModule');
-  const redis = createIoredisClient(config.redisUrl);
-
+/**
+ * Connect and prove the backend can actually serve commands, returning the
+ * client or null with the reason.
+ *
+ * PING alone is not sufficient: an Upstash instance that has exhausted its
+ * request quota still answers PING (a cheap, exempt command) while every real
+ * command fails with "max requests limit exceeded". A check that only pings
+ * reports such a Redis healthy, so BullMQ starts for real and then hangs
+ * against a functionally dead backend on every request. A SET+GET+DEL
+ * round-trip exercises the actual quota.
+ *
+ * Shared by the boot path and the recovery probe so the two cannot come to
+ * different conclusions about what "available" means.
+ */
+export async function probeRedis(
+  url: string,
+): Promise<Redis | null> {
+  const redis = createIoredisClient(url);
   try {
     await redis.connect();
-    // PING alone is not sufficient here: an Upstash instance that has
-    // exhausted its request quota still answers PING successfully (cheap/
-    // exempt command) while every real command (GET/SET/EVALSHA/...) fails
-    // with "max requests limit exceeded". A boot check that only pings would
-    // report this Redis as healthy, so QueueService/BullMQ start for real —
-    // and then hang/retry against a functionally-dead backend on every
-    // request. A real SET+GET+DEL round-trip exercises the actual quota.
     const probeKey = `__boot_probe__:${Date.now()}`;
     await redis.set(probeKey, '1', 'EX', 10);
     await redis.get(probeKey);
     await redis.del(probeKey);
-    logger.log('Connected to Redis (quota check passed)');
     return redis;
   } catch (err) {
     try {
@@ -260,11 +344,25 @@ async function createRedisBackend(config: AppConfigService): Promise<RedisBacken
     } catch {
       // ignore
     }
-    logger.warn(
-      `Redis unavailable or quota-exhausted — using in-memory cache (API continues without background queues). ${err instanceof Error ? err.message : String(err)}`,
-    );
-    return new InMemoryStore();
+    lastProbeError = err instanceof Error ? err.message : String(err);
+    return null;
   }
+}
+
+let lastProbeError = '';
+
+async function createRedisBackend(config: AppConfigService): Promise<RedisBackend> {
+  const logger = new Logger('RedisModule');
+  const redis = await probeRedis(config.redisUrl);
+  if (redis) {
+    logger.log('Connected to Redis (quota check passed)');
+    return redis;
+  }
+  logger.warn(
+    `Redis unavailable or quota-exhausted — using in-memory cache (API continues without ` +
+      `background queues; retrying every ${RECOVERY_PROBE_MS / 1000}s). ${lastProbeError}`,
+  );
+  return new InMemoryStore();
 }
 
 /**
