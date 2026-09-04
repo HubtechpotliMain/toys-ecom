@@ -92,6 +92,48 @@ const config: Config = {
         delight: `cubic-bezier(${brandEasing.delight.join(', ')})`,
         spring: `cubic-bezier(${brandEasing.spring.join(', ')})`,
       },
+      // Micro-interactions that previously pulled framer-motion into the shared
+      // layout chunk — a badge appearing, a button press, a count pulse. These
+      // are one-shot transforms on a single element, which is exactly what CSS
+      // animations are for; a physics engine in the baseline bundle of every
+      // route was ~34 KB gzip for effects this small.
+      keyframes: {
+        'badge-in': {
+          from: { transform: 'scale(0.9)', opacity: '0' },
+          to: { transform: 'scale(1)', opacity: '1' },
+        },
+        'count-pulse': {
+          '0%, 100%': { transform: 'scale(1)' },
+          '50%': { transform: 'scale(1.08)' },
+        },
+        'press-tap': {
+          '0%, 100%': { transform: 'scale(1)' },
+          '50%': { transform: 'scale(0.97)' },
+        },
+        // 18s of travel followed by an 8s pause, matching framer's
+        // { duration: 18, repeatDelay: 8 } over a 26s cycle.
+        'rise-in': {
+          from: { opacity: '0', transform: 'translateY(6px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+        'logo-fade': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        'train-marquee': {
+          '0%': { transform: 'translate(-12%, -50%)' },
+          '69.23%': { transform: 'translate(112vw, -50%)' },
+          '100%': { transform: 'translate(112vw, -50%)' },
+        },
+      },
+      animation: {
+        'badge-in': `badge-in ${brandMotion.swift}ms cubic-bezier(0, 0, 0.2, 1)`,
+        'count-pulse': `count-pulse ${brandMotion.delight}ms cubic-bezier(0, 0, 0.2, 1)`,
+        'press-tap': `press-tap ${brandMotion.swift}ms cubic-bezier(0, 0, 0.2, 1)`,
+        'rise-in': `rise-in ${brandMotion.swift}ms cubic-bezier(0, 0, 0.2, 1) both`,
+        'logo-fade': `logo-fade ${brandMotion.gentle}ms cubic-bezier(${brandEasing.delight.join(', ')})`,
+        'train-marquee': 'train-marquee 26s linear infinite',
+      },
       screens,
       colors: {
         border: 'hsl(var(--border))',

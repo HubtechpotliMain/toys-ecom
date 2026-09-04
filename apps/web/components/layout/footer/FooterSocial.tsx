@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { FOOTER_COLORS } from './footer-data';
 import { StationSign } from './FooterDecor';
 import { useSiteChrome } from './SiteChromeContext';
@@ -60,15 +59,13 @@ export function FooterSocial() {
         <StationSign label="Social" />
         <div className="flex flex-wrap gap-3">
           {social.map((item) => (
-            <motion.a
+            <a
               key={item.label}
               href={item.href}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={item.label}
-              whileHover={{ y: -4, scale: 1.06 }}
-              whileTap={{ scale: 0.96 }}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 transition-colors"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 transition-[colors,transform] duration-swift ease-delight hover:-translate-y-1 hover:scale-[1.06] active:scale-[0.96] motion-reduce:transform-none"
               style={{
                 borderColor: FOOTER_COLORS.ink,
                 color: FOOTER_COLORS.ink,
@@ -76,7 +73,7 @@ export function FooterSocial() {
               }}
             >
               <SocialIcon name={item.icon} />
-            </motion.a>
+            </a>
           ))}
         </div>
       </div>

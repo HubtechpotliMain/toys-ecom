@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ResultCard } from '@/components/search/overlay/ResultCard';
 import type { SearchResultGroup } from '@/lib/search/search-types';
-import { headerEaseOut, staggerMotion, tapMotion } from '@/lib/header-motion';
+import { staggerMotion } from '@/lib/header-motion';
 
 interface ResultSectionProps {
   group: SearchResultGroup;
@@ -15,18 +14,18 @@ interface ResultSectionProps {
 }
 
 export function ResultSection({ group, activeId, onSelect, index }: ResultSectionProps) {
-  const reducedMotion = useReducedMotion();
-
+  // A CSS keyframe with a per-index delay, rather than framer-motion.
+  //
+  // This component was the last static path from SiteChrome to the animation
+  // library (Header > HeaderDesktop > HeaderSearchInline > SearchResults >
+  // ResultSection), which is why it shipped in the shared layout chunk of every
+  // route — including pages with no search overlay on them at all. The delay is
+  // the only genuinely dynamic value, so it stays inline; motion-reduce
+  // suppresses the animation the way useReducedMotion() did.
   return (
-    <motion.section
-      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: tapMotion.duration,
-        delay: reducedMotion ? 0 : index * (staggerMotion.staggerMs / 1000),
-        ease: headerEaseOut,
-      }}
-      className="space-y-2"
+    <section
+      style={{ animationDelay: `${index * staggerMotion.staggerMs}ms` }}
+      className="space-y-2 animate-rise-in motion-reduce:animate-none"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{group.title}</h3>
@@ -48,6 +47,6 @@ export function ResultSection({ group, activeId, onSelect, index }: ResultSectio
           </li>
         ))}
       </ul>
-    </motion.section>
+    </section>
   );
 }

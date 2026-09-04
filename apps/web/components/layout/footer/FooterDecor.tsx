@@ -1,6 +1,5 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
 
 function TrainSvg({ className }: { className?: string }) {
   return (
@@ -26,7 +25,6 @@ function TrainSvg({ className }: { className?: string }) {
 
 /** Slow train pass along the top border every ~25s */
 export function FooterTrainMarquee() {
-  const reduce = useReducedMotion();
 
   return (
     <div
@@ -42,32 +40,22 @@ export function FooterTrainMarquee() {
         }}
       />
       {/*
-        One element tree AND one initial transform for both motion preferences,
-        never a `reduce ? A : B` swap.
+        A CSS keyframe rather than framer-motion: this is one element
+        translating on a loop, and the library was landing in the shared layout
+        chunk of every route to do it.
 
-        useReducedMotion() returns null during SSR and its real value after
-        mount. Branching on it rendered a bare <svg> on the server and a
-        <div><svg></div> on the client — a hydration mismatch that threw away
-        and re-rendered the whole footer subtree on every page showing it.
-        `initial` has to match for the same reason: it is serialised into the
-        SSR style attribute, so it cannot depend on a value the server does not
-        have. Only `animate`/`transition` vary, and those run after mount —
-        reduced motion parks the train mid-bar instantly instead of driving it
-        across.
+        It also removes a hydration hazard this component previously had to work
+        around by hand. useReducedMotion() returns null during SSR and its real
+        value after mount, so branching on it produced different markup on
+        server and client and threw away the whole footer subtree on every page
+        that rendered it. With the preference expressed as `motion-reduce`,
+        there is no value that differs between server and client at all — the
+        media query parks the train, and the `-translate-y-1/2` class keeps it
+        centred when the animation is suppressed.
       */}
-      <motion.div
-        className="absolute top-1/2 will-change-transform"
-        style={{ y: '-50%' }}
-        initial={{ x: '-12%' }}
-        animate={reduce ? { x: '50vw' } : { x: '112vw' }}
-        transition={
-          reduce
-            ? { duration: 0 }
-            : { duration: 18, ease: 'linear', repeat: Infinity, repeatDelay: 8 }
-        }
-      >
+      <div className="absolute top-1/2 -translate-y-1/2 will-change-transform animate-train-marquee motion-reduce:animate-none">
         <TrainSvg className="h-7 w-auto" />
-      </motion.div>
+      </div>
     </div>
   );
 }

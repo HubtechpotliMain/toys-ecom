@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { FOOTER_COLORS } from './footer-data';
 import { TrainWatermark } from './FooterDecor';
 import { useSiteChrome } from './SiteChromeContext';
@@ -25,7 +24,9 @@ export function FooterCta() {
         <p className="mx-auto mt-3 max-w-xl text-base md:text-lg" style={{ color: FOOTER_COLORS.muted }}>
           {chrome.ctaSubtitle}
         </p>
-        <motion.div className="mt-8 inline-block" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.98 }}>
+        {/* Hover and press are CSS states; framer-motion was in the shared
+            layout chunk of every route for this. */}
+        <div className="mt-8 inline-block transition-transform duration-swift ease-delight hover:scale-[1.04] active:scale-[0.98] motion-reduce:transform-none">
           <Link
             href={chrome.ctaButtonHref}
             className="inline-flex rounded-full px-8 py-3.5 text-sm font-semibold tracking-wide transition-colors"
@@ -42,7 +43,7 @@ export function FooterCta() {
           >
             {chrome.ctaButtonLabel}
           </Link>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
