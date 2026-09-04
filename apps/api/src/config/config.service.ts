@@ -144,6 +144,99 @@ export class AppConfigService {
     if (adminSecret === this.jwtAccessSecret) {
       throw new Error('JWT_ADMIN_SECRET must differ from JWT_ACCESS_SECRET');
     }
+    this.assertProductionConfig();
+  }
+
+  /**
+   * Settings whose defaults are correct locally and wrong in production, where
+   * being wrong is silent.
+   *
+   * Everything here has a schema default, so a missing variable does not fail
+   * validation — the service starts, reports healthy, and behaves incorrectly.
+   * That is a worse outcome than not starting, because the wrongness is only
+   * visible from outside: real payments landing in a sandbox, every browser
+   * origin rejected, the whole store running on a per-process cache with no
+   * background queues.
+   *
+   * Deliberately only fatal where the default is certainly wrong in production.
+   * Anything a deployment could legitimately choose to leave unset warns
+   * instead.
+   */
+  private assertProductionConfig(): void {
+    const problems: string[] = [];
+
+    if (this.redisUrl.includes('localhost') || this.redisUrl.includes('127.0.0.1')) {
+      // REDIS_URL has a localhost default, so an unset variable does not fail
+      // validation. The process would fall back to an in-process Map: no shared
+      // cache, no rate limiting across instances, no background jobs — while
+      // /health/live stays green and nothing restarts it.
+      problems.push(
+        'REDIS_URL points at localhost. Set it to the Railway private-network URL ' +
+          '(redis://default:<password>@redis.railway.internal:6379).',
+      );
+    }
+
+    const origins = this.corsOrigins;
+    if (!origins.length || origins.every((o) => o.includes('localhost'))) {
+      problems.push('CORS_ORIGINS is unset or still localhost, so every browser origin is rejected.');
+    }
+
+    if (this.apiUrl.includes('localhost')) {
+      problems.push('API_URL is still localhost; OAuth redirects would be built from it.');
+    }
+
+    // Sandbox credentials in production would take real customer payments to a
+    // gateway that never settles them.
+    const cashfreeConfigured = Boolean(this.config.get('CASHFREE_APP_ID', { infer: true }));
+    if (cashfreeConfigured && this.config.get('CASHFREE_ENV', { infer: true }) !== 'production') {
+      problems.push(
+        'CASHFREE_ENV is not "production" while Cashfree credentials are configured — ' +
+          'real orders would be charged against the sandbox gateway.',
+      );
+    }
+
+    if (problems.length) {
+      const detail = `  - ${problems.join('\n  - ')}`;
+      // An escape hatch, because a guard added to an already-running service
+      // can turn a misconfiguration into an outage the operator cannot clear
+      // without a code change. Setting this is a deliberate, visible decision
+      // that says so in every boot log — unlike the silent defaults it covers.
+      // It does not apply to the secret checks above, which stay fatal.
+      if (process.env['ALLOW_UNSAFE_PRODUCTION_CONFIG'] === 'true') {
+        // eslint-disable-next-line no-console
+        console.error(
+          `[config] Running in production with known-unsafe configuration ` +
+            `(ALLOW_UNSAFE_PRODUCTION_CONFIG=true):\n${detail}`,
+        );
+      } else {
+        throw new Error(
+          `Refusing to start in production with this configuration:\n${detail}\n` +
+            `Fix these, or set ALLOW_UNSAFE_PRODUCTION_CONFIG=true to start anyway.`,
+        );
+      }
+    }
+
+    // Optional in the sense that the app works without them, so these must not
+    // block a deploy — but silently disabled security controls deserve a line
+    // in the boot log rather than a discovery during an incident.
+    const warnings: string[] = [];
+    if (this.config.get('CAPTCHA_PROVIDER', { infer: true }) === 'stub') {
+      warnings.push('CAPTCHA_PROVIDER=stub — CAPTCHA verification accepts everything.');
+    }
+    if (this.config.get('VIRUS_SCAN_PROVIDER', { infer: true }) === 'stub') {
+      warnings.push('VIRUS_SCAN_PROVIDER=stub — uploaded files are not scanned.');
+    }
+    // Read raw, matching CmsCacheInvalidationService — neither is in the schema.
+    if (!process.env['WEB_URL'] && !process.env['STOREFRONT_URL']) {
+      warnings.push(
+        'WEB_URL/STOREFRONT_URL unset — CMS cache invalidation will POST to localhost, ' +
+          'so published content stays stale on the storefront.',
+      );
+    }
+    for (const warning of warnings) {
+      // eslint-disable-next-line no-console
+      console.warn(`[config] ${warning}`);
+    }
   }
 
   get apiPort() {
