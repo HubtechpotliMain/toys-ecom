@@ -26,8 +26,13 @@ export class UsersService {
   }
 
   async listCustomers(opts: { q?: string; limit?: number; offset?: number } = {}) {
-    const rows = await this.repo.listCustomers(opts);
-    return rows.map((r) => ({
+    // Rows and total in one round trip — the admin table needs the total to
+    // page at all, and the two queries share no data.
+    const [rows, total] = await Promise.all([
+      this.repo.listCustomers(opts),
+      this.repo.countCustomers(opts.q),
+    ]);
+    const items = rows.map((r) => ({
       id: r.id,
       email: r.email,
       firstName: r.firstName ?? '',
@@ -37,6 +42,16 @@ export class UsersService {
       totalSpent: String(r.totalSpent ?? '0'),
       createdAt: r.createdAt.toISOString(),
     }));
+    const limit = Math.min(opts.limit ?? 50, 100);
+    return {
+      items,
+      meta: {
+        total,
+        page: Math.floor((opts.offset ?? 0) / limit) + 1,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
   }
 
   async updateProfile(userId: string, data: { firstName?: string; lastName?: string; phone?: string; avatarUrl?: string }) {

@@ -10,7 +10,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Inbox } from 'lucide-react';
 import { Button } from './button';
 import { Skeleton } from './skeleton';
 import { cn } from '../lib/utils';
@@ -22,6 +22,24 @@ export interface DataTableProps<TData, TValue> {
   emptyMessage?: string;
   pageSize?: number;
   stickyHeader?: boolean;
+  /** Called with the row's original data when a row is clicked. */
+  onRowClick?: (row: TData) => void;
+  /**
+   * Total rows matching the query on the server, not just the rows in `data`.
+   *
+   * Supplying this switches the table to server-driven paging. Without it the
+   * table paginates whatever slice it was handed, which is wrong whenever the
+   * caller fetched a fixed page: the customers and inventory screens request
+   * limit: 50 and render at pageSize 10, so the table showed "Page 1 of 5" and
+   * rows 51+ were simply unreachable, with no control that could ever load them.
+   */
+  rowCount?: number;
+  /** Current zero-based page, when the server owns paging. */
+  pageIndex?: number;
+  /** Called when the user pages. Required for server-driven paging to do anything. */
+  onPageChange?: (pageIndex: number) => void;
+  /** Called when the user sorts, so the server can re-query. */
+  onSortingChange?: (sorting: SortingState) => void;
 }
 
 export function DataTable<TData, TValue>({
@@ -31,68 +49,142 @@ export function DataTable<TData, TValue>({
   emptyMessage = 'No results found.',
   pageSize = 10,
   stickyHeader = false,
+  onRowClick,
+  rowCount,
+  pageIndex: controlledPageIndex,
+  onPageChange,
+  onSortingChange,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
+  // Server-driven only when the caller tells us the real total. Everything
+  // else keeps the previous client-side behaviour, so existing call sites are
+  // unaffected until they opt in.
+  const serverSide = rowCount !== undefined;
 
   const table = useReactTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    onSortingChange: setSorting,
-    state: { sorting },
-    initialState: { pagination: { pageSize } },
+    // A client paginator over a server-fetched slice paginates the slice, not
+    // the result set — which is why rows past the fetch limit were unreachable.
+    ...(serverSide
+      ? { manualPagination: true, manualSorting: true, rowCount }
+      : { getPaginationRowModel: getPaginationRowModel(), getSortedRowModel: getSortedRowModel() }),
+    onSortingChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(sorting) : updater;
+      setSorting(next);
+      onSortingChange?.(next);
+    },
+    onPaginationChange: (updater) => {
+      if (!serverSide) return;
+      const current = { pageIndex: controlledPageIndex ?? 0, pageSize };
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      if (next.pageIndex !== current.pageIndex) onPageChange?.(next.pageIndex);
+    },
+    state: {
+      sorting,
+      ...(serverSide ? { pagination: { pageIndex: controlledPageIndex ?? 0, pageSize } } : {}),
+    },
+    ...(serverSide ? {} : { initialState: { pagination: { pageSize } } }),
   });
 
   if (loading) {
     return (
-      <div className="rounded-card border">
-        <div className="space-y-3 p-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-10 w-full" />
+      <div className="overflow-hidden rounded-card border border-black/[0.06] bg-card shadow-soft">
+        <div className="border-b border-black/[0.06] bg-muted/40 px-4 py-3">
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <div className="divide-y divide-black/[0.05]">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3.5">
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-4 w-1/6" />
+              <Skeleton className="h-4 w-1/5" />
+              <Skeleton className="ml-auto h-4 w-16" />
+            </div>
           ))}
         </div>
       </div>
     );
   }
 
+  const rows = table.getRowModel().rows;
+  const { pageIndex } = table.getState().pagination;
+  // The server's total when it owns paging; otherwise the rows we were handed.
+  const total = rowCount ?? data.length;
+  const firstRow = total === 0 ? 0 : pageIndex * table.getState().pagination.pageSize + 1;
+  const lastRow = Math.min((pageIndex + 1) * table.getState().pagination.pageSize, total);
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-card border">
-        <div className="overflow-x-auto">
-          <table className="w-full caption-bottom text-body-sm">
-            <thead className={cn(stickyHeader && 'sticky top-0 z-10 bg-card')}>
+    <div className="space-y-3">
+      <div className="overflow-hidden rounded-card border border-black/[0.06] bg-card shadow-soft">
+        <div className="kj-scroll overflow-x-auto">
+          <table className="w-full caption-bottom border-collapse text-body-sm">
+            <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
               {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id} className="border-b bg-muted/50">
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className="h-11 px-4 text-left align-middle font-medium text-muted-foreground"
-                    >
-                      {header.isPlaceholder ? null : (
-                        <div
-                          className={cn(
-                            'flex items-center gap-1',
-                            header.column.getCanSort() && 'cursor-pointer select-none',
-                          )}
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {header.column.getCanSort() && <ChevronsUpDown className="h-3 w-3" />}
-                        </div>
-                      )}
-                    </th>
-                  ))}
+                <tr key={headerGroup.id} className="border-b border-black/[0.06] bg-muted/50">
+                  {headerGroup.headers.map((header) => {
+                    const sorted = header.column.getIsSorted();
+                    return (
+                      <th
+                        key={header.id}
+                        scope="col"
+                        aria-sort={
+                          sorted === 'asc'
+                            ? 'ascending'
+                            : sorted === 'desc'
+                              ? 'descending'
+                              : undefined
+                        }
+                        className="h-11 whitespace-nowrap px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                      >
+                        {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                          <button
+                            type="button"
+                            onClick={header.column.getToggleSortingHandler()}
+                            className="-mx-1 flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:text-foreground"
+                          >
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            {sorted === 'asc' ? (
+                              <ArrowUp className="h-3 w-3 text-foreground" />
+                            ) : sorted === 'desc' ? (
+                              <ArrowDown className="h-3 w-3 text-foreground" />
+                            ) : (
+                              <ChevronsUpDown className="h-3 w-3 opacity-40" />
+                            )}
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                          </div>
+                        )}
+                      </th>
+                    );
+                  })}
                 </tr>
               ))}
             </thead>
-            <tbody>
-              {table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="border-b transition-colors hover:bg-muted/50">
+            <tbody className="divide-y divide-black/[0.05]">
+              {rows.length ? (
+                rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                    className={cn(
+                      'transition-colors hover:bg-muted/40',
+                      onRowClick && 'cursor-pointer',
+                    )}
+                  >
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-4 py-3 align-middle">
+                      // Cells do not wrap: at 1280px a nine-column order table
+                      // was folding dates and names onto three lines, which
+                      // tripled row height and made the list unscannable. Wide
+                      // tables scroll sideways instead — a column that really
+                      // needs to wrap can set `whitespace-normal` in its cell.
+                      <td
+                        key={cell.id}
+                        className="whitespace-nowrap px-4 py-2.5 align-middle"
+                      >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
@@ -100,8 +192,11 @@ export function DataTable<TData, TValue>({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                    {emptyMessage}
+                  <td colSpan={columns.length} className="px-4 py-14 text-center">
+                    <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                      <Inbox className="h-5 w-5" />
+                    </span>
+                    <p className="text-body-sm text-muted-foreground">{emptyMessage}</p>
                   </td>
                 </tr>
               )}
@@ -111,9 +206,11 @@ export function DataTable<TData, TValue>({
       </div>
 
       {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-body-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-xs text-muted-foreground">
+            Showing <span className="font-medium text-foreground">{firstRow}</span>–
+            <span className="font-medium text-foreground">{lastRow}</span> of{' '}
+            <span className="font-medium text-foreground">{total}</span>
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -125,6 +222,9 @@ export function DataTable<TData, TValue>({
               <ChevronLeft className="h-4 w-4" />
               Previous
             </Button>
+            <span className="px-1 text-xs text-muted-foreground">
+              Page {pageIndex + 1} of {table.getPageCount()}
+            </span>
             <Button
               variant="outline"
               size="sm"

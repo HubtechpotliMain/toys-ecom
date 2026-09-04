@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@repo/ui/badge';
@@ -14,8 +14,11 @@ import { ErrorState } from '@/components/error-state';
 import { inventoryApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { getQueryClient } from '@/lib/query-client';
 import { toast } from 'sonner';
+import { KpiStrip } from '@/components/kpi-strip';
+import { formatNumber } from '@/lib/utils';
 
 interface InventoryRow {
   id: string;
@@ -46,8 +49,17 @@ const columns: ColumnDef<InventoryRow>[] = [
   },
 ];
 
+const PAGE_SIZE = 25;
+
 export default function InventoryPage() {
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  // Every keystroke previously became a request, each an unindexed scan.
+  const debouncedSearch = useDebouncedValue(search);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [selectedSku, setSelectedSku] = useState<string | null>(null);
   const [change, setChange] = useState('');
@@ -70,12 +82,20 @@ export default function InventoryPage() {
   });
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.inventory.list({ q: search }),
+    queryKey: queryKeys.inventory.list({ q: debouncedSearch, page }),
     queryFn: async () => {
-      const res = await inventoryApi.list({ q: search || undefined, limit: 50 });
-      const payload = res.data as { items: InventoryRow[]; pagination: { total: number } };
-      return payload.items ?? [];
+      const res = await inventoryApi.list({
+        q: debouncedSearch || undefined,
+        limit: PAGE_SIZE,
+        page,
+      });
+      // The endpoint already returned a total; the page discarded it and let the
+      // table paginate a flat 50-row slice at pageSize 10, so rows 51+ were
+      // unreachable by any control on the screen.
+      const payload = res.data as { items: InventoryRow[]; pagination?: { total: number } };
+      return { items: payload.items ?? [], total: payload.pagination?.total ?? 0 };
     },
+    placeholderData: (previous) => previous,
   });
 
   const adjustMutation = useMutation({
@@ -124,30 +144,16 @@ export default function InventoryPage() {
   return (
     <>
       <PageHeader title="Inventory" description="Enterprise stock management across warehouses" />
-      {summary ? (
-        <div className="mb-6 grid gap-4 md:grid-cols-5">
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">SKUs</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.totalSkus}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Available</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.totalAvailable}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Reserved</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold">{summary.totalReserved}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Low Stock</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold text-amber-600">{summary.lowStockCount}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">Out of Stock</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-semibold text-red-600">{summary.outOfStockCount}</p></CardContent>
-          </Card>
-        </div>
-      ) : null}
+      <KpiStrip
+        loading={!summary}
+        items={[
+          { label: 'SKUs', value: formatNumber(summary?.totalSkus) },
+          { label: 'Available', value: formatNumber(summary?.totalAvailable), tone: 'success' },
+          { label: 'Reserved', value: formatNumber(summary?.totalReserved) },
+          { label: 'Low stock', value: formatNumber(summary?.lowStockCount), tone: 'warning' },
+          { label: 'Out of stock', value: formatNumber(summary?.outOfStockCount), tone: 'danger' },
+        ]}
+      />
       <div className="mb-6">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by SKU, barcode, or product..." />
       </div>
@@ -174,7 +180,15 @@ export default function InventoryPage() {
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : (
-        <DataTable columns={columnsWithActions} data={data ?? []} loading={isLoading} />
+        <DataTable
+          columns={columnsWithActions}
+          data={data?.items ?? []}
+          loading={isLoading}
+          pageSize={PAGE_SIZE}
+          rowCount={data?.total ?? 0}
+          pageIndex={page - 1}
+          onPageChange={(next) => setPage(next + 1)}
+        />
       )}
     </>
   );
