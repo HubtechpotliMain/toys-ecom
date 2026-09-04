@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, gt, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, gt, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   brands,
@@ -603,6 +603,9 @@ export class CatalogRepository {
     if (filters.featured) conds.push(eq(products.isFeatured, true));
     if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
     if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
+      // A product with no age data must not match every band — that made each
+      // explore/age page (and ?age= facet) list the entire catalogue.
+      conds.push(or(isNotNull(products.ageMin), isNotNull(products.ageMax))!);
       conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
       conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
     }
@@ -643,6 +646,9 @@ export class CatalogRepository {
     if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));
     if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
     if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
+      // A product with no age data must not match every band — that made each
+      // explore/age page (and ?age= facet) list the entire catalogue.
+      conds.push(or(isNotNull(products.ageMin), isNotNull(products.ageMax))!);
       conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
       conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
     }
