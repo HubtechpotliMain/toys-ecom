@@ -83,7 +83,9 @@ const TYPE_HINTS: Record<string, string> = {
   occasion: 'What occasions is this product suitable for?',
   trending: 'Editorial collections — curated by merchandising team.',
 };
-const AUTO_TYPES = new Set<AutoSource>(['budget', 'age']);
+// Age is curated by the operator (it is what the storefront age filter uses);
+// only budget is derived automatically from the selling price.
+const AUTO_TYPES = new Set<AutoSource>(['budget']);
 
 // ─── Single dimension checkbox ────────────────────────────────────────────────
 

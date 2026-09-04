@@ -138,7 +138,8 @@ export class WarehouseAllocationService {
     const [fallback] = await this.db
       .select({ id: warehouses.id })
       .from(warehouses)
-      .where(eq(warehouses.isActive, true))
+      .where(and(eq(warehouses.isActive, true), isNull(warehouses.deletedAt)))
+      .orderBy(asc(warehouses.priority), asc(warehouses.createdAt))
       .limit(1);
     if (!fallback) throw new NotFoundException('No active warehouse configured');
     return fallback.id;

@@ -196,3 +196,49 @@ export interface WorkflowEventItem {
   createdAt: string;
 }
 
+
+// ─── Lifecycle guidance (GET /admin/plm/products/:id/lifecycle) ─────────────
+// Mirrors apps/api/src/modules/plm/governance/lifecycle-guidance.ts.
+
+export type ProductLifecycleWizardStep =
+  | 'basic' | 'media' | 'attributes' | 'variants' | 'pricing' | 'inventory' | 'content'
+  | 'specifications' | 'compliance' | 'gifting' | 'seo' | 'discovery' | 'preview' | 'review' | 'approval';
+
+export interface ProductLifecycleBlocker {
+  key: string;
+  label: string;
+  step: ProductLifecycleWizardStep;
+  severity: 'critical' | 'warning';
+  suggestion?: string;
+}
+
+export type ProductLifecycleActionCode =
+  | 'complete_step' | 'review' | 'submit_for_review' | 'approve' | 'publish' | 'published' | 'restore' | 'wait_for_approver';
+
+export interface ProductLifecycleNextAction {
+  code: ProductLifecycleActionCode;
+  label: string;
+  step: ProductLifecycleWizardStep;
+  enabled: boolean;
+  reason?: string;
+}
+
+export interface ProductLifecycleGuidance {
+  status: 'draft' | 'pending_approval' | 'changes_requested' | 'approved' | 'scheduled' | 'published' | 'archived';
+  statusLabel: string;
+  progress: { completed: number; total: number };
+  blockers: ProductLifecycleBlocker[];
+  warnings: ProductLifecycleBlocker[];
+  gates: {
+    dataComplete: boolean;
+    completeness: { value: number; min: number; ok: boolean };
+    quality: { value: number; min: number; ok: boolean };
+    approval: { required: boolean; ok: boolean };
+  };
+  canSubmitForReview: boolean;
+  canApprove: boolean;
+  canPublish: boolean;
+  headline: string;
+  nextAction: ProductLifecycleNextAction;
+  permissions: { write: boolean; approve: boolean; publish: boolean; override: boolean; isCreator: boolean };
+}

@@ -1,4 +1,5 @@
 import type { PDPView } from '@repo/types';
+import { formatAgeRangeMonths } from '@/lib/format-age';
 
 interface QuickDetailItem {
   label: string;
@@ -6,10 +7,8 @@ interface QuickDetailItem {
 }
 
 function ageLabel(min: number | null, max: number | null): string | null {
-  if (min === null && max === null) return null;
-  if (min !== null && max !== null) return `${min}–${max} Years`;
-  if (min !== null) return `${min}+ Years`;
-  return `Up to ${max} Years`;
+  // Bounds are stored in months.
+  return formatAgeRangeMonths(min, max, { style: 'pdp' });
 }
 
 function extractAttribute(attributes: PDPView['attributes'], ...codes: string[]): string | null {

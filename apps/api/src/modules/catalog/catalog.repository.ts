@@ -563,6 +563,41 @@ export class CatalogRepository {
     return conds;
   }
 
+  /**
+   * Age band membership.
+   *
+   * Operators assign age groups in the wizard's Discovery step, which writes
+   * discovery_dimension_products rows for dimensions of type 'age'. Those
+   * memberships are the source of truth: a product curated into "3–5 Years"
+   * matches that band, full stop. products.age_min/age_max (months) is kept in
+   * sync from the memberships on save and backfilled by migration 0074, and is
+   * consulted only for products that carry NO age membership at all (imports,
+   * feeds) — so a product can never match a band its operator did not choose,
+   * and a product with no age data matches nothing.
+   */
+  private ageBandCond(ageSlug: string | undefined, ageMinMonths: number, ageMaxMonths: number) {
+    const rangeOverlap = and(
+      or(isNotNull(products.ageMin), isNotNull(products.ageMax)),
+      or(isNull(products.ageMin), lte(products.ageMin, ageMaxMonths)),
+      or(isNull(products.ageMax), gte(products.ageMax, ageMinMonths)),
+    )!;
+    if (!ageSlug) return rangeOverlap;
+    const memberOfBand = sql`EXISTS (
+      SELECT 1 FROM ${discoveryDimensionProducts} dp
+      JOIN ${discoveryDimensions} d ON d.id = dp.dimension_id
+      WHERE dp.product_id = ${products.id}
+        AND d.type = 'age'
+        AND d.slug = ${ageSlug}
+    )`;
+    const hasAnyAgeMembership = sql`EXISTS (
+      SELECT 1 FROM ${discoveryDimensionProducts} dp
+      JOIN ${discoveryDimensions} d ON d.id = dp.dimension_id
+      WHERE dp.product_id = ${products.id}
+        AND d.type = 'age'
+    )`;
+    return or(memberOfBand, and(sql`NOT ${hasAnyAgeMembership}`, rangeOverlap))!;
+  }
+
   /** True when the product has at least one active variant with available stock. */
   private inStockCond() {
     return sql`EXISTS (
@@ -586,6 +621,7 @@ export class CatalogRepository {
     limit: number;
     offset: number;
     productIds?: string[];
+    ageSlug?: string;
     ageMinMonths?: number;
     ageMaxMonths?: number;
     includeInactive?: boolean;
@@ -603,11 +639,7 @@ export class CatalogRepository {
     if (filters.featured) conds.push(eq(products.isFeatured, true));
     if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
     if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
-      // A product with no age data must not match every band — that made each
-      // explore/age page (and ?age= facet) list the entire catalogue.
-      conds.push(or(isNotNull(products.ageMin), isNotNull(products.ageMax))!);
-      conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
-      conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
+      conds.push(this.ageBandCond(filters.ageSlug, filters.ageMinMonths, filters.ageMaxMonths));
     }
     conds.push(...this.discountFilterConds(filters.discountBucket));
     if (filters.inStockOnly) conds.push(this.inStockCond());
@@ -629,6 +661,7 @@ export class CatalogRepository {
     minPrice?: number;
     maxPrice?: number;
     productIds?: string[];
+    ageSlug?: string;
     ageMinMonths?: number;
     ageMaxMonths?: number;
     includeInactive?: boolean;
@@ -646,11 +679,7 @@ export class CatalogRepository {
     if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));
     if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
     if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
-      // A product with no age data must not match every band — that made each
-      // explore/age page (and ?age= facet) list the entire catalogue.
-      conds.push(or(isNotNull(products.ageMin), isNotNull(products.ageMax))!);
-      conds.push(or(isNull(products.ageMin), lte(products.ageMin, filters.ageMaxMonths))!);
-      conds.push(or(isNull(products.ageMax), gte(products.ageMax, filters.ageMinMonths))!);
+      conds.push(this.ageBandCond(filters.ageSlug, filters.ageMinMonths, filters.ageMaxMonths));
     }
     conds.push(...this.discountFilterConds(filters.discountBucket));
     if (filters.inStockOnly) conds.push(this.inStockCond());

@@ -16,12 +16,18 @@ export function PublishChecklist({
   onPublish,
   publishPending,
   publishDisabled,
+  publishedAlready,
+  publishHint,
 }: {
   checks: PublishCheck[];
   overallPercent: number;
   onPublish: () => void;
   publishPending?: boolean;
   publishDisabled?: boolean;
+  /** Product is already live: show a static "Published ✓" instead of a button. */
+  publishedAlready?: boolean;
+  /** Why the button is disabled (from the lifecycle guidance). */
+  publishHint?: string;
 }) {
   const ready = checks.filter((c) => c.ok).length;
   const total = checks.length;
@@ -47,13 +53,24 @@ export function PublishChecklist({
             </li>
           ))}
         </ul>
-        <Button
-          className="w-full"
-          disabled={publishDisabled || publishPending}
-          onClick={onPublish}
-        >
-          {publishPending ? 'Publishing…' : `Publish · ${overallPercent}%`}
-        </Button>
+        {publishedAlready ? (
+          <Button className="w-full" variant="secondary" disabled data-testid="publish-button">
+            Published ✓
+          </Button>
+        ) : (
+          <Button
+            className="w-full"
+            disabled={publishDisabled || publishPending}
+            onClick={onPublish}
+            data-testid="publish-button"
+            title={publishDisabled ? publishHint : undefined}
+          >
+            {publishPending ? 'Publishing…' : `Publish Product · ${overallPercent}%`}
+          </Button>
+        )}
+        {publishDisabled && publishHint && !publishedAlready ? (
+          <p className="text-xs text-amber-800" data-testid="publish-hint">{publishHint}</p>
+        ) : null}
         {!allOk ? (
           <p className="text-xs text-amber-800">
             Some items are incomplete — Product Health / quality gates may still block publish. Fix unchecked

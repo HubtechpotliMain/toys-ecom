@@ -123,6 +123,12 @@ export interface CartTotals {
   savings: string;
   freeShippingThreshold: number | null;
   amountToFreeShipping: number | null;
+  /**
+   * Set when the cart carries a coupon code that no longer applies (expired,
+   * limit reached, minimum not met, deactivated…). The discount is 0 and the
+   * storefront shows this reason instead of silently charging full price.
+   */
+  couponError?: string | null;
 }
 
 export interface CartItem {

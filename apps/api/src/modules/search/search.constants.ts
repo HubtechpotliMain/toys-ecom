@@ -133,6 +133,8 @@ export interface SearchFilters {
   maxPrice?: number;
   ageMin?: number;
   ageMax?: number;
+  /** Age band slug (e.g. `3-5-years`); matches curated `dimensionSlugs` OR the numeric range. */
+  ageSlug?: string;
   inStock?: boolean;
   minRating?: number;
   isFeatured?: boolean;

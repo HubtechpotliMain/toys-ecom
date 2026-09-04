@@ -37,6 +37,34 @@ const SYSTEM_VIEWS: Array<{ id: string; label: string; status?: string }> = [
   { id: 'archived', label: 'Archived', status: 'archived' },
 ];
 
+/**
+ * The one action a product needs next, by lifecycle status. The wizard opens
+ * on the matching step via `?step=`; the API decides whether the action is
+ * actually allowed (the panel on that step explains if not).
+ */
+function lifecycleAction(product: PlmProductRow): { label: string; href: string } {
+  const score = product.health?.score ?? 0;
+  switch (product.status) {
+    case 'pending_approval':
+      return { label: 'Approve', href: `/products/${product.id}?step=approval` };
+    case 'approved':
+    case 'scheduled':
+      return { label: 'Publish', href: `/products/${product.id}?step=approval` };
+    case 'published':
+      return { label: 'View product', href: `/products/${product.id}/preview` };
+    case 'changes_requested':
+      return { label: 'Fix product', href: `/products/${product.id}?step=review` };
+    case 'archived':
+      return { label: 'Restore', href: `/products/${product.id}?step=approval` };
+    default:
+      return score >= 90
+        ? { label: 'Review', href: `/products/${product.id}?step=review` }
+        : score < 50
+          ? { label: 'Fix product', href: `/products/${product.id}?step=review` }
+          : { label: 'Continue editing', href: `/products/${product.id}` };
+  }
+}
+
 function ProductActions({ product }: { product: PlmProductRow }) {
   const queryClient = getQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +82,11 @@ function ProductActions({ product }: { product: PlmProductRow }) {
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex justify-end gap-1">
+        <Button variant="outline" size="xs" className="h-8 px-2" asChild>
+          <Link href={lifecycleAction(product).href} data-testid="product-lifecycle-action">
+            {lifecycleAction(product).label}
+          </Link>
+        </Button>
         <Button variant="ghost" size="xs" className="h-8 w-8 p-0" asChild>
           <Link href={`/products/${product.id}`} title="Edit product" aria-label="Edit product">
             <Pencil className="h-3.5 w-3.5" />

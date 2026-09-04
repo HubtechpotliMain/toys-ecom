@@ -51,9 +51,9 @@ export class CouponEngineService {
     return result;
   }
 
-  async recordUsage(couponId: string, userId: string, orderId: string, discountAmount: string) {
-    await this.repo.recordCouponUsage({ couponId, userId, orderId, discountAmount });
-    await this.repo.incrementCouponUsage(couponId);
+  /** Idempotent per order; see MarketingRepository.recordCouponUsageAtomic. */
+  recordUsage(couponId: string, userId: string, orderId: string, discountAmount: string) {
+    return this.repo.recordCouponUsageAtomic({ couponId, userId, orderId, discountAmount });
   }
 
   private async checkRules(

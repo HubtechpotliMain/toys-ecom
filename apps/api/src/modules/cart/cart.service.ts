@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Inject, forwardRef } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Inject, forwardRef, HttpException } from '@nestjs/common';
 import type { Cart, CartItem, CartPreviewInput, CartTotals, CheckoutView, SavedCartItem } from '@repo/types';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
@@ -12,6 +12,18 @@ import { MediaResolverService } from '../pim/media-resolver.service';
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
 const CART_ABANDON_DELAY_MS = 3600000; // 1 hour
+
+/** Human-readable reason a stored coupon stopped applying; never a driver/stack message. */
+function couponFailureMessage(err: unknown, code: string): string {
+  if (err instanceof HttpException) {
+    const res = err.getResponse();
+    const message = typeof res === 'string' ? res : (res as { message?: unknown })?.message;
+    if (typeof message === 'string' && message) {
+      return message === 'Coupon not found' ? `Coupon ${code} is no longer valid` : `Coupon ${code}: ${message}`;
+    }
+  }
+  return `Coupon ${code} could not be applied`;
+}
 
 @Injectable()
 export class CartService {
@@ -143,13 +155,24 @@ export class CartService {
     const productDiscount = roundMoney(Math.max(0, mrp - subtotal));
 
     let couponDiscount = 0;
+    let couponError: string | null = null;
     let appliedCode: string | null = cart.couponCode ?? null;
+    if (appliedCode && !userId) {
+      // Coupons are a signed-in feature (per-user limits need an identity).
+      // A guest cart that still carries a code gets full price and a reason.
+      appliedCode = null;
+      couponError = 'Sign in to use coupon codes';
+    }
     if (appliedCode && userId) {
       try {
         const applied = await this.pricing.applyCoupon(appliedCode, subtotal, userId);
         couponDiscount = parseMoney(applied.discount);
-      } catch {
+      } catch (err) {
+        // The server is the only authority on the discount: a coupon that no
+        // longer validates contributes 0, and the customer is told why rather
+        // than discovering full price at payment.
         appliedCode = null;
+        couponError = couponFailureMessage(err, cart.couponCode ?? '');
       }
     }
 
@@ -182,6 +205,7 @@ export class CartService {
       savings: savings.toFixed(2),
       freeShippingThreshold,
       amountToFreeShipping: amountToFreeShipping != null ? amountToFreeShipping : null,
+      couponError,
     };
   }
 

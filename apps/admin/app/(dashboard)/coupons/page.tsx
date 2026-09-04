@@ -1,69 +1,27 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import type { ColumnDef } from '@tanstack/react-table';
-import { PageHeader } from '@/components/page-header';
-import { DataTable } from '@/components/data-table';
-import { SearchInput } from '@/components/search-input';
-import { ErrorState } from '@/components/error-state';
-import { StatusBadge } from '@/components/status-badge';
+import { CouponsManager } from '@/components/marketing/coupons-manager';
 import { couponsApi } from '@/lib/api';
+import { useAdminPermissions } from '@/lib/permissions';
 import { queryKeys } from '@/lib/query-keys';
-import { formatDate } from '@/lib/utils';
 
-interface CouponRow {
-  id: string;
-  code: string;
-  discountType: string;
-  discountValue: string;
-  usageCount: number;
-  usageLimit: number | null;
-  isActive: boolean;
-  expiresAt: string | null;
-}
-
-const columns: ColumnDef<CouponRow>[] = [
-  { accessorKey: 'code', header: 'Code' },
-  { accessorKey: 'discountType', header: 'Type' },
-  { accessorKey: 'discountValue', header: 'Value' },
-  { accessorKey: 'usageCount', header: 'Used' },
-  {
-    accessorKey: 'isActive',
-    header: 'Status',
-    cell: ({ row }) => (
-      <StatusBadge status={row.original.isActive ? 'active' : 'inactive'} />
-    ),
-  },
-  {
-    accessorKey: 'expiresAt',
-    header: 'Expires',
-    cell: ({ row }) => (row.original.expiresAt ? formatDate(row.original.expiresAt) : '—'),
-  },
-];
-
+/**
+ * /coupons — the original coupon route. Same UI, same coupon table and same
+ * validation as /marketing/coupons; this route calls /admin/coupons, which is
+ * gated by the pricing:read / pricing:write permissions.
+ */
 export default function CouponsPage() {
-  const [search, setSearch] = useState('');
-
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.coupons.list({ q: search }),
-    queryFn: async () => {
-      const res = await couponsApi.list({ q: search || undefined, limit: 50 });
-      return (res.data ?? []) as CouponRow[];
-    },
-  });
-
+  const { can } = useAdminPermissions();
   return (
-    <>
-      <PageHeader title="Coupons" description="Manage discount codes and promotions" />
-      <div className="mb-6">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search coupons..." />
-      </div>
-      {isError ? (
-        <ErrorState onRetry={() => refetch()} />
-      ) : (
-        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
-      )}
-    </>
+    <CouponsManager
+      api={{
+        list: (params) => couponsApi.list(params),
+        create: (data) => couponsApi.create(data),
+        update: (id, data) => couponsApi.update(id, data),
+        delete: (id) => couponsApi.delete(id),
+      }}
+      queryKey={queryKeys.coupons.all}
+      canWrite={can('pricing:write')}
+    />
   );
 }

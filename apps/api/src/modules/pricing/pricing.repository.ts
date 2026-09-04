@@ -40,6 +40,27 @@ export class PricingRepository {
   incrementUsage(id: string) { return this.db.update(coupons).set({ usageCount: sql`${coupons.usageCount} + 1` }).where(eq(coupons.id, id)); }
   countUserUsage(couponId: string, userId: string) { return this.db.select({ count: sql<number>`count(*)` }).from(couponUsage).where(and(eq(couponUsage.couponId, couponId), eq(couponUsage.userId, userId))); }
   recordUsage(d: typeof couponUsage.$inferInsert) { return this.db.insert(couponUsage).values(d); }
+  /**
+   * Ledger row + counter increment in one transaction, idempotent per
+   * (coupon, order) via uq_coupon_usage_coupon_order (migration 0074). Both
+   * confirmation paths (online capture + COD) call this; a retried
+   * confirmation records nothing twice.
+   */
+  recordUsageForOrder(d: { couponId: string; userId: string; orderId: string; discountAmount: string }) {
+    return this.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(couponUsage)
+        .values(d)
+        .onConflictDoNothing({
+          target: [couponUsage.couponId, couponUsage.orderId],
+          where: sql`${couponUsage.orderId} IS NOT NULL`,
+        })
+        .returning({ id: couponUsage.id });
+      if (!inserted.length) return { recorded: false };
+      await tx.update(coupons).set({ usageCount: sql`${coupons.usageCount} + 1`, updatedAt: new Date() }).where(eq(coupons.id, d.couponId));
+      return { recorded: true };
+    });
+  }
 
   listActiveScheduledVariantPrices(variantIds: string[], at = new Date()) {
     if (!variantIds.length) return Promise.resolve([]);

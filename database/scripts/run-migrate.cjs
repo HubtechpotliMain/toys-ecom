@@ -6,7 +6,7 @@
  * drizzle journal cannot leave production on a broken schema (e.g. brands.sort_order).
  */
 const { resolve, join } = require('path');
-const { existsSync } = require('fs');
+const { existsSync, readFileSync } = require('fs');
 const { migrate } = require('drizzle-orm/postgres-js/migrator');
 const { drizzle } = require('drizzle-orm/postgres-js');
 const postgres = require('postgres');
@@ -21,7 +21,7 @@ function resolveMigrationsFolder() {
   return candidates.find((p) => existsSync(join(p, 'meta/_journal.json')));
 }
 
-async function ensureCriticalSchema(client) {
+async function ensureCriticalSchema(client, migrationsFolder) {
   await client.unsafe("SET client_min_messages = 'WARNING';");
   // Brands CRUD + public listBrands / homepage require this column (migration 0050).
   await client.unsafe(`
@@ -658,6 +658,22 @@ async function ensureCriticalSchema(client) {
     ON CONFLICT DO NOTHING;
   `);
 
+  // Enterprise marketing platform (migration 0034) — confirmed missing in
+  // production on 2026-09-04: `coupons` had none of the columns 0034 adds
+  // (name, category, is_stackable, stack_group, buy_x, get_y, metadata) and
+  // `coupon_applicability` did not exist, while __drizzle_migrations listed
+  // 0034 as applied. Every coupon read (`select().from(coupons)`) selects
+  // those columns, so the admin coupon list returned [] (swallowed) and
+  // CouponEngineService.findCouponByCode threw — which the cart caught and
+  // silently dropped, so NO coupon ever applied at checkout. The whole file
+  // is IF NOT EXISTS / ON CONFLICT DO NOTHING (verified), so re-running it
+  // from source is exact and idempotent; reading the file rather than
+  // inlining 249 lines keeps this in lock-step with the migration itself.
+  const marketingMigration = join(migrationsFolder, '0034_marketing_platform.sql');
+  if (existsSync(marketingMigration)) {
+    await client.unsafe(readFileSync(marketingMigration, 'utf8'));
+  }
+
   // Admin authentication / 2FA / device sessions (migration 0071).
   // Listed here as well because admin LOGIN itself reads these columns: a
   // skipped or partial journal would lock every administrator out of the panel,
@@ -714,7 +730,7 @@ async function main() {
   console.log('[migrate] Drizzle migrations complete');
 
   console.log('[migrate] Ensuring critical schema (brands + banners + cms pages + trusted brands)');
-  await ensureCriticalSchema(client);
+  await ensureCriticalSchema(client, migrationsFolder);
   console.log('[migrate] Critical schema ensure complete');
 
   await client.end();

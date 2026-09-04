@@ -512,6 +512,13 @@
       "when": 1786700700000,
       "tag": "0073_view_tracking_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1786700800000,
+      "tag": "0074_discovery_age_warehouse_default_coupon_usage",
+      "breakpoints": true
     }
   ]
 }

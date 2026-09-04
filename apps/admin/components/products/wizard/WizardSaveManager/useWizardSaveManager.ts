@@ -85,6 +85,7 @@ export function useWizardSaveManager(opts: {
         queryClient.invalidateQueries({ queryKey: ['pim', 'form', id] }),
         queryClient.invalidateQueries({ queryKey: ['product-preview', id] }),
         queryClient.invalidateQueries({ queryKey: ['pim', 'content', id] }),
+        queryClient.invalidateQueries({ queryKey: ['plm', 'lifecycle', id] }),
       ]);
     },
     [queryClient],
@@ -179,7 +180,7 @@ export function useWizardSaveManager(opts: {
   }, [clearAutosaveTimer]);
 
   const indicator: SaveIndicator =
-    phase === 'error' ? 'unsaved' : phase === 'saving' ? 'saving' : phase === 'unsaved' ? 'unsaved' : 'saved';
+    phase === 'error' ? 'failed' : phase === 'saving' ? 'saving' : phase === 'unsaved' ? 'unsaved' : 'saved';
 
   return {
     phase,

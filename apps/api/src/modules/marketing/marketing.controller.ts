@@ -13,6 +13,7 @@ import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { MarketingService } from './marketing.service';
+import { CreateCouponDto, UpdateCouponDto } from './dto/coupon.dto';
 import {
   IsArray,
   IsBoolean,
@@ -43,56 +44,6 @@ class ValidateCouponDto {
   @IsNumber() subtotal!: number;
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => LineItemDto)
   lineItems?: LineItemDto[];
-}
-
-const COUPON_TYPES = ['fixed', 'percentage', 'free_shipping', 'buy_x_get_y'] as const;
-
-class CreateCouponDto {
-  @Matches(/^[A-Za-z0-9_-]{3,50}$/, { message: 'code must be 3-50 alphanumeric/underscore/hyphen characters' })
-  code!: string;
-  @IsOptional() @IsString() name?: string;
-  @IsOptional() @IsString() description?: string;
-  @IsIn(COUPON_TYPES) type!: (typeof COUPON_TYPES)[number];
-  @IsOptional() @IsString() category?: string;
-  // Non-negative always; the percentage<=100 rule is enforced in
-  // MarketingService (can't express "conditional on `type`" with a plain
-  // @Max here without disabling validation for non-percentage coupons too —
-  // class-validator's @ValidateIf disables ALL other validators on the
-  // property when its condition is false, not just the ones after it).
-  @IsNumber() @Min(0) value!: number;
-  @IsOptional() @IsNumber() @Min(0) minOrderAmount?: number;
-  @IsOptional() @IsNumber() @Min(0) maxDiscount?: number;
-  @IsOptional() @IsInt() @IsPositive() usageLimit?: number;
-  @IsOptional() @IsInt() @IsPositive() perUserLimit?: number;
-  @IsOptional() @IsBoolean() isStackable?: boolean;
-  @IsOptional() @IsString() stackGroup?: string;
-  @IsOptional() @IsInt() @IsPositive() buyX?: number;
-  @IsOptional() @IsInt() @IsPositive() getY?: number;
-  @IsOptional() @IsDateString() startsAt?: string;
-  @IsOptional() @IsDateString() expiresAt?: string;
-  @IsOptional() @IsBoolean() isActive?: boolean;
-  @IsOptional() @IsArray() applicability?: Array<{ entityType: string; entityId: string }>;
-}
-
-class UpdateCouponDto {
-  @IsOptional() @Matches(/^[A-Za-z0-9_-]{3,50}$/) code?: string;
-  @IsOptional() @IsString() name?: string;
-  @IsOptional() @IsString() description?: string;
-  @IsOptional() @IsIn(COUPON_TYPES) type?: (typeof COUPON_TYPES)[number];
-  @IsOptional() @IsString() category?: string;
-  @IsOptional() @IsNumber() @Min(0) value?: number;
-  @IsOptional() @IsNumber() @Min(0) minOrderAmount?: number;
-  @IsOptional() @IsNumber() @Min(0) maxDiscount?: number;
-  @IsOptional() @IsInt() @IsPositive() usageLimit?: number;
-  @IsOptional() @IsInt() @IsPositive() perUserLimit?: number;
-  @IsOptional() @IsBoolean() isStackable?: boolean;
-  @IsOptional() @IsString() stackGroup?: string;
-  @IsOptional() @IsInt() @IsPositive() buyX?: number;
-  @IsOptional() @IsInt() @IsPositive() getY?: number;
-  @IsOptional() @IsDateString() startsAt?: string;
-  @IsOptional() @IsDateString() expiresAt?: string;
-  @IsOptional() @IsBoolean() isActive?: boolean;
-  @IsOptional() @IsArray() applicability?: Array<{ entityType: string; entityId: string }>;
 }
 
 const DISCOUNT_TYPES = ['fixed', 'percentage'] as const;

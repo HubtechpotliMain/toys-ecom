@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { isUniqueViolation } from '@repo/database';
+import { slugify } from '@repo/utils';
 import type { BulkOperationType, PlmDashboardResponse, PlmSearchQuery, PlmSearchResponse, ProductHealthScore, ProductReadiness } from '@repo/types';
 import { PlmRepository } from './plm.repository';
 import { CatalogService } from '../catalog/catalog.service';
@@ -16,6 +18,14 @@ import { ImportExportService } from './intelligence/import-export.service';
 import { ProductValidationService } from './intelligence/product-validation.service';
 import type { LeaderboardType } from '@repo/types';
 import { MediaResolverService } from '../pim/media-resolver.service';
+import { RbacService } from '../rbac/rbac.service';
+import { buildLifecycleGuidance, type LifecycleStatus, type WizardStep } from './governance/lifecycle-guidance';
+import {
+  type FieldErrors,
+  ProductValidationError,
+  sanitizeWizardProductData,
+  translateProductWriteError,
+} from './product-write.utils';
 
 function computeHealth(input: {
   hasImages: boolean;
@@ -40,91 +50,12 @@ function computeHealth(input: {
   return { score, breakdown };
 }
 
-/** Coerce wizard payloads so drizzle/postgres never see "" for numerics/UUIDs. */
-function sanitizeWizardProductData(data: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-
-  const copyString = (key: string, { allowEmpty = false } = {}) => {
-    if (data[key] === undefined) return;
-    if (data[key] === null) {
-      out[key] = null;
-      return;
-    }
-    const s = String(data[key]).trim();
-    if (!s && !allowEmpty) return;
-    out[key] = s;
-  };
-
-  const copyMoney = (key: string, { required = false } = {}) => {
-    if (data[key] === undefined) return;
-    if (data[key] === null || data[key] === '') {
-      if (!required) out[key] = null;
-      return;
-    }
-    const n = Number(data[key]);
-    if (!Number.isFinite(n)) {
-      if (required) throw new BadRequestException(`Invalid ${key}`);
-      return;
-    }
-    out[key] = n.toFixed(2);
-  };
-
-  const copyUuid = (key: string) => {
-    if (data[key] === undefined) return;
-    if (data[key] === null || data[key] === '') {
-      out[key] = null;
-      return;
-    }
-    const s = String(data[key]).trim();
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s)) {
-      throw new BadRequestException(`Invalid ${key}`);
-    }
-    out[key] = s;
-  };
-
-  const copyBool = (key: string) => {
-    if (data[key] === undefined) return;
-    out[key] = Boolean(data[key]);
-  };
-
-  const copyInt = (key: string) => {
-    if (data[key] === undefined || data[key] === null || data[key] === '') return;
-    const n = Number(data[key]);
-    if (!Number.isFinite(n)) return;
-    out[key] = Math.trunc(n);
-  };
-
-  copyString('name');
-  copyString('slug');
-  copyString('description', { allowEmpty: true });
-  copyString('shortDescription', { allowEmpty: true });
-  copyString('hsnCode');
-  copyString('metaTitle', { allowEmpty: true });
-  copyString('metaDescription', { allowEmpty: true });
-  copyString('canonicalUrl', { allowEmpty: true });
-  copyString('ogImageUrl', { allowEmpty: true });
-  copyUuid('categoryId');
-  copyUuid('subcategoryId');
-  copyUuid('brandId');
-  copyMoney('basePrice', { required: true });
-  copyMoney('compareAtPrice');
-  copyMoney('gstRate');
-  copyBool('isActive');
-  copyBool('isFeatured');
-  copyInt('ageMin');
-  copyInt('ageMax');
-
-  return out;
-}
-
-function asBadRequest(err: unknown, fallback: string): never {
-  if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
-  const detail = err instanceof Error ? err.message : fallback;
-  throw new BadRequestException(`${fallback}: ${detail}`);
-}
+const asBadRequest = translateProductWriteError;
 
 @Injectable()
 export class PlmService {
+  private readonly logger = new Logger(PlmService.name);
+
   constructor(
     private readonly repo: PlmRepository,
     private readonly catalog: CatalogService,
@@ -140,7 +71,61 @@ export class PlmService {
     private readonly importExport: ImportExportService,
     private readonly validation: ProductValidationService,
     private readonly mediaResolver: MediaResolverService,
+    private readonly rbac: RbacService,
   ) {}
+
+  /**
+   * "What do I click next?" for one product and one admin. Every rule comes
+   * from the services the publish endpoint itself calls (quality, validation,
+   * thresholds, RBAC); the UI only renders this.
+   */
+  async lifecycle(productId: string, adminUserId: string, adminRole?: string) {
+    const product = await this.catalog.requireProductRow(productId);
+    const [thresholds, readiness, validation, draftSteps, isSuper] = await Promise.all([
+      this.qualityService.getPublishThresholds(),
+      this.qualityService.evaluate(productId),
+      this.validation.validate(productId, false),
+      this.repo.listDraftSteps(productId),
+      adminRole === 'super_admin' ? Promise.resolve(true) : this.rbac.isSuperAdmin(adminUserId),
+    ]);
+    const owned = isSuper ? null : await this.rbac.getAdminPermissions(adminUserId);
+    const has = (p: string) => isSuper || (owned?.includes(p) ?? false);
+
+    const okKeys = new Set(validation.checklist.filter((c) => c.status === 'ok').map((c) => c.key));
+    const stepDone: Array<[WizardStep, boolean]> = [
+      ['basic', okKeys.has('name') && okKeys.has('category')],
+      ['media', okKeys.has('images')],
+      ['attributes', draftSteps.some((d) => d.step === 'attributes')],
+      ['variants', okKeys.has('variants')],
+      ['pricing', okKeys.has('pricing')],
+      ['inventory', okKeys.has('inventory')],
+      ['content', okKeys.has('faqs') || okKeys.has('learning_benefits') || draftSteps.some((d) => d.step === 'content')],
+      ['specifications', okKeys.has('specifications')],
+      ['compliance', okKeys.has('safety') || okKeys.has('return_policy') || draftSteps.some((d) => d.step === 'compliance')],
+      ['gifting', okKeys.has('gift_info')],
+      ['seo', okKeys.has('seo')],
+      ['discovery', okKeys.has('age')],
+      ['preview', draftSteps.some((d) => d.step === 'preview')],
+      ['review', ['pending_approval', 'approved', 'scheduled', 'published'].includes(product.status)],
+      ['approval', product.status === 'published'],
+    ];
+
+    return buildLifecycleGuidance({
+      status: product.status as LifecycleStatus,
+      thresholds,
+      readiness: { publishReadyPercent: readiness.publishReadyPercent, overallScore: readiness.overallScore },
+      checks: validation.checklist.map((c) => ({ key: c.key, label: c.label, severity: c.severity, status: c.status, suggestion: c.suggestion })),
+      permissions: {
+        write: has('plm:write'),
+        approve: has('plm:approve'),
+        publish: has('plm:publish'),
+        override: has('plm:override'),
+        isCreator: product.createdBy === adminUserId,
+      },
+      completedSteps: stepDone.filter(([, ok]) => ok).map(([s]) => s),
+      totalSteps: stepDone.length,
+    });
+  }
 
   async dashboard(): Promise<PlmDashboardResponse> {
     const [kpis, createdPerMonth, statusDistribution, categoryDistribution, brandDistribution, recentlyEdited] =
@@ -272,32 +257,108 @@ export class PlmService {
     return draft ?? null;
   }
 
-  /** Create draft product with default variant + inventory so readiness can progress. */
-  async createDraftProduct(data: Record<string, unknown>, adminUserId?: string) {
-    try {
-      const { initialStock, ...rest } = data;
-      const sanitized = sanitizeWizardProductData(rest);
-      if (!sanitized.name || !sanitized.categoryId || sanitized.basePrice == null) {
-        throw new BadRequestException('Name, category, and base price are required');
-      }
-      const patch: Record<string, unknown> = {
-        ...sanitized,
-        isActive: false,
-        status: 'draft',
-        createdBy: adminUserId ?? null,
-      };
-      const p = await this.catalog.createProduct(patch);
-      if (!p?.id) return p;
-      await this.repo.ensureDefaultVariantAndInventory(p.id, {
-        price: sanitized.basePrice,
-        compareAtPrice: sanitized.compareAtPrice,
-        initialStock: typeof initialStock === 'number' ? initialStock : Number(initialStock) || 0,
+  /**
+   * A subcategory must belong to the category the product is filed under.
+   * The wizard clears a stale subcategory client-side when the category
+   * changes, but only once the new subcategory list has loaded — a save fired
+   * in that window (or any non-wizard client) would otherwise persist a
+   * subcategory from a different category.
+   */
+  private async assertSubcategoryBelongsToCategory(
+    subcategoryId: unknown,
+    categoryId: unknown,
+  ): Promise<void> {
+    if (typeof subcategoryId !== 'string' || !subcategoryId) return;
+    const sub = await this.repo.findSubcategoryCategory(subcategoryId);
+    if (!sub) {
+      throw new ProductValidationError('The selected subcategory no longer exists', {
+        subcategoryId: 'The selected subcategory no longer exists. Please select a subcategory again.',
       });
-      await this.repo.upsertDraft(p.id, 'basic', { ...rest, ...sanitized }, adminUserId);
-      return p;
-    } catch (err) {
-      asBadRequest(err, 'Could not create draft product');
     }
+    if (typeof categoryId === 'string' && categoryId && sub.categoryId !== categoryId) {
+      throw new ProductValidationError('Subcategory does not belong to the selected category', {
+        subcategoryId: 'This subcategory belongs to a different category. Please pick a subcategory again.',
+      });
+    }
+  }
+
+  /**
+   * Create a draft product with its default variant + inventory row so
+   * readiness can progress.
+   *
+   * Idempotent on slug for the creating admin: if the same admin already owns
+   * an unpublished draft with this slug (a double click, a retried request, a
+   * refresh straight after "Create draft"), that draft is updated with the new
+   * values and returned instead of a second product being inserted. Any other
+   * slug owner is a clean 409 — the partial unique index uq_products_slug is
+   * the final guard against two concurrent inserts.
+   */
+  async createDraftProduct(data: Record<string, unknown>, adminUserId?: string) {
+    const { initialStock, ...rest } = data;
+    const sanitized = sanitizeWizardProductData(rest);
+
+    const missing: FieldErrors = {};
+    if (!sanitized.name) missing.name = 'Product name is required';
+    if (!sanitized.categoryId) missing.categoryId = 'Category is required';
+    if (sanitized.basePrice == null) missing.basePrice = 'Selling price is required';
+    if (Object.keys(missing).length) {
+      throw new ProductValidationError('Name, category and selling price are required', missing);
+    }
+    await this.assertSubcategoryBelongsToCategory(sanitized.subcategoryId, sanitized.categoryId);
+
+    const slug = (typeof sanitized.slug === 'string' && sanitized.slug) || slugify(String(sanitized.name));
+    const stock = typeof initialStock === 'number' ? initialStock : Number(initialStock) || 0;
+
+    const reused = await this.reuseOwnDraftBySlug(slug, rest, sanitized, adminUserId);
+    if (reused) return reused;
+
+    try {
+      const { product } = await this.repo.createDraftProductAtomic(
+        {
+          ...sanitized,
+          slug,
+          isActive: false,
+          status: 'draft',
+          createdBy: adminUserId ?? null,
+        } as never,
+        { initialStock: Math.max(0, Math.floor(stock)), draftData: { ...rest, ...sanitized, slug }, adminUserId },
+      );
+      this.catalog.notifyProductCreated(product.id);
+      this.logger.log(JSON.stringify({ msg: 'plm.createDraftProduct', productId: product.id, slug, status: 'created' }));
+      return product;
+    } catch (err) {
+      // Lost a slug race against our own concurrent request → reuse that row.
+      if (isUniqueViolation(err)) {
+        const raced = await this.reuseOwnDraftBySlug(slug, rest, sanitized, adminUserId);
+        if (raced) return raced;
+      }
+      translateProductWriteError(err, 'Could not create draft product');
+    }
+  }
+
+  private async reuseOwnDraftBySlug(
+    slug: string,
+    rawData: Record<string, unknown>,
+    sanitized: Record<string, unknown>,
+    adminUserId?: string,
+  ) {
+    const existing = await this.repo.findLiveProductBySlug(slug);
+    if (!existing) return null;
+    const ownDraft = existing.status === 'draft' && Boolean(adminUserId) && existing.createdBy === adminUserId;
+    if (!ownDraft) {
+      throw new ConflictException({
+        message: `A product with the slug "${existing.slug}" already exists ("${existing.name}"). Choose a different slug or open the existing product.`,
+        error: 'PRODUCT_CONFLICT',
+        details: [{ field: 'slug', message: 'This slug is already in use.' }],
+        fieldErrors: { slug: 'This slug is already in use.' },
+        meta: { existingProductId: existing.id, existingStatus: existing.status },
+      });
+    }
+    // Latest submission wins: sync the new values onto the draft we already own.
+    await this.upsertDraft(existing.id, 'basic', { ...rawData, ...sanitized, slug }, adminUserId);
+    const row = await this.catalog.requireProductRow(existing.id);
+    this.logger.log(JSON.stringify({ msg: 'plm.createDraftProduct', productId: existing.id, slug, status: 'reused' }));
+    return { ...row, reused: true as const };
   }
 
   /** Backfill default variant/inventory for older drafts missing them. */
@@ -316,6 +377,13 @@ export class PlmService {
   private async syncCatalogFromWizard(productId: string, data: Record<string, unknown>, step: string) {
     try {
       const sanitized = sanitizeWizardProductData(data);
+      if (step === 'basic' && sanitized.subcategoryId) {
+        const current = await this.catalog.requireProductRow(productId);
+        await this.assertSubcategoryBelongsToCategory(
+          sanitized.subcategoryId,
+          sanitized.categoryId ?? current.categoryId,
+        );
+      }
       await this.repo.ensureDefaultVariantAndInventory(productId, {
         price: sanitized.basePrice ?? data.basePrice,
         compareAtPrice: sanitized.compareAtPrice ?? data.compareAtPrice,

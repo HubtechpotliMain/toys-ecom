@@ -441,6 +441,7 @@ export class CatalogService {
     let productIds: string[] | undefined;
     let ageMinMonths: number | undefined;
     let ageMaxMonths: number | undefined;
+    let ageSlug: string | undefined;
 
     if (query.category) { const [c] = await this.repo.findCategoryBySlug(query.category); categoryId = c?.id; }
     if (query.brand) {
@@ -450,8 +451,12 @@ export class CatalogService {
     if (query.age) {
       const band = await this.resolveAgeBand(query.age);
       if (band) {
+        ageSlug = query.age;
         ageMinMonths = band.ageMin;
         ageMaxMonths = band.ageMax;
+      } else {
+        // Unknown age slug: match nothing rather than everything.
+        return { data: [], meta: { page, limit, total: 0 } };
       }
     }
     if (query.dimension) {
@@ -478,6 +483,7 @@ export class CatalogService {
       limit,
       offset,
       productIds,
+      ageSlug,
       ageMinMonths,
       ageMaxMonths,
       discountBucket: query.discount,
@@ -492,6 +498,7 @@ export class CatalogService {
       minPrice: query.minPrice,
       maxPrice: query.maxPrice,
       productIds,
+      ageSlug,
       ageMinMonths,
       ageMaxMonths,
       discountBucket: query.discount,
@@ -1029,6 +1036,28 @@ export class CatalogService {
     this.softSideEffect('create_product.search', this.searchSync.publishProductUpsert(p!.id));
     return p;
   }
+  /**
+   * Cache/search side effects for a product row that was inserted elsewhere
+   * (the PLM draft create writes product + variant + inventory + draft in one
+   * transaction and calls this after commit). Same two effects as createProduct.
+   */
+  notifyProductCreated(id: string) {
+    this.softSideEffect('create_product.cache', this.catalogCache.onProductWrite('create_product'));
+    this.softSideEffect('create_product.search', this.searchSync.publishProductUpsert(id));
+  }
+
+  /**
+   * Same for a product whose filterable data changed outside this service —
+   * discovery memberships (age/interest/occasion) are indexed as
+   * `dimensionSlugs` and cached in the product listings, so a membership
+   * save that skipped this left the search index and the /products cache
+   * stale until the product happened to be edited again.
+   */
+  notifyProductUpdated(id: string, source = 'discovery') {
+    this.softSideEffect(`${source}.cache`, this.catalogCache.onProductWrite(source));
+    this.softSideEffect(`${source}.search`, this.searchSync.publishProductUpsert(id, source));
+  }
+
   async updateProduct(id: string, data: Record<string, unknown>) {
     const started = Date.now();
     const [before] = await this.repo.findProduct(id);

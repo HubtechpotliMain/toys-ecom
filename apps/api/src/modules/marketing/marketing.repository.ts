@@ -41,6 +41,11 @@ export class MarketingRepository {
     )).limit(1);
   }
 
+  /** Code lookup ignoring active/window/soft-delete — for uniqueness checks (the DB unique index covers deleted rows too). */
+  findCouponByCodeAnyState(code: string) {
+    return this.db.select({ id: coupons.id, code: coupons.code }).from(coupons).where(eq(coupons.code, code.toUpperCase())).limit(1);
+  }
+
   findCouponById(id: string) {
     return this.db.select().from(coupons).where(and(eq(coupons.id, id), isNull(coupons.deletedAt))).limit(1);
   }
@@ -83,6 +88,30 @@ export class MarketingRepository {
 
   recordCouponUsage(d: typeof couponUsage.$inferInsert) {
     return this.db.insert(couponUsage).values(d);
+  }
+
+  /**
+   * Ledger row + counter increment in ONE transaction, idempotent per
+   * (coupon, order): a retried confirmation (Cashfree webhook and the
+   * client-side verify both fire on success) inserts nothing the second time
+   * — the partial unique index uq_coupon_usage_coupon_order (migration 0074)
+   * turns it into a no-op — and therefore does not increment the counter
+   * again either. Returns whether this call was the one that recorded it.
+   */
+  recordCouponUsageAtomic(d: { couponId: string; userId: string; orderId: string; discountAmount: string }) {
+    return this.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(couponUsage)
+        .values(d)
+        .onConflictDoNothing({
+          target: [couponUsage.couponId, couponUsage.orderId],
+          where: sql`${couponUsage.orderId} IS NOT NULL`,
+        })
+        .returning({ id: couponUsage.id });
+      if (!inserted.length) return { recorded: false };
+      await tx.update(coupons).set({ usageCount: sql`${coupons.usageCount} + 1`, updatedAt: new Date() }).where(eq(coupons.id, d.couponId));
+      return { recorded: true };
+    });
   }
 
   listCouponUsage(couponId: string, limit = 50) {

@@ -229,8 +229,28 @@ export class PlmGovernanceRepository {
   qualitySignals(productId: string) {
     return this.db.execute(sql`
       SELECT
-        (SELECT COUNT(*)::int FROM product_images WHERE product_id = ${productId}) AS image_count,
-        (SELECT COUNT(*)::int FROM product_images WHERE product_id = ${productId} AND coalesce(alt, '') <> '') AS alt_count,
+        -- Images live in two places: the legacy gallery (product_images, URL
+        -- rows) and the PIM/DAM link table (product_media → media_assets),
+        -- which is what the wizard writes whenever an asset id exists. Counting
+        -- only the legacy table flagged every DAM-managed product as having no
+        -- images, which blocked publishing and dragged the quality score down.
+        (
+          (SELECT COUNT(*)::int FROM product_images WHERE product_id = ${productId})
+          + (SELECT COUNT(*)::int FROM product_media pm
+               JOIN media_assets ma ON ma.id = pm.asset_id
+              WHERE pm.product_id = ${productId}
+                AND ma.mime_type LIKE 'image/%'
+                AND pm.role NOT IN ('manual_pdf', 'certificate', 'video', '360'))
+        ) AS image_count,
+        (
+          (SELECT COUNT(*)::int FROM product_images WHERE product_id = ${productId} AND coalesce(alt, '') <> '')
+          + (SELECT COUNT(*)::int FROM product_media pm
+               JOIN media_assets ma ON ma.id = pm.asset_id
+              WHERE pm.product_id = ${productId}
+                AND ma.mime_type LIKE 'image/%'
+                AND pm.role NOT IN ('manual_pdf', 'certificate', 'video', '360')
+                AND coalesce(ma.alt_text, '') <> '')
+        ) AS alt_count,
         (SELECT COUNT(*)::int FROM product_variants WHERE product_id = ${productId} AND deleted_at IS NULL) AS variant_count,
         (SELECT COUNT(*)::int FROM inventory i JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id = ${productId}) AS inventory_rows,
         (SELECT COUNT(*)::int FROM product_specifications WHERE product_id = ${productId}) AS spec_count,

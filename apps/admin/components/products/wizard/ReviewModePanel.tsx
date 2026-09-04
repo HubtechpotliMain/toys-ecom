@@ -17,12 +17,14 @@ export function ReviewModePanel({
   onPublish,
   publishDisabled,
   publishPending,
+  publishLabel,
 }: {
   items: ReviewItem[];
   onJump: (step: WizardStepId) => void;
   onPublish?: () => void;
   publishDisabled?: boolean;
   publishPending?: boolean;
+  publishLabel?: string;
 }) {
   return (
     <Card>
@@ -60,7 +62,7 @@ export function ReviewModePanel({
         {onPublish ? (
           <div className="pt-3">
             <Button type="button" className="w-full" disabled={publishDisabled || publishPending} onClick={onPublish}>
-              {publishPending ? 'Publishing…' : 'Continue to Publish'}
+              {publishPending ? 'Publishing…' : (publishLabel ?? 'Continue to Publish')}
             </Button>
           </div>
         ) : null}

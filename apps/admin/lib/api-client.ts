@@ -76,10 +76,26 @@ export function isStepUpRequired(error: unknown): boolean {
   return error.code === 'STEP_UP_REQUIRED' || /confirm your password/i.test(error.message);
 }
 
+/**
+ * Field-level detail the API attached to a validation/conflict response,
+ * e.g. "Selling price cannot be negative". Appended to the headline so the
+ * operator sees which field to fix, not just "Some product fields are invalid".
+ */
+function fieldDetailSuffix(error: ApiError): string {
+  const details = (error.details ?? []).filter((d) => d && typeof d.message === 'string' && d.message.trim());
+  if (!details.length) return '';
+  const unique = [...new Set(details.map((d) => d.message.trim()))];
+  const joined = unique.slice(0, 3).join(' ');
+  return error.message && error.message.trim() !== joined ? ` — ${joined}` : '';
+}
+
 /** Human-readable message for React Query / ErrorState. */
 export function getQueryErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 0) return error.message;
+    if (error.status === 400 || error.status === 409 || error.status === 422) {
+      return `${error.message || `Request failed (${error.status}).`}${fieldDetailSuffix(error)}`;
+    }
     if (error.status === 401 || error.code === 'SESSION_EXPIRED') {
       return 'Session expired — please sign in again.';
     }

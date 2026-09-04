@@ -5,7 +5,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import {
   createDatabase,
   inventory,
@@ -51,12 +51,16 @@ export class StockMovementService {
       .where(and(eq(warehouses.isDefault, true), eq(warehouses.isActive, true)))
       .limit(1);
     if (row) return row.id;
+    // No default configured: fall back to the highest-priority active
+    // warehouse, deterministically (the previous unordered LIMIT 1 could pick
+    // a different warehouse per call). Never a hard-coded code.
     const [fallback] = await runner
       .select({ id: warehouses.id })
       .from(warehouses)
-      .where(eq(warehouses.isActive, true))
+      .where(and(eq(warehouses.isActive, true), isNull(warehouses.deletedAt)))
+      .orderBy(asc(warehouses.priority), asc(warehouses.createdAt))
       .limit(1);
-    if (!fallback) throw new NotFoundException('No active warehouse configured');
+    if (!fallback) throw new NotFoundException('No active warehouse configured — set a default warehouse in Admin → Warehouses');
     return fallback.id;
   }
 

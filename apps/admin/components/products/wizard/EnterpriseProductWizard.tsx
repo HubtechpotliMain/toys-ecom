@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Input } from '@repo/ui/input';
@@ -18,6 +18,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 import type { DynamicFormSchema, ProductIntelligence, ProductPreviewResponse, ProductTemplate } from '@repo/types';
 import {
+  WIZARD_STEPS,
   nextStepId,
   prevStepId,
   stepsForMode,
@@ -34,6 +35,8 @@ import { ProductPreviewStep } from './ProductPreviewStep';
 import { SpecificationsStep, type SpecRow } from './SpecificationsStep';
 import { RelationshipsPanel } from './RelationshipsPanel';
 import { PublishChecklist, type PublishCheck } from './PublishChecklist';
+import { ProductLifecyclePanel } from './ProductLifecyclePanel';
+import type { ProductLifecycleGuidance } from '@repo/types';
 import { SkuConflictCard, type SkuConflictInfo } from './SkuConflictCard';
 import { COUNTRY_OPTIONS, toCountryCode } from '@/lib/countries';
 import { ApiError } from '@/lib/api-client';
@@ -133,7 +136,14 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const qc = getQueryClient();
   const productId = props.productId;
 
-  const [step, setStep] = useState<WizardStepId>(productId ? 'basic' : 'template');
+  const searchParams = useSearchParams();
+  const requestedStep = searchParams?.get('step') ?? null;
+  const [step, setStep] = useState<WizardStepId>(() => {
+    if (productId && requestedStep && (WIZARD_STEPS as readonly string[]).includes(requestedStep) && requestedStep !== 'template') {
+      return requestedStep as WizardStepId;
+    }
+    return productId ? 'basic' : 'template';
+  });
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
@@ -255,6 +265,27 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [contentDraft, setContentDraft] = useState<Record<string, string>>({});
 
   const msg = (e: unknown, fallback: string) => getQueryErrorMessage(e) || fallback;
+
+  /**
+   * Client-side guard for the two commercial fields Postgres constrains
+   * (chk_products_base_price). The API refuses these too; failing here keeps
+   * the round trip out of the autosave loop.
+   */
+  const validateCommercialFields = () => {
+    const sell = Number(basePrice);
+    if (!Number.isFinite(sell)) throw new Error('Selling price must be a number.');
+    if (sell < 0) throw new Error('Selling price cannot be negative.');
+    if (compareAt) {
+      const mrp = Number(compareAt);
+      if (!Number.isFinite(mrp)) throw new Error('MRP must be a number.');
+      if (mrp < 0) throw new Error('MRP cannot be negative.');
+      if (mrp > 0 && mrp < sell) throw new Error('MRP cannot be lower than the selling price.');
+    }
+    const gstValue = Number(gst);
+    if (gst && (!Number.isFinite(gstValue) || gstValue < 0 || gstValue > 100)) {
+      throw new Error('GST rate must be between 0 and 100.');
+    }
+  };
 
   const loadMediaRows = useCallback(async (pid: string) => {
     setMediaLoading(true);
@@ -482,6 +513,17 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       return res.data as DynamicFormSchema & { rules?: { requiredAttributes: string[] } };
     },
   });
+
+  // Single source of truth for "what do I click next?" — computed server-side
+  // by the same quality/validation/threshold/RBAC rules the publish endpoint
+  // enforces. Refreshed after every save and lifecycle mutation.
+  const lifecycleQ = useQuery({
+    enabled: !!productId,
+    queryKey: ['plm', 'lifecycle', productId],
+    queryFn: async () => (await plmApi.lifecycle(productId!)).data as ProductLifecycleGuidance,
+    refetchOnWindowFocus: false,
+  });
+  const lifecycle = lifecycleQ.data ?? null;
 
   const healthQ = useQuery({
     enabled: !!productId,
@@ -822,6 +864,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
   const createProduct = useMutation({
     mutationFn: async () => {
+      validateCommercialFields();
       const res = await plmApi.createDraftProduct({
         name,
         categoryId,
@@ -846,15 +889,31 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           shortName: shortName || null,
         });
       }
-      setSuccess('Draft created');
+      setSuccess((p as { reused?: boolean }).reused ? 'Opened your existing draft with this slug' : 'Draft created');
       router.replace(`/products/${p.id}`);
     },
     onError: (e) => setError(msg(e, 'Could not create product')),
   });
 
+  // Single-flight: a double click, an autosave firing during a manual save, or
+  // "Continue" pressed while "Create draft" is still in flight must all await
+  // the ONE request instead of issuing a second POST. The API is idempotent on
+  // slug for the same admin as a second line of defence; this keeps the UI
+  // from ever needing it.
+  const createDraftInFlight = useRef<Promise<unknown> | null>(null);
+  const createDraftOnce = useCallback(async () => {
+    if (createDraftInFlight.current) return createDraftInFlight.current;
+    const p = createProduct.mutateAsync().finally(() => {
+      createDraftInFlight.current = null;
+    });
+    createDraftInFlight.current = p;
+    return p;
+  }, [createProduct]);
+
   const saveBasic = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing product');
+      validateCommercialFields();
       setSkuConflict(null);
       await plmApi.upsertDraft(productId, 'basic', {
         name,
@@ -1055,12 +1114,26 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
   const submitApproval = useMutation({
     mutationFn: () => plmApi.submitApproval(productId!),
-    onSuccess: () => setSuccess('Submitted for approval'),
+    onSuccess: async () => {
+      setSuccess('Submitted for approval');
+      setError(null);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) }),
+        qc.invalidateQueries({ queryKey: ['plm', 'lifecycle', productId] }),
+      ]);
+    },
     onError: (e) => setError(msg(e, 'Submit failed — check Product Health / catalog rules')),
   });
   const approveProduct = useMutation({
     mutationFn: () => plmApi.approve(productId!),
-    onSuccess: () => setSuccess('Approved'),
+    onSuccess: async () => {
+      setSuccess('Approved');
+      setError(null);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) }),
+        qc.invalidateQueries({ queryKey: ['plm', 'lifecycle', productId] }),
+      ]);
+    },
     onError: (e) => setError(msg(e, 'Approve failed — quality gates not met')),
   });
   const publishProduct = useMutation({
@@ -1072,9 +1145,15 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         setUiMode('quick');
       }
       setPublishSuccess(true);
-      await qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.products.detail(productId!) }),
+        qc.invalidateQueries({ queryKey: ['plm', 'lifecycle', productId] }),
+      ]);
     },
-    onError: (e) => setError(msg(e, 'Publish blocked — fix Product Health issues first')),
+    onError: async (e) => {
+      setError(msg(e, 'Publish blocked — fix the items listed in the Publish panel first'));
+      await qc.invalidateQueries({ queryKey: ['plm', 'lifecycle', productId] });
+    },
   });
 
   const finishProductCompleteJob = useCallback(
@@ -1307,7 +1386,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       await runSave(async () => {
         if (!productId) {
           if (step === 'basic' || step === 'template') {
-            await createProduct.mutateAsync();
+            await createDraftOnce();
             return;
           }
           throw new Error('Create the product draft first');
@@ -1334,7 +1413,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     productId,
     step,
     runSave,
-    createProduct,
+    createDraftOnce,
     saveBasic,
     saveAttributes,
     saveSeo,
@@ -1814,6 +1893,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       <FieldLabel required>Selling price (₹)</FieldLabel>
                       <Input
                         type="number"
+                        min="0"
+                        step="0.01"
                         value={basePrice}
                         onChange={(e) => {
                           markFieldDirty(applyIfChanged(basePrice, e.target.value, setBasePrice));
@@ -1824,6 +1905,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       <FieldLabel>MRP / Compare at (₹)</FieldLabel>
                       <Input
                         type="number"
+                        min="0"
+                        step="0.01"
                         value={compareAt}
                         onChange={(e) => {
                           setCompareAt(e.target.value);
@@ -1957,9 +2040,9 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   {!productId ? (
                     <Button
                       disabled={!name || !categoryId || !basePrice || createProduct.isPending}
-                      onClick={() => createProduct.mutate()}
+                      onClick={() => void createDraftOnce().catch(() => undefined)}
                     >
-                      Create draft
+                      {createProduct.isPending ? 'Creating draft…' : 'Create draft'}
                     </Button>
                   ) : (
                     <Button disabled={saveBasic.isPending} onClick={() => saveBasic.mutate()}>
@@ -3075,6 +3158,22 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
             {/* REVIEW */}
             <TabsContent value="review">
+              <div className="mb-4">
+                <ProductLifecyclePanel
+                  compact
+                  productId={productId}
+                  guidance={lifecycle}
+                  loading={lifecycleQ.isLoading}
+                  error={lifecycleQ.isError ? msg(lifecycleQ.error, 'Could not load') : null}
+                  onNavigate={(id) => goToStep(id, { force: true })}
+                  onSubmit={() => submitApproval.mutate()}
+                  onApprove={() => approveProduct.mutate()}
+                  onPublish={() => publishProduct.mutate()}
+                  submitPending={submitApproval.isPending}
+                  approvePending={approveProduct.isPending}
+                  publishPending={publishProduct.isPending}
+                />
+              </div>
               <ReviewModePanel
                 items={[
                   {
@@ -3131,39 +3230,32 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 onJump={(id) => goToStep(id, { force: true })}
                 onPublish={() => goToStep('approval', { force: true })}
                 publishDisabled={!productId}
+                publishLabel={lifecycle ? `Go to Publish · ${lifecycle.statusLabel}` : undefined}
               />
             </TabsContent>
 
             {/* PUBLISH */}
             <TabsContent value="approval">
               <div className="grid gap-4 lg:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Publish</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      One decision: is this ready for customers?
-                    </p>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button disabled={submitApproval.isPending} onClick={() => submitApproval.mutate()}>
-                        Submit for approval
-                      </Button>
-                      <Button variant="outline" disabled={approveProduct.isPending} onClick={() => approveProduct.mutate()}>
-                        Approve
-                      </Button>
-                      {productId ? (
-                        <Button variant="ghost" asChild>
-                          <Link href={`/products/${productId}/preview`}>Open preview page</Link>
-                        </Button>
-                      ) : null}
-                    </div>
-                  </CardContent>
-                </Card>
+                <ProductLifecyclePanel
+                  productId={productId}
+                  guidance={lifecycle}
+                  loading={lifecycleQ.isLoading}
+                  error={lifecycleQ.isError ? msg(lifecycleQ.error, 'Could not load') : null}
+                  onNavigate={(id) => goToStep(id, { force: true })}
+                  onSubmit={() => submitApproval.mutate()}
+                  onApprove={() => approveProduct.mutate()}
+                  onPublish={() => publishProduct.mutate()}
+                  submitPending={submitApproval.isPending}
+                  approvePending={approveProduct.isPending}
+                  publishPending={publishProduct.isPending}
+                />
                 <PublishChecklist
                   overallPercent={Math.round(healthQ.data?.overallScore ?? previewMetaQ.data?.conversionReadiness?.score ?? 0)}
                   publishPending={publishProduct.isPending}
-                  publishDisabled={!productId}
+                  publishDisabled={!productId || !(lifecycle?.canPublish ?? false)}
+                  publishedAlready={lifecycle?.status === 'published'}
+                  publishHint={lifecycle && !lifecycle.canPublish && lifecycle.status !== 'published' ? lifecycle.headline : undefined}
                   onPublish={() => publishProduct.mutate()}
                   checks={(() => {
                     const imageCount = Math.max(
@@ -3202,10 +3294,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
             <StickyActionBar
               indicator={saveIndicator}
+              errorMessage={saveLastError}
+              onRetry={() => void runSaveForStep()}
               lastSavedLabel={
-                saveLastError
-                  ? saveLastError
-                  : lastSavedAt == null
+                lastSavedAt == null
                     ? null
                     : (() => {
                         const sec = Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000));

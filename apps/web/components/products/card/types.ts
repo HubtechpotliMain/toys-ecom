@@ -1,3 +1,4 @@
+import { formatAgeRangeMonths } from '@/lib/format-age';
 import type { CardView } from '@repo/types';
 
 export type ProductCardSize = 'sm' | 'md' | 'lg';
@@ -64,14 +65,9 @@ export function resolveRating(product: ProductCardProduct): number | null {
   return Math.max(0, Math.min(5, Number(value)));
 }
 
-/** "Ages 3–6" / "Ages 8+" / "Ages up to 2" — omitted entirely when no age data */
+/** "Ages 3–5" / "Ages 8+" / "Ages 0–12 months" — omitted entirely when no age data. Bounds are months. */
 export function resolveAgeLabel(product: ProductCardProduct): string | null {
-  const min = product.ageMin;
-  const max = product.ageMax;
-  if (min == null && max == null) return null;
-  if (min != null && max != null) return min === max ? `Age ${min}` : `Ages ${min}–${max}`;
-  if (min != null) return `Ages ${min}+`;
-  return `Ages up to ${max}`;
+  return formatAgeRangeMonths(product.ageMin, product.ageMax, { style: 'card' });
 }
 
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {

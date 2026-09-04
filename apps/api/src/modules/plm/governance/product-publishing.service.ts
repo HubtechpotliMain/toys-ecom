@@ -12,6 +12,7 @@ import { AppConfigService } from '../../../config/config.service';
 import { QueueService } from '../../../queue/queue.module';
 import { QUEUE_NAMES } from '../../../common/constants';
 import { softModuleInit } from '../../../common/utils/soft-module-init';
+import { buildLifecycleGuidance, type LifecycleStatus } from './lifecycle-guidance';
 
 @Injectable()
 export class ProductPublishingService implements OnModuleInit {
@@ -48,24 +49,45 @@ export class ProductPublishingService implements OnModuleInit {
     const validation = await this.validation.validate(productId, ctx.override);
 
     if (!ctx.override) {
-      if (thresholds.requireApproval && !['approved', 'scheduled'].includes(product.status)) {
-        throw new BadRequestException('Product must be approved before publishing');
-      }
-      if (validation.publishBlocked) {
+      // One structured answer listing EVERY unmet gate, so the operator is
+      // never told only "must be approved" while images/price/stock are also
+      // missing. Same rules as before; the message is the only thing that
+      // changed. Approval is reported as the sole blocker only when it is.
+      const guidance = buildLifecycleGuidance({
+        status: product.status as LifecycleStatus,
+        thresholds,
+        readiness: { publishReadyPercent: readiness.publishReadyPercent, overallScore: readiness.overallScore },
+        checks: validation.checklist.map((c) => ({ key: c.key, label: c.label, severity: c.severity, status: c.status, suggestion: c.suggestion })),
+        permissions: { write: true, approve: true, publish: true, override: false, isCreator: false },
+        completedSteps: [],
+        totalSteps: 15,
+      });
+      const approvalMissing = thresholds.requireApproval && !['approved', 'scheduled'].includes(product.status);
+      const [dup] = await this.repo.findProductBySlug(product.slug, productId);
+      const dataBlocked = validation.publishBlocked || !guidance.gates.completeness.ok || !guidance.gates.quality.ok || Boolean(dup);
+      if (approvalMissing || dataBlocked) {
+        const missing = [
+          ...guidance.blockers.map((x) => x.label),
+          ...(dup ? ['Duplicate slug'] : []),
+          ...(!guidance.gates.completeness.ok ? [`Completeness ${guidance.gates.completeness.value}% (minimum ${guidance.gates.completeness.min}%)`] : []),
+          ...(!guidance.gates.quality.ok ? [`Quality score ${guidance.gates.quality.value}% (minimum ${guidance.gates.quality.min}%)`] : []),
+        ];
+        const message = dataBlocked
+          ? `Product cannot be published yet. Missing: ${missing.join('; ')}.${approvalMissing ? ' Approval is also required.' : ''}`
+          : 'Product is ready for publishing. Approval is required first.';
         throw new BadRequestException({
-          message: 'Critical validation failures block publishing',
+          message,
+          error: 'PUBLISH_BLOCKED',
+          blockers: guidance.blockers,
+          warnings: guidance.warnings,
+          gates: guidance.gates,
+          approvalRequired: approvalMissing,
+          nextAction: approvalMissing && !dataBlocked
+            ? { code: 'approve', label: 'Approve Product', step: 'approval' }
+            : guidance.nextAction,
           criticalFailures: validation.criticalFailures,
-          warnings: validation.warnings,
         });
       }
-      if (readiness.overallScore < thresholds.minQualityScore) {
-        throw new BadRequestException(`Quality score ${readiness.overallScore}% below threshold ${thresholds.minQualityScore}%`);
-      }
-      if (readiness.publishReadyPercent < thresholds.minCompleteness) {
-        throw new BadRequestException(`Readiness ${readiness.publishReadyPercent}% below threshold ${thresholds.minCompleteness}%`);
-      }
-      const [dup] = await this.repo.findProductBySlug(product.slug, productId);
-      if (dup) throw new BadRequestException('Duplicate slug detected');
     }
     return { product, readiness };
   }

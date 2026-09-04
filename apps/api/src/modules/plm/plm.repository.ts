@@ -23,8 +23,12 @@ import {
   attributes,
   tags,
   orderItems,
+  subcategories,
+  type DbTransaction,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
+
+type Executor = ReturnType<typeof createDatabase>['db'] | DbTransaction;
 
 @Injectable()
 export class PlmRepository {
@@ -187,8 +191,8 @@ export class PlmRepository {
       .limit(limit);
   }
 
-  upsertDraft(productId: string, step: string, data: Record<string, unknown>, updatedBy?: string) {
-    return this.db
+  upsertDraft(productId: string, step: string, data: Record<string, unknown>, updatedBy?: string, executor?: Executor) {
+    return (executor ?? this.db)
       .insert(productDrafts)
       .values({ productId, step, data, updatedBy } as never)
       .onConflictDoUpdate({
@@ -196,6 +200,13 @@ export class PlmRepository {
         set: { data, updatedBy: updatedBy ?? null, version: sql`${productDrafts.version} + 1`, updatedAt: new Date() },
       })
       .returning();
+  }
+
+  listDraftSteps(productId: string) {
+    return this.db
+      .select({ step: productDrafts.step })
+      .from(productDrafts)
+      .where(eq(productDrafts.productId, productId));
   }
 
   getDraft(productId: string, step: string) {
@@ -872,11 +883,12 @@ export class PlmRepository {
     return n.toFixed(2);
   }
 
-  private async uniqueSku(base: string) {
+  private async uniqueSku(base: string, executor?: Executor) {
+    const db = executor ?? this.db;
     const cleaned = (base || 'SKU').replace(/[^a-zA-Z0-9-_]/g, '-').slice(0, 80) || 'SKU';
     let candidate = `${cleaned}-DEFAULT`.slice(0, 100);
     for (let i = 0; i < 8; i++) {
-      const [existing] = await this.db
+      const [existing] = await db
         .select({ id: productVariants.id })
         .from(productVariants)
         .where(eq(productVariants.sku, candidate))
@@ -891,8 +903,10 @@ export class PlmRepository {
   async ensureDefaultVariantAndInventory(
     productId: string,
     opts?: { price?: unknown; compareAtPrice?: unknown; initialStock?: number },
+    executor?: Executor,
   ) {
-    const [product] = await this.db
+    const db = executor ?? this.db;
+    const [product] = await db
       .select({
         id: products.id,
         slug: products.slug,
@@ -904,7 +918,7 @@ export class PlmRepository {
       .limit(1);
     if (!product) return null;
 
-    const variants = await this.db
+    const variants = await db
       .select()
       .from(productVariants)
       .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
@@ -918,8 +932,8 @@ export class PlmRepository {
           : product.compareAtPrice
             ? String(product.compareAtPrice)
             : null;
-      const sku = await this.uniqueSku(product.slug);
-      const [created] = await this.db
+      const sku = await this.uniqueSku(product.slug, db);
+      const [created] = await db
         .insert(productVariants)
         .values({
           productId,
@@ -935,9 +949,9 @@ export class PlmRepository {
 
     if (!variant) return null;
 
-    const [inv] = await this.db.select().from(inventory).where(eq(inventory.variantId, variant.id)).limit(1);
+    const [inv] = await db.select().from(inventory).where(eq(inventory.variantId, variant.id)).limit(1);
     if (!inv) {
-      await this.db.insert(inventory).values({
+      await db.insert(inventory).values({
         variantId: variant.id,
         quantity: Math.max(0, Math.floor(opts?.initialStock ?? 0)),
         reservedQuantity: 0,
@@ -946,6 +960,56 @@ export class PlmRepository {
     }
 
     return { variantId: variant.id, sku: variant.sku };
+  }
+
+  /** Category a subcategory belongs to, or null when it does not exist / is deleted. */
+  async findSubcategoryCategory(subcategoryId: string) {
+    const [row] = await this.db
+      .select({ id: subcategories.id, categoryId: subcategories.categoryId })
+      .from(subcategories)
+      .where(and(eq(subcategories.id, subcategoryId), isNull(subcategories.deletedAt)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** Live (non-deleted) product owning a slug, with the fields idempotent draft reuse needs. */
+  async findLiveProductBySlug(slug: string) {
+    const [row] = await this.db
+      .select({
+        id: products.id,
+        name: products.name,
+        slug: products.slug,
+        status: products.status,
+        createdBy: products.createdBy,
+        createdAt: products.createdAt,
+      })
+      .from(products)
+      .where(and(sql`lower(${products.slug}) = lower(${slug})`, isNull(products.deletedAt)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /**
+   * Product row + default variant + inventory + 'basic' wizard draft in ONE
+   * transaction. Either the whole skeleton exists afterwards or nothing does —
+   * a half-created product (row without variant, or variant without stock row)
+   * is exactly the "stuck draft" the wizard could not recover from.
+   */
+  async createDraftProductAtomic(
+    values: typeof products.$inferInsert,
+    opts: { initialStock: number; draftData: Record<string, unknown>; adminUserId?: string },
+  ) {
+    return this.db.transaction(async (tx) => {
+      const [created] = await tx.insert(products).values(values).returning();
+      if (!created) throw new Error('Product insert returned no row');
+      const skeleton = await this.ensureDefaultVariantAndInventory(
+        created.id,
+        { price: values.basePrice, compareAtPrice: values.compareAtPrice, initialStock: opts.initialStock },
+        tx,
+      );
+      await this.upsertDraft(created.id, 'basic', opts.draftData, opts.adminUserId, tx);
+      return { product: created, skeleton };
+    });
   }
 
   findOtherProductBySlug(slug: string, excludeProductId: string) {

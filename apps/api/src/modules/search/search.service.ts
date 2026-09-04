@@ -48,8 +48,17 @@ export class SearchService implements OnModuleInit {
     }
     if (filters?.minPrice !== undefined) parts.push(`basePrice >= ${filters.minPrice}`);
     if (filters?.maxPrice !== undefined) parts.push(`basePrice <= ${filters.maxPrice}`);
-    if (filters?.ageMin !== undefined) parts.push(`ageMax >= ${filters.ageMin}`);
-    if (filters?.ageMax !== undefined) parts.push(`ageMin <= ${filters.ageMax}`);
+    const ageRange: string[] = [];
+    if (filters?.ageMin !== undefined) ageRange.push(`ageMax >= ${filters.ageMin}`);
+    if (filters?.ageMax !== undefined) ageRange.push(`ageMin <= ${filters.ageMax}`);
+    if (filters?.ageSlug && /^[a-z0-9-]+$/.test(filters.ageSlug)) {
+      // Curated membership wins; the numeric range only covers products with
+      // no curated age (mirrors CatalogRepository.ageBandCond).
+      const member = `dimensionSlugs = "age:${filters.ageSlug}"`;
+      parts.push(ageRange.length ? `(${member} OR (${ageRange.join(' AND ')}))` : member);
+    } else {
+      parts.push(...ageRange);
+    }
     if (filters?.inStock === true) parts.push('inStock = true');
     if (filters?.minRating !== undefined) parts.push(`averageRating >= ${filters.minRating}`);
     if (filters?.isFeatured) parts.push('isFeatured = true');
@@ -108,6 +117,14 @@ export class SearchService implements OnModuleInit {
     }
 
     const sort = filters?.sort && filters.sort !== 'relevance' ? SORT_TO_MEILI[filters.sort] : undefined;
+    if (filters?.ageSlug && filters.ageMin === undefined && filters.ageMax === undefined) {
+      // Same resolution as CatalogService.resolveAgeBand: months from the dimension metadata.
+      const [dim] = await this.catalog.findAgeDimension(filters.ageSlug);
+      const meta = (dim?.metadata ?? null) as Record<string, unknown> | null;
+      if (meta && typeof meta.ageMin === 'number' && typeof meta.ageMax === 'number') {
+        filters = { ...filters, ageMin: meta.ageMin, ageMax: meta.ageMax };
+      }
+    }
     const filter = this.buildFilter(filters);
 
     let productIds: string[] = [];

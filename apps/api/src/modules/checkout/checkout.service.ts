@@ -210,6 +210,21 @@ export class CheckoutService {
     };
   }
 
+  /**
+   * Coupon usage is written once per order, atomically with the counter, and
+   * only after payment is confirmed — so an abandoned checkout never consumes
+   * a use, and a retried confirmation never consumes two.
+   */
+  private async recordCouponUsage(order: { couponId: string | null; userId: string | null; discountAmount: string }, orderId: string) {
+    if (!order.couponId || !order.userId) return;
+    await this.pricing.recordUsageForOrder({
+      couponId: order.couponId,
+      userId: order.userId,
+      orderId,
+      discountAmount: order.discountAmount,
+    });
+  }
+
   async createPendingOrder(
     userId: string | undefined,
     guestId: string | undefined,
@@ -387,15 +402,7 @@ export class CheckoutService {
       // Non-blocking: packing can allocate later
     }
 
-    if (order.couponId && order.userId) {
-      await this.pricing.incrementUsage(order.couponId);
-      await this.pricing.recordUsage({
-        couponId: order.couponId,
-        userId: order.userId,
-        orderId,
-        discountAmount: order.discountAmount,
-      });
-    }
+    await this.recordCouponUsage(order, orderId);
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
     await this.schedulePostConfirmSideEffects(order, orderId);
@@ -494,15 +501,7 @@ export class CheckoutService {
     });
     await this.orders.update(orderId, { paymentMethod: 'cod' } as never);
 
-    if (order.couponId && order.userId) {
-      await this.pricing.incrementUsage(order.couponId);
-      await this.pricing.recordUsage({
-        couponId: order.couponId,
-        userId: order.userId,
-        orderId,
-        discountAmount: order.discountAmount,
-      });
-    }
+    await this.recordCouponUsage(order, orderId);
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
     await this.schedulePostConfirmSideEffects(order, orderId);

@@ -4,11 +4,13 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/utils';
 
-export type SaveIndicator = 'saved' | 'saving' | 'unsaved';
+export type SaveIndicator = 'saved' | 'saving' | 'unsaved' | 'failed';
 
 export function StickyActionBar({
   indicator,
   lastSavedLabel,
+  errorMessage,
+  onRetry,
   onPrevious,
   onSave,
   onContinue,
@@ -20,6 +22,9 @@ export function StickyActionBar({
 }: {
   indicator: SaveIndicator;
   lastSavedLabel?: string | null;
+  /** Latest mutation failed: the human-readable reason. Shown until the next successful save. */
+  errorMessage?: string | null;
+  onRetry?: () => void;
   onPrevious: () => void;
   onSave: () => void;
   onContinue: () => void;
@@ -39,6 +44,7 @@ export function StickyActionBar({
               indicator === 'saved' && 'text-emerald-600',
               indicator === 'saving' && 'text-amber-600',
               indicator === 'unsaved' && 'text-red-600',
+              indicator === 'failed' && 'text-red-700',
             )}
             data-testid="wizard-save-indicator"
           >
@@ -48,9 +54,11 @@ export function StickyActionBar({
                 indicator === 'saved' && 'bg-emerald-500',
                 indicator === 'saving' && 'bg-amber-500',
                 indicator === 'unsaved' && 'bg-red-500',
+                indicator === 'failed' && 'bg-red-600',
               )}
             />
             {indicator === 'saved' ? 'Saved' : null}
+            {indicator === 'failed' ? 'Save failed' : null}
             {indicator === 'saving' ? (
               <>
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -59,7 +67,23 @@ export function StickyActionBar({
             ) : null}
             {indicator === 'unsaved' ? 'Unsaved' : null}
           </span>
-          {lastSavedLabel ? (
+          {errorMessage ? (
+            <span className="flex items-center gap-2" data-testid="wizard-save-error">
+              <span className="max-w-[48ch] truncate text-red-700 dark:text-red-400" title={errorMessage}>
+                {errorMessage}
+              </span>
+              {onRetry ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="rounded border border-red-300 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-50 dark:text-red-300"
+                >
+                  Retry
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+          {!errorMessage && lastSavedLabel ? (
             <span className="text-muted-foreground">Last saved: {lastSavedLabel}</span>
           ) : null}
         </div>

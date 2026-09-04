@@ -122,6 +122,64 @@ export class DiscoveryRepository {
       .where(eq(discoveryDimensionProducts.productId, productId));
   }
 
+  /**
+   * Replace a product's memberships in one transaction and, when any age
+   * dimension was added or removed, derive products.age_min/age_max from the
+   * age bands it now belongs to (min of mins, max of maxes; NULL when it
+   * belongs to none). Keeps the two representations the storefront and search
+   * index read from in agreement with what the operator ticked.
+   */
+  setProductMembershipsAtomic(productId: string, dimensionIds: string[]) {
+    return this.db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ dimensionId: discoveryDimensionProducts.dimensionId })
+        .from(discoveryDimensionProducts)
+        .where(eq(discoveryDimensionProducts.productId, productId));
+      const currentSet = new Set(existing.map((r) => r.dimensionId));
+      const desiredSet = new Set(dimensionIds);
+      const toAdd = [...desiredSet].filter((id) => !currentSet.has(id));
+      const toRemove = [...currentSet].filter((id) => !desiredSet.has(id));
+
+      if (toAdd.length) {
+        await tx
+          .insert(discoveryDimensionProducts)
+          .values(toAdd.map((dimensionId) => ({ dimensionId, productId, sortOrder: 0 })))
+          .onConflictDoNothing();
+      }
+      if (toRemove.length) {
+        await tx
+          .delete(discoveryDimensionProducts)
+          .where(and(eq(discoveryDimensionProducts.productId, productId), inArray(discoveryDimensionProducts.dimensionId, toRemove)));
+      }
+
+      const touched = [...toAdd, ...toRemove];
+      let age: { ageMin: number | null; ageMax: number | null } | null = null;
+      if (touched.length) {
+        const [touchedAge] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(discoveryDimensions)
+          .where(and(inArray(discoveryDimensions.id, touched), eq(discoveryDimensions.type, 'age')));
+        if ((touchedAge?.n ?? 0) > 0) {
+          const [bounds] = await tx
+            .select({
+              ageMin: sql<number | null>`min((${discoveryDimensions.metadata}->>'ageMin')::int)`,
+              ageMax: sql<number | null>`max((${discoveryDimensions.metadata}->>'ageMax')::int)`,
+            })
+            .from(discoveryDimensionProducts)
+            .innerJoin(discoveryDimensions, eq(discoveryDimensions.id, discoveryDimensionProducts.dimensionId))
+            .where(and(eq(discoveryDimensionProducts.productId, productId), eq(discoveryDimensions.type, 'age')));
+          age = { ageMin: bounds?.ageMin ?? null, ageMax: bounds?.ageMax ?? null };
+          await tx
+            .update(products)
+            .set({ ageMin: age.ageMin, ageMax: age.ageMax, updatedAt: new Date() })
+            .where(eq(products.id, productId));
+        }
+      }
+
+      return { added: toAdd.length, removed: toRemove.length, age };
+    });
+  }
+
   addProductToDimension(dimensionId: string, productId: string, sortOrder = 0) {
     return this.db
       .insert(discoveryDimensionProducts)

@@ -167,6 +167,13 @@ export class PlmController {
     return this.plm.previewToken(id, admin.sub);
   }
 
+  /** Lifecycle guidance for the signed-in admin: status, blockers, next action. */
+  @RequirePermissions('plm:read')
+  @Get('products/:id/lifecycle')
+  lifecycle(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.plm.lifecycle(id, admin.sub, admin.role);
+  }
+
   @RequirePermissions('plm:read')
   @Get('products/:id/quality')
   quality(@Param('id') id: string) {

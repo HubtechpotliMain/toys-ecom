@@ -47,6 +47,7 @@ export function CartSummary({
             onRemove={onRemoveCoupon}
             isApplying={isApplyingCoupon}
             requiresAuth={!isAuthenticated}
+            serverMessage={cart.totals?.couponError ?? null}
           />
         )}
 

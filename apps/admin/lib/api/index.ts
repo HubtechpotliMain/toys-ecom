@@ -115,6 +115,8 @@ export const plmApi = {
     apiClient.post(`/plm/products/${id}/schedule-publish`, data),
   previewToken: (id: string) => apiClient.get(`/plm/products/${id}/preview-token`),
   quality: (id: string) => apiClient.get(`/plm/products/${id}/quality`),
+  /** Status, blockers and the next action for the signed-in admin (same rules as submit/approve/publish). */
+  lifecycle: (id: string) => apiClient.get(`/plm/products/${id}/lifecycle`),
   completeness: (id: string) => apiClient.get(`/plm/products/${id}/completeness`),
   archive: (id: string) => apiClient.post(`/plm/products/${id}/archive`, {}),
   restore: (id: string) => apiClient.post(`/plm/products/${id}/restore`, {}),
@@ -554,6 +556,11 @@ export const warehouseApi = {
   locations: (id: string) => apiClient.get(`/warehouses/${id}/locations`),
   create: (data: unknown) => apiClient.post('/warehouses', data),
   update: (id: string, data: unknown) => apiClient.patch(`/warehouses/${id}`, data),
+  /** Transactional promotion to the single default; the API refuses inactive warehouses. */
+  setDefault: (id: string) => apiClient.post(`/warehouses/${id}/set-default`, {}),
+  activate: (id: string) => apiClient.post(`/warehouses/${id}/activate`, {}),
+  deactivate: (id: string) => apiClient.post(`/warehouses/${id}/deactivate`, {}),
+  getDefault: () => apiClient.get('/warehouses/default'),
   createLocation: (id: string, data: unknown) => apiClient.post(`/warehouses/${id}/locations`, data),
 };
 

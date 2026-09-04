@@ -14,7 +14,7 @@ import { AdminOnly, OptionalAuth, Public, RequirePermissions } from '../../commo
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { SearchService } from './search.service';
-import { IsBoolean, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { SearchFilters, SearchSort } from './search.constants';
 import { clampLimit } from '../../common/utils/clamp-limit';
@@ -43,6 +43,10 @@ class SearchQueryDto {
 
   @IsOptional() @Type(() => Number) @IsNumber()
   ageMax?: number;
+
+  /** Age band slug, same `?age=` param the /products page uses. */
+  @IsOptional() @IsString() @Matches(/^[a-z0-9-]{1,50}$/)
+  age?: string;
 
   @IsOptional() @Type(() => Number) @IsNumber()
   minRating?: number;
@@ -94,6 +98,7 @@ export class SearchController {
       maxPrice: dto.maxPrice,
       ageMin: dto.ageMin,
       ageMax: dto.ageMax,
+      ageSlug: dto.age,
       minRating: dto.minRating,
       inStock: dto.inStock,
       sort: dto.sort,

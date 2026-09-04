@@ -248,7 +248,8 @@ export class DiscoveryService {
 
   async setDimensionProducts(id: string, items: Array<{ productId: string; sortOrder: number }>) {
     await this.repo.setDimensionProducts(id, items);
-    await this.redis.del('discovery:nav');
+    await this.invalidateDiscoveryCaches();
+    for (const item of items) this.catalog.notifyProductUpdated(item.productId, 'discovery_dimension');
     return { message: 'Updated' };
   }
 
@@ -258,18 +259,24 @@ export class DiscoveryService {
   }
 
   async setProductMemberships(productId: string, dimensionIds: string[]) {
-    const existing = await this.repo.listDimensionIdsByProduct(productId);
-    const currentSet = new Set(existing.map((r) => r.dimensionId));
-    const desiredSet = new Set(dimensionIds);
+    await this.catalog.requireProductRow(productId);
+    const unique = [...new Set(dimensionIds.filter((id) => typeof id === 'string' && id))];
+    const result = await this.repo.setProductMembershipsAtomic(productId, unique);
+    if (result.added || result.removed) {
+      // Listings, explore landings and the search index all derive from this.
+      this.catalog.notifyProductUpdated(productId, 'discovery_membership');
+      await this.invalidateDiscoveryCaches();
+    }
+    return { message: 'Updated', added: result.added, removed: result.removed, age: result.age };
+  }
 
-    const toAdd = [...desiredSet].filter((id) => !currentSet.has(id));
-    const toRemove = [...currentSet].filter((id) => !desiredSet.has(id));
-
-    await Promise.all([
-      ...toAdd.map((dimId) => this.repo.addProductToDimension(dimId, productId)),
-      ...toRemove.map((dimId) => this.repo.removeProductFromDimension(dimId, productId)),
-    ]);
-
-    return { message: 'Updated', added: toAdd.length, removed: toRemove.length };
+  /** Nav tree + every cached explore landing (discovery:{type}:{slug}:… keys). */
+  private async invalidateDiscoveryCaches() {
+    try {
+      const keys = await this.redis.scanKeys('discovery:*');
+      await Promise.all(keys.map((k) => this.redis.del(k)));
+    } catch {
+      await this.redis.del('discovery:nav').catch(() => undefined);
+    }
   }
 }
