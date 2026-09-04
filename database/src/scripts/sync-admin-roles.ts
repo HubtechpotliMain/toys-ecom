@@ -14,9 +14,9 @@
  *   - super_admin is never touched: `RbacService` treats it as holding every
  *     permission regardless of grant rows, so editing them would be noise.
  *   - Every affected administrator's Redis permission cache must be dropped
- *     afterwards; the script prints the exact keys, and `--apply` clears them
- *     when REDIS_URL is set. Without that, a live session keeps the old
- *     permission list until the cache TTL expires.
+ *     afterwards. This script does NOT connect to Redis; it prints the exact
+ *     keys and you clear them yourself. Until they are cleared, a live session
+ *     keeps the old permission list for the remainder of the cache TTL.
  *
  * Usage:
  *   pnpm --filter @repo/database exec tsx src/scripts/sync-admin-roles.ts
