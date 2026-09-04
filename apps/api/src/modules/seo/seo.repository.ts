@@ -130,8 +130,11 @@ export class SeoRepository {
       .orderBy(desc(slugHistory.createdAt));
   }
 
-  findByHistoricalSlug(slug: string) {
-    return this.db.select().from(slugHistory).where(eq(slugHistory.slug, slug)).limit(1);
+  findByHistoricalSlug(slug: string, entityType?: string) {
+    const conds = [eq(slugHistory.slug, slug)];
+    if (entityType) conds.push(eq(slugHistory.entityType, entityType));
+    // Newest first: a slug renamed twice must resolve to its latest home.
+    return this.db.select().from(slugHistory).where(and(...conds)).orderBy(desc(slugHistory.createdAt)).limit(1);
   }
 
   // ─── SEO Audit ─────────────────────────────────────────────────────────────

@@ -2,33 +2,86 @@
  * Enterprise SEO Engine — JSON-LD Schema Builders
  * All schema types used across the platform are defined here.
  * Never define schema markup inline in page files.
+ *
+ * Every builder maps ONLY data the page actually shows. Nothing here invents
+ * a rating, a review, a price, an identifier or a shipping promise — a field
+ * is omitted when the catalogue has no value for it.
  */
 import type { SearchView } from '@repo/types';
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
+import { COMPANY } from '@/lib/company';
 import { absoluteUrl } from '@/lib/format';
 
 const SITE_NAME = 'Khilona Junction';
-const SITE_DESCRIPTION = "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.";
+const SITE_DESCRIPTION =
+  "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.";
+
+const ORG_ID = () => `${absoluteUrl('/')}#organization`;
+const WEBSITE_ID = () => `${absoluteUrl('/')}#website`;
+
+/**
+ * Social profiles for Organization.sameAs. Read from
+ * NEXT_PUBLIC_SOCIAL_PROFILES (comma-separated absolute URLs) so the schema
+ * never claims a profile that has not been configured.
+ */
+function socialProfiles(): string[] {
+  const raw = process.env.NEXT_PUBLIC_SOCIAL_PROFILES ?? '';
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^https?:\/\//i.test(s));
+}
+
+function toAbsolute(url: string): string {
+  return url.startsWith('http') ? url : absoluteUrl(url);
+}
+
+/** Strips HTML and collapses whitespace for description fields. */
+export function plainText(value: string | null | undefined, max = 5000): string {
+  const text = (value ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
 
 // ─── Core Schemas ────────────────────────────────────────────────────────────
 
 export function organizationJsonLd() {
+  const sameAs = socialProfiles();
   return {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
-    '@id': `${absoluteUrl('/')}#organization`,
+    '@type': 'OnlineStore',
+    '@id': ORG_ID(),
     name: SITE_NAME,
+    legalName: COMPANY.legalEntity,
     url: absoluteUrl('/'),
     logo: {
       '@type': 'ImageObject',
       url: absoluteUrl(BRAND_LOGO_PATHS.png),
     },
     description: SITE_DESCRIPTION,
-    sameAs: [],
+    ...(sameAs.length ? { sameAs } : {}),
+    telephone: COMPANY.phoneTel,
+    email: COMPANY.emailCare,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'C-52A, LGF, Kalkaji',
+      addressLocality: 'New Delhi',
+      postalCode: '110019',
+      addressRegion: 'Delhi',
+      addressCountry: 'IN',
+    },
+    areaServed: { '@type': 'Country', name: 'India' },
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer service',
+      telephone: COMPANY.phoneTel,
+      email: COMPANY.emailCare,
       availableLanguage: ['English', 'Hindi'],
+      areaServed: 'IN',
     },
   };
 }
@@ -37,10 +90,11 @@ export function websiteJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    '@id': `${absoluteUrl('/')}#website`,
+    '@id': WEBSITE_ID(),
     name: SITE_NAME,
     url: absoluteUrl('/'),
     description: SITE_DESCRIPTION,
+    inLanguage: 'en-IN',
     potentialAction: {
       '@type': 'SearchAction',
       target: {
@@ -49,7 +103,7 @@ export function websiteJsonLd() {
       },
       'query-input': 'required name=search_term_string',
     },
-    publisher: { '@id': `${absoluteUrl('/')}#organization` },
+    publisher: { '@id': ORG_ID() },
   };
 }
 
@@ -68,8 +122,8 @@ export function webpageJsonLd(data: {
     url: data.url,
     ...(data.datePublished && { datePublished: data.datePublished }),
     ...(data.dateModified && { dateModified: data.dateModified }),
-    isPartOf: { '@id': `${absoluteUrl('/')}#website` },
-    publisher: { '@id': `${absoluteUrl('/')}#organization` },
+    isPartOf: { '@id': WEBSITE_ID() },
+    publisher: { '@id': ORG_ID() },
   };
 }
 
@@ -83,12 +137,20 @@ export function breadcrumbJsonLd(items: Array<{ name: string; href: string }>) {
       '@type': 'ListItem',
       position: i + 1,
       name: item.name,
-      item: absoluteUrl(item.href),
+      ...(item.href ? { item: toAbsolute(item.href) } : {}),
     })),
   };
 }
 
 // ─── Product ─────────────────────────────────────────────────────────────────
+
+/** Extracts a return window in days from a free-text policy ("7-Day Return Policy…"). */
+export function parseReturnDays(policy: string | null | undefined): number | null {
+  if (!policy) return null;
+  const m = /(\d{1,3})\s*-?\s*day/i.exec(policy);
+  const days = m ? Number(m[1]) : NaN;
+  return Number.isFinite(days) && days > 0 && days <= 365 ? days : null;
+}
 
 /** Accepts a minimal PDP-derived shape (not ProductPagePayload). */
 export function productJsonLd(product: {
@@ -101,18 +163,25 @@ export function productJsonLd(product: {
   images?: Array<{ url: string; alt?: string | null }>;
   brandName?: string | null;
   brand?: { name: string } | null;
+  categoryName?: string | null;
   inStock?: boolean;
   reviewCount?: number;
   averageRating?: number | null;
   reviewSummary?: { averageRating: number; reviewCount: number };
-  reviews?: Array<{ rating: number; comment: string; authorName: string | null }>;
+  reviews?: Array<{ rating: number; comment: string; authorName: string | null; createdAt?: string | null }>;
   defaultSku?: string | null;
   gtin?: string | null;
   mpn?: string | null;
   shortDescription?: string | null;
+  /** Months, as stored by the PIM. */
+  ageMinMonths?: number | null;
+  ageMaxMonths?: number | null;
+  material?: string | null;
+  color?: string | null;
+  returnPolicyText?: string | null;
 }) {
-  const images = (product.images ?? []).map((i) => typeof i === 'string' ? i : i.url);
-  if (!images.length && product.imageUrl) images.push(product.imageUrl);
+  const images = (product.images ?? []).map((i) => (typeof i === 'string' ? i : i.url)).map(toAbsolute);
+  if (!images.length && product.imageUrl) images.push(toAbsolute(product.imageUrl));
 
   const brandName =
     'brand' in product && product.brand?.name
@@ -131,26 +200,65 @@ export function productJsonLd(product: {
           averageRating: ('averageRating' in product ? product.averageRating : 0) ?? 0,
         };
 
+  const url = absoluteUrl(`/products/${product.slug}`);
+  const price = Number(product.basePrice);
+  const returnDays = parseReturnDays(product.returnPolicyText);
+
+  const offer: Record<string, unknown> = {
+    '@type': 'Offer',
+    url,
+    priceCurrency: 'INR',
+    price: Number.isFinite(price) ? price.toFixed(2) : product.basePrice,
+    availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+    itemCondition: 'https://schema.org/NewCondition',
+    seller: { '@id': ORG_ID() },
+    // Only stated when the product page itself shows a return window.
+    ...(returnDays
+      ? {
+          hasMerchantReturnPolicy: {
+            '@type': 'MerchantReturnPolicy',
+            applicableCountry: 'IN',
+            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+            merchantReturnDays: returnDays,
+            returnMethod: 'https://schema.org/ReturnByMail',
+            returnFees: 'https://schema.org/FreeReturn',
+          },
+        }
+      : {}),
+  };
+
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
+    '@id': `${url}#product`,
     name: product.name,
-    description: product.description ?? ('shortDescription' in product ? product.shortDescription : null) ?? product.name,
-    url: absoluteUrl(`/products/${product.slug}`),
+    description:
+      plainText(product.description) ||
+      plainText('shortDescription' in product ? product.shortDescription : null) ||
+      product.name,
+    url,
     image: images,
-    sku: ('defaultSku' in product && product.defaultSku) ? product.defaultSku : product.slug,
+    sku: 'defaultSku' in product && product.defaultSku ? product.defaultSku : product.slug,
     ...('gtin' in product && product.gtin ? { gtin: product.gtin } : {}),
     ...('mpn' in product && product.mpn ? { mpn: product.mpn } : {}),
     ...(brandName && { brand: { '@type': 'Brand', name: brandName } }),
-    offers: {
-      '@type': 'Offer',
-      url: absoluteUrl(`/products/${product.slug}`),
-      priceCurrency: 'INR',
-      price: product.basePrice,
-      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
-      seller: { '@type': 'Organization', name: SITE_NAME },
-    },
+    ...(product.categoryName ? { category: product.categoryName } : {}),
+    ...(product.material ? { material: product.material } : {}),
+    ...(product.color ? { color: product.color } : {}),
+    ...(product.ageMinMonths != null || product.ageMaxMonths != null
+      ? {
+          audience: {
+            '@type': 'PeopleAudience',
+            ...(product.ageMinMonths != null
+              ? { suggestedMinAge: { '@type': 'QuantitativeValue', value: Math.round((product.ageMinMonths / 12) * 10) / 10, unitCode: 'ANN' } }
+              : {}),
+            ...(product.ageMaxMonths != null
+              ? { suggestedMaxAge: { '@type': 'QuantitativeValue', value: Math.round((product.ageMaxMonths / 12) * 10) / 10, unitCode: 'ANN' } }
+              : {}),
+          },
+        }
+      : {}),
+    offers: offer,
   };
 
   const reviewCount = Number(reviewSummary.reviewCount) || 0;
@@ -169,9 +277,10 @@ export function productJsonLd(product: {
   if (reviews?.length) {
     jsonLd.review = reviews.slice(0, 5).map((r) => ({
       '@type': 'Review',
-      reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
+      reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
       author: { '@type': 'Person', name: r.authorName ?? 'Customer' },
       reviewBody: r.comment,
+      ...(r.createdAt ? { datePublished: r.createdAt } : {}),
     }));
   }
 
@@ -180,29 +289,38 @@ export function productJsonLd(product: {
 
 // ─── Category / Collection ───────────────────────────────────────────────────
 
+function itemList(products: SearchView[], total?: number) {
+  const items = products.slice(0, 24);
+  return {
+    '@type': 'ItemList',
+    ...(total != null ? { numberOfItems: total } : {}),
+    itemListElement: items.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: absoluteUrl(`/products/${p.slug}`),
+      name: p.name,
+    })),
+  };
+}
+
 export function categoryJsonLd(category: {
   name: string;
-  slug: string;
+  /** Canonical path of THIS listing — `/categories/x` or `/categories/x/y`. */
+  path: string;
   description: string | null;
   imageUrl?: string | null;
   products?: SearchView[];
+  totalProducts?: number;
 }) {
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: category.name,
-    description: category.description ?? category.name,
-    url: absoluteUrl(`/categories/${category.slug}`),
-    ...(category.imageUrl && { image: { '@type': 'ImageObject', url: category.imageUrl } }),
-    mainEntity: {
-      '@type': 'ItemList',
-      itemListElement: (category.products ?? []).slice(0, 20).map((p, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        url: absoluteUrl(`/products/${p.slug}`),
-        name: p.name,
-      })),
-    },
+    description: plainText(category.description) || category.name,
+    url: absoluteUrl(category.path),
+    isPartOf: { '@id': WEBSITE_ID() },
+    ...(category.imageUrl && { image: { '@type': 'ImageObject', url: toAbsolute(category.imageUrl) } }),
+    mainEntity: itemList(category.products ?? [], category.totalProducts),
   };
 }
 
@@ -216,17 +334,10 @@ export function collectionJsonLd(collection: {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: collection.name,
-    description: collection.description ?? collection.name,
+    description: plainText(collection.description) || collection.name,
     url: absoluteUrl(`/collections/${collection.slug}`),
-    mainEntity: {
-      '@type': 'ItemList',
-      itemListElement: (collection.products ?? []).slice(0, 20).map((p, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        url: absoluteUrl(`/products/${p.slug}`),
-        name: p.name,
-      })),
-    },
+    isPartOf: { '@id': WEBSITE_ID() },
+    mainEntity: itemList(collection.products ?? []),
   };
 }
 
@@ -240,27 +351,21 @@ export function brandJsonLd(brand: {
   websiteUrl?: string | null;
   products?: SearchView[];
 }) {
+  const url = absoluteUrl(`/brands/${brand.slug}`);
   return {
     '@context': 'https://schema.org',
-    '@type': 'Brand',
-    name: brand.name,
-    description: brand.description ?? brand.name,
-    url: absoluteUrl(`/brands/${brand.slug}`),
-    ...(brand.logoUrl && { logo: { '@type': 'ImageObject', url: brand.logoUrl } }),
-    ...(brand.websiteUrl && { sameAs: [brand.websiteUrl] }),
-    mainEntityOfPage: absoluteUrl(`/brands/${brand.slug}`),
-    ...(brand.products?.length && {
-      hasOfferCatalog: {
-        '@type': 'OfferCatalog',
-        name: `${brand.name} Products`,
-        itemListElement: brand.products.slice(0, 20).map((p, i) => ({
-          '@type': 'ListItem',
-          position: i + 1,
-          url: absoluteUrl(`/products/${p.slug}`),
-          name: p.name,
-        })),
-      },
-    }),
+    '@type': 'CollectionPage',
+    name: `${brand.name} toys`,
+    description: plainText(brand.description) || brand.name,
+    url,
+    isPartOf: { '@id': WEBSITE_ID() },
+    about: {
+      '@type': 'Brand',
+      name: brand.name,
+      ...(brand.logoUrl && { logo: toAbsolute(brand.logoUrl) }),
+      ...(brand.websiteUrl && { sameAs: [brand.websiteUrl] }),
+    },
+    mainEntity: itemList(brand.products ?? []),
   };
 }
 
@@ -276,27 +381,29 @@ export function blogPostingJsonLd(post: {
   publishedAt?: string | null;
   updatedAt?: string | null;
 }) {
+  const url = absoluteUrl(`/blog/${post.slug}`);
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
-    description: post.excerpt ?? post.title,
-    url: absoluteUrl(`/blog/${post.slug}`),
+    description: plainText(post.excerpt, 300) || post.title,
+    url,
+    inLanguage: 'en-IN',
     ...(post.imageUrl && {
-      image: { '@type': 'ImageObject', url: post.imageUrl, caption: post.title },
+      image: { '@type': 'ImageObject', url: toAbsolute(post.imageUrl), caption: post.title },
     }),
     ...(post.publishedAt && { datePublished: post.publishedAt }),
-    ...(post.updatedAt && { dateModified: post.updatedAt }),
-    author: {
-      '@type': 'Person',
-      name: post.authorName ?? SITE_NAME,
-    },
+    ...((post.updatedAt ?? post.publishedAt) && { dateModified: post.updatedAt ?? post.publishedAt }),
+    author: post.authorName
+      ? { '@type': 'Person', name: post.authorName }
+      : { '@type': 'Organization', name: SITE_NAME, '@id': ORG_ID() },
     publisher: {
       '@type': 'Organization',
+      '@id': ORG_ID(),
       name: SITE_NAME,
       logo: { '@type': 'ImageObject', url: absoluteUrl(BRAND_LOGO_PATHS.png) },
     },
-    mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(`/blog/${post.slug}`) },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
   };
 }
 
@@ -309,7 +416,7 @@ export function faqJsonLd(faqs: Array<{ question: string; answer: string }>) {
     mainEntity: faqs.map((f) => ({
       '@type': 'Question',
       name: f.question,
-      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      acceptedAnswer: { '@type': 'Answer', text: plainText(f.answer, 2000) },
     })),
   };
 }
@@ -326,38 +433,23 @@ export function discoveryJsonLd(
     faq?: Array<{ question: string; answer: string }>;
   },
   products: SearchView[],
+  total?: number,
 ) {
   const url = absoluteUrl(dimension.canonicalPath ?? `/explore/${dimension.type}/${dimension.slug}`);
   const collectionSchema = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: dimension.name,
-    description: dimension.description ?? dimension.name,
+    description: plainText(dimension.description) || dimension.name,
     url,
-    mainEntity: {
-      '@type': 'ItemList',
-      itemListElement: products.slice(0, 20).map((p, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        url: absoluteUrl(`/products/${p.slug}`),
-        name: p.name,
-      })),
-    },
+    isPartOf: { '@id': WEBSITE_ID() },
+    mainEntity: itemList(products, total),
   };
 
-  const breadcrumb = breadcrumbJsonLd([
-    { name: 'Explore', href: '/explore' },
-    { name: dimension.name, href: `/explore/${dimension.type}/${dimension.slug}` },
-  ]);
-
-  const schemas = dimension.faq?.length
-    ? [collectionSchema, breadcrumb, faqJsonLd(dimension.faq)]
-    : [collectionSchema, breadcrumb];
-
-  return {
-    '@context': 'https://schema.org',
-    '@graph': schemas,
-  };
+  // FAQPage only when the page actually renders those questions.
+  return dimension.faq?.length
+    ? { '@context': 'https://schema.org', '@graph': [collectionSchema, faqJsonLd(dimension.faq)] }
+    : collectionSchema;
 }
 
 // ─── Image Object ─────────────────────────────────────────────────────────────
@@ -411,16 +503,12 @@ export function videoObjectJsonLd(data: {
 /**
  * Combine multiple schemas into a single @graph for the homepage.
  * Deliberately omits LocalBusiness — Khilona Junction is an online-only
- * retailer with India-wide delivery, not a physical storefront, so
- * LocalBusiness markup would misrepresent the business to search engines.
+ * retailer with India-wide delivery, not a physical storefront.
  */
 export function homepageGraphJsonLd() {
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      organizationJsonLd(),
-      websiteJsonLd(),
-    ],
+    '@graph': [organizationJsonLd(), websiteJsonLd()],
   };
 }
 

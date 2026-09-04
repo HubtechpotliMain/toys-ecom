@@ -5,21 +5,82 @@
  * All generateMetadata() functions MUST use this — never construct metadata manually.
  *
  * Priority: database override → entity fields → SEO template → smart fallback
+ *
+ * Indexation policy (see `NOINDEX_CAPABLE` below):
+ *   - Product and category pages are ALWAYS indexable. No caller can noindex
+ *     them, by type. A stored `robots` value on a product is accepted for
+ *     admin visibility but never forwarded.
+ *   - Search results and utility pages (wishlist, compare, personalised
+ *     collections) are ALWAYS noindex.
+ *   - Listing pages that can be legitimately empty or thin — brand, explore
+ *     dimension, collection — are indexable only when they carry enough
+ *     products to be a useful result (`isThinListing`). A thin page is
+ *     `noindex,follow`: it keeps passing link equity and flips back to
+ *     indexable automatically once the catalogue fills it.
  */
 import type { Metadata } from 'next';
 import { absoluteUrl, getSiteUrl } from './format';
+import { BRAND_LOGO_PATHS } from './brand-logo';
 
 const SITE_URL = getSiteUrl();
-const SITE_NAME = 'Khilona Junction';
-const SITE_DESCRIPTION = "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.";
-const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+export const SITE_NAME = 'Khilona Junction';
+const SITE_DESCRIPTION =
+  "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.";
+// `/og-image.png` never existed in /public (confirmed live: no og:image on the
+// homepage, blog, about, contact and policies). The brand logo does.
+const DEFAULT_OG_IMAGE = `${SITE_URL}${BRAND_LOGO_PATHS.ogImage}`;
+
+/** Google truncates titles around this pixel-equivalent character count. */
+export const MAX_TITLE_LENGTH = 60;
+export const MAX_DESCRIPTION_LENGTH = 160;
+
+/**
+ * A listing page with fewer products than this is not a useful search result
+ * and is served `noindex,follow` until the catalogue fills it. Confirmed live
+ * (Sept 2026): every interest/occasion/trending dimension and 15 of 17 brand
+ * pages carried zero products while sitting in the sitemap at priority 0.7–0.8.
+ */
+export const MIN_INDEXABLE_PRODUCTS = 3;
+
+export function isThinListing(productCount: number | null | undefined): boolean {
+  return (productCount ?? 0) < MIN_INDEXABLE_PRODUCTS;
+}
 
 // ─── Type Definitions ────────────────────────────────────────────────────────
 
 export type SeoPageType =
-  | 'homepage' | 'product' | 'category' | 'subcategory' | 'brand'
-  | 'collection' | 'blog' | 'page' | 'policy' | 'search'
-  | 'explore' | 'gift-finder' | 'campaign' | 'landing';
+  | 'homepage'
+  | 'product'
+  | 'category'
+  | 'subcategory'
+  | 'brand'
+  | 'collection'
+  | 'blog'
+  | 'page'
+  | 'policy'
+  | 'search'
+  | 'explore'
+  | 'gift-finder'
+  | 'campaign'
+  | 'landing'
+  | 'utility';
+
+/**
+ * Page types that may be served `noindex`. Anything not listed here is
+ * indexable no matter what a caller passes — a product or category can never
+ * be removed from search by a stray flag.
+ */
+const NOINDEX_CAPABLE: ReadonlySet<SeoPageType> = new Set<SeoPageType>([
+  'search',
+  'utility',
+  'brand',
+  'collection',
+  'explore',
+  'subcategory',
+]);
+
+/** Page types that are noindex unconditionally. */
+const ALWAYS_NOINDEX: ReadonlySet<SeoPageType> = new Set<SeoPageType>(['search', 'utility']);
 
 export interface SeoContext {
   /** Entity type for template matching */
@@ -33,14 +94,10 @@ export interface SeoContext {
   /** OG image URL (absolute or relative) */
   ogImageUrl?: string | null;
   /**
-   * There is deliberately NO robots/noindex knob here.
-   *
-   * Every page this site serves is meant to be indexable, and a single
-   * misplaced `noindex` is invisible in the UI while silently removing a page
-   * from search entirely. Keeping the directive out of the context type means
-   * no call site can reintroduce one by accident. buildMetadata() emits a
-   * fixed `index,follow` below.
+   * `false` requests `noindex,follow`. Honoured ONLY for page types in
+   * NOINDEX_CAPABLE; ignored (and therefore harmless) everywhere else.
    */
+  indexable?: boolean;
   /** Extra OpenGraph fields */
   og?: {
     title?: string | null;
@@ -64,32 +121,39 @@ export interface SeoContext {
   lang?: string;
 }
 
-// ─── Template definitions (mirrors database meta_templates) ──────────────────
+// ─── Template definitions ────────────────────────────────────────────────────
+//
+// Title patterns follow what actually ranks on google.co.in for Indian toy
+// queries (Sept 2026 SERP research): "Buy {X} Online in India", "{X} for
+// Kids", "Toys for {age}", "Toys Under ₹{n}". Every template reads as a
+// complete title; normalizeSiteTitle() adds the site name exactly once.
 
 const TEMPLATES: Record<SeoPageType, { title: string; description: string }> = {
   homepage: {
-    title: `${SITE_NAME} | Premium Toys for Every Age`,
+    title: `Buy Toys Online in India | ${SITE_NAME}`,
     description: SITE_DESCRIPTION,
   },
   product: {
     title: `{{name}} | ${SITE_NAME}`,
-    description: `Buy {{name}} by {{brand}} at ₹{{price}}. Safe, quality toys for ages {{ageMin}}-{{ageMax}} delivered across India.`,
+    description: `Buy {{name}} online at ₹{{price}}{{brandClause}}{{ageClause}}. Safe, quality toys with fast delivery across India and easy 7-day returns.`,
   },
   category: {
-    title: `{{name}} Toys | Shop at ${SITE_NAME}`,
-    description: `Explore our {{name}} toy collection. Safe, premium toys curated for Indian families. Free delivery above ₹499.`,
+    title: `Buy {{toyPhrase}} Online in India | ${SITE_NAME}`,
+    description: `Shop {{toyPhrase}} online at ${SITE_NAME}{{countClause}}. Safe, quality-checked toys for Indian families with fast delivery across India and easy returns.`,
   },
   subcategory: {
-    title: `{{name}} | {{category}} | ${SITE_NAME}`,
-    description: `Shop {{name}} in {{category}} at ${SITE_NAME}. Quality toys for children of all ages.`,
+    // The parent category name already carries the head term ("Diecast
+    // Toys › Race Cars"), so the subcategory keeps its plain name.
+    title: `{{name}} – Buy Online | {{category}} | ${SITE_NAME}`,
+    description: `Shop {{name}} in our {{category}} range at ${SITE_NAME}{{countClause}}. Quality toys for kids with fast delivery across India.`,
   },
   brand: {
-    title: `{{name}} Toys | ${SITE_NAME}`,
-    description: `Shop all {{name}} products at ${SITE_NAME}. Premium {{name}} toys with guaranteed quality and fast delivery.`,
+    title: `{{name}} Toys Online in India | ${SITE_NAME}`,
+    description: `Shop genuine {{name}} toys at ${SITE_NAME}{{countClause}}. Quality-checked products with fast delivery across India and easy returns.`,
   },
   collection: {
-    title: `{{name}} Collection | ${SITE_NAME}`,
-    description: `Discover our curated {{name}} collection — expertly selected toys for joyful play.`,
+    title: `{{name}} | Toys for Kids | ${SITE_NAME}`,
+    description: `Discover our {{name}} collection — expertly selected toys for joyful play, delivered across India.`,
   },
   blog: {
     title: `{{title}} | ${SITE_NAME} Blog`,
@@ -101,15 +165,15 @@ const TEMPLATES: Record<SeoPageType, { title: string; description: string }> = {
   },
   policy: {
     title: `{{title}} | ${SITE_NAME}`,
-    description: `Read our {{title}} at ${SITE_NAME}.`,
+    description: `Read the ${SITE_NAME} {{title}}.`,
   },
   search: {
     title: `Search: "{{query}}" | ${SITE_NAME}`,
     description: `Search results for "{{query}}" at ${SITE_NAME}.`,
   },
   explore: {
-    title: `Explore {{name}} Toys | ${SITE_NAME}`,
-    description: `Discover {{name}} toys — curated for {{audience}} with fast delivery across India.`,
+    title: `{{exploreTitle}} | ${SITE_NAME}`,
+    description: `{{exploreDescription}}`,
   },
   'gift-finder': {
     title: `AI Gift Finder | ${SITE_NAME}`,
@@ -123,37 +187,97 @@ const TEMPLATES: Record<SeoPageType, { title: string; description: string }> = {
     title: `{{name}} | ${SITE_NAME}`,
     description: `{{description}}`,
   },
+  utility: {
+    title: `{{title}} | ${SITE_NAME}`,
+    description: `{{description}}`,
+  },
 };
 
 // ─── Template interpolation ───────────────────────────────────────────────────
 
-function interpolate(template: string, vars: Record<string, string | number | null | undefined>): string {
+function interpolate(
+  template: string,
+  vars: Record<string, string | number | null | undefined>,
+): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
     const v = vars[key];
     return v != null ? String(v) : '';
   });
 }
 
+// ─── Naming helpers ───────────────────────────────────────────────────────────
+
+/** Collapses whitespace and strips the trailing spaces some category names carry. */
+export function cleanName(name: string | null | undefined): string {
+  return (name ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * "Diecast Toys" stays "Diecast Toys"; "Arts & Crafts" becomes
+ * "Arts & Crafts Toys"; "Puzzles & Games" stays as is. Prevents the
+ * "Soft Toys Toys" double-up the old `{{name}} Toys` template produced,
+ * while still attaching the head term to names that lack one.
+ */
+export function toyPhrase(rawName: string | null | undefined): string {
+  const name = cleanName(rawName);
+  if (!name) return 'Toys';
+  if (/\b(toy|toys|game|games|puzzle|puzzles|play|playset|craft|crafts|collectible|collectibles|blocks|figures|dolls|rc|cars|trucks|bikes|vehicles|models|kits|sets)\b/i.test(name)) {
+    return name;
+  }
+  return `${name} Toys`;
+}
+
+/**
+ * Product ages are stored in MONTHS. The old product template interpolated
+ * them raw ("ages 36-60"). Returns a human range or '' when unknown.
+ */
+export function formatAgeRangeMonths(
+  ageMin: number | null | undefined,
+  ageMax: number | null | undefined,
+): string {
+  const hasMin = typeof ageMin === 'number' && Number.isFinite(ageMin);
+  const hasMax = typeof ageMax === 'number' && Number.isFinite(ageMax);
+  if (!hasMin && !hasMax) return '';
+  const toLabel = (months: number) =>
+    months < 24 ? `${months} months` : `${Math.round(months / 12)} years`;
+  if (hasMin && hasMax) {
+    const min = ageMin as number;
+    const max = ageMax as number;
+    if (max < 24) return `${min}–${max} months`;
+    if (min < 24 && max >= 24) return `${toLabel(min)} to ${toLabel(max)}`;
+    return `${Math.round(min / 12)}–${Math.round(max / 12)} years`;
+  }
+  if (hasMin) return `${toLabel(ageMin as number)} and up`;
+  return `up to ${toLabel(ageMax as number)}`;
+}
+
+function countClause(count: number | null | undefined): string {
+  if (!count || count < MIN_INDEXABLE_PRODUCTS) return '';
+  return ` — ${count.toLocaleString('en-IN')} products`;
+}
+
 // ─── Title normalization ──────────────────────────────────────────────────────
 
 /**
- * Ensures the document <title> carries the site name exactly once. Every
- * TEMPLATES entry and every DB metaTitle override is meant to already read as
- * a complete title, but they're inconsistent about whether they include the
- * site name themselves (some do — "X | Khilona Junction" — some don't, e.g.
- * a bare product metaTitle). Returning a plain string here would let the root
- * layout's `%s | Khilona Junction` title.template append a second copy
- * (confirmed live: "X | Khilona Junction | Khilona Junction"). Centralizing
- * this check — rather than a strict "ends with '| Khilona Junction'" regex —
- * because template phrasing varies (e.g. the category default ends in
- * "...Shop at Khilona Junction", not a clean pipe-suffix). Callers must pair
- * this with `title: { absolute: ... }` in the returned Metadata so Next.js
- * never re-applies the parent template on top.
+ * Ensures the document <title> carries the site name exactly once. Callers
+ * pair this with `title: { absolute: ... }` so the root layout's
+ * `%s | Khilona Junction` template never re-applies.
  */
 function normalizeSiteTitle(rawTitle: string): string {
-  const trimmed = rawTitle.trim();
+  const trimmed = cleanName(rawTitle);
   if (!trimmed) return SITE_NAME;
-  return trimmed.toLowerCase().includes(SITE_NAME.toLowerCase()) ? trimmed : `${trimmed} | ${SITE_NAME}`;
+  return trimmed.toLowerCase().includes(SITE_NAME.toLowerCase())
+    ? trimmed
+    : `${trimmed} | ${SITE_NAME}`;
+}
+
+/** Trims a description at a word boundary so it never ends mid-word. */
+export function clampDescription(text: string, max = MAX_DESCRIPTION_LENGTH): string {
+  const clean = cleanName(text).replace(/<[^>]+>/g, '');
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\-–—]$/, '')}…`;
 }
 
 // ─── Canonical validation ──────────────────────────────────────────────────────
@@ -181,17 +305,15 @@ function stripTrailingSlash(pathname: string): string {
  * the production domain and the entity's own correct route, falling back to
  * the generated canonical whenever the override is missing, malformed, on a
  * placeholder/foreign domain, or pointing at the wrong path. Confirmed live:
- * stored overrides included `https://www.example.in/products/...` and
- * `https://www.khilonajunction.com/cartoon-...` (missing the `/products/`
- * segment) — both would previously have been trusted as-is.
+ * stored overrides included `https://www.example.in/products/...` and a path
+ * missing the `/products/` segment.
  *
- * `fallbackPath` is the entity's own correct canonical path (as already
- * computed by each *Meta() helper, including any legitimate non-default
- * target like a category's exploreCanonicalPath) — the override is only
- * accepted when it resolves to that exact path on the production host.
  * Never falls back to the homepage; never invents a redirect.
  */
-function resolveCanonical(overrideUrl: string | null | undefined, fallbackPath: string): string {
+export function resolveCanonical(
+  overrideUrl: string | null | undefined,
+  fallbackPath: string,
+): string {
   const fallbackUrl = absoluteUrl(fallbackPath);
   if (!overrideUrl?.trim()) return fallbackUrl;
 
@@ -222,11 +344,11 @@ export function buildMetadata(
 ): Metadata {
   const tmpl = TEMPLATES[ctx.pageType] ?? TEMPLATES.page;
 
-  const rawTitle = ctx.title ?? interpolate(tmpl.title, vars);
-  const rawDescription = ctx.description ?? interpolate(tmpl.description, vars);
+  const rawTitle = cleanName(ctx.title) || interpolate(tmpl.title, vars);
+  const rawDescription = cleanName(ctx.description) || interpolate(tmpl.description, vars);
 
   const title = rawTitle.trim() || SITE_NAME;
-  const description = (rawDescription.trim() || SITE_DESCRIPTION).slice(0, 160);
+  const description = clampDescription(rawDescription.trim() || SITE_DESCRIPTION);
 
   const canonical = ctx.canonicalPath
     ? ctx.canonicalPath.startsWith('http')
@@ -240,14 +362,14 @@ export function buildMetadata(
       : absoluteUrl(ctx.ogImageUrl)
     : DEFAULT_OG_IMAGE;
 
-  const ogTitle = ctx.og?.title ?? title;
-  const ogDescription = ctx.og?.description ?? description;
+  const ogTitle = cleanName(ctx.og?.title) || title;
+  const ogDescription = cleanName(ctx.og?.description) || description;
   const rawOgType = ctx.og?.type ?? (ctx.pageType === 'blog' ? 'article' : 'website');
   // Next Metadata OpenGraph types only allow website | article (not product).
   const ogType: 'website' | 'article' = rawOgType === 'article' ? 'article' : 'website';
 
-  const twitterTitle = ctx.twitter?.title ?? ogTitle;
-  const twitterDescription = ctx.twitter?.description ?? ogDescription;
+  const twitterTitle = cleanName(ctx.twitter?.title) || ogTitle;
+  const twitterDescription = cleanName(ctx.twitter?.description) || ogDescription;
   const twitterImage = ctx.twitter?.image ?? ogImage;
   const twitterCardRaw = ctx.twitter?.card?.trim();
   const twitterCard: 'summary' | 'summary_large_image' | 'player' | 'app' =
@@ -258,23 +380,32 @@ export function buildMetadata(
       ? twitterCardRaw
       : 'summary_large_image';
 
-  // Fixed, not derived. See the note on SeoContext above.
-  const robotsDirective = 'index,follow';
+  const noindex =
+    ALWAYS_NOINDEX.has(ctx.pageType) ||
+    (ctx.indexable === false && NOINDEX_CAPABLE.has(ctx.pageType));
 
   const metadata: Metadata = {
-    // `absolute` bypasses the root layout's `%s | Khilona Junction` title
-    // template entirely — normalizeSiteTitle() already guarantees the site
-    // name appears exactly once, so letting the template run again would
-    // reintroduce the duplication bug this was built to fix. OG/Twitter
-    // titles below intentionally keep using the un-normalized `title` — that
-    // behavior is unchanged from before and wasn't part of the reported bug.
+    // `absolute` bypasses the root layout's `%s | Khilona Junction` template.
     title: { absolute: normalizeSiteTitle(title) },
     description,
     ...(ctx.keywords && { keywords: ctx.keywords }),
-    robots: robotsDirective,
+    robots: noindex
+      ? { index: false, follow: true }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            'max-image-preview': 'large',
+            'max-snippet': -1,
+            'max-video-preview': -1,
+          },
+        },
     ...(canonical && { alternates: { canonical } }),
     openGraph: {
       siteName: SITE_NAME,
+      locale: 'en_IN',
       title: ogTitle,
       description: ogDescription,
       type: ogType,
@@ -301,7 +432,7 @@ export function buildMetadata(
 // ─── Page-specific helpers ───────────────────────────────────────────────────
 
 export function homepageMeta(): Metadata {
-  return buildMetadata({ pageType: 'homepage' });
+  return buildMetadata({ pageType: 'homepage', canonicalPath: '/' });
 }
 
 export function productMeta(product: {
@@ -315,9 +446,8 @@ export function productMeta(product: {
   ogDescription?: string | null;
   /**
    * Accepted (the PIM stores one per product) but deliberately NOT forwarded
-   * to buildMetadata — a stored `noindex` on a live product silently removes
-   * it from search with nothing in the storefront to show for it. Every page
-   * emits `index,follow`.
+   * to buildMetadata — products are not in NOINDEX_CAPABLE, so a stored
+   * `noindex` can never silently remove a live product from search.
    */
   robots?: string | null;
   focusKeyword?: string | null;
@@ -331,19 +461,16 @@ export function productMeta(product: {
   ageMin?: number | null;
   ageMax?: number | null;
 }): Metadata {
-  const keywords =
-    product.keywords ??
-    (product.focusKeyword ? product.focusKeyword : null);
+  const keywords = product.keywords ?? (product.focusKeyword ? product.focusKeyword : null);
+  const age = formatAgeRangeMonths(product.ageMin, product.ageMax);
+  const brandName = cleanName(product.brand?.name);
+  const price = product.basePrice ? Number(product.basePrice) : NaN;
 
   return buildMetadata(
     {
       pageType: 'product',
       title: product.metaTitle,
       description: product.metaDescription ?? product.shortDescription,
-      // Validated against production host/placeholder domains/correct path —
-      // a bad stored canonicalUrl (confirmed live: example.com, example.in,
-      // and a path missing /products/) falls back to the generated canonical
-      // rather than being trusted as-is.
       canonicalPath: resolveCanonical(product.canonicalUrl, `/products/${product.slug}`),
       ogImageUrl: product.ogImageUrl ?? product.imageUrl,
       keywords,
@@ -360,11 +487,11 @@ export function productMeta(product: {
       },
     },
     {
-      name: product.name,
-      brand: product.brand?.name ?? '',
-      price: product.basePrice ?? '',
-      ageMin: product.ageMin ?? '',
-      ageMax: product.ageMax ?? '',
+      name: cleanName(product.name),
+      brand: brandName,
+      price: Number.isFinite(price) ? price.toLocaleString('en-IN') : '',
+      brandClause: brandName ? ` from ${brandName}` : '',
+      ageClause: age ? `, suitable for ${age}` : '',
       description: product.description ?? product.shortDescription ?? '',
     },
   );
@@ -378,60 +505,69 @@ export function categoryMeta(category: {
   description?: string | null;
   imageUrl?: string | null;
   exploreCanonicalPath?: string | null;
-  /** Current pagination page (1-based). Page 2+ gets its own self-referential canonical
-   *  instead of collapsing into page 1, so deeper category pages remain indexable. */
+  /** Total products in this view — used for the description only. */
+  productCount?: number | null;
+  /** Current pagination page (1-based). Page 2+ of an UNFILTERED listing gets
+   *  its own self-referential canonical so deeper pages stay indexable. */
   page?: number;
-  /** True when a facet filter (brand/age/price) is active. Facet views keep
-   *  the base category's canonical, which is what de-duplicates them for
-   *  search — they are no longer noindexed. A subcategory is NOT a facet: see
-   *  the `subcategory` field below. */
+  /** True when a facet filter (brand/age/price/sort…) is active. Facet views
+   *  canonicalise to the base listing (page 1) so search consolidates them. */
   hasFacetFilter?: boolean;
   /**
-   * The active subcategory, when one is selected.
-   *
-   * A subcategory is a destination in its own right — "Diecast Toys → Rally
-   * Cars" is what a shopper actually searches for — not a filter on the parent
-   * page. It used to be lumped in with brand/age/price, which meant its view
-   * both carried the parent's canonical AND was noindexed: two independent
-   * reasons it could never appear in search. Now it gets its own
-   * self-referential canonical and its own title/description off the
-   * `subcategory` template.
+   * The active subcategory, when one is selected. A subcategory is a
+   * destination in its own right and lives at its own path,
+   * `/categories/{category}/{subcategory}`.
    */
-  subcategory?: { name: string; slug: string } | null;
+  subcategory?: { name: string; slug: string; description?: string | null } | null;
 }): Metadata {
   const categoryPath = category.exploreCanonicalPath ?? `/categories/${category.slug}`;
   const sub = category.subcategory ?? null;
-
-  // The canonical target for THIS view. A subcategory points at itself, so
-  // search treats it as its own page; brand/age/price facets on top of it
-  // still fold back here rather than to the bare parent category.
-  const basePath = sub
-    ? `${categoryPath}?subcategory=${encodeURIComponent(sub.slug)}`
-    : categoryPath;
+  const basePath = sub ? `/categories/${category.slug}/${sub.slug}` : categoryPath;
   const page = category.page ?? 1;
   const canonicalPath =
-    page > 1 ? `${basePath}${sub ? '&' : '?'}page=${page}` : basePath;
+    page > 1 && !category.hasFacetFilter ? `${basePath}?page=${page}` : basePath;
+  const pageSuffix = page > 1 && !category.hasFacetFilter ? ` – Page ${page}` : '';
+  const categoryName = cleanName(category.name);
 
   if (sub) {
+    const subName = cleanName(sub.name);
     return buildMetadata(
       {
         pageType: 'subcategory',
+        title: pageSuffix ? `${subName} – Buy Online | ${categoryName}${pageSuffix}` : null,
+        description: cleanName(sub.description) || null,
         canonicalPath,
         ogImageUrl: category.imageUrl,
+        // 79 subcategories exist for 145 products (Sept 2026): most are empty.
+        // An empty subcategory is noindex,follow until products land in it.
+        indexable: !isThinListing(category.productCount),
       },
-      { name: sub.name, category: category.name },
+      {
+        name: subName,
+        toyPhrase: toyPhrase(subName),
+        category: categoryName,
+        countClause: countClause(category.productCount),
+      },
     );
   }
 
   return buildMetadata(
     {
       pageType: 'category',
-      title: category.metaTitle,
+      title: category.metaTitle
+        ? `${cleanName(category.metaTitle)}${pageSuffix}`
+        : pageSuffix
+          ? `Buy ${toyPhrase(categoryName)} Online in India${pageSuffix}`
+          : null,
       description: category.metaDescription ?? category.description,
       canonicalPath,
       ogImageUrl: category.imageUrl,
     },
-    { name: category.name },
+    {
+      name: categoryName,
+      toyPhrase: toyPhrase(categoryName),
+      countClause: countClause(category.productCount),
+    },
   );
 }
 
@@ -442,6 +578,7 @@ export function brandMeta(brand: {
   metaDescription?: string | null;
   description?: string | null;
   logoUrl?: string | null;
+  productCount?: number | null;
 }): Metadata {
   return buildMetadata(
     {
@@ -450,8 +587,9 @@ export function brandMeta(brand: {
       description: brand.metaDescription ?? brand.description,
       canonicalPath: `/brands/${brand.slug}`,
       ogImageUrl: brand.logoUrl,
+      indexable: !isThinListing(brand.productCount),
     },
-    { name: brand.name },
+    { name: cleanName(brand.name), countClause: countClause(brand.productCount) },
   );
 }
 
@@ -460,14 +598,17 @@ export function collectionMeta(collection: {
   slug: string;
   description?: string | null;
   imageUrl?: string | null;
+  productCount?: number | null;
 }): Metadata {
   return buildMetadata(
     {
       pageType: 'collection',
+      description: collection.description,
       canonicalPath: `/collections/${collection.slug}`,
       ogImageUrl: collection.imageUrl ?? undefined,
+      indexable: !isThinListing(collection.productCount),
     },
-    { name: collection.name, description: collection.description ?? '' },
+    { name: cleanName(collection.name), description: collection.description ?? '' },
   );
 }
 
@@ -480,6 +621,7 @@ export function blogMeta(post: {
   coverImageUrl?: string | null;
   authorName?: string | null;
   publishedAt?: string | null;
+  updatedAt?: string | null;
 }): Metadata {
   return buildMetadata(
     {
@@ -491,6 +633,7 @@ export function blogMeta(post: {
       og: {
         type: 'article',
         publishedAt: post.publishedAt ?? undefined,
+        updatedAt: post.updatedAt ?? undefined,
         authorName: post.authorName ?? undefined,
         section: 'Toys & Play',
       },
@@ -517,11 +660,7 @@ export function pageMeta(page: {
   );
 }
 
-export function policyMeta(policy: {
-  title: string;
-  slug: string;
-  type: string;
-}): Metadata {
+export function policyMeta(policy: { title: string; slug: string; type: string }): Metadata {
   return buildMetadata(
     {
       pageType: 'policy',
@@ -531,8 +670,77 @@ export function policyMeta(policy: {
   );
 }
 
+/** Search results are never indexable — the query space is unbounded. */
 export function searchMeta(query?: string): Metadata {
   return buildMetadata({ pageType: 'search' }, { query: query ?? '' });
+}
+
+/** Wishlist, compare, personalised collections and other per-visitor pages. */
+export function utilityMeta(title: string, description?: string): Metadata {
+  return buildMetadata({ pageType: 'utility', title, description });
+}
+
+// ─── Explore / discovery dimensions ───────────────────────────────────────────
+
+export type ExploreDimensionType = 'age' | 'interest' | 'occasion' | 'budget' | 'trending';
+
+/**
+ * The admin seeds every dimension with `"{name} | Khilona Junction"` as its
+ * SEO title. That string is a placeholder, not an editorial choice, so it is
+ * treated as unset and the intent-matched template below applies instead.
+ * Any other stored value is an explicit override and wins.
+ */
+export function isPlaceholderSeoTitle(seoTitle: string | null | undefined, name: string): boolean {
+  const t = cleanName(seoTitle).toLowerCase();
+  if (!t) return true;
+  const n = cleanName(name).toLowerCase();
+  return t === n || t === `${n} | ${SITE_NAME.toLowerCase()}` || t === `explore ${n} toys | ${SITE_NAME.toLowerCase()}`;
+}
+
+function isPlaceholderSeoDescription(desc: string | null | undefined, name: string): boolean {
+  const d = cleanName(desc).toLowerCase();
+  if (!d) return true;
+  const n = cleanName(name).toLowerCase();
+  return (
+    d === `shop ${n} — premium toys with fast delivery across india.` ||
+    d === `discover the best ${n} at khilona junction` ||
+    d.startsWith(`discover ${n} toys — curated for`)
+  );
+}
+
+export function exploreTitle(type: string, rawName: string): string {
+  const name = cleanName(rawName);
+  switch (type) {
+    case 'age':
+      return `Toys for ${name} – Buy Online in India`;
+    case 'budget':
+      return /^under/i.test(name) ? `Toys ${name} – Best Kids Toys ${name}` : `Toys Priced ${name} – Kids Toys by Budget`;
+    case 'occasion':
+      return `${name} for Kids – Toys & Gift Ideas Online`;
+    case 'trending':
+      return `${name} – Trending Toys for Kids in India`;
+    case 'interest':
+    default:
+      return `${toyPhrase(name)} for Kids – Buy Online in India`;
+  }
+}
+
+export function exploreDescription(type: string, rawName: string, productCount?: number | null): string {
+  const name = cleanName(rawName);
+  const count = countClause(productCount);
+  switch (type) {
+    case 'age':
+      return `Age-appropriate toys for ${name}${count}. Safe, developmentally matched picks with fast delivery across India from ${SITE_NAME}.`;
+    case 'budget':
+      return `Great kids' toys ${/^under/i.test(name) ? name.toLowerCase() : `priced ${name}`}${count}. Quality-checked picks at every budget with fast delivery across India.`;
+    case 'occasion':
+      return `${name} for kids${count}: thoughtful toy and gift ideas by age and interest, with gift wrapping and fast delivery across India.`;
+    case 'trending':
+      return `${name}: the toys Indian parents are buying right now${count}. Fast delivery across India from ${SITE_NAME}.`;
+    case 'interest':
+    default:
+      return `Shop ${toyPhrase(name).toLowerCase()} for kids${count}. Curated for skills and fun, with fast delivery across India from ${SITE_NAME}.`;
+  }
 }
 
 export function exploreMeta(dimension: {
@@ -542,27 +750,39 @@ export function exploreMeta(dimension: {
   title?: string | null;
   description?: string | null;
   canonicalPath?: string | null;
+  imageUrl?: string | null;
+  productCount?: number | null;
 }): Metadata {
+  const title = isPlaceholderSeoTitle(dimension.title, dimension.name) ? null : dimension.title;
+  const description = isPlaceholderSeoDescription(dimension.description, dimension.name)
+    ? null
+    : dimension.description;
   return buildMetadata(
     {
       pageType: 'explore',
-      title: dimension.title,
-      description: dimension.description,
+      title,
+      description,
       canonicalPath: dimension.canonicalPath ?? `/explore/${dimension.type}/${dimension.slug}`,
+      ogImageUrl: dimension.imageUrl,
+      indexable: !isThinListing(dimension.productCount),
     },
-    { name: dimension.name, audience: dimension.name },
+    {
+      name: cleanName(dimension.name),
+      exploreTitle: exploreTitle(dimension.type, dimension.name),
+      exploreDescription: exploreDescription(dimension.type, dimension.name, dimension.productCount),
+    },
   );
 }
 
 export function giftFinderMeta(): Metadata {
-  return buildMetadata({ pageType: 'gift-finder' });
+  return buildMetadata({ pageType: 'gift-finder', canonicalPath: '/explore/gift-finder' });
 }
 
-/** Fallback for pages with no specific data */
 /**
  * Used exclusively for "not found" / fetch-failure fallbacks (every call site
  * across the app is a `return fallbackMeta('X Not Found')` catch branch).
+ * Emits noindex: a fallback title is never a page worth indexing.
  */
 export function fallbackMeta(title: string, description?: string): Metadata {
-  return buildMetadata({ pageType: 'page', title, description: description ?? undefined });
+  return buildMetadata({ pageType: 'utility', title, description: description ?? undefined });
 }

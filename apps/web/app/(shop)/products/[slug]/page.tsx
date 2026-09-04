@@ -3,33 +3,66 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
 import { ApiClientError } from '@/lib/api-client';
-import { Breadcrumbs } from '@/components/common/Breadcrumbs';
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/common/Breadcrumbs';
 import { ProductPageLayout } from '@/components/products/pdp';
 import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { productJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/json-ld';
+import { productJsonLd, faqJsonLd } from '@/lib/json-ld';
 import { productMeta, fallbackMeta } from '@/lib/seo-engine';
+import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import type { StorefrontPdpResponse } from '@repo/types';
 import { pdpContentSections, pdpMediaImages } from '@/lib/product-view/adapters';
 
 export const revalidate = 60;
 
+/**
+ * Opts this route into ISR. Without `generateStaticParams`, a dynamic
+ * segment is server-rendered on every request and `revalidate` above only
+ * governs the fetch data cache — the last build's prerender manifest listed
+ * zero dynamic routes, so every product click paid a full Vercel render and
+ * a Railway round-trip, and `<Link>` could prefetch nothing but the loading
+ * boundary. Returning no params defers generation to first visit; the page
+ * is then served from the full-route cache (and fully prefetchable) until
+ * `revalidate` elapses or the PIM's on-demand revalidation tags it.
+ */
+export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
+  return [];
+}
+export const dynamicParams = true;
+
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
+}
+
+/** Reads a single-valued PIM attribute (material, colour…) if the product carries one. */
+function attributeValue(
+  product: StorefrontPdpResponse['product'],
+  codes: string[],
+): string | null {
+  for (const attr of product.attributes ?? []) {
+    if (!codes.includes(attr.code)) continue;
+    const v = attr.value;
+    if (typeof v === 'string' && v.trim()) return v.trim();
+    if (Array.isArray(v) && v.length && typeof v[0] === 'string') return v.join(', ');
+  }
+  return null;
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
   // notFound() must be called OUTSIDE any try-catch so it propagates before the HTTP response
-  // starts streaming. Calling it only from the page component leaves the status as 200
-  // because the (shop) RSC chain may have already begun when the page component throws.
+  // starts streaming (crawlers listed in next.config `htmlLimitedBots` block on metadata, so
+  // they receive a real 404 status rather than a 200 shell).
   let data: StorefrontPdpResponse | undefined;
   try {
     const res = await catalogApi.getProduct(slug);
     data = res.data ?? undefined;
   } catch (err) {
-    // Confirmed 404 from the API → hard 404; other errors → graceful fallback
-    if (err instanceof ApiClientError && err.status === 404) notFound();
+    // Confirmed 404 from the API → try a recorded slug rename, else hard 404.
+    if (err instanceof ApiClientError && err.status === 404) {
+      await followLegacyRedirect(`/products/${slug}`);
+      notFound();
+    }
     return fallbackMeta('Product Not Found');
   }
   if (!data?.product) notFound();
@@ -67,35 +100,35 @@ export default async function ProductPage({ params }: ProductPageProps) {
     // undoing the SiteChrome fix.
     const res = await catalogApi.getProduct(slug);
     data = res.data ?? undefined;
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 404) {
+      await followLegacyRedirect(`/products/${slug}`);
+    }
     notFound();
   }
 
   if (!data?.product) notFound();
   const product = data.product;
   const sections = pdpContentSections(product);
-  const thumb = pdpMediaImages(product)[0]?.url ?? null;
+  const images = pdpMediaImages(product);
+  const thumb = images[0]?.url ?? null;
+  const category = product.general.category;
+  const subcategory = product.general.subcategory ?? null;
+  const categoryPath = category?.slug ? `/categories/${category.slug.toLowerCase()}` : null;
 
-  const breadcrumbItems = [
+  // Home › Categories › {Category} › {Subcategory} › {Product}. One list drives
+  // both the visible trail and the BreadcrumbList schema.
+  const breadcrumbItems: BreadcrumbItem[] = [
     { label: 'Categories', href: '/categories' },
-    ...(product.general.category?.slug
-      ? [{ label: product.general.category.name, href: `/categories/${product.general.category.slug}` }]
+    ...(categoryPath ? [{ label: category.name, href: categoryPath }] : []),
+    ...(categoryPath && subcategory?.slug
+      ? [{ label: subcategory.name, href: `${categoryPath}/${subcategory.slug.toLowerCase()}` }]
       : []),
     { label: product.general.name },
   ];
 
-  const breadcrumbLd = breadcrumbJsonLd([
-    { name: 'Home', href: '/' },
-    { name: 'Categories', href: '/categories' },
-    ...(product.general.category?.slug
-      ? [{ name: product.general.category.name, href: `/categories/${product.general.category.slug}` }]
-      : []),
-    { name: product.general.name, href: `/products/${slug}` },
-  ]);
-
   const faqs = sections.faqs;
-  const defaultVariant =
-    product.variants.find((v) => v.isDefault) ?? product.variants[0];
+  const defaultVariant = product.variants.find((v) => v.isDefault) ?? product.variants[0];
 
   return (
     <div className="pb-8">
@@ -107,28 +140,35 @@ export default async function ProductPage({ params }: ProductPageProps) {
             description: product.general.description ?? null,
             shortDescription: product.general.shortDescription ?? null,
             imageUrl: thumb,
-            images: pdpMediaImages(product),
+            images,
             brand: product.general.brand,
+            categoryName: category?.name ?? null,
             basePrice: product.pricing.sellingPrice,
             compareAtPrice: product.pricing.compareAtPrice,
             defaultSku: defaultVariant?.sku ?? null,
             gtin: defaultVariant?.barcode ?? null,
             mpn: defaultVariant?.mpn ?? null,
+            ageMinMonths: product.general.ageMin,
+            ageMaxMonths: product.general.ageMax,
+            material: attributeValue(product, ['material', 'materials']),
+            color: attributeValue(product, ['color', 'colour']),
+            returnPolicyText: product.compliance?.returnPolicy ?? null,
             averageRating: product.reviews?.summary?.averageRating,
             reviewCount: product.reviews?.summary?.reviewCount,
             reviews: product.reviews.items?.map((r) => ({
               rating: r.rating,
               comment: r.comment,
               authorName: r.authorName,
+              createdAt: (r as { createdAt?: string | null }).createdAt ?? null,
             })),
             inStock: product.variants.some((v) => v.inventory?.inStock),
           })}
         />
-        <JsonLd data={breadcrumbLd} />
         {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
-        {/* Breadcrumbs hidden on mobile — MobileInnerHeader's back arrow serves navigation */}
+        {/* Breadcrumbs hidden on mobile — MobileInnerHeader's back arrow serves navigation.
+            The BreadcrumbList schema is emitted regardless of viewport. */}
         <div className="hidden lg:block">
-          <Breadcrumbs items={breadcrumbItems} />
+          <Breadcrumbs items={breadcrumbItems} withJsonLd currentPath={`/products/${product.slug}`} />
         </div>
         <RecentlyViewedTracker
           product={{

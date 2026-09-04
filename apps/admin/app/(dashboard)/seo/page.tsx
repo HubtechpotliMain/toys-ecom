@@ -9,19 +9,21 @@ import { Textarea } from '@repo/ui/textarea';
 import { Badge } from '@repo/ui/badge';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
+import { EntityFaqTab } from '@/components/cms/entity-faq-tab';
 import { seoApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
 
 // ─── Tab types ───────────────────────────────────────────────────────────────
 
-type Tab = 'dashboard' | 'metadata' | 'templates' | 'redirects' | 'audit' | 'schema' | 'keywords';
+type Tab = 'dashboard' | 'metadata' | 'templates' | 'redirects' | 'faqs' | 'audit' | 'schema' | 'keywords';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'metadata', label: 'Metadata' },
   { id: 'templates', label: 'Templates' },
   { id: 'redirects', label: 'Redirects' },
+  { id: 'faqs', label: 'Page FAQs' },
   { id: 'audit', label: 'Audit' },
   { id: 'schema', label: 'Schema Preview' },
   { id: 'keywords', label: 'Keywords' },
@@ -850,6 +852,7 @@ export default function SeoPage() {
       {activeTab === 'metadata' && <MetadataTab />}
       {activeTab === 'templates' && <TemplatesTab />}
       {activeTab === 'redirects' && <RedirectsTab />}
+      {activeTab === 'faqs' && <EntityFaqTab />}
       {activeTab === 'audit' && <AuditTab />}
       {activeTab === 'schema' && <SchemaTab />}
       {activeTab === 'keywords' && <KeywordsTab />}

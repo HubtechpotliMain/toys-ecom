@@ -5,6 +5,8 @@ import { cmsApi } from '@/lib/api';
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
 import { ContentPageShell } from '@/components/content/page-kit';
+import { cmsExcerpt } from '@/components/content/CmsPageContent';
+import { pageMeta } from '@/lib/seo-engine';
 
 interface CmsPageRouteProps {
   params: Promise<{ slug: string }>;
@@ -12,6 +14,14 @@ interface CmsPageRouteProps {
 
 // ISR: revalidate every 60 s — publish action also calls on-demand revalidation
 export const revalidate = 60;
+
+// ISR opt-in: a dynamic segment without generateStaticParams is rendered on
+// every request and `revalidate` only caches the fetches. Generating on first
+// visit lets the full-route cache and <Link> prefetch do their job.
+export async function generateStaticParams(): Promise<Array<Record<string, string>>> {
+  return [];
+}
+export const dynamicParams = true;
 
 export async function generateMetadata({ params }: CmsPageRouteProps): Promise<Metadata> {
   const { slug } = await params;
@@ -21,25 +31,15 @@ export async function generateMetadata({ params }: CmsPageRouteProps): Promise<M
     });
     const page = res.data;
     if (!page) return { title: 'Page Not Found' };
-    const title = page.metaTitle ?? page.title ?? slug;
-    const description = page.metaDescription ?? undefined;
-    return {
-      title,
-      description,
-      alternates: { canonical: `/pages/${slug}` },
-      openGraph: {
-        title,
-        description,
-        url: `/pages/${slug}`,
-        type: 'website',
-        siteName: 'Khilona Junction',
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title,
-        description,
-      },
-    };
+    // Shared engine: the CMS meta title often already ends in the site name
+    // (confirmed live: "… - Khilona Junction | Khilona Junction").
+    return pageMeta({
+      title: page.title ?? slug,
+      slug: `pages/${slug}`,
+      metaTitle: page.metaTitle ?? null,
+      metaDescription: page.metaDescription ?? null,
+      description: cmsExcerpt(page),
+    });
   } catch {
     return { title: 'Page Not Found' };
   }

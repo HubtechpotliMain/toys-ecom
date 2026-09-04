@@ -28,30 +28,32 @@ const RELATED_BY_SLUG: Record<string, ContentPageLink[]> = {
   contact: HELP_RELATED,
 };
 
+import { pageMeta } from '@/lib/seo-engine';
+
+/** First ~160 chars of visible copy from a CMS page's blocks or content. */
+export function cmsExcerpt(page: { content?: string | null; blocks?: Array<{ props?: Record<string, unknown> }> | null }): string {
+  const fromBlocks = (page.blocks ?? [])
+    .map((b) => [b.props?.subtitle, b.props?.text, b.props?.html, b.props?.body].filter((v) => typeof v === 'string').join(' '))
+    .join(' ');
+  const raw = `${fromBlocks} ${page.content ?? ''}`;
+  return raw.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/s+/g, ' ').trim().slice(0, 300);
+}
+
 export async function generateCmsMetadata(slug: string, fallbackTitle: string): Promise<Metadata> {
   try {
     const res = await cmsApi.getPage(slug);
     const page = res.data;
     if (!page) return { title: fallbackTitle };
-    const title = page.metaTitle ?? page.title ?? fallbackTitle;
-    const description = page.metaDescription ?? undefined;
-    return {
-      title,
-      description,
-      alternates: { canonical: `/${slug}` },
-      openGraph: {
-        title,
-        description,
-        url: `/${slug}`,
-        type: 'website',
-        siteName: 'Khilona Junction',
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title,
-        description,
-      },
-    };
+    // Through the shared engine: single site-name suffix, default og:image,
+    // canonical, and a description derived from the body when the editor left
+    // meta description empty (confirmed live: /about shipped content="").
+    return pageMeta({
+      title: page.title ?? fallbackTitle,
+      slug,
+      metaTitle: page.metaTitle ?? null,
+      metaDescription: page.metaDescription ?? null,
+      description: cmsExcerpt(page),
+    });
   } catch {
     return { title: fallbackTitle };
   }

@@ -764,6 +764,12 @@ export const cmsApi = {
 
   getPolicies: () => apiFetch<import('./api-types').PolicySummary[]>('/cms/policies', { next: { revalidate: 300, tags: ['policies'] } }),
 
+  /** Published CMS pages (slug + timestamps) — used by the sitemap. */
+  getPages: () =>
+    apiFetch<Array<{ id: string; slug: string; title: string; pageType?: string; updatedAt?: string | null }>>('/cms/pages', {
+      next: { revalidate: 300, tags: ['pages'] },
+    }),
+
   getPolicy: (slug: string, opts?: { next?: { revalidate?: number; tags?: string[] } }) =>
     apiFetch<import('./api-types').PolicyDetail>(`/cms/policies/${slug}`, { ...opts }),
 
@@ -786,7 +792,15 @@ export const cmsApi = {
 
   getPreview: (token: string) => apiFetch<CmsPage>(`/cms/preview/${token}`),
 
-  getSiteChrome: () => apiFetch<import('@repo/types').SiteChromeConfig>('/cms/site-chrome'),
+  // Rendered by SiteChrome on every page. This was the one call in that layout
+  // without a revalidate window, so api-client sent it as `cache: 'no-store'`
+  // and every dynamically rendered page (category listings, account, cart)
+  // paid a live API round-trip for header/footer config that changes rarely.
+  // Tagged `cms` so the existing /api/revalidate default sweep clears it.
+  getSiteChrome: () =>
+    apiFetch<import('@repo/types').SiteChromeConfig>('/cms/site-chrome', {
+      next: { revalidate: 60, tags: ['cms', 'site-chrome'] },
+    }),
 
   trackEvent: (data: Record<string, unknown>) =>
     apiFetch<null>('/cms/events', { method: 'POST', body: data }),
@@ -850,4 +864,40 @@ export const notificationsApi = {
 
   deleteAll: (token: string) =>
     apiFetch<null>('/notifications', { method: 'DELETE', token }),
+};
+
+// ─── SEO (public) ─────────────────────────────────────────────────────────────
+
+export interface ResolvedRedirect {
+  fromPath: string;
+  toPath: string;
+  statusCode: number;
+  isActive?: boolean;
+}
+
+export interface SeoFaq {
+  id: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export const seoApi = {
+  /**
+   * Resolves an admin-managed redirect (or a slug-history entry) for a path
+   * that would otherwise 404. Returns null when nothing matches — the caller
+   * then falls through to notFound().
+   */
+  resolveRedirect: (fromPath: string) =>
+    apiFetch<ResolvedRedirect | null>('/seo/redirect', {
+      params: { from: fromPath },
+      next: { revalidate: 3600, tags: ['seo-redirects'] },
+    }),
+
+  /** Admin-authored FAQs attached to a category, brand or other entity. */
+  getFaqs: (entityType: string, entityId: string) =>
+    apiFetch<SeoFaq[]>(`/seo/faqs/${entityType}/${entityId}`, {
+      next: { revalidate: 300, tags: ['seo-faqs', `seo-faqs:${entityType}:${entityId}`] },
+    }),
 };

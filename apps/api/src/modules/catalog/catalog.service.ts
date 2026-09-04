@@ -21,6 +21,7 @@ import { SearchSyncPublisherService } from '../search/sync/search-sync-publisher
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { ProductViewAssembler } from '../pim/product-view.assembler';
 import { ProductViewTrackingService } from './product-view-tracking.service';
+import { SlugManagerService } from '../seo/engines/slug-manager.service';
 
 /**
  * The cacheable half of a PDP response.
@@ -70,6 +71,8 @@ export class CatalogService {
     private readonly viewTracking: ProductViewTrackingService,
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
     private readonly cxEvents?: CxEventPublisher,
+    @Optional() @Inject(forwardRef(() => SlugManagerService))
+    private readonly slugManager?: SlugManagerService,
   ) {}
 
   /** Lightweight existence check â€” never builds the public PDP (that path mutates views/analytics). */
@@ -77,6 +80,18 @@ export class CatalogService {
     const [product] = await this.repo.findProduct(id);
     if (!product) throw new NotFoundException('Product not found');
     return product;
+  }
+
+  /**
+   * A renamed slug must leave a 301 behind it, or every indexed URL, backlink
+   * and Merchant Center link for that entity turns into a 404. Delegated to the
+   * SEO slug manager (slug_history + redirects tables); the storefront resolves
+   * those rows on a miss. Fire-and-forget: a bookkeeping failure must never
+   * fail the admin write itself.
+   */
+  private recordSlugChange(entityType: string, entityId: string, oldSlug: string | null | undefined, newSlug: string | null | undefined, pathPrefix: string) {
+    if (!this.slugManager || !oldSlug || !newSlug || oldSlug === newSlug) return;
+    this.softSideEffect(`${entityType}.slug-change`, this.slugManager.onSlugChange({ entityType, entityId, oldSlug, newSlug, pathPrefix }));
   }
 
   private softSideEffect(label: string, work: Promise<unknown>) {
@@ -231,6 +246,7 @@ export class CatalogService {
 
     const [c] = await this.repo.updateCategory(id, patch as never);
     if (!c) throw new NotFoundException('Category not found');
+    this.recordSlugChange('category', id, current.slug, slug, '/categories');
     await this.catalogCache.onTaxonomyWrite('update_category');
     this.softSideEffect('category.update.search', this.searchSync.publishUpsert('category', id));
     return c;
@@ -358,6 +374,8 @@ export class CatalogService {
   }
 
   async updateBrand(id: string, data: unknown) {
+    const [current] = await this.repo.findBrand(id);
+    if (!current) throw new NotFoundException('Brand not found');
     const parsed = updateBrandSchema.parse(data);
     const patch: Record<string, unknown> = { ...parsed };
     if (parsed.slug === undefined && parsed.name) {
@@ -368,6 +386,7 @@ export class CatalogService {
     try {
       const [b] = await this.repo.updateBrand(id, patch as never);
       if (!b) throw new NotFoundException('Brand not found');
+      this.recordSlugChange('brand', id, current.slug, b.slug, '/brands');
       await this.catalogCache.onBrandOrCollectionWrite('update_brand');
       this.softSideEffect('brand.update.search', this.searchSync.publishUpsert('brand', id));
       return b;
@@ -732,6 +751,7 @@ export class CatalogService {
         id: s.id,
         name: s.name,
         slug: s.slug,
+        description: s.description ?? null,
         imageUrl: s.imageUrl,
       })),
       products,
@@ -1011,8 +1031,11 @@ export class CatalogService {
   }
   async updateProduct(id: string, data: Record<string, unknown>) {
     const started = Date.now();
+    const [before] = await this.repo.findProduct(id);
+    if (!before) throw new NotFoundException('Product not found');
     const [p] = await this.repo.updateProduct(id, data as never);
     if (!p) throw new NotFoundException('Product not found');
+    this.recordSlugChange('product', id, before.slug, p.slug, '/products');
     const sqlMs = Date.now() - started;
     // Return after DB commit. Awaited Redis SCAN previously hung product updates â†’ proxy 502.
     this.softSideEffect('update_product.cache', this.catalogCache.onProductWrite('update_product'));

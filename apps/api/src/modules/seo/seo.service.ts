@@ -84,8 +84,38 @@ export class SeoService {
     if (r) {
       await this.redis.setJson(cacheKey, r, CACHE_TTL.LONG);
       await this.repo.incrementRedirectHit(fromPath);
+      return r;
     }
-    return r ?? null;
+    // No explicit redirect row: fall back to slug history so a renamed
+    // product, category or brand still resolves even if its redirect row was
+    // removed. Cached for the same window as a real redirect.
+    const historical = await this.resolveFromSlugHistory(fromPath);
+    if (historical) await this.redis.setJson(cacheKey, historical, CACHE_TTL.LONG);
+    return historical;
+  }
+
+  private static readonly SLUG_PATH_PREFIXES: Record<string, string> = {
+    products: 'product',
+    categories: 'category',
+    brands: 'brand',
+    collections: 'collection',
+    blog: 'blog',
+  };
+
+  private async resolveFromSlugHistory(fromPath: string) {
+    const match = /^\/([a-z]+)\/([^/?#]+)\/?$/i.exec(fromPath);
+    if (!match) return null;
+    const entityType = SeoService.SLUG_PATH_PREFIXES[match[1]!.toLowerCase()];
+    if (!entityType) return null;
+    let slug: string;
+    try {
+      slug = decodeURIComponent(match[2]!);
+    } catch {
+      return null;
+    }
+    const [row] = await this.repo.findByHistoricalSlug(slug, entityType);
+    if (!row?.redirectedTo) return null;
+    return { fromPath, toPath: row.redirectedTo, statusCode: 301, isActive: true, source: 'slug_history' };
   }
 
   listRedirects(page = 1, limit = 100) {

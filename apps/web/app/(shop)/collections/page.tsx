@@ -1,5 +1,6 @@
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo-engine';
 import Link from 'next/link';
 import Image from 'next/image';
 import { catalogApi } from '@/lib/api';
@@ -10,10 +11,10 @@ import { isOptimizableImageHost } from '@/lib/image-utils';
 
 // The sitemap has always listed /collections, but until now there was no page.tsx
 // for the exact segment — only /collections/[slug] — so the URL 404'd.
-export const metadata: Metadata = {
-  title: 'Collections',
-  description: 'Browse curated toy collections at Khilona Junction.',
-};
+export const metadata: Metadata = buildMetadata(
+  { pageType: 'page', title: 'Toy Collections – Best Sellers, New Arrivals & Gift Ideas', description: 'Curated toy collections at Khilona Junction: best sellers, new arrivals, gift ideas and budget picks for kids across India.', canonicalPath: '/collections' },
+  { title: 'Toy Collections – Best Sellers, New Arrivals & Gift Ideas', description: 'Curated toy collections at Khilona Junction: best sellers, new arrivals, gift ideas and budget picks for kids across India.' },
+);
 
 export default async function CollectionsPage() {
   let collections: Collection[] = [];

@@ -117,6 +117,47 @@ export function toProductCardProduct(v: SearchView | CardView): ProductCardProdu
   };
 }
 
+/**
+ * Turns an upload filename into a readable hint: "1788439744714-wooden_jigsaw_puzzle.webp"
+ * → "wooden jigsaw puzzle". Returns '' when nothing descriptive survives.
+ */
+export function describeImageFilename(url: string): string {
+  const file = url.split('?')[0]?.split('/').pop() ?? '';
+  const stem = file.replace(/\.[a-z0-9]+$/i, '');
+  const words = stem
+    .replace(/^\d{6,}[-_]?/, '') // upload timestamp prefix
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\d{4,}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  // Reject filenames that are just ids/hashes.
+  return /[a-z]{3,}/.test(words) && words.length >= 6 ? words : '';
+}
+
+/**
+ * Alt text for a product image, in priority order: the DAM/PIM alt the
+ * merchandiser wrote → the product name for the primary image → the product
+ * name plus what the upload filename says the shot is (e.g. "Kids Puzzle Toy
+ * Set – wooden jigsaw puzzle") → the product name plus a view index.
+ * Confirmed live: every gallery image carried a null alt, so all four images
+ * of a product fell back to the identical product name.
+ */
+export function productImageAlt(
+  productName: string,
+  index: number,
+  url: string,
+  explicitAlt?: string | null,
+): string {
+  const explicit = explicitAlt?.trim();
+  if (explicit) return explicit;
+  const name = productName.trim();
+  if (index === 0) return name;
+  const hint = describeImageFilename(url);
+  if (hint && !name.toLowerCase().includes(hint)) return `${name} – ${hint}`;
+  return `${name} – view ${index + 1}`;
+}
+
 export function pdpMediaImages(product: PDPView) {
   return (product.media ?? [])
     .filter((m) => m.role !== 'video' && m.url)
@@ -124,7 +165,7 @@ export function pdpMediaImages(product: PDPView) {
       id: m.id,
       assetId: m.assetId ?? null,
       url: m.url!,
-      alt: (m as { alt?: string | null }).alt ?? product.general.name,
+      alt: productImageAlt(product.general.name, i, m.url!, (m as { alt?: string | null }).alt),
       sortOrder: m.sortOrder ?? i,
       blurHash: null as string | null,
       width: null as number | null,

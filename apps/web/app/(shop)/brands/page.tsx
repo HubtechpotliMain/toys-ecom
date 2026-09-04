@@ -1,5 +1,6 @@
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo-engine';
 import Link from 'next/link';
 import Image from 'next/image';
 import { catalogApi } from '@/lib/api';
@@ -8,10 +9,10 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { isOptimizableImageHost } from '@/lib/image-utils';
 
-export const metadata: Metadata = {
-  title: 'Brands',
-  description: 'Shop toys from your favourite brands.',
-};
+export const metadata: Metadata = buildMetadata(
+  { pageType: 'page', title: 'Toy Brands – Shop Kids Toys by Brand', description: 'Shop genuine toys from the brands stocked at Khilona Junction, with quality checks and fast delivery across India.', canonicalPath: '/brands' },
+  { title: 'Toy Brands – Shop Kids Toys by Brand', description: 'Shop genuine toys from the brands stocked at Khilona Junction, with quality checks and fast delivery across India.' },
+);
 
 export default async function BrandsPage() {
   let brands: Brand[] = [];

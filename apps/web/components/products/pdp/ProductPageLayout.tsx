@@ -70,10 +70,16 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   // a pulsing skeleton into it — so a section whose product carries no data
   // used to occupy 8–14rem of empty page and then collapse on scroll. That is
   // where the page's mysterious gaps came from, not from the spacing scale.
-  const sections: Array<[boolean, string, React.ReactNode]> = [
+  // Editorial content — "why parents love it", learning benefits, who it's
+  // for, size, what's in the box — is the crawlable substance of a product
+  // page and must be in the server-rendered HTML. LazySection is a client
+  // component that renders a skeleton until the block scrolls into view, so
+  // anything inside it never reaches the initial HTML. These blocks are
+  // therefore rendered eagerly (they are small: lists of short strings). Only
+  // the genuinely heavy, interactive, per-visitor widgets below stay lazy.
+  const editorial: Array<[boolean, React.ReactNode]> = [
     [
       Boolean(pdp?.parentHighlights?.length),
-      '8rem',
       <ProductWhyParentsLove
         key="parents"
         highlights={pdp!.parentHighlights!}
@@ -82,12 +88,14 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
     ],
     [
       Boolean(pdp?.developmentBenefits?.length),
-      '8rem',
       <ProductDevelopmentBenefits key="dev" items={pdp!.developmentBenefits!} />,
     ],
-    [Boolean(pdp?.perfectFor?.length), '6rem', <ProductPerfectFor key="perfect" items={pdp!.perfectFor!} />],
-    [Boolean(pdp?.sizeComparison), '10rem', <ProductSizeComparison key="size" data={pdp!.sizeComparison} />],
-    [Boolean(pdp?.boxContents?.length), '6rem', <ProductWhatsInBox key="box" items={pdp!.boxContents!} />],
+    [Boolean(pdp?.perfectFor?.length), <ProductPerfectFor key="perfect" items={pdp!.perfectFor!} />],
+    [Boolean(pdp?.sizeComparison), <ProductSizeComparison key="size" data={pdp!.sizeComparison} />],
+    [Boolean(pdp?.boxContents?.length), <ProductWhatsInBox key="box" items={pdp!.boxContents!} />],
+  ];
+
+  const sections: Array<[boolean, string, React.ReactNode]> = [
     [true, '6rem', <ProductGiftSection key="gift" gifting={product.gifting} />],
     [true, '10rem', <ProductFrequentlyBoughtTogether key="fbt" product={product} />],
     [true, '12rem', <ProductReviews key="reviews" product={product} />],
@@ -132,6 +140,8 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
             stays lazy. */}
         <ProductTabs product={product} />
         {pdp.faqs?.length ? <ProductFaqsSection faqs={pdp.faqs} /> : null}
+
+        {editorial.map(([show, node]) => (show ? node : null))}
 
         {sections.map(([show, minHeight, node], i) =>
           show ? (

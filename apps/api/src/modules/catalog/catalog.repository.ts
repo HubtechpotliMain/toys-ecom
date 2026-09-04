@@ -211,7 +211,7 @@ export class CatalogRepository {
   findSubcategoryBySlug(categoryId: string, slug: string, excludeId?: string) {
     const conds = [
       eq(subcategories.categoryId, categoryId),
-      eq(subcategories.slug, slug),
+      sql`lower(${subcategories.slug}) = lower(${slug})`,
       isNull(subcategories.deletedAt),
     ];
     if (excludeId) conds.push(sql`${subcategories.id} != ${excludeId}`);
@@ -384,7 +384,9 @@ export class CatalogRepository {
       .limit(limit);
   }
   findCategory(id: string) { return this.db.select().from(categories).where(and(eq(categories.id, id), isNull(categories.deletedAt))).limit(1); }
-  findCategoryBySlug(slug: string) { return this.db.select().from(categories).where(and(eq(categories.slug, slug), isNull(categories.deletedAt))).limit(1); }
+  // Public slug lookups are case-insensitive: URLs are normalised to lowercase by the
+  // storefront middleware, while some stored slugs (e.g. "Festival-toys") carry capitals.
+  findCategoryBySlug(slug: string) { return this.db.select().from(categories).where(and(sql`lower(${categories.slug}) = lower(${slug})`, isNull(categories.deletedAt))).limit(1); }
   listSubcategories(categoryId: string) {
     return this.db
       .select()
@@ -487,7 +489,7 @@ export class CatalogRepository {
     return this.db
       .select()
       .from(brands)
-      .where(and(eq(brands.slug, slug), isNull(brands.deletedAt), eq(brands.isActive, true)))
+      .where(and(sql`lower(${brands.slug}) = lower(${slug})`, isNull(brands.deletedAt), eq(brands.isActive, true)))
       .limit(1);
   }
 
@@ -818,7 +820,7 @@ export class CatalogRepository {
   }
 
   findProduct(id: string) { return this.db.select().from(products).where(and(eq(products.id, id), isNull(products.deletedAt))).limit(1); }
-  findProductBySlug(slug: string) { return this.db.select().from(products).where(and(eq(products.slug, slug), isNull(products.deletedAt))).limit(1); }
+  findProductBySlug(slug: string) { return this.db.select().from(products).where(and(sql`lower(${products.slug}) = lower(${slug})`, isNull(products.deletedAt))).limit(1); }
   createProduct(d: typeof products.$inferInsert) { return this.db.insert(products).values(d).returning(); }
   updateProduct(id: string, d: Partial<typeof products.$inferInsert>) { return this.db.update(products).set({ ...d, updatedAt: new Date() }).where(eq(products.id, id)).returning(); }
   softDeleteProduct(id: string) { return this.db.update(products).set({ deletedAt: new Date() }).where(eq(products.id, id)); }

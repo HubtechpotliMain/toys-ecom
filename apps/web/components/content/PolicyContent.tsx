@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo-engine';
 import { notFound } from 'next/navigation';
 import { cmsApi } from '@/lib/api';
 import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
@@ -19,17 +20,15 @@ export async function generatePolicyMetadata(
     const policy = res.data;
     if (!policy) return { title: fallbackTitle };
     const title = policy.title ?? fallbackTitle;
-    return {
-      title,
-      alternates: { canonical: `/policies/${slug}` },
-      openGraph: {
-        title,
-        url: `/policies/${slug}`,
-        type: 'website',
-        siteName: 'Khilona Junction',
+    const body = ((policy as { content?: string | null }).content ?? '').replace(/<[^>]+>/g, ' ').replace(/s+/g, ' ').trim();
+    return buildMetadata(
+      {
+        pageType: 'policy',
+        description: body ? `${title} of Khilona Junction (Matosia Infotech). ${body.slice(0, 120)}` : null,
+        canonicalPath: `/policies/${slug}`,
       },
-      twitter: { card: 'summary', title },
-    };
+      { title },
+    );
   } catch {
     return { title: fallbackTitle };
   }

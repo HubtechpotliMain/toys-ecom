@@ -23,6 +23,9 @@ export function calculateDiscount(
   return Math.round(((c - p) / c) * 100);
 }
 
+/** Production apex domain; the canonical host is its `www.` subdomain. */
+const CANONICAL_APEX = 'khilonajunction.com';
+
 export function getSiteUrl(): string {
   const configuredUrl =
     process.env.NEXT_PUBLIC_SITE_URL ??
@@ -33,7 +36,13 @@ export function getSiteUrl(): string {
     : `https://${configuredUrl}`;
 
   try {
-    return new URL(candidate).origin;
+    const url = new URL(candidate);
+    // The storefront is served on www (Vercel 308s the apex there). If the
+    // configured site URL is the bare apex, every canonical, sitemap entry,
+    // og:url and schema URL would point at a redirect — confirmed live on all
+    // 292 canonicals in Sept 2026. Normalise to the serving host.
+    if (url.hostname === CANONICAL_APEX) url.hostname = `www.${CANONICAL_APEX}`;
+    return url.origin;
   } catch {
     return 'http://localhost:3000';
   }

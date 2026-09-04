@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { buildMetadata } from '@/lib/seo-engine';
 import Link from 'next/link';
 import { CategoryCard } from '@/components/cards/CategoryCard';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
@@ -6,10 +7,10 @@ import { ShopContainer } from '@/components/layout/ShopContainer';
 import { discoveryApi } from '@/lib/api';
 import { AGE_BANDS } from '@/lib/navigation';
 
-export const metadata: Metadata = {
-  title: 'Explore',
-  description: 'Discover toys by age, interest, occasion, and budget at Khilona Junction.',
-};
+export const metadata: Metadata = buildMetadata(
+  { pageType: 'page', title: 'Explore Toys by Age, Interest, Occasion & Budget', description: 'Find the right toy fast: browse Khilona Junction by age group, interest, occasion or budget, with fast delivery across India.', canonicalPath: '/explore' },
+  { title: 'Explore Toys by Age, Interest, Occasion & Budget', description: 'Find the right toy fast: browse Khilona Junction by age group, interest, occasion or budget, with fast delivery across India.' },
+);
 
 export const revalidate = 60;
 

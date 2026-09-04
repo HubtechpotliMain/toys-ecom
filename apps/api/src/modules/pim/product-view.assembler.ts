@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { createDatabase } from '@repo/database';
 import {
   attributes,
@@ -64,7 +64,7 @@ export class ProductViewAssembler {
         and(
           matchesId
             ? or(eq(products.slug, slugOrId), eq(products.id, slugOrId))
-            : eq(products.slug, slugOrId),
+            : sql`lower(${products.slug}) = lower(${slugOrId})`,
           isNull(products.deletedAt),
         ),
       )

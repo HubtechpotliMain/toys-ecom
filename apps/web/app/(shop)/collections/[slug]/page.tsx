@@ -8,6 +8,7 @@ import {
 import { ProductGrid } from '@/components/products/ProductGrid';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/json-ld';
+import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import { collectionMeta, fallbackMeta } from '@/lib/seo-engine';
 import type { ProductFilter } from '@repo/types';
 import type { Collection } from '@/lib/api-types';
@@ -31,7 +32,7 @@ async function fetchCollection(
 
 export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const api = await fetchCollection(slug, { limit: 1 });
+  const api = await fetchCollection(slug, { limit: 12 });
   const landing = resolveCollectionLanding(slug, api);
 
   // Route through the shared seo-engine (as lib/seo-engine.ts's own header
@@ -46,6 +47,9 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
     slug,
     description: landing.description,
     imageUrl: api?.imageUrl,
+    // Half the collections were empty and indexable in Sept 2026; a thin
+    // collection is noindex,follow until it holds products.
+    productCount: api?.products?.length ?? 0,
   });
 }
 
@@ -83,13 +87,16 @@ export default async function CollectionPage({ params, searchParams }: Collectio
   // the child resolves, making a true HTTP 404 impossible.
   const api = await fetchCollection(slug, filters);
   const landing = resolveCollectionLanding(slug, api);
-  if (!landing) notFound();
+  if (!landing) {
+    await followLegacyRedirect(`/collections/${slug}`);
+    notFound();
+  }
 
   const products = api?.products ?? [];
   const breadcrumbLd = breadcrumbJsonLd([
     { name: 'Home', href: '/' },
     { name: 'Collections', href: '/collections' },
-    { name: landing.title, href: `/collections/${slug}` },
+    { name: landing.title, href: `/collections/${slug.toLowerCase()}` },
   ]);
 
   return (

@@ -39,7 +39,7 @@ export async function DiscoveryLanding({ data }: DiscoveryLandingProps) {
 
   return (
     <>
-      <JsonLd data={discoveryJsonLd(dimension, products)} />
+      <JsonLd data={discoveryJsonLd(dimension, products, data.meta.total)} />
 
       <section className="relative overflow-hidden bg-gradient-to-br from-joy-50 via-surface-snow to-trust-50 py-12 md:py-16">
         <div className="container mx-auto px-4">
@@ -48,6 +48,8 @@ export async function DiscoveryLanding({ data }: DiscoveryLandingProps) {
               { label: 'Explore', href: '/explore' },
               { label: dimension.name },
             ]}
+            withJsonLd
+            currentPath={dimension.canonicalPath ?? `/explore/${dimension.type}/${dimension.slug}`}
           />
           <div className="grid gap-8 md:grid-cols-2 md:items-center">
             <div>
@@ -66,7 +68,7 @@ export async function DiscoveryLanding({ data }: DiscoveryLandingProps) {
               <div className="relative aspect-[4/3] overflow-hidden rounded-friendly shadow-card">
                 <Image
                   src={dimension.heroImageUrl}
-                  alt=""
+                  alt={`${dimension.heroTitle ?? dimension.name} — toys at Khilona Junction`}
                   fill
                   className="object-cover"
                   sizes="(max-width: 768px) 100vw, 50vw"

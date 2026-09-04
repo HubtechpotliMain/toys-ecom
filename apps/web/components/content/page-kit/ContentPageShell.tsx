@@ -6,6 +6,7 @@ import { ContentPageCta } from './ContentPageCta';
 import { ContentRelatedLinks } from './ContentRelatedLinks';
 import { ContentReveal } from './ContentReveal';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
+import { buildMetadata } from '@/lib/seo-engine';
 import { PremiumSurface, PremiumTrackDivider } from '@/components/content/premium-theme';
 
 export interface ContentPageLink {
@@ -31,24 +32,14 @@ export function buildContentMetadata(opts: {
   path: string;
 }): Metadata {
   const url = opts.path.startsWith('/') ? opts.path : `/${opts.path}`;
-  const fullTitle = `${opts.title} | Khilona Junction`;
-  return {
-    title: fullTitle,
-    description: opts.description,
-    alternates: { canonical: url },
-    openGraph: {
-      title: fullTitle,
-      description: opts.description,
-      url,
-      type: 'website',
-      siteName: 'Khilona Junction',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: fullTitle,
-      description: opts.description,
-    },
-  };
+  // Routed through the shared engine: it sets `title.absolute`, so the root
+  // layout's `%s | Khilona Junction` template cannot double the site name
+  // (confirmed live on /blog and /contact), and it supplies the default OG
+  // image these pages were missing.
+  return buildMetadata(
+    { pageType: 'page', title: opts.title, description: opts.description, canonicalPath: url },
+    { title: opts.title, description: opts.description },
+  );
 }
 
 export function ContentPageShell({

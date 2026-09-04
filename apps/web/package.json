@@ -16,7 +16,9 @@
     "test:e2e:update-snapshots": "playwright test e2e/visual.spec.ts --update-snapshots",
     "test:lighthouse": "lhci autorun --config=./lighthouserc.json",
     "clean": "rimraf .next",
-    "generate:brand-icons": "node scripts/generate-brand-icons.cjs"
+    "generate:brand-icons": "node scripts/generate-brand-icons.cjs",
+    "seo:validate": "node scripts/seo-validate.mjs",
+    "seo:validate:prod": "node scripts/seo-validate.mjs --base https://www.khilonajunction.com --max 120"
   },
   "dependencies": {
     "@cashfreepayments/cashfree-js": "^1.0.7",

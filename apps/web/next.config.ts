@@ -57,12 +57,27 @@ const nextConfig: NextConfig = {
     qualities: [75, 100],
     remotePatterns,
   },
+  // Metadata (title, canonical, robots) is streamed for ordinary browsers in
+  // Next 15.2+, which also means a notFound() thrown from generateMetadata
+  // lands AFTER a 200 shell has been flushed — a soft 404 (confirmed live for
+  // unknown product/category/brand slugs). For crawlers listed here Next
+  // blocks on metadata instead, so they receive the real status code and the
+  // full <head> in the initial HTML. Google's own crawlers are added to the
+  // default list, which only covers preview bots and Bing.
+  htmlLimitedBots:
+    /Googlebot|Google-InspectionTool|Storebot-Google|AdsBot-Google|Googlebot-Image|GoogleOther|Mediapartners-Google|bingbot|BingPreview|Slurp|DuckDuckBot|Baiduspider|YandexBot|Applebot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|Slackbot|Discordbot|TelegramBot|PetalBot|Chrome-Lighthouse|SemrushBot|AhrefsBot|Screaming Frog/i,
   experimental: {
     // Do not include framer-motion — optimizePackageImports breaks `motion.*`
     // (renders as undefined → prerender "Element type is invalid").
     // Do not also use modularizeImports for lucide-react — it conflicts with this
     // and can leave icons undefined at prerender time.
     optimizePackageImports: ['lucide-react', '@tanstack/react-query'],
+    // Client router cache. Next 15 keeps dynamically rendered pages (category
+    // listings with search params, account pages) for 0s, so every back/
+    // forward and every repeat click re-fetched the RSC payload from the
+    // server. 30s covers the "product → back to the list → next product"
+    // loop without letting a stale cart or order page linger.
+    staleTimes: { dynamic: 30, static: 300 },
   },
   async headers() {
     return [
@@ -93,7 +108,16 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       { source: '/privacy', destination: '/policies/privacy-policy', permanent: true },
-      { source: '/terms', destination: '/policies/terms-of-service', permanent: true },
+      { source: '/terms', destination: '/policies/terms-and-conditions', permanent: true },
+      // The policy is published under "terms-and-conditions"; the old target
+      // was a redirect straight into a 404 (confirmed live, Sept 2026).
+      { source: '/policies/terms-of-service', destination: '/policies/terms-and-conditions', permanent: true },
+      // The About page is published as the CMS page "about" and also mounted at
+      // /about; one URL, one canonical (confirmed live: duplicate titles).
+      { source: '/pages/about', destination: '/about', permanent: true },
+      // Subcategories moved from a query parameter to a path segment. Next
+      // cannot express "has this query key" redirects statically, so the
+      // category page itself issues the 301 after validating the slug.
       { source: '/refund', destination: '/policies/refund-policy', permanent: true },
       { source: '/shipping-policy', destination: '/policies/shipping-policy', permanent: true },
       { source: '/cancellation', destination: '/policies/cancellation-policy', permanent: true },

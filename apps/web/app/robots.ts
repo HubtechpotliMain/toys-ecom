@@ -1,21 +1,32 @@
 import type { MetadataRoute } from 'next';
+import { getSiteUrl } from '@/lib/format';
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+const SITE = getSiteUrl();
 
 /**
  * Crawl policy.
  *
- * Everything a visitor can reach is crawlable. The only entries left in
- * `disallow` are paths that are not pages at all — the JSON API and Next's
- * build output — plus the two flows that only ever exist mid-transaction and
- * carry order/session identifiers in the URL.
+ * Product, category, subcategory, brand, collection, explore, blog and
+ * content pages are all crawlable. What is disallowed falls into three
+ * buckets, none of which can ever rank:
  *
- * Notably absent: /account, /login, /register, /cart, /wishlist, /compare and
- * the password flows. Blocking those, together with the `noindex` directives
- * this app used to emit from lib/seo-engine.ts, is what kept the storefront
- * out of results. Nothing here emits a robots meta tag any more — see
- * buildMetadata() in lib/seo-engine.ts, which now returns a fixed
- * `index,follow` for every page.
+ *  1. Not HTML — the JSON API proxy and Next's build output.
+ *  2. Per-visitor pages — cart, checkout, account, auth, wishlist, compare,
+ *     personalised collections, CMS previews. They also carry a `noindex`
+ *     meta tag (see the route-group layouts and lib/seo-engine.ts), but a
+ *     robots block stops Googlebot spending crawl budget fetching them at
+ *     all.
+ *  3. Unbounded URL spaces — internal search (`/search?q=…`) and the
+ *     sort/price/stock refinements on listing pages. Every one of those views
+ *     already canonicalises to its base listing, so nothing is lost by not
+ *     crawling them; what is gained is that a 145-product catalogue does not
+ *     present Googlebot with tens of thousands of filter permutations.
+ *
+ * Deliberately still crawlable: `?page=`, `?brand=` and `?age=` on category
+ * pages. Pagination carries products that appear nowhere else, and the brand/
+ * age refinements are the crawl path to products for shoppers who arrive via
+ * a brand — their canonical points at the base category so they never
+ * compete with it.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -24,18 +35,38 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         disallow: [
-          // Not HTML — the JSON API and the framework's own asset output.
+          // 1. Not HTML. `/_next/` is deliberately NOT blocked: Googlebot must
+          // fetch /_next/static JS and CSS to render pages, and a blanket block
+          // (present until Sept 2026) degrades rendering-dependent indexing.
           '/api/',
-          '/_next/',
-          // Transactional URLs carrying an order/session identifier. There is
-          // nothing here to rank and the pages are meaningless without the
-          // matching session.
-          '/checkout/callback',
-          '/checkout/success',
-          '/checkout/failure',
+          '/_next/data/',
+          // 2. Per-visitor
+          '/cart',
+          '/checkout',
+          '/account',
+          '/login',
+          '/register',
+          '/forgot-password',
+          '/reset-password',
+          '/verify-email',
+          '/auth/',
+          '/preview/',
+          '/wishlist',
+          '/compare',
+          '/explore/smart-collections',
+          '/explore/assistant',
+          // 3. Unbounded
+          '/search',
+          '/*?*sort=',
+          '/*?*minPrice=',
+          '/*?*maxPrice=',
+          '/*?*discount=',
+          '/*?*inStock=',
+          '/*?*view=',
         ],
       },
       {
+        // Product imagery is a discovery channel in its own right for toys.
         userAgent: 'Googlebot-Image',
         allow: '/',
         disallow: ['/api/'],

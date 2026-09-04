@@ -12,6 +12,7 @@ import { ProductAnalyticsModule } from '../plm/intelligence/product-analytics.mo
 import { SearchModule } from '../search/search.module';
 import { CxModule } from '../cx/cx.module';
 import { PimModule } from '../pim/pim.module';
+import { SeoModule } from '../seo/seo.module';
 
 @Module({
   imports: [
@@ -23,6 +24,8 @@ import { PimModule } from '../pim/pim.module';
     forwardRef(() => SearchModule),
     forwardRef(() => CxModule),
     forwardRef(() => PimModule),
+    // Slug changes on products/categories/brands must leave a 301 behind them.
+    forwardRef(() => SeoModule),
   ],
   controllers: [CatalogController],
   providers: [CatalogService, CatalogRepository, CatalogCacheService, ProductViewTrackingService],

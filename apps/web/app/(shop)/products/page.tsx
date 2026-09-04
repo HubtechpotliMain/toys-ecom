@@ -47,12 +47,21 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
   // a facet view points its canonical at the unfiltered listing, so search
   // consolidates it there instead of dropping it. Only page 1 of the
   // unfiltered listing is canonical to itself.
-  return buildMetadata({
-    pageType: 'page',
-    title: 'All Products',
-    description: 'Browse our full collection of quality toys for kids of all ages.',
-    canonicalPath: hasFacetFilter || page === 1 ? '/products' : `/products?page=${page}`,
-  }, { title: 'All Products', description: 'Browse our full collection of quality toys for kids of all ages.' });
+  const title =
+    page > 1 && !hasFacetFilter
+      ? `All Toys – Buy Kids Toys Online in India – Page ${page}`
+      : 'All Toys – Buy Kids Toys Online in India';
+  const description =
+    'Browse every toy at Khilona Junction: educational, diecast, remote control, soft toys, puzzles and outdoor play for all ages, delivered across India.';
+  return buildMetadata(
+    {
+      pageType: 'page',
+      title,
+      description,
+      canonicalPath: hasFacetFilter || page === 1 ? '/products' : `/products?page=${page}`,
+    },
+    { title, description },
+  );
 }
 
 async function loadFacets() {

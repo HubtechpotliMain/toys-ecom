@@ -13,6 +13,8 @@ export const metadata: Metadata = {
     template: '%s | Khilona Junction Admin',
   },
   description: 'Admin panel for Khilona Junction',
+  // Belt and braces with app/robots.ts: never index the admin panel.
+  robots: { index: false, follow: false, nocache: true },
   icons: {
     icon: [{ url: '/favicon.png', type: 'image/png' }],
     apple: [{ url: '/logo.png', type: 'image/png' }],

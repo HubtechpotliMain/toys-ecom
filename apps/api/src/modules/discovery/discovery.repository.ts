@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   createDatabase,
   discoveryDimensionProducts,
@@ -149,6 +149,10 @@ export class DiscoveryRepository {
         and(
           isNull(products.deletedAt),
           eq(products.isActive, true),
+          // Products with no age data used to match EVERY band (null passed both
+          // checks), so all seven age pages listed the entire catalogue. A product
+          // now needs at least one age bound, and each stated bound must overlap.
+          or(isNotNull(products.ageMin), isNotNull(products.ageMax)),
           or(isNull(products.ageMin), lte(products.ageMin, ageMaxMonths)),
           or(isNull(products.ageMax), gte(products.ageMax, ageMinMonths)),
         ),
@@ -166,6 +170,10 @@ export class DiscoveryRepository {
         and(
           isNull(products.deletedAt),
           eq(products.isActive, true),
+          // Products with no age data used to match EVERY band (null passed both
+          // checks), so all seven age pages listed the entire catalogue. A product
+          // now needs at least one age bound, and each stated bound must overlap.
+          or(isNotNull(products.ageMin), isNotNull(products.ageMax)),
           or(isNull(products.ageMin), lte(products.ageMin, ageMaxMonths)),
           or(isNull(products.ageMax), gte(products.ageMax, ageMinMonths)),
         ),

@@ -57,10 +57,13 @@ export default function GiftFinderPage() {
   return (
     <ShopContainer>
       <div className="py-10">
-        <SectionHeader
-          title="Gift Finder"
-          subtitle="Tell us about the child and occasion — we'll suggest perfect toys."
-        />
+        {/* Document H1: SectionHeader renders an h2, which left this page with no H1. */}
+        <header className="mb-6">
+          <h1 className="text-display-sm font-bold text-foreground">Toy Gift Finder</h1>
+          <p className="mt-2 text-muted-foreground">
+            Tell us about the child and occasion — we&apos;ll suggest perfect toys.
+          </p>
+        </header>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mx-auto mt-8 max-w-2xl space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">

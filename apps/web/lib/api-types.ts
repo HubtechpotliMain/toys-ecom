@@ -63,6 +63,7 @@ export interface Subcategory {
   id: string;
   name: string;
   slug: string;
+  description?: string | null;
   imageUrl: string | null;
 }
 

@@ -35,8 +35,18 @@ const ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions['allowedAttributes'] = {
 
 const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
+/**
+ * CMS bodies (policies, pages, blog posts) render beneath a page hero that
+ * already carries the H1. Authors routinely paste a heading of their own, so
+ * every `<h1>` in a body is demoted to `<h2>` — one H1 per document
+ * (confirmed live: two H1s on /policies/privacy-policy and on blog posts).
+ */
+function demoteBodyH1(html: string): string {
+  return html.replace(/<(\/?)h1(\s[^>]*)?>/gi, '<$1h2$2>');
+}
+
 export function sanitizeCmsHtml(html: string): string {
-  return sanitizeHtml(html, {
+  return demoteBodyH1(sanitizeHtml(html, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: ALLOWED_ATTRIBUTES,
     allowedSchemes: ALLOWED_SCHEMES,
@@ -65,5 +75,5 @@ export function sanitizeCmsHtml(html: string): string {
         'text-decoration': [/^[\w\s-]+$/],
       },
     },
-  });
+  }));
 }

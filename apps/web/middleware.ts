@@ -7,6 +7,9 @@ const REFRESH_COOKIE = 'refresh_token';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 
+/** Public catalogue routes whose slugs are canonical in lowercase. */
+const CANONICAL_CASE_PATHS = /^\/(products|categories|brands|collections|blog|explore|policies|pages)\/./;
+
 type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshTtlMs: number };
 
 /**
@@ -83,6 +86,31 @@ export async function middleware(request: NextRequest) {
   // an authenticated-but-on-/login submission should do.
   if (request.headers.has('next-action')) {
     return NextResponse.next();
+  }
+
+  // URL normalisation for the crawlable catalogue. Slugs are canonical in
+  // lowercase (the API resolves them case-insensitively), so an uppercase
+  // variant — a typo, a shared link, a stored slug like "Festival-toys" —
+  // becomes one 308 to the canonical path instead of a duplicate URL that
+  // renders the same page. Query string is preserved.
+  if (CANONICAL_CASE_PATHS.test(pathname) && pathname !== pathname.toLowerCase()) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.toLowerCase();
+    return NextResponse.redirect(url, 308);
+  }
+
+  // Subcategories moved from `/categories/{cat}?subcategory={sub}` to the path
+  // `/categories/{cat}/{sub}`. Redirecting here (not in the page) matters:
+  // the page renders behind a streaming shell, so a redirect thrown there
+  // reaches crawlers as a 200 with a meta refresh, not a real 3xx.
+  const legacySub = request.nextUrl.searchParams.get('subcategory');
+  const legacyMatch = /^\/categories\/([^/]+)\/?$/.exec(pathname);
+  if (legacySub && legacyMatch && /^[a-z0-9-]+$/i.test(legacySub)) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/categories/${legacyMatch[1]!.toLowerCase()}/${legacySub.toLowerCase()}`;
+    url.searchParams.delete('subcategory');
+    url.searchParams.delete('page');
+    return NextResponse.redirect(url, 308);
   }
 
   // Restore the session BEFORE any redirect decision or Server Component render.

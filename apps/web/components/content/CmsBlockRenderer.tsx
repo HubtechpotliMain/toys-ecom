@@ -35,9 +35,11 @@ function BlockInner({ block }: { block: CmsBlock }) {
             />
           ) : null}
           <div className="relative mx-auto max-w-3xl space-y-4">
-            <h1 className="text-3xl font-semibold tracking-tight md:text-5xl">
+            {/* The page shell already renders the document H1; a hero block is a
+                section heading beneath it (confirmed live: two H1s on CMS pages). */}
+            <h2 className="text-3xl font-semibold tracking-tight md:text-5xl">
               {String(p.title ?? '')}
-            </h1>
+            </h2>
             {p.subtitle ? (
               <p className="text-muted-foreground md:text-lg">{String(p.subtitle)}</p>
             ) : null}

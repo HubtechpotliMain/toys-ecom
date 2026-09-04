@@ -18,6 +18,14 @@ interface BlogPostPageProps {
 // ISR: revalidate blog detail pages every 60 s so newly published content appears promptly
 export const revalidate = 60;
 
+// ISR opt-in: a dynamic segment without generateStaticParams is rendered on
+// every request and `revalidate` only caches the fetches. Generating on first
+// visit lets the full-route cache and <Link> prefetch do their job.
+export async function generateStaticParams(): Promise<Array<Record<string, string>>> {
+  return [];
+}
+export const dynamicParams = true;
+
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
   try {

@@ -49,7 +49,7 @@ export function ShopByAgeSection({ ageGroups, title = 'Shop by Age', subtitle = 
                     {ag.imageUrl ? (
                       <Image
                         src={ag.imageUrl}
-                        alt=""
+                        alt={`Toys for ${ag.name}`}
                         fill
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                         sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 12vw"
