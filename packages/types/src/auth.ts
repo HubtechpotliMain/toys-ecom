@@ -72,3 +72,51 @@ export interface AdminUser {
   role?: string;
   permissions: string[];
 }
+
+/**
+ * How a customer session's refresh token is delivered.
+ *
+ * `cookie`  — browser contract: HttpOnly refresh cookie + CSRF double-submit.
+ * `bearer`  — native-app contract: JSON body only, no cookie is ever set, and a
+ *             refresh presented through the cookie fallback is refused.
+ *
+ * Declared once at issuance with the `X-Auth-Transport` request header and
+ * recorded on the session row. It can only *reduce* what the server hands out
+ * (no cookie), so it never needs to be proven and is never a security input to
+ * any guard.
+ */
+export const AUTH_TRANSPORTS = ['cookie', 'bearer'] as const;
+export type AuthTransport = (typeof AUTH_TRANSPORTS)[number];
+export const AUTH_TRANSPORT_HEADER = 'x-auth-transport';
+
+/** Informational client attribution (orders.channel, analytics, session list). Never a security input. */
+export const CLIENT_PLATFORMS = ['web', 'ios', 'android'] as const;
+export type ClientPlatform = (typeof CLIENT_PLATFORMS)[number];
+export const CLIENT_PLATFORM_HEADER = 'x-client-platform';
+export const APP_VERSION_HEADER = 'x-app-version';
+export const DEVICE_ID_HEADER = 'x-device-id';
+
+export interface SessionSummary {
+  id: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  deviceFingerprint: string | null;
+  transport: AuthTransport;
+  clientPlatform: ClientPlatform | null;
+  appVersion: string | null;
+  lastActiveAt: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface AuthSessionResponse {
+  user: AuthUser;
+  tokens: AuthTokens;
+  refreshTtlMs: number;
+  transport: AuthTransport;
+}
+
+export interface RefreshResponse extends AuthTokens {
+  refreshTtlMs: number;
+  transport: AuthTransport;
+}

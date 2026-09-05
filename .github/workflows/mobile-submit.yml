@@ -1,0 +1,48 @@
+name: Mobile Submit (manual, gated)
+
+# Uploads an existing EAS production build to TestFlight / the Play internal
+# track. Manual only, behind the `production` GitHub Environment (required
+# reviewers). Play releaseStatus is `draft` and the iOS upload lands in
+# TestFlight — nothing reaches customers without a store-console promotion.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to submit
+        required: true
+        default: android
+        type: choice
+        options: [android, ios]
+      build_id:
+        description: EAS build id (leave empty for the latest production build)
+        required: false
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Submit
+        working-directory: apps/mobile
+        run: |
+          if [ -n "${{ inputs.build_id }}" ]; then
+            eas submit --platform ${{ inputs.platform }} --profile production --id "${{ inputs.build_id }}" --non-interactive
+          else
+            eas submit --platform ${{ inputs.platform }} --profile production --latest --non-interactive
+          fi

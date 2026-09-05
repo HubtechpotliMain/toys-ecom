@@ -1,0 +1,83 @@
+name: Mobile CI
+
+# JS-only validation for apps/mobile: install, lint, typecheck, unit tests,
+# Expo config sanity, Metro bundle export with a size budget, and a secret
+# scan of the bundle input. No native toolchain is needed here; native builds
+# run on EAS via mobile-build.yml.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/types/**'
+      - 'packages/config/**'
+      - 'packages/utils/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile-ci.yml'
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/types/**'
+      - 'packages/config/**'
+      - 'packages/utils/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile-ci.yml'
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '22'
+  EXPO_NO_TELEMETRY: '1'
+  CI: '1'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        run: pnpm --filter @repo/types build
+
+      - name: Secret scan (nothing server-side may enter the bundle)
+        run: |
+          set -e
+          if grep -rnE '(CASHFREE_SECRET|JWT_(ACCESS|REFRESH|ADMIN)_SECRET|DATABASE_URL|R2_SECRET_ACCESS_KEY|RESEND_API_KEY|sk_(live|test)_)' apps/mobile --include='*.ts' --include='*.tsx' --include='*.js' --include='*.json' --exclude-dir=node_modules; then
+            echo "::error::A server-side secret name appears inside apps/mobile"; exit 1
+          fi
+          if [ -f apps/mobile/.env ]; then echo "::error::apps/mobile/.env must not be committed"; exit 1; fi
+
+      - name: Lint
+        run: pnpm --filter @toy-ecom/mobile lint
+
+      - name: Typecheck
+        run: pnpm --filter @toy-ecom/mobile typecheck
+
+      - name: Unit & integration tests
+        run: pnpm --filter @toy-ecom/mobile test -- --coverage
+
+      - name: Expo doctor
+        run: cd apps/mobile && npx expo-doctor || true
+
+      - name: Resolve Expo config (production profile)
+        run: cd apps/mobile && APP_ENV=production npx expo config --type public > /dev/null
+
+      - name: Metro bundle export + size budget
+        run: pnpm --filter @toy-ecom/mobile build
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-coverage
+          path: apps/mobile/coverage
+          if-no-files-found: ignore

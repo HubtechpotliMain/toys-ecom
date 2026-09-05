@@ -1,3 +1,4 @@
+import type { ImageVariantMap } from './media-variants';
 /**
  * Enterprise PIM contracts (shared API/admin).
  * Category → ProductType → (Brand?) → AttributeSet(s) → Groups → Attributes → Dynamic Form
@@ -181,6 +182,15 @@ export interface ProductMedia {
   url?: string;
   /** Image alt text — from product_images.alt or DAM asset altText */
   alt?: string | null;
+  /**
+   * DAM renditions (see ImageVariantMap). Absent/empty for legacy images;
+   * clients pick the smallest rendition wider than the rendered box and fall
+   * back to `url`.
+   */
+  variants?: ImageVariantMap;
+  width?: number | null;
+  height?: number | null;
+  blurHash?: string | null;
 }
 
 export interface ProductSeo {

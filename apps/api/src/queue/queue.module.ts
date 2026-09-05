@@ -23,6 +23,7 @@ type QueueProcessor = (job: { name: string; data: Record<string, unknown> }) => 
  */
 const CRITICAL_WORKER_SET = new Set<string>([
   QUEUE_NAMES.EMAIL,
+  QUEUE_NAMES.PUSH,
   QUEUE_NAMES.SEARCH_SYNC,
   QUEUE_NAMES.AI,
 ]);

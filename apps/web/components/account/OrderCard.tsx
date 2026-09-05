@@ -4,7 +4,7 @@ import { Package } from 'lucide-react';
 import { Badge } from '@repo/ui/badge';
 import { Card, CardContent } from '@repo/ui/card';
 import type { OrderSummary } from '@repo/types';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, formatStatusLabel } from '@/lib/format';
 import { formatDate } from '@/lib/utils';
 import { isOptimizableImageHost } from '@/lib/image-utils';
 
@@ -39,7 +39,7 @@ export function OrderCard({ order }: OrderCardProps) {
           </div>
           <div className="flex items-center gap-3">
             <Badge variant={STATUS_VARIANT[order.status] ?? 'secondary'}>
-              {order.status}
+              {formatStatusLabel(order.status)}
             </Badge>
             <span className="font-semibold">{formatPrice(order.totalAmount)}</span>
           </div>

@@ -26,6 +26,11 @@ import { CheckoutAuthInline } from './CheckoutAuthInline';
 import { PaymentWindowClosedError } from '@/lib/cashfree-checkout';
 import { useCheckoutStore } from '@/stores/checkout-store';
 import { IndiaStateCityFields } from '@/components/shared/IndiaStateCityFields';
+import { CheckoutReviewItems } from './CheckoutReviewItems';
+import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated';
+import { ShoppingBag, Truck, Banknote, Smartphone, ShieldCheck, Lock, Pencil } from 'lucide-react';
+import { formatPrice, parseMoney } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 const addressFormSchema = z.object({
   shippingAddress: addressSchema,
@@ -245,12 +250,48 @@ export function CheckoutShell() {
     }
   };
 
+  const goBack = () => {
+    const order: CheckoutStep[] = ['address', 'delivery', 'payment', 'review'];
+    const idx = order.indexOf(checkout.step);
+    if (idx > 0) checkout.setStep(order[idx - 1]!);
+  };
+  const reviewCart = checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart;
+  const payableTotal =
+    checkout.validation?.totalAmount ?? reviewCart?.totals?.grandTotal ?? reviewCart?.subtotal ?? '0';
+  const deliveryWindow = (() => {
+    const days = checkout.validation?.estimatedDeliveryDays ?? null;
+    const from = new Date();
+    from.setDate(from.getDate() + (days ?? 3));
+    const to = new Date(from);
+    if (days == null) to.setDate(to.getDate() + 4);
+    const fmt = (d: Date) => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    return days == null ? `${fmt(from)} – ${fmt(to)}` : fmt(from);
+  })();
+  const primaryLabel =
+    checkout.step === 'review'
+      ? checkout.isPlacing
+        ? 'Processing…'
+        : checkout.paymentMethod === 'cod'
+          ? 'Place order'
+          : `Pay ${formatPrice(payableTotal)}`
+      : checkout.isValidating
+        ? 'Checking…'
+        : 'Continue';
+
   if (!buyNowVariantId && !cart?.items.length) {
-    return <p className="text-center text-muted-foreground">Your cart is empty.</p>;
+    return (
+      <EmptyStateIllustrated
+        title="Nothing to check out yet"
+        description="Your cart is empty. Add a toy and come straight back here."
+        icon={ShoppingBag}
+        primaryAction={{ label: 'Browse toys', href: '/products' }}
+        secondaryAction={{ label: 'View wishlist', href: '/wishlist' }}
+      />
+    );
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-3">
+    <div className="grid gap-8 pb-24 sm:pb-0 lg:grid-cols-3">
       <div className="lg:col-span-2 space-y-6">
         
         {!isAuthenticated ? (
@@ -382,17 +423,36 @@ export function CheckoutShell() {
         {checkout.step === 'delivery' && (
           <Card>
             <CardHeader><CardTitle>Delivery</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm">Standard delivery to {checkout.shippingAddress?.postalCode}</p>
-              <p className="text-sm text-muted-foreground">
-                Estimated delivery:{' '}
-                {checkout.validation?.estimatedDeliveryDays
-                  ? `${checkout.validation.estimatedDeliveryDays} business days`
-                  : '3–7 business days'}
-              </p>
-              <p className="text-sm font-medium">
-                Shipping: {checkout.validation?.shippingAmount === '0.00' ? 'FREE' : `₹${checkout.validation?.shippingAmount}`}
-              </p>
+            <CardContent className="space-y-4">
+              <div className="flex items-start gap-3 rounded-friendly border border-joy-600 bg-joy-50/50 p-4">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-joy-100 text-joy-700">
+                  <Truck className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-semibold">Standard delivery</p>
+                    <p className="font-semibold text-joy-700">
+                      {parseMoney(checkout.validation?.shippingAmount ?? '0') === 0
+                        ? 'FREE'
+                        : formatPrice(checkout.validation?.shippingAmount ?? '0')}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-muted-foreground">
+                    Arrives by <span className="font-medium text-foreground">{deliveryWindow}</span>
+                    {checkout.shippingAddress?.postalCode ? (
+                      <> · to {checkout.shippingAddress.city ? `${checkout.shippingAddress.city}, ` : ''}{checkout.shippingAddress.postalCode}</>
+                    ) : null}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">Tracked and insured. You will get the tracking link by email and SMS.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => checkout.setStep('address')}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden /> Change address
+              </button>
             </CardContent>
           </Card>
         )}
@@ -400,34 +460,82 @@ export function CheckoutShell() {
           <Card>
             <CardHeader><CardTitle>Payment method</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <label className="flex cursor-pointer items-center gap-3 rounded-friendly border p-4">
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={checkout.paymentMethod === 'online'}
-                  onChange={() => checkout.setPaymentMethod('online')}
-                />
-                <span>Pay online (UPI, Cards, Net Banking, Wallets)</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-3 rounded-friendly border p-4">
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={checkout.paymentMethod === 'cod'}
-                  onChange={() => checkout.setPaymentMethod('cod')}
-                />
-                <span>Cash on Delivery</span>
-              </label>
+              {(
+                [
+                  {
+                    id: 'online' as const,
+                    icon: Smartphone,
+                    title: 'Pay online',
+                    detail: 'UPI, cards, net banking and wallets. Paid instantly and securely via Cashfree.',
+                    hint: 'Recommended',
+                  },
+                  {
+                    id: 'cod' as const,
+                    icon: Banknote,
+                    title: 'Cash on delivery',
+                    detail: 'Pay in cash or by UPI to the courier when your order arrives.',
+                    hint: null,
+                  },
+                ]
+              ).map(({ id, icon: Icon, title, detail, hint }) => {
+                const selected = checkout.paymentMethod === id;
+                return (
+                  <label
+                    key={id}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-3 rounded-friendly border p-4 transition-colors',
+                      selected ? 'border-joy-600 bg-joy-50/50' : 'border-border hover:border-muted-foreground/40',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="payment"
+                      className="mt-1 h-4 w-4 accent-joy-700"
+                      checked={selected}
+                      onChange={() => checkout.setPaymentMethod(id)}
+                    />
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-joy-700" aria-hidden />
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="flex flex-wrap items-center gap-2 font-semibold">
+                        {title}
+                        {hint ? <Badge variant="secondary" className="text-[11px]">{hint}</Badge> : null}
+                      </span>
+                      <span className="mt-0.5 block text-muted-foreground">{detail}</span>
+                    </span>
+                  </label>
+                );
+              })}
+              <p className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                <Lock className="h-3.5 w-3.5" aria-hidden /> 256-bit encrypted checkout. We never store card details.
+              </p>
             </CardContent>
           </Card>
         )}
         {checkout.step === 'review' && (
           <Card>
             <CardHeader><CardTitle>Review your order</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <p><strong>Ship to:</strong> {checkout.shippingAddress?.fullName}, {checkout.shippingAddress?.line1}</p>
-              <p><strong>Payment:</strong> {checkout.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online'}</p>
-              <div className="space-y-2 pt-2">
+            <CardContent className="space-y-4 text-sm">
+              {reviewCart ? <CheckoutReviewItems cart={reviewCart} /> : null}
+              <dl className="divide-y divide-border/60 rounded-friendly border border-border/60">
+                <div className="flex items-start gap-3 p-3">
+                  <dt className="w-24 shrink-0 text-muted-foreground">Deliver to</dt>
+                  <dd className="min-w-0 flex-1">
+                    <span className="font-medium">{checkout.shippingAddress?.fullName}</span>
+                    <span className="block text-muted-foreground">
+                      {checkout.shippingAddress?.line1}
+                      {checkout.shippingAddress?.line2 ? `, ${checkout.shippingAddress.line2}` : ''}, {checkout.shippingAddress?.city}, {checkout.shippingAddress?.state} {checkout.shippingAddress?.postalCode}
+                    </span>
+                    <span className="block text-muted-foreground">Arrives by {deliveryWindow}</span>
+                  </dd>
+                  <button type="button" onClick={() => checkout.setStep('address')} className="text-xs font-medium text-primary hover:underline">Change</button>
+                </div>
+                <div className="flex items-start gap-3 p-3">
+                  <dt className="w-24 shrink-0 text-muted-foreground">Payment</dt>
+                  <dd className="min-w-0 flex-1 font-medium">{checkout.paymentMethod === 'cod' ? 'Cash on delivery' : 'Pay online (UPI, cards, net banking)'}</dd>
+                  <button type="button" onClick={() => checkout.setStep('payment')} className="text-xs font-medium text-primary hover:underline">Change</button>
+                </div>
+              </dl>
+              <div className="space-y-2 pt-1">
                 <Label>Gift message (optional)</Label>
                 <Input
                   value={checkout.giftMessage}
@@ -438,16 +546,12 @@ export function CheckoutShell() {
           </Card>
         )}
         {error && <p className="mt-4 text-sm text-destructive" role="alert">{error}</p>}
-        <div className="mt-6 flex gap-3">
+        <div className="mt-6 hidden gap-3 sm:flex">
           {checkout.step !== 'address' && (
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                const order: CheckoutStep[] = ['address', 'delivery', 'payment', 'review'];
-                const idx = order.indexOf(checkout.step);
-                if (idx > 0) checkout.setStep(order[idx - 1]!);
-              }}
+              onClick={goBack}
             >
               Back
             </Button>
@@ -456,16 +560,37 @@ export function CheckoutShell() {
             type="button"
             className="min-h-11 flex-1 bg-joy-700 hover:bg-joy-600"
             disabled={checkout.isValidating || checkout.isPlacing}
+            aria-busy={checkout.isPlacing || checkout.isValidating}
             onClick={goNext}
           >
-            {checkout.step === 'review'
-              ? checkout.isPlacing
-                ? 'Processing...'
-                : checkout.paymentMethod === 'cod'
-                  ? 'Place order'
-                  : 'Pay now'
-              : 'Continue'}
+            {primaryLabel}
           </Button>
+        </div>
+        <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-border/60 bg-surface-snow/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-floating backdrop-blur-md sm:hidden">
+          <div className="flex items-center gap-3">
+            {checkout.step !== 'address' ? (
+              <button
+                type="button"
+                onClick={goBack}
+                className="h-12 shrink-0 rounded-button border border-border px-4 text-sm font-medium"
+              >
+                Back
+              </button>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">Total to pay</p>
+              <p className="text-lg font-semibold leading-tight tabular-nums" aria-live="polite">{formatPrice(payableTotal)}</p>
+            </div>
+            <Button
+              type="button"
+              className="h-12 shrink-0 bg-joy-700 px-5 hover:bg-joy-600"
+              disabled={checkout.isValidating || checkout.isPlacing}
+              aria-busy={checkout.isPlacing || checkout.isValidating}
+              onClick={goNext}
+            >
+              {primaryLabel}
+            </Button>
+          </div>
         </div>
           </div>
         )}

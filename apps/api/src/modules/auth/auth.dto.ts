@@ -86,3 +86,19 @@ export type OtpVerifyInput = OtpVerifyDto;
 export type ForgotPasswordInput = ForgotPasswordDto;
 export type ResetPasswordInput = ResetPasswordDto;
 export type ChangePasswordInput = ChangePasswordDto;
+
+export class NativeOAuthDto {
+  @IsString()
+  @MinLength(20)
+  idToken!: string;
+
+  /**
+   * Apple only sends the user's name in the very first authorization response
+   * and never in the ID token, so the app forwards it once. Display-only.
+   */
+  @IsOptional()
+  @IsString()
+  fullName?: string;
+}
+
+export type NativeOAuthInput = NativeOAuthDto;

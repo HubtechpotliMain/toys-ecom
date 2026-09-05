@@ -1,0 +1,22 @@
+# Expo / native build output
+.expo/
+dist/
+web-build/
+android/
+ios/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+# Metro / caches
+.metro-health-check*
+coverage/
+# Local env — never commit (EXPO_PUBLIC_* values live in eas.json / EAS secrets)
+.env
+.env.local
+.env.*.local
+# Sentry
+sentry.properties

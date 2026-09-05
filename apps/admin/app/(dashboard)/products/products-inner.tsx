@@ -28,6 +28,8 @@ interface PlmProductRow {
   health: { score: number };
 }
 
+const PAGE_SIZE = 25;
+
 const SYSTEM_VIEWS: Array<{ id: string; label: string; status?: string }> = [
   { id: 'all', label: 'All products' },
   { id: 'draft', label: 'Drafts', status: 'draft' },
@@ -178,28 +180,45 @@ export default function ProductsPageInner() {
   const searchParams = useSearchParams();
   const initialQ = searchParams.get('q') ?? '';
   const initialStatus = searchParams.get('status') ?? '';
+  const initialPage = Math.max(0, (Number(searchParams.get('page')) || 1) - 1);
   const [search, setSearch] = useState(initialQ);
   const [status, setStatus] = useState(initialStatus);
+  // Zero-based to match DataTable; the URL carries it one-based so a shared
+  // link or a browser refresh lands on the same page.
+  const [pageIndex, setPageIndex] = useState(initialPage);
 
   useEffect(() => {
     setSearch(initialQ);
     setStatus(initialStatus);
-  }, [initialQ, initialStatus]);
+    setPageIndex(initialPage);
+  }, [initialQ, initialStatus, initialPage]);
+
+  // A new search or lifecycle view starts from the first page.
+  const changeSearch = (value: string) => { setSearch(value); setPageIndex(0); };
+  const changeStatus = (value: string) => { setStatus(value); setPageIndex(0); };
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: queryKeys.plm.search({ q: search, status: status || undefined }),
+    queryKey: queryKeys.plm.search({ q: search, status: status || undefined, page: pageIndex + 1 }),
+    placeholderData: (prev) => prev,
     queryFn: async () => {
       const res = await plmApi.search({
         q: search || undefined,
         status: status || undefined,
-        limit: 50,
+        limit: PAGE_SIZE,
+        page: pageIndex + 1,
       });
-      const payload = res.data as PlmProductRow[] | { data: PlmProductRow[] } | undefined;
-      if (Array.isArray(payload)) return payload;
-      if (payload && Array.isArray(payload.data)) return payload.data;
-      return [];
+      // The API returns { data, meta: { total } }. A bare array is tolerated
+      // for older responses; it simply disables server paging.
+      const payload = res.data as
+        | PlmProductRow[]
+        | { data: PlmProductRow[]; meta?: { total?: number } }
+        | undefined;
+      if (Array.isArray(payload)) return { rows: payload, total: undefined as number | undefined };
+      if (payload && Array.isArray(payload.data)) return { rows: payload.data, total: payload.meta?.total };
+      return { rows: [] as PlmProductRow[], total: 0 };
     },
   });
+  const rows = data?.rows ?? [];
 
   return (
     <>
@@ -229,7 +248,7 @@ export default function ProductsPageInner() {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setStatus(view.status ?? '')}
+              onClick={() => changeStatus(view.status ?? '')}
               className={
                 active
                   ? 'rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground'
@@ -244,14 +263,23 @@ export default function ProductsPageInner() {
       <div className="mb-4">
         <SearchInput
           value={search}
-          onChange={setSearch}
+          onChange={changeSearch}
           placeholder="Search name, slug, SKU, barcode, brand…"
         />
       </div>
       {isError ? (
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
-        <DataTable columns={columns} data={data ?? []} loading={isLoading} />
+        <DataTable
+          columns={columns}
+          data={rows}
+          loading={isLoading}
+          pageSize={PAGE_SIZE}
+          rowCount={data?.total}
+          pageIndex={pageIndex}
+          onPageChange={setPageIndex}
+          emptyMessage={search ? `No products match "${search}".` : 'No products in this view yet.'}
+        />
       )}
     </>
   );

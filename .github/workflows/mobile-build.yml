@@ -1,0 +1,95 @@
+name: Mobile Build (EAS)
+
+# Native builds on Expo Application Services. Never submits to a store.
+#   • PR with the `mobile-build` label  → preview (staging API, internal distribution)
+#   • push to main                       → production build artifact (no submit)
+#   • workflow_dispatch                  → choose profile/platform
+#
+# Required repository secrets: EXPO_TOKEN (EAS access token). Signing
+# credentials are managed by EAS (see docs/mobile/05-mobile-release.md).
+# Without EXPO_TOKEN the job skips cleanly so it never blocks other CI.
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+    paths: ['apps/mobile/**']
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/types/**']
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile
+        required: true
+        default: preview
+        type: choice
+        options: [development, preview, production]
+      platform:
+        description: Platform
+        required: true
+        default: android
+        type: choice
+        options: [android, ios, all]
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'mobile-build'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check EAS credentials
+        id: eas
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::EXPO_TOKEN not configured — skipping EAS build. Add it in repository secrets to enable."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.eas.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.eas.outputs.run == 'true'
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - name: Install dependencies
+        if: steps.eas.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Setup EAS
+        if: steps.eas.outputs.run == 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Resolve profile
+        if: steps.eas.outputs.run == 'true'
+        id: profile
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "profile=${{ inputs.profile }}" >> "$GITHUB_OUTPUT"
+            echo "platform=${{ inputs.platform }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            echo "profile=production" >> "$GITHUB_OUTPUT"
+            echo "platform=android" >> "$GITHUB_OUTPUT"
+          else
+            echo "profile=preview" >> "$GITHUB_OUTPUT"
+            echo "platform=android" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: EAS build (no submit)
+        if: steps.eas.outputs.run == 'true'
+        working-directory: apps/mobile
+        run: eas build --platform ${{ steps.profile.outputs.platform }} --profile ${{ steps.profile.outputs.profile }} --non-interactive --no-wait

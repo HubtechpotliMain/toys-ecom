@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, OptionalAuth, Public, RequirePermissions } from '../../common/decorators';
-import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
+import { ClientPlatform, CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { SearchService } from './search.service';
 import { IsBoolean, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
@@ -89,6 +89,7 @@ export class SearchController {
     @Query() dto: SearchQueryDto,
     @CurrentUser() user?: JwtPayload,
     @GuestId() guestId?: string,
+    @ClientPlatform() platform?: 'web' | 'ios' | 'android',
   ) {
     const filters: SearchFilters = {
       categoryId: dto.categoryId,
@@ -106,7 +107,7 @@ export class SearchController {
     return this.search.search(dto.q, filters, dto.limit ?? 20, dto.offset ?? 0, {
       userId: user?.sub,
       guestId,
-      source: 'web',
+      source: platform ?? 'web',
     });
   }
 

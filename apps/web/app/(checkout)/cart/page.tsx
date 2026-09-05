@@ -4,16 +4,34 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/common/PageHeader';
 import { CartItemRow } from '@/components/cart/CartItemRow';
 import { CartSummary } from '@/components/cart/CartSummary';
+import { CartEmptyState } from '@/components/cart/CartEmptyState';
 import { SavedForLaterSection } from '@/components/cart/SavedForLaterSection';
 import { CartUndoToast } from '@/components/cart/CartUndoToast';
 import { CartRecommendations } from '@/components/cart/CartRecommendations';
-import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated';
-import { ShoppingBag } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { useCart } from '@/hooks/use-cart';
 import { useAuth } from '@/hooks/use-auth';
-import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, parseMoney } from '@/lib/format';
+
+function CartSkeleton() {
+  return (
+    <div className="grid gap-8 lg:grid-cols-3" aria-busy="true" aria-label="Loading your cart">
+      <div className="space-y-4 lg:col-span-2">
+        {[0, 1].map((i) => (
+          <div key={i} className="flex gap-4 rounded-friendly border border-border/60 bg-surface-snow p-4">
+            <div className="h-24 w-24 animate-pulse rounded-friendly bg-muted" />
+            <div className="flex-1 space-y-3">
+              <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+              <div className="h-9 w-28 animate-pulse rounded bg-muted" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="h-64 animate-pulse rounded-friendly bg-muted" />
+    </div>
+  );
+}
 
 export default function CartPage() {
   const {
@@ -33,7 +51,12 @@ export default function CartPage() {
   const { isAuthenticated } = useAuth();
 
   if (isLoading && !cart) {
-    return <ProductGridSkeleton count={1} />;
+    return (
+      <>
+        <PageHeader title="Shopping Cart" />
+        <CartSkeleton />
+      </>
+    );
   }
 
   const hasItems = (cart?.items.length ?? 0) > 0;
@@ -43,70 +66,86 @@ export default function CartPage() {
     return (
       <>
         <PageHeader title="Shopping Cart" />
-        <EmptyStateIllustrated
-          title="Your cart is empty"
-          description="Add some toys to get started!"
-          icon={ShoppingBag}
-          primaryAction={{ label: 'Browse products', href: '/products' }}
-        />
+        <CartEmptyState />
+        <CartUndoToast item={undoItem} onUndo={undoRemove} />
       </>
     );
   }
 
   const total = cart?.totals?.grandTotal ?? cart?.subtotal ?? '0';
+  const savings = cart?.totals?.savings ? parseMoney(cart.totals.savings) : 0;
+  const itemCount = cart?.itemCount ?? 0;
 
   return (
     <>
       <PageHeader
         title="Shopping Cart"
-        description={hasItems ? `${cart!.itemCount} item${cart!.itemCount !== 1 ? 's' : ''}` : undefined}
+        description={hasItems ? `${itemCount} item${itemCount !== 1 ? 's' : ''}` : 'Saved for later'}
       />
-      <div className="grid gap-8 pb-24 lg:grid-cols-3 lg:pb-8">
-        <div className="lg:col-span-2">
-          {hasItems &&
-            cart!.items.map((item) => (
-              <CartItemRow
-                key={item.id}
-                item={item}
-                onUpdate={(itemId, quantity) => updateItem({ itemId, quantity })}
-                onRemove={removeItem}
-                onSaveForLater={saveForLater}
-              />
-            ))}
-          {cart && (
-            <SavedForLaterSection
-              items={cart.savedItems}
-              onRestore={restoreSaved}
-              onRemove={removeSaved}
-            />
+      <div className="grid gap-8 pb-28 lg:grid-cols-3 lg:pb-8">
+        <div className="space-y-8 lg:col-span-2">
+          {hasItems && cart ? (
+            <section
+              aria-labelledby="cart-items-heading"
+              className="rounded-friendly border border-border/60 bg-surface-snow px-4 shadow-soft sm:px-5"
+            >
+              <h2 id="cart-items-heading" className="sr-only">
+                Items in your cart
+              </h2>
+              <div className="divide-y divide-border/60">
+                {cart.items.map((item) => (
+                  <CartItemRow
+                    key={item.id}
+                    item={item}
+                    onUpdate={(itemId, quantity) => updateItem({ itemId, quantity })}
+                    onRemove={removeItem}
+                    onSaveForLater={saveForLater}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : (
+            <p className="rounded-friendly border border-dashed border-border bg-surface-snow p-6 text-center text-sm text-muted-foreground">
+              Nothing in your cart right now. Your saved items are below.
+            </p>
           )}
+          {cart ? (
+            <SavedForLaterSection items={cart.savedItems} onRestore={restoreSaved} onRemove={removeSaved} />
+          ) : null}
           <CartRecommendations />
         </div>
         <div className="lg:sticky lg:top-24 lg:self-start">
-          {cart && (
+          {cart ? (
             <CartSummary
               cart={cart}
               onApplyCoupon={(code) => isAuthenticated && applyCoupon(code)}
               onRemoveCoupon={() => removeCoupon()}
               isApplyingCoupon={isApplyingCoupon}
             />
-          )}
+          ) : null}
         </div>
       </div>
 
-      {hasItems && (
-        <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-border/60 bg-surface-cloud/95 p-4 shadow-lift backdrop-blur-md lg:hidden">
-          <div className="mb-2 flex items-center justify-between text-body-sm">
-            <span className="text-muted-foreground">Total</span>
-            <span className="text-body-lg font-semibold text-joy-700" aria-live="polite">
-              {formatPrice(total)}
-            </span>
+      {hasItems ? (
+        <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-border/60 bg-surface-snow/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-floating backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex max-w-lg items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">
+                Total · {itemCount} item{itemCount !== 1 ? 's' : ''}
+              </p>
+              <p className="text-lg font-semibold leading-tight tabular-nums" aria-live="polite">
+                {formatPrice(total)}
+                {savings > 0 ? (
+                  <span className="ml-2 text-xs font-medium text-joy-700">saving {formatPrice(savings)}</span>
+                ) : null}
+              </p>
+            </div>
+            <Button asChild size="lg" className="h-12 shrink-0 bg-joy-700 px-6 text-white hover:bg-joy-600">
+              <Link href="/checkout">Checkout</Link>
+            </Button>
           </div>
-          <Button asChild size="lg" className="min-h-11 w-full">
-            <Link href="/checkout">Proceed to checkout</Link>
-          </Button>
         </div>
-      )}
+      ) : null}
 
       <CartUndoToast item={undoItem} onUndo={undoRemove} />
     </>

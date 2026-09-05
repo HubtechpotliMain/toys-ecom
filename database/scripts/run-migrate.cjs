@@ -701,6 +701,16 @@ async function ensureCriticalSchema(client, migrationsFolder) {
     ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "session_id" uuid;
     ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "outcome" varchar(16) DEFAULT 'success' NOT NULL;
   `);
+
+  // Mobile app sessions + push targets (migration 0076). Customer login
+  // INSERTs sessions.transport on every sign-in, so a skipped journal entry
+  // would break every storefront and app login at once. The migration file is
+  // idempotent (IF NOT EXISTS throughout), so re-applying it from source is
+  // exact and keeps this in lock-step with the migration itself.
+  const mobileMigration = join(migrationsFolder, '0076_mobile_sessions_device_tokens.sql');
+  if (existsSync(mobileMigration)) {
+    await client.unsafe(readFileSync(mobileMigration, 'utf8'));
+  }
 }
 
 async function main() {

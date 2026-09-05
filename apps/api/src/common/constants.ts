@@ -30,6 +30,8 @@ export const QUEUE_NAMES = {
   SEO: 'seo',
   /** Post-confirmation fulfilment work: invoice PDF, confirmation email, loyalty accrual. */
   ORDER_POST_CONFIRM: 'order-post-confirm',
+  /** Expo push delivery — drains the push_notifications outbox. */
+  PUSH: 'push',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';

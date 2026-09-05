@@ -13,6 +13,11 @@ export default function WishlistPage() {
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
 
+  const inStock = items.filter((i) => i.card.inStock);
+  const moveAll = () => {
+    for (const item of inStock) handleMoveToCart(item);
+  };
+
   const handleMoveToCart = (item: (typeof items)[number]) => {
     if (isAuthenticated && !item.id.startsWith('guest-')) {
       moveToCart(item.id);
@@ -28,7 +33,16 @@ export default function WishlistPage() {
         title="Wishlist"
         description={items.length ? `${items.length} saved item${items.length !== 1 ? 's' : ''}` : 'Items you love'}
       >
-        {items.length > 0 && <WishlistShareButton />}
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {inStock.length > 1 ? (
+              <Button type="button" size="sm" className="min-h-10" onClick={moveAll}>
+                Move all to cart ({inStock.length})
+              </Button>
+            ) : null}
+            <WishlistShareButton />
+          </div>
+        )}
       </PageHeader>
 
       {!isAuthenticated && (

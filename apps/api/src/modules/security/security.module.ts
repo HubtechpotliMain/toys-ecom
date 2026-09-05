@@ -16,6 +16,7 @@ import { FileSecurityService } from './engines/file-security.service';
 import { SecurityHeadersService } from './engines/security-headers.service';
 import { OauthEngineService } from './engines/oauth-engine.service';
 import { MagicLinkEngineService } from './engines/magic-link-engine.service';
+import { NativeIdTokenService } from './engines/native-id-token.service';
 import { AbacEngineService } from './engines/abac-engine.service';
 import { CaptchaProviderService } from './engines/captcha-provider.service';
 import { VirusScannerService } from './engines/virus-scanner.service';
@@ -43,6 +44,7 @@ import { PenTestChecklistService } from './engines/pen-test-checklist.service';
     SecurityHeadersService,
     OauthEngineService,
     MagicLinkEngineService,
+    NativeIdTokenService,
     AbacEngineService,
     CaptchaProviderService,
     VirusScannerService,
@@ -64,6 +66,7 @@ import { PenTestChecklistService } from './engines/pen-test-checklist.service';
     SecurityHeadersService,
     OauthEngineService,
     MagicLinkEngineService,
+    NativeIdTokenService,
     AbacEngineService,
     CaptchaProviderService,
     VirusScannerService,

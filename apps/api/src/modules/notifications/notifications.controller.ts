@@ -5,12 +5,44 @@ import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { NotificationsService } from './notifications.service';
+import { DeviceTokensService } from './device-tokens.service';
+import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+
+class RegisterDeviceDto {
+  /** Expo push token, e.g. ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx] */
+  @IsString()
+  @Matches(/^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$/, { message: 'expoPushToken must be an Expo push token' })
+  expoPushToken!: string;
+
+  @IsIn(['ios', 'android'])
+  platform!: 'ios' | 'android';
+
+  @IsOptional() @IsString() @MaxLength(128) deviceId?: string;
+  @IsOptional() @IsString() @MaxLength(32) appVersion?: string;
+  @IsOptional() @IsString() @MaxLength(16) locale?: string;
+}
 
 @ApiTags('notifications')
 @ApiBearerAuth()
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly devices: DeviceTokensService,
+  ) {}
+
+  // ── Push delivery targets (mobile) ───────────────────────────────────────
+  // Declared before the ':id' routes so "devices" is never parsed as an id.
+
+  @Post('devices')
+  registerDevice(@CurrentUser() user: JwtPayload, @Body() dto: RegisterDeviceDto) {
+    return this.devices.register(user.sub, dto);
+  }
+
+  @Delete('devices/:token')
+  unregisterDevice(@CurrentUser() user: JwtPayload, @Param('token') token: string) {
+    return this.devices.unregister(user.sub, token);
+  }
 
   @Get()
   list(

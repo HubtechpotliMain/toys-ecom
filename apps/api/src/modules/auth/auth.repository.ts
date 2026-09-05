@@ -144,6 +144,10 @@ export class AuthRepository {
       .limit(1);
   }
 
+  findSessionById(id: string) {
+    return this.db.select().from(sessions).where(eq(sessions.id, id)).limit(1);
+  }
+
   /**
    * Re-point an existing session at the refresh token that just replaced its
    * previous one, and extend it. Rotation used to INSERT a brand-new session

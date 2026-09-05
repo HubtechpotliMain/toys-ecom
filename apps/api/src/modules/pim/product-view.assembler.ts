@@ -165,6 +165,10 @@ export class ProductViewAssembler {
       sortOrder: m.sortOrder,
       url: m.url,
       alt: m.alt,
+      variants: m.variants,
+      width: m.width,
+      height: m.height,
+      blurHash: m.blurHash,
     }));
 
     const attributesView: ProductViewAttribute[] = attrValues.map((a) => {

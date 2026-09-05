@@ -5,6 +5,8 @@ import { NotificationsService } from './notifications.service';
 import { NotificationDispatchService } from './notification-dispatch.service';
 import { OrderNotificationService } from './order-notification.service';
 import { EmailQueueProcessorService } from './email-queue-processor.service';
+import { DeviceTokensService } from './device-tokens.service';
+import { PushSenderService } from './push-sender.service';
 import { OrdersModule } from '../orders/orders.module';
 import { AppConfigModule } from '../../config/config.module';
 
@@ -17,7 +19,15 @@ import { AppConfigModule } from '../../config/config.module';
     NotificationDispatchService,
     OrderNotificationService,
     EmailQueueProcessorService,
+    DeviceTokensService,
+    PushSenderService,
   ],
-  exports: [NotificationsService, NotificationDispatchService, OrderNotificationService],
+  exports: [
+    NotificationsService,
+    NotificationDispatchService,
+    OrderNotificationService,
+    DeviceTokensService,
+    PushSenderService,
+  ],
 })
 export class NotificationsModule {}

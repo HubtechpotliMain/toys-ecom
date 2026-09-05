@@ -14,6 +14,8 @@ import { AppConfigService } from '../../../config/config.service';
 import { AuthService } from '../../auth/auth.service';
 import { AuthRepository } from '../../auth/auth.repository';
 import { SecurityAuditGatewayService } from './security-audit-gateway.service';
+import type { SessionMeta } from '../../auth/auth-transport';
+import type { VerifiedIdentity } from './native-id-token.service';
 
 export const OAUTH_PROVIDERS = ['google', 'apple', 'facebook', 'github'] as const;
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
@@ -82,7 +84,7 @@ export class OauthEngineService {
         accessToken?: string;
         raw?: Record<string, unknown>;
       };
-      meta?: { ip?: string; userAgent?: string };
+      meta?: SessionMeta;
     },
   ) {
     let profile = input.profile;
@@ -104,6 +106,48 @@ export class OauthEngineService {
       throw new BadRequestException('OAuth profile incomplete');
     }
 
+    return this.linkAndIssue(provider, profile, input.meta ?? {}, 'oauth');
+  }
+
+  /**
+   * Native sign-in: the identity has already been proven by verifying the
+   * provider's ID token (NativeIdTokenService), so it goes straight to the
+   * same account-linking path the redirect flow uses. Only providers with a
+   * verifier are accepted, and the token verifier — not this method — is what
+   * rejects unverified emails.
+   */
+  async completeNativeOAuth(
+    provider: 'google' | 'apple',
+    identity: VerifiedIdentity,
+    meta: SessionMeta = {},
+  ) {
+    return this.linkAndIssue(
+      provider,
+      {
+        providerUserId: identity.providerUserId,
+        email: identity.email,
+        displayName: identity.displayName,
+        avatarUrl: identity.avatarUrl,
+        raw: identity.raw,
+      },
+      meta,
+      'oauth_native',
+    );
+  }
+
+  private async linkAndIssue(
+    provider: OAuthProvider,
+    profile: {
+      providerUserId: string;
+      email: string;
+      displayName?: string;
+      avatarUrl?: string;
+      accessToken?: string;
+      raw?: Record<string, unknown>;
+    },
+    meta: SessionMeta,
+    method: 'oauth' | 'oauth_native',
+  ) {
     const [existingIdentity] = await this.db
       .select()
       .from(oauthIdentities)
@@ -128,7 +172,7 @@ export class OauthEngineService {
             firstName: profile.displayName?.split(' ')[0] ?? 'User',
             lastName: profile.displayName?.split(' ').slice(1).join(' ') || provider,
           },
-          input.meta ?? {},
+          meta,
         );
         userId = created.user.id;
       }
@@ -158,14 +202,14 @@ export class OauthEngineService {
     const [user] = await this.authRepo.findUserById(userId);
     if (!user) throw new UnauthorizedException('User not found');
 
-    const session = await this.auth.issueSessionForUser(user, input.meta ?? {}, true); // 180-day refresh token
+    const session = await this.auth.issueSessionForUser(user, meta, true); // 180-day refresh token
     await this.audit.record({
       eventType: 'login_success',
       severity: 'info',
       actorType: 'customer',
       actorId: userId,
-      ipAddress: input.meta?.ip,
-      payload: { method: 'oauth', provider },
+      ipAddress: meta.ip,
+      payload: { method, provider, transport: session.transport, platform: meta.platform ?? 'web' },
     });
     return session;
   }

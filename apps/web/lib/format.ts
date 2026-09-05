@@ -62,3 +62,14 @@ export function variantLabel(attributes: Record<string, string>): string {
 export function cn(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
 }
+
+/**
+ * Human label for an order / fulfilment status code: "out_for_delivery" →
+ * "Out for delivery". Unknown codes fall back to the same transformation
+ * rather than leaking the raw enum to the customer.
+ */
+export function formatStatusLabel(status: string | null | undefined): string {
+  if (!status) return '';
+  const s = String(status).replace(/[_-]+/g, ' ').trim().toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

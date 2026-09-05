@@ -42,6 +42,7 @@
     "csv-parse": "^7.0.1",
     "csv-stringify": "^6.8.1",
     "drizzle-orm": "^0.45.2",
+    "expo-server-sdk": "^7.2.0",
     "helmet": "^8.0.0",
     "imghash": "^1.1.4",
     "ioredis": "^5.4.2",

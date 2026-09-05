@@ -20,6 +20,7 @@ import {
   ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
+  NativeOAuthDto,
   OtpSendDto,
   OtpVerifyDto,
   RefreshDto,
@@ -28,8 +29,10 @@ import {
 } from './auth.dto';
 import { AuthService } from './auth.service';
 import { AuthCookieService } from './auth-cookie.service';
+import { sessionMetaFromRequest, type SessionMeta } from './auth-transport';
 import { OauthEngineService, OAUTH_PROVIDERS, type OAuthProvider } from '../security/engines/oauth-engine.service';
 import { MagicLinkEngineService } from '../security/engines/magic-link-engine.service';
+import { NativeIdTokenService, NATIVE_OAUTH_PROVIDERS } from '../security/engines/native-id-token.service';
 import { IsEmail, IsObject, IsOptional, IsString } from 'class-validator';
 import { generateSecureToken } from '@repo/utils';
 
@@ -57,6 +60,18 @@ class OAuthCompleteDto {
   };
 }
 
+/**
+ * Customer authentication.
+ *
+ * Transport model (docs/mobile/01-mobile-architecture.md §6): every
+ * token-issuing route reads `X-Auth-Transport`. Absent or anything but
+ * `bearer` means `cookie` — the browser contract, unchanged: tokens in the
+ * body AND an HttpOnly refresh cookie + readable CSRF cookie. `bearer` is the
+ * native-app contract: tokens in the body only, no cookie ever set. Declaring
+ * `bearer` can only take a delivery channel away, so it is never verified and
+ * never consulted by any guard; `CsrfGuard` keeps deciding purely from the
+ * cookies actually present on a request.
+ */
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -65,7 +80,22 @@ export class AuthController {
     private readonly cookies: AuthCookieService,
     private readonly oauth: OauthEngineService,
     private readonly magicLink: MagicLinkEngineService,
+    private readonly nativeIdToken: NativeIdTokenService,
   ) {}
+
+  /** Cookie delivery only for cookie-transport sessions. */
+  private deliver(
+    res: Response,
+    result: { transport: 'cookie' | 'bearer'; refreshTtlMs: number; tokens: { refreshToken: string } },
+  ) {
+    if (result.transport === 'cookie') {
+      this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    }
+  }
+
+  private meta(req: Request, ip?: string): SessionMeta {
+    return sessionMetaFromRequest(req, ip);
+  }
 
   @Public()
   @Throttle({ default: { ttl: 60000, limit: 10 } })
@@ -76,8 +106,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.register(dto, { ip, userAgent: req.headers['user-agent'] });
-    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    const result = await this.auth.register(dto, this.meta(req, ip));
+    this.deliver(res, result);
     return result;
   }
 
@@ -90,8 +120,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.login(dto, { ip, userAgent: req.headers['user-agent'] });
-    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    const result = await this.auth.login(dto, this.meta(req, ip));
+    this.deliver(res, result);
     return result;
   }
 
@@ -102,11 +132,16 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token =
-      dto.refreshToken || (req.cookies?.[AuthCookieService.REFRESH_COOKIE] as string | undefined);
+    // Which channel the token actually arrived on — the service compares it
+    // with the channel the session was issued for (§6.3 rule 3).
+    const fromBody = dto.refreshToken;
+    const fromCookie = req.cookies?.[AuthCookieService.REFRESH_COOKIE] as string | undefined;
+    const token = fromBody || fromCookie;
     if (!token) throw new UnauthorizedException('Refresh token required');
-    const result = await this.auth.refresh(token);
-    this.cookies.setCustomerRefreshCookie(res, result.refreshToken, result.refreshTtlMs);
+    const result = await this.auth.refresh(token, fromBody ? 'body' : 'cookie');
+    if (result.transport === 'cookie') {
+      this.cookies.setCustomerRefreshCookie(res, result.refreshToken, result.refreshTtlMs);
+    }
     return result;
   }
 
@@ -120,7 +155,7 @@ export class AuthController {
   ) {
     const token =
       body.refreshToken || (req.cookies?.[AuthCookieService.REFRESH_COOKIE] as string | undefined);
-    
+
     // Explicitly require a token to log out a single session.
     // If we want to log out all sessions, we should use the logout-all endpoint.
     if (token) {
@@ -128,7 +163,7 @@ export class AuthController {
       this.cookies.clearCustomerCookies(res);
       return result;
     }
-    
+
     // Fallback if no token was provided but they want to log out
     this.cookies.clearCustomerCookies(res);
     return { message: 'Logged out successfully (client only)' };
@@ -175,8 +210,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.verifyLoginOtp(dto, { ip, userAgent: req.headers['user-agent'] });
-    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    const result = await this.auth.verifyLoginOtp(dto, this.meta(req, ip));
+    this.deliver(res, result);
     return result;
   }
 
@@ -247,9 +282,39 @@ export class AuthController {
     const result = await this.oauth.completeOAuth(provider as OAuthProvider, {
       code: dto.code,
       profile: dto.profile,
-      meta: { ip, userAgent: req.headers['user-agent'] },
+      meta: this.meta(req, ip),
     });
-    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    this.deliver(res, result);
+    return result;
+  }
+
+  /**
+   * Native sign-in (Google Sign-In / Sign in with Apple on a device).
+   *
+   * The app receives an ID token from the platform SDK and posts it here. The
+   * server verifies the signature against the provider's published keys and
+   * checks issuer, audience (the configured mobile client ids / bundle id)
+   * and expiry before treating a single claim as truth — the token itself is
+   * the proof, never a client-supplied profile.
+   */
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 20 } })
+  @Post('oauth/:provider/native')
+  async oauthNative(
+    @Param('provider') provider: string,
+    @Body() dto: NativeOAuthDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!(NATIVE_OAUTH_PROVIDERS as readonly string[]).includes(provider)) {
+      throw new UnauthorizedException('Unsupported native sign-in provider');
+    }
+    const verified = await this.nativeIdToken.verify(provider as 'google' | 'apple', dto.idToken, {
+      fullName: dto.fullName,
+    });
+    const result = await this.oauth.completeNativeOAuth(provider as 'google' | 'apple', verified, this.meta(req, ip));
+    this.deliver(res, result);
     return result;
   }
 
@@ -275,11 +340,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.magicLink.verifyLink(dto.email, dto.token, {
-      ip,
-      userAgent: req.headers['user-agent'],
-    });
-    this.cookies.setCustomerRefreshCookie(res, result.tokens.refreshToken, result.refreshTtlMs);
+    const result = await this.magicLink.verifyLink(dto.email, dto.token, this.meta(req, ip));
+    this.deliver(res, result);
     return result;
   }
 }

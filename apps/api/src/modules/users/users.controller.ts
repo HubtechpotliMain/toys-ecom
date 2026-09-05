@@ -28,6 +28,7 @@ class PreferencesDto {
   @IsOptional() @IsBoolean() notificationPush?: boolean;
   @IsOptional() @IsString() language?: string;
   @IsOptional() @IsBoolean() marketingEmail?: boolean;
+  @IsOptional() @IsBoolean() marketingPush?: boolean;
 }
 
 @ApiTags('users')

@@ -26,6 +26,7 @@ import {
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 import { MediaResolverService } from '../pim/media-resolver.service';
+import { cardThumbnail } from '../pim/media-resolver';
 
 /**
  * The exact columns a product card needs.
@@ -792,6 +793,10 @@ export class CatalogRepository {
           ? { id: category.id, name: category.name, slug: category.slug }
           : { id: p.categoryId ?? '', name: 'Category', slug: 'category' },
         thumbnailUrl: mediaByProduct.get(p.id)?.thumbnail ?? null,
+        thumbnail: cardThumbnail(
+          mediaByProduct.get(p.id)?.thumbnailVariants ?? {},
+          mediaByProduct.get(p.id)?.thumbnailBlurHash ?? null,
+        ),
         pricing: {
           sellingPrice: price,
           mrp: compare,
@@ -846,6 +851,7 @@ export class CatalogRepository {
       name: s.name,
       brand: s.brand,
       thumbnailUrl: s.thumbnailUrl,
+      thumbnail: s.thumbnail ?? null,
       pricing: s.pricing,
       inStock: s.inStock,
       flags: s.flags,

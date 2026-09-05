@@ -8,6 +8,8 @@ import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.s
 import { MarketingEventBusService } from '../marketing/events/marketing-event-bus.service';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { MediaResolverService } from '../pim/media-resolver.service';
+import { cardThumbnail } from '../pim/media-resolver';
+import type { CardThumbnail } from '@repo/types';
 
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
@@ -66,7 +68,7 @@ export class CartService {
       product: Awaited<ReturnType<CartRepository['getItems']>>[number]['product'];
     },
     inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
-    imageByProductId: Map<string, { url: string }>,
+    imageByProductId: Map<string, { url: string; thumbnail: CardThumbnail | null }>,
   ): CheckoutView {
     const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
     const img = imageByProductId.get(row.product.id) ?? null;
@@ -100,7 +102,7 @@ export class CartService {
   private async mapCartItem(
     row: Awaited<ReturnType<CartRepository['getItems']>>[number],
     inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
-    imageByProductId: Map<string, { url: string }>,
+    imageByProductId: Map<string, { url: string; thumbnail: CardThumbnail | null }>,
   ): Promise<CartItem> {
     const product = this.buildCheckoutView(row, inventoryByVariantId, imageByProductId);
     const price = parseMoney(product.pricing.sellingPrice);
@@ -120,7 +122,7 @@ export class CartService {
   private async mapSavedItem(
     row: Awaited<ReturnType<CartRepository['getSavedItems']>>[number],
     inventoryByVariantId: Map<string, { quantity: number; reservedQuantity: number; lowStockThreshold: number | null }>,
-    imageByProductId: Map<string, { url: string }>,
+    imageByProductId: Map<string, { url: string; thumbnail: CardThumbnail | null }>,
   ): Promise<SavedCartItem> {
     return {
       id: row.item.id,
@@ -225,9 +227,9 @@ export class CartService {
       inventories.map((i) => [i.variantId, { quantity: i.quantity, reservedQuantity: i.reservedQuantity, lowStockThreshold: i.lowStockThreshold ?? null }]),
     );
 
-    const imageByProductId = new Map<string, { url: string }>();
+    const imageByProductId = new Map<string, { url: string; thumbnail: CardThumbnail | null }>();
     for (const [productId, media] of mediaByProduct) {
-      if (media.thumbnail) imageByProductId.set(productId, { url: media.thumbnail });
+      if (media.thumbnail) imageByProductId.set(productId, { url: media.thumbnail, thumbnail: cardThumbnail(media.thumbnailVariants, media.thumbnailBlurHash) });
     }
 
     const items = await Promise.all(rows.map((r) => this.mapCartItem(r, inventoryByVariantId, imageByProductId)));
@@ -292,9 +294,9 @@ export class CartService {
     ]);
 
     const mediaMap = await this.mediaResolver.resolveMedia([row.product.id]);
-    const imageMap = new Map<string, { url: string }>();
+    const imageMap = new Map<string, { url: string; thumbnail: CardThumbnail | null }>();
     const media = mediaMap.get(row.product.id);
-    if (media?.thumbnail) imageMap.set(row.product.id, { url: media.thumbnail });
+    if (media?.thumbnail) imageMap.set(row.product.id, { url: media.thumbnail, thumbnail: cardThumbnail(media.thumbnailVariants, media.thumbnailBlurHash) });
 
     const ephemeralItem = await this.mapCartItem(
       { item: { quantity, id: 'buy-now', cartId: 'buy-now', variantId, createdAt: new Date(), updatedAt: new Date() }, ...row },

@@ -181,7 +181,9 @@ export class EmailService {
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
-    const resetUrl = `${this.config.apiUrl}/v1/auth/reset-password?token=${token}`;
+    // The API only exposes POST /auth/reset-password; the form lives on the
+    // storefront at /reset-password?token=… (apps/web ResetPasswordForm).
+    const resetUrl = `${this.config.webAppUrl}/reset-password?token=${encodeURIComponent(token)}`;
     await this.dispatch('password-reset', { to, resetUrl, subject: 'Reset your Khilona Junction password' });
   }
 

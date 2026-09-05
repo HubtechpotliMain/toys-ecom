@@ -104,6 +104,21 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // iOS Universal Links: Apple's CDN fetches this extension-less file
+        // and requires application/json. Android's assetlinks.json already
+        // gets the right type from its extension. Short cache so a signing
+        // fingerprint or team id change propagates within the hour.
+        source: '/.well-known/apple-app-site-association',
+        headers: [
+          { key: 'Content-Type', value: 'application/json' },
+          { key: 'Cache-Control', value: 'public, max-age=3600' },
+        ],
+      },
+      {
+        source: '/.well-known/assetlinks.json',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=3600' }],
+      },
+      {
         source: '/(.*\\.(?:avif|webp|png|jpg|jpeg|gif|svg|ico|woff2))',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },

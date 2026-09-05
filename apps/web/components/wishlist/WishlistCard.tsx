@@ -2,12 +2,10 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
-import { ShoppingCart, Trash2, Eye } from 'lucide-react';
+import { ShoppingCart, Trash2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Badge } from '@repo/ui/badge';
 import { RatingStars } from '@repo/ui/rating-stars';
-import { productCardHover } from '@repo/ui/motion';
 import type { WishlistItem } from '@repo/types';
 import { formatPrice, calculateDiscount } from '@/lib/format';
 import { WishlistPriceDropBadge } from './WishlistPriceDropBadge';
@@ -24,12 +22,7 @@ export function WishlistCard({ item, onMoveToCart, onRemove }: WishlistCardProps
   const discount = calculateDiscount(card.pricing.sellingPrice, card.pricing.compareAtPrice);
 
   return (
-    <motion.article
-      variants={productCardHover}
-      initial="rest"
-      whileHover="hover"
-      className="group flex flex-col overflow-hidden rounded-friendly border bg-card shadow-soft transition-shadow hover:shadow-lift"
-    >
+    <article className="group flex flex-col overflow-hidden rounded-friendly border bg-card shadow-soft transition-shadow hover:shadow-lift">
       <Link href={`/products/${card.slug}`} className="relative block aspect-square bg-muted">
         {card.thumbnailUrl ? (
           <Image
@@ -55,9 +48,9 @@ export function WishlistCard({ item, onMoveToCart, onRemove }: WishlistCardProps
         <WishlistPriceDropBadge item={item} className="absolute bottom-2 left-2" />
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
         {card.brand?.name && <p className="text-xs text-muted-foreground">{card.brand.name}</p>}
-        <Link href={`/products/${card.slug}`} className="font-medium leading-snug hover:text-primary">
+        <Link href={`/products/${card.slug}`} className="line-clamp-2 text-sm font-medium leading-snug hover:text-primary sm:text-base">
           {card.name}
         </Link>
         {card.averageRating != null && card.reviewCount > 0 && (
@@ -74,23 +67,16 @@ export function WishlistCard({ item, onMoveToCart, onRemove }: WishlistCardProps
             </span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Added {new Date(item.addedAt).toLocaleDateString('en-IN')}
-        </p>
         <div className="mt-auto flex gap-2 pt-2">
-          <Button size="sm" className="min-h-11 flex-1" disabled={!card.inStock} onClick={onMoveToCart}>
-            <ShoppingCart className="mr-1 h-4 w-4" /> Move to cart
+          <Button size="sm" className="min-h-11 min-w-0 flex-1 px-2 text-xs sm:text-sm" disabled={!card.inStock} onClick={onMoveToCart}>
+            <ShoppingCart className="mr-1 h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">{card.inStock ? 'Move to cart' : 'Out of stock'}</span>
           </Button>
-          <Button size="icon" variant="outline" className="min-h-11 min-w-11" asChild>
-            <Link href={`/products/${card.slug}`} aria-label="Quick view">
-              <Eye className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button size="icon" variant="outline" className="min-h-11 min-w-11" onClick={onRemove} aria-label="Remove">
-            <Trash2 className="h-4 w-4" />
+          <Button size="icon" variant="outline" className="min-h-11 min-w-11 shrink-0" onClick={onRemove} aria-label={`Remove ${card.name} from wishlist`}>
+            <Trash2 className="h-4 w-4" aria-hidden />
           </Button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

@@ -123,6 +123,21 @@ export const sessions = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     deviceFingerprint: varchar('device_fingerprint', { length: 255 }),
+    /**
+     * How this session's refresh token is delivered to the client.
+     *
+     * `cookie` (default) is the browser contract: the token also travels in an
+     * HttpOnly cookie and unsafe requests carrying that cookie must pass the
+     * CSRF double-submit check. `bearer` is the native-app contract: the token
+     * is returned only in the JSON body, no cookie is ever set, and a refresh
+     * for this session presented via the cookie fallback is refused. Fixed at
+     * issuance; never derived from a per-request claim.
+     */
+    transport: varchar('transport', { length: 10 }).notNull().default('cookie'),
+    /** Informational only (session list / attribution): ios | android | web. */
+    clientPlatform: varchar('client_platform', { length: 16 }),
+    /** Informational only: the app build that opened the session. */
+    appVersion: varchar('app_version', { length: 32 }),
     ...timestamps,
   },
   (table) => [

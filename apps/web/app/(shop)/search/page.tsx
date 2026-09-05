@@ -118,7 +118,14 @@ async function SearchResults({
     });
     const results = res.data;
     if (!results) {
-      return <EmptyState title="No results found" description={`No matches for "${query}"`} />;
+      return (
+        <EmptyState
+          title={`No results for "${query}"`}
+          description="Check the spelling, try a shorter word, or browse by category below."
+          actionLabel="Browse all categories"
+          actionHref="/categories"
+        />
+      );
     }
 
     return (
@@ -223,7 +230,12 @@ async function ZeroResultRecovery({ query, trending }: { query: string; trending
 
   return (
     <div className="space-y-8">
-      <EmptyState title="No results found" description={`No matches for "${query}"`} />
+      <EmptyState
+        title={`No results for "${query}"`}
+        description="Check the spelling, try a shorter word, or browse by category below."
+        actionLabel="Browse all categories"
+        actionHref="/categories"
+      />
       <section>
         <h2 className="mb-4 text-lg font-semibold">Explore by age</h2>
         <div className="flex flex-wrap gap-2">

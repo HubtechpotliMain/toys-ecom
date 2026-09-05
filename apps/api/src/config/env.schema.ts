@@ -128,6 +128,18 @@ export const envSchema = z.object({
    * grants anything to a role. Set to 'false' to curate the catalog by hand.
    */
   RBAC_SYNC_PERMISSIONS: z.string().optional(),
+  // ── Mobile app (docs/mobile/01-mobile-architecture.md §17) ──────────────
+  /** Google OAuth client ids the iOS / Android apps mint ID tokens for (comma-separated allowed). */
+  OAUTH_GOOGLE_IOS_CLIENT_ID: z.string().optional(),
+  OAUTH_GOOGLE_ANDROID_CLIENT_ID: z.string().optional(),
+  /** Sign in with Apple audience — the iOS bundle id (and Services id for web, if any). */
+  OAUTH_APPLE_BUNDLE_ID: z.string().optional(),
+  /** Lowest app build allowed to keep using the API; older builds are shown a forced-update screen. */
+  MOBILE_MIN_SUPPORTED_BUILD: z.coerce.number().int().min(0).default(0),
+  /** Newest build available in the stores (for the optional "update available" prompt). */
+  MOBILE_LATEST_BUILD: z.coerce.number().int().min(0).default(0),
+  MOBILE_ANDROID_STORE_URL: z.string().url().optional(),
+  MOBILE_IOS_STORE_URL: z.string().url().optional(),
   SENTRY_DSN: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),

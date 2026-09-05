@@ -13,6 +13,7 @@ import { AuthService } from '../../auth/auth.service';
 import { AuthRepository } from '../../auth/auth.repository';
 import { EmailService } from '../../auth/auth.helpers';
 import { SecurityAuditGatewayService } from './security-audit-gateway.service';
+import type { SessionMeta } from '../../auth/auth-transport';
 
 @Injectable()
 export class MagicLinkEngineService {
@@ -63,7 +64,7 @@ export class MagicLinkEngineService {
   async verifyLink(
     email: string,
     token: string,
-    meta?: { ip?: string; userAgent?: string },
+    meta?: SessionMeta,
   ) {
     const normalized = email.toLowerCase().trim();
     const tokenHash = hashToken(token);

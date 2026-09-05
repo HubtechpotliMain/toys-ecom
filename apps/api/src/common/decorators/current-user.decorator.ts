@@ -49,6 +49,21 @@ export const BrandId = createParamDecorator(
   },
 );
 
+/**
+ * Informational client attribution from `X-Client-Platform` (web | ios |
+ * android). Used for orders.channel, search/analytics source and the session
+ * list. It is deliberately NOT available to guards: nothing security-relevant
+ * may depend on a header any caller can set.
+ */
+export const ClientPlatform = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): 'web' | 'ios' | 'android' | undefined => {
+    const request = ctx.switchToHttp().getRequest<Request>();
+    const raw = request.headers['x-client-platform'];
+    const value = (Array.isArray(raw) ? raw[0] : raw)?.toString().trim().toLowerCase();
+    return value === 'ios' || value === 'android' || value === 'web' ? value : undefined;
+  },
+);
+
 export const ClientIp = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string | undefined => {
     const request = ctx.switchToHttp().getRequest<Request>();

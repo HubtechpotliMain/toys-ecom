@@ -44,6 +44,8 @@ export interface CustomerPreferences {
   notificationPush: boolean;
   language: string;
   marketingEmail?: boolean;
+  /** Consent for promotional push notifications (transactional pushes are unaffected). */
+  marketingPush?: boolean;
   currency?: string;
   theme?: string;
   accessibility?: Record<string, unknown>;

@@ -229,6 +229,7 @@ export class CheckoutService {
     userId: string | undefined,
     guestId: string | undefined,
     input: CreateOrderInput,
+    opts: { channel?: 'web' | 'ios' | 'android' } = {},
   ) {
     if (!userId && !input.guestEmail) {
       throw new BadRequestException('Guest email is required for guest checkout');
@@ -296,7 +297,7 @@ export class CheckoutService {
         paymentStatus: 'pending',
         fulfillmentStatus: 'unfulfilled',
         paymentMethod: input.paymentMethod ?? 'online',
-        channel: 'web',
+        channel: opts.channel ?? 'web',
         subtotal: totals.subtotal,
         discountAmount: totals.couponDiscount,
         shippingAmount: totals.shipping,

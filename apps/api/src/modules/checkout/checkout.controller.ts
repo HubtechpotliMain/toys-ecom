@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Post, Body } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public, OptionalAuth } from '../../common/decorators';
-import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
+import { ClientPlatform, CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CheckoutService } from './checkout.service';
 import { IsEmail, IsEnum, IsInt, IsObject, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
@@ -51,8 +51,9 @@ export class CheckoutController {
     @CurrentUser() user: JwtPayload | undefined,
     @GuestId() guestId: string | undefined,
     @Body() dto: CreateCheckoutOrderDto,
+    @ClientPlatform() platform?: 'web' | 'ios' | 'android',
   ) {
-    return this.checkout.createPendingOrder(user?.sub, guestId, dto as never);
+    return this.checkout.createPendingOrder(user?.sub, guestId, dto as never, { channel: platform ?? 'web' });
   }
 
   @Public()

@@ -1,3 +1,4 @@
+import type { CardThumbnail } from './media-variants';
 /**
  * Canonical ProductView contract + surface projections.
  *
@@ -222,6 +223,8 @@ export type SearchView = {
   brand: Pick<ProductViewBrand, 'id' | 'name' | 'slug'> | null;
   category: Pick<ProductViewCategory, 'id' | 'name' | 'slug'>;
   thumbnailUrl: string | null;
+  /** Card renditions of the thumbnail; null/absent when the DAM has none (use thumbnailUrl). */
+  thumbnail?: CardThumbnail | null;
   pricing: Pick<ProductViewPricing, 'sellingPrice' | 'mrp' | 'compareAtPrice' | 'currency' | 'discountPercent'>;
   inStock: boolean;
   flags: ProductView['general']['flags'];
@@ -239,7 +242,7 @@ export type SearchView = {
 };
 
 /** Card / rail / wishlist */
-export type CardView = Pick<SearchView, 'id' | 'slug' | 'name' | 'brand' | 'thumbnailUrl' | 'pricing' | 'inStock' | 'flags' | 'averageRating' | 'reviewCount'>;
+export type CardView = Pick<SearchView, 'id' | 'slug' | 'name' | 'brand' | 'thumbnailUrl' | 'thumbnail' | 'pricing' | 'inStock' | 'flags' | 'averageRating' | 'reviewCount'>;
 
 /** Cart / checkout line */
 export type CheckoutView = {
@@ -249,6 +252,8 @@ export type CheckoutView = {
   variantId: string;
   sku: string;
   thumbnailUrl: string | null;
+  /** Card renditions of the thumbnail; null/absent when the DAM has none (use thumbnailUrl). */
+  thumbnail?: CardThumbnail | null;
   pricing: Pick<ProductViewPricing, 'sellingPrice' | 'mrp' | 'compareAtPrice' | 'currency' | 'gstRate' | 'hsnCode'>;
   inventory: Pick<ProductViewInventory, 'inStock' | 'quantity' | 'minOrderQty' | 'maxOrderQty'>;
   weightGrams: number | null;

@@ -42,6 +42,8 @@ import { MarketingEventPublisher } from '../marketing/events/marketing-event.pub
 import { SecurityAuditGatewayService } from '../security/engines/security-audit-gateway.service';
 import { FraudEngineService } from '../security/engines/fraud-engine.service';
 import { BotProtectionService } from '../security/engines/bot-protection.service';
+import { DeviceTokensService } from '../notifications/device-tokens.service';
+import type { AuthTransport, SessionMeta } from './auth-transport';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -66,6 +68,9 @@ export class AuthService implements OnModuleInit {
     @Optional()
     @Inject(forwardRef(() => BotProtectionService))
     private readonly bot?: BotProtectionService,
+    @Optional()
+    @Inject(forwardRef(() => DeviceTokensService))
+    private readonly deviceTokens?: DeviceTokensService,
   ) {}
 
   async onModuleInit() {
@@ -84,9 +89,15 @@ export class AuthService implements OnModuleInit {
     return rememberMe ? REFRESH_TTL_REMEMBER_MS : REFRESH_TTL_MS;
   }
 
+  /**
+   * The transport a session is issued for is fixed here and never changes:
+   * `bearer` sessions get their refresh token in the JSON body only and no
+   * cookie is ever set for them; `cookie` sessions behave exactly as before.
+   * Rotation keeps the original session row, so the transport carries over.
+   */
   private async issueSession(
     user: { id: string; email: string; roleId: string },
-    meta: { ip?: string; userAgent?: string; deviceFingerprint?: string },
+    meta: SessionMeta,
     rememberMe?: boolean,
     /**
      * When this issuance is a rotation of an existing device session, pass that
@@ -110,11 +121,14 @@ export class AuthService implements OnModuleInit {
       tokenHash: issued.refreshTokenHash,
       expiresAt: refreshExpiry,
     });
+    let transport: AuthTransport = meta.transport ?? 'cookie';
     if (existingSessionId) {
       await this.repo.touchSession(existingSessionId, {
         refreshTokenId: rt!.id,
         expiresAt: refreshExpiry,
       });
+      const [existing] = await this.repo.findSessionById(existingSessionId);
+      transport = (existing?.transport as AuthTransport | undefined) ?? transport;
     } else {
       await this.repo.createSession({
         userId: user.id,
@@ -123,6 +137,9 @@ export class AuthService implements OnModuleInit {
         userAgent: meta.userAgent,
         deviceFingerprint: meta.deviceFingerprint,
         expiresAt: refreshExpiry,
+        transport,
+        clientPlatform: meta.platform ?? null,
+        appVersion: meta.appVersion ?? null,
       });
     }
     // Only a real sign-in updates lastLoginAt — a silent rotation is not a login.
@@ -140,6 +157,7 @@ export class AuthService implements OnModuleInit {
     }
     return {
       roleName,
+      transport,
       tokens: {
         accessToken: issued.accessToken,
         refreshToken: issued.refreshToken,
@@ -152,7 +170,7 @@ export class AuthService implements OnModuleInit {
   /** Public session issuance for OAuth / magic-link (no password). */
   async issueSessionForUser(
     user: { id: string; email: string; roleId: string; firstName?: string | null; lastName?: string | null },
-    meta: { ip?: string; userAgent?: string; deviceFingerprint?: string } = {},
+    meta: SessionMeta = {},
     rememberMe?: boolean,
   ) {
     const session = await this.issueSession(user, meta, rememberMe);
@@ -166,10 +184,11 @@ export class AuthService implements OnModuleInit {
       },
       tokens: session.tokens,
       refreshTtlMs: session.refreshTtlMs,
+      transport: session.transport,
     };
   }
 
-  async register(input: RegisterInput, meta: { ip?: string; userAgent?: string }) {
+  async register(input: RegisterInput, meta: SessionMeta) {
     const existing = await this.repo.findUserByEmail(input.email);
     if (existing.length) throw new ConflictException('Email already registered');
 
@@ -209,7 +228,7 @@ export class AuthService implements OnModuleInit {
         email: user!.email,
         firstName: user!.firstName,
         lastName: user!.lastName,
-        source: 'web',
+        source: meta.platform ?? 'web',
       },
     });
 
@@ -229,13 +248,11 @@ export class AuthService implements OnModuleInit {
       },
       tokens: session.tokens,
       refreshTtlMs: session.refreshTtlMs,
+      transport: session.transport,
     };
   }
 
-  async login(
-    input: LoginInput,
-    meta: { ip?: string; userAgent?: string; deviceFingerprint?: string },
-  ) {
+  async login(input: LoginInput, meta: SessionMeta) {
     const [user] = await this.repo.findUserByEmail(input.email);
     if (!user?.passwordHash) {
       await this.repo.logLogin({
@@ -315,7 +332,10 @@ export class AuthService implements OnModuleInit {
       });
     }
 
-    const session = await this.issueSession(user, meta, input.rememberMe);
+    // A native app never keeps a 7-day session: there is no shared-computer
+    // risk to trade against, and a silent weekly logout reads as a bug.
+    const rememberMe = input.rememberMe || meta.transport === 'bearer';
+    const session = await this.issueSession(user, meta, rememberMe);
     await this.repo.logLogin({
       userId: user.id,
       email: user.email,
@@ -330,6 +350,7 @@ export class AuthService implements OnModuleInit {
       actorId: user.id,
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
+      payload: { transport: session.transport, platform: meta.platform ?? 'web' },
     });
 
     return {
@@ -342,6 +363,7 @@ export class AuthService implements OnModuleInit {
       },
       tokens: session.tokens,
       refreshTtlMs: session.refreshTtlMs,
+      transport: session.transport,
     };
   }
 
@@ -379,10 +401,30 @@ export class AuthService implements OnModuleInit {
    * replay window, and only a token consumed outside that window (or revoked by
    * something other than rotation) is treated as genuine reuse.
    */
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string, presentedVia: 'body' | 'cookie' = 'body') {
     const tokenHash = hashToken(refreshToken);
     const [stored] = await this.repo.findRefreshTokenByHash(tokenHash);
     if (!stored) throw new UnauthorizedException('Invalid refresh token');
+
+    // The session's transport — not anything the request claims — decides
+    // which channel this token may arrive on. A bearer session's token is
+    // only ever handed out in a JSON body, so one arriving as a cookie was
+    // planted in a browser by someone who obtained it elsewhere. Treat it as
+    // theft: refuse, and revoke everything the user has, exactly as token
+    // reuse is handled. Checked before rotation so the planted token is
+    // never consumed as a legitimate refresh.
+    const [boundSession] = await this.repo.findSessionByRefreshTokenId(stored.id);
+    if (boundSession?.transport === 'bearer' && presentedVia === 'cookie') {
+      this.logger.warn(`Bearer-session refresh token presented via cookie for user ${stored.userId}`);
+      void this.securityAudit?.record({
+        eventType: 'refresh_transport_mismatch',
+        severity: 'high',
+        actorType: 'customer',
+        actorId: stored.userId,
+        payload: { sessionId: boundSession.id },
+      });
+      await this.denyAsReuse(stored.userId);
+    }
 
     // Expiry is checked before the revocation branch: an expired token is just
     // an expired session, never a security incident, and must not nuke a user's
@@ -425,12 +467,18 @@ export class AuthService implements OnModuleInit {
 
     // Carry the device's existing session forward rather than creating a new
     // one on every rotation (see issueSession's `existingSessionId`).
-    const [existingSession] = await this.repo.findSessionByRefreshTokenId(stored.id);
-    const session = await this.issueSession(user, {}, rememberMe, existingSession?.id);
+    const existingSession = boundSession;
+    const session = await this.issueSession(
+      user,
+      { transport: (existingSession?.transport as AuthTransport | undefined) ?? 'cookie' },
+      rememberMe,
+      existingSession?.id,
+    );
 
     return {
       ...session.tokens,
       refreshTtlMs: session.refreshTtlMs,
+      transport: session.transport,
     };
   }
 
@@ -458,6 +506,9 @@ export class AuthService implements OnModuleInit {
     } else {
       await this.repo.revokeAllUserTokens(userId);
       await this.repo.revokeAllSessions(userId);
+      // Every device is signed out, so none of them should keep receiving
+      // this account's pushes.
+      await this.deviceTokens?.revokeAllForUser(userId, 'logout_all');
     }
     return { message: 'Logged out successfully' };
   }
@@ -474,6 +525,7 @@ export class AuthService implements OnModuleInit {
     if (revokeOthers) {
       await this.repo.revokeAllUserTokens(userId);
       await this.repo.revokeAllSessions(userId);
+      await this.deviceTokens?.revokeAllForUser(userId, 'password_changed');
     }
     return { message: 'Password changed successfully' };
   }
@@ -529,7 +581,7 @@ export class AuthService implements OnModuleInit {
     return { message: 'OTP verified successfully', verified: true };
   }
 
-  async verifyLoginOtp(input: OtpVerifyInput, meta: { ip?: string; userAgent?: string; deviceFingerprint?: string }) {
+  async verifyLoginOtp(input: OtpVerifyInput, meta: SessionMeta) {
     const [otp] = await this.repo.findValidOtp(input.identifier, input.type);
     if (!otp) throw new BadRequestException('OTP expired or not found');
 
@@ -561,7 +613,7 @@ export class AuthService implements OnModuleInit {
       this.marketingEvents.emit({
         eventType: 'customer.registered',
         userId: user!.id,
-        payload: { email: user!.email, source: 'otp_login' },
+        payload: { email: user!.email, source: 'otp_login', platform: meta.platform ?? 'web' },
       });
     } else {
       if (!user.emailVerifiedAt) {
@@ -604,6 +656,7 @@ export class AuthService implements OnModuleInit {
       },
       tokens: session.tokens,
       refreshTtlMs: session.refreshTtlMs,
+      transport: session.transport,
     };
   }
 
@@ -631,6 +684,7 @@ export class AuthService implements OnModuleInit {
     await this.repo.updateUser(userId, { passwordHash, passwordChangedAt: new Date() });
     await this.repo.revokeAllUserTokens(userId);
     await this.repo.revokeAllSessions(userId);
+    await this.deviceTokens?.revokeAllForUser(userId, 'password_reset');
     if (dbToken) await this.repo.markPasswordResetUsed(dbToken.id);
     await this.redis.del(`password-reset:${input.token}`);
     return { message: 'Password reset successfully' };
@@ -656,6 +710,9 @@ export class AuthService implements OnModuleInit {
       ipAddress: s.ipAddress,
       userAgent: s.userAgent,
       deviceFingerprint: s.deviceFingerprint,
+      transport: (s.transport as AuthTransport) ?? 'cookie',
+      clientPlatform: s.clientPlatform ?? null,
+      appVersion: s.appVersion ?? null,
       lastActiveAt: s.lastActiveAt,
       expiresAt: s.expiresAt,
       createdAt: s.createdAt,

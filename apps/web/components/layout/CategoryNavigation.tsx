@@ -67,7 +67,7 @@ export function CategoryNavigation({ categories = [] }: { categories?: CategoryN
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex h-9 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
+                    'inline-flex h-10 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors lg:h-9',
                     active
                       ? 'border-surface-ink bg-surface-ink text-white'
                       : 'border-surface-ink/12 bg-white text-surface-ink',

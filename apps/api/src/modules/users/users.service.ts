@@ -163,6 +163,7 @@ export class UsersService {
       notificationPush: prefs!.notificationPush,
       language: prefs!.language,
       marketingEmail: prefs!.marketingEmail,
+      marketingPush: prefs!.marketingPush,
     };
   }
 
@@ -174,6 +175,7 @@ export class UsersService {
       notificationPush: data.notificationPush ?? existing.notificationPush,
       language: data.language ?? existing.language,
       marketingEmail: data.marketingEmail ?? existing.marketingEmail,
+      marketingPush: data.marketingPush ?? existing.marketingPush ?? false,
     });
     return {
       notificationEmail: updated!.notificationEmail,
@@ -181,6 +183,7 @@ export class UsersService {
       notificationPush: updated!.notificationPush,
       language: updated!.language,
       marketingEmail: updated!.marketingEmail,
+      marketingPush: updated!.marketingPush,
     };
   }
 

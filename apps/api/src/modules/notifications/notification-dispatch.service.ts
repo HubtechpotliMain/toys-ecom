@@ -13,6 +13,29 @@ import type { NotificationType } from '@repo/types';
 import { DRIZZLE } from '../../common/constants';
 import { RedisService } from '../../redis/redis.module';
 import { NotificationsRepository } from './notifications.repository';
+import { PushSenderService } from './push-sender.service';
+import { Optional } from '@nestjs/common';
+
+/**
+ * Service messages about something the customer already did (an order, a
+ * payment, a return). Delivered to every registered device regardless of the
+ * promotional-push preference — the same rule email follows.
+ */
+export const TRANSACTIONAL_PUSH_TYPES = new Set<string>([
+  'order_confirmed',
+  'payment_success',
+  'payment_failed',
+  'order_packed',
+  'order_shipped',
+  'out_for_delivery',
+  'delivered',
+  'order_cancelled',
+  'return_approved',
+  'refund_processed',
+  'refund_completed',
+  'account_security',
+  'password_changed',
+]);
 
 export interface DispatchPayload {
   userId: string;
@@ -31,6 +54,7 @@ export class NotificationDispatchService {
     private readonly repo: NotificationsRepository,
     private readonly redis: RedisService,
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
+    @Optional() private readonly pushSender?: PushSenderService,
   ) {}
 
   private get db() {
@@ -49,6 +73,7 @@ export class NotificationDispatchService {
         notificationSms: false,
         notificationWhatsapp: false,
         notificationPush: false,
+        marketingPush: false,
       }
     );
   }
@@ -93,14 +118,24 @@ export class NotificationDispatchService {
       });
     }
 
-    if (prefs.notificationPush) {
-      await this.db.insert(pushNotifications).values({
-        userId: payload.userId,
-        title: payload.title,
-        body: payload.message,
-        data: { type: payload.type, linkUrl: payload.linkUrl ?? null },
-        status: 'pending',
-      });
+    // Transactional pushes are service messages; promotional ones need the
+    // explicit marketing_push consent (notification_push alone keeps the
+    // legacy meaning of "I want pushes about my account").
+    const wantsPush = TRANSACTIONAL_PUSH_TYPES.has(String(payload.type))
+      ? true
+      : Boolean(prefs.notificationPush && (prefs as { marketingPush?: boolean }).marketingPush);
+    if (wantsPush) {
+      const [pushRow] = await this.db
+        .insert(pushNotifications)
+        .values({
+          userId: payload.userId,
+          title: payload.title,
+          body: payload.message,
+          data: { type: payload.type, linkUrl: payload.linkUrl ?? null, notificationId: row?.id ?? null },
+          status: 'pending',
+        })
+        .returning({ id: pushNotifications.id });
+      if (pushRow) await this.pushSender?.enqueue(pushRow.id, String(payload.type));
     }
 
     const unread = await this.repo.countUnread(payload.userId);

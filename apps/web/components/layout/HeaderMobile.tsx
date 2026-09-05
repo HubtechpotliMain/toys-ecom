@@ -45,7 +45,7 @@ export const HeaderMobileSearchBar = memo(function HeaderMobileSearchBar() {
   return (
     <div className="border-b border-mp-border bg-mp-surface-base px-mp-6 pb-2 pt-1.5 lg:hidden">
       <HeaderSearch className="h-11" />
-      <HeaderLocationButton className="mt-1.5 flex items-center gap-mp-2 text-mp-sm text-mp-text-secondary" />
+      <HeaderLocationButton className="-mb-1 mt-0.5 flex min-h-11 items-center gap-mp-2 text-mp-sm text-mp-text-secondary" />
     </div>
   );
 });

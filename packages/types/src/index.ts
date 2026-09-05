@@ -17,4 +17,5 @@ export * from './plm-intelligence';
 export * from './pim';
 export * from './product-view';
 export * from './variant-media';
+export * from './media-variants';
 export * from './dam';

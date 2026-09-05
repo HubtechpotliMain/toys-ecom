@@ -1,0 +1,35 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_APPLE_TEAM_ID.com.khilonajunction.app"],
+        "components": [
+          { "/": "/checkout/*", "exclude": true, "comment": "Never deep-link into payment" },
+          { "/": "/auth/*", "exclude": true },
+          { "/": "/login", "exclude": true },
+          { "/": "/register", "exclude": true },
+          { "/": "/api/*", "exclude": true },
+          { "/": "/preview/*", "exclude": true },
+          { "/": "/products/*" },
+          { "/": "/product/*" },
+          { "/": "/categories/*" },
+          { "/": "/category/*" },
+          { "/": "/brands/*" },
+          { "/": "/collections/*" },
+          { "/": "/explore/*" },
+          { "/": "/search", "?": { "q": "*" } },
+          { "/": "/account/orders" },
+          { "/": "/account/orders/*" },
+          { "/": "/wishlist" },
+          { "/": "/cart" },
+          { "/": "/track-order" },
+          { "/": "/pages/*" },
+          { "/": "/policies/*" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["REPLACE_WITH_APPLE_TEAM_ID.com.khilonajunction.app"]
+  }
+}

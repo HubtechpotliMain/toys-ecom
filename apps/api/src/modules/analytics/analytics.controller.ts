@@ -12,7 +12,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AdminOnly, Public, OptionalAuth, RequirePermissions } from '../../common/decorators';
-import { CurrentUser, type JwtPayload } from '../../common/decorators/current-user.decorator';
+import { ClientPlatform, CurrentUser, type JwtPayload } from '../../common/decorators/current-user.decorator';
 import { AnalyticsService } from './analytics.service';
 import { AnalyticsRepository } from './analytics.repository';
 import { AnalyticsEventGatewayService } from './events/analytics-event-gateway.service';
@@ -50,23 +50,31 @@ export class AnalyticsController {
   @Public()
   @OptionalAuth()
   @Post('analytics/events')
-  track(@Body() dto: TrackEventDto, @CurrentUser() user?: JwtPayload) {
+  track(
+    @Body() dto: TrackEventDto,
+    @CurrentUser() user?: JwtPayload,
+    @ClientPlatform() platform?: 'web' | 'ios' | 'android',
+  ) {
     return this.gateway.publish({
       ...dto,
       userId: dto.userId ?? user?.sub,
-      sourceModule: dto.sourceModule ?? 'web',
+      sourceModule: dto.sourceModule ?? platform ?? 'web',
     });
   }
 
   @Public()
   @OptionalAuth()
   @Post('analytics/events/batch')
-  trackBatch(@Body() dto: TrackEventBatchDto, @CurrentUser() user?: JwtPayload) {
+  trackBatch(
+    @Body() dto: TrackEventBatchDto,
+    @CurrentUser() user?: JwtPayload,
+    @ClientPlatform() platform?: 'web' | 'ios' | 'android',
+  ) {
     return this.gateway.publishBatch(
       dto.events.map((e) => ({
         ...e,
         userId: e.userId ?? user?.sub,
-        sourceModule: e.sourceModule ?? 'web',
+        sourceModule: e.sourceModule ?? platform ?? 'web',
       })),
     );
   }

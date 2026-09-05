@@ -96,6 +96,34 @@ export const pushNotifications = pgTable(
   ],
 );
 
+/**
+ * Push delivery targets. One row per Expo push token; a user with several
+ * devices has several rows. Tokens are revoked (not deleted) so a stale token
+ * that Expo later reports as `DeviceNotRegistered` can be audited. `user_id`
+ * is nullable for a future anonymous-promotions channel; v1 always sets it.
+ */
+export const deviceTokens = pgTable(
+  'device_tokens',
+  {
+    id: id(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    expoPushToken: varchar('expo_push_token', { length: 255 }).notNull().unique(),
+    platform: varchar('platform', { length: 16 }).notNull(),
+    /** Stable per-install identifier (expo-application) — never a secret. */
+    deviceId: varchar('device_id', { length: 255 }),
+    appVersion: varchar('app_version', { length: 32 }),
+    locale: varchar('locale', { length: 16 }),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_device_tokens_user').on(table.userId),
+    index('idx_device_tokens_device').on(table.deviceId),
+  ],
+);
+
 export const notificationTemplates = pgTable(
   'notification_templates',
   {

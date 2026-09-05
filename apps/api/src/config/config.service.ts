@@ -393,6 +393,37 @@ export class AppConfigService {
     return this.config.get('HTTP_REQUEST_TIMEOUT_MS', { infer: true });
   }
 
+  /** Audiences accepted for native ID-token sign-in. Client ids are public identifiers, not secrets. */
+  get nativeOAuth() {
+    const split = (v?: string) =>
+      (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    return {
+      googleClientIds: [
+        ...split(this.config.get('OAUTH_GOOGLE_IOS_CLIENT_ID', { infer: true })),
+        ...split(this.config.get('OAUTH_GOOGLE_ANDROID_CLIENT_ID', { infer: true })),
+        // The web client id is also accepted: Google's Android SDK issues ID
+        // tokens with the *web* client id as audience when configured that way.
+        ...split(this.config.get('OAUTH_GOOGLE_CLIENT_ID', { infer: true })),
+      ],
+      appleAudiences: [
+        ...split(this.config.get('OAUTH_APPLE_BUNDLE_ID', { infer: true })),
+        ...split(this.config.get('OAUTH_APPLE_CLIENT_ID', { infer: true })),
+      ],
+    };
+  }
+
+  get mobile() {
+    return {
+      minSupportedBuild: this.config.get('MOBILE_MIN_SUPPORTED_BUILD', { infer: true }) ?? 0,
+      latestBuild: this.config.get('MOBILE_LATEST_BUILD', { infer: true }) ?? 0,
+      androidStoreUrl: this.config.get('MOBILE_ANDROID_STORE_URL', { infer: true }) ?? null,
+      iosStoreUrl: this.config.get('MOBILE_IOS_STORE_URL', { infer: true }) ?? null,
+    };
+  }
+
   get oauth() {
     return {
       google: {

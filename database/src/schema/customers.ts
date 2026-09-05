@@ -26,6 +26,8 @@ export const customerPreferences = pgTable(
     notificationWhatsapp: boolean('notification_whatsapp').notNull().default(false),
     notificationPush: boolean('notification_push').notNull().default(false),
     marketingEmail: boolean('marketing_email').notNull().default(false),
+    /** Consent for promotional push. Transactional pushes never depend on it. */
+    marketingPush: boolean('marketing_push').notNull().default(false),
     language: varchar('language', { length: 10 }).notNull().default('en'),
     currency: varchar('currency', { length: 10 }).notNull().default('INR'),
     theme: varchar('theme', { length: 30 }).notNull().default('system'),
