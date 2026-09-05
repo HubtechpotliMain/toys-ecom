@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { META_PIXEL_ID, ensureFbq, fbqPageView } from '@/lib/meta-pixel';
+import { META_PIXEL_ID, ensureFbq, fbqPageView, ownsPixelLoader } from '@/lib/meta-pixel';
 
 /**
  * Boots the Meta Pixel (stub + loader + init + first PageView, see
@@ -22,10 +22,11 @@ export function MetaPixel() {
 
   useEffect(() => {
     if (first.current) {
-      first.current = false; // the bootstrap already sent the first PageView
+      first.current = false; // the first PageView is sent by whoever registered the pixel
       return;
     }
-    fbqPageView();
+    // GTM's Meta tag handles navigation PageViews when it owns the pixel.
+    if (ownsPixelLoader()) fbqPageView();
   }, [pathname, search]);
 
   if (!META_PIXEL_ID) return null;

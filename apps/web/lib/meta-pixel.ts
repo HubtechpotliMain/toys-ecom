@@ -1,23 +1,36 @@
 /**
  * Meta (Facebook) Pixel helpers for conversion ads.
  *
- * The pixel script itself is loaded by <MetaPixel /> in the root layout.
- * Everything here is a thin, safe wrapper: if the script has not loaded (or
- * was blocked by an ad blocker) every call is a no-op, so tracking can never
- * break the shopping flow.
- *
  * Events wired up (Meta standard events, names must match exactly):
  *   PageView          every route, including client-side navigations
  *   ViewContent       product page
  *   AddToCart         successful add-to-cart
  *   InitiateCheckout  checkout page opened with a non-empty cart
  *   Purchase          order confirmation page (deduplicated per order number)
+ *
+ * Loading strategy — why this is not the plain snippet:
+ * The site's Google Tag Manager container (GTM-TBS6L6VM) also carries a Meta
+ * Pixel tag for the same id. Verified on the live site: when React hydrated
+ * before GTM ran, our snippet's queue stub was replaced by GTM's own stub and
+ * every event we had queued (init, PageView, ViewContent) was discarded —
+ * product pages counted a single PageView. When GTM ran first (slow dev
+ * builds) everything counted. So this module never installs a queue stub of
+ * its own while another loader may still do so. It buffers events until the
+ * real fbevents.js is present (whoever loaded it), registers our pixel only
+ * if it is not already registered, and bootstraps the loader itself only if
+ * nothing has done so within a short grace period. Every call is a no-op
+ * when the script is blocked, so tracking can never break the shopping flow.
  */
 
 export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '1369075972066142';
 const CURRENCY = 'INR';
 const PURCHASED_KEY = 'kj_fbq_purchased_v1';
 const PENDING_ORDER_KEY = 'kj_fbq_pending_order_v1';
+/** How long to wait for another loader (GTM) before loading fbevents.js ourselves. */
+const BOOTSTRAP_GRACE_MS = 2500;
+/** Give up buffering after this long (blocked script, offline). */
+const READY_TIMEOUT_MS = 20_000;
+const POLL_MS = 100;
 
 type Fbq = ((...args: unknown[]) => void) & {
   loaded?: boolean;
@@ -25,53 +38,129 @@ type Fbq = ((...args: unknown[]) => void) & {
   queue?: unknown[];
   push?: Fbq;
   callMethod?: (...args: unknown[]) => void;
+  getState?: () => { pixels?: Array<{ id: string }> };
 };
 
-type FbWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __kjMetaPixelInit?: boolean };
+type FbWindow = Window & { fbq?: Fbq; _fbq?: Fbq };
 
-/**
- * Installs Meta's queue stub, loads fbevents.js and runs `init` + the first
- * `PageView` — exactly what the official snippet does, but callable from
- * anywhere and idempotent.
- *
- * Why not just the inline <Script>: with `afterInteractive` that snippet
- * runs AFTER hydration, while a product page's ViewContent effect runs AT
- * hydration. Verified on the live site: `fbq` was undefined at that moment,
- * the call was dropped, and only PageView was counted. Bootstrapping here
- * on first use means an early call is queued and flushed once the loader
- * arrives, never lost.
- */
-export function ensureFbq(): Fbq | null {
-  if (typeof window === 'undefined' || !META_PIXEL_ID) return null;
-  const w = window as unknown as FbWindow;
-  if (!w.fbq) {
-    const stub = function (this: unknown, ...args: unknown[]) {
-      if (stub.callMethod) stub.callMethod.apply(stub, args);
-      else stub.queue!.push(args);
-    } as Fbq;
-    stub.push = stub;
-    stub.loaded = true;
-    stub.version = '2.0';
-    stub.queue = [];
-    w.fbq = stub;
-    if (!w._fbq) w._fbq = stub;
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://connect.facebook.net/en_US/fbevents.js';
-    const first = document.getElementsByTagName('script')[0];
-    if (first?.parentNode) first.parentNode.insertBefore(s, first);
-    else document.head.appendChild(s);
-  }
-  if (!w.__kjMetaPixelInit) {
-    w.__kjMetaPixelInit = true;
-    w.fbq('init', META_PIXEL_ID);
-    w.fbq('track', 'PageView');
-  }
-  return w.fbq;
+function win(): FbWindow | null {
+  return typeof window === 'undefined' ? null : (window as unknown as FbWindow);
 }
 
-function fbq(): Fbq | null {
-  return ensureFbq();
+/** The real library, once fbevents.js has executed (the stub has no callMethod). */
+function loadedFbq(): Fbq | null {
+  const w = win();
+  const f = w?.fbq;
+  return f && typeof f.callMethod === 'function' ? f : null;
+}
+
+let pending: Array<(f: Fbq) => void> = [];
+let polling = false;
+let pollStarted = 0;
+let bootstrapped = false;
+let initialised = false;
+
+function ensureInit(f: Fbq): void {
+  if (initialised) return;
+  initialised = true;
+  const known = f.getState?.()?.pixels?.some((p) => p.id === META_PIXEL_ID) ?? false;
+  if (!known) {
+    f('init', META_PIXEL_ID);
+    // A loader we did not own (GTM) sends its own PageView; ours only when
+    // we registered the pixel ourselves.
+    f('track', 'PageView');
+  }
+}
+
+/** Official base snippet, only used when no other loader has appeared in time. */
+function bootstrapLoader(): void {
+  const w = win();
+  if (!w || bootstrapped || w.fbq) return;
+  bootstrapped = true;
+  const stub = function (this: unknown, ...args: unknown[]) {
+    if (stub.callMethod) stub.callMethod.apply(stub, args);
+    else stub.queue!.push(args);
+  } as Fbq;
+  stub.push = stub;
+  stub.loaded = true;
+  stub.version = '2.0';
+  stub.queue = [];
+  w.fbq = stub;
+  if (!w._fbq) w._fbq = stub;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+  const first = document.getElementsByTagName('script')[0];
+  if (first?.parentNode) first.parentNode.insertBefore(s, first);
+  else document.head.appendChild(s);
+}
+
+function flush(f: Fbq): void {
+  ensureInit(f);
+  const batch = pending;
+  pending = [];
+  for (const cb of batch) {
+    try {
+      cb(f);
+    } catch {
+      /* never let analytics throw into UI code */
+    }
+  }
+}
+
+/**
+ * True when this module loaded fbevents.js itself, i.e. no other tag
+ * (GTM) manages the pixel on this page. Route-change PageViews are only
+ * sent in that case — GTM's tag fires its own on navigation, and a second
+ * PageView per route would double the funnel numbers in Ads Manager.
+ */
+export function ownsPixelLoader(): boolean {
+  return bootstrapped;
+}
+
+function startPolling(): void {
+  if (polling || !win()) return;
+  polling = true;
+  pollStarted = Date.now();
+  const tick = () => {
+    const f = loadedFbq();
+    if (f) {
+      polling = false;
+      flush(f);
+      return;
+    }
+    const elapsed = Date.now() - pollStarted;
+    if (elapsed >= BOOTSTRAP_GRACE_MS) bootstrapLoader();
+    if (elapsed >= READY_TIMEOUT_MS) {
+      polling = false;
+      pending = [];
+      return;
+    }
+    setTimeout(tick, POLL_MS);
+  };
+  setTimeout(tick, POLL_MS);
+}
+
+/** Runs `cb` with the loaded pixel, now or as soon as it is available. */
+function withFbq(cb: (f: Fbq) => void): void {
+  if (!win() || !META_PIXEL_ID) return;
+  const f = loadedFbq();
+  if (f) {
+    ensureInit(f);
+    try {
+      cb(f);
+    } catch {
+      /* never let analytics throw into UI code */
+    }
+    return;
+  }
+  pending.push(cb);
+  startPolling();
+}
+
+/** Called once from the root layout; makes sure the pixel gets loaded even on pages that fire no event. */
+export function ensureFbq(): void {
+  withFbq(() => undefined);
 }
 
 function num(v: string | number | null | undefined): number {
@@ -80,14 +169,10 @@ function num(v: string | number | null | undefined): number {
 }
 
 export function fbqTrack(event: string, params?: Record<string, unknown>, eventId?: string): void {
-  const f = fbq();
-  if (!f) return;
-  try {
+  withFbq((f) => {
     if (eventId) f('track', event, params ?? {}, { eventID: eventId });
     else f('track', event, params ?? {});
-  } catch {
-    /* never let analytics throw into UI code */
-  }
+  });
 }
 
 export function fbqPageView(): void {
