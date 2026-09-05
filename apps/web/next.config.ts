@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+// Deployed alongside pnpm-lock.yaml sync (Sept 2026): Vercel skips lockfile-only commits as "not affected".
 
 // Next's Image Optimization API fetches and decodes (via sharp/libvips)
 // whatever URL matches `remotePatterns` — a wildcard hostname turns
