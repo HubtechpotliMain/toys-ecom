@@ -6,7 +6,7 @@ Nothing in this repository publishes automatically. Store submission is a manual
 
 | Step | Who | Command / place |
 |---|---|---|
-| Expo account + EAS project | you | `cd apps/mobile && npx eas init` → sets `EAS_PROJECT_ID`; add it as an EAS/GitHub variable and to `eas.json` `env` if desired |
+| Expo account + EAS project | done (2026-09-05) | linked to `@techpotli/khilona-junction` (id `13b832df-…`), owner and project id are in `app.config.ts` |
 | `EXPO_TOKEN` repository secret | you | Expo dashboard → Access tokens → GitHub → Settings → Secrets |
 | Apple Developer Program | you | enrol; note the **Team ID** |
 | Google Play Console | you | create the app `com.khilonajunction.app`; enable Play App Signing |
@@ -37,9 +37,7 @@ No Android SDK or Java is installed on the development machine, so the APK is pr
 
 ```bash
 cd apps/mobile
-npx eas-cli login                       # Expo account (one-time)
-npx eas-cli init                        # creates the EAS project, prints EAS_PROJECT_ID
-export EAS_PROJECT_ID=<printed id>      # PowerShell: $env:EAS_PROJECT_ID="<id>"
+npx eas-cli login                       # Expo account (one-time; done)
 npx eas-cli build --profile preview --platform android
 ```
 

@@ -25,6 +25,10 @@ const nameFor = (env: AppEnv) =>
 
 /** Integer build number used by the API's forced-update gate (MOBILE_MIN_SUPPORTED_BUILD). */
 const BUILD_NUMBER = Number(process.env.APP_BUILD_NUMBER ?? '1');
+
+/** EAS project (public identifier; linked with `eas init` to the techpotli account). */
+const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID ?? '13b832df-ea16-4ab4-b070-d8c88b34cf74';
+const EAS_OWNER = 'techpotli';
 const VERSION = '1.0.0';
 
 const defaults: Record<AppEnv, { apiUrl: string; webUrl: string }> = {
@@ -37,6 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: nameFor(APP_ENV),
   slug: 'khilona-junction',
+  owner: EAS_OWNER,
   version: VERSION,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -45,7 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   runtimeVersion: { policy: 'appVersion' },
   updates: {
     // EAS Update URL is derived from the project id once `eas init` has run.
-    ...(process.env.EAS_PROJECT_ID ? { url: `https://u.expo.dev/${process.env.EAS_PROJECT_ID}` } : {}),
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
     fallbackToCacheTimeout: 0,
     checkAutomatically: 'ON_LOAD',
   },
@@ -174,6 +179,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
     googleAndroidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?? '',
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
-    eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined,
+    eas: { projectId: EAS_PROJECT_ID },
   },
 });
