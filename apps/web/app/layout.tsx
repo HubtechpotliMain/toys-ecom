@@ -11,6 +11,8 @@ import { getSiteUrl } from '@/lib/format';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { homepageGraphJsonLd } from '@/lib/json-ld';
 import { StarSprite } from '@/components/products/card/StarSprite';
+import { MetaPixel } from '@/components/analytics/MetaPixel';
+import { Suspense } from 'react';
 
 const display = Manrope({
   subsets: ['latin'],
@@ -117,6 +119,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           />
         </noscript>
         <StarSprite />
+        {/* Meta Pixel (conversion ads). useSearchParams inside needs a Suspense boundary. */}
+        <Suspense fallback={null}>
+          <MetaPixel />
+        </Suspense>
         <Providers>
           <CartInitializer />
           <WebVitalsReporter />

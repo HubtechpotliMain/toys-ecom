@@ -6,6 +6,7 @@ import { ApiClientError } from '@/lib/api-client';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/common/Breadcrumbs';
 import { ProductPageLayout } from '@/components/products/pdp';
 import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker';
+import { MetaViewContent } from '@/components/analytics/MetaViewContent';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, faqJsonLd } from '@/lib/json-ld';
 import { productMeta, fallbackMeta } from '@/lib/seo-engine';
@@ -170,6 +171,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <div className="hidden lg:block">
           <Breadcrumbs items={breadcrumbItems} withJsonLd currentPath={`/products/${product.slug}`} />
         </div>
+        <MetaViewContent
+          id={product.id}
+          name={product.general.name}
+          price={product.pricing.sellingPrice}
+          category={category?.name ?? null}
+        />
         <RecentlyViewedTracker
           product={{
             id: product.id,

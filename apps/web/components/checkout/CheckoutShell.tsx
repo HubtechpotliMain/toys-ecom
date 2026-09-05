@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Badge } from '@repo/ui/badge';
 import { useCart } from '@/hooks/use-cart';
 import { useCheckout } from '@/hooks/use-checkout';
+import { cartSnapshot, fbqInitiateCheckout, rememberPendingOrder } from '@/lib/meta-pixel';
 import { checkoutApi, cartApi, accountApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { CheckoutProgress } from './CheckoutProgress';
@@ -50,6 +51,15 @@ export function CheckoutShell() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [addingNewAddress, setAddingNewAddress] = useState(false);
   const [saveNewAddress, setSaveNewAddress] = useState(true);
+
+  // Meta Pixel InitiateCheckout: once per checkout visit, as soon as the
+  // cart has loaded with at least one line.
+  const [initiateTracked, setInitiateTracked] = useState(false);
+  useEffect(() => {
+    if (initiateTracked || !cart || cart.items.length === 0) return;
+    fbqInitiateCheckout(cartSnapshot(cart));
+    setInitiateTracked(true);
+  }, [cart, initiateTracked]);
 
   const form = useForm<z.infer<typeof addressFormSchema>>({
     resolver: zodResolver(addressFormSchema),
@@ -212,6 +222,9 @@ export function CheckoutShell() {
     }
     if (checkout.step === 'review') {
       try {
+        // Snapshot for the Purchase event: the success page cannot read a
+        // guest's order back, and the cart is emptied once the order exists.
+        if (cart) rememberPendingOrder(cartSnapshot(cart));
         const result = await checkout.completeCheckout();
         if (result.type === 'cod' && result.order) {
           router.push(`/checkout/success?order=${result.order.orderNumber}`);

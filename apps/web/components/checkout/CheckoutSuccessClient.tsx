@@ -10,11 +10,34 @@ import { useSearchParams } from 'next/navigation';
 import { orderApi } from '@/lib/api';
 import type { OrderDetail } from '@/lib/api-types';
 import { formatPrice } from '@/lib/format';
+import { fbqPurchaseOnce, takePendingOrder } from '@/lib/meta-pixel';
 
 export function CheckoutSuccessClient() {
   const params = useSearchParams();
   const orderNumber = params.get('order');
   const [order, setOrder] = useState<OrderDetail | null>(null);
+
+  // Meta Pixel Purchase, once per order number. The value comes from the cart
+  // snapshot stashed at "Place order" (works for guests too); if that is
+  // missing (direct visit, storage cleared) the order detail below fills it
+  // in for signed-in shoppers.
+  useEffect(() => {
+    if (!orderNumber) return;
+    const pending = takePendingOrder();
+    if (pending) fbqPurchaseOnce(orderNumber, pending);
+  }, [orderNumber]);
+  useEffect(() => {
+    if (!orderNumber || !order) return;
+    fbqPurchaseOnce(orderNumber, {
+      value: Number(order.totalAmount) || 0,
+      numItems: order.items?.reduce((n, i) => n + (i.quantity ?? 0), 0) ?? 0,
+      // Order lines carry a slug/SKU snapshot rather than the product id; the
+      // stashed cart snapshot (above) is the authoritative source of ids.
+      contentIds: order.items?.map((i) => i.productSlug ?? i.variantSku) ?? [],
+      contents:
+        order.items?.map((i) => ({ id: i.productSlug ?? i.variantSku, quantity: i.quantity ?? 1, item_price: Number(i.unitPrice ?? 0) || 0 })) ?? [],
+    });
+  }, [orderNumber, order]);
 
   useEffect(() => {
     // Auth is via HttpOnly cookie attached by /api/proxy server-side.
