@@ -19,12 +19,59 @@ const CURRENCY = 'INR';
 const PURCHASED_KEY = 'kj_fbq_purchased_v1';
 const PENDING_ORDER_KEY = 'kj_fbq_pending_order_v1';
 
-type Fbq = ((...args: unknown[]) => void) & { loaded?: boolean };
+type Fbq = ((...args: unknown[]) => void) & {
+  loaded?: boolean;
+  version?: string;
+  queue?: unknown[];
+  push?: Fbq;
+  callMethod?: (...args: unknown[]) => void;
+};
+
+type FbWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __kjMetaPixelInit?: boolean };
+
+/**
+ * Installs Meta's queue stub, loads fbevents.js and runs `init` + the first
+ * `PageView` — exactly what the official snippet does, but callable from
+ * anywhere and idempotent.
+ *
+ * Why not just the inline <Script>: with `afterInteractive` that snippet
+ * runs AFTER hydration, while a product page's ViewContent effect runs AT
+ * hydration. Verified on the live site: `fbq` was undefined at that moment,
+ * the call was dropped, and only PageView was counted. Bootstrapping here
+ * on first use means an early call is queued and flushed once the loader
+ * arrives, never lost.
+ */
+export function ensureFbq(): Fbq | null {
+  if (typeof window === 'undefined' || !META_PIXEL_ID) return null;
+  const w = window as unknown as FbWindow;
+  if (!w.fbq) {
+    const stub = function (this: unknown, ...args: unknown[]) {
+      if (stub.callMethod) stub.callMethod.apply(stub, args);
+      else stub.queue!.push(args);
+    } as Fbq;
+    stub.push = stub;
+    stub.loaded = true;
+    stub.version = '2.0';
+    stub.queue = [];
+    w.fbq = stub;
+    if (!w._fbq) w._fbq = stub;
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    const first = document.getElementsByTagName('script')[0];
+    if (first?.parentNode) first.parentNode.insertBefore(s, first);
+    else document.head.appendChild(s);
+  }
+  if (!w.__kjMetaPixelInit) {
+    w.__kjMetaPixelInit = true;
+    w.fbq('init', META_PIXEL_ID);
+    w.fbq('track', 'PageView');
+  }
+  return w.fbq;
+}
 
 function fbq(): Fbq | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as { fbq?: Fbq };
-  return typeof w.fbq === 'function' ? w.fbq : null;
+  return ensureFbq();
 }
 
 function num(v: string | number | null | undefined): number {
