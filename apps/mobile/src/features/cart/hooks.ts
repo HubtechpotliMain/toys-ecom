@@ -5,7 +5,7 @@ import { STALE } from '@/core/api/query-client';
 import { analytics } from '@/core/analytics/analytics';
 import { errorMessage } from '@/core/api/errors';
 import { toast } from '@/core/ui';
-import { cartApi, type CartPreviewParams } from './api';
+import { cartApi } from './api';
 import { useAuthStore } from '@/features/auth/store';
 
 /** Cart is always fresh: prices/stock are server truth. */
@@ -23,15 +23,6 @@ export function useCart() {
 export function useCartCount() {
   const { data } = useCart();
   return data?.itemCount ?? 0;
-}
-
-export function useCartPreview(params: CartPreviewParams, enabled = true) {
-  return useQuery({
-    queryKey: qk.cart.preview(params as Record<string, unknown>),
-    queryFn: ({ signal }) => cartApi.preview(params, signal),
-    staleTime: STALE.none,
-    enabled,
-  });
 }
 
 /**

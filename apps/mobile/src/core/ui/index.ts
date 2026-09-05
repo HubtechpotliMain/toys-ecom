@@ -7,7 +7,7 @@ export { Skeleton, ProductCardSkeleton, LineSkeleton } from './Skeleton';
 export { Badge } from './Badge';
 export { Price } from './Price';
 export { Rating, StarRow } from './Rating';
-export { LoadingState, EmptyState, ErrorState, ScreenState } from './ScreenState';
+export { LoadingState, EmptyState, ErrorState } from './ScreenState';
 export { Field } from './Field';
 export { QuantitySelector } from './QuantitySelector';
 export { Sheet, type SheetHandle } from './Sheet';

@@ -4,16 +4,18 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { ProductViewVariant } from '@repo/types';
-import { Badge, Button, Card, Divider, ErrorState, IconButton, LineSkeleton, Price, Pressable, QuantitySelector, Skeleton, StarRow, Text, colors, radius, space } from '@/core/ui';
+import { Badge, Button, Card, Divider, ErrorState, IconButton, LineSkeleton, Price, Pressable, QuantitySelector, Skeleton, StarRow, Text, colors, radius, space, toast } from '@/core/ui';
 import { Header, Screen } from '@/core/ui/Screen';
 import { useProduct, useProductReviews } from '@/features/catalog/hooks';
 import { useAddToCart } from '@/features/cart/hooks';
 import { useToggleWishlist, useWishlist } from '@/features/wishlist/hooks';
 import { useCheckoutStore } from '@/features/checkout/store';
 import { ProductRail } from '@/features/catalog/components/ProductRail';
+import { toCards } from '@/features/catalog/adapters';
 import { Gallery } from './components/Gallery';
 import { VariantPicker } from './components/VariantPicker';
 import { formatAgeRange } from '@/core/utils/age';
+import { htmlToPlainText } from '@/core/utils/html';
 import { formatDate } from '@/core/utils/format';
 import { parseMoney } from '@/core/utils/money';
 import { webUrlFor } from '@/core/linking/routes';
@@ -22,7 +24,7 @@ import { analytics } from '@/core/analytics/analytics';
 const MAX_QTY = 10;
 
 export const ProductScreen = memo(function ProductScreen() {
-  const { slug, wish } = useLocalSearchParams<{ slug: string; wish?: string }>();
+  const { slug } = useLocalSearchParams<{ slug: string }>();
   const key = String(slug ?? '');
   const insets = useSafeAreaInsets();
   const query = useProduct(key);
@@ -47,11 +49,6 @@ export const ProductScreen = memo(function ProductScreen() {
     if (product) analytics.track('product_view', { productId: product.id, slug: product.slug, categoryId: product.general.category?.id, brandId: product.general.brand?.id, value: parseMoney(product.pricing.sellingPrice), currency: 'INR' });
   }, [product?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Arrived from a card's heart tap: save the default variant once.
-  useEffect(() => {
-    if (wish === '1' && selected && !wishlistItem && !toggleWishlist.isPending) toggleWishlist.mutate({ variantId: selected.id, productId: product?.id });
-  }, [wish, selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const media = useMemo(() => {
     if (!product) return [];
     const forVariant = selected?.images?.length ? selected.images : [];
@@ -65,7 +62,7 @@ export const ProductScreen = memo(function ProductScreen() {
     if (!selected || !product) return;
     addToCart.mutate(
       { variantId: selected.id, quantity: qty, productId: product.id, slug: product.slug, value: parseMoney(selected.pricing.sellingPrice) * qty },
-      { onSuccess: () => router.push('/(tabs)/cart') },
+      { onSuccess: () => toast.success('Added to cart', { label: 'View cart', onPress: () => router.push('/(tabs)/cart') }) },
     );
   }, [addToCart, product, qty, selected]);
 
@@ -105,6 +102,13 @@ export const ProductScreen = memo(function ProductScreen() {
   const age = formatAgeRange(g.ageMin, g.ageMax);
   const pricing = selected?.pricing ?? product.pricing;
   const summary = product.reviews?.summary;
+  const description = htmlToPlainText(g.description ?? g.shortDescription ?? '');
+  const rails = {
+    together: toCards(product.recommendations?.frequentlyBoughtTogether),
+    accessories: toCards(product.recommendations?.accessories),
+    related: toCards(product.recommendations?.related),
+    ageProgression: toCards(product.recommendations?.ageProgression),
+  };
   const specs = [...(product.specifications ?? []).map((s) => ({ key: s.key, value: s.value })), ...(product.attributes ?? []).filter((a) => a.value != null && a.value !== '').map((a) => ({ key: a.label, value: `${String(a.value)}${a.unit ? ` ${a.unit}` : ''}` }))];
 
   return (
@@ -194,9 +198,9 @@ export const ProductScreen = memo(function ProductScreen() {
               About this toy
             </Text>
             <Text variant="bodyMd" color={colors.textSecondary} numberOfLines={expanded ? undefined : 5}>
-              {(g.description ?? g.shortDescription ?? '').replace(/<[^>]+>/g, '')}
+              {description}
             </Text>
-            {(g.description ?? '').length > 280 ? (
+            {description.length > 280 ? (
               <Pressable accessibilityRole="button" accessibilityLabel={expanded ? 'Show less' : 'Read more'} onPress={() => setExpanded((e) => !e)}>
                 <Text variant="bodySm" weight="semibold" color={colors.brandDark}>
                   {expanded ? 'Show less' : 'Read more'}
@@ -258,9 +262,10 @@ export const ProductScreen = memo(function ProductScreen() {
           </View>
         ) : null}
 
-        <ProductRail title="Frequently bought together" products={product.recommendations?.frequentlyBoughtTogether as never} />
-        <ProductRail title="You may also like" products={product.recommendations?.related as never} />
-        <ProductRail title={`More from ${g.brand?.name ?? 'this brand'}`} products={product.recommendations?.sameBrand as never} />
+        <ProductRail title="Frequently bought together" products={rails.together} />
+        <ProductRail title="Complete the set" products={rails.accessories} />
+        <ProductRail title="You may also like" products={rails.related} />
+        <ProductRail title="Next step up" subtitle="For when they're ready for more" products={rails.ageProgression} />
         <ProductRail title="Recently viewed" products={query.data?.recentlyViewed} />
       </ScrollView>
 

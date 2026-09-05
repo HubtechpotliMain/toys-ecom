@@ -8,6 +8,8 @@ import { HeaderMobileTopBar, HeaderMobileSearchBar } from '@/components/layout/H
 import { MobileInnerHeader } from '@/components/layout/MobileInnerHeader';
 import { PromoStrip } from '@/components/layout/PromoStrip';
 import { LocationAutoPrefill } from '@/components/layout/LocationAutoPrefill';
+import { CategoryNavigation } from '@/components/layout/CategoryNavigation';
+import { isHomePathname } from '@/lib/is-homepage';
 
 /**
  * The mega-menu tree and the mobile nav render on the homepage only, but they
@@ -21,10 +23,6 @@ import { LocationAutoPrefill } from '@/components/layout/LocationAutoPrefill';
  * ssr: false because none of this is in the initial paint — the mega menu opens
  * on hover or tap, and the mobile nav on a button press.
  */
-const CategoryNavigation = dynamic(
-  () => import('@/components/layout/CategoryNavigation').then((m) => m.CategoryNavigation),
-  { ssr: false },
-);
 const MobileNavHost = dynamic(
   () => import('@/components/layout/mobile-nav/MobileNavHost').then((m) => m.MobileNavHost),
   { ssr: false },
@@ -60,7 +58,7 @@ import type { CategoryNode } from '@/lib/api-types';
 export function Header({ categories = [] }: { categories?: CategoryNode[] }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  const isHomepage = pathname === '/';
+  const isHomepage = isHomePathname(pathname);
 
   return (
     <>

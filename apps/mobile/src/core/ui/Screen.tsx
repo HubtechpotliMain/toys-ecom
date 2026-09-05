@@ -28,6 +28,11 @@ export const Header = memo(function Header({ title, subtitle, back = true, right
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="arrow-back" size={24} color={colors.text} />
           </Pressable>
+        ) : back ? (
+          // Opened from a deep link or notification with no history: offer Home instead of a dead end.
+          <Pressable accessibilityRole="button" accessibilityLabel="Go to Home" onPress={() => router.replace('/(tabs)')} style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="home-outline" size={22} color={colors.text} />
+          </Pressable>
         ) : (
           <View style={{ width: space[2] }} />
         ))}

@@ -4,8 +4,12 @@ import { isApiClientError } from './errors';
 import { kv } from '@/core/storage/mmkv';
 import { env } from '@/core/config/env';
 
-/** Query keys whose data is safe and useful to keep across launches. */
-const PERSISTED_ROOTS = new Set(['home', 'categories', 'products', 'product', 'collections', 'brands', 'discovery', 'orders', 'settings']);
+/**
+ * Query keys whose data is safe and useful to keep across launches. Only
+ * public catalogue data: nothing user-scoped (orders, addresses, cart) is
+ * written to disk, so the MMKV file never holds personal data at rest.
+ */
+const PERSISTED_ROOTS = new Set(['home', 'categories', 'products', 'product', 'collections', 'brands', 'discovery', 'settings']);
 
 export const STALE = {
   none: 0,
@@ -37,7 +41,9 @@ export function createQueryClient() {
       },
       mutations: {
         retry: false,
-        networkMode: 'online',
+        // Fail fast while offline (a clear toast) instead of silently queuing
+        // a cart write to fire whenever the network returns.
+        networkMode: 'always',
       },
     },
   });

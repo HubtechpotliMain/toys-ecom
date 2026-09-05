@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { AppImage, ErrorState, Pressable, Skeleton, Text, colors, radius, space } from '@/core/ui';
+import { AppImage, EmptyState, ErrorState, Pressable, Skeleton, Text, colors, radius, space } from '@/core/ui';
 import { Header, Screen } from '@/core/ui/Screen';
 import { useCategoryTree, useDiscoveryNav } from '@/features/catalog/hooks';
 import type { CategoryTreeNode } from '@/core/api/types';
@@ -82,7 +82,7 @@ export default function CategoriesTab() {
               </View>
             ) : null
           }
-          ListEmptyComponent={<ErrorState error={new Error('empty')} title="No categories yet" />}
+          ListEmptyComponent={<EmptyState title="No categories yet" message="Pull down to refresh." icon="grid-outline" />}
         />
       )}
     </Screen>

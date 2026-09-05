@@ -77,10 +77,13 @@ export function CookieConsentBanner() {
   if (!visible) return null;
 
   return (
+    // z-toast and a bottom offset on phones: the banner used to sit at z-100 /
+    // bottom-0, underneath the sticky cart and checkout bars (z-sticky) and the
+    // bottom nav, so on those pages its buttons could not be tapped at all.
     <div
       role="dialog"
       aria-label="Cookie consent"
-      className="fixed inset-x-0 bottom-0 z-[100] border-t border-stone-200 bg-stone-50/95 p-4 shadow-lg backdrop-blur sm:p-5"
+      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-toast border-t border-stone-200 bg-stone-50/95 p-4 shadow-lg backdrop-blur sm:p-5 lg:bottom-0"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-2xl">

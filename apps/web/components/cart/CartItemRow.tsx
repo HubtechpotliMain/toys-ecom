@@ -149,7 +149,8 @@ export function CartItemRow({ item, onUpdate, onRemove, onSaveForLater, compact 
                 className={cn(iconBtn, 'h-11 gap-1.5 px-2.5 text-xs font-medium hover:text-foreground sm:h-9')}
               >
                 <Bookmark className="h-3.5 w-3.5" aria-hidden />
-                <span>Save for later</span>
+                <span className="hidden min-[360px]:inline">Save for later</span>
+                <span className="min-[360px]:hidden">Save</span>
               </button>
             ) : null}
             <button

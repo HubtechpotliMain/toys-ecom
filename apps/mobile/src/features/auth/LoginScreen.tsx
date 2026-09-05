@@ -3,30 +3,18 @@ import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'rea
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Button, Field, Pressable, Text, colors, space, toast } from '@/core/ui';
+import { Button, Field, Pressable, Text, colors, space } from '@/core/ui';
 import { Header, Screen } from '@/core/ui/Screen';
 import { errorMessage, isApiClientError } from '@/core/api/errors';
 import { authApi } from './api';
 import { useAuthStore } from './store';
 import { appleSignInAvailable, googleSignInAvailable, signInWithApple, signInWithGoogle, SocialSignInCancelled } from './social';
+import { finishLogin } from './navigation';
 import { analytics } from '@/core/analytics/analytics';
 
 type Mode = 'otp' | 'password';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function finishLogin() {
-  const pending = useAuthStore.getState().pendingRedirect;
-  useAuthStore.getState().setPendingRedirect(null);
-  if (router.canGoBack()) router.back();
-  if (pending) {
-    try {
-      const target = JSON.parse(pending) as { pathname: string; params?: Record<string, string> };
-      setTimeout(() => router.push(target as never), 50);
-    } catch {
-      /* ignore malformed redirect */
-    }
-  }
-}
 
 /**
  * Sign in. Email OTP first (the web's primary path); password and native
@@ -199,9 +187,3 @@ export const LoginScreen = memo(function LoginScreen() {
     </Screen>
   );
 });
-
-export function useToastOnce(message: string) {
-  useEffect(() => {
-    toast.info(message);
-  }, [message]);
-}

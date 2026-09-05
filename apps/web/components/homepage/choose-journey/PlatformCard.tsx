@@ -30,7 +30,7 @@ export const PlatformCard = memo(function PlatformCard({
           alt={platform.alt}
           width={1024}
           height={1536}
-          quality={100}
+
           loading="lazy"
           className="h-full w-full object-contain"
           sizes="(min-width: 1280px) 24vw, (min-width: 1024px) 26vw, (min-width: 768px) 45vw, calc(100vw - 2rem)"

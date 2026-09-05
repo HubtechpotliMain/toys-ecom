@@ -12,7 +12,8 @@ import { openCashfreeCheckout } from './cashfree';
 import { initialPaymentState, isPaymentBusy, paymentReducer, VERIFY_INTERVAL_MS, type PaymentEvent, type PaymentState } from './machine';
 
 interface StartArgs {
-  buildOrder: () => CreateOrderInput;
+  /** Builds the order payload. Not called when a pending order already exists. */
+  buildOrder?: () => CreateOrderInput;
   guestEmail?: string;
   /** COD skips Cashfree entirely. */
   method: 'online' | 'cod';
@@ -26,7 +27,7 @@ interface StartArgs {
  * busy; the SDK callback never marks success; success/failure come only from
  * `/payments/verify` (which itself reads Cashfree + the atomic capture claim);
  * a closed modal verifies once and reports "not completed", never "failed";
- * the app resumes at verification after being killed mid-payment.
+ * the app resumes at the saved order after being killed mid-payment.
  */
 export function usePayment() {
   const [state, setState] = useState<PaymentState>(initialPaymentState);
@@ -38,6 +39,7 @@ export function usePayment() {
   const checkout = useCheckoutStore();
   const cancelled = useRef(false);
   const guestEmailRef = useRef<string | undefined>(undefined);
+  const checkedOrderRef = useRef<string | null>(null);
 
   useEffect(() => () => void (cancelled.current = true), []);
 
@@ -92,6 +94,9 @@ export function usePayment() {
       analytics.track('payment_cancelled', { orderId: state.orderId ?? undefined });
     } else if (state.phase === 'pendingUnresolved') {
       invalidate();
+    } else if (state.phase === 'alreadyPaid') {
+      checkout.reset();
+      invalidate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase]);
@@ -113,14 +118,18 @@ export function usePayment() {
       let orderId = stateRef.current.orderId ?? checkout.orderId;
       let orderNumber = stateRef.current.orderNumber ?? checkout.orderNumber;
 
-      // 1. Order (idempotent by key). Skipped when resuming an existing one.
+      // 1. Order (idempotent by key). Skipped when a pending order already exists.
       if (!orderId) {
+        if (!buildOrder) {
+          send({ type: 'ORDER_FAILED', message: 'Please review your delivery details.', retryable: false });
+          return;
+        }
         analytics.track('begin_checkout', { value: amount, currency: 'INR', method });
         try {
           const order = await checkoutApi.createOrder(buildOrder());
           orderId = order.id;
           orderNumber = order.orderNumber;
-          checkout.markOrderCreated(order.id, order.orderNumber);
+          checkout.markOrderCreated(order.id, order.orderNumber, { total: order.totalAmount, itemCount: order.items?.length ?? null });
           send({ type: 'ORDER_CREATED', orderId: order.id, orderNumber: order.orderNumber });
         } catch (err) {
           const retryable = isApiClientError(err) ? err.isOffline || err.isServerError : true;
@@ -141,7 +150,9 @@ export function usePayment() {
           send({ type: 'SDK_VERIFY' });
           send({ type: 'VERIFY_RESULT', result: { status: 'captured', orderId, orderNumber: orderNumber ?? '', paymentStatus: 'captured' } });
         } catch (err) {
-          send({ type: 'SESSION_FAILED', message: isApiClientError(err) ? err.userMessage : 'Could not confirm the order.', retryable: true });
+          const message = isApiClientError(err) ? err.userMessage : 'Could not confirm the order.';
+          const retryable = isApiClientError(err) ? err.isOffline || err.isServerError : true;
+          send({ type: 'SESSION_FAILED', message, retryable });
         }
         return;
       }
@@ -171,7 +182,32 @@ export function usePayment() {
     [checkout, send, verifyLoop],
   );
 
-  /** Restart after a cold start when an order was created but never settled. */
+  /**
+   * Re-entry with a saved order (cold start, "Complete payment" from My
+   * Orders): a single verify. Paid meanwhile → success screen; otherwise the
+   * machine stays idle and the screen offers Pay for the saved order.
+   */
+  const checkExistingOrder = useCallback(
+    async (orderId: string, orderNumber: string | null, guestEmail?: string) => {
+      if (checkedOrderRef.current === orderId || isPaymentBusy(stateRef.current.phase)) return;
+      checkedOrderRef.current = orderId;
+      guestEmailRef.current = guestEmail;
+      try {
+        const result = await paymentsApi.verify(orderId, guestEmail);
+        if (cancelled.current) return;
+        if (result.paymentStatus === 'captured' || result.status === 'captured') {
+          send({ type: 'RESUME', orderId, orderNumber });
+          send({ type: 'VERIFY_RESULT', result });
+        }
+      } catch (err) {
+        // 404 = no attempt yet; network = decide later. Either way the shopper can pay.
+        logger.debug('payment.check.skipped', { code: isApiClientError(err) ? err.code : undefined });
+      }
+    },
+    [send],
+  );
+
+  /** Full resume through the machine (one verify, then success or "not completed"). */
   const resume = useCallback(
     async (orderId: string, orderNumber: string | null, guestEmail?: string) => {
       guestEmailRef.current = guestEmail;
@@ -183,5 +219,5 @@ export function usePayment() {
 
   const retry = useCallback(() => send({ type: 'RETRY' }), [send]);
 
-  return { state, start, resume, retry, busy: isPaymentBusy(state.phase) };
+  return { state, start, resume, checkExistingOrder, retry, busy: isPaymentBusy(state.phase) };
 }

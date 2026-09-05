@@ -184,7 +184,9 @@ export class CmsService {
       ...config,
       categories: rows.map((row) => ({
         ...row,
-        subcategories: subcategoriesByCategory.get(row.id) ?? [],
+        // Names are admin-entered; trailing spaces were reaching the storefront chips.
+        name: row.name.trim(),
+        subcategories: (subcategoriesByCategory.get(row.id) ?? []).map((sub) => ({ ...sub, name: sub.name.trim() })),
       })),
     };
   }

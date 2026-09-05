@@ -25,6 +25,8 @@ type Errors = Partial<Record<keyof AddressFormValues, string>>;
 
 interface AddressFormProps {
   initial?: Partial<AddressEntity> | null;
+  /** Prefills the guest email field (guest checkout re-edit). */
+  initialEmail?: string;
   requireEmail?: boolean;
   submitLabel?: string;
   busy?: boolean;
@@ -36,7 +38,7 @@ interface AddressFormProps {
  * Address form with PIN-code auto-fill (city/state from /checkout/pincode),
  * India-only validation matching the API's DTO, and keyboard-aware layout.
  */
-export const AddressForm = memo(function AddressForm({ initial, requireEmail = false, submitLabel = 'Save address', busy, onSubmit, showDefaultToggle = true }: AddressFormProps) {
+export const AddressForm = memo(function AddressForm({ initial, initialEmail = '', requireEmail = false, submitLabel = 'Save address', busy, onSubmit, showDefaultToggle = true }: AddressFormProps) {
   const [values, setValues] = useState<AddressFormValues>({
     fullName: initial?.fullName ?? '',
     phone: initial?.phone ?? '',
@@ -45,7 +47,7 @@ export const AddressForm = memo(function AddressForm({ initial, requireEmail = f
     city: initial?.city ?? '',
     state: initial?.state ?? '',
     postalCode: initial?.postalCode ?? '',
-    email: '',
+    email: initialEmail,
   });
   const [isDefault, setIsDefault] = useState(Boolean(initial?.isDefault));
   const [errors, setErrors] = useState<Errors>({});

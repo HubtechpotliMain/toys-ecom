@@ -7,7 +7,7 @@ import { useCmsPage, useFaqs } from '@/features/account/hooks';
 import { contentApi } from '@/features/account/api';
 import { env } from '@/core/config/env';
 import { errorMessage } from '@/core/api/errors';
-import { htmlToPlainBlocks } from '@/core/utils/html';
+import { htmlToPlainBlocks, htmlToPlainText } from '@/core/utils/html';
 
 /** CMS pages rendered natively (plain-text blocks); FAQ and contact have dedicated layouts. */
 export default function CmsPageRoute() {
@@ -61,7 +61,7 @@ function FaqScreen() {
                 </Text>
                 {open === f.id ? (
                   <Text variant="bodySm" color={colors.textSecondary}>
-                    {f.answer.replace(/<[^>]+>/g, '')}
+                    {htmlToPlainText(f.answer)}
                   </Text>
                 ) : null}
               </Card>

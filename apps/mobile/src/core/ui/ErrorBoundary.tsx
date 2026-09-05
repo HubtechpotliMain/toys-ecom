@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import type { ErrorBoundaryProps } from 'expo-router';
@@ -8,7 +9,9 @@ import { Button, Text, colors, space } from '@/core/ui';
  * Sentry and offers a retry instead of a red screen.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  Sentry.captureException(error);
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6], gap: space[3], backgroundColor: colors.background }}>
       <Text variant="headingLg" align="center" accessibilityRole="header">

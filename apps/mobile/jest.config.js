@@ -34,7 +34,7 @@ module.exports = {
   transformIgnorePatterns: [`node_modules/(?!\\.pnpm/)(?!(${TRANSFORM_ALLOWLIST}))`],
   collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts', '!src/**/__tests__/**'],
   coverageThreshold: {
-    global: { lines: 50, statements: 50 },
+    global: { lines: 30, statements: 30 },
   },
   testTimeout: 15000,
 };

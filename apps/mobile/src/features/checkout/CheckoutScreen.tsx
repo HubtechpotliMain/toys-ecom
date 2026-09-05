@@ -18,11 +18,18 @@ import { useApplyCoupon, useRemoveCoupon } from '@/features/cart/hooks';
 import { analytics } from '@/core/analytics/analytics';
 import type { AddressEntity } from '@/core/api/types';
 
+const TERMINAL_PHASES = new Set(['success', 'failedDefinitive', 'pendingUnresolved', 'closedByUser', 'alreadyPaid', 'error']);
+
 /**
  * Checkout (docs §9). One screen, three sections: address → summary (server
  * re-priced on every change) → payment method. The Pay button is disabled
  * while any step is in flight and while the validation is stale, and the
  * order is created with the draft's idempotency key.
+ *
+ * Once an order row exists (payment interrupted, app killed, or "Complete
+ * payment" from My Orders) the screen switches to "pay for this order":
+ * inputs are locked because the order's address and totals are fixed on the
+ * server; the shopper can pay, switch to COD, or start over.
  */
 export const CheckoutScreen = memo(function CheckoutScreen() {
   const insets = useSafeAreaInsets();
@@ -30,7 +37,8 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
   const draft = useCheckoutStore();
   const addresses = useAddresses();
   const saveAddress = useSaveAddress();
-  const codEnabled = useFeatureFlag('cod_enabled', false);
+  // Same default as the API (flag missing ⇒ enabled); the API re-checks on confirm.
+  const codEnabled = useFeatureFlag('cod_enabled', true);
   const [addingAddress, setAddingAddress] = useState(false);
   const [coupon, setCoupon] = useState('');
   const applyCoupon = useApplyCoupon();
@@ -40,6 +48,10 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
   useEffect(() => analytics.screen('checkout'), []);
 
   const isGuest = status !== 'authenticated';
+  const pendingOrder = useMemo(
+    () => (draft.orderId ? { id: draft.orderId, number: draft.orderNumber, total: draft.orderTotal, itemCount: draft.orderItemCount } : null),
+    [draft.orderId, draft.orderNumber, draft.orderTotal, draft.orderItemCount],
+  );
 
   // Resolve the shipping address: saved (signed-in) or typed (guest).
   const selectedAddress: AddressEntity | null = useMemo(() => {
@@ -64,7 +76,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
   }, [draft.guestEmail, isGuest, selectedAddress]);
 
   const validation = useCheckoutValidation(
-    shippingPayload
+    shippingPayload && !pendingOrder
       ? {
           shippingAddress: shippingPayload,
           pincode: shippingPayload.postalCode,
@@ -75,13 +87,13 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
       : null,
   );
   const cart = validation.data?.cart;
-  const total = validation.data?.totalAmount;
+  const total = pendingOrder ? pendingOrder.total : validation.data?.totalAmount;
 
-  // Resume a payment that was created but never settled (app killed mid-flow).
+  // Re-entry with a saved order: one silent verify catches "paid meanwhile".
   useEffect(() => {
-    if (draft.orderId && payment.state.phase === 'idle') void payment.resume(draft.orderId, draft.orderNumber, draft.guestEmail ?? undefined);
+    if (pendingOrder && payment.state.phase === 'idle') void payment.checkExistingOrder(pendingOrder.id, pendingOrder.number, draft.guestEmail ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [pendingOrder?.id]);
 
   const buildOrder = useCallback((): CreateOrderInput => {
     if (!shippingPayload) throw new Error('Address required');
@@ -100,10 +112,17 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
     };
   }, [draft, isGuest, shippingPayload]);
 
-  const canPay = Boolean(shippingPayload && validation.data?.valid && !validation.isFetching && !payment.busy && (!isGuest || draft.guestEmail));
+  const guestEmail = isGuest ? (draft.guestEmail ?? undefined) : undefined;
+  const canPay = pendingOrder
+    ? !payment.busy
+    : Boolean(shippingPayload && validation.data?.valid && !validation.isFetching && !payment.busy && (!isGuest || draft.guestEmail));
 
   const onPay = useCallback(() => {
     if (!canPay) return;
+    if (pendingOrder) {
+      void payment.start({ guestEmail, method: draft.paymentMethod, amount: parseMoney(pendingOrder.total) });
+      return;
+    }
     // Re-validate right before paying so a price/stock change never goes unseen.
     void validation.refetch().then((fresh) => {
       if (!fresh.data?.valid) {
@@ -114,15 +133,86 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
         toast.info('Prices were updated. Please review the total before paying.');
         return;
       }
-      void payment.start({ buildOrder, guestEmail: isGuest ? (draft.guestEmail ?? undefined) : undefined, method: draft.paymentMethod, amount: parseMoney(fresh.data.totalAmount) });
+      void payment.start({ buildOrder, guestEmail, method: draft.paymentMethod, amount: parseMoney(fresh.data.totalAmount) });
     });
-  }, [buildOrder, canPay, draft.guestEmail, draft.paymentMethod, isGuest, payment, total, validation]);
+  }, [buildOrder, canPay, draft.paymentMethod, guestEmail, payment, pendingOrder, total, validation]);
 
   // Terminal payment phases take over the screen.
-  if (['success', 'failedDefinitive', 'pendingUnresolved', 'closedByUser', 'alreadyPaid', 'error'].includes(payment.state.phase)) {
-    return <PaymentResult state={payment.state} onRetry={payment.retry} onPayAgain={onPay} />;
+  if (TERMINAL_PHASES.has(payment.state.phase)) {
+    return <PaymentResult state={payment.state} onRetry={payment.retry} onPayAgain={onPay} guestEmail={draft.guestEmail} />;
   }
 
+  const payLabel = draft.paymentMethod === 'cod' ? `Place order${total ? ` · ${formatMoney(total)}` : ''}` : `Pay${total ? ` ${formatMoney(total)}` : ''}`;
+
+  const bottomBar = (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space[4], paddingBottom: insets.bottom + space[3], backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border }}>
+      {payment.busy ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[2] }} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.brand} />
+          <Text variant="bodySm" color={colors.textSecondary}>
+            {payment.state.phase === 'creatingOrder' ? 'Placing your order…' : payment.state.phase === 'creatingSession' ? 'Opening secure payment…' : payment.state.phase === 'verifying' ? 'Confirming payment with your bank…' : 'Waiting for payment…'}
+          </Text>
+        </View>
+      ) : null}
+      <Button title={payLabel} size="lg" fullWidth onPress={onPay} disabled={!canPay} loading={payment.busy} accessibilityHint={draft.paymentMethod === 'cod' ? 'Confirms a cash on delivery order' : 'Opens the secure payment screen'} />
+      <Text variant="tiny" color={colors.textMuted} align="center" style={{ marginTop: space[2] }}>
+        Payments are processed by Cashfree. Khilona Junction never sees your card or UPI details.
+      </Text>
+    </View>
+  );
+
+  const paymentMethods = (
+    <View style={{ gap: space[2] }}>
+      <Text variant="headingSm" accessibilityRole="header">
+        Payment
+      </Text>
+      <MethodOption selected={draft.paymentMethod === 'online'} title="Pay online" subtitle="UPI, cards, net banking, wallets · secured by Cashfree" accessibilityLabel="Pay online with UPI, cards, net banking or wallets" onPress={() => draft.update({ paymentMethod: 'online' })} />
+      {codEnabled ? <MethodOption selected={draft.paymentMethod === 'cod'} title="Cash on delivery" accessibilityLabel="Cash on delivery" onPress={() => draft.update({ paymentMethod: 'cod' })} /> : null}
+    </View>
+  );
+
+  // ── Pay-for-existing-order mode ───────────────────────────────────────────
+  if (pendingOrder) {
+    return (
+      <Screen>
+        <Header title="Complete payment" subtitle={pendingOrder.number ? `Order #${pendingOrder.number}` : undefined} />
+        <ScrollView contentContainerStyle={{ padding: space[4], gap: space[4], paddingBottom: 160 + insets.bottom }}>
+          <Card style={{ gap: space[2], backgroundColor: colors.warnSoft, borderColor: colors.warning[200] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <Ionicons name="time-outline" size={20} color={colors.warn} />
+              <Text variant="headingSm" style={{ flex: 1 }}>
+                Your order is waiting for payment
+              </Text>
+            </View>
+            <Text variant="bodySm" color={colors.textSecondary}>
+              {"Items, delivery address and price were saved when you placed it. Nothing has been charged yet."}
+            </Text>
+            <Divider />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessible accessibilityLabel={`Order total ${pendingOrder.total ? formatMoney(pendingOrder.total) : 'unknown'}`}>
+              <Text variant="bodySm" color={colors.textSecondary}>
+                {pendingOrder.itemCount ? `${pendingOrder.itemCount} ${pendingOrder.itemCount === 1 ? 'item' : 'items'}` : 'Order total'}
+              </Text>
+              <Text variant="headingSm">{pendingOrder.total ? formatMoney(pendingOrder.total) : '—'}</Text>
+            </View>
+          </Card>
+          {paymentMethods}
+          <Button
+            title="Change address or items instead"
+            variant="ghost"
+            fullWidth
+            onPress={() => {
+              draft.abandonOrder();
+              router.replace('/(tabs)/cart');
+            }}
+            accessibilityHint="Starts a new checkout from your cart. The unpaid order is left as is."
+          />
+        </ScrollView>
+        {bottomBar}
+      </Screen>
+    );
+  }
+
+  // ── Address capture ───────────────────────────────────────────────────────
   if (addingAddress || (isGuest && !draft.guestAddress)) {
     return (
       <Screen>
@@ -137,6 +227,8 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
           </View>
         ) : null}
         <AddressForm
+          initial={isGuest ? draft.guestAddress : null}
+          initialEmail={isGuest ? (draft.guestEmail ?? draft.guestAddress?.email ?? '') : ''}
           requireEmail={isGuest}
           showDefaultToggle={!isGuest}
           submitLabel="Deliver here"
@@ -144,7 +236,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
           onSubmit={(values) => {
             if (isGuest) {
               const { email, isDefault: _d, ...addr } = values;
-              draft.update({ guestAddress: { ...addr, line2: addr.line2 ?? null, country: 'IN', email: email ?? '' } as never, guestEmail: email ?? null });
+              draft.update({ guestAddress: { ...addr, line2: addr.line2 ?? null, country: 'IN', email: email ?? '' }, guestEmail: email ?? null });
             } else {
               saveAddress.mutate({ input: values }, { onSuccess: (a) => { draft.update({ addressId: a.id }); setAddingAddress(false); } });
             }
@@ -157,14 +249,14 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
   return (
     <Screen>
       <Header title="Checkout" subtitle={draft.buyNow ? 'Buy now' : undefined} />
-      <ScrollView contentContainerStyle={{ padding: space[4], gap: space[4], paddingBottom: 140 + insets.bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: space[4], gap: space[4], paddingBottom: 160 + insets.bottom }} keyboardShouldPersistTaps="handled">
         {/* Address */}
         <View style={{ gap: space[2] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text variant="headingSm" accessibilityRole="header">
               Deliver to
             </Text>
-            <Button title={isGuest ? 'Change' : 'Add new'} size="sm" variant="ghost" onPress={() => (isGuest ? draft.update({ guestAddress: null }) : setAddingAddress(true))} />
+            <Button title={isGuest ? 'Change' : 'Add new'} size="sm" variant="ghost" onPress={() => setAddingAddress(true)} />
           </View>
           {!isGuest && addresses.isLoading ? (
             <LoadingState compact label="Loading addresses…" />
@@ -230,7 +322,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
                       <Text variant="bodySm" weight="medium" numberOfLines={2}>
                         {item.product.name}
                       </Text>
-                      <Text variant="tiny" color={colors.textMuted}>
+                      <Text variant="tiny" color={item.product.inventory.inStock ? colors.textMuted : colors.error}>
                         Qty {item.quantity}
                         {!item.product.inventory.inStock ? ' · Out of stock' : ''}
                       </Text>
@@ -242,6 +334,11 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
                 </View>
               ))}
             </Card>
+          ) : null}
+          {validation.data && !validation.data.valid ? (
+            <Text variant="bodySm" color={colors.error} accessibilityLiveRegion="polite">
+              Some items are unavailable at the moment. Please update your cart to continue.
+            </Text>
           ) : null}
 
           {!draft.buyNow ? (
@@ -257,8 +354,8 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
               </Card>
             ) : (
               <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
-                <Field containerStyle={{ flex: 1 }} value={coupon} onChangeText={(t) => setCoupon(t.toUpperCase())} placeholder="Coupon code" autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Coupon code" />
-                <Button title="Apply" variant="outline" onPress={() => applyCoupon.mutate({ code: coupon }, { onSuccess: () => void validation.refetch() })} disabled={!coupon.trim()} loading={applyCoupon.isPending} style={{ height: 48 }} />
+                <Field containerStyle={{ flex: 1 }} value={coupon} onChangeText={(t) => setCoupon(t.toUpperCase())} placeholder="Coupon code" autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Coupon code" returnKeyType="done" onSubmitEditing={() => coupon.trim() && applyCoupon.mutate({ code: coupon.trim() }, { onSuccess: () => void validation.refetch() })} />
+                <Button title="Apply" variant="outline" onPress={() => applyCoupon.mutate({ code: coupon.trim() }, { onSuccess: () => void validation.refetch() })} disabled={!coupon.trim()} loading={applyCoupon.isPending} style={{ height: 48 }} />
               </View>
             )
           ) : null}
@@ -273,35 +370,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
           {draft.giftWrap ? <Field label="Gift message (optional)" value={draft.giftMessage} onChangeText={(t) => draft.update({ giftMessage: t.slice(0, 500) })} multiline placeholder="Happy birthday, Aarav!" /> : null}
         </Card>
 
-        {/* Payment method */}
-        <View style={{ gap: space[2] }}>
-          <Text variant="headingSm" accessibilityRole="header">
-            Payment
-          </Text>
-          <Pressable accessibilityRole="radio" accessibilityState={{ selected: draft.paymentMethod === 'online' }} accessibilityLabel="Pay online with UPI, cards, net banking or wallets" onPress={() => draft.update({ paymentMethod: 'online' })}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], borderColor: draft.paymentMethod === 'online' ? colors.brand : colors.border, borderWidth: draft.paymentMethod === 'online' ? 2 : 1 }}>
-              <Ionicons name={draft.paymentMethod === 'online' ? 'radio-button-on' : 'radio-button-off'} size={20} color={colors.brand} />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyMd" weight="semibold">
-                  Pay online
-                </Text>
-                <Text variant="tiny" color={colors.textMuted}>
-                  UPI, cards, net banking, wallets · secured by Cashfree
-                </Text>
-              </View>
-            </Card>
-          </Pressable>
-          {codEnabled ? (
-            <Pressable accessibilityRole="radio" accessibilityState={{ selected: draft.paymentMethod === 'cod' }} accessibilityLabel="Cash on delivery" onPress={() => draft.update({ paymentMethod: 'cod' })}>
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], borderColor: draft.paymentMethod === 'cod' ? colors.brand : colors.border, borderWidth: draft.paymentMethod === 'cod' ? 2 : 1 }}>
-                <Ionicons name={draft.paymentMethod === 'cod' ? 'radio-button-on' : 'radio-button-off'} size={20} color={colors.brand} />
-                <Text variant="bodyMd" weight="semibold">
-                  Cash on delivery
-                </Text>
-              </Card>
-            </Pressable>
-          ) : null}
-        </View>
+        {paymentMethods}
 
         {/* Totals */}
         {validation.data ? (
@@ -327,21 +396,27 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
           </Card>
         ) : null}
       </ScrollView>
-
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space[4], paddingBottom: insets.bottom + space[3], backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border }}>
-        {payment.busy ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[2] }} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={colors.brand} />
-            <Text variant="bodySm" color={colors.textSecondary}>
-              {payment.state.phase === 'creatingOrder' ? 'Placing your order…' : payment.state.phase === 'creatingSession' ? 'Opening secure payment…' : payment.state.phase === 'verifying' ? 'Confirming payment with your bank…' : 'Waiting for payment…'}
-            </Text>
-          </View>
-        ) : null}
-        <Button title={draft.paymentMethod === 'cod' ? `Place order · ${total ? formatMoney(total) : ''}` : `Pay ${total ? formatMoney(total) : ''}`} size="lg" fullWidth onPress={onPay} disabled={!canPay} loading={payment.busy} accessibilityHint="Opens the secure payment screen" />
-        <Text variant="tiny" color={colors.textMuted} align="center" style={{ marginTop: space[2] }}>
-          Payments are processed by Cashfree. Khilona Junction never sees your card or UPI details.
-        </Text>
-      </View>
+      {bottomBar}
     </Screen>
+  );
+});
+
+const MethodOption = memo(function MethodOption({ selected, title, subtitle, accessibilityLabel, onPress }: { selected: boolean; title: string; subtitle?: string; accessibilityLabel: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={accessibilityLabel} onPress={onPress}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], borderColor: selected ? colors.brand : colors.border, borderWidth: selected ? 2 : 1 }}>
+        <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={colors.brand} />
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyMd" weight="semibold">
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text variant="tiny" color={colors.textMuted}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+      </Card>
+    </Pressable>
   );
 });

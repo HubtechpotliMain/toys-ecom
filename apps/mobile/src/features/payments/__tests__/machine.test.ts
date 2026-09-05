@@ -104,3 +104,29 @@ describe('payment state machine', () => {
     expect(paymentReducer(initialPaymentState, { type: 'VERIFY_RESULT', result: captured })).toBe(initialPaymentState);
   });
 });
+
+describe('payment state machine — re-entry', () => {
+  it('resume performs a single verify: pending means "not completed", not a 40-second wait', () => {
+    const s = paymentReducer(initialPaymentState, { type: 'RESUME', orderId: 'o9', orderNumber: 'KJ-9' });
+    expect(s.phase).toBe('verifying');
+    const after = paymentReducer(s, { type: 'VERIFY_RESULT', result: { ...pending, orderId: 'o9', orderNumber: 'KJ-9' } });
+    expect(after.phase).toBe('closedByUser');
+    expect(paymentPhaseCopy(after).body).toMatch(/Order KJ-9 is saved/);
+  });
+
+  it('a 404 (no payment attempt yet) after a closed modal or resume is "not completed", never "confirming"', () => {
+    const resumed = paymentReducer(initialPaymentState, { type: 'RESUME', orderId: 'o9', orderNumber: null });
+    expect(paymentReducer(resumed, { type: 'VERIFY_EXHAUSTED' }).phase).toBe('closedByUser');
+    const closed = run([...happyPathToSdk, { type: 'SDK_ERROR', message: 'closed', userClosed: true }]);
+    expect(paymentReducer(closed, { type: 'VERIFY_EXHAUSTED' }).phase).toBe('closedByUser');
+    const sdkDone = run([...happyPathToSdk, { type: 'SDK_VERIFY' }]);
+    expect(paymentReducer(sdkDone, { type: 'VERIFY_EXHAUSTED' }).phase).toBe('pendingUnresolved');
+  });
+
+  it('retry after a definitive failure reuses the same order (the API reopens failed orders)', () => {
+    const failedState = run([...happyPathToSdk, { type: 'SDK_VERIFY' }, { type: 'VERIFY_RESULT', result: failed }]);
+    const again = run([{ type: 'RETRY' }, { type: 'START' }], failedState);
+    expect(again.phase).toBe('creatingSession');
+    expect(again.orderId).toBe('o1');
+  });
+});

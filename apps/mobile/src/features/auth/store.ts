@@ -11,6 +11,7 @@ import { authApi } from './api';
 import { cartApi } from '@/features/cart/api';
 import { wishlistApi } from '@/features/wishlist/api';
 import { pushNotifications } from '@/core/notifications/push';
+import { useCheckoutStore } from '@/features/checkout/store';
 
 export type AuthStatus = 'restoring' | 'guest' | 'authenticated';
 
@@ -91,6 +92,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     await api.clearSession();
     await guestId.rotate();
+    useCheckoutStore.getState().reset(); // never carry an address/email into the next account
     set({ status: 'guest', user: null, pendingRedirect: null });
     setSentryUser(null);
     analytics.track('logout');

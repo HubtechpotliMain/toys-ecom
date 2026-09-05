@@ -147,7 +147,3 @@ export function useCmsPage(slug: string) {
 export function useFaqs() {
   return useQuery({ queryKey: qk.content.faqs, queryFn: ({ signal }) => contentApi.faqs(signal), staleTime: STALE.long });
 }
-
-export function usePromotions() {
-  return useQuery({ queryKey: qk.content.promotions, queryFn: ({ signal }) => contentApi.promotions(signal), staleTime: STALE.medium });
-}

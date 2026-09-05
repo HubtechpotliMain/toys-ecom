@@ -17,5 +17,6 @@
 | Jest: "The module factory of jest.mock() is not allowed to reference…" | variable in a mock factory not prefixed with `mock` | rename (see `jest.setup.ts`) |
 | Metro: duplicate React / hooks error | a package pulled a second React | `pnpm why react` in `apps/mobile`; pin to the Expo SDK's React version (`npx expo install --fix`) |
 | `expo export` fails with `spawnSync cmd.exe ENOENT` | shell-less sandbox | `scripts/export-bundle.mjs` already runs the CLI via Node; make sure you run that script, not a shell alias |
+| Checkout opens in "Complete payment" mode unexpectedly | the draft still holds an unpaid order from an earlier attempt (6 h TTL) | tap "Change address or items instead" (abandons it) or pay it; Cart → Checkout always starts fresh |
 | Forced-update screen appears on a fresh build | `MOBILE_MIN_SUPPORTED_BUILD` on the API is higher than `APP_BUILD_NUMBER` of the build | bump the build number or lower the API setting |
 | Android release build crashes at start with Proguard enabled | a native module needs keep rules | add rules via `expo-build-properties` `extraProguardRules`; report in Sentry first |

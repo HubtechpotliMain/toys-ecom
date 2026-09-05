@@ -14,6 +14,13 @@ function decode(s: string) {
   return s.replace(/&[a-z#0-9]+;/gi, (m) => ENTITIES[m] ?? m).replace(/\s+/g, ' ').trim();
 }
 
+/** Paragraph-preserving plain text for descriptions and FAQ answers. */
+export function htmlToPlainText(html: string | null | undefined): string {
+  return htmlToPlainBlocks(html)
+    .map((b) => b.text)
+    .join('\n\n');
+}
+
 export function htmlToPlainBlocks(html: string | null | undefined): TextBlock[] {
   if (!html) return [];
   const blocks: TextBlock[] = [];

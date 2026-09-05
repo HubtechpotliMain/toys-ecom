@@ -28,6 +28,11 @@ export interface RequestOptions {
   raw?: boolean;
 }
 
+export interface Envelope<T> {
+  data: T;
+  meta: ApiResponse<T>['meta'];
+}
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const LONG_TIMEOUT_MS = 25_000;
 const LONG_TIMEOUT_PREFIXES = ['/checkout/', '/payments/'];
@@ -176,8 +181,8 @@ class ApiClient {
   private async ensureFreshAccessToken(): Promise<string | null> {
     if (!this.refreshToken) return null;
     if (this.accessToken && Date.now() < this.accessExpiresAt - REFRESH_SKEW_MS) return this.accessToken;
-    const ok = await this.refresh();
-    return ok ? this.accessToken : this.accessToken; // stale token still tried when offline
+    await this.refresh();
+    return this.accessToken; // a stale token is still tried when offline
   }
 
   // ── Request ───────────────────────────────────────────────────────────────
@@ -203,7 +208,8 @@ class ApiClient {
     return method === 'GET' || method === 'HEAD';
   }
 
-  async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  /** Full envelope: `data` plus pagination `meta`. */
+  async requestWithMeta<T>(path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
     const method = options.method ?? 'GET';
     const url = this.buildUrl(path, options.params);
     const timeoutMs = this.timeoutFor(path, options.timeoutMs);
@@ -212,7 +218,7 @@ class ApiClient {
 
     let attempt = 0;
     let refreshed = false;
-     
+
     while (true) {
       attempt += 1;
       const headers: Record<string, string> = { ...baseHeaders(deviceId), ...(options.headers ?? {}) };
@@ -269,7 +275,7 @@ class ApiClient {
 
       if (options.raw) {
         if (!response.ok) throw ApiClientError.fromResponse(path, response.status, null, response.headers.get('retry-after'));
-        return (await response.arrayBuffer()) as unknown as T;
+        return { data: (await response.arrayBuffer()) as unknown as T, meta: null };
       }
 
       let json: ApiResponse<T> | null = null;
@@ -288,37 +294,12 @@ class ApiClient {
         }
         throw error;
       }
-      return json.data as T;
+      return { data: json.data as T, meta: json.meta ?? null };
     }
   }
 
-  /** Same as request() but also returns pagination meta. */
-  async requestWithMeta<T>(path: string, options: RequestOptions = {}): Promise<{ data: T; meta: ApiResponse<T>['meta'] }> {
-    const method = options.method ?? 'GET';
-    const url = this.buildUrl(path, options.params);
-    const deviceId = await (this.deviceIdPromise ??= getDeviceId());
-    const headers: Record<string, string> = { ...baseHeaders(deviceId), ...(options.headers ?? {}) };
-    const token = options.anonymous ? null : await this.ensureFreshAccessToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    headers['X-Guest-Id'] = guestId.peek() ?? (await guestId.get());
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('timeout')), this.timeoutFor(path, options.timeoutMs));
-    options.signal?.addEventListener('abort', () => controller.abort(new Error('aborted')), { once: true });
-    try {
-      const response = await fetch(url, { method, headers, signal: controller.signal, credentials: 'omit', cache: 'no-store' });
-      if (response.status === 401 && !options.noRefresh && this.refreshToken && (await this.refresh())) {
-        return this.requestWithMeta<T>(path, { ...options, noRefresh: true });
-      }
-      const json = (await response.json().catch(() => null)) as ApiResponse<T> | null;
-      if (!response.ok || !json?.success) throw ApiClientError.fromResponse(path, response.status, json, response.headers.get('retry-after'));
-      return { data: json.data as T, meta: json.meta ?? null };
-    } catch (err) {
-      if (err instanceof ApiClientError) throw err;
-      const aborted = options.signal?.aborted;
-      throw new ApiClientError({ kind: aborted ? 'aborted' : controller.signal.aborted ? 'timeout' : 'network', message: String((err as Error)?.message ?? err), path });
-    } finally {
-      clearTimeout(timer);
-    }
+  async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    return (await this.requestWithMeta<T>(path, options)).data;
   }
 
   get<T>(path: string, options: Omit<RequestOptions, 'method' | 'body'> = {}) {

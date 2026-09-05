@@ -6,6 +6,7 @@ import { Home, Grid3X3, Search, Heart, User } from 'lucide-react';
 import { useSearchOverlay } from '@/stores/search-overlay-store';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { cn } from '@/lib/utils';
+import { isHomePathname } from '@/lib/is-homepage';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -26,7 +27,7 @@ export function MobileBottomNav() {
         href="/"
         className={cn(
           itemCls,
-          pathname === '/' ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
+          isHomePathname(pathname) ? 'text-spark-500 font-medium' : 'text-surface-ink-muted',
         )}
         aria-label="Home"
       >

@@ -22,19 +22,25 @@ interface QueueRow {
   updatedAt: string;
 }
 
+const QUEUE_PAGE_SIZE = 25;
+
 export default function ApprovalQueuePage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
+  const [pageIndex, setPageIndex] = useState(0);
   const queryClient = getQueryClient();
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['plm', 'approval-queue'],
+    queryKey: ['plm', 'approval-queue', pageIndex + 1],
+    placeholderData: (prev) => prev,
     queryFn: async () => {
-      const res = await plmApi.approvalQueue({ limit: 50 });
-      const payload = res.data as QueueRow[] | { data: QueueRow[] } | undefined;
-      if (Array.isArray(payload)) return payload;
-      if (payload && Array.isArray(payload.data)) return payload.data;
-      return [];
+      const res = await plmApi.approvalQueue({ limit: QUEUE_PAGE_SIZE, page: pageIndex + 1 });
+      // { data, meta: { total } } — the total drives server paging; the first
+      // 50 rows used to be the only ones an approver could ever see.
+      const payload = res.data as QueueRow[] | { data: QueueRow[]; meta?: { total?: number } } | undefined;
+      if (Array.isArray(payload)) return { rows: payload, total: undefined as number | undefined };
+      if (payload && Array.isArray(payload.data)) return { rows: payload.data, total: payload.meta?.total };
+      return { rows: [] as QueueRow[], total: 0 };
     },
   });
 
@@ -109,7 +115,7 @@ export default function ApprovalQueuePage() {
           </Button>
         </CardContent>
       </Card>
-      {isError ? <ErrorState error={error} onRetry={() => refetch()} /> : <DataTable columns={columns} data={data ?? []} loading={isLoading} />}
+      {isError ? <ErrorState error={error} onRetry={() => refetch()} /> : <DataTable columns={columns} data={data?.rows ?? []} loading={isLoading} pageSize={QUEUE_PAGE_SIZE} rowCount={data?.total} pageIndex={pageIndex} onPageChange={setPageIndex} emptyMessage="Nothing waiting for approval." />}
     </>
   );
 }

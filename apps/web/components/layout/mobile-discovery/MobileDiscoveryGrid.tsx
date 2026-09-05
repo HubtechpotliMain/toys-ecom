@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { isHomePathname } from '@/lib/is-homepage';
 import Link from 'next/link';
 import { LayoutGrid, Baby, IndianRupee, Tag, Star, Zap } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -58,21 +59,21 @@ export function MobileDiscoveryGrid() {
     queryKey: ['nav', 'brands'],
     queryFn: fetchBrands,
     staleTime: 5 * 60 * 1000,
-    enabled: pathname === '/' && active === 'brands',
+    enabled: isHomePathname(pathname) && active === 'brands',
   });
 
   const { data: categoryNav = [] } = useQuery({
     queryKey: ['nav', 'categories'],
     queryFn: fetchCategoryNav,
     staleTime: 5 * 60 * 1000,
-    enabled: pathname === '/' && active === 'categories',
+    enabled: isHomePathname(pathname) && active === 'categories',
   });
 
   // Client-side guard — SiteChrome already gates this to homepage via server-
   // side x-pathname, but shared layouts can be preserved across client
   // navigations without re-running the server component.  usePathname() is
   // reactive to every Link click, so this is the authoritative runtime check.
-  if (pathname !== '/') return null;
+  if (!isHomePathname(pathname)) return null;
 
   const close = () => setActive(null);
 

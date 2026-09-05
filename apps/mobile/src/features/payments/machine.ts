@@ -118,15 +118,20 @@ export function paymentReducer(state: PaymentState, event: PaymentEvent): Paymen
     }
 
     case 'VERIFY_EXHAUSTED':
+      // The backend has no transaction for this order (404): nothing was ever
+      // attempted, so after a closed modal / resume it is simply unpaid.
       if (state.phase !== 'verifying') return state;
-      return { ...state, phase: 'pendingUnresolved' };
+      return state.closedModal ? { ...state, phase: 'closedByUser' } : { ...state, phase: 'pendingUnresolved' };
 
     case 'RETRY':
       if (!['error', 'failedDefinitive', 'closedByUser'].includes(state.phase)) return state;
       return { ...state, phase: 'idle', errorMessage: null, retryable: false, verifyAttempt: 0, closedModal: false };
 
     case 'RESUME':
-      return { ...initialPaymentState, phase: 'verifying', orderId: event.orderId, orderNumber: event.orderNumber, attempt: 1 };
+      // Cold-start / re-entry with a saved order: one verify decides between
+      // "paid meanwhile" (success) and "still unpaid" (closedByUser → pay now).
+      // Never a 40-second poll — the shopper is waiting to act.
+      return { ...initialPaymentState, phase: 'verifying', orderId: event.orderId, orderNumber: event.orderNumber, attempt: 1, verifyAttempt: MAX_VERIFY_ATTEMPTS - 1, closedModal: true };
 
     default:
       return state;
@@ -148,7 +153,7 @@ export function paymentPhaseCopy(state: PaymentState): { title: string; body: st
     case 'pendingUnresolved':
       return { title: 'Confirming your payment', body: "We're waiting for your bank to confirm. This can take a few minutes — we'll notify you as soon as it's done. Please don't pay again." };
     case 'closedByUser':
-      return { title: 'Payment not completed', body: 'No money was taken. Your order is saved — you can pay now or change the payment method.' };
+      return { title: 'Payment not completed', body: `No money was taken. ${state.orderNumber ? `Order ${state.orderNumber}` : 'Your order'} is saved — you can pay now or change the payment method.` };
     case 'alreadyPaid':
       return { title: 'Already paid', body: 'This order has already been paid for.' };
     case 'error':

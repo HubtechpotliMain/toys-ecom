@@ -83,7 +83,7 @@ export default function CartPage() {
         description={hasItems ? `${itemCount} item${itemCount !== 1 ? 's' : ''}` : 'Saved for later'}
       />
       <div className="grid gap-8 pb-28 lg:grid-cols-3 lg:pb-8">
-        <div className="space-y-8 lg:col-span-2">
+        <div className="min-w-0 space-y-8 lg:col-span-2">
           {hasItems && cart ? (
             <section
               aria-labelledby="cart-items-heading"
@@ -112,9 +112,8 @@ export default function CartPage() {
           {cart ? (
             <SavedForLaterSection items={cart.savedItems} onRestore={restoreSaved} onRemove={removeSaved} />
           ) : null}
-          <CartRecommendations />
         </div>
-        <div className="lg:sticky lg:top-24 lg:self-start">
+        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           {cart ? (
             <CartSummary
               cart={cart}
@@ -124,6 +123,13 @@ export default function CartPage() {
             />
           ) : null}
         </div>
+      </div>
+
+      {/* After the summary on every breakpoint: on phones the rail used to sit
+          between the items and the totals, pushing the order summary below the
+          fold of what the shopper came to check. */}
+      <div className="mt-4 pb-4 lg:mt-8">
+        <CartRecommendations />
       </div>
 
       {hasItems ? (

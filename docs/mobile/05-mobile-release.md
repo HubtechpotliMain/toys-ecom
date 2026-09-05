@@ -31,6 +31,26 @@ eas build --profile preview --platform android       # QA build
 eas build --profile production --platform all        # store candidates (no submit)
 ```
 
+### First installable Android APK — exact steps
+
+No Android SDK or Java is installed on the development machine, so the APK is produced in the cloud by EAS. From the repository root:
+
+```bash
+cd apps/mobile
+npx eas-cli login                       # Expo account (one-time)
+npx eas-cli init                        # creates the EAS project, prints EAS_PROJECT_ID
+export EAS_PROJECT_ID=<printed id>      # PowerShell: $env:EAS_PROJECT_ID="<id>"
+npx eas-cli build --profile preview --platform android
+```
+
+The command prints a build URL and, when finished, a download link for a signed **internal-distribution APK** (EAS generates and stores the keystore the first time). Install it with `adb install <file>.apk` or by opening the link on the phone. Before running it, set the staging API URL in `eas.json` (see `03-mobile-environment.md`); the `preview` profile never targets production.
+
+CI does the same thing automatically once the `EXPO_TOKEN` repository secret exists: label a PR with `mobile-build`, or run **Mobile Build (EAS)** from the Actions tab.
+
+### iOS
+
+iOS builds require an Apple Developer Program membership and run on EAS macOS workers: `npx eas-cli build --profile preview --platform ios` (device build; EAS prompts for the Apple login and creates certificates). No iOS native project was generated or validated in this environment because Expo skips the iOS platform on Windows; the resolved iOS configuration (bundle id, entitlements for push, Sign in with Apple and associated domains, usage strings, URL schemes, deployment target 16.4) was validated with `expo config --type introspect`.
+
 Version: `version` in `app.config.ts` (`1.0.0`) is the marketing version; `APP_BUILD_NUMBER` (EAS env) is the integer build/versionCode. Bump `APP_BUILD_NUMBER` for every store build; bump `version` for user-visible releases (it is also the EAS Update runtime version).
 
 ## Over-the-air updates (JS only)

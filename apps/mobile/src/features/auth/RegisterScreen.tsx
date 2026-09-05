@@ -9,6 +9,7 @@ import { errorMessage, isApiClientError } from '@/core/api/errors';
 import { authApi } from './api';
 import { useAuthStore } from './store';
 import { analytics } from '@/core/analytics/analytics';
+import { finishLogin } from './navigation';
 
 const schema = z.object({
   firstName: z.string().trim().min(1, 'First name is required').max(100),
@@ -53,7 +54,7 @@ export const RegisterScreen = memo(function RegisterScreen() {
       const session = await authApi.register({ ...parsed.data, email: parsed.data.email.toLowerCase(), phone: parsed.data.phone || undefined });
       analytics.track('signup', { method: 'password' });
       await completeSignIn(session, 'signup');
-      if (router.canGoBack()) router.back();
+      finishLogin();
     } catch (err) {
       if (isApiClientError(err) && err.status === 409) setServerError('An account with this email already exists. Try signing in.');
       else setServerError(errorMessage(err));

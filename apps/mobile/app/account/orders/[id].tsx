@@ -57,7 +57,7 @@ export default function OrderDetailRoute() {
   const payNow = () => {
     if (!o) return;
     checkout.reset();
-    checkout.markOrderCreated(o.id, o.orderNumber);
+    checkout.markOrderCreated(o.id, o.orderNumber, { total: o.totalAmount, itemCount: o.items.length });
     router.push('/checkout');
   };
 

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View , Share } from 'react-native';
 import type { SearchView, CardView } from '@repo/types';
 import { Header, Screen } from '@/core/ui/Screen';
-import { IconButton, Text, colors, space, type SheetHandle } from '@/core/ui';
+import { IconButton, space, type SheetHandle } from '@/core/ui';
 import type { BrandEntity, ProductListFilters, SubcategoryEntity } from '@/core/api/types';
 import { ProductGrid } from './components/ProductGrid';
 import { FilterSheet, SortSheet } from './components/FilterSheet';
@@ -102,9 +102,6 @@ export const ListingScreen = memo(function ListingScreen({ title, subtitle, filt
           <SortSheet ref={sortSheet} value={filters.sort} onChange={(sort) => onFiltersChange({ ...filters, sort })} />
         </>
       ) : null}
-      {source.products.length === 0 && !source.isLoading && !source.isError ? null : (
-        <Text accessibilityElementsHidden style={{ height: 0, color: colors.background }} />
-      )}
     </Screen>
   );
 });

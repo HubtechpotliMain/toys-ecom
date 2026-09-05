@@ -11,13 +11,13 @@ export const BRAND_LOGO_PATHS = {
   appleTouchIcon: '/branding/apple-touch-icon.png',
   favicon: '/branding/favicon.ico',
   manifest: '/branding/site.webmanifest',
-  ogImage: '/branding/logo.png',
+  ogImage: '/branding/logo-og.png',
 } as const;
 
-/** Intrinsic dimensions of logo.png (1774×887) */
+/** Intrinsic dimensions of logo-og.png (1200×566) — the header logo files are 480×226 */
 export const BRAND_LOGO_INTRINSIC = {
-  width: 1774,
-  height: 887,
+  width: 1200,
+  height: 566,
 } as const;
 
 const ASPECT = BRAND_LOGO_INTRINSIC.width / BRAND_LOGO_INTRINSIC.height;

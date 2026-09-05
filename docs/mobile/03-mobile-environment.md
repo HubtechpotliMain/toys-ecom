@@ -25,7 +25,7 @@ Everything the app reads is public by construction. The bundle is extractable fr
 
 All three ids can be installed side by side on one device.
 
-> **Staging API hostname is a placeholder.** The repository's `deploy-api.yml` has a `staging` environment input but no verified staging hostname. Before the first preview build, set the real URL in `eas.json` (`preview`/`development` profiles) or override with `EXPO_PUBLIC_API_URL` as an EAS environment variable.
+> **Staging does not exist yet.** `deploy-api.yml` accepts a `staging` environment input, but no staging API host, staging database or Cashfree-sandbox deployment is configured in the repository, and `staging-api.khilonajunction.com` in `eas.json` is a placeholder that does not resolve. The `development` and `preview` build profiles therefore point at a host that will fail to connect — **they never fall back to production**. Before the first test build you must either (a) deploy a second API instance with `CASHFREE_ENV=sandbox`, its own database and Redis, and put its URL in `eas.json`, or (b) for a local device test set `EXPO_PUBLIC_API_URL=http://<lan-ip>:3001/v1` against a locally running API with sandbox keys. Do not point a test build at `api.khilonajunction.com`: real orders, real inventory reservations and real Cashfree production sessions would be created.
 
 ## Server-side settings that affect the app
 

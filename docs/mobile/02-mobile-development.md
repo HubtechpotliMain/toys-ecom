@@ -50,6 +50,8 @@ Design system: `src/core/ui/theme.ts` derives colours, spacing, radii and the ty
 - **All HTTP goes through `src/core/api/client.ts`.** It adds the bearer token, guest id, platform headers, timeouts, retry rules and error normalisation. Never call `fetch` from a screen.
 - **Tokens live only in `expo-secure-store`** (`src/core/auth/token-store.ts`). Never put them in MMKV/AsyncStorage/logs.
 - **Images go through `AppImage`**, which picks the DAM rendition (150/320/640/1280, webp/avif) for the rendered box. A card must never load a 1280px image (dev builds warn).
+- **Pending orders:** once an order row exists the checkout screen switches to "pay for this order" (inputs locked, saved total shown). Any edit that would change the order abandons it and rotates the idempotency key (`features/checkout/store.ts`); re-entry runs one silent verify, never a polling loop.
+- **Recommendation payloads:** PDP `recommendations.*` are the legacy `ProductListItem` shape — always pass them through `features/catalog/adapters.ts` before a `ProductCard`.
 - **Payments:** the Cashfree SDK callback is never treated as success. `src/features/payments/machine.ts` + `usePayment.ts` implement the verified flow; see `docs/mobile/01-mobile-architecture.md` §9.
 - **Deep links:** only URLs matched by `src/core/linking/routes.ts` open a screen. Add a row there (and to `app.config.ts` intent filters / the AASA file on the web) when a new web route should be linkable.
 

@@ -83,35 +83,3 @@ export const ErrorState = memo(function ErrorState({
     </Centered>
   );
 });
-
-/**
- * Standard four-state wrapper: loading → error → empty → content.
- * Keeps every screen honest about all of its states.
- */
-export function ScreenState<T>({
-  status,
-  error,
-  data,
-  isEmpty,
-  onRetry,
-  retrying,
-  loading,
-  empty,
-  children,
-}: {
-  status: 'pending' | 'error' | 'success';
-  error?: unknown;
-  data: T | undefined;
-  isEmpty?: (data: T) => boolean;
-  onRetry?: () => void;
-  retrying?: boolean;
-  loading?: ReactNode;
-  empty?: ReactNode;
-  children: (data: T) => ReactNode;
-}) {
-  if (status === 'pending' && data === undefined) return <>{loading ?? <LoadingState />}</>;
-  if (status === 'error' && data === undefined) return <ErrorState error={error} onRetry={onRetry} retrying={retrying} />;
-  if (data === undefined) return <>{loading ?? <LoadingState />}</>;
-  if (isEmpty?.(data)) return <>{empty ?? <EmptyState title="Nothing here yet" />}</>;
-  return <>{children(data)}</>;
-}

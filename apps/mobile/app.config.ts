@@ -78,6 +78,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     allowBackup: false,
     permissions: ['android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE'],
     blockedPermissions: [
+      // expo-image-picker declares RECORD_AUDIO for video capture; the app only picks photos.
+      'android.permission.RECORD_AUDIO',
       'android.permission.READ_PHONE_STATE',
       'android.permission.ACCESS_FINE_LOCATION',
       'android.permission.ACCESS_COARSE_LOCATION',

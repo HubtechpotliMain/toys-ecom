@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@repo/ui/button';
@@ -10,6 +11,13 @@ import { WishlistGrid, WishlistEmpty, WishlistShareButton } from '@/components/w
 
 export default function WishlistPage() {
   const { items, isLoading, remove, moveToCart } = useWishlist();
+  // The wishlist query is idle during SSR (no data, not loading) but fetching
+  // on the client's first render, so the server painted the empty state while
+  // the client painted the skeleton — a hydration mismatch (#418) on every
+  // visit. Both sides now render the skeleton until the component has mounted.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const showSkeleton = !mounted || (isLoading && items.length === 0);
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
 
@@ -61,7 +69,7 @@ export default function WishlistPage() {
           onMoveToCart={handleMoveToCart}
           onRemove={remove}
         />
-      ) : isLoading ? (
+      ) : showSkeleton ? (
         <WishlistGrid items={[]} loading onMoveToCart={() => {}} onRemove={() => {}} />
       ) : (
         <WishlistEmpty />

@@ -533,6 +533,13 @@
       "when": 1786701000000,
       "tag": "0076_mobile_sessions_device_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1786701100000,
+      "tag": "0077_restore_performance_tables",
+      "breakpoints": true
     }
   ]
 }

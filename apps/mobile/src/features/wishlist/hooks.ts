@@ -18,11 +18,6 @@ export function useWishlist() {
   });
 }
 
-export function useWishlistVariantIds(): Set<string> {
-  const { data } = useWishlist();
-  return new Set((data ?? []).map((i) => i.variantId));
-}
-
 /**
  * Wishlist toggle IS optimistic (it is harmless if it fails and the UI must
  * feel instant); the server list replaces the cache when the call settles.

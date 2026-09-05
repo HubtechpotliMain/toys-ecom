@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { CheckoutShell } from '@/components/checkout/CheckoutShell';
-import { LoadingRows } from '@/components/common/LoadingRows';
+import { CheckoutSkeleton } from '@/components/checkout/CheckoutSkeleton';
 
 export const metadata: Metadata = {
   title: 'Checkout',
@@ -13,7 +13,7 @@ export default function CheckoutPage() {
   return (
     <>
       <PageHeader title="Checkout" description="Secure checkout in a few simple steps" />
-      <Suspense fallback={<LoadingRows rows={4} />}>
+      <Suspense fallback={<CheckoutSkeleton />}>
         <CheckoutShell />
       </Suspense>
     </>
