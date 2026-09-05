@@ -9,18 +9,54 @@ export interface AnnouncementItem {
   sortOrder: number;
 }
 
+export const ANNOUNCEMENT_MESSAGE_MAX = 255;
+export const ANNOUNCEMENT_REORDER_MAX = 200;
+
+/**
+ * Optional link: the admin form submits "" for an empty field, which must be
+ * stored as NULL rather than rejected as "not a URL". Absolute http(s) URLs
+ * and site-relative paths ("/offers") are both accepted.
+ */
+const announcementLink = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? null : typeof v === 'string' ? v.trim() : v),
+  z
+    .string()
+    .max(2048, 'Link URL is too long')
+    .refine(
+      (v) => v.startsWith('/') ? !v.startsWith('//') : /^https?:\/\/\S+$/i.test(v),
+      'Link must be an http(s) URL or a path starting with /',
+    )
+    .nullable()
+    .optional(),
+);
+
 export const createAnnouncementItemSchema = z.object({
-  message: z.string().min(1).max(255),
-  linkUrl: z.string().url().optional().nullable(),
+  message: z
+    .string({ required_error: 'Message is required' })
+    .trim()
+    .min(1, 'Message is required')
+    .max(ANNOUNCEMENT_MESSAGE_MAX, `Message must be ${ANNOUNCEMENT_MESSAGE_MAX} characters or fewer`),
+  linkUrl: announcementLink,
   openInNewTab: z.boolean().default(false),
   isActive: z.boolean().default(true),
-  sortOrder: z.number().int().default(0),
+  /** Omit to append after the current last row (the server computes it). */
+  sortOrder: z.number().int().min(0).max(100_000).optional(),
 });
 
 export const updateAnnouncementItemSchema = createAnnouncementItemSchema.partial();
 
+/** Full ordered id list for the reorder endpoint — unique, non-empty, bounded. */
+export const reorderAnnouncementItemsSchema = z.object({
+  ids: z
+    .array(z.string().uuid('Each id must be a valid announcement id'))
+    .min(1, 'At least one announcement id is required')
+    .max(ANNOUNCEMENT_REORDER_MAX, `Cannot reorder more than ${ANNOUNCEMENT_REORDER_MAX} announcements at once`)
+    .refine((ids) => new Set(ids).size === ids.length, 'Announcement ids must not repeat'),
+});
+
 export type CreateAnnouncementItemInput = z.infer<typeof createAnnouncementItemSchema>;
 export type UpdateAnnouncementItemInput = z.infer<typeof updateAnnouncementItemSchema>;
+export type ReorderAnnouncementItemsInput = z.infer<typeof reorderAnnouncementItemsSchema>;
 
 export const createBannerSchema = z.object({
   title: z.string().min(1).max(255),

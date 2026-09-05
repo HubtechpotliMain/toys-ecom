@@ -12,6 +12,7 @@ import {
   inventory,
   orderItems,
   productDocuments,
+  productSearchMeta,
   productImages,
   productRelations,
   productSpecifications,
@@ -636,7 +637,7 @@ export class CatalogRepository {
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
     if (filters.minPrice !== undefined) conds.push(gte(products.basePrice, String(filters.minPrice)));
     if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));
-    if (filters.q) conds.push(ilike(products.name, `%${filters.q}%`));
+    if (filters.q) conds.push(this.textSearchCond(filters.q));
     if (filters.featured) conds.push(eq(products.isFeatured, true));
     if (filters.productIds?.length) conds.push(inArray(products.id, filters.productIds));
     if (filters.ageMinMonths !== undefined && filters.ageMaxMonths !== undefined) {
@@ -651,6 +652,32 @@ export class CatalogRepository {
       .orderBy(this.productOrder(filters.sort))
       .limit(filters.limit)
       .offset(filters.offset);
+  }
+
+  /**
+   * Free-text match used by the Postgres search path (`/products?q=`, and
+   * `/search` whenever Meilisearch is disabled — which it is in production,
+   * see /v1/search/health). Matches the product name OR any admin-entered
+   * search keyword / synonym from product_search_meta. Without the second
+   * half, the wizard's "Search keywords" field had no customer-facing effect
+   * at all on the live site: keywords were only ever read by the Meili
+   * indexer. Hidden keywords are deliberately included (that is what they are
+   * for); `boost` still only affects Meili ranking.
+   */
+  private textSearchCond(q: string) {
+    const pattern = `%${q}%`;
+    return sql`(
+      ${ilike(products.name, pattern)}
+      or exists (
+        select 1 from ${productSearchMeta} psm
+        where psm.product_id = ${products.id}
+          and (
+            psm.keywords::text ilike ${pattern}
+            or psm.synonyms::text ilike ${pattern}
+            or psm.hidden_keywords::text ilike ${pattern}
+          )
+      )
+    )`;
   }
 
   countProducts(filters: {
@@ -674,7 +701,7 @@ export class CatalogRepository {
     if (filters.categoryId) conds.push(eq(products.categoryId, filters.categoryId));
     if (filters.subcategoryId) conds.push(eq(products.subcategoryId, filters.subcategoryId));
     if (filters.brandId) conds.push(eq(products.brandId, filters.brandId));
-    if (filters.q) conds.push(ilike(products.name, `%${filters.q}%`));
+    if (filters.q) conds.push(this.textSearchCond(filters.q));
     if (filters.featured) conds.push(eq(products.isFeatured, true));
     if (filters.minPrice !== undefined) conds.push(gte(products.basePrice, String(filters.minPrice)));
     if (filters.maxPrice !== undefined) conds.push(lte(products.basePrice, String(filters.maxPrice)));

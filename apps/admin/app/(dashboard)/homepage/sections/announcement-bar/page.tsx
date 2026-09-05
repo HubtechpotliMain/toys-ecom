@@ -38,6 +38,7 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { FormCheckbox, FormInput } from '@/components/forms';
 import { announcementBarApi } from '@/lib/api';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 
 interface AnnouncementRow {
@@ -198,13 +199,14 @@ export default function AnnouncementBarAdminPage() {
     queryClient.invalidateQueries({ queryKey: queryKeys.homepage.announcementBar });
 
   const createMutation = useMutation({
+    // sortOrder is computed server-side (max + 1) so two admins adding at the
+    // same time cannot both land on `items.length`.
     mutationFn: (data: FormValues) =>
       announcementBarApi.create({
         message: data.message,
         linkUrl: data.linkUrl || null,
         openInNewTab: data.openInNewTab,
         isActive: data.isActive,
-        sortOrder: items.length,
       }),
     onSuccess: () => { invalidate(); resetForm(); },
   });
@@ -233,7 +235,13 @@ export default function AnnouncementBarAdminPage() {
 
   const reorderMutation = useMutation({
     mutationFn: (ids: string[]) => announcementBarApi.reorder(ids),
-    onSettled: () => setReorderPending(false),
+    // Re-read the server order either way: on success it confirms the
+    // persisted sequence, on failure (stale ids, network) it snaps the list
+    // back instead of leaving an order the server never stored.
+    onSettled: () => {
+      setReorderPending(false);
+      invalidate();
+    },
   });
 
   function resetForm() {
@@ -352,6 +360,12 @@ export default function AnnouncementBarAdminPage() {
             {reorderPending && (
               <p className="text-xs text-muted-foreground">Saving order…</p>
             )}
+            {(reorderMutation.isError || deleteMutation.isError || toggleMutation.isError) && (
+              <p className="text-xs text-destructive" role="alert">
+                {getQueryErrorMessage(reorderMutation.error ?? deleteMutation.error ?? toggleMutation.error) ||
+                  'Could not update announcements. Please try again.'}
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -394,7 +408,10 @@ export default function AnnouncementBarAdminPage() {
                 </div>
 
                 {(createMutation.isError || updateMutation.isError) && (
-                  <p className="text-sm text-destructive">Could not save. Please try again.</p>
+                  <p className="text-sm text-destructive" role="alert">
+                    {getQueryErrorMessage(createMutation.error ?? updateMutation.error) ||
+                      'Could not save. Please try again.'}
+                  </p>
                 )}
               </form>
             </CardContent>

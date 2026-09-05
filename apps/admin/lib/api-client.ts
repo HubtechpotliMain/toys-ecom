@@ -105,13 +105,14 @@ export function getQueryErrorMessage(error: unknown): string {
     }
     if (error.status === 404) return error.message || 'Resource not found (404).';
     if (error.status >= 500) {
-      if (error.status === 502) {
-        return (
-          error.message ||
-          'Request failed (502). The admin proxy lost the Railway connection — often a backend restart or truncated response during product save.'
-        );
+      // Operators see a short, actionable line; the diagnostic detail stays
+      // in the console via logApiRequest. 502/503/504 are what an API
+      // restart mid-save looks like from the browser (every deploy restarts
+      // the API), so "retry" is the right instruction.
+      if (error.status === 502 || error.status === 503 || error.status === 504) {
+        return 'The server is restarting or unavailable. Wait a moment and retry.';
       }
-      return error.message || `Server error (${error.status}).`;
+      return `Server error (${error.status}). Please retry.`;
     }
     return error.message || `Request failed (${error.status}).`;
   }

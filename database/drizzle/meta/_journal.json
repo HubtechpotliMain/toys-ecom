@@ -540,6 +540,13 @@
       "when": 1786701100000,
       "tag": "0077_restore_performance_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1786701200000,
+      "tag": "0078_announcement_items_dedupe_unique",
+      "breakpoints": true
     }
   ]
 }

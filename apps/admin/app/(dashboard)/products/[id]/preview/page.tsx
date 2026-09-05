@@ -26,8 +26,22 @@ export default function ProductPreviewPage({ params }: { params: Promise<{ id: s
     enabled: !!id,
     queryKey: ['products', 'preview', id],
     queryFn: async () => {
+      // Admin product read returns the assembled view: name under
+      // product.general, SEO under product.seo (this page used to read them
+      // from the top level and rendered "Product" / an empty SEO preview).
       const res = await productsApi.get(id!);
-      return res.data as { name: string; metaTitle?: string | null; metaDescription?: string | null; shortDescription?: string | null };
+      const view = (res.data as {
+        product?: {
+          general?: { name?: string; shortDescription?: string | null };
+          seo?: { metaTitle?: string | null; metaDescription?: string | null } | null;
+        };
+      } | null)?.product;
+      return {
+        name: view?.general?.name ?? '',
+        shortDescription: view?.general?.shortDescription ?? null,
+        metaTitle: view?.seo?.metaTitle ?? null,
+        metaDescription: view?.seo?.metaDescription ?? null,
+      };
     },
   });
 

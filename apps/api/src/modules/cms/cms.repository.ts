@@ -39,44 +39,76 @@ export class CmsRepository {
 
   // ─── Announcement Items ────────────────────────────────────────────────────
 
+  // Deterministic order: two rows can share a sort_order (a row created while
+  // another admin's list was stale), and Postgres returns ties in arbitrary
+  // order — the storefront and the admin list could then disagree.
+  private static readonly ANNOUNCEMENT_ORDER = [
+    asc(announcementItems.sortOrder),
+    asc(announcementItems.createdAt),
+    asc(announcementItems.id),
+  ];
+
   listActiveAnnouncementItems() {
     return this.db.select().from(announcementItems)
       .where(and(isNull(announcementItems.deletedAt), eq(announcementItems.isActive, true)))
-      .orderBy(asc(announcementItems.sortOrder));
+      .orderBy(...CmsRepository.ANNOUNCEMENT_ORDER);
   }
 
   listAllAnnouncementItems() {
     return this.db.select().from(announcementItems)
       .where(isNull(announcementItems.deletedAt))
-      .orderBy(asc(announcementItems.sortOrder));
+      .orderBy(...CmsRepository.ANNOUNCEMENT_ORDER);
   }
 
   createAnnouncementItem(d: typeof announcementItems.$inferInsert) {
     return this.db.insert(announcementItems).values(d).returning();
   }
 
+  /** Next free position: one past the highest live sort_order (0 when empty). */
+  async nextAnnouncementSortOrder(): Promise<number> {
+    const [row] = await this.db
+      .select({ max: sql<number | null>`max(${announcementItems.sortOrder})` })
+      .from(announcementItems)
+      .where(isNull(announcementItems.deletedAt));
+    return row?.max == null ? 0 : Number(row.max) + 1;
+  }
+
+  /** Live rows only: an update/delete must never resurrect or edit a soft-deleted row. */
   updateAnnouncementItem(id: string, d: Partial<typeof announcementItems.$inferInsert>) {
     return this.db.update(announcementItems)
       .set({ ...d, updatedAt: new Date() })
-      .where(eq(announcementItems.id, id))
+      .where(and(eq(announcementItems.id, id), isNull(announcementItems.deletedAt)))
       .returning();
   }
 
   softDeleteAnnouncementItem(id: string) {
     return this.db.update(announcementItems)
       .set({ deletedAt: new Date(), updatedAt: new Date(), isActive: false })
-      .where(eq(announcementItems.id, id))
+      .where(and(eq(announcementItems.id, id), isNull(announcementItems.deletedAt)))
       .returning();
   }
 
-  async reorderAnnouncementItems(orderedIds: string[]) {
-    await Promise.all(
-      orderedIds.map((id, sortOrder) =>
-        this.db.update(announcementItems)
-          .set({ sortOrder, updatedAt: new Date() })
-          .where(eq(announcementItems.id, id)),
-      ),
+  /**
+   * Rewrites sort_order for the given ids as one atomic statement: position =
+   * index in `orderedIds`. Previously this was N concurrent UPDATEs outside a
+   * transaction, so two overlapping drags could interleave into a 0,0,1,1…
+   * order. Rows not in the list keep their sort_order and are pushed after
+   * the reordered block by the service's compaction step. Returns the number
+   * of live rows actually updated so the caller can detect stale/unknown ids.
+   */
+  async reorderAnnouncementItems(orderedIds: string[]): Promise<number> {
+    if (orderedIds.length === 0) return 0;
+    const values = sql.join(
+      orderedIds.map((id, i) => sql`(${id}::uuid, ${i}::int)`),
+      sql`, `,
     );
+    const result = await this.db.execute(sql`
+      UPDATE ${announcementItems} AS a
+      SET sort_order = v.position, updated_at = now()
+      FROM (VALUES ${values}) AS v(id, position)
+      WHERE a.id = v.id AND a.deleted_at IS NULL
+    `);
+    return Number((result as unknown as { count?: number }).count ?? 0);
   }
 
   // ─── Banners (legacy) ─────────────────────────────────────────────────────

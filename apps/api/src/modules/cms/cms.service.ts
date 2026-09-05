@@ -23,6 +23,7 @@ import {
   trustedBrandsConfigSchema,
   createAnnouncementItemSchema,
   updateAnnouncementItemSchema,
+  reorderAnnouncementItemsSchema,
   type AdventureSectionConfig,
   type AdventureSectionPayload,
   type AnnouncementItem,
@@ -37,6 +38,7 @@ import {
   headerCategoryNavigationConfigSchema,
 } from '@repo/types';
 import { slugify } from '@repo/utils';
+import { isUniqueViolation } from '@repo/database';
 import { CatalogService } from '../catalog/catalog.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { SettingsService } from '../settings/settings.service';
@@ -397,38 +399,96 @@ export class CmsService {
     return this.repo.listAllAnnouncementItems();
   }
 
+  /**
+   * Every announcement mutation must reach the storefront through the
+   * existing cache layers, or "changes take effect immediately" is false:
+   * the homepage payload is cached under `catalog:homepage:v1` (60s) and the
+   * storefront fetches `/homepage/announcement-bar` with a 60s ISR tag.
+   * Same pattern as replaceHeaderCategoryNavigation(); fire-and-forget so a
+   * cache outage never fails the save.
+   */
+  private bumpAnnouncementCaches(source: string) {
+    this.bumpCache(source);
+    void this.cacheInvalidation.revalidateStorefront(['announcement-bar', 'homepage']);
+  }
+
+  /** The partial unique index (0078) rejects a second live row with the same message. */
+  private static announcementConflict(err: unknown): never {
+    if (isUniqueViolation(err)) {
+      throw new ConflictException({
+        message: 'An announcement with this message already exists.',
+        error: 'ANNOUNCEMENT_DUPLICATE',
+        details: [{ field: 'message', message: 'An announcement with this message already exists.' }],
+      });
+    }
+    throw err;
+  }
+
   async createAnnouncementItem(body: unknown) {
     const data = createAnnouncementItemSchema.parse(body);
-    const [item] = await this.repo.createAnnouncementItem({
-      message: data.message,
-      linkUrl: data.linkUrl ?? null,
-      openInNewTab: data.openInNewTab ?? false,
-      sortOrder: data.sortOrder ?? 0,
-      isActive: data.isActive ?? true,
-    });
+    const sortOrder = data.sortOrder ?? (await this.repo.nextAnnouncementSortOrder());
+    const [item] = await this.repo
+      .createAnnouncementItem({
+        message: data.message,
+        linkUrl: data.linkUrl ?? null,
+        openInNewTab: data.openInNewTab ?? false,
+        sortOrder,
+        isActive: data.isActive ?? true,
+      })
+      .catch(CmsService.announcementConflict);
+    this.bumpAnnouncementCaches('announcement_create');
     return item;
   }
 
   async updateAnnouncementItem(id: string, body: unknown) {
     const data = updateAnnouncementItemSchema.parse(body);
-    const [item] = await this.repo.updateAnnouncementItem(id, {
+    const patch = {
       ...(data.message !== undefined && { message: data.message }),
       ...(data.linkUrl !== undefined && { linkUrl: data.linkUrl ?? null }),
       ...(data.openInNewTab !== undefined && { openInNewTab: data.openInNewTab }),
       ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
-    });
+    };
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('Nothing to update');
+    }
+    const [item] = await this.repo
+      .updateAnnouncementItem(id, patch)
+      .catch(CmsService.announcementConflict);
+    if (!item) throw new NotFoundException('Announcement not found');
+    this.bumpAnnouncementCaches('announcement_update');
     return item;
   }
 
   async deleteAnnouncementItem(id: string) {
     const [item] = await this.repo.softDeleteAnnouncementItem(id);
+    if (!item) throw new NotFoundException('Announcement not found');
+    this.bumpAnnouncementCaches('announcement_delete');
     return item;
   }
 
-  async reorderAnnouncementItems(orderedIds: string[]) {
-    await this.repo.reorderAnnouncementItems(orderedIds);
-    return { success: true };
+  /**
+   * Atomic full reorder. Positions are the index in `ids`; any live row the
+   * admin's list did not know about (created concurrently) is appended after
+   * the block in its previous relative order so the result stays a
+   * deterministic 0..n-1 sequence rather than 0,0,1,1.
+   */
+  async reorderAnnouncementItems(body: unknown) {
+    const { ids } = reorderAnnouncementItemsSchema.parse(body);
+    const live = await this.repo.listAllAnnouncementItems();
+    const known = new Set(live.map((r) => r.id));
+    const unknown = ids.filter((id) => !known.has(id));
+    if (unknown.length) {
+      throw new BadRequestException({
+        message: 'Some announcements no longer exist. Refresh the list and try again.',
+        error: 'ANNOUNCEMENT_STALE',
+      });
+    }
+    const listed = new Set(ids);
+    const trailing = live.filter((r) => !listed.has(r.id)).map((r) => r.id);
+    await this.repo.reorderAnnouncementItems([...ids, ...trailing]);
+    this.bumpAnnouncementCaches('announcement_reorder');
+    return { success: true, count: ids.length + trailing.length };
   }
 
   // ──────────────────────────────────────────────────────────────────────────

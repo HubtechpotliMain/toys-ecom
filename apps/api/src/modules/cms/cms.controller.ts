@@ -235,8 +235,9 @@ export class CmsController {
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('cms:write')
   @Put('admin/homepage/announcement-bar/reorder')
-  reorderAnnouncementItems(@Body() body: { ids: string[] }) {
-    return this.cms.reorderAnnouncementItems(body.ids ?? []);
+  reorderAnnouncementItems(@Body() body: Record<string, unknown>) {
+    // Validated in the service (zod) — same as create/update above.
+    return this.cms.reorderAnnouncementItems(body);
   }
 
   // ──────────────────────────────────────────────────────────────────────────

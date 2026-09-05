@@ -11,6 +11,33 @@ const { migrate } = require('drizzle-orm/postgres-js/migrator');
 const { drizzle } = require('drizzle-orm/postgres-js');
 const postgres = require('postgres');
 
+/**
+ * Default announcement strip, seeded ONLY when the table holds no live rows.
+ *
+ * This block runs on every API boot (railway.json's startCommand runs this
+ * script before main.js). It used to be a plain INSERT … ON CONFLICT DO
+ * NOTHING — but announcement_items had no unique constraint the conflict
+ * clause could match, so the clause never fired and every boot appended four
+ * more rows. Production reached 21 copies of each default (85 live rows) after
+ * a day of deploys, and the storefront ticker repeated them verbatim. The seed
+ * is now an INSERT … SELECT guarded by NOT EXISTS, i.e. a true first-boot
+ * seed; migration 0078 additionally adds a partial unique index on the
+ * normalised message so duplicates cannot be created by any path.
+ */
+const ANNOUNCEMENT_SEED_SQL = `
+    INSERT INTO "announcement_items" ("message", "sort_order", "is_active")
+    SELECT v.message, v.sort_order, true
+    FROM (VALUES
+      ('Free Shipping on Eligible Orders', 0),
+      ('Fast Delivery Across India',       1),
+      ('Cash on Delivery Available',       2),
+      ('Easy Returns',                      3)
+    ) AS v(message, sort_order)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM "announcement_items" WHERE "deleted_at" IS NULL
+    );
+`;
+
 function resolveMigrationsFolder() {
   const candidates = [
     resolve(__dirname, '../drizzle'),
@@ -649,14 +676,9 @@ async function ensureCriticalSchema(client, migrationsFolder) {
     CREATE INDEX IF NOT EXISTS "idx_announcement_items_active_order"
       ON "announcement_items" ("is_active", "sort_order");
   `);
-  await client.unsafe(`
-    INSERT INTO "announcement_items" ("message", "sort_order", "is_active") VALUES
-      ('Free Shipping on Eligible Orders', 0, true),
-      ('Fast Delivery Across India',       1, true),
-      ('Cash on Delivery Available',       2, true),
-      ('Easy Returns',                      3, true)
-    ON CONFLICT DO NOTHING;
-  `);
+  // First-boot seed only — see ANNOUNCEMENT_SEED_SQL for why the previous
+  // unconditional INSERT … ON CONFLICT DO NOTHING multiplied rows every boot.
+  await client.unsafe(ANNOUNCEMENT_SEED_SQL);
 
   // Enterprise marketing platform (migration 0034) — confirmed missing in
   // production on 2026-09-04: `coupons` had none of the columns 0034 adds
@@ -753,4 +775,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, resolveMigrationsFolder, ensureCriticalSchema };
+module.exports = { main, resolveMigrationsFolder, ensureCriticalSchema, ANNOUNCEMENT_SEED_SQL };

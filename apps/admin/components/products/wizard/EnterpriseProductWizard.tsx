@@ -29,6 +29,17 @@ import { AiJobStatusStrip } from './AiJobStatusStrip';
 import { MediaUploadZone } from './MediaUploadZone';
 import { MediaPreviewCell } from './MediaPreviewCell';
 import { shouldClearSubcategory, shouldSeedFormFromServer } from './form-hydration';
+import {
+  SEO_META_DESCRIPTION_MAX,
+  SEO_META_TITLE_MAX,
+  googleChannelStatus,
+  keywordInputFromList,
+  parseKeywordInput,
+  seoFieldsFromProductView,
+  seoPayloadFromFields,
+  validateSeoFields,
+  type ProductViewSeo,
+} from './wizard-seo';
 import { VariantMediaAssignment } from './VariantMediaAssignment';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
 import { ProductPreviewStep } from './ProductPreviewStep';
@@ -409,6 +420,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 familyId?: string | null;
               };
               pricing: { sellingPrice: string; compareAtPrice?: string | null };
+              seo?: ProductViewSeo | null;
+              searchMeta?: { keywords?: string[] } | null;
               variants: Array<{
                 id: string;
                 sku: string;
@@ -474,6 +487,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           familyId: p.general.familyId,
           basePrice: p.pricing.sellingPrice,
           compareAtPrice: p.pricing.compareAtPrice,
+          // SEO lives under product.seo in the assembled view, not at the
+          // top level — mapping it here is what stops the hydration effect
+          // resetting the meta title to "" on every refetch.
+          metaTitle: p.seo?.metaTitle ?? null,
+          metaDescription: p.seo?.metaDescription ?? null,
+          seo: p.seo ?? null,
+          searchKeywords: p.searchMeta?.keywords ?? [],
           variants: p.variants,
           images: [] as Array<{ url: string; alt?: string | null }>,
         };
@@ -495,6 +515,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         isFeatured: raw?.isFeatured,
         metaTitle: raw?.metaTitle,
         metaDescription: raw?.metaDescription,
+        seo: null as ProductViewSeo | null,
+        searchKeywords: [] as string[],
         variants: raw?.variants ?? [],
         images: raw?.images ?? [],
       };
@@ -620,8 +642,21 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     setHsn((p as { hsnCode?: string | null }).hsnCode ?? '');
     setGst((p as { gstRate?: string | null }).gstRate ?? '18');
     setFeatured(Boolean((p as { isFeatured?: boolean }).isFeatured));
-    setMetaTitle((p as { metaTitle?: string | null }).metaTitle ?? '');
-    setMetaDescription((p as { metaDescription?: string | null }).metaDescription ?? '');
+    // SEO + search keywords: one source of truth (the assembled product view),
+    // seeded together with the rest of the form. The legacy flat shape only
+    // carries metaTitle/metaDescription, so fall back to those.
+    const seoSeed = seoFieldsFromProductView(
+      p.seo ?? { metaTitle: p.metaTitle ?? null, metaDescription: p.metaDescription ?? null },
+    );
+    setMetaTitle(seoSeed.metaTitle);
+    setMetaDescription(seoSeed.metaDescription);
+    setFocusKeyword(seoSeed.focusKeyword);
+    setCanonicalUrl(seoSeed.canonicalUrl);
+    setOgTitle(seoSeed.ogTitle);
+    setOgDescription(seoSeed.ogDescription);
+    setRobots(seoSeed.robots);
+    setTwitterCard(seoSeed.twitterCard);
+    setSearchKeywords(keywordInputFromList(p.searchKeywords));
     const variants = p.variants ?? [];
     void (async () => {
       const rows: VariantPricingRow[] = await Promise.all(
@@ -757,38 +792,19 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     );
   }, []);
 
+  // SEO and search keywords are no longer fetched here: they arrive with the
+  // product view and are seeded by the hydration effect above. Two competing
+  // sources (this truthy-only fetch vs. the product query) raced on load and
+  // whichever settled last won — the product query lacked the SEO mapping, so
+  // it usually "won" with an empty title.
   useEffect(() => {
     if (!productId) return;
-    void pimApi.seo(productId).then((res) => {
-      const s = res.data as {
-        focusKeyword?: string | null;
-        metaTitle?: string | null;
-        metaDescription?: string | null;
-        canonicalUrl?: string | null;
-        ogTitle?: string | null;
-        ogDescription?: string | null;
-        robots?: string | null;
-        twitterCard?: string | null;
-      } | null;
-      if (s?.focusKeyword) setFocusKeyword(s.focusKeyword);
-      if (s?.metaTitle) setMetaTitle(s.metaTitle);
-      if (s?.metaDescription) setMetaDescription(s.metaDescription);
-      if (s?.canonicalUrl) setCanonicalUrl(s.canonicalUrl);
-      if (s?.ogTitle) setOgTitle(s.ogTitle);
-      if (s?.ogDescription) setOgDescription(s.ogDescription);
-      if (s?.robots) setRobots(s.robots);
-      if (s?.twitterCard) setTwitterCard(s.twitterCard);
-    });
     void pimApi.extension(productId).then((res) => {
       const e = res.data as { shortName?: string | null; visibility?: string | null; productTypeId?: string | null; familyId?: string | null } | null;
       if (e?.shortName) setShortName(e.shortName);
       if (e?.visibility) setVisibility(e.visibility);
       if (e?.productTypeId) setProductTypeId(e.productTypeId);
       if (e?.familyId) setFamilyId(e.familyId);
-    });
-    void pimApi.searchMeta(productId).then((res) => {
-      const m = res.data as { keywords?: string[] } | null;
-      if (m?.keywords?.length) setSearchKeywords(m.keywords.join(', '));
     });
     void pimApi.specifications(productId).then((res) => {
       const rows = (res.data ?? []) as Array<{
@@ -944,13 +960,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           mpn: defaultMpn || null,
         });
       }
-      const keywords = searchKeywords
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (keywords.length) {
-        await pimApi.upsertSearchMeta(productId, { keywords });
-      }
+      // Always sent — an emptied field must clear the stored list. The old
+      // `if (keywords.length)` guard meant "delete the last keyword" never
+      // reached the server, so it reappeared after refresh.
+      await pimApi.upsertSearchMeta(productId, { keywords: parseKeywordInput(searchKeywords) });
       await pimApi.setCollections(productId, collectionIds);
     },
     onSuccess: async () => {
@@ -1012,16 +1025,21 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const saveSeo = useMutation({
     mutationFn: async () => {
       if (!productId) throw new Error('Missing product');
-      await plmApi.upsertDraft(productId, 'seo', { metaTitle, metaDescription, canonicalUrl });
-      await pimApi.upsertSeo(productId, {
-        metaTitle,
-        metaDescription,
-        focusKeyword: focusKeyword || null,
-        canonicalUrl: canonicalUrl || null,
-        ogTitle: ogTitle || null,
-        ogDescription: ogDescription || null,
-        robots: robots || null,
-        twitterCard: twitterCard || null,
+      const fields = { metaTitle, metaDescription, focusKeyword, canonicalUrl, ogTitle, ogDescription, robots, twitterCard };
+      // Same rules as the API's UpsertSeoDto — fail here with the field's
+      // message rather than after a round-trip. Nothing is truncated.
+      const problem = validateSeoFields(fields);
+      if (problem) throw new Error(problem);
+      const payload = seoPayloadFromFields(fields);
+      // product_seo is the source of truth (the storefront and this form read
+      // it); the PLM step draft is the audit copy and also mirrors title /
+      // description / canonical onto the products row. Both are idempotent, so
+      // a retry after a failure between them converges.
+      await pimApi.upsertSeo(productId, payload);
+      await plmApi.upsertDraft(productId, 'seo', {
+        metaTitle: payload.metaTitle,
+        metaDescription: payload.metaDescription,
+        canonicalUrl: payload.canonicalUrl,
       });
     },
     onSuccess: () => {
@@ -1381,34 +1399,47 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     [step, validateStep],
   );
 
+  // Single-flight: the Save button is disabled while saving, but autosave,
+  // "Continue" and keyboard shortcuts could still start a second save while
+  // one is in flight. Two overlapping saves of the same step send the same
+  // data twice at best; at worst the earlier (stale) one lands last. Callers
+  // that arrive mid-save await the in-flight one instead.
+  const saveInFlight = useRef<Promise<boolean> | null>(null);
   const runSaveForStep = useCallback(async (): Promise<boolean> => {
-    try {
-      await runSave(async () => {
-        if (!productId) {
-          if (step === 'basic' || step === 'template') {
-            await createDraftOnce();
-            return;
+    if (saveInFlight.current) return saveInFlight.current;
+    const attempt = (async (): Promise<boolean> => {
+      try {
+        await runSave(async () => {
+          if (!productId) {
+            if (step === 'basic' || step === 'template') {
+              await createDraftOnce();
+              return;
+            }
+            throw new Error('Create the product draft first');
           }
-          throw new Error('Create the product draft first');
-        }
-        if (step === 'basic') await saveBasic.mutateAsync();
-        else if (step === 'attributes') await saveAttributes.mutateAsync();
-        else if (step === 'seo') await saveSeo.mutateAsync();
-        else if (step === 'compliance') await saveCompliance.mutateAsync();
-        else if (step === 'gifting') await saveGifting.mutateAsync();
-        else if (step === 'specifications') await saveSpecs.mutateAsync();
-        else if (step === 'content') await saveContent.mutateAsync();
-        else if (step === 'variants') {
-          const ok = await variantBuilderRef.current?.applyPending();
-          if (ok === false) {
-            throw new Error('Could not save variants. Retry');
+          if (step === 'basic') await saveBasic.mutateAsync();
+          else if (step === 'attributes') await saveAttributes.mutateAsync();
+          else if (step === 'seo') await saveSeo.mutateAsync();
+          else if (step === 'compliance') await saveCompliance.mutateAsync();
+          else if (step === 'gifting') await saveGifting.mutateAsync();
+          else if (step === 'specifications') await saveSpecs.mutateAsync();
+          else if (step === 'content') await saveContent.mutateAsync();
+          else if (step === 'variants') {
+            const ok = await variantBuilderRef.current?.applyPending();
+            if (ok === false) {
+              throw new Error('Could not save variants. Retry');
+            }
           }
-        }
-      });
-      return true;
-    } catch {
-      return false;
-    }
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    })().finally(() => {
+      saveInFlight.current = null;
+    });
+    saveInFlight.current = attempt;
+    return attempt;
   }, [
     productId,
     step,
@@ -3009,28 +3040,41 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   ) : null}
 
                   <div className="grid gap-2 sm:grid-cols-3 text-xs">
-                    {[
-                      {
-                        label: 'Google',
-                        ok: metaTitle.length >= 30 && metaTitle.length <= 60 && metaDescription.length >= 70,
-                      },
-                      { label: 'Social / OG', ok: Boolean(ogTitle.trim() || metaTitle.trim()) },
-                      { label: 'Robots', ok: Boolean(robots.trim()) },
-                    ].map((c) => (
-                      <div key={c.label} className="rounded border px-2 py-1.5">
+                    {(() => {
+                      const google = googleChannelStatus({ metaTitle, metaDescription });
+                      return [
+                        { label: 'Google', ok: google.ok, reason: google.reason },
+                        {
+                          label: 'Social / OG',
+                          ok: Boolean(ogTitle.trim() || metaTitle.trim()),
+                          reason: 'needs an OG title or a meta title',
+                        },
+                        { label: 'Robots', ok: Boolean(robots.trim()), reason: 'robots is empty' },
+                      ];
+                    })().map((c) => (
+                      <div key={c.label} className="rounded border px-2 py-1.5" title={c.ok ? undefined : c.reason ?? undefined}>
                         <span className={c.ok ? 'text-emerald-600' : 'text-amber-600'}>{c.ok ? '✓' : '⚠'}</span>{' '}
                         {c.label} channel
+                        {!c.ok && c.reason ? (
+                          <span className="block text-[11px] text-muted-foreground">{c.reason}</span>
+                        ) : null}
                       </div>
                     ))}
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center">
-                      <label className="text-xs font-medium">Meta title ({metaTitle.length}/60)</label>
+                      <label className={`text-xs font-medium${metaTitle.length > SEO_META_TITLE_MAX ? ' text-destructive' : ''}`}>
+                        Meta title ({metaTitle.length}/{SEO_META_TITLE_MAX})
+                      </label>
                       <AiAttrBadge flag={aiFieldFlags.metaTitle} />
                     </div>
+                    {/* No maxLength: an over-long value (e.g. AI-generated) stays
+                        visible and is refused on save with a message — never
+                        clipped silently. */}
                     <Input
                       value={metaTitle}
+                      aria-invalid={metaTitle.length > SEO_META_TITLE_MAX || undefined}
                       onChange={(e) => {
                         const next = e.target.value;
                         if (applyIfChanged(metaTitle, next, setMetaTitle)) {
@@ -3038,17 +3082,21 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                           markDirty();
                         }
                       }}
-                      maxLength={255}
                     />
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center">
-                      <label className="text-xs font-medium">Meta description ({metaDescription.length}/160)</label>
+                      <label
+                        className={`text-xs font-medium${metaDescription.length > SEO_META_DESCRIPTION_MAX ? ' text-destructive' : ''}`}
+                      >
+                        Meta description ({metaDescription.length}/{SEO_META_DESCRIPTION_MAX})
+                      </label>
                       <AiAttrBadge flag={aiFieldFlags.metaDescription} />
                     </div>
                     <textarea
                       className="min-h-[80px] w-full rounded-md border px-3 py-2 text-sm"
                       value={metaDescription}
+                      aria-invalid={metaDescription.length > SEO_META_DESCRIPTION_MAX || undefined}
                       onChange={(e) => {
                         setMetaDescription(e.target.value);
                         setAiFieldFlags((p) =>
@@ -3056,7 +3104,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         );
                         markDirty();
                       }}
-                      maxLength={500}
                     />
                   </div>
                   <div className="space-y-1">

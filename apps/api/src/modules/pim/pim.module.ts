@@ -1,4 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
+import { CatalogModule } from '../catalog/catalog.module';
 import { SearchModule } from '../search/search.module';
 import { PimController } from './pim.controller';
 import { PimService } from './pim.service';
@@ -12,7 +13,9 @@ import { ProductLifecycleEvents } from './product-lifecycle.events';
 import { MediaResolverService } from './media-resolver.service';
 
 @Module({
-  imports: [forwardRef(() => SearchModule)],
+  // CatalogModule already imports PimModule (forwardRef) for the assembler;
+  // the reverse edge gives ProductLifecycleEvents the catalog cache to evict.
+  imports: [forwardRef(() => SearchModule), forwardRef(() => CatalogModule)],
   controllers: [PimController],
   providers: [
     PimService,

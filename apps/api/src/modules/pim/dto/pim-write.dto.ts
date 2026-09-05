@@ -1,12 +1,16 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
+  Max,
   ValidateNested,
   MaxLength,
   Min,
@@ -59,18 +63,65 @@ export function normalizeRobots(value: unknown): string | null {
   return /noindex|nofollow|none/i.test(value) ? 'index,follow' : value;
 }
 
+/**
+ * SEO limits are the storefront's rendering limits (apps/web/lib/seo-engine.ts
+ * MAX_TITLE_LENGTH / MAX_DESCRIPTION_LENGTH) and the wizard's counters. The
+ * DTO used to allow 255/unbounded, so a 90-character title saved "fine" and
+ * was then silently cut at 60 on the live page.
+ */
+export const SEO_META_TITLE_MAX = 60;
+export const SEO_META_DESCRIPTION_MAX = 160;
+export const SEO_TWITTER_CARDS = ['summary', 'summary_large_image'] as const;
+export const SEO_ROBOTS_VALUES = ['index,follow', 'index', 'follow', 'all'] as const;
+
+/** Blank strings from the wizard mean "unset" — store NULL, never ''. */
+const emptyToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? value.trim() : value;
+
+/** Absolute http(s) URL, or a site-relative path such as `/products/my-slug`. */
+export const CANONICAL_URL_RE = /^(\/(?!\/)[^\s]*|https?:\/\/[^\s]+)$/i;
+
 export class UpsertSeoDto {
-  @IsOptional() @IsString() @MaxLength(255) metaTitle?: string | null;
-  @IsOptional() @IsString() metaDescription?: string | null;
-  @IsOptional() @IsString() @MaxLength(160) focusKeyword?: string | null;
-  @IsOptional() @IsString() canonicalUrl?: string | null;
-  @IsOptional() @IsString() @MaxLength(255) ogTitle?: string | null;
-  @IsOptional() @IsString() ogDescription?: string | null;
-  @IsOptional() @IsString() ogImageUrl?: string | null;
-  @IsOptional() @IsString() @MaxLength(40) twitterCard?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(SEO_META_TITLE_MAX, { message: `Meta title must be ${SEO_META_TITLE_MAX} characters or fewer` })
+  metaTitle?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(SEO_META_DESCRIPTION_MAX, { message: `Meta description must be ${SEO_META_DESCRIPTION_MAX} characters or fewer` })
+  metaDescription?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(160, { message: 'Focus keyword must be 160 characters or fewer' })
+  focusKeyword?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(2048)
+  @Matches(CANONICAL_URL_RE, { message: 'Canonical URL must be an http(s) URL or a path starting with /' })
+  canonicalUrl?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(255, { message: 'OG title must be 255 characters or fewer' })
+  ogTitle?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(500, { message: 'OG description must be 500 characters or fewer' })
+  ogDescription?: string | null;
+  @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(2048) ogImageUrl?: string | null;
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsIn(SEO_TWITTER_CARDS, { message: 'Twitter card must be summary or summary_large_image' })
+  twitterCard?: string | null;
   /**
    * Normalised on write: any `noindex` / `nofollow` token is stripped and the
-   * value collapses to `index,follow`.
+   * value collapses to `index,follow`; whitespace and case are folded so only
+   * the values in SEO_ROBOTS_VALUES can be stored.
    *
    * A single product saved with `noindex` — by hand, or by the AI SEO
    * generator hallucinating one — silently disappears from search with
@@ -80,9 +131,11 @@ export class UpsertSeoDto {
    * cannot disagree with what is actually served either.
    */
   @IsOptional()
-  @Transform(({ value }) => normalizeRobots(value))
-  @IsString()
-  @MaxLength(120)
+  @Transform(({ value }) => {
+    const v = normalizeRobots(value);
+    return typeof v === 'string' ? v.toLowerCase().replace(/\s+/g, '') : v;
+  })
+  @IsIn(SEO_ROBOTS_VALUES, { message: 'Robots must be one of: index,follow · index · follow · all' })
   robots?: string | null;
   @IsOptional() @IsBoolean() generatedByAi?: boolean;
 }
@@ -96,11 +149,51 @@ export class UpsertGiftingDto {
   @IsOptional() @IsString() giftNote?: string | null;
 }
 
+export const SEARCH_KEYWORD_MAX_LENGTH = 100;
+export const SEARCH_KEYWORD_MAX_ITEMS = 200;
+export const SEARCH_KEYWORDS_INVALID_MESSAGE = 'Search keywords must contain valid text values.';
+
+const keywordListRules = () =>
+  [
+    IsArray({ message: SEARCH_KEYWORDS_INVALID_MESSAGE }),
+    ArrayMaxSize(SEARCH_KEYWORD_MAX_ITEMS, { message: `At most ${SEARCH_KEYWORD_MAX_ITEMS} search keywords are allowed` }),
+    IsString({ each: true, message: SEARCH_KEYWORDS_INVALID_MESSAGE }),
+    MaxLength(SEARCH_KEYWORD_MAX_LENGTH, { each: true, message: `Each search keyword must be ${SEARCH_KEYWORD_MAX_LENGTH} characters or fewer` }),
+  ] as const;
+
+function KeywordList(): PropertyDecorator {
+  const rules = keywordListRules();
+  return (target, key) => {
+    IsOptional()(target, key);
+    for (const rule of rules) rule(target, key);
+  };
+}
+
+/**
+ * Trim, drop blanks and case-insensitive repeats (first spelling wins), keep
+ * order. Unicode (Hindi, emoji) passes through untouched; only whitespace is
+ * normalised. Applied after DTO validation, so every entry is a string here.
+ */
+export function normalizeKeywordList(values: readonly string[] | undefined): string[] | undefined {
+  if (values === undefined) return undefined;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values) {
+    const v = raw.replace(/\s+/g, ' ').trim();
+    if (!v) continue;
+    const key = v.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+  }
+  return out;
+}
+
 export class UpsertSearchMetaDto {
-  @IsOptional() @IsArray() synonyms?: string[];
-  @IsOptional() @IsArray() keywords?: string[];
-  @IsOptional() @IsArray() hiddenKeywords?: string[];
-  @IsOptional() @IsInt() boost?: number;
+  @KeywordList() synonyms?: string[];
+  @KeywordList() keywords?: string[];
+  @KeywordList() hiddenKeywords?: string[];
+  @IsOptional() @IsInt() @Min(-100) @Max(100) boost?: number;
 }
 
 export class SpecRowDto {

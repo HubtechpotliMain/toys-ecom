@@ -169,6 +169,11 @@ export const announcementItems = pgTable(
   },
   (table) => [
     index('idx_announcement_items_active_order').on(table.isActive, table.sortOrder),
+    // One live announcement per normalised message (migration 0078). The boot
+    // seed and the admin create path both used to be able to duplicate rows.
+    uniqueIndex('uq_announcement_items_live_message')
+      .on(sql`lower(btrim(${table.message}))`)
+      .where(sql`deleted_at IS NULL`),
   ],
 );
 

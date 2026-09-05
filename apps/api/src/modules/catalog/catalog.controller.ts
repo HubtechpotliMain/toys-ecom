@@ -160,7 +160,7 @@ export class CatalogController {
     return this.catalog.adminListProducts(q);
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/products/:id') adminGetProduct(@Param('id') id: string) { return this.catalog.getProduct(id); }
+  @Get('admin/products/:id') adminGetProduct(@Param('id') id: string) { return this.catalog.getAdminProduct(id); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Post('admin/products') createProduct(@Body() body: Record<string, unknown>) { return this.catalog.createProduct(body); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')

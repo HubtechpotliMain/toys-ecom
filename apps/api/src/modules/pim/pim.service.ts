@@ -7,6 +7,7 @@ import { ProductViewAssembler } from './product-view.assembler';
 import { PimDualWriteService } from './pim-dual-write.service';
 import { ProductLifecycleEvents } from './product-lifecycle.events';
 import {
+  normalizeKeywordList,
   pickDefined,
   type AddSetAttributeDto,
   type CreateAttributeDto,
@@ -322,7 +323,14 @@ export class PimService {
     return this.repo.getSearchMeta(productId);
   }
   async upsertSearchMeta(productId: string, data: UpsertSearchMetaDto) {
-    const row = await this.repo.upsertSearchMeta(productId, pickDefined(data) as never);
+    // Partial: an omitted list is left untouched; an empty list clears it.
+    const patch = pickDefined({
+      ...data,
+      synonyms: normalizeKeywordList(data.synonyms),
+      keywords: normalizeKeywordList(data.keywords),
+      hiddenKeywords: normalizeKeywordList(data.hiddenKeywords),
+    });
+    const row = await this.repo.upsertSearchMeta(productId, patch as never);
     this.lifecycle.emit('product.updated', productId);
     void this.intelligence.compute(productId);
     return row;

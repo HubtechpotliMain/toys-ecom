@@ -1,6 +1,11 @@
 import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import type { CardView, PDPView, ProductListItem, SearchView, StorefrontPdpResponse } from '@repo/types';
+import type { CardView, PDPView, ProductListItem, ProductView, SearchView, StorefrontPdpResponse } from '@repo/types';
 import { toPDPView } from '@repo/types';
+
+/** `GET admin/products/:id`: the storefront PDP envelope plus the admin-only search-meta block. */
+export type AdminProductResponse = Omit<StorefrontPdpResponse, 'product'> & {
+  product: PDPView & { searchMeta: ProductView['searchMeta'] };
+};
 import {
   createBrandSchema,
   createCategorySchema,
@@ -14,6 +19,7 @@ import {
 import { slugify } from '@repo/utils';
 import { CatalogRepository } from './catalog.repository';
 import { CatalogCacheService, CACHE_TTL } from './catalog-cache.service';
+import { stripProtectedProductFields } from './product-write.guard';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
@@ -831,6 +837,27 @@ export class CatalogService {
   }
 
   /**
+   * What `GET admin/products/:id` returns to the wizard and preview page.
+   *
+   * This used to be getProduct() — the PUBLIC storefront PDP: served from the
+   * 60s `pdp:` cache, and recording a product view + `product.viewed` CX event
+   * for every wizard open. The cache is why saves "did not persist": after a
+   * save the wizard refetches this endpoint, got the pre-save cached payload,
+   * and re-seeded its form from it. Admin reads are now assembled fresh from
+   * the database with no analytics side effects. Same `{ product }` envelope
+   * so existing consumers keep working; the storefront-only tail (offers,
+   * recently viewed) is empty because it has no meaning in the admin.
+   */
+  async getAdminProduct(id: string): Promise<AdminProductResponse> {
+    const view = await this.productView.assembleBySlugOrId(id, { includeCost: false });
+    // toPDPView() is the storefront projection and drops searchMeta (search
+    // keywords are not customer-facing). The wizard edits them, so the admin
+    // envelope carries the block alongside the PDP view.
+    const product = { ...toPDPView(view), searchMeta: view.searchMeta };
+    return { product, offers: { freeShippingThreshold: null, coupons: [] }, recentlyViewed: [] };
+  }
+
+  /**
    * The visitor-independent 95% of a PDP response.
    *
    * Split out so it can be cached: this is ~30 queries across roughly ten
@@ -1060,9 +1087,11 @@ export class CatalogService {
 
   async updateProduct(id: string, data: Record<string, unknown>) {
     const started = Date.now();
+    const patch = stripProtectedProductFields(data);
+    if (Object.keys(patch).length === 0) throw new BadRequestException('Nothing to update');
     const [before] = await this.repo.findProduct(id);
     if (!before) throw new NotFoundException('Product not found');
-    const [p] = await this.repo.updateProduct(id, data as never);
+    const [p] = await this.repo.updateProduct(id, patch as never);
     if (!p) throw new NotFoundException('Product not found');
     this.recordSlugChange('product', id, before.slug, p.slug, '/products');
     const sqlMs = Date.now() - started;
