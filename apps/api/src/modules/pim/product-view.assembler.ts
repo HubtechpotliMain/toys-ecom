@@ -115,7 +115,10 @@ export class ProductViewAssembler {
     // were 4 sequential round-trips; only invRows genuinely depends on variants.
     const attrIds = [...new Set(attrValues.map((a) => a.attributeId))];
     const [variants, specs, collections, attrDefs] = await Promise.all([
-      this.db.select().from(productVariants).where(eq(productVariants.productId, productId)),
+      this.db
+        .select()
+        .from(productVariants)
+        .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt))),
       this.db.select().from(productSpecifications).where(eq(productSpecifications.productId, productId)),
       this.db
         .select({ collectionId: collectionProducts.collectionId })

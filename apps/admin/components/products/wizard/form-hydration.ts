@@ -49,3 +49,42 @@ export function shouldClearSubcategory(
   if (!options) return false;
   return !options.some((o) => o.id === selectedSubcategoryId);
 }
+
+export type VariantIdentity = {
+  id: string;
+  sku?: string | null;
+  isDefault?: boolean | null;
+};
+
+/**
+ * The variant that owns the Basic-step "Default SKU / barcode / MPN" fields.
+ *
+ * The domain contract identifies the default with `isDefault`; list order is
+ * not an identity contract. A missing flag is therefore invalid/incomplete
+ * server data, not permission to treat the first row as the default.
+ */
+export function pickDefaultVariant<T extends VariantIdentity>(
+  variants: ReadonlyArray<T>,
+): T | null {
+  return variants.find((v) => v.isDefault) ?? null;
+}
+
+/**
+ * Resolve which variant id receives the Basic-step SKU/barcode/MPN PATCH.
+ *
+ * Prefer a live `isDefault` flag from current product data so a stale
+ * `trackedDefaultId` (deleted, or no longer default after variant CRUD)
+ * cannot force a PATCH onto the wrong row. If the current product no longer
+ * identifies a default, do not send an identity PATCH at all: a list position
+ * is not a valid substitute for an explicit default-variant identity.
+ */
+export function resolveDefaultVariantIdForSkuSave(input: {
+  trackedDefaultId: string | null | undefined;
+  variants: ReadonlyArray<VariantIdentity>;
+}): string | null {
+  const { trackedDefaultId, variants } = input;
+  const markedDefault = variants.find((v) => v.isDefault);
+  if (markedDefault) return markedDefault.id;
+
+  return null;
+}

@@ -20,6 +20,7 @@ import { slugify } from '@repo/utils';
 import { CatalogRepository } from './catalog.repository';
 import { CatalogCacheService, CACHE_TTL } from './catalog-cache.service';
 import { stripProtectedProductFields } from './product-write.guard';
+import { isUniqueFieldConflictForVariantUpdate } from './sku-conflict';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
 import { ProductAnalyticsService } from '../plm/intelligence/product-analytics.service';
@@ -1147,7 +1148,7 @@ export class CatalogService {
     const sku = typeof data.sku === 'string' ? data.sku.trim() : '';
     if (sku) {
       const conflict = await this.repo.findVariantBySku(sku);
-      if (conflict && conflict.variantId !== variantId) {
+      if (conflict && isUniqueFieldConflictForVariantUpdate(conflict.variantId, variantId)) {
         throw new ConflictException({
           message: 'SKU already exists.',
           error: 'SKU_CONFLICT',
@@ -1166,7 +1167,7 @@ export class CatalogService {
     const barcode = typeof data.barcode === 'string' ? data.barcode.trim() : '';
     if (barcode) {
       const conflict = await this.repo.findVariantByBarcode(barcode);
-      if (conflict && conflict.variantId !== variantId) {
+      if (conflict && isUniqueFieldConflictForVariantUpdate(conflict.variantId, variantId)) {
         throw new ConflictException({
           message: 'Barcode already exists.',
           error: 'BARCODE_CONFLICT',

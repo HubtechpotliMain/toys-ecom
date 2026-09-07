@@ -28,7 +28,12 @@ import { AiAssistantDrawer } from './AiAssistantDrawer';
 import { AiJobStatusStrip } from './AiJobStatusStrip';
 import { MediaUploadZone } from './MediaUploadZone';
 import { MediaPreviewCell } from './MediaPreviewCell';
-import { shouldClearSubcategory, shouldSeedFormFromServer } from './form-hydration';
+import {
+  pickDefaultVariant,
+  resolveDefaultVariantIdForSkuSave,
+  shouldClearSubcategory,
+  shouldSeedFormFromServer,
+} from './form-hydration';
 import {
   SEO_META_DESCRIPTION_MAX,
   SEO_META_TITLE_MAX,
@@ -132,6 +137,7 @@ type VariantPricingRow = {
   mpn?: string | null;
   stockQty?: number;
   lowStockThreshold?: number | null;
+  isDefault?: boolean;
 };
 
 type ScheduleDraft = { price: string; startsAt: string; endsAt: string };
@@ -261,6 +267,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [focusVariantMediaId, setFocusVariantMediaId] = useState<string | null>(null);
   const [variantPricing, setVariantPricing] = useState<VariantPricingRow[]>([]);
   const [scheduleDraft, setScheduleDraft] = useState<Record<string, ScheduleDraft>>({});
+  /** Variant that owns the Basic-step Default SKU / barcode / MPN fields. */
+  const [defaultVariantId, setDefaultVariantId] = useState<string | null>(null);
   const [defaultVariantSku, setDefaultVariantSku] = useState('');
   const [defaultBarcode, setDefaultBarcode] = useState('');
   const [defaultMpn, setDefaultMpn] = useState('');
@@ -705,16 +713,30 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             mpn: v.mpn ?? null,
             stockQty,
             lowStockThreshold,
+            isDefault: Boolean(v.isDefault),
           };
         }),
       );
       setVariantPricing(rows);
-      const def = variants.find((v) => (v as { isDefault?: boolean }).isDefault) ?? variants[0];
+      const def = pickDefaultVariant(
+        variants.map((raw) => {
+          const v = raw as { id: string; sku?: string; barcode?: string | null; mpn?: string | null; isDefault?: boolean };
+          return {
+            id: v.id,
+            sku: v.sku ?? '',
+            barcode: v.barcode ?? null,
+            mpn: v.mpn ?? null,
+            isDefault: Boolean(v.isDefault),
+          };
+        }),
+      );
       if (def) {
-        const d = def as { sku?: string; barcode?: string | null; mpn?: string | null };
-        setDefaultVariantSku(d.sku ?? '');
-        setDefaultBarcode(d.barcode ?? '');
-        setDefaultMpn(d.mpn ?? '');
+        setDefaultVariantId(def.id);
+        setDefaultVariantSku(def.sku ?? '');
+        setDefaultBarcode(def.barcode ?? '');
+        setDefaultMpn(def.mpn ?? '');
+      } else {
+        setDefaultVariantId(null);
       }
     })();
   }, [productQ.data]);
@@ -960,13 +982,27 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         visibility,
       });
       if (slug) await productsApi.update(productId, { slug });
-      const def = variantPricing[0];
-      if (def) {
-        await productsApi.updateVariant(productId, def.id, {
-          sku: defaultVariantSku || def.sku,
-          barcode: defaultBarcode || null,
-          mpn: defaultMpn || null,
-        });
+      // PATCH the variant that owns the Basic-step SKU fields — never assume
+      // variantPricing[0] is the default (that caused false "SKU already exists").
+      const targetId = resolveDefaultVariantIdForSkuSave({
+        trackedDefaultId: defaultVariantId,
+        variants: variantPricing,
+      });
+      const target = targetId ? variantPricing.find((v) => v.id === targetId) : null;
+      if (target) {
+        const nextSku = (defaultVariantSku || target.sku).trim();
+        const nextBarcode = defaultBarcode.trim() ? defaultBarcode.trim() : null;
+        const nextMpn = defaultMpn.trim() ? defaultMpn.trim() : null;
+        const skuChanged = nextSku !== (target.sku ?? '').trim();
+        const barcodeChanged = (nextBarcode ?? '') !== (target.barcode ?? '').trim();
+        const mpnChanged = (nextMpn ?? '') !== (target.mpn ?? '').trim();
+        if (skuChanged || barcodeChanged || mpnChanged) {
+          await productsApi.updateVariant(productId, target.id, {
+            sku: nextSku,
+            barcode: nextBarcode,
+            mpn: nextMpn,
+          });
+        }
       }
       // Always sent — an emptied field must clear the stored list. The old
       // `if (keywords.length)` guard meant "delete the last keyword" never

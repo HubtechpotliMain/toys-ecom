@@ -5,7 +5,7 @@ import {
   clampAdminListLimit,
   normalizeAdminCollectionList,
 } from '../admin-catalog-list';
-import { normalizeStringArray } from './normalize-string-array';
+import { normalizeStringArray } from '../normalize-string-array';
 
 describe('normalizeAdminCollectionList', () => {
   it('accepts a bare array (current API contract)', () => {
