@@ -253,7 +253,7 @@ function toFormValues(slot?: BannerSlotDto | null): BannerSlotFormValues {
     deviceTablet: device.tablet,
     deviceMobile: device.mobile,
     userType: rules.userType ?? 'all',
-    country: rules.country?.join(',') ?? '',
+    country: Array.isArray(rules.country) ? rules.country.join(',') : typeof rules.country === 'string' ? rules.country : '',
     autoplay: slider.autoplay,
     loop: slider.loop,
     delay: slider.delay,

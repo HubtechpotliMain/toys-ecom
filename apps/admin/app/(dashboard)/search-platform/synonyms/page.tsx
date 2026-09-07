@@ -106,7 +106,9 @@ export default function SearchPlatformSynonymsPage() {
                   <div key={row.id} className="flex items-start justify-between gap-4 py-2.5">
                     <div>
                       <p className="text-sm font-medium">{row.term}</p>
-                      <p className="text-xs text-muted-foreground">{(row.synonyms ?? []).join(', ')}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {(Array.isArray(row.synonyms) ? row.synonyms : []).join(', ')}
+                      </p>
                     </div>
                     <Button
                       variant="ghost"

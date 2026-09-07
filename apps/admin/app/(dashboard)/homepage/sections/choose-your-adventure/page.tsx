@@ -139,8 +139,7 @@ export default function ChooseYourAdventureAdminPage() {
     queryKey: ['collections', 'adventure-picker'],
     queryFn: async () => {
       const res = await collectionsApi.list({ limit: 100 });
-      return (res.data as { items?: Array<{ id: string; name: string; slug: string }> })?.items
-        ?? (Array.isArray(res.data) ? (res.data as Array<{ id: string; name: string; slug: string }>) : []);
+      return res.data ?? [];
     },
   });
 

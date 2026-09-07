@@ -12,10 +12,10 @@ import { Tabs, TabsContent } from '@repo/ui/tabs';
 import { ErrorState } from '@/components/error-state';
 import { BrandCreateDialog } from '@/components/products/brand-create-dialog';
 import { generateSeoForProducts, SEO_FULL_PACK } from '@/lib/ai-seo-job';
-import { aiApi, brandsApi, categoriesApi, collectionsApi, inventoryApi, mediaApi, pimApi, plmApi, pricingApi, productsApi, warehouseApi } from '@/lib/api';
+import { aiApi, brandsApi, categoriesApi, collectionsApi, inventoryApi, mediaApi, pimApi, plmApi, pricingApi, productsApi, warehouseApi, ADMIN_CATALOG_LIST_LIMIT } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
-import { queryKeys } from '@/lib/query-keys';
-import { getQueryClient } from '@/lib/query-client';
+import { normalizeStringArray } from '@/lib/normalize-string-array';
+import { queryKeys } from '@/lib/query-keys';import { getQueryClient } from '@/lib/query-client';
 import type { DynamicFormSchema, ProductIntelligence, ProductPreviewResponse, ProductTemplate } from '@repo/types';
 import {
   WIZARD_STEPS,
@@ -40,6 +40,7 @@ import {
   validateSeoFields,
   type ProductViewSeo,
 } from './wizard-seo';
+import { giftOccasionsInputFromList, parseGiftOccasionsInput } from './wizard-gifting';
 import { VariantMediaAssignment } from './VariantMediaAssignment';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
 import { ProductPreviewStep } from './ProductPreviewStep';
@@ -367,8 +368,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const collectionsQ = useQuery({
     queryKey: ['collections', 'wizard'],
     queryFn: async () => {
-      const res = await collectionsApi.list({ limit: 200 });
-      return (res.data ?? []) as Array<{ id: string; name: string }>;
+      const res = await collectionsApi.list({ limit: ADMIN_CATALOG_LIST_LIMIT });
+      // collectionsApi.list already normalizes to an array; never treat errors as data
+      // (apiClient throws ApiError on HTTP 4xx/5xx).
+      return res.data ?? [];
     },
   });
 
@@ -482,7 +485,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           category: p.general.category,
           subcategory: p.general.subcategory,
           brand: p.general.brand,
-          collectionIds: p.general.collectionIds ?? [],
+          collectionIds: normalizeStringArray(p.general.collectionIds),
           productTypeId: p.general.productTypeId,
           familyId: p.general.familyId,
           basePrice: p.pricing.sellingPrice,
@@ -493,7 +496,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           metaTitle: p.seo?.metaTitle ?? null,
           metaDescription: p.seo?.metaDescription ?? null,
           seo: p.seo ?? null,
-          searchKeywords: p.searchMeta?.keywords ?? [],
+          searchKeywords: normalizeStringArray(p.searchMeta?.keywords),
           variants: p.variants,
           images: [] as Array<{ url: string; alt?: string | null }>,
         };
@@ -633,7 +636,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     setDescription(p.description ?? '');
     setCategoryId(p.category?.id ?? '');
     setSubcategoryId((p as { subcategory?: { id: string } }).subcategory?.id ?? '');
-    setCollectionIds((p as { collectionIds?: string[] }).collectionIds ?? []);
+    setCollectionIds(normalizeStringArray((p as { collectionIds?: unknown }).collectionIds));
     setProductTypeId((p as { productTypeId?: string | null }).productTypeId ?? '');
     setFamilyId((p as { familyId?: string | null }).familyId ?? '');
     setBrandId(p.brand?.id ?? '');
@@ -656,7 +659,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     setOgDescription(seoSeed.ogDescription);
     setRobots(seoSeed.robots);
     setTwitterCard(seoSeed.twitterCard);
-    setSearchKeywords(keywordInputFromList(p.searchKeywords));
+    setSearchKeywords(keywordInputFromList((p as { searchKeywords?: unknown }).searchKeywords));
     const variants = p.variants ?? [];
     void (async () => {
       const rows: VariantPricingRow[] = await Promise.all(
@@ -846,6 +849,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       setReturnPolicyText(c.returnPolicy ?? '');
       const aw = c.extra?.ageWarning;
       if (typeof aw === 'string') setAgeWarning(aw);
+    });
+    void pimApi.gifting(productId).then((res) => {
+      const g = res.data as { occasions?: unknown } | null;
+      if (!g) return;
+      setGiftOccasions(giftOccasionsInputFromList(g.occasions));
     });
     void pimApi.attributeValues(productId).then((res) => {
       const rows = (res.data ?? []) as Array<{
@@ -1072,10 +1080,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     mutationFn: async () => {
       if (!productId) throw new Error('Missing product');
       await pimApi.upsertGifting(productId, {
-        occasions: giftOccasions
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
+        occasions: parseGiftOccasionsInput(giftOccasions),
         giftWrap: true,
         giftMessage: true,
         genderNeutral: true,
@@ -1909,6 +1914,18 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                         onCreate={() => setCollectionDialogOpen(true)}
                         createLabel="+ Add Collection"
                       />
+                      {collectionsQ.isError ? (
+                        <p className="text-xs text-destructive">
+                          Unable to load collections — {msg(collectionsQ.error, 'invalid response')}.{' '}
+                          <button
+                            type="button"
+                            className="underline"
+                            onClick={() => void collectionsQ.refetch()}
+                          >
+                            Retry
+                          </button>
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 </SectionCard>
@@ -2139,7 +2156,12 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                           {(variantBuilderRef.current as { getVariants?: () => Array<{ id: string; label: string }> })?.getVariants?.().map((v) => (
                             <option key={v.id} value={v.id}>{v.label}</option>
                           )) ?? (productQ.data?.variants ?? []).map((v: { id: string; sku: string; attributes?: Record<string, string> }) => (
-                            <option key={v.id} value={v.id}>{Object.values(v.attributes ?? {}).join(' / ') || v.sku}</option>
+                            <option key={v.id} value={v.id}>
+                              {Object.values(v.attributes ?? {})
+                                .map((x) => String(x ?? '').trim())
+                                .filter(Boolean)
+                                .join(' / ') || v.sku}
+                            </option>
                           ))}
                         </select>
                         <div className="flex items-center gap-1">

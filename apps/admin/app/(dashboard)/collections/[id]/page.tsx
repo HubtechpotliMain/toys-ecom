@@ -36,9 +36,7 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
     queryKey: queryKeys.collections.list({}),
     queryFn: async () => {
       const res = await collectionsApi.list({ limit: 100 });
-      return (res.data ?? []) as Array<
-        CollectionForm & { id: string; rules?: Record<string, unknown> | null }
-      >;
+      return res.data ?? [];
     },
   });
 
@@ -47,8 +45,13 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
   const { control, handleSubmit, register, setValue } = useForm<CollectionForm>({
     values: collection
       ? {
-          ...collection,
+          name: collection.name ?? '',
+          slug: collection.slug ?? '',
+          description: collection.description ?? '',
+          imageUrl: collection.imageUrl ?? '',
+          collectionType: collection.collectionType ?? 'manual',
           rulesJson: collection.rules ? JSON.stringify(collection.rules, null, 2) : '{}',
+          isActive: collection.isActive ?? true,
         }
       : {
           name: '',

@@ -22,6 +22,7 @@ import type {
   ProductViewVariant,
 } from '@repo/types';
 import { toPDPView } from '@repo/types';
+import { normalizeStringArray } from '@repo/utils';
 import { DRIZZLE } from '../../common/constants';
 import { PimRepository } from './pim.repository';
 import { ProductIntelligenceService } from './product-intelligence.service';
@@ -346,7 +347,7 @@ export class ProductViewAssembler {
       gifting: gifting
         ? {
             productId: gifting.productId,
-            occasions: (gifting.occasions as string[]) ?? [],
+            occasions: normalizeStringArray(gifting.occasions),
             ageGift: gifting.ageGift,
             genderNeutral: gifting.genderNeutral,
             giftWrap: gifting.giftWrap,
@@ -357,9 +358,9 @@ export class ProductViewAssembler {
       searchMeta: searchMeta
         ? {
             productId: searchMeta.productId,
-            synonyms: (searchMeta.synonyms as string[]) ?? [],
-            keywords: (searchMeta.keywords as string[]) ?? [],
-            hiddenKeywords: (searchMeta.hiddenKeywords as string[]) ?? [],
+            synonyms: normalizeStringArray(searchMeta.synonyms),
+            keywords: normalizeStringArray(searchMeta.keywords),
+            hiddenKeywords: normalizeStringArray(searchMeta.hiddenKeywords),
             boost: searchMeta.boost,
           }
         : null,

@@ -10,6 +10,8 @@
  * emptied was never sent at all.
  */
 
+import { normalizeStringArray } from '@/lib/normalize-string-array';
+
 export const SEO_META_TITLE_MAX = 60;
 export const SEO_META_DESCRIPTION_MAX = 160;
 export const SEO_GOOGLE_TITLE_MIN = 30;
@@ -132,7 +134,7 @@ export function parseKeywordInput(text: string): string[] {
   return out;
 }
 
-/** Server list → the input's text value. */
-export function keywordInputFromList(keywords: readonly string[] | null | undefined): string {
-  return (keywords ?? []).join(', ');
+/** Server list → the input's text value. Safe for malformed JSONB shapes. */
+export function keywordInputFromList(keywords: unknown): string {
+  return normalizeStringArray(keywords).join(', ');
 }

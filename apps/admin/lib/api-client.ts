@@ -82,7 +82,10 @@ export function isStepUpRequired(error: unknown): boolean {
  * operator sees which field to fix, not just "Some product fields are invalid".
  */
 function fieldDetailSuffix(error: ApiError): string {
-  const details = (error.details ?? []).filter((d) => d && typeof d.message === 'string' && d.message.trim());
+  const rawDetails = error.details;
+  const details = (Array.isArray(rawDetails) ? rawDetails : [])
+    .filter((d): d is { field: string; message: string } => !!d && typeof d === 'object' && typeof d.message === 'string')
+    .filter((d) => d.message.trim());
   if (!details.length) return '';
   const unique = [...new Set(details.map((d) => d.message.trim()))];
   const joined = unique.slice(0, 3).join(' ');
@@ -230,6 +233,19 @@ async function parseJsonResponse<T>(response: Response): Promise<ApiResponse<T> 
   } catch {
     return null;
   }
+}
+
+/** Never let a Nest validation `message: string[]` become Error.message (non-string). */
+function apiErrorMessage(json: ApiResponse<unknown> | null | undefined, fallback: string): string {
+  const errMsg = json?.error?.message as unknown;
+  if (typeof errMsg === 'string' && errMsg.trim()) return errMsg;
+  if (Array.isArray(errMsg)) return 'Validation failed';
+  return fallback;
+}
+
+function apiErrorDetails(json: ApiResponse<unknown> | null | undefined) {
+  const details = json?.error?.details;
+  return Array.isArray(details) ? details : undefined;
 }
 
 /**
@@ -475,24 +491,27 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
           status: retryRes.status,
           durationMs,
           requestId,
-          error: !retryRes.ok || !retryJson?.success ? retryJson?.error?.message : undefined,
+          error:
+            !retryRes.ok || !retryJson?.success
+              ? apiErrorMessage(retryJson, `HTTP ${retryRes.status}`)
+              : undefined,
         });
         if (retryRes.status === 401) {
           notifySessionExpired();
           throw new ApiError(
-            retryJson?.error?.message ?? 'Session expired',
+            apiErrorMessage(retryJson, 'Session expired'),
             'SESSION_EXPIRED',
             401,
-            retryJson?.error?.details,
+            apiErrorDetails(retryJson),
             (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
           );
         }
         if (!retryRes.ok || !retryJson?.success) {
           throw new ApiError(
-            retryJson?.error?.message ?? `Request failed (${retryRes.status})`,
+            apiErrorMessage(retryJson, `Request failed (${retryRes.status})`),
             retryJson?.error?.code ?? 'UNKNOWN_ERROR',
             retryRes.status,
-            retryJson?.error?.details,
+            apiErrorDetails(retryJson),
             (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
           );
         }
@@ -501,32 +520,35 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
 
       notifySessionExpired();
       throw new ApiError(
-        json?.error?.message ?? 'Session expired',
+        apiErrorMessage(json, 'Session expired'),
         'SESSION_EXPIRED',
         401,
-        json?.error?.details,
+        apiErrorDetails(json),
         (json?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
       );
     }
   }
 
   const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+  const failed = !response.ok || !json?.success;
   logApiRequest({
     url: url.toString(),
     method,
     status: response.status,
     durationMs,
     requestId,
-    error: !response.ok || !json?.success ? json?.error?.message : undefined,
+    error: failed ? apiErrorMessage(json, `HTTP ${response.status}`) : undefined,
   });
 
-  if (!response.ok || !json?.success) {
+  if (failed) {
     throw new ApiError(
-      json?.error?.message ??
-        (response.status ? `Request failed (${response.status})` : 'Request failed'),
+      apiErrorMessage(
+        json,
+        response.status ? `Request failed (${response.status})` : 'Request failed',
+      ),
       json?.error?.code ?? 'UNKNOWN_ERROR',
       response.status,
-      json?.error?.details,
+      apiErrorDetails(json),
       (json?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
     );
   }

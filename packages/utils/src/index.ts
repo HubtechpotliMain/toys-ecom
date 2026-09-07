@@ -6,3 +6,4 @@ export * from './order-number';
 export * from './crypto';
 export * from './pincode';
 export * from './totp';
+export * from './normalize-string-array';

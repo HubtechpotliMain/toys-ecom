@@ -79,3 +79,10 @@ test('keywordInputFromList round-trips with parseKeywordInput', () => {
   assert.deepEqual(parseKeywordInput(keywordInputFromList(list)), list);
   assert.equal(keywordInputFromList(null), '');
 });
+
+test('keywordInputFromList never calls .join on a non-array (legacy JSONB)', () => {
+  assert.equal(keywordInputFromList({}), '');
+  assert.equal(keywordInputFromList('RC Car, STEM'), 'RC Car, STEM');
+  assert.equal(keywordInputFromList(12), '');
+  assert.equal(keywordInputFromList(['ok', 1 as unknown as string]), 'ok');
+});

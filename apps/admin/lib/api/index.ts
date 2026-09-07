@@ -8,8 +8,13 @@ import type {
 import { getAdminApiBase, getAdminMediaUploadBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
 import { getAdminAccessToken } from '../auth-store';
+import {
+  ADMIN_CATALOG_LIST_LIMIT,
+  clampAdminListLimit,
+  normalizeAdminCollectionList,
+} from '../admin-catalog-list';
 
-export { ApiError };
+export { ApiError, ADMIN_CATALOG_LIST_LIMIT };
 
 export interface DashboardStats {
   totalRevenue: string;
@@ -594,7 +599,15 @@ export const bannerSlotsApi = {
 };
 
 export const collectionsApi = {
-  list: (params?: PaginatedParams) => apiClient.get('/collections', params),
+  list: (params?: PaginatedParams) => {
+    const limit = clampAdminListLimit(
+      typeof params?.limit === 'number' ? params.limit : params?.limit != null ? Number(params.limit) : undefined,
+    );
+    return apiClient.get('/collections', { ...params, limit }).then((res) => ({
+      ...res,
+      data: normalizeAdminCollectionList(res.data),
+    }));
+  },
   create: (data: unknown) => apiClient.post('/collections', data),
   update: (id: string, data: unknown) => apiClient.put(`/collections/${id}`, data),
   delete: (id: string) => apiClient.delete(`/collections/${id}`),

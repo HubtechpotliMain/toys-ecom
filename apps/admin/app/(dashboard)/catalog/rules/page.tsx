@@ -144,7 +144,9 @@ export default function CatalogRulesPage() {
                   <td className="px-4 py-3 font-mono text-xs">{r.code}</td>
                   <td className="px-4 py-3">{r.name}</td>
                   <td className="px-4 py-3">{r.scope}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">{(r.requiredAttributes ?? []).join(', ')}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                    {(Array.isArray(r.requiredAttributes) ? r.requiredAttributes : []).join(', ')}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <Button
                       variant="ghost"

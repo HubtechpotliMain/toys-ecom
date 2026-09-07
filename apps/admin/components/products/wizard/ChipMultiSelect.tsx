@@ -7,6 +7,11 @@ import { cn } from '@repo/ui/utils';
 
 export type ChipOption = { id: string; label: string };
 
+function asIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
 export function ChipMultiSelect({
   options,
   value,
@@ -27,21 +32,23 @@ export function ChipMultiSelect({
   className?: string;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const selected = new Set(value);
-  const available = options.filter((o) => !selected.has(o.id));
-  const suggested = (suggestedIds ?? [])
-    .map((id) => options.find((o) => o.id === id))
+  const safeOptions = Array.isArray(options) ? options : [];
+  const safeValue = asIdList(value);
+  const selected = new Set(safeValue);
+  const available = safeOptions.filter((o) => !selected.has(o.id));
+  const suggested = asIdList(suggestedIds)
+    .map((id) => safeOptions.find((o) => o.id === id))
     .filter((o): o is ChipOption => o != null && !selected.has(o.id));
 
   const toggle = (id: string) => {
-    if (selected.has(id)) onChange(value.filter((x) => x !== id));
-    else onChange([...value, id]);
+    if (selected.has(id)) onChange(safeValue.filter((x) => x !== id));
+    else onChange([...safeValue, id]);
   };
 
   return (
     <div className={cn('space-y-3', className)}>
       <div className="flex flex-wrap items-center gap-2">
-        {options
+        {safeOptions
           .filter((o) => selected.has(o.id))
           .map((o) => (
             <button
@@ -95,7 +102,7 @@ export function ChipMultiSelect({
           ) : null}
           <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
             {available
-              .filter((o) => !(suggestedIds ?? []).includes(o.id))
+              .filter((o) => !asIdList(suggestedIds).includes(o.id))
               .slice(0, 40)
               .map((o) => (
                 <button

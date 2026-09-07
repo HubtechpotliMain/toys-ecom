@@ -8,10 +8,13 @@ import { CatalogService } from './catalog.service';
 import {
   AdminProductsQueryDto,
   CategoryProductsQueryDto,
-  PaginationQueryDto,
   ProductsQueryDto,
 } from '../../common/dto/pagination.dto';
+import { clampLimit } from '../../common/utils/clamp-limit';
 import { GOOGLE_PRODUCT_CATEGORY_MAP } from './google-product-taxonomy';
+
+/** Admin collection pickers (product wizard) request up to this many rows. */
+const ADMIN_COLLECTIONS_LIST_MAX = 200;
 
 @ApiTags('catalog')
 @Controller()
@@ -201,9 +204,24 @@ export class CatalogController {
     @Param('imageId') imageId: string,
   ) { return this.catalog.deleteProductImage(id, imageId); }
 
+  /**
+   * Admin collection list for pickers / CMS.
+   *
+   * Deliberately does **not** use `PaginationQueryDto`: that DTO's `@Max(100)`
+   * rejected `?limit=200` from the product wizard with HTTP 400, and the
+   * admin then crashed while hydrating search keywords. Match admin categories
+   * — raw query + `clampLimit` — so pickers can load a full catalog page
+   * without unbounded OFFSET abuse.
+   */
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')
-  @Get('admin/collections') adminListCollections(@Query() q: PaginationQueryDto) {
-    return this.catalog.listAllCollections({ q: q.q, limit: q.limit ?? 50 });
+  @Get('admin/collections') adminListCollections(
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.catalog.listAllCollections({
+      q,
+      limit: clampLimit(limit, 50, ADMIN_COLLECTIONS_LIST_MAX),
+    });
   }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Post('admin/collections') createCollection(@Body() body: Record<string, unknown>) { return this.catalog.createCollection(body); }
