@@ -381,7 +381,17 @@ export class CheckoutService {
       } as never, tx);
 
       const items = cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity }));
-      const orderExpiresAt = await this.inventoryLock.reserveForOrder(order!.id, items, undefined, tx);
+      let orderExpiresAt: Date;
+      try {
+        orderExpiresAt = await this.inventoryLock.reserveForOrder(order!.id, items, undefined, tx);
+      } catch (err) {
+        this.logger.error(JSON.stringify({
+          msg: 'CHECKOUT_RESERVATION_FAILED',
+          checkoutAttemptId: input.idempotencyKey,
+          userId, items, error: err instanceof Error ? err.message : String(err),
+        }));
+        throw new BadRequestException('One or more items could not be reserved. This can happen when stock changes during checkout. Please refresh and try again.');
+      }
 
       const orderItemsData = cart.items.map((item) => {
         const v = variantMap.get(item.product.variantId)!;

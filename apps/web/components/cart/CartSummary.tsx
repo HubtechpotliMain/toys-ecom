@@ -6,6 +6,7 @@ import { Card, CardContent } from '@repo/ui/card';
 import { formatPrice, parseMoney } from '@/lib/format';
 import type { Cart } from '@repo/types';
 import { CartCouponField } from './CartCouponField';
+import { AvailableCoupons } from './AvailableCoupons';
 import { FreeShippingBar } from './FreeShippingBar';
 import { CartTrustStrip } from './CartTrustStrip';
 import { useAuth } from '@/hooks/use-auth';
@@ -19,6 +20,7 @@ interface CartSummaryProps {
   couponRequestError?: string | null;
   /** Lets checkout pass its already-resolved session state to prevent auth-gate drift. */
   requiresAuth?: boolean;
+  authLoading?: boolean;
   compact?: boolean;
 }
 
@@ -30,10 +32,12 @@ export function CartSummary({
   isApplyingCoupon,
   couponRequestError,
   requiresAuth: requiresAuthOverride,
+  authLoading: authLoadingOverride,
   compact = false,
 }: CartSummaryProps) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const requiresAuth = requiresAuthOverride ?? !isAuthenticated;
+  const authLoading = authLoadingOverride ?? isLoading;
   const totals = cart.totals;
   const savings = totals?.savings ?? null;
 
@@ -47,15 +51,25 @@ export function CartSummary({
         )}
 
         {onApplyCoupon && onRemoveCoupon && (
-          <CartCouponField
-            appliedCoupon={cart.appliedCoupon}
-            onApply={onApplyCoupon}
-            onRemove={onRemoveCoupon}
-            isApplying={isApplyingCoupon}
-            requiresAuth={requiresAuth}
-            serverMessage={cart.totals?.couponError ?? null}
-            requestError={couponRequestError}
-          />
+          <div className="space-y-4">
+            <CartCouponField
+              appliedCoupon={cart.appliedCoupon}
+              onApply={onApplyCoupon}
+              onRemove={onRemoveCoupon}
+              isApplying={isApplyingCoupon}
+              requiresAuth={requiresAuth}
+              authLoading={authLoading}
+              serverMessage={cart.totals?.couponError ?? null}
+              requestError={couponRequestError}
+            />
+            {!cart.appliedCoupon && (
+              <AvailableCoupons
+                onApply={onApplyCoupon}
+                isApplying={isApplyingCoupon}
+                subtotal={cart.subtotal}
+              />
+            )}
+          </div>
         )}
 
         <div className="space-y-2 text-sm" aria-live="polite" aria-atomic="true">

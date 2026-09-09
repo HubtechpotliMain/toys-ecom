@@ -123,7 +123,7 @@ export class StockMovementService {
       if (ctx.movementType === 'reserve' && ctx.bucket === 'reserved') {
         const available = row.quantity - row.reservedQuantity;
         if (available < ctx.quantity) {
-          throw new BadRequestException('Insufficient stock to reserve');
+          throw new BadRequestException(`Insufficient stock to reserve: variant ${ctx.variantId} has ${available} available but ${ctx.quantity} requested`);
         }
       }
 

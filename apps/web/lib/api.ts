@@ -588,6 +588,22 @@ export const pricingApi = {
       body: { code, subtotal },
       token,
     }),
+
+  availableCoupons: (token?: string) =>
+    apiFetch<Array<{
+      code: string;
+      description: string | null;
+      type: string;
+      value: string;
+      minOrderAmount: string | null;
+      maxDiscount: string | null;
+      expiresAt: string | null;
+      perUserLimit: number | null;
+      usageLimit: number | null;
+      usageCount: number;
+    }>>('/coupons/available', {
+      token,
+    }),
 };
 
 export const reviewsApi = {

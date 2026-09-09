@@ -117,7 +117,7 @@ describe('CouponEngineService — validation rules', () => {
 
   it('minimum order not reached → readable 400', async () => {
     repo.coupons.push(coupon({ minOrderAmount: '999.00' }));
-    await expect(engine.validateSimple('FLAT100', 500, 'u1')).rejects.toThrow('Minimum order amount not met');
+    await expect(engine.validateSimple('FLAT100', 500, 'u1')).rejects.toThrow('Add ₹499 more to use this coupon (minimum ₹999.00).');
   });
 
   it('expired, not-yet-active, inactive and archived coupons are all "not found"', async () => {
@@ -139,13 +139,13 @@ describe('CouponEngineService — validation rules', () => {
 
   it('global usage limit reached → 400', async () => {
     repo.coupons.push(coupon({ usageLimit: 3, usageCount: 3 }));
-    await expect(engine.validateSimple('FLAT100', 1000, 'u1')).rejects.toThrow('Coupon usage limit reached');
+    await expect(engine.validateSimple('FLAT100', 1000, 'u1')).rejects.toThrow('This coupon has reached its usage limit.');
   });
 
   it('per-user limit: a customer who already used it is refused, another customer is not', async () => {
     repo.coupons.push(coupon({ perUserLimit: 1 }));
     await engine.recordUsage('c1', 'u1', 'order-1', '100.00');
-    await expect(engine.validateSimple('FLAT100', 1000, 'u1')).rejects.toThrow('Coupon already used');
+    await expect(engine.validateSimple('FLAT100', 1000, 'u1')).rejects.toThrow('You have already used this coupon the maximum number of times allowed.');
     expect((await engine.validateSimple('FLAT100', 1000, 'u2')).discount).toBe('100.00');
   });
 

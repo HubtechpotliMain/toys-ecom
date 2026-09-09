@@ -12,6 +12,7 @@ interface CartCouponFieldProps {
   onRemove: () => void;
   isApplying?: boolean;
   requiresAuth?: boolean;
+  authLoading?: boolean;
   /** Server-side reason the stored coupon no longer applies (from cart.totals.couponError). */
   serverMessage?: string | null;
   requestError?: string | null;
@@ -22,7 +23,8 @@ export function CartCouponField({
   onApply,
   onRemove,
   isApplying,
-  requiresAuth = true,
+  requiresAuth = false,
+  authLoading = false,
   serverMessage,
   requestError,
 }: CartCouponFieldProps) {
@@ -39,6 +41,15 @@ export function CartCouponField({
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label="Remove coupon">
           <X className="h-4 w-4" />
         </Button>
+      </div>
+    );
+  }
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-friendly border border-joy-200 bg-joy-50/50 p-3 text-sm">
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        <span className="text-muted-foreground">Checking available coupons...</span>
       </div>
     );
   }

@@ -22,6 +22,10 @@ export class PricingController {
     return this.pricing.validateCoupon(dto.code, dto.subtotal, user?.sub);
   }
 
+  @Public() @Get('coupons/available') availableCoupons() {
+    return this.pricing.listActiveCoupons(10);
+  }
+
   // ─── Admin coupons (legacy route, kept for the /coupons admin page) ─────────
   // Same DTOs, same service, same table as /admin/marketing/coupons: the two
   // admin pages are two doors into one coupon system, never two systems.

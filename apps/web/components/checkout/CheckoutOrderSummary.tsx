@@ -13,10 +13,11 @@ interface CheckoutOrderSummaryProps {
   isApplyingCoupon?: boolean;
   couponRequestError?: string | null;
   requiresAuth?: boolean;
+  authLoading?: boolean;
 }
 
 export function CheckoutOrderSummary({
-  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon, couponRequestError, requiresAuth,
+  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon, couponRequestError, requiresAuth, authLoading,
 }: CheckoutOrderSummaryProps) {
   const displayCart = validation?.cart ?? cart;
 
@@ -42,6 +43,7 @@ export function CheckoutOrderSummary({
         isApplyingCoupon={isApplyingCoupon}
         couponRequestError={couponRequestError}
         requiresAuth={requiresAuth}
+        authLoading={authLoading}
       />
     </div>
   );

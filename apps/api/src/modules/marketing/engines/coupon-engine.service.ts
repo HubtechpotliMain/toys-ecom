@@ -30,7 +30,10 @@ export class CouponEngineService {
       : ctx.subtotal;
 
     if (applicability.length && eligibleSubtotal <= 0) {
-      throw new BadRequestException('Coupon not applicable to cart items');
+      throw new BadRequestException({
+        code: 'NOT_APPLICABLE_TO_ITEMS',
+        message: 'This coupon is not applicable to the items in your cart.',
+      });
     }
 
     const result = this.calculator.calculate(coupon, ctx, eligibleSubtotal);
@@ -68,20 +71,34 @@ export class CouponEngineService {
     ctx: DiscountContext,
   ) {
     if (coupon.minOrderAmount && ctx.subtotal < parseMoney(coupon.minOrderAmount)) {
-      throw new BadRequestException('Minimum order amount not met');
+      throw new BadRequestException({
+        code: 'MINIMUM_ORDER_VALUE_NOT_MET',
+        message: `Add ₹${Math.ceil(parseMoney(coupon.minOrderAmount) - ctx.subtotal)} more to use this coupon (minimum ₹${coupon.minOrderAmount}).`,
+      });
     }
     if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
-      throw new BadRequestException('Coupon usage limit reached');
+      throw new BadRequestException({
+        code: 'USAGE_LIMIT_REACHED',
+        message: 'This coupon has reached its usage limit.',
+      });
     }
     if (ctx.userId && coupon.perUserLimit) {
       const [usage] = await this.repo.countUserCouponUsage(coupon.id, ctx.userId);
       if (Number(usage?.count ?? 0) >= coupon.perUserLimit) {
-        throw new BadRequestException('Coupon already used');
+        throw new BadRequestException({
+          code: 'USER_USAGE_LIMIT_REACHED',
+          message: 'You have already used this coupon the maximum number of times allowed.',
+        });
       }
     }
     if (coupon.category === 'first_order' && ctx.userId) {
       const isFirst = ctx.isFirstOrder ?? await this.isFirstOrder(ctx.userId);
-      if (!isFirst) throw new BadRequestException('Coupon valid for first order only');
+      if (!isFirst) {
+        throw new BadRequestException({
+          code: 'FIRST_ORDER_ONLY',
+          message: 'This coupon is valid for your first order only.',
+        });
+      }
     }
   }
 

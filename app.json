@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "335ccb04-35a7-4d91-a50d-cbfdce597da6"
+      }
+    },
+    "android": {
+      "package": "khilona.junction"
+    }
+  }
+}

@@ -22,6 +22,12 @@ export class PricingRepository {
         description: coupons.description,
         type: coupons.type,
         value: coupons.value,
+        minOrderAmount: coupons.minOrderAmount,
+        maxDiscount: coupons.maxDiscount,
+        expiresAt: coupons.expiresAt,
+        perUserLimit: coupons.perUserLimit,
+        usageLimit: coupons.usageLimit,
+        usageCount: coupons.usageCount,
       })
       .from(coupons)
       .where(and(

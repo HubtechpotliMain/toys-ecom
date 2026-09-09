@@ -41,7 +41,7 @@ const addressFormSchema = z.object({
 export function CheckoutShell() {
   const router = useRouter();
   const { cart, applyCoupon, removeCoupon, isApplyingCoupon, couponRequestError } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const checkout = useCheckout();
   const [error, setError] = useState<string | null>(null);
   const [buyNowCouponError, setBuyNowCouponError] = useState<string | null>(null);
@@ -296,6 +296,10 @@ export function CheckoutShell() {
           return;
         }
         const raw = err instanceof Error ? err.message : '';
+        if (/insufficient stock/i.test(raw)) {
+          setError('One or more items could not be reserved. This can happen when stock changes during checkout. Please refresh and try again.');
+          return;
+        }
         if (/cannot transition order from/i.test(raw) || /couldn't complete this order/i.test(raw)) {
           checkout.rotateAttempt();
           setError("Unable to place your order. Your cart is safe. Please try again.");
@@ -658,6 +662,7 @@ export function CheckoutShell() {
           isApplyingCoupon={buyNowVariantId ? buyNowPreview.isFetching : isApplyingCoupon}
           couponRequestError={buyNowVariantId ? buyNowCouponError : couponRequestError}
           requiresAuth={!isAuthenticated}
+          authLoading={isAuthLoading}
         />
       </div>
     </div>
