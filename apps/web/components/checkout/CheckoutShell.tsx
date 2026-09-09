@@ -40,7 +40,7 @@ const addressFormSchema = z.object({
 
 export function CheckoutShell() {
   const router = useRouter();
-  const { cart } = useCart();
+  const { cart, applyCoupon, removeCoupon, isApplyingCoupon } = useCart();
   const { isAuthenticated } = useAuth();
   const checkout = useCheckout();
   const [error, setError] = useState<string | null>(null);
@@ -271,15 +271,11 @@ export function CheckoutShell() {
   const reviewCart = checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart;
   const payableTotal =
     checkout.validation?.totalAmount ?? reviewCart?.totals?.grandTotal ?? reviewCart?.subtotal ?? '0';
-  const deliveryWindow = (() => {
-    const days = checkout.validation?.estimatedDeliveryDays ?? null;
-    const from = new Date();
-    from.setDate(from.getDate() + (days ?? 3));
-    const to = new Date(from);
-    if (days == null) to.setDate(to.getDate() + 4);
-    const fmt = (d: Date) => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-    return days == null ? `${fmt(from)} – ${fmt(to)}` : fmt(from);
-  })();
+  const deliveryWindow = checkout.validation?.deliveryDate
+    ? new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short',
+      }).format(new Date(`${checkout.validation.deliveryDate}T00:00:00+05:30`))
+    : null;
   const primaryLabel =
     checkout.step === 'review'
       ? checkout.isPlacing
@@ -451,7 +447,7 @@ export function CheckoutShell() {
                     </p>
                   </div>
                   <p className="mt-1 text-muted-foreground">
-                    Arrives by <span className="font-medium text-foreground">{deliveryWindow}</span>
+                    {deliveryWindow ? <>Arrives by <span className="font-medium text-foreground">{deliveryWindow}</span></> : 'Delivery date will be confirmed after availability is checked'}
                     {checkout.shippingAddress?.postalCode ? (
                       <> · to {checkout.shippingAddress.city ? `${checkout.shippingAddress.city}, ` : ''}{checkout.shippingAddress.postalCode}</>
                     ) : null}
@@ -538,7 +534,7 @@ export function CheckoutShell() {
                       {checkout.shippingAddress?.line1}
                       {checkout.shippingAddress?.line2 ? `, ${checkout.shippingAddress.line2}` : ''}, {checkout.shippingAddress?.city}, {checkout.shippingAddress?.state} {checkout.shippingAddress?.postalCode}
                     </span>
-                    <span className="block text-muted-foreground">Arrives by {deliveryWindow}</span>
+                    {deliveryWindow && <span className="block text-muted-foreground">Arrives by {deliveryWindow}</span>}
                   </dd>
                   <button type="button" onClick={() => checkout.setStep('address')} className="text-xs font-medium text-primary hover:underline">Change</button>
                 </div>
@@ -608,13 +604,15 @@ export function CheckoutShell() {
           </div>
         )}
         
-        <CartTrustStrip />
       </div>
       <div className="lg:sticky lg:top-24 lg:self-start">
         <CheckoutOrderSummary
           cart={(checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart)!}
           validation={checkout.validation}
           loading={buyNowVariantId ? buyNowPreview.isLoading : false}
+          onApplyCoupon={applyCoupon}
+          onRemoveCoupon={removeCoupon}
+          isApplyingCoupon={isApplyingCoupon}
         />
       </div>
     </div>

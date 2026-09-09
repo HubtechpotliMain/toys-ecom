@@ -214,6 +214,9 @@ export interface CheckoutValidation {
   discountAmount: string;
   totalAmount: string;
   estimatedDeliveryDays: number | null;
+  /** ISO calendar date calculated by the backend in Asia/Kolkata. */
+  deliveryDate: string | null;
+  deliverySource: 'shiprocket' | 'configured_sla' | null;
   couponApplied: boolean;
   couponCode: string | null;
   valid: boolean;

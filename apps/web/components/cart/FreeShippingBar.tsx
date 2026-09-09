@@ -17,7 +17,9 @@ export function FreeShippingBar({ subtotal, totals, className }: FreeShippingBar
   const reducedMotion = usePrefersReducedMotion();
   const threshold = totals?.freeShippingThreshold ?? null;
   const amountToFree = totals?.amountToFreeShipping ?? null;
-  const sub = parseMoney(subtotal);
+  // The API totals carry the authoritative merchandise value. `subtotal` is
+  // retained only for older cart responses during a rolling deployment.
+  const sub = parseMoney(totals?.subtotal ?? subtotal);
 
   if (threshold == null) return null;
 
@@ -29,10 +31,10 @@ export function FreeShippingBar({ subtotal, totals, className }: FreeShippingBar
       <div className="flex items-center gap-2 text-sm">
         <Truck className="h-4 w-4 text-joy-700" aria-hidden />
         {qualified ? (
-          <span className="font-medium text-joy-800">You&apos;ve unlocked free shipping!</span>
+          <span className="font-medium text-joy-800">You&apos;re getting FREE shipping!</span>
         ) : (
           <span>
-            Add <strong>{formatPrice(amountToFree ?? threshold - sub)}</strong> more for free shipping
+            Add <strong>{formatPrice(amountToFree ?? threshold - sub)}</strong> more for FREE shipping
           </span>
         )}
       </div>

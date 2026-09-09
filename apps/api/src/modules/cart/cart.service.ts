@@ -138,9 +138,13 @@ export class CartService {
     pincode?: string,
   ): Promise<CartTotals> {
     const publicSettings = await this.settings.getPublicSettings() as Record<string, string>;
-    const freeShippingThreshold = publicSettings?.free_shipping_threshold
-      ? Number(publicSettings.free_shipping_threshold)
-      : null;
+    // Merchandise value is the server-computed selling price × quantity. It
+    // deliberately excludes shipping, tax and coupons: a discount must never
+    // make a shopper who qualified at ₹200 lose free shipping.
+    const configuredThreshold = Number(publicSettings?.free_shipping_threshold);
+    const freeShippingThreshold = Number.isFinite(configuredThreshold) && configuredThreshold >= 0
+      ? configuredThreshold
+      : 200;
 
     let mrp = 0;
     let subtotal = 0;
@@ -185,15 +189,12 @@ export class CartService {
       gstRate: parseMoney(i.product.pricing.gstRate),
     }));
     const totals = calculateOrderTotals(orderItems, couponDiscount, 0, false);
-    let shipping = 0;
-    if (freeShippingThreshold != null && subtotal - couponDiscount < freeShippingThreshold) {
-      shipping = pincode ? 49 : 0;
-    }
+    // This is the one customer shipping rule used for cart preview, checkout
+    // validation and order creation because all three call buildTotals.
+    const shipping = subtotal < freeShippingThreshold ? 49 : 0;
     const grandTotal = roundMoney(totals.total + shipping + giftWrapFee);
     const savings = roundMoney(productDiscount + couponDiscount);
-    const amountToFreeShipping = freeShippingThreshold != null
-      ? roundMoney(Math.max(0, freeShippingThreshold - (subtotal - couponDiscount)))
-      : null;
+    const amountToFreeShipping = roundMoney(Math.max(0, freeShippingThreshold - subtotal));
 
     return {
       mrp: mrp.toFixed(2),

@@ -178,15 +178,13 @@ export class ShippingService {
         `Shiprocket serviceability check failed for pincode=${deliveryPincode}, falling back to heuristic estimate: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-    const pin = parseInt(deliveryPincode.slice(0, 1), 10);
-    const estimatedDays = pin <= 4 ? 3 : pin <= 6 ? 5 : 7;
     this.logger.warn(
-      `No Shiprocket couriers returned for pincode=${deliveryPincode}, using heuristic estimate (fallback path)`,
+      `No authoritative Shiprocket delivery estimate for pincode=${deliveryPincode}`,
     );
     return {
       pincode: deliveryPincode,
-      serviceable: deliveryPincode.length === 6,
-      estimatedDays,
+      serviceable: false,
+      estimatedDays: null,
       etd: null,
       weightGrams,
     };

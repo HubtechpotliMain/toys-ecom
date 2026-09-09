@@ -547,6 +547,13 @@
       "when": 1786701200000,
       "tag": "0078_announcement_items_dedupe_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1789194600000,
+      "tag": "0079_checkout_shipping_policy",
+      "breakpoints": true
     }
   ]
 }

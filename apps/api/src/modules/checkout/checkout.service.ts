@@ -21,6 +21,20 @@ import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.pub
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { VelocityEngineService } from '../security/engines/velocity-engine.service';
 
+function addKolkataBusinessDays(days: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const date = new Date(Date.UTC(value('year'), value('month') - 1, value('day') + days));
+  return date.toISOString().slice(0, 10);
+}
+
+function shiprocketDate(etd: string | null): string | null {
+  const match = etd?.match(/^\d{4}-\d{2}-\d{2}/);
+  return match?.[0] ?? null;
+}
+
 @Injectable()
 export class CheckoutService {
   private readonly logger = new Logger(CheckoutService.name);
@@ -188,13 +202,26 @@ export class CheckoutService {
     if (!totals) throw new BadRequestException('Unable to calculate totals');
 
     let estimatedDeliveryDays: number | null = null;
+    let deliveryDate: string | null = null;
+    let deliverySource: CheckoutValidation['deliverySource'] = null;
     if (pincode) {
       try {
         const est = await this.shipping.estimateDelivery(pincode);
-        estimatedDeliveryDays = est.estimatedDays ?? null;
+        if (est.serviceable && est.estimatedDays != null) {
+          estimatedDeliveryDays = est.estimatedDays;
+          deliveryDate = shiprocketDate(est.etd) ?? addKolkataBusinessDays(est.estimatedDays);
+          deliverySource = 'shiprocket';
+        }
       } catch {
-        estimatedDeliveryDays = 5;
+        // A configured backend SLA below handles provider failure without
+        // inventing a postcode-based ETA.
       }
+    }
+    if (!deliveryDate && pincode) {
+      const configuredSla = Number(await this.settings.getSettingValue('delivery_sla_days'));
+      estimatedDeliveryDays = Number.isFinite(configuredSla) && configuredSla >= 0 ? configuredSla : 5;
+      deliveryDate = addKolkataBusinessDays(estimatedDeliveryDays);
+      deliverySource = 'configured_sla';
     }
 
     return {
@@ -204,6 +231,8 @@ export class CheckoutService {
       discountAmount: totals.couponDiscount,
       totalAmount: totals.grandTotal,
       estimatedDeliveryDays,
+      deliveryDate,
+      deliverySource,
       couponApplied: parseMoney(totals.couponDiscount) > 0,
       couponCode: cart.appliedCoupon?.code ?? input.couponCode ?? null,
       valid: true,

@@ -9,20 +9,10 @@ interface ProductShippingPincodeProps {
   weightGrams?: number | null;
 }
 
-/** Arrival window derived from the API's own estimatedDays — never invented. */
-function arrivalWindowLabel(estimatedDays: number): string {
-  const from = new Date();
-  from.setDate(from.getDate() + estimatedDays);
-  const to = new Date();
-  to.setDate(to.getDate() + estimatedDays + 2);
-  const fmt = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  return `Arrives ${fmt(from)} – ${fmt(to)}`;
-}
-
 export function ProductShippingPincode({ weightGrams }: ProductShippingPincodeProps) {
   const [pincode, setPincode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{ serviceable: boolean; estimatedDays: number } | null>(null);
+  const [result, setResult] = useState<{ serviceable: boolean; estimatedDays: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const check = async () => {
@@ -72,7 +62,7 @@ export function ProductShippingPincode({ weightGrams }: ProductShippingPincodePr
         <p className="mt-2 text-sm" role="status">
           {result.serviceable ? (
             <span className="text-forest-600">
-              ✓ Delivery available · {arrivalWindowLabel(result.estimatedDays)}
+              ✓ Delivery available{result.estimatedDays != null ? ` · estimated in ${result.estimatedDays} days` : ''}
             </span>
           ) : (
             <span className="text-surface-ink-muted">Delivery may not be available to this pincode</span>

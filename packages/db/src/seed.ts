@@ -218,7 +218,8 @@ async function seed() {
       { key: 'store_name', value: 'Toy E-com', type: 'string', isPublic: true },
       { key: 'store_email', value: 'support@toyecom.com', type: 'string', isPublic: true },
       { key: 'gstin', value: '07EPFK1839K1ZL', type: 'string', isPublic: true },
-      { key: 'free_shipping_threshold', value: '999', type: 'number', isPublic: true },
+      { key: 'free_shipping_threshold', value: '200', type: 'number', isPublic: true },
+      { key: 'delivery_sla_days', value: '5', type: 'number', isPublic: false },
     ])
     .onConflictDoNothing();
 

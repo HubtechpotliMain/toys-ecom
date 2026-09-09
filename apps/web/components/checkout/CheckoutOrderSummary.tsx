@@ -8,9 +8,14 @@ interface CheckoutOrderSummaryProps {
   cart: Cart;
   validation: CheckoutValidation | null;
   loading?: boolean;
+  onApplyCoupon?: (code: string) => void;
+  onRemoveCoupon?: () => void;
+  isApplyingCoupon?: boolean;
 }
 
-export function CheckoutOrderSummary({ cart, validation, loading }: CheckoutOrderSummaryProps) {
+export function CheckoutOrderSummary({
+  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon,
+}: CheckoutOrderSummaryProps) {
   const displayCart = validation?.cart ?? cart;
 
   if (loading && !displayCart?.items?.length) {
@@ -26,15 +31,14 @@ export function CheckoutOrderSummary({ cart, validation, loading }: CheckoutOrde
   return (
     <div className="space-y-4">
       <FreeShippingBar subtotal={displayCart.subtotal} totals={displayCart.totals} />
-      <CartSummary cart={displayCart} showCheckout={false} />
-      {validation && (
-        <div className="rounded-friendly border border-border/60 bg-surface-snow p-4 text-body-sm shadow-soft" aria-live="polite">
-          <div className="flex justify-between font-semibold">
-            <span>Total</span>
-            <span>₹{validation.totalAmount}</span>
-          </div>
-        </div>
-      )}
+      <CartSummary
+        cart={displayCart}
+        showCheckout={false}
+        compact
+        onApplyCoupon={onApplyCoupon}
+        onRemoveCoupon={onRemoveCoupon}
+        isApplyingCoupon={isApplyingCoupon}
+      />
     </div>
   );
 }
