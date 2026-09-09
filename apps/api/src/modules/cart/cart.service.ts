@@ -137,11 +137,13 @@ export class CartService {
     userId?: string,
     pincode?: string,
   ): Promise<CartTotals> {
-    const publicSettings = await this.settings.getPublicSettings() as Record<string, string>;
     // Merchandise value is the server-computed selling price × quantity. It
     // deliberately excludes shipping, tax and coupons: a discount must never
     // make a shopper who qualified at ₹200 lose free shipping.
-    const configuredThreshold = Number(publicSettings?.free_shipping_threshold);
+    // Read this policy setting directly instead of through the public-settings
+    // cache. A policy migration must take effect immediately even when Redis
+    // still holds a pre-deploy public settings snapshot.
+    const configuredThreshold = Number(await this.settings.getSettingValue('free_shipping_threshold'));
     const freeShippingThreshold = Number.isFinite(configuredThreshold) && configuredThreshold >= 0
       ? configuredThreshold
       : 200;
