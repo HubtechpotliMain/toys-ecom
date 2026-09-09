@@ -200,6 +200,12 @@ export class CheckoutService {
 
     const totals = cart.totals;
     if (!totals) throw new BadRequestException('Unable to calculate totals');
+    if (input.couponCode && totals.couponError) {
+      // Coupon eligibility must be an order boundary as well as a UI hint.
+      // This prevents a stale or forged Buy Now coupon from creating a
+      // full-price order that still records coupon usage.
+      throw new BadRequestException(totals.couponError);
+    }
 
     let estimatedDeliveryDays: number | null = null;
     let deliveryDate: string | null = null;

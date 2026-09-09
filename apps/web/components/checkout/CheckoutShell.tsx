@@ -44,6 +44,7 @@ export function CheckoutShell() {
   const { isAuthenticated } = useAuth();
   const checkout = useCheckout();
   const [error, setError] = useState<string | null>(null);
+  const [buyNowCouponError, setBuyNowCouponError] = useState<string | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
   // Amazon/Flipkart-style checkout: a signed-in shopper who already has saved
   // addresses picks one instead of retyping everything they already told us in
@@ -116,6 +117,17 @@ export function CheckoutShell() {
     staleTime: 30_000,
   });
 
+  useEffect(() => {
+    const couponError = buyNowPreview.data?.totals?.couponError;
+    if (!couponError || !checkout.couponCode) return;
+    // An invalid preview must not remain in checkout state: otherwise the
+    // shopper could continue with a full-price order while believing the
+    // code would apply. Retain the reason after clearing the rejected code.
+    setBuyNowCouponError(couponError);
+    checkout.setCouponCode('');
+    checkout.setValidation(null);
+  }, [buyNowPreview.data?.totals?.couponError, checkout]);
+
   const applyCheckoutCoupon = (code: string) => {
     if (!buyNowVariantId) {
       applyCoupon(code);
@@ -125,6 +137,7 @@ export function CheckoutShell() {
     // the API validate the shopper's unrelated (often empty) cart and return
     // 400. Keep the code in checkout state and reprice the actual Buy Now
     // variant through its authoritative preview instead.
+    setBuyNowCouponError(null);
     checkout.setCouponCode(code.toUpperCase());
     checkout.setValidation(null);
   };
@@ -134,6 +147,7 @@ export function CheckoutShell() {
       removeCoupon();
       return;
     }
+    setBuyNowCouponError(null);
     checkout.setCouponCode('');
     checkout.setValidation(null);
   };
@@ -636,7 +650,7 @@ export function CheckoutShell() {
           onApplyCoupon={applyCheckoutCoupon}
           onRemoveCoupon={removeCheckoutCoupon}
           isApplyingCoupon={buyNowVariantId ? buyNowPreview.isFetching : isApplyingCoupon}
-          couponRequestError={buyNowVariantId ? null : couponRequestError}
+          couponRequestError={buyNowVariantId ? buyNowCouponError : couponRequestError}
           requiresAuth={!isAuthenticated}
         />
       </div>
