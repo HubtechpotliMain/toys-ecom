@@ -249,8 +249,8 @@ export type CheckoutView = {
   id: string;
   slug: string;
   name: string;
-  categoryId: string;
-  brandId: string | null;
+  categoryId?: string | null;
+  brandId?: string | null;
   variantId: string;
   sku: string;
   thumbnailUrl: string | null;
@@ -362,7 +362,7 @@ export function toCheckoutView(
     id: v.id,
     slug: v.slug,
     name: v.general.name,
-    categoryId: v.general.category.id,
+    categoryId: v.general.category?.id ?? null,
     brandId: v.general.brand?.id ?? null,
     variantId: variant.id,
     sku: variant.sku,

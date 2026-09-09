@@ -17,6 +17,8 @@ interface CartSummaryProps {
   onRemoveCoupon?: () => void;
   isApplyingCoupon?: boolean;
   couponRequestError?: string | null;
+  /** Lets checkout pass its already-resolved session state to prevent auth-gate drift. */
+  requiresAuth?: boolean;
   compact?: boolean;
 }
 
@@ -27,9 +29,11 @@ export function CartSummary({
   onRemoveCoupon,
   isApplyingCoupon,
   couponRequestError,
+  requiresAuth: requiresAuthOverride,
   compact = false,
 }: CartSummaryProps) {
   const { isAuthenticated } = useAuth();
+  const requiresAuth = requiresAuthOverride ?? !isAuthenticated;
   const totals = cart.totals;
   const savings = totals?.savings ?? null;
 
@@ -48,7 +52,7 @@ export function CartSummary({
             onApply={onApplyCoupon}
             onRemove={onRemoveCoupon}
             isApplying={isApplyingCoupon}
-            requiresAuth={!isAuthenticated}
+            requiresAuth={requiresAuth}
             serverMessage={cart.totals?.couponError ?? null}
             requestError={couponRequestError}
           />

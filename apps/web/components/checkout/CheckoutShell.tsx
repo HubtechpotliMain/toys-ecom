@@ -614,6 +614,7 @@ export function CheckoutShell() {
           onRemoveCoupon={removeCoupon}
           isApplyingCoupon={isApplyingCoupon}
           couponRequestError={couponRequestError}
+          requiresAuth={!isAuthenticated}
         />
       </div>
     </div>
