@@ -38,6 +38,16 @@ const ANNOUNCEMENT_SEED_SQL = `
     );
 `;
 
+// These CMS migrations back endpoints that the editor calls whenever a page is
+// opened or published. Production has previously recorded a migration in the
+// Drizzle journal while its transaction was absent from the live schema, so a
+// journal-only migrate would let the API boot with guaranteed 500 responses.
+// Both source migrations are additive and idempotent.
+const CRITICAL_CMS_MIGRATIONS = [
+  '0037_cms_experience_advanced.sql',
+  '0070_cms_page_published_snapshot.sql',
+];
+
 function resolveMigrationsFolder() {
   const candidates = [
     resolve(__dirname, '../drizzle'),
@@ -733,6 +743,17 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   if (existsSync(mobileMigration)) {
     await client.unsafe(readFileSync(mobileMigration, 'utf8'));
   }
+
+  // The editor loads translations on every page detail view (0037), while
+  // publishing writes the snapshot columns (0070). Reapply their idempotent
+  // source SQL after Drizzle so a previously skipped/partial journal cannot
+  // keep turning normal CMS actions into database 500s.
+  for (const migrationName of CRITICAL_CMS_MIGRATIONS) {
+    const migration = join(migrationsFolder, migrationName);
+    if (existsSync(migration)) {
+      await client.unsafe(readFileSync(migration, 'utf8'));
+    }
+  }
 }
 
 async function main() {
@@ -775,4 +796,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, resolveMigrationsFolder, ensureCriticalSchema, ANNOUNCEMENT_SEED_SQL };
+module.exports = {
+  main,
+  resolveMigrationsFolder,
+  ensureCriticalSchema,
+  ANNOUNCEMENT_SEED_SQL,
+  CRITICAL_CMS_MIGRATIONS,
+};

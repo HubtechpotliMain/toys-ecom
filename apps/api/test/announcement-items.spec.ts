@@ -190,3 +190,15 @@ describe('boot-time announcement seed', () => {
     expect(ANNOUNCEMENT_SEED_SQL).not.toMatch(/ON CONFLICT DO NOTHING/);
   });
 });
+
+describe('boot-time CMS schema recovery', () => {
+  it('replays the editor-required migrations after the Drizzle journal', () => {
+    const { CRITICAL_CMS_MIGRATIONS } = require('../../../database/scripts/run-migrate.cjs') as {
+      CRITICAL_CMS_MIGRATIONS: string[];
+    };
+    expect(CRITICAL_CMS_MIGRATIONS).toEqual([
+      '0037_cms_experience_advanced.sql',
+      '0070_cms_page_published_snapshot.sql',
+    ]);
+  });
+});
