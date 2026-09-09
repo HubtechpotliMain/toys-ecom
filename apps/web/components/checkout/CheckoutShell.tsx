@@ -99,12 +99,13 @@ export function CheckoutShell() {
   // This preview resolves the authoritative price straight from the variant, same as
   // the server does at validate/create-order time.
   const buyNowPreview = useQuery({
-    queryKey: ['checkout-buy-now-preview', buyNowVariantId, buyNowQuantity],
+    queryKey: ['checkout-buy-now-preview', buyNowVariantId, buyNowQuantity, checkout.couponCode],
     queryFn: async () => {
       const res = await cartApi.preview(
         {
           buyNowVariantId: buyNowVariantId!,
           buyNowQuantity: buyNowQuantity ? parseInt(buyNowQuantity, 10) : 1,
+          couponCode: checkout.couponCode || undefined,
         },
         clientAuth.getAccessToken(),
         clientAuth.ensureGuestId(),
@@ -114,6 +115,28 @@ export function CheckoutShell() {
     enabled: !!buyNowVariantId,
     staleTime: 30_000,
   });
+
+  const applyCheckoutCoupon = (code: string) => {
+    if (!buyNowVariantId) {
+      applyCoupon(code);
+      return;
+    }
+    // Buy Now has no persisted cart by design. Applying to /cart/coupon made
+    // the API validate the shopper's unrelated (often empty) cart and return
+    // 400. Keep the code in checkout state and reprice the actual Buy Now
+    // variant through its authoritative preview instead.
+    checkout.setCouponCode(code.toUpperCase());
+    checkout.setValidation(null);
+  };
+
+  const removeCheckoutCoupon = () => {
+    if (!buyNowVariantId) {
+      removeCoupon();
+      return;
+    }
+    checkout.setCouponCode('');
+    checkout.setValidation(null);
+  };
 
   const savedAddresses = useQuery({
     queryKey: ['checkout-saved-addresses'],
@@ -610,10 +633,10 @@ export function CheckoutShell() {
           cart={(checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart)!}
           validation={checkout.validation}
           loading={buyNowVariantId ? buyNowPreview.isLoading : false}
-          onApplyCoupon={applyCoupon}
-          onRemoveCoupon={removeCoupon}
-          isApplyingCoupon={isApplyingCoupon}
-          couponRequestError={couponRequestError}
+          onApplyCoupon={applyCheckoutCoupon}
+          onRemoveCoupon={removeCheckoutCoupon}
+          isApplyingCoupon={buyNowVariantId ? buyNowPreview.isFetching : isApplyingCoupon}
+          couponRequestError={buyNowVariantId ? null : couponRequestError}
           requiresAuth={!isAuthenticated}
         />
       </div>

@@ -13,21 +13,17 @@
  * Pixel tag for the same id. Verified on the live site: when React hydrated
  * before GTM ran, our snippet's queue stub was replaced by GTM's own stub and
  * every event we had queued (init, PageView, ViewContent) was discarded —
- * product pages counted a single PageView. When GTM ran first (slow dev
- * builds) everything counted. So this module never installs a queue stub of
- * its own while another loader may still do so. It buffers events until the
- * real fbevents.js is present (whoever loaded it), registers our pixel only
- * if it is not already registered, and bootstraps the loader itself only if
- * nothing has done so within a short grace period. Every call is a no-op
- * when the script is blocked, so tracking can never break the shopping flow.
+ * product pages counted a single PageView. GTM is therefore the sole pixel
+ * loader. This module buffers conversion events until GTM's real fbevents.js
+ * is present and registers our pixel only if GTM has not already done so.
+ * Every call is a no-op when the script is blocked, so tracking can never
+ * break the shopping flow.
  */
 
 export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '1369075972066142';
 const CURRENCY = 'INR';
 const PURCHASED_KEY = 'kj_fbq_purchased_v1';
 const PENDING_ORDER_KEY = 'kj_fbq_pending_order_v1';
-/** How long to wait for another loader (GTM) before loading fbevents.js ourselves. */
-const BOOTSTRAP_GRACE_MS = 2500;
 /** Give up buffering after this long (blocked script, offline). */
 const READY_TIMEOUT_MS = 20_000;
 const POLL_MS = 100;
@@ -57,7 +53,6 @@ function loadedFbq(): Fbq | null {
 let pending: Array<(f: Fbq) => void> = [];
 let polling = false;
 let pollStarted = 0;
-let bootstrapped = false;
 let initialised = false;
 
 function ensureInit(f: Fbq): void {
@@ -70,29 +65,6 @@ function ensureInit(f: Fbq): void {
     // we registered the pixel ourselves.
     f('track', 'PageView');
   }
-}
-
-/** Official base snippet, only used when no other loader has appeared in time. */
-function bootstrapLoader(): void {
-  const w = win();
-  if (!w || bootstrapped || w.fbq) return;
-  bootstrapped = true;
-  const stub = function (this: unknown, ...args: unknown[]) {
-    if (stub.callMethod) stub.callMethod.apply(stub, args);
-    else stub.queue!.push(args);
-  } as Fbq;
-  stub.push = stub;
-  stub.loaded = true;
-  stub.version = '2.0';
-  stub.queue = [];
-  w.fbq = stub;
-  if (!w._fbq) w._fbq = stub;
-  const s = document.createElement('script');
-  s.async = true;
-  s.src = 'https://connect.facebook.net/en_US/fbevents.js';
-  const first = document.getElementsByTagName('script')[0];
-  if (first?.parentNode) first.parentNode.insertBefore(s, first);
-  else document.head.appendChild(s);
 }
 
 function flush(f: Fbq): void {
@@ -108,16 +80,6 @@ function flush(f: Fbq): void {
   }
 }
 
-/**
- * True when this module loaded fbevents.js itself, i.e. no other tag
- * (GTM) manages the pixel on this page. Route-change PageViews are only
- * sent in that case — GTM's tag fires its own on navigation, and a second
- * PageView per route would double the funnel numbers in Ads Manager.
- */
-export function ownsPixelLoader(): boolean {
-  return bootstrapped;
-}
-
 function startPolling(): void {
   if (polling || !win()) return;
   polling = true;
@@ -130,7 +92,6 @@ function startPolling(): void {
       return;
     }
     const elapsed = Date.now() - pollStarted;
-    if (elapsed >= BOOTSTRAP_GRACE_MS) bootstrapLoader();
     if (elapsed >= READY_TIMEOUT_MS) {
       polling = false;
       pending = [];
