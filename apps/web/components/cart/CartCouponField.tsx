@@ -14,6 +14,7 @@ interface CartCouponFieldProps {
   requiresAuth?: boolean;
   /** Server-side reason the stored coupon no longer applies (from cart.totals.couponError). */
   serverMessage?: string | null;
+  requestError?: string | null;
 }
 
 export function CartCouponField({
@@ -23,6 +24,7 @@ export function CartCouponField({
   isApplying,
   requiresAuth = true,
   serverMessage,
+  requestError,
 }: CartCouponFieldProps) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +75,9 @@ export function CartCouponField({
         </Button>
       </div>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
-      {!error && serverMessage && (
+      {!error && (requestError || serverMessage) && (
         <p className="text-xs text-destructive" role="alert" data-testid="coupon-server-message">
-          {serverMessage}
+          {requestError || serverMessage}
         </p>
       )}
       {requiresAuth && (

@@ -40,7 +40,7 @@ const addressFormSchema = z.object({
 
 export function CheckoutShell() {
   const router = useRouter();
-  const { cart, applyCoupon, removeCoupon, isApplyingCoupon } = useCart();
+  const { cart, applyCoupon, removeCoupon, isApplyingCoupon, couponRequestError } = useCart();
   const { isAuthenticated } = useAuth();
   const checkout = useCheckout();
   const [error, setError] = useState<string | null>(null);
@@ -613,6 +613,7 @@ export function CheckoutShell() {
           onApplyCoupon={applyCoupon}
           onRemoveCoupon={removeCoupon}
           isApplyingCoupon={isApplyingCoupon}
+          couponRequestError={couponRequestError}
         />
       </div>
     </div>

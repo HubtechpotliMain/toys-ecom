@@ -253,6 +253,7 @@ export function useCart() {
     applyCoupon: applyCouponMutation.mutate,
     removeCoupon: removeCouponMutation.mutate,
     isApplyingCoupon: applyCouponMutation.isPending,
+    couponRequestError: applyCouponMutation.error instanceof ApiClientError ? applyCouponMutation.error.message : null,
     refetch: query.refetch,
   };
 }

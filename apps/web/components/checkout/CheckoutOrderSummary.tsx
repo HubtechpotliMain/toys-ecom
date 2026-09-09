@@ -11,10 +11,11 @@ interface CheckoutOrderSummaryProps {
   onApplyCoupon?: (code: string) => void;
   onRemoveCoupon?: () => void;
   isApplyingCoupon?: boolean;
+  couponRequestError?: string | null;
 }
 
 export function CheckoutOrderSummary({
-  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon,
+  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon, couponRequestError,
 }: CheckoutOrderSummaryProps) {
   const displayCart = validation?.cart ?? cart;
 
@@ -38,6 +39,7 @@ export function CheckoutOrderSummary({
         onApplyCoupon={onApplyCoupon}
         onRemoveCoupon={onRemoveCoupon}
         isApplyingCoupon={isApplyingCoupon}
+        couponRequestError={couponRequestError}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Inject, forwardRef, HttpException } from '@nestjs/common';
 import type { Cart, CartItem, CartPreviewInput, CartTotals, CheckoutView, SavedCartItem } from '@repo/types';
+import type { CartLineItem } from '../marketing/marketing.constants';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
 import { PricingService } from '../pricing/pricing.service';
@@ -77,9 +78,14 @@ export class CartService {
       id: row.product.id,
       slug: row.product.slug,
       name: row.product.name,
+      categoryId: row.product.categoryId,
+      brandId: row.product.brandId,
       variantId: row.variant.id,
       sku: row.variant.sku,
-      thumbnailUrl: img?.url ?? null,
+      // Some older published products predate DAM/legacy product_images but
+      // still carry an SEO image. It is a genuine catalog asset, not a UI
+      // placeholder, and keeps checkout review lines visually identifiable.
+      thumbnailUrl: img?.url ?? row.product.ogImageUrl ?? null,
       pricing: {
         sellingPrice: row.variant.price,
         mrp: compareAtPrice,
@@ -173,7 +179,7 @@ export class CartService {
     }
     if (appliedCode && userId) {
       try {
-        const applied = await this.pricing.applyCoupon(appliedCode, subtotal, userId);
+        const applied = await this.pricing.applyCoupon(appliedCode, subtotal, userId, this.toCouponLineItems(items));
         couponDiscount = parseMoney(applied.discount);
       } catch (err) {
         // The server is the only authority on the discount: a coupon that no
@@ -212,6 +218,16 @@ export class CartService {
       amountToFreeShipping: amountToFreeShipping != null ? amountToFreeShipping : null,
       couponError,
     };
+  }
+
+  private toCouponLineItems(items: CartItem[]): CartLineItem[] {
+    return items.map((item) => ({
+      productId: item.product.id,
+      categoryId: item.product.categoryId,
+      brandId: item.product.brandId,
+      price: item.product.pricing.sellingPrice,
+      quantity: item.quantity,
+    }));
   }
 
   private async assembleCart(userId: string | undefined, guestId: string | undefined, pincode?: string): Promise<Cart> {
@@ -391,7 +407,7 @@ export class CartService {
     if (!userId) throw new BadRequestException('Sign in to apply coupons');
     const cartRow = await this.resolveCart(userId, guestId);
     const cart = await this.assembleCart(userId, guestId);
-    await this.pricing.validateCoupon(code, parseMoney(cart.subtotal), userId);
+    await this.pricing.validateCoupon(code, parseMoney(cart.subtotal), userId, this.toCouponLineItems(cart.items));
     await this.repo.updateCart(cartRow.id, { couponCode: code.toUpperCase() });
     return this.getCart(userId, guestId);
   }

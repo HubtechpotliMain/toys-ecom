@@ -16,6 +16,7 @@ interface CartSummaryProps {
   onApplyCoupon?: (code: string) => void;
   onRemoveCoupon?: () => void;
   isApplyingCoupon?: boolean;
+  couponRequestError?: string | null;
   compact?: boolean;
 }
 
@@ -25,6 +26,7 @@ export function CartSummary({
   onApplyCoupon,
   onRemoveCoupon,
   isApplyingCoupon,
+  couponRequestError,
   compact = false,
 }: CartSummaryProps) {
   const { isAuthenticated } = useAuth();
@@ -48,6 +50,7 @@ export function CartSummary({
             isApplying={isApplyingCoupon}
             requiresAuth={!isAuthenticated}
             serverMessage={cart.totals?.couponError ?? null}
+            requestError={couponRequestError}
           />
         )}
 

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { parseMoney, roundMoney } from '@repo/utils';
 import { CouponEngineService } from '../marketing/engines/coupon-engine.service';
+import type { CartLineItem } from '../marketing/marketing.constants';
 import { PricingRepository } from './pricing.repository';
 
 @Injectable()
@@ -17,13 +18,13 @@ export class PricingService {
     return Math.min(discount, subtotal);
   }
 
-  async validateCoupon(code: string, subtotal: number, userId?: string) {
-    const result = await this.couponEngine.validateSimple(code, subtotal, userId);
+  async validateCoupon(code: string, subtotal: number, userId?: string, lineItems: CartLineItem[] = []) {
+    const result = await this.couponEngine.validateSimple(code, subtotal, userId, lineItems);
     return { code: result.code, discount: result.discount, type: result.type };
   }
 
-  async applyCoupon(code: string, subtotal: number, userId: string) {
-    const result = await this.couponEngine.validateSimple(code, subtotal, userId);
+  async applyCoupon(code: string, subtotal: number, userId: string, lineItems: CartLineItem[] = []) {
+    const result = await this.couponEngine.validateSimple(code, subtotal, userId, lineItems);
     return { code: result.code, discount: result.discount, type: result.type, couponId: result.couponId };
   }
 
