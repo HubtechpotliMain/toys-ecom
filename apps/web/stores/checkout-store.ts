@@ -30,6 +30,8 @@ interface CheckoutState {
   setGiftOptions: (opts: { giftWrap?: boolean; giftMessage?: string; notes?: string }) => void;
   setValidation: (validation: CheckoutValidation | null) => void;
   setOrderId: (orderId: string | null) => void;
+  /** Drop a dead attempt (cancelled/stale order) without wiping address or cart. */
+  rotateAttempt: () => void;
   reset: () => void;
 }
 
@@ -61,7 +63,21 @@ export const useCheckoutStore = create<CheckoutState>()(
   persist(
     (set) => ({
       ...initialState,
-      setBuyNow: (buyNowVariantId, buyNowQuantity) => set({ buyNowVariantId, buyNowQuantity }),
+      setBuyNow: (buyNowVariantId, buyNowQuantity) =>
+        set((s) => {
+          const changed = s.buyNowVariantId !== buyNowVariantId || s.buyNowQuantity !== buyNowQuantity;
+          if (!changed) return {};
+          const intentChanged =
+            Boolean(s.orderId) ||
+            (s.buyNowVariantId != null && buyNowVariantId !== s.buyNowVariantId);
+          return {
+            buyNowVariantId,
+            buyNowQuantity,
+            ...(intentChanged
+              ? { orderId: null, idempotencyKey: newIdempotencyKey(), validation: null }
+              : {}),
+          };
+        }),
       setStep: (step) => set({ step }),
       setShippingAddress: (shippingAddress) => set({ shippingAddress }),
       setBillingAddress: (billingAddress) => set({ billingAddress }),
@@ -72,6 +88,8 @@ export const useCheckoutStore = create<CheckoutState>()(
       setGiftOptions: (opts) => set((s) => ({ ...s, ...opts })),
       setValidation: (validation) => set({ validation }),
       setOrderId: (orderId) => set({ orderId }),
+      rotateAttempt: () =>
+        set({ orderId: null, idempotencyKey: newIdempotencyKey(), validation: null }),
       reset: () => set({ ...initialState, idempotencyKey: newIdempotencyKey() }),
     }),
     {

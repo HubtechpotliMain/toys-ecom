@@ -31,4 +31,9 @@ describe('order lifecycle', () => {
   it('treats same-status as allowed (idempotent)', () => {
     expect(canTransitionStatus('confirmed', 'confirmed')).toBe(true);
   });
+
+  it('rejects cancelled → confirmed', () => {
+    expect(canTransitionStatus('cancelled', 'confirmed')).toBe(false);
+    expect(getAllowedTransitions('cancelled')).toEqual([]);
+  });
 });

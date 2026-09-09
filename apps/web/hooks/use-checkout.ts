@@ -78,6 +78,10 @@ export function useCheckout() {
     const order = await placeOrderMutation.mutateAsync();
     const { token, guestId } = authContext();
     if (store.paymentMethod === 'cod') {
+      if (order.status === 'cancelled' || order.status === 'refunded') {
+        store.rotateAttempt();
+        throw new Error("We couldn't complete this order. Please try placing the order again.");
+      }
       const res = await checkoutApi.confirmCod(
         order.id,
         store.guestEmail || undefined,

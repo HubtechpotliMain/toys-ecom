@@ -11,6 +11,7 @@ import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { MediaResolverService } from '../pim/media-resolver.service';
 import { cardThumbnail } from '../pim/media-resolver';
 import type { CardThumbnail } from '@repo/types';
+import { DEFAULT_FREE_SHIPPING_THRESHOLD, resolveStandardShipping } from './shipping-rule';
 
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
@@ -152,7 +153,7 @@ export class CartService {
     const configuredThreshold = Number(await this.settings.getSettingValue('free_shipping_threshold'));
     const freeShippingThreshold = Number.isFinite(configuredThreshold) && configuredThreshold >= 0
       ? configuredThreshold
-      : 200;
+      : DEFAULT_FREE_SHIPPING_THRESHOLD;
 
     let mrp = 0;
     let subtotal = 0;
@@ -199,7 +200,7 @@ export class CartService {
     const totals = calculateOrderTotals(orderItems, couponDiscount, 0, false);
     // This is the one customer shipping rule used for cart preview, checkout
     // validation and order creation because all three call buildTotals.
-    const shipping = subtotal < freeShippingThreshold ? 49 : 0;
+    const shipping = resolveStandardShipping(subtotal, freeShippingThreshold);
     const grandTotal = roundMoney(totals.total + shipping + giftWrapFee);
     const savings = roundMoney(productDiscount + couponDiscount);
     const amountToFreeShipping = roundMoney(Math.max(0, freeShippingThreshold - subtotal));

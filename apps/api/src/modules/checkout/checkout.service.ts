@@ -20,6 +20,11 @@ import { MarketingEventPublisher } from '../marketing/events/marketing-event.pub
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { VelocityEngineService } from '../security/engines/velocity-engine.service';
+import {
+  CHECKOUT_RETRY_MESSAGE,
+  isAlreadyPlacedOrder,
+  resolveCheckoutIdempotency,
+} from './checkout-attempt';
 
 function addKolkataBusinessDays(days: number): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -284,7 +289,29 @@ export class CheckoutService {
     }
 
     const [existing] = await this.orders.findByIdempotency(input.idempotencyKey);
-    if (existing) return this.getOrderDetail(existing.id, userId, guestId, input.guestEmail);
+    if (existing && resolveCheckoutIdempotency(existing.status) === 'reuse') {
+      this.logger.log(
+        JSON.stringify({
+          msg: 'CHECKOUT_IDEMPOTENCY_REUSE',
+          orderId: existing.id,
+          previousStatus: existing.status,
+          userId: userId ?? null,
+          paymentMethod: input.paymentMethod ?? null,
+        }),
+      );
+      return this.getOrderDetail(existing.id, userId, guestId, input.guestEmail);
+    }
+    if (existing) {
+      this.logger.log(
+        JSON.stringify({
+          msg: 'CHECKOUT_IDEMPOTENCY_REPLACE',
+          orderId: existing.id,
+          previousStatus: existing.status,
+          userId: userId ?? null,
+          paymentMethod: input.paymentMethod ?? null,
+        }),
+      );
+    }
 
     const pincode = input.pincode ?? input.shippingAddress.postalCode;
     const validation = await this.validate(userId, guestId, {
@@ -318,7 +345,12 @@ export class CheckoutService {
       // above and this write (two concurrent requests with the same key could otherwise both
       // create an order).
       const [existingInTx] = await this.orders.findByIdempotency(input.idempotencyKey, tx);
-      if (existingInTx) return existingInTx.id;
+      if (existingInTx) {
+        if (resolveCheckoutIdempotency(existingInTx.status) === 'reuse') return existingInTx.id;
+        // Cancelled/refunded rows keep their status. Drop the key so this
+        // attempt can insert a new pending order under the same key.
+        await this.orders.update(existingInTx.id, { idempotencyKey: null }, tx);
+      }
 
       const sequence = await this.orders.nextOrderSequence(tx);
       const orderNumber = generateOrderNumber(sequence);
@@ -513,11 +545,46 @@ export class CheckoutService {
     if (!order) throw new NotFoundException('Order not found');
     this.assertOrderAccess(order, userId, guestId, guestEmail);
 
+    this.logger.log(
+      JSON.stringify({
+        msg: 'ORDER_CONFIRMATION_ATTEMPT',
+        orderId,
+        previousStatus: order.status,
+        requestedStatus: 'confirmed',
+        paymentMethod: 'cod',
+        userId: userId ?? order.userId ?? null,
+      }),
+    );
+
     const flags = await this.settings.getFeatureFlags() as Array<{ key: string; isEnabled: boolean }>;
     const codEnabled = flags.find((f) => f.key === 'cod_enabled')?.isEnabled ?? true;
     if (!codEnabled) throw new BadRequestException('Cash on delivery is not available');
 
-    if (order.status === 'confirmed') return this.getOrderDetail(orderId, userId, guestId, guestEmail);
+    if (isAlreadyPlacedOrder(order.status)) {
+      return this.getOrderDetail(orderId, userId, guestId, guestEmail);
+    }
+
+    if (order.status === 'failed') {
+      await this.reopenFailedOrder(orderId);
+    } else if (order.status !== 'pending') {
+      this.logger.warn(
+        JSON.stringify({
+          msg: 'ORDER_CONFIRMATION_REJECTED',
+          orderId,
+          previousStatus: order.status,
+          requestedStatus: 'confirmed',
+          paymentMethod: 'cod',
+          userId: userId ?? order.userId ?? null,
+          result: 'refused_non_pending',
+        }),
+      );
+      throw new BadRequestException(CHECKOUT_RETRY_MESSAGE);
+    }
+
+    const [payable] = await this.orders.findById(orderId);
+    if (!payable || payable.status !== 'pending') {
+      throw new BadRequestException(CHECKOUT_RETRY_MESSAGE);
+    }
 
     await this.inventoryLock.commitForOrder(orderId);
     await this.orders.clearItemsReserved(orderId);
@@ -526,15 +593,30 @@ export class CheckoutService {
     } catch {
       // Non-blocking
     }
-    await this.orderEngine.transition({
-      orderId,
-      toStatus: 'confirmed',
-      paymentStatus: 'pending',
-      actorType: 'customer',
-      eventType: 'payment',
-      notes: 'COD order confirmed',
-      metadata: { paymentMethod: 'cod' },
-    });
+    try {
+      await this.orderEngine.transition({
+        orderId,
+        toStatus: 'confirmed',
+        paymentStatus: 'pending',
+        actorType: 'customer',
+        eventType: 'payment',
+        notes: 'COD order confirmed',
+        metadata: { paymentMethod: 'cod' },
+      });
+    } catch (err) {
+      this.logger.error(
+        JSON.stringify({
+          msg: 'ORDER_CONFIRMATION_FAILED',
+          orderId,
+          previousStatus: payable.status,
+          requestedStatus: 'confirmed',
+          paymentMethod: 'cod',
+          result: err instanceof Error ? err.message : 'unknown',
+        }),
+      );
+      if (err instanceof BadRequestException) throw new BadRequestException(CHECKOUT_RETRY_MESSAGE);
+      throw err;
+    }
     await this.orders.update(orderId, { paymentMethod: 'cod' } as never);
 
     await this.recordCouponUsage(order, orderId);

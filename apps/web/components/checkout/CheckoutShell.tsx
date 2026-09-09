@@ -295,7 +295,13 @@ export function CheckoutShell() {
           );
           return;
         }
-        setError(err instanceof Error ? err.message : 'Checkout failed');
+        const raw = err instanceof Error ? err.message : '';
+        if (/cannot transition order from/i.test(raw) || /couldn't complete this order/i.test(raw)) {
+          checkout.rotateAttempt();
+          setError("Unable to place your order. Your cart is safe. Please try again.");
+          return;
+        }
+        setError(raw || "Unable to place your order. Your cart is safe. Please try again.");
       }
     }
   };
@@ -316,7 +322,7 @@ export function CheckoutShell() {
   const primaryLabel =
     checkout.step === 'review'
       ? checkout.isPlacing
-        ? 'Processing…'
+        ? 'Processing your order...'
         : checkout.paymentMethod === 'cod'
           ? 'Place order'
           : `Pay ${formatPrice(payableTotal)}`

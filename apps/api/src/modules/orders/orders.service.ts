@@ -15,6 +15,7 @@ import { ReturnsRepository } from '../returns/returns.repository';
 import { RefundEngineService } from '../returns/refund-engine.service';
 import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
 import { DRIZZLE } from '../../common/constants';
+import { resolveCheckoutIdempotency } from '../checkout/checkout-attempt';
 
 const BULK_MAX = 100;
 
@@ -68,7 +69,9 @@ export class OrdersService {
 
   async createOrder(userId: string, input: { shippingAddress: Record<string, unknown>; billingAddress?: Record<string, unknown>; couponCode?: string; idempotencyKey: string; notes?: string }) {
     const [existing] = await this.repo.findByIdempotency(input.idempotencyKey);
-    if (existing) return this.getOrderDetail(existing.id, userId);
+    if (existing && resolveCheckoutIdempotency(existing.status) === 'reuse') {
+      return this.getOrderDetail(existing.id, userId);
+    }
 
     const validation = await this.validateCheckout(userId, undefined, { shippingAddress: input.shippingAddress, couponCode: input.couponCode });
     const cart = validation.cart;
@@ -84,7 +87,10 @@ export class OrdersService {
       // Re-check idempotency inside the transaction to close the race between the pre-check above
       // and this write (two concurrent requests with the same key could otherwise both pass).
       const [existing] = await this.repo.findByIdempotency(input.idempotencyKey, tx);
-      if (existing) return existing.id;
+      if (existing) {
+        if (resolveCheckoutIdempotency(existing.status) === 'reuse') return existing.id;
+        await this.repo.update(existing.id, { idempotencyKey: null }, tx);
+      }
 
       const sequence = await this.repo.nextOrderSequence(tx);
       const orderNumber = generateOrderNumber(sequence);
