@@ -133,11 +133,11 @@ export function CheckoutShell() {
   // but `checkout.validation` is stale, making the UI appear as if the coupon failed.
   useEffect(() => {
     if (!buyNowVariantId && cart && checkout.validation && checkout.validation.cart) {
-      if (cart.couponCode !== checkout.validation.cart.couponCode || cart.couponDiscount !== checkout.validation.cart.couponDiscount) {
+      if (cart.appliedCoupon?.code !== checkout.validation.cart.appliedCoupon?.code || cart.totals?.couponDiscount !== checkout.validation.cart.totals?.couponDiscount) {
         checkout.validateCheckout().catch(() => {});
       }
     }
-  }, [cart?.couponCode, cart?.couponDiscount, checkout, buyNowVariantId]);
+  }, [cart, cart?.appliedCoupon?.code, cart?.totals?.couponDiscount, checkout, buyNowVariantId]);
 
   const applyCheckoutCoupon = (code: string) => {
     if (!buyNowVariantId) {
