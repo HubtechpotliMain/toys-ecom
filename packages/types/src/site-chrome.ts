@@ -104,7 +104,7 @@ export const siteChromeSchema = z.object({
   legalEntityText: z
     .string()
     .max(200)
-    .default('Khilona Junction is under Matosia Infotech'),
+    .default('Khilona Junction is under TECHPOTLI E-COMMERCE PRIVATE LIMITED'),
   madeInText: z.string().max(120).default('Made with ♥ in India'),
   versionText: z.string().max(40).default('Version 1.0'),
 });
@@ -243,7 +243,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
   contactGstin: '07EPFK1839K1ZL',
   businessHours: 'Mon–Sat, 10:00–19:00 IST',
   copyrightText: 'Khilona Junction',
-  legalEntityText: 'Khilona Junction is under Matosia Infotech',
+  legalEntityText: 'Khilona Junction is under TECHPOTLI E-COMMERCE PRIVATE LIMITED',
   madeInText: 'Made with ♥ in India',
   versionText: 'Version 1.0',
 };
