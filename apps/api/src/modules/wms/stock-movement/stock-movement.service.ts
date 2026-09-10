@@ -107,9 +107,21 @@ export class StockMovementService {
 
       let row = stock as WarehouseStockRow | undefined;
       if (!row) {
+        // Backfill from aggregate to fix legacy products where only `inventory` exists
+        const [aggregate] = await tx
+          .select({ quantity: inventory.quantity, reservedQuantity: inventory.reservedQuantity })
+          .from(inventory)
+          .where(eq(inventory.variantId, ctx.variantId))
+          .limit(1);
+          
         const [created] = await tx
           .insert(inventoryLocations)
-          .values({ variantId: ctx.variantId, warehouseId: ctx.warehouseId })
+          .values({ 
+            variantId: ctx.variantId, 
+            warehouseId: ctx.warehouseId,
+            quantity: aggregate?.quantity ?? 0,
+            reservedQuantity: aggregate?.reservedQuantity ?? 0,
+          })
           .returning();
         row = created as WarehouseStockRow;
       }
