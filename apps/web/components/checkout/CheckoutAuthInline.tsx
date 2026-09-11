@@ -9,36 +9,33 @@ import { Button } from '@repo/ui/button';
 import { Label } from '@repo/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@repo/ui/card';
 import { sendOtpAction, verifyLoginOtpAction } from '@/app/actions/auth';
-import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { cartApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 
-const emailSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
+const phoneSchema = z.object({
+  phone: z.string().min(10, 'Please enter a valid mobile number'),
 });
 
 export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () => void }) {
-  const [step, setStep] = useState<'email' | 'otp'>('email');
-  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const form = useForm({
-    resolver: zodResolver(emailSchema),
-    defaultValues: { email: '' },
+    resolver: zodResolver(phoneSchema),
+    defaultValues: { phone: '' },
   });
 
-  const onSubmitEmail = async (values: { email: string }) => {
+  const onSubmitPhone = async (values: { phone: string }) => {
     setLoading(true);
     setError('');
-    const res = await sendOtpAction(values.email);
+    const res = await sendOtpAction(values.phone);
     setLoading(false);
     if (res.success) {
-      setEmail(values.email);
+      setPhone(values.phone);
       setStep('otp');
     } else {
       setError(res.error || 'Failed to send OTP');
@@ -48,47 +45,64 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
   const handleVerify = async (code: string) => {
     setLoading(true);
     setError('');
-    const res = await verifyLoginOtpAction(email, code);
+    const res = await verifyLoginOtpAction(phone, code);
     if (res.success && res.tokens) {
       const guestId = clientAuth.getGuestId();
       if (guestId) {
-        // Safe trigger merge, backend owns authoritative outcome
-        await cartApi.merge(guestId, (res.tokens as { accessToken: string }).accessToken).catch(() => {});
+        // Merge guest cart with authenticated cart
+        await fetch('/api/cart/merge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${(res.tokens as { accessToken: string }).accessToken}`,
+          },
+          body: JSON.stringify({ guestId }),
+        }).catch(() => {});
       }
-      // `me` is the canonical client-side auth-state query (see useAuth) — router.refresh()
-      // re-renders Server Components with the fresh cookie, but it does NOT touch this
-      // client-side TanStack Query cache, which still holds the pre-login "logged out"
-      // result. Must invalidate it before calling onAuthenticated(), or CheckoutShell can
-      // briefly (or not-so-briefly) still see isAuthenticated === false right after a
-      // successful verify.
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
       await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-      router.refresh();
       onAuthenticated();
     } else {
-      setError(res.error || 'Invalid OTP code');
+      setError(res.error || 'Invalid verification code');
       setLoading(false);
     }
   };
 
+  const displayPhone = phone.length >= 10
+    ? `+91 ${phone.slice(-10).slice(0, 5)} ${phone.slice(-10).slice(5)}`
+    : phone;
+
   return (
     <Card className="border-joy-200 shadow-sm">
       <CardHeader>
-        <CardTitle>{step === 'email' ? 'Sign in to continue' : 'Verify your email'}</CardTitle>
+        <CardTitle>{step === 'phone' ? 'Sign in to continue' : 'Verify your mobile'}</CardTitle>
         <CardDescription>
-          {step === 'email'
-            ? 'Enter your email to securely continue your purchase.'
-            : `We sent a 6-digit code to ${email}`}
+          {step === 'phone'
+            ? 'Enter your mobile number to securely continue your purchase.'
+            : `We sent a 6-digit code to ${displayPhone}`}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {step === 'email' ? (
-          <form onSubmit={form.handleSubmit(onSubmitEmail)} className="space-y-4">
+        {step === 'phone' ? (
+          <form onSubmit={form.handleSubmit(onSubmitPhone)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email address</Label>
-              <Input id="email" type="email" placeholder="you@example.com" {...form.register('email')} />
-              {form.formState.errors.email && (
-                <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+              <Label htmlFor="phone">Mobile Number</Label>
+              <div className="flex gap-2">
+                <span className="flex items-center px-3 rounded-l-md border border-r-0 border-input bg-muted text-muted-foreground text-sm">
+                  +91
+                </span>
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="9876543210"
+                  {...form.register('phone')}
+                  className="rounded-l-none"
+                  inputMode="numeric"
+                  maxLength={10}
+                />
+              </div>
+              {form.formState.errors.phone && (
+                <p className="text-sm text-destructive">{form.formState.errors.phone.message}</p>
               )}
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
@@ -118,7 +132,7 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
               <button
                 type="button"
                 className="text-joy-700 underline underline-offset-4"
-                onClick={() => form.handleSubmit(onSubmitEmail)()}
+                onClick={() => onSubmitPhone({ phone })}
                 disabled={loading}
               >
                 Resend code
@@ -126,10 +140,10 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
               <button
                 type="button"
                 className="text-muted-foreground hover:text-foreground"
-                onClick={() => setStep('email')}
+                onClick={() => setStep('phone')}
                 disabled={loading}
               >
-                Change email
+                Change mobile number
               </button>
             </div>
           </div>
