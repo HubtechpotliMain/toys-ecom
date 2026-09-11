@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { EmailService, TokenService } from './auth.helpers';
 import { AuthCookieService } from './auth-cookie.service';
 import { JwtStrategy } from './jwt.strategy';
+import { SmsService } from './auth.helpers';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -31,7 +32,7 @@ import { SecurityModule } from '../security/security.module';
     forwardRef(() => SecurityModule),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthRepository, TokenService, EmailService, JwtStrategy, AuthCookieService],
+  providers: [AuthService, AuthRepository, TokenService, EmailService, SmsService, JwtStrategy, AuthCookieService],
   exports: [JwtModule, TokenService, EmailService, AuthCookieService, AuthRepository, AuthService],
 })
 export class AuthModule {}
