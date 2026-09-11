@@ -172,10 +172,18 @@ export const otpCodes = pgTable(
     codeHash: varchar('code_hash', { length: 255 }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
     attempts: integer('attempts').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(5),
+    lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+    providerMessageId: varchar('provider_message_id', { length: 255 }),
+    requestIp: varchar('request_ip', { length: 45 }),
+    userAgent: varchar('user_agent', { length: 255 }),
     ...timestamps,
   },
-  (table) => [index('idx_otp_identifier').on(table.identifier, table.type)],
+  (table) => [
+    index('idx_otp_identifier').on(table.identifier, table.type),
+  ],
 );
 
 export const loginHistory = pgTable(

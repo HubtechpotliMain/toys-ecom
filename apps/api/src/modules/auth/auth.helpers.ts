@@ -24,11 +24,12 @@ export class TokenService {
     private readonly config: AppConfigService,
   ) {}
 
-  async issueUserTokens(user: { id: string; email: string; role: string }) {
+  async issueUserTokens(user: { id: string; email: string; role: string; phone?: string }) {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
       role: user.role,
+      phone: user.phone,
       type: 'user',
     };
     const accessToken = await this.jwt.signAsync(payload, {
@@ -286,3 +287,4 @@ export class EmailService {
 }
 
 export { DEFAULT_CUSTOMER_ROLE, MAX_OTP_ATTEMPTS };
+export { SmsService } from './nimbus-sms.service';

@@ -5,6 +5,11 @@ export interface JwtPayload {
   sub: string;
   email: string;
   /**
+   * Verified phone number (E.164) when authenticated via mobile OTP.
+   * Optional to maintain backward compatibility with email-only sessions.
+   */
+  phone?: string;
+  /**
    * Role NAME at the time the token was minted.
    *
    * This is a convenience label for logging and UI only. It is NOT an

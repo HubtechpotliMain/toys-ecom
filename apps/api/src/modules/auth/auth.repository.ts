@@ -25,19 +25,15 @@ export class AuthRepository {
   }
 
   findUserByEmail(email: string) {
-    return this.db
-      .select()
-      .from(users)
-      .where(and(eq(users.email, email.toLowerCase()), isNull(users.deletedAt)))
-      .limit(1);
+    return this.db.select().from(users).where(and(eq(users.email, email.toLowerCase()), isNull(users.deletedAt))).limit(1);
+  }
+
+  findUserByPhone(phone: string) {
+    return this.db.select().from(users).where(and(eq(users.phone, phone), isNull(users.deletedAt))).limit(1);
   }
 
   findUserById(id: string) {
-    return this.db
-      .select()
-      .from(users)
-      .where(and(eq(users.id, id), isNull(users.deletedAt)))
-      .limit(1);
+    return this.db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).limit(1);
   }
 
   findRoleByName(name: string) {
@@ -48,8 +44,8 @@ export class AuthRepository {
     return this.db.select().from(roles).where(eq(roles.id, id)).limit(1);
   }
 
-  createUser(data: typeof users.$inferInsert) {
-    return this.db.insert(users).values(data).returning();
+  createUser(data: Partial<typeof users.$inferInsert>) {
+    return this.db.insert(users).values(data as typeof users.$inferInsert).returning();
   }
 
   updateUser(id: string, data: Partial<typeof users.$inferInsert>) {
@@ -212,6 +208,10 @@ export class AuthRepository {
 
   markOtpVerified(id: string) {
     return this.db.update(otpCodes).set({ verifiedAt: new Date() }).where(eq(otpCodes.id, id));
+  }
+
+  consumeOtp(id: string) {
+    return this.db.update(otpCodes).set({ consumedAt: new Date() as any, verifiedAt: new Date() }).where(eq(otpCodes.id, id));
   }
 
   incrementOtpAttempts(id: string, attempts: number) {

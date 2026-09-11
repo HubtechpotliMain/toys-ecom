@@ -52,9 +52,9 @@ export const users = pgTable(
   'users',
   {
     id: id(),
-    email: varchar('email', { length: 255 }).notNull(),
+    email: varchar('email', { length: 255 }),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
-    phone: varchar('phone', { length: 20 }),
+    phone: varchar('phone', { length: 20 }).notNull(),
     phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
     passwordHash: varchar('password_hash', { length: 255 }),
     firstName: varchar('first_name', { length: 100 }),
@@ -69,7 +69,9 @@ export const users = pgTable(
     ...softDelete,
   },
   (table) => [
-    uniqueIndex('uq_users_email_active').on(table.email).where(sql`deleted_at IS NULL`),
+    uniqueIndex('uq_users_email').on(table.email).where(sql`deleted_at IS NULL`),
+    uniqueIndex('uq_users_phone').on(table.phone),
+    index('idx_users_phone_verified').on(table.phoneVerifiedAt),
     index('idx_users_role').on(table.roleId),
     index('idx_users_status').on(table.status),
   ],
@@ -135,10 +137,19 @@ export const otpCodes = pgTable(
     codeHash: varchar('code_hash', { length: 255 }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
     attempts: varchar('attempts', { length: 3 }).notNull().default('0'),
+    maxAttempts: varchar('max_attempts', { length: 3 }).notNull().default('5'),
+    lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+    providerMessageId: varchar('provider_message_id', { length: 255 }),
+    requestIp: varchar('request_ip', { length: 45 }),
+    userAgent: varchar('user_agent', { length: 255 }),
     ...timestamps,
   },
-  (table) => [index('idx_otp_identifier').on(table.identifier, table.type)],
+  (table) => [
+    uniqueIndex('uq_otp_active').on(table.identifier, table.type).where(sql`consumed_at IS NULL AND expires_at > now()`),
+    index('idx_otp_identifier').on(table.identifier, table.type),
+  ],
 );
 
 export const loginHistory = pgTable(

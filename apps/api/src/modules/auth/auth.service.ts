@@ -23,7 +23,7 @@ import type {
   ResetPasswordInput,
 } from './auth.dto';
 import { AuthRepository } from './auth.repository';
-import { EmailService, MAX_OTP_ATTEMPTS, TokenService, DEFAULT_CUSTOMER_ROLE } from './auth.helpers';
+import { EmailService, SmsService, TokenService, DEFAULT_CUSTOMER_ROLE } from './auth.helpers';
 import { RedisService } from '../../redis/redis.module';
 import { QueueService } from '../../queue/queue.module';
 import {
@@ -43,6 +43,9 @@ import { SecurityAuditGatewayService } from '../security/engines/security-audit-
 import { FraudEngineService } from '../security/engines/fraud-engine.service';
 import { BotProtectionService } from '../security/engines/bot-protection.service';
 import { DeviceTokensService } from '../notifications/device-tokens.service';
+import { validatePhone, type PhoneValidationResult } from './helpers/phone-normalizer';
+import { maskPhone } from './helpers/phone-normalizer';
+import { MAX_OTP_ATTEMPTS } from '../../common/constants';
 import type { AuthTransport, SessionMeta } from './auth-transport';
 
 @Injectable()
@@ -53,6 +56,7 @@ export class AuthService implements OnModuleInit {
     private readonly repo: AuthRepository,
     private readonly tokens: TokenService,
     private readonly email: EmailService,
+    private readonly sms: SmsService,
     private readonly redis: RedisService,
     private readonly queue: QueueService,
     private readonly loyalty: LoyaltyService,
@@ -533,20 +537,55 @@ export class AuthService implements OnModuleInit {
   async sendOtp(input: OtpSendInput) {
     const code = this.email.generateOtpCode();
     const codeHash = hashToken(code);
+
+    let normalizedIdentifier = input.identifier;
+    let phoneData: PhoneValidationResult | null = null;
+
+    if (input.type === 'phone') {
+      phoneData = validatePhone(input.identifier);
+      if (!phoneData.valid) {
+        throw new BadRequestException(phoneData.error);
+      }
+      normalizedIdentifier = phoneData.normalized;
+
+      // Enforce resend cooldown per phone
+      const cooldownKey = `otp:cooldown:${normalizedIdentifier}`;
+      const cooldown = await this.redis.get(cooldownKey);
+      if (cooldown) {
+        const remaining = Math.max(1, parseInt(cooldown, 10));
+        throw new BadRequestException(`Please wait ${remaining}s before requesting a new code.`);
+      }
+    }
+
     await this.repo.createOtp({
-      identifier: input.identifier,
+      identifier: normalizedIdentifier,
       type: input.type,
       codeHash,
       expiresAt: this.email.getOtpExpiry(),
+      attempts: 0,
     });
-    if (input.type === 'email') {
+
+    if (input.type === 'phone') {
+      const phone = phoneData!.normalized;
+      try {
+        const result = await this.sms.sendOtp(phone, code);
+        if (!result.success) {
+          throw new ServiceUnavailableException(
+            "We couldn't send the verification code right now. Please try again in a moment.",
+          );
+        }
+        await this.redis.set(`otp:cooldown:${phone}`, '30', 30);
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        this.logger.error(`Failed to send OTP SMS: ${err instanceof Error ? err.message : err}`);
+        throw new ServiceUnavailableException(
+          "We couldn't send the verification code right now. Please try again in a moment.",
+        );
+      }
+    } else {
       try {
         await this.email.sendOtpEmail(input.identifier, code);
       } catch (err) {
-        // The OTP row above is already written, so "Resend code" will retry cleanly —
-        // but we must not tell the customer the email is on its way when it isn't
-        // (see EmailService.dispatchCritical). Never leak the underlying provider
-        // error (API key, network detail) to the client.
         this.logger.error(`Failed to send OTP email to ${input.identifier}: ${err instanceof Error ? err.message : err}`);
         throw new ServiceUnavailableException(
           "We couldn't send the verification email. Please check your email address and try again.",
@@ -582,57 +621,109 @@ export class AuthService implements OnModuleInit {
   }
 
   async verifyLoginOtp(input: OtpVerifyInput, meta: SessionMeta) {
-    const [otp] = await this.repo.findValidOtp(input.identifier, input.type);
+    let normalizedIdentifier: string;
+    if (input.type === 'phone') {
+      const phoneResult = validatePhone(input.identifier);
+      if (!phoneResult.valid) throw new BadRequestException(phoneResult.error);
+      normalizedIdentifier = phoneResult.normalized;
+    } else {
+      normalizedIdentifier = input.identifier;
+    }
+    const [otp] = await this.repo.findValidOtp(normalizedIdentifier, input.type);
     if (!otp) throw new BadRequestException('OTP expired or not found');
 
     const attempts = (otp.attempts ?? 0) + 1;
-    if (attempts > MAX_OTP_ATTEMPTS) throw new BadRequestException('Too many OTP attempts');
+    if (attempts > MAX_OTP_ATTEMPTS) {
+      throw new BadRequestException('Too many incorrect attempts. Please request a new code.');
+    }
 
     const valid = hashToken(input.code) === otp.codeHash;
     if (!valid) {
       await this.repo.incrementOtpAttempts(otp.id, attempts);
-      throw new BadRequestException('Invalid OTP');
+      const remaining = MAX_OTP_ATTEMPTS - attempts;
+      if (remaining <= 0) {
+        throw new BadRequestException('Too many incorrect attempts. Please request a new code.');
+      }
+      throw new BadRequestException(`Invalid verification code. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`);
     }
 
-    await this.repo.markOtpVerified(otp.id);
+    await this.repo.consumeOtp(otp.id);
 
-    let [user] = await this.repo.findUserByEmail(input.identifier);
-    if (!user) {
-      const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
-      if (!role) throw new BadRequestException('Default role not configured');
+    let user: { id: string; email: string | null; roleId: string; firstName: string | null; lastName: string | null; status: string; lockedUntil: Date | null; failedLoginAttempts: number; phoneVerifiedAt: Date | null; emailVerifiedAt: Date | null } | undefined;
 
-      const [newUser] = await this.repo.createUser({
-        email: input.identifier.toLowerCase(),
-        roleId: role.id,
-        status: 'active',
-        emailVerifiedAt: new Date(),
-      });
-      user = newUser;
-      await this.loyalty.ensureAccount(user!.id);
-      await this.usersRepo.createPreferences({ userId: user!.id });
-      this.marketingEvents.emit({
-        eventType: 'customer.registered',
-        userId: user!.id,
-        payload: { email: user!.email, source: 'otp_login', platform: meta.platform ?? 'web' },
-      });
-    } else {
-      if (!user.emailVerifiedAt) {
-        await this.repo.updateUser(user.id, { emailVerifiedAt: new Date() });
+    if (input.type === 'phone') {
+      const phoneResult = validatePhone(input.identifier);
+      if (!phoneResult.valid) throw new BadRequestException(phoneResult.error);
+      const phone = phoneResult.normalized;
+
+      const [existingByPhone] = await this.repo.findUserByPhone(phone);
+      if (existingByPhone) {
+        user = existingByPhone;
+        if (!user.phoneVerifiedAt) {
+          await this.repo.updateUser(user.id, { phoneVerifiedAt: new Date() });
+        }
+        if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
+        if (this.isLocked(user.lockedUntil)) throw new ForbiddenException('Account temporarily locked.');
+        await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
+      } else {
+        const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
+        if (!role) throw new BadRequestException('Default role not configured');
+
+        const [newUser] = await this.repo.createUser({
+          phone: phone,
+          phoneVerifiedAt: new Date(),
+          roleId: role.id,
+          status: 'active',
+        });
+        user = newUser;
+        await this.loyalty.ensureAccount(user!.id);
+        await this.usersRepo.createPreferences({ userId: user!.id });
+        this.marketingEvents.emit({
+          eventType: 'customer.registered',
+          userId: user!.id,
+          payload: { source: 'otp_login', platform: meta.platform ?? 'web' },
+        });
       }
-      if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
-      if (this.isLocked(user.lockedUntil)) throw new ForbiddenException('Account temporarily locked.');
-      await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
+    } else {
+      const [existingByEmail] = await this.repo.findUserByEmail(input.identifier);
+      if (existingByEmail) {
+        user = existingByEmail;
+        if (!user.emailVerifiedAt) {
+          await this.repo.updateUser(user.id, { emailVerifiedAt: new Date() });
+        }
+        if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
+        if (this.isLocked(user.lockedUntil)) throw new ForbiddenException('Account temporarily locked.');
+        await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
+      } else {
+        const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
+        if (!role) throw new BadRequestException('Default role not configured');
+
+        const [newUser] = await this.repo.createUser({
+          email: input.identifier.toLowerCase(),
+          emailVerifiedAt: new Date(),
+          roleId: role.id,
+          status: 'active',
+        });
+        user = newUser;
+        await this.loyalty.ensureAccount(user!.id);
+        await this.usersRepo.createPreferences({ userId: user!.id });
+        this.marketingEvents.emit({
+          eventType: 'customer.registered',
+          userId: user!.id,
+          payload: { email: user!.email, source: 'otp_login', platform: meta.platform ?? 'web' },
+        });
+      }
     }
 
     const session = await this.issueSession(
-      { id: user!.id, email: user!.email, roleId: user!.roleId },
+      { id: user!.id, email: user!.email ?? '', roleId: user!.roleId },
       meta,
-      true // Default to remembering session for OTP login
+      true, // Default to remembering session for OTP login
     );
 
     await this.repo.logLogin({
       userId: user!.id,
-      email: user!.email,
+      email: user!.email ?? '',
       success: true,
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
