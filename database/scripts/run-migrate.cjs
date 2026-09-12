@@ -757,13 +757,19 @@ async function ensureCriticalSchema(client, migrationsFolder) {
 async function preMigrateSchema(client) {
   await client.unsafe("SET client_min_messages = 'WARNING';");
 
-  // OTP schema self-heal. Migration 0082's index predicate used now(), which
-  // Postgres rejects, so drizzle journal never includes it. Repairs here on
-  // every boot before drizzle runs.
+  // OTP schema self-heal. Migration 0082 exists on disk but is not in the
+  // drizzle journal (journal ends at 0081), so drizzle tries to run it on
+  // every boot. The migration's index predicate used now(), which Postgres
+  // rejects. Repair here before drizzle runs so the corrected statements
+  // can execute cleanly.
   await client.unsafe(`
     ALTER TABLE "otp_codes"
-      ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone,
-      ADD COLUMN IF NOT EXISTS "max_attempts" varchar(3) NOT NULL DEFAULT '5';
+      ADD COLUMN IF NOT EXISTS "consumed_at"   timestamp with time zone,
+      ADD COLUMN IF NOT EXISTS "max_attempts"  varchar(3) NOT NULL DEFAULT '5',
+      ADD COLUMN IF NOT EXISTS "last_sent_at"  timestamp with time zone,
+      ADD COLUMN IF NOT EXISTS "provider_message_id" varchar(255),
+      ADD COLUMN IF NOT EXISTS "request_ip"    varchar(45),
+      ADD COLUMN IF NOT EXISTS "user_agent"    varchar(255);
   `);
   await client.unsafe(`
     UPDATE "otp_codes"
@@ -779,6 +785,9 @@ async function preMigrateSchema(client) {
        AND t1."type" = t2."type"
        AND t1."consumed_at" IS NULL
        AND t2."consumed_at" IS NULL;
+  `);
+  await client.unsafe(`
+    DROP INDEX IF EXISTS "uq_otp_active";
   `);
   await client.unsafe(`
     CREATE UNIQUE INDEX IF NOT EXISTS "uq_otp_active"
