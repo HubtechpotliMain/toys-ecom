@@ -12,6 +12,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { hashSync, compareSync } from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { hashToken } from '@repo/utils';
 import type {
   ChangePasswordInput,
@@ -531,7 +532,7 @@ export class AuthService implements OnModuleInit {
   }
 
   async sendOtp(input: OtpSendInput) {
-    const requestId = `otp_${crypto.randomUUID().slice(0, 8)}`;
+    const requestId = `otp_${randomUUID().slice(0, 8)}`;
     try {
       const code = this.email.generateOtpCode();
       const codeHash = hashToken(code);

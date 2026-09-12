@@ -4,6 +4,7 @@ import {
   Injectable,
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { allocateSlug, normalizeSlug, withSlugConflict } from './cms-slug.util';
@@ -125,6 +126,7 @@ function parseHeaderCategoryNavigationConfig(raw: string | null | undefined): He
 
 @Injectable()
 export class CmsService {
+  private readonly logger = new Logger(CmsService.name);
   constructor(
     private readonly repo: CmsRepository,
     private readonly catalog: CatalogService,
@@ -1113,17 +1115,31 @@ export class CmsService {
 
   async publishCmsPage(id: string, actorId?: string) {
     const page = await this.pages.publish(id, actorId);
-    if (page) await this.cacheInvalidation.onPagePublished(page as never, actorId);
+    if (page) {
+      try {
+        await this.cacheInvalidation.onPagePublished(page as never, actorId);
+      } catch (err) {
+        this.logger.warn(
+          `Post-publish side-effects failed for page ${id} (published=${page.isPublished}); page is still published in DB. Error: ${err instanceof Error ? err.message : err}`,
+        );
+      }
+    }
     return page;
   }
 
   async unpublishCmsPage(id: string, actorId?: string) {
     const page = await this.pages.unpublish(id, actorId);
     if (page) {
-      await this.cacheInvalidation.onPagePublished(
-        { ...(page as object), isPublished: false } as never,
-        actorId,
-      );
+      try {
+        await this.cacheInvalidation.onPagePublished(
+          { ...(page as object), isPublished: false } as never,
+          actorId,
+        );
+      } catch (err) {
+        this.logger.warn(
+          `Post-unpublish side-effects failed for page ${id}; page is still unpublished in DB. Error: ${err instanceof Error ? err.message : err}`,
+        );
+      }
     }
     return page;
   }
