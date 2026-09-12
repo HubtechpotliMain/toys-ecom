@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 export interface SmsProvider {
@@ -8,6 +8,9 @@ export interface SmsProvider {
     error?: string;
   }>;
 }
+
+const defaultSmsTemplate =
+  'Your Techpotli OTP is {otp}. Valid for 5 minutes. Do not share with anyone.\nRegards,\nTECHPOTLI E-COMMERCE PRIVATE LIMITED';
 
 interface NimbusResponse {
   Status: string;
@@ -32,6 +35,7 @@ export class NimbusSmsProvider implements SmsProvider {
   private readonly senderId: string;
   private readonly entityId: string;
   private readonly templateId: string;
+  private readonly smsTemplate: string;
 
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {
     this.endpoint =
@@ -42,6 +46,7 @@ export class NimbusSmsProvider implements SmsProvider {
     this.senderId = config.get<string>('NIMBUS_SMS_SENDER_ID', { infer: true }) ?? '';
     this.entityId = config.get<string>('NIMBUS_SMS_ENTITY_ID', { infer: true }) ?? '';
     this.templateId = config.get<string>('NIMBUS_SMS_TEMPLATE_ID', { infer: true }) ?? '';
+    this.smsTemplate = config.get<string>('OTP_SMS_TEMPLATE', { infer: true }) ?? defaultSmsTemplate;
   }
 
   async sendOtp(phone: string, code: string): Promise<{
@@ -59,9 +64,8 @@ export class NimbusSmsProvider implements SmsProvider {
         return { success: false, error: `Invalid phone format: ${maskedPhone}` };
       }
 
-      // Build the OTP message with proper newlines
-      // Regards line uses \n as required by the template
-      const message = `Your Techpotli OTP is ${code}. Valid for 5 minutes. Do not share with anyone.\nRegards,\nTECHPOTLI E-COMMERCE PRIVATE LIMITED`;
+      // Build the OTP message: replace {otp} with the actual code
+      const message = this.smsTemplate.replace(/\{otp\}/g, code);
 
       // URL-encode password and message as required by Nimbus docs
       const encodedPassword = encodeURIComponent(this.password);
