@@ -733,40 +733,6 @@ async function ensureCriticalSchema(client, migrationsFolder) {
     ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "session_id" uuid;
     ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "outcome" varchar(16) DEFAULT 'success' NOT NULL;
   `);
-
-  // OTP active unique index (migration 0082) — the partial unique index on
-  // (identifier, type, consumed_at IS NULL, expires_at > now()) requires
-  // consumed_at to exist. If drizzle applied the journal entry without the
-  // column actually landing, revokePendingOtps / createOtp both 500 on every
-  // customer OTP request. Listed here so ensureCriticalSchema is the self-heal.
-  // Clean up stale OTPs first: if revokePendingOtps was crashing (because
-  // consumed_at was missing), production can have duplicate unverified rows
-  // for the same (identifier, type) — those block a unique index.
-  await client.unsafe(`
-    UPDATE "otp_codes"
-       SET "consumed_at" = now()
-     WHERE "consumed_at" IS NULL
-       AND "expires_at" <= now();
-  `);
-  await client.unsafe(`
-    DELETE FROM "otp_codes" t1
-     USING "otp_codes" t2
-     WHERE t1.id < t2.id
-       AND t1."identifier" = t2."identifier"
-       AND t1."type" = t2."type"
-       AND t1."consumed_at" IS NULL
-       AND t2."consumed_at" IS NULL;
-  `);
-  await client.unsafe(`
-    ALTER TABLE "otp_codes" ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone;
-  `);
-  await client.unsafe(`
-    CREATE UNIQUE INDEX IF NOT EXISTS "uq_otp_active"
-      ON "otp_codes" ("identifier", "type")
-      WHERE "consumed_at" IS NULL AND "expires_at" > now();
-  `);
-
-  // Mobile app sessions + push targets (migration 0076). Customer login
   // INSERTs sessions.transport on every sign-in, so a skipped journal entry
   // would break every storefront and app login at once. The migration file is
   // idempotent (IF NOT EXISTS throughout), so re-applying it from source is
@@ -786,6 +752,39 @@ async function ensureCriticalSchema(client, migrationsFolder) {
       await client.unsafe(readFileSync(migration, 'utf8'));
     }
   }
+}
+
+async function preMigrateSchema(client) {
+  await client.unsafe("SET client_min_messages = 'WARNING';");
+
+  // OTP consumed_at self-heal. Migration 0082 added consumed_at and a partial
+  // unique index, but the drizzle migration used now() in the index predicate
+  // which Postgres rejects. The drizzle journal (up to 0081) does not include
+  // 0082, so drizzle will never run it — this pre-flight block IS the path
+  // that creates the column and the corrected index on every boot.
+  await client.unsafe(`
+    ALTER TABLE "otp_codes" ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone;
+  `);
+  await client.unsafe(`
+    UPDATE "otp_codes"
+       SET "consumed_at" = now()
+     WHERE "consumed_at" IS NULL
+       AND "expires_at" <= now();
+  `);
+  await client.unsafe(`
+    DELETE FROM "otp_codes" t1
+     USING "otp_codes" t2
+     WHERE t1.id < t2.id
+       AND t1."identifier" = t2."identifier"
+       AND t1."type" = t2."type"
+       AND t1."consumed_at" IS NULL
+       AND t2."consumed_at" IS NULL;
+  `);
+  await client.unsafe(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "uq_otp_active"
+      ON "otp_codes" ("identifier", "type")
+      WHERE "consumed_at" IS NULL;
+  `);
 }
 
 async function main() {
@@ -809,6 +808,12 @@ async function main() {
     connection: { application_name: 'khilona-migrate' },
   });
   const db = drizzle(client);
+
+  // Self-heal schema BEFORE drizzle runs so a previously-failed migration
+  // (e.g. 0082 whose index predicate used now()) cannot block every boot.
+  // Runs first, is idempotent, and only touches the tables it cares about.
+  console.log('[migrate] Pre-flight schema self-heal');
+  await preMigrateSchema(client);
 
   console.log(`[migrate] Applying migrations from ${migrationsFolder}`);
   await migrate(db, { migrationsFolder });
