@@ -217,6 +217,18 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { ttl: 60000, limit: 10 } })
+  @Post('otp/resend')
+  resendOtp(
+    @Body() dto: OtpSendDto,
+    @ClientIp() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.auth.resendOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('forgot-password')
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.auth.forgotPassword(dto);

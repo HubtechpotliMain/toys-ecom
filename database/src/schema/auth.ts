@@ -53,7 +53,12 @@ export const users = pgTable(
   'users',
   {
     id: id(),
-    email: varchar('email', { length: 255 }).notNull(),
+    /**
+     * Nullable to support phone-first (OTP-only) customers who never set an
+     * email. Unique partial index below enforces uniqueness only for non-null
+     * emails, preserving compatibility with existing email-based accounts.
+     */
+    email: varchar('email', { length: 255 }),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     phone: varchar('phone', { length: 20 }),
     phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
@@ -76,7 +81,9 @@ export const users = pgTable(
     ...softDelete,
   },
   (table) => [
-    uniqueIndex('uq_users_email_active').on(table.email).where(sql`deleted_at IS NULL`),
+    uniqueIndex('uq_users_email_active').on(table.email).where(sql`deleted_at IS NULL AND email IS NOT NULL`),
+    /** One account per phone number — required for idempotent OTP login. */
+    uniqueIndex('uq_users_phone_active').on(table.phone).where(sql`deleted_at IS NULL AND phone IS NOT NULL`),
     index('idx_users_role').on(table.roleId),
     index('idx_users_status').on(table.status),
   ],

@@ -287,4 +287,4 @@ export class EmailService {
 }
 
 export { DEFAULT_CUSTOMER_ROLE, MAX_OTP_ATTEMPTS };
-export { SmsService } from './nimbus-sms.service';
+export { SmsService } from './helpers/sms.service';

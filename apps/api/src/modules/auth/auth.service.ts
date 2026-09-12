@@ -595,6 +595,29 @@ export class AuthService implements OnModuleInit {
     return { message: 'OTP sent successfully' };
   }
 
+  async resendOtp(input: OtpSendInput) {
+    if (input.type === 'phone') {
+      const phoneResult = validatePhone(input.identifier);
+      if (!phoneResult.valid) throw new BadRequestException(phoneResult.error);
+      const phone = phoneResult.normalized;
+      const cooldownKey = `otp:cooldown:${phone}`;
+      const cooldown = await this.redis.get(cooldownKey);
+      if (cooldown) {
+        const remaining = Math.max(1, parseInt(cooldown, 10));
+        throw new BadRequestException(`Please wait ${remaining}s before requesting a new code.`);
+      }
+      // Invalidate previous unverified OTPs for this phone so old codes can't be reused
+      await this.repo.revokePendingOtps(phone, 'phone');
+      // Generate and send fresh OTP
+      return this.sendOtp({ identifier: phone, type: 'phone' });
+    }
+
+    // Email resend
+    const identifier = input.identifier.toLowerCase().trim();
+    await this.repo.revokePendingOtps(identifier, 'email');
+    return this.sendOtp({ identifier, type: 'email' });
+  }
+
   async verifyOtp(input: OtpVerifyInput) {
     const [otp] = await this.repo.findValidOtp(input.identifier, input.type);
     if (!otp) throw new BadRequestException('OTP expired or not found');

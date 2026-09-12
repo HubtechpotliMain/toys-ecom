@@ -6,11 +6,11 @@ import type { AuthTokens } from '@repo/types';
 
 export async function sendOtpAction(phone: string) {
   try {
-    const res = await apiFetch('/auth/otp/send', {
+    const res = await apiFetch<{ success: boolean; error?: { message: string } }>('/auth/otp/send', {
       method: 'POST',
       body: { identifier: phone, type: 'phone' },
     });
-    return { success: true };
+    return { success: res.success };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to send OTP';
     return { success: false, error: message };
@@ -19,13 +19,18 @@ export async function sendOtpAction(phone: string) {
 
 export async function verifyLoginOtpAction(phone: string, code: string) {
   try {
-    const res = await apiFetch<Record<string, unknown>>('/auth/otp/verify-login', {
+    const res = await apiFetch<{
+      success: boolean;
+      user?: Record<string, unknown>;
+      tokens?: AuthTokens;
+      refreshTtlMs?: number;
+    }>('/auth/otp/verify-login', {
       method: 'POST',
       body: { identifier: phone, type: 'phone', code },
     });
 
     if (res.data?.tokens) {
-      await setAuthTokens(res.data.tokens as AuthTokens, res.data?.refreshTtlMs as number | undefined);
+      await setAuthTokens(res.data.tokens, res.data?.refreshTtlMs);
     }
 
     return { success: true, user: res.data?.user, tokens: res.data?.tokens };
@@ -37,8 +42,11 @@ export async function verifyLoginOtpAction(phone: string, code: string) {
 
 export async function resendOtpAction(phone: string) {
   try {
-    await sendOtpAction(phone);
-    return { success: true };
+    const res = await apiFetch<{ success: boolean; error?: { message: string } }>('/auth/otp/resend', {
+      method: 'POST',
+      body: { identifier: phone, type: 'phone' },
+    });
+    return { success: res.success };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to resend OTP';
     return { success: false, error: message };
@@ -64,13 +72,18 @@ export async function logoutAction() {
 
 export async function verifyMagicLinkAction(email: string, token: string) {
   try {
-    const res = await apiFetch<Record<string, unknown>>('/auth/magic-link/verify', {
+    const res = await apiFetch<{
+      success: boolean;
+      user?: Record<string, unknown>;
+      tokens?: AuthTokens;
+      refreshTtlMs?: number;
+    }>('/auth/magic-link/verify', {
       method: 'POST',
       body: { email, token },
     });
 
     if (res.data?.tokens) {
-      await setAuthTokens(res.data.tokens as AuthTokens, res.data?.refreshTtlMs as number | undefined);
+      await setAuthTokens(res.data.tokens, res.data?.refreshTtlMs);
     }
 
     return { success: true, user: res.data?.user };

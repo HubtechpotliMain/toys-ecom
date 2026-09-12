@@ -218,6 +218,17 @@ export class AuthRepository {
     return this.db.update(otpCodes).set({ attempts }).where(eq(otpCodes.id, id));
   }
 
+  revokePendingOtps(identifier: string, type: string) {
+    return this.db
+      .update(otpCodes)
+      .set({ consumedAt: new Date() as any })
+      .where(and(
+        eq(otpCodes.identifier, identifier),
+        eq(otpCodes.type, type),
+        isNull(otpCodes.consumedAt),
+      ));
+  }
+
   logLogin(data: typeof loginHistory.$inferInsert) {
     return this.db.insert(loginHistory).values(data);
   }
