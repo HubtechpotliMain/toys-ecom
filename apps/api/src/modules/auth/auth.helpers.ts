@@ -24,10 +24,10 @@ export class TokenService {
     private readonly config: AppConfigService,
   ) {}
 
-  async issueUserTokens(user: { id: string; email: string; role: string; phone?: string }) {
+  async issueUserTokens(user: { id: string; email: string | null; role: string; phone?: string }) {
     const payload: JwtPayload = {
       sub: user.id,
-      email: user.email,
+      email: user.email ?? user.phone ?? user.id,
       role: user.role,
       phone: user.phone,
       type: 'user',

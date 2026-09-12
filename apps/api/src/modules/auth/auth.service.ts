@@ -100,16 +100,9 @@ export class AuthService implements OnModuleInit {
    * Rotation keeps the original session row, so the transport carries over.
    */
   private async issueSession(
-    user: { id: string; email: string; roleId: string },
+    user: { id: string; email: string | null; roleId: string },
     meta: SessionMeta,
     rememberMe?: boolean,
-    /**
-     * When this issuance is a rotation of an existing device session, pass that
-     * session's id so it is re-pointed at the new refresh token instead of a
-     * fresh row being inserted. Rotation happens every ~15 minutes per device,
-     * so inserting here meant `sessions` grew ~96 rows per device per day and
-     * /auth/sessions listed phantom devices.
-     */
     existingSessionId?: string,
   ) {
     const [userRole] = await this.repo.findRoleById(user.roleId);
@@ -173,7 +166,7 @@ export class AuthService implements OnModuleInit {
 
   /** Public session issuance for OAuth / magic-link (no password). */
   async issueSessionForUser(
-    user: { id: string; email: string; roleId: string; firstName?: string | null; lastName?: string | null },
+    user: { id: string; email: string | null; roleId: string; firstName?: string | null; lastName?: string | null },
     meta: SessionMeta = {},
     rememberMe?: boolean,
   ) {
