@@ -532,97 +532,105 @@ export class AuthService implements OnModuleInit {
 
   async sendOtp(input: OtpSendInput) {
     const requestId = `otp_${crypto.randomUUID().slice(0, 8)}`;
-    const code = this.email.generateOtpCode();
-    const codeHash = hashToken(code);
-
-    let normalizedIdentifier = input.identifier;
-    let phoneData: PhoneValidationResult | null = null;
-
-    if (input.type === 'phone') {
-      phoneData = validatePhone(input.identifier);
-      if (!phoneData.valid) {
-        this.logger.warn(`[${requestId}] OTP send rejected: invalid phone ${maskPhone(input.identifier)}`);
-        throw new BadRequestException({ code: 'PHONE_INVALID', message: phoneData.error });
-      }
-      normalizedIdentifier = phoneData.normalized;
-    }
-
-    const logIdentifier = input.type === 'phone'
-      ? maskPhone(normalizedIdentifier)
-      : normalizedIdentifier.replace(/@.*/, '***');
-
-    // Enforce resend cooldown per phone/email
-    const cooldownKey = `otp:cooldown:${normalizedIdentifier}`;
-    const cooldown = await this.redis.get(cooldownKey);
-    if (cooldown) {
-      const remaining = Math.max(1, parseInt(cooldown, 10));
-      this.logger.warn(`[${requestId}] OTP send rate-limited: ${logIdentifier}`);
-      throw new BadRequestException({
-        code: 'OTP_RATE_LIMITED',
-        message: `Please wait ${remaining}s before requesting a new code.`,
-      });
-    }
-
-    // Revoke any stale active OTPs for this identifier so the partial unique
-    // index on (identifier, type, consumed_at IS NULL, expires_at > now()) does
-    // not reject the insert.  Without this, a second OTP request before the
-    // first one expires causes a 500 "unexpected error" — exactly the symptom
-    // reported in production.
-    await this.repo.revokePendingOtps(normalizedIdentifier, input.type);
-
-    // Try the insert once.  In the unlikely event of a true race (two requests
-    // at the exact same millisecond for the same identifier), catch the
-    // constraint violation, revoke any winner, and retry once.
     try {
-      await this.repo.createOtp({
-        identifier: normalizedIdentifier,
-        type: input.type,
-        codeHash,
-        expiresAt: this.email.getOtpExpiry(),
-        attempts: 0,
-      });
-    } catch (insertErr: unknown) {
-      const pgCode = (insertErr as { code?: string } | null)?.code;
-      if (pgCode !== '23505') throw insertErr; // Not a unique violation — rethrow
-      // True unique-violation race: revoke and retry exactly once.
-      await this.repo.revokePendingOtps(normalizedIdentifier, input.type);
-      await this.repo.createOtp({
-        identifier: normalizedIdentifier,
-        type: input.type,
-        codeHash,
-        expiresAt: this.email.getOtpExpiry(),
-        attempts: 0,
-      });
-    }
+      const code = this.email.generateOtpCode();
+      const codeHash = hashToken(code);
 
-    try {
+      let normalizedIdentifier = input.identifier;
+      let phoneData: PhoneValidationResult | null = null;
+
       if (input.type === 'phone') {
-        const phone = phoneData!.normalized;
-        const smsResult = await this.sms.sendOtp(phone, code);
-        if (!smsResult.success) {
-          this.logger.error(`[${requestId}] SMS provider failed: ${smsResult.error} for ${logIdentifier}`);
-          throw new ServiceUnavailableException({
-            code: 'SMS_PROVIDER_ERROR',
-            message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
-          });
+        phoneData = validatePhone(input.identifier);
+        if (!phoneData.valid) {
+          this.logger.warn(`[${requestId}] OTP send rejected: invalid phone ${maskPhone(input.identifier)}`);
+          throw new BadRequestException({ code: 'PHONE_INVALID', message: phoneData.error });
         }
-        this.logger.log(`[${requestId}] OTP SMS sent to ${logIdentifier} via ${smsResult.messageId ?? 'nimbus'}`);
-      } else {
-        await this.email.sendOtpEmail(normalizedIdentifier, code);
-        this.logger.log(`[${requestId}] OTP email sent to ${logIdentifier}`);
+        normalizedIdentifier = phoneData.normalized;
       }
-    } catch (err) {
-      if (err instanceof BadRequestException) throw err;
-      if (err instanceof ServiceUnavailableException) throw err;
-      this.logger.error(`[${requestId}] Failed to send OTP: ${err instanceof Error ? err.message : err}`);
-      throw new ServiceUnavailableException({
-        code: 'SMS_PROVIDER_ERROR',
-        message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
-      });
-    }
 
-    await this.redis.set(`otp:cooldown:${normalizedIdentifier}`, '30', 30);
-    return { message: 'OTP sent successfully', requestId };
+      const logIdentifier = input.type === 'phone'
+        ? maskPhone(normalizedIdentifier)
+        : normalizedIdentifier.replace(/@.*/, '***');
+
+      // Enforce resend cooldown per phone/email
+      const cooldownKey = `otp:cooldown:${normalizedIdentifier}`;
+      const cooldown = await this.redis.get(cooldownKey);
+      if (cooldown) {
+        const remaining = Math.max(1, parseInt(cooldown, 10));
+        this.logger.warn(`[${requestId}] OTP send rate-limited: ${logIdentifier}`);
+        throw new BadRequestException({
+          code: 'OTP_RATE_LIMITED',
+          message: `Please wait ${remaining}s before requesting a new code.`,
+        });
+      }
+
+      // Revoke any stale active OTPs for this identifier so the partial unique
+      // index on (identifier, type, consumed_at IS NULL, expires_at > now()) does
+      // not reject the insert.  Without this, a second OTP request before the
+      // first one expires causes a 500 "unexpected error" — exactly the symptom
+      // reported in production.
+      await this.repo.revokePendingOtps(normalizedIdentifier, input.type);
+
+      // Try the insert once.  In the unlikely event of a true race (two requests
+      // at the exact same millisecond for the same identifier), catch the
+      // constraint violation, revoke any winner, and retry once.
+      try {
+        await this.repo.createOtp({
+          identifier: normalizedIdentifier,
+          type: input.type,
+          codeHash,
+          expiresAt: this.email.getOtpExpiry(),
+          attempts: 0,
+        });
+      } catch (insertErr: unknown) {
+        const pgCode = (insertErr as { code?: string } | null)?.code;
+        if (pgCode !== '23505') throw insertErr; // Not a unique violation — rethrow
+        // True unique-violation race: revoke and retry exactly once.
+        await this.repo.revokePendingOtps(normalizedIdentifier, input.type);
+        await this.repo.createOtp({
+          identifier: normalizedIdentifier,
+          type: input.type,
+          codeHash,
+          expiresAt: this.email.getOtpExpiry(),
+          attempts: 0,
+        });
+      }
+
+      try {
+        if (input.type === 'phone') {
+          const phone = phoneData!.normalized;
+          const smsResult = await this.sms.sendOtp(phone, code);
+          if (!smsResult.success) {
+            this.logger.error(`[${requestId}] SMS provider failed: ${smsResult.error} for ${logIdentifier}`);
+            throw new ServiceUnavailableException({
+              code: 'SMS_PROVIDER_ERROR',
+              message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
+            });
+          }
+          this.logger.log(`[${requestId}] OTP SMS sent to ${logIdentifier} via ${smsResult.messageId ?? 'nimbus'}`);
+        } else {
+          await this.email.sendOtpEmail(normalizedIdentifier, code);
+          this.logger.log(`[${requestId}] OTP email sent to ${logIdentifier}`);
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        if (err instanceof ServiceUnavailableException) throw err;
+        this.logger.error(`[${requestId}] Failed to send OTP: ${err instanceof Error ? err.message : err}`);
+        throw new ServiceUnavailableException({
+          code: 'SMS_PROVIDER_ERROR',
+          message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
+        });
+      }
+
+      await this.redis.set(`otp:cooldown:${normalizedIdentifier}`, '30', 30);
+      return { message: 'OTP sent successfully', requestId };
+    } catch (err) {
+      // Log the real error so it appears in Railway logs — the global filter
+      // only returns "An unexpected error occurred" to the client.
+      this.logger.error(`[${requestId}] sendOtp failed`, err instanceof Error ? err.stack : err);
+      // Re-throw so the global filter still formats the client response.
+      throw err;
+    }
   }
 
   async resendOtp(input: OtpSendInput) {
