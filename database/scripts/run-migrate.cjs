@@ -757,13 +757,13 @@ async function ensureCriticalSchema(client, migrationsFolder) {
 async function preMigrateSchema(client) {
   await client.unsafe("SET client_min_messages = 'WARNING';");
 
-  // OTP consumed_at self-heal. Migration 0082 added consumed_at and a partial
-  // unique index, but the drizzle migration used now() in the index predicate
-  // which Postgres rejects. The drizzle journal (up to 0081) does not include
-  // 0082, so drizzle will never run it — this pre-flight block IS the path
-  // that creates the column and the corrected index on every boot.
+  // OTP schema self-heal. Migration 0082's index predicate used now(), which
+  // Postgres rejects, so drizzle journal never includes it. Repairs here on
+  // every boot before drizzle runs.
   await client.unsafe(`
-    ALTER TABLE "otp_codes" ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone;
+    ALTER TABLE "otp_codes"
+      ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone,
+      ADD COLUMN IF NOT EXISTS "max_attempts" varchar(3) NOT NULL DEFAULT '5';
   `);
   await client.unsafe(`
     UPDATE "otp_codes"

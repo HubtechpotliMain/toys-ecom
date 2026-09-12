@@ -147,7 +147,7 @@ export const otpCodes = pgTable(
     ...timestamps,
   },
   (table) => [
-    uniqueIndex('uq_otp_active').on(table.identifier, table.type).where(sql`consumed_at IS NULL AND expires_at > now()`),
+    uniqueIndex('uq_otp_active').on(table.identifier, table.type).where(sql`consumed_at IS NULL`),
     index('idx_otp_identifier').on(table.identifier, table.type),
   ],
 );
