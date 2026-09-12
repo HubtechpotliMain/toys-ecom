@@ -734,6 +734,27 @@ async function ensureCriticalSchema(client, migrationsFolder) {
     ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "outcome" varchar(16) DEFAULT 'success' NOT NULL;
   `);
 
+  // OTP active unique index (migration 0082) — the partial unique index on
+  // (identifier, type, consumed_at IS NULL, expires_at > now()) requires
+  // consumed_at to exist. If drizzle applied the journal entry without the
+  // column actually landing, revokePendingOtps / createOtp both 500 on every
+  // customer OTP request. Listed here so ensureCriticalSchema is the self-heal.
+  await client.unsafe(`
+    ALTER TABLE "otp_codes" ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone;
+  `);
+  await client.unsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_indexes WHERE indexname = 'uq_otp_active'
+      ) THEN
+        CREATE UNIQUE INDEX "uq_otp_active"
+          ON "otp_codes" ("identifier", "type")
+          WHERE "consumed_at" IS NULL AND "expires_at" > now();
+      END IF;
+    END $$;
+  `);
+
   // Mobile app sessions + push targets (migration 0076). Customer login
   // INSERTs sessions.transport on every sign-in, so a skipped journal entry
   // would break every storefront and app login at once. The migration file is
