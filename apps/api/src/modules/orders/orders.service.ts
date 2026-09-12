@@ -228,8 +228,8 @@ export class OrdersService {
     if (order.userId) {
       const [customer] = await this.repo.findCustomer(order.userId);
       if (customer) {
-        customerName = [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.email;
-        customerEmail = customer.email;
+        customerName = [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.email || customer.phone || 'Guest';
+        customerEmail = customer.email ?? '';
         customerPhone = customer.phone;
       }
     }

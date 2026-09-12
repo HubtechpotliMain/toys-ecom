@@ -5,9 +5,10 @@ import { SupportRepository } from './support.repository';
 export class SupportService {
   constructor(private readonly repo: SupportRepository) {}
 
-  async createTicket(data: { userId?: string; email: string; subject: string; message: string }) {
+  async createTicket(data: { userId?: string; email?: string; subject: string; message: string }) {
     const ticketNumber = `TKT-${Date.now()}`;
-    const [ticket] = await this.repo.createTicket({ ticketNumber, userId: data.userId, email: data.email, subject: data.subject });
+    const ticketEmail = data.email ?? '';
+    const [ticket] = await this.repo.createTicket({ ticketNumber, userId: data.userId, email: ticketEmail, subject: data.subject });
     await this.repo.addMessage({ ticketId: ticket!.id, senderType: data.userId ? 'user' : 'guest', senderId: data.userId, message: data.message });
     return ticket;
   }

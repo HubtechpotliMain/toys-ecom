@@ -75,7 +75,7 @@ export interface AccountDashboard {
     id: string;
     firstName: string | null;
     lastName: string | null;
-    email: string;
+    email: string | null;
     avatarUrl: string | null;
   };
   stats: {

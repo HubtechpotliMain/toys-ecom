@@ -216,7 +216,10 @@ export class AuthService implements OnModuleInit {
       expiresAt,
     });
     await this.redis.set(`email-verify:${rawToken}`, user!.id, 86400);
-    await this.email.sendVerificationEmail(user!.email, rawToken);
+    const regEmail = user!.email ?? '';
+    if (regEmail) {
+      await this.email.sendVerificationEmail(regEmail, rawToken);
+    }
 
     this.marketingEvents.emit({
       eventType: 'customer.registered',
@@ -284,7 +287,7 @@ export class AuthService implements OnModuleInit {
       await this.repo.updateUser(user.id, updates);
       await this.repo.logLogin({
         userId: user.id,
-        email: user.email,
+        email: user.email ?? '',
         success: false,
         failureReason: 'invalid_credentials',
         ipAddress: meta.ip,
@@ -335,7 +338,7 @@ export class AuthService implements OnModuleInit {
     const session = await this.issueSession(user, meta, rememberMe);
     await this.repo.logLogin({
       userId: user.id,
-      email: user.email,
+      email: user.email ?? '',
       success: true,
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
@@ -770,6 +773,7 @@ export class AuthService implements OnModuleInit {
   async forgotPassword(input: ForgotPasswordInput) {
     const [user] = await this.repo.findUserByEmail(input.email);
     if (!user) return { message: 'If the email exists, a reset link has been sent' };
+    if (!user.email) return { message: 'If the email exists, a reset link has been sent' };
 
     const rawToken = crypto.randomUUID();
     const tokenHash = hashToken(rawToken);

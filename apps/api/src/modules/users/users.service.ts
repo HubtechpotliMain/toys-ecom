@@ -196,9 +196,9 @@ export class UsersService {
     const profile = await this.getProfile(userId);
     await this.support.createTicket({
       userId,
-      email: profile.email,
+      email: profile.email ?? undefined,
       subject: 'Account deletion request',
-      message: `User ${profile.email} (${userId}) requested account deletion.`,
+      message: `User ${profile.email ?? profile.phone ?? userId} (${userId}) requested account deletion.`,
     });
     const meta = { deleteRequestedAt: new Date().toISOString() };
     await this.repo.updateProfile(userId, { metadata: meta } as never);
