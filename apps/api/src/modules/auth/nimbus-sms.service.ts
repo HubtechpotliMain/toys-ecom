@@ -48,22 +48,21 @@ export class NimbusSmsProvider {
     const timestamp = new Date().toISOString();
 
     try {
-      const body = {
-        UserId: this.userId,
-        Password: this.password,
-        SenderID: this.senderId,
-        Phno: phone,
-        Msg: 'Your Khilona Junction verification code is ' + code + '. Do not share this code with anyone.',
-        EntityID: this.entityId,
-        TemplateID: this.templateId,
-        FlashMsg: 0,
-        CampaignName: 'Khilona Junction OTP',
-      };
+      const body = new URLSearchParams();
+      body.set('UserId', this.userId);
+      body.set('Password', this.password);
+      body.set('SenderID', this.senderId);
+      body.set('Phno', phone);
+      body.set('Msg', 'Your Khilona Junction verification code is ' + code + '. Do not share this code with anyone.');
+      body.set('EntityID', this.entityId);
+      body.set('TemplateID', this.templateId);
+      body.set('FlashMsg', '0');
+      body.set('CampaignName', 'Khilona Junction OTP');
 
       const res = await fetch(this.endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
         signal: AbortSignal.timeout(10_000),
       });
 

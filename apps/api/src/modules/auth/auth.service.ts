@@ -531,6 +531,7 @@ export class AuthService implements OnModuleInit {
   }
 
   async sendOtp(input: OtpSendInput) {
+    const requestId = `otp_${crypto.randomUUID().slice(0, 8)}`;
     const code = this.email.generateOtpCode();
     const codeHash = hashToken(code);
 
@@ -540,17 +541,26 @@ export class AuthService implements OnModuleInit {
     if (input.type === 'phone') {
       phoneData = validatePhone(input.identifier);
       if (!phoneData.valid) {
-        throw new BadRequestException(phoneData.error);
+        this.logger.warn(`[${requestId}] OTP send rejected: invalid phone ${maskPhone(input.identifier)}`);
+        throw new BadRequestException({ code: 'PHONE_INVALID', message: phoneData.error });
       }
       normalizedIdentifier = phoneData.normalized;
+    }
 
-      // Enforce resend cooldown per phone
-      const cooldownKey = `otp:cooldown:${normalizedIdentifier}`;
-      const cooldown = await this.redis.get(cooldownKey);
-      if (cooldown) {
-        const remaining = Math.max(1, parseInt(cooldown, 10));
-        throw new BadRequestException(`Please wait ${remaining}s before requesting a new code.`);
-      }
+    const logIdentifier = input.type === 'phone'
+      ? maskPhone(normalizedIdentifier)
+      : normalizedIdentifier.replace(/@.*/, '***');
+
+    // Enforce resend cooldown per phone/email
+    const cooldownKey = `otp:cooldown:${normalizedIdentifier}`;
+    const cooldown = await this.redis.get(cooldownKey);
+    if (cooldown) {
+      const remaining = Math.max(1, parseInt(cooldown, 10));
+      this.logger.warn(`[${requestId}] OTP send rate-limited: ${logIdentifier}`);
+      throw new BadRequestException({
+        code: 'OTP_RATE_LIMITED',
+        message: `Please wait ${remaining}s before requesting a new code.`,
+      });
     }
 
     await this.repo.createOtp({
@@ -561,34 +571,34 @@ export class AuthService implements OnModuleInit {
       attempts: 0,
     });
 
-    if (input.type === 'phone') {
-      const phone = phoneData!.normalized;
-      try {
-        const result = await this.sms.sendOtp(phone, code);
-        if (!result.success) {
-          throw new ServiceUnavailableException(
-            "We couldn't send the verification code right now. Please try again in a moment.",
-          );
+    try {
+      if (input.type === 'phone') {
+        const phone = phoneData!.normalized;
+        const smsResult = await this.sms.sendOtp(phone, code);
+        if (!smsResult.success) {
+          this.logger.error(`[${requestId}] SMS provider failed: ${smsResult.error} for ${logIdentifier}`);
+          throw new ServiceUnavailableException({
+            code: 'SMS_PROVIDER_ERROR',
+            message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
+          });
         }
-        await this.redis.set(`otp:cooldown:${phone}`, '30', 30);
-      } catch (err) {
-        if (err instanceof BadRequestException) throw err;
-        this.logger.error(`Failed to send OTP SMS: ${err instanceof Error ? err.message : err}`);
-        throw new ServiceUnavailableException(
-          "We couldn't send the verification code right now. Please try again in a moment.",
-        );
+        this.logger.log(`[${requestId}] OTP SMS sent to ${logIdentifier} via ${smsResult.messageId ?? 'nimbus'}`);
+      } else {
+        await this.email.sendOtpEmail(normalizedIdentifier, code);
+        this.logger.log(`[${requestId}] OTP email sent to ${logIdentifier}`);
       }
-    } else {
-      try {
-        await this.email.sendOtpEmail(input.identifier, code);
-      } catch (err) {
-        this.logger.error(`Failed to send OTP email to ${input.identifier}: ${err instanceof Error ? err.message : err}`);
-        throw new ServiceUnavailableException(
-          "We couldn't send the verification email. Please check your email address and try again.",
-        );
-      }
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      if (err instanceof ServiceUnavailableException) throw err;
+      this.logger.error(`[${requestId}] Failed to send OTP: ${err instanceof Error ? err.message : err}`);
+      throw new ServiceUnavailableException({
+        code: 'SMS_PROVIDER_ERROR',
+        message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
+      });
     }
-    return { message: 'OTP sent successfully' };
+
+    await this.redis.set(`otp:cooldown:${normalizedIdentifier}`, '30', 30);
+    return { message: 'OTP sent successfully', requestId };
   }
 
   async resendOtp(input: OtpSendInput) {
@@ -615,23 +625,40 @@ export class AuthService implements OnModuleInit {
   }
 
   async verifyOtp(input: OtpVerifyInput) {
-    const [otp] = await this.repo.findValidOtp(input.identifier, input.type);
-    if (!otp) throw new BadRequestException('OTP expired or not found');
+    let normalizedIdentifier = input.identifier;
+    if (input.type === 'phone') {
+      const phoneResult = validatePhone(input.identifier);
+      if (!phoneResult.valid) throw new BadRequestException(phoneResult.error);
+      normalizedIdentifier = phoneResult.normalized;
+    } else {
+      normalizedIdentifier = input.identifier.toLowerCase().trim();
+    }
+
+    const [otp] = await this.repo.findValidOtp(normalizedIdentifier, input.type);
+    if (!otp) throw new BadRequestException({ code: 'OTP_EXPIRED', message: 'OTP expired or not found. Please request a new code.' });
 
     const attempts = (otp.attempts ?? 0) + 1;
-    if (attempts > MAX_OTP_ATTEMPTS) throw new BadRequestException('Too many OTP attempts');
+    if (attempts > MAX_OTP_ATTEMPTS) {
+      throw new BadRequestException({ code: 'OTP_ATTEMPTS_EXCEEDED', message: 'Too many incorrect attempts. Please request a new code.' });
+    }
 
     const valid = hashToken(input.code) === otp.codeHash;
     if (!valid) {
       await this.repo.incrementOtpAttempts(otp.id, attempts);
-      throw new BadRequestException('Invalid OTP');
+      const remaining = MAX_OTP_ATTEMPTS - attempts;
+      throw new BadRequestException({
+        code: 'OTP_INVALID',
+        message: remaining > 0
+          ? `Invalid verification code. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`
+          : 'Too many incorrect attempts. Please request a new code.',
+      });
     }
 
     await this.repo.markOtpVerified(otp.id);
 
     if (input.type === 'email') {
       const [user] = await this.repo.findUserByEmail(input.identifier);
-      if (user) {
+      if (user && !user.emailVerifiedAt) {
         await this.repo.updateUser(user.id, { emailVerifiedAt: new Date() });
       }
     }

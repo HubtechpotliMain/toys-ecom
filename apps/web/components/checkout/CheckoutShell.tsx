@@ -55,6 +55,12 @@ export function CheckoutShell() {
 
   // Meta Pixel InitiateCheckout: once per checkout visit, as soon as the
   // cart has loaded with at least one line.
+  useEffect(() => {
+    if (isAuthenticated && checkout.step === 'address') {
+      // Address selection will be handled by the saved addresses effect
+    }
+  }, [isAuthenticated, checkout.step, checkout]);
+
   const [initiateTracked, setInitiateTracked] = useState(false);
   useEffect(() => {
     if (initiateTracked || !cart || cart.items.length === 0) return;
@@ -361,7 +367,16 @@ export function CheckoutShell() {
     <div className="grid gap-8 pb-24 sm:pb-0 lg:grid-cols-3">
       <div className="lg:col-span-2 space-y-6">
         
-        {!isAuthenticated ? (
+        {isAuthLoading ? (
+          <Card>
+            <CardContent className="py-8">
+              <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-joy-600 border-t-transparent" />
+                <span>Checking your session…</span>
+              </div>
+            </CardContent>
+          </Card>
+        ) : !isAuthenticated ? (
           <CheckoutAuthInline onAuthenticated={() => checkout.setStep('address')} />
         ) : (
           <div className="space-y-6">
