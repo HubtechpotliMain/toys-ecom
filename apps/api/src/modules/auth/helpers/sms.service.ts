@@ -1,9 +1,8 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Request } from '@nestjs/common';
 
 export interface SmsProvider {
-  sendOtp(phone: string, code: string, meta?: { requestIp?: string; userAgent?: string }): Promise<{
+  sendOtp(phone: string, code: string): Promise<{
     success: boolean;
     messageId?: string;
     error?: string;
@@ -17,15 +16,11 @@ interface NimbusResponse {
 }
 
 function maskPhone(phone: string): string {
-  const hasPlus = phone.startsWith('+');
   const digits = phone.replace(/\D/g, '');
-
   if (digits.length > 10) {
-    const countryCode = digits.slice(0, digits.length - 10);
-    return hasPlus ? `+${countryCode}XXXXXXXXXX` : `${countryCode}XXXXXXXXXX`;
+    return `+${digits.slice(0, -10)}XXXXXXXXXX`;
   }
-
-  return hasPlus ? '+XXXXXXXXXX' : 'XXXXXXXXXX';
+  return '+XXXXXXXXXX';
 }
 
 @Injectable()
@@ -39,8 +34,9 @@ export class NimbusSmsProvider implements SmsProvider {
   private readonly templateId: string;
 
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {
-    this.endpoint = config.get<string>('NIMBUS_SMS_API_URL', { infer: true }) ??
-      'http://nimbusit.biz/Api/smsapi/SendSms';
+    this.endpoint =
+      config.get<string>('NIMBUS_SMS_API_URL', { infer: true }) ??
+      'http://nimbusit.biz/api/SmsApi/SendSingleApi';
     this.userId = config.get<string>('NIMBUS_SMS_USER_ID', { infer: true }) ?? '';
     this.password = config.get<string>('NIMBUS_SMS_PASSWORD', { infer: true }) ?? '';
     this.senderId = config.get<string>('NIMBUS_SMS_SENDER_ID', { infer: true }) ?? '';
@@ -54,47 +50,70 @@ export class NimbusSmsProvider implements SmsProvider {
     error?: string;
   }> {
     const maskedPhone = maskPhone(phone);
-    const timestamp = new Date().toISOString();
 
     try {
-      const body = {
-        UserId: this.userId,
-        Password: this.password,
+      // Extract 10-digit phone from E.164 (+91XXXXXXXXXX → 9876543210)
+      const digits = phone.replace(/\D/g, '');
+      const tenDigitPhone = digits.length > 10 ? digits.slice(-10) : digits;
+      if (tenDigitPhone.length !== 10) {
+        return { success: false, error: `Invalid phone format: ${maskedPhone}` };
+      }
+
+      // Build the OTP message with proper newlines
+      // Regards line uses \n as required by the template
+      const message = `Your Techpotli OTP is ${code}. Valid for 5 minutes. Do not share with anyone.\nRegards,\nTECHPOTLI E-COMMERCE PRIVATE LIMITED`;
+
+      // URL-encode password and message as required by Nimbus docs
+      const encodedPassword = encodeURIComponent(this.password);
+      const encodedMessage = encodeURIComponent(message);
+
+      // Build GET URL with query parameters (as per Nimbus documentation)
+      const query = new URLSearchParams({
+        UserID: this.userId,
+        Password: encodedPassword,
         SenderID: this.senderId,
-        Phno: phone,
-        Msg: 'Your Khilona Junction verification code is ' + code + '. Do not share this code with anyone.',
+        Phno: tenDigitPhone,
+        Msg: encodedMessage,
         EntityID: this.entityId,
         TemplateID: this.templateId,
-        FlashMsg: 0,
-        CampaignName: 'Khilona Junction OTP',
-      };
-
-      const res = await fetch(this.endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
       });
+
+      const url = `${this.endpoint}?${query.toString()}`;
+
+      this.logger.log(
+        JSON.stringify({ phone: maskedPhone, endpoint: this.endpoint }),
+      );
+
+      const res = await fetch(url, { method: 'GET' });
 
       const data: NimbusResponse = await res.json();
       const status = (data.Status ?? '').toUpperCase();
 
       this.logger.log(
-        JSON.stringify({ phone: maskedPhone, status, timestamp, messageId: data.MessageId }),
+        JSON.stringify({
+          phone: maskedPhone,
+          status,
+          messageId: data.MessageId,
+          message: data.Message,
+        }),
       );
 
       if (status === 'OK') {
-        return { success: true, messageId: data.MessageId };
+        const messageId = data.MessageId;
+        // MessageId may come as "Message ID : 56" — extract just the number
+        const idMatch = typeof messageId === 'string' ? messageId.match(/(\d+)/) : null;
+        return { success: true, messageId: idMatch ? idMatch[1] : messageId };
       }
 
       const errorMsg = data.Message ?? `Nimbus returned ${status}`;
       this.logger.warn(
-        JSON.stringify({ phone: maskedPhone, status, error: errorMsg, timestamp }),
+        JSON.stringify({ phone: maskedPhone, status, error: errorMsg }),
       );
       return { success: false, error: errorMsg };
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error';
       this.logger.error(
-        JSON.stringify({ phone: maskedPhone, status: 'ERROR', error: errorMsg, timestamp }),
+        JSON.stringify({ phone: maskedPhone, status: 'ERROR', error: errorMsg }),
       );
       return { success: false, error: errorMsg };
     }
