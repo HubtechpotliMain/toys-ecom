@@ -208,7 +208,7 @@ export class AuthService implements OnModuleInit {
     await this.loyalty.ensureAccount(user!.id);
     await this.usersRepo.createPreferences({ userId: user!.id });
 
-    const rawToken = crypto.randomUUID();
+    const rawToken = randomUUID();
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 86400000);
     await this.repo.createEmailVerificationToken({
@@ -839,7 +839,7 @@ export class AuthService implements OnModuleInit {
     if (!user) return { message: 'If the email exists, a reset link has been sent' };
     if (!user.email) return { message: 'If the email exists, a reset link has been sent' };
 
-    const rawToken = crypto.randomUUID();
+    const rawToken = randomUUID();
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 3600000);
     await this.repo.createPasswordResetToken({ userId: user.id, tokenHash, expiresAt });
