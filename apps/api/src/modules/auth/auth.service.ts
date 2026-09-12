@@ -563,13 +563,37 @@ export class AuthService implements OnModuleInit {
       });
     }
 
-    await this.repo.createOtp({
-      identifier: normalizedIdentifier,
-      type: input.type,
-      codeHash,
-      expiresAt: this.email.getOtpExpiry(),
-      attempts: 0,
-    });
+    // Revoke any stale active OTPs for this identifier so the partial unique
+    // index on (identifier, type, consumed_at IS NULL, expires_at > now()) does
+    // not reject the insert.  Without this, a second OTP request before the
+    // first one expires causes a 500 "unexpected error" — exactly the symptom
+    // reported in production.
+    await this.repo.revokePendingOtps(normalizedIdentifier, input.type);
+
+    // Try the insert once.  In the unlikely event of a true race (two requests
+    // at the exact same millisecond for the same identifier), catch the
+    // constraint violation, revoke any winner, and retry once.
+    try {
+      await this.repo.createOtp({
+        identifier: normalizedIdentifier,
+        type: input.type,
+        codeHash,
+        expiresAt: this.email.getOtpExpiry(),
+        attempts: 0,
+      });
+    } catch (insertErr: unknown) {
+      const pgCode = (insertErr as { code?: string } | null)?.code;
+      if (pgCode !== '23505') throw insertErr; // Not a unique violation — rethrow
+      // True unique-violation race: revoke and retry exactly once.
+      await this.repo.revokePendingOtps(normalizedIdentifier, input.type);
+      await this.repo.createOtp({
+        identifier: normalizedIdentifier,
+        type: input.type,
+        codeHash,
+        expiresAt: this.email.getOtpExpiry(),
+        attempts: 0,
+      });
+    }
 
     try {
       if (input.type === 'phone') {
