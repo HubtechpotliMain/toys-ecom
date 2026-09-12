@@ -604,13 +604,13 @@ export class AuthService implements OnModuleInit {
   async resendOtp(input: OtpSendInput) {
     if (input.type === 'phone') {
       const phoneResult = validatePhone(input.identifier);
-      if (!phoneResult.valid) throw new BadRequestException(phoneResult.error);
+      if (!phoneResult.valid) throw new BadRequestException({ code: 'PHONE_INVALID', message: phoneResult.error });
       const phone = phoneResult.normalized;
       const cooldownKey = `otp:cooldown:${phone}`;
       const cooldown = await this.redis.get(cooldownKey);
       if (cooldown) {
         const remaining = Math.max(1, parseInt(cooldown, 10));
-        throw new BadRequestException(`Please wait ${remaining}s before requesting a new code.`);
+        throw new BadRequestException({ code: 'OTP_RATE_LIMITED', message: `Please wait ${remaining}s before requesting a new code.` });
       }
       // Invalidate previous unverified OTPs for this phone so old codes can't be reused
       await this.repo.revokePendingOtps(phone, 'phone');
@@ -676,11 +676,11 @@ export class AuthService implements OnModuleInit {
       normalizedIdentifier = input.identifier;
     }
     const [otp] = await this.repo.findValidOtp(normalizedIdentifier, input.type);
-    if (!otp) throw new BadRequestException('OTP expired or not found');
+    if (!otp) throw new BadRequestException({ code: 'OTP_EXPIRED', message: 'OTP expired or not found. Please request a new code.' });
 
     const attempts = (otp.attempts ?? 0) + 1;
     if (attempts > MAX_OTP_ATTEMPTS) {
-      throw new BadRequestException('Too many incorrect attempts. Please request a new code.');
+      throw new BadRequestException({ code: 'OTP_ATTEMPTS_EXCEEDED', message: 'Too many incorrect attempts. Please request a new code.' });
     }
 
     const valid = hashToken(input.code) === otp.codeHash;
@@ -688,9 +688,12 @@ export class AuthService implements OnModuleInit {
       await this.repo.incrementOtpAttempts(otp.id, attempts);
       const remaining = MAX_OTP_ATTEMPTS - attempts;
       if (remaining <= 0) {
-        throw new BadRequestException('Too many incorrect attempts. Please request a new code.');
+        throw new BadRequestException({ code: 'OTP_ATTEMPTS_EXCEEDED', message: 'Too many incorrect attempts. Please request a new code.' });
       }
-      throw new BadRequestException(`Invalid verification code. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`);
+      throw new BadRequestException({
+        code: 'OTP_INVALID',
+        message: `Invalid verification code. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`,
+      });
     }
 
     await this.repo.consumeOtp(otp.id);
@@ -708,12 +711,12 @@ export class AuthService implements OnModuleInit {
         if (!user.phoneVerifiedAt) {
           await this.repo.updateUser(user.id, { phoneVerifiedAt: new Date() });
         }
-        if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
-        if (this.isLocked(user.lockedUntil)) throw new ForbiddenException('Account temporarily locked.');
+        if (user.status !== 'active') throw new UnauthorizedException({ code: 'ACCOUNT_NOT_ACTIVE', message: 'Account is not active' });
+        if (this.isLocked(user.lockedUntil)) throw new ForbiddenException({ code: 'ACCOUNT_LOCKED', message: 'Account temporarily locked. Please try again later.' });
         await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
       } else {
         const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
-        if (!role) throw new BadRequestException('Default role not configured');
+        if (!role) throw new BadRequestException({ code: 'SERVER_ERROR', message: 'Default role not configured' });
 
         const [newUser] = await this.repo.createUser({
           phone: phone,
@@ -731,21 +734,22 @@ export class AuthService implements OnModuleInit {
         });
       }
     } else {
-      const [existingByEmail] = await this.repo.findUserByEmail(input.identifier);
+      const identifier = input.identifier.toLowerCase().trim();
+      const [existingByEmail] = await this.repo.findUserByEmail(identifier);
       if (existingByEmail) {
         user = existingByEmail;
         if (!user.emailVerifiedAt) {
           await this.repo.updateUser(user.id, { emailVerifiedAt: new Date() });
         }
-        if (user.status !== 'active') throw new UnauthorizedException('Account is not active');
-        if (this.isLocked(user.lockedUntil)) throw new ForbiddenException('Account temporarily locked.');
+        if (user.status !== 'active') throw new UnauthorizedException({ code: 'ACCOUNT_NOT_ACTIVE', message: 'Account is not active' });
+        if (this.isLocked(user.lockedUntil)) throw new ForbiddenException({ code: 'ACCOUNT_LOCKED', message: 'Account temporarily locked. Please try again later.' });
         await this.repo.updateUser(user.id, { failedLoginAttempts: 0, lockedUntil: null });
       } else {
         const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
-        if (!role) throw new BadRequestException('Default role not configured');
+        if (!role) throw new BadRequestException({ code: 'SERVER_ERROR', message: 'Default role not configured' });
 
         const [newUser] = await this.repo.createUser({
-          email: input.identifier.toLowerCase(),
+          email: identifier,
           emailVerifiedAt: new Date(),
           roleId: role.id,
           status: 'active',

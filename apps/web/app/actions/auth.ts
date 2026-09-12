@@ -4,29 +4,33 @@ import { setAuthTokens, clearAuthTokens, getRefreshToken } from '@/lib/auth-serv
 import { apiFetch } from '@/lib/api-client';
 import type { AuthTokens } from '@repo/types';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export async function sendOtpAction(phone: string) {
   try {
-    const res = await apiFetch<{ success: boolean; requestId?: string; error?: { code?: string; message: string } }>('/auth/otp/send', {
+    const res = await apiFetch<{ requestId?: string }>('/auth/otp/send', {
       method: 'POST',
       body: { identifier: phone, type: 'phone' },
     });
-    return { success: true as const, requestId: (res.data as any)?.requestId ?? '' };
+    return { success: true as const, requestId: res.data?.requestId ?? '' };
   } catch (err: unknown) {
-    const anyErr = err as { response?: { data?: { code?: string; message: string } } };
-    const data = anyErr?.response?.data;
-    const code = data?.code;
+    const response = isRecord(err) ? err.response : undefined;
+    const data = isRecord(response) ? response.data : undefined;
+    const errCode = isRecord(data) ? data.code : undefined;
+    const errMessage = isRecord(data) && typeof data.message === 'string' ? data.message : null;
     const message =
-      code === 'PHONE_INVALID' ? 'Please enter a valid mobile number' :
-      code === 'OTP_RATE_LIMITED' ? `Too many requests. ${data?.message ?? 'Please try again later.'}` :
-      data?.message || 'Unable to send OTP. Please try again.';
-    return { success: false as const, error: message, code: code ?? 'OTP_SEND_FAILED' };
+      errCode === 'PHONE_INVALID' ? 'Please enter a valid mobile number' :
+      errCode === 'OTP_RATE_LIMITED' ? `Too many requests. ${errMessage ?? 'Please try again later.'}` :
+      errMessage ?? 'Unable to send OTP. Please try again.';
+    return { success: false as const, error: message, code: errCode ?? 'OTP_SEND_FAILED' };
   }
 }
 
 export async function verifyLoginOtpAction(phone: string, code: string) {
   try {
     const res = await apiFetch<{
-      success: boolean;
       user?: Record<string, unknown>;
       tokens?: AuthTokens;
       refreshTtlMs?: number;
@@ -41,32 +45,34 @@ export async function verifyLoginOtpAction(phone: string, code: string) {
 
     return { success: true as const, user: res.data?.user, tokens: res.data?.tokens };
   } catch (err: unknown) {
-    const anyErr = err as { response?: { data?: { code?: string; message: string } } };
-    const data = anyErr?.response?.data;
-    const code2 = data?.code;
+    const response = isRecord(err) ? err.response : undefined;
+    const data = isRecord(response) ? response.data : undefined;
+    const errCode = isRecord(data) ? data.code : undefined;
+    const errMessage = isRecord(data) && typeof data.message === 'string' ? data.message : null;
     const message =
-      code2 === 'OTP_EXPIRED' ? 'This code has expired. Please request a new one.' :
-      code2 === 'OTP_INVALID' ? data?.message || 'Incorrect code. Please check and try again.' :
-      code2 === 'OTP_ATTEMPTS_EXCEEDED' ? 'Too many attempts. Please request a new code.' :
-      data?.message || 'Unable to verify OTP. Please try again.';
-    return { success: false as const, error: message, code: code2 ?? 'OTP_VERIFY_FAILED' };
+      errCode === 'OTP_EXPIRED' ? 'This code has expired. Please request a new one.' :
+      errCode === 'OTP_INVALID' ? errMessage ?? 'Incorrect code. Please check and try again.' :
+      errCode === 'OTP_ATTEMPTS_EXCEEDED' ? 'Too many attempts. Please request a new code.' :
+      errMessage ?? 'Unable to verify OTP. Please try again.';
+    return { success: false as const, error: message, code: errCode ?? 'OTP_VERIFY_FAILED' };
   }
 }
 
 export async function resendOtpAction(phone: string) {
   try {
-    const res = await apiFetch<{ success: boolean; requestId?: string; error?: { code?: string; message: string } }>('/auth/otp/resend', {
+    const res = await apiFetch<{ requestId?: string }>('/auth/otp/resend', {
       method: 'POST',
       body: { identifier: phone, type: 'phone' },
     });
-    return { success: true as const, requestId: (res.data as any)?.requestId ?? '' };
+    return { success: true as const, requestId: res.data?.requestId ?? '' };
   } catch (err: unknown) {
-    const anyErr = err as { response?: { data?: { code?: string; message: string } } };
-    const data = anyErr?.response?.data;
+    const response = isRecord(err) ? err.response : undefined;
+    const data = isRecord(response) ? response.data : undefined;
+    const errMessage = isRecord(data) && typeof data.message === 'string' ? data.message : null;
     const message =
-      data?.code === 'PHONE_INVALID' ? 'Please enter a valid mobile number' :
-      data?.code === 'OTP_RATE_LIMITED' ? `Please wait. ${data?.message ?? ''}`.trim() :
-      data?.message || 'Unable to resend OTP. Please try again.';
+      isRecord(data) && data.code === 'PHONE_INVALID' ? 'Please enter a valid mobile number' :
+      isRecord(data) && data.code === 'OTP_RATE_LIMITED' ? `Please wait. ${errMessage ?? ''}`.trim() :
+      errMessage ?? 'Unable to resend OTP. Please try again.';
     return { success: false as const, error: message };
   }
 }

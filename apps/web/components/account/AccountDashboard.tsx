@@ -74,7 +74,8 @@ export function AccountDashboard() {
 
   const initials =
     [profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase() ||
-    profile.email[0]?.toUpperCase();
+    profile.email?.[0]?.toUpperCase() ||
+    '';
 
   const displayName = profile.firstName
     ? `${profile.firstName}${profile.lastName ? ` ${profile.lastName}` : ''}`
