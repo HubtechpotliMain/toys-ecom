@@ -227,21 +227,6 @@ export class AuthController {
     return this.auth.resendOtp(dto);
   }
 
-  // TEMPORARY DEBUG — remove after fixing OTP
-  @Public()
-  @Get('debug/sms-config')
-  debugSmsConfig(@Req() req: Request) {
-    const result = (req.app.get('smsProvider') as any)?.getDebugConfig?.();
-    return { success: true, data: result };
-  }
-
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 3 } })
-  @Get('debug/sms-test')
-  debugSmsTest(@Query('phone') phone: string) {
-    return (req.app.get('smsProvider') as any)?.testSend(phone);
-  }
-
   @Public()
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('forgot-password')

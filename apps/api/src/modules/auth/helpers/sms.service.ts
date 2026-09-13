@@ -89,45 +89,41 @@ export class NimbusSmsProvider implements SmsProvider {
     const maskedPhone = maskPhone(phone);
 
     try {
-      // Extract 10-digit phone from E.164 (+91XXXXXXXXXX → 9876543210)
       const digits = phone.replace(/\D/g, '');
       const tenDigitPhone = digits.length > 10 ? digits.slice(-10) : digits;
       if (tenDigitPhone.length !== 10) {
         return { success: false, error: `Invalid phone format: ${maskedPhone}` };
       }
 
-      // Build the OTP message: replace {otp} with the actual code
       const message = this.smsTemplate.replace(/\{otp\}/g, code);
 
-      // URL-encode password and message as required by Nimbus docs
-      const encodedPassword = encodeURIComponent(this.password);
-      const encodedMessage = encodeURIComponent(message);
-
-      // Build GET URL with query parameters (as per Nimbus documentation)
-      const query = new URLSearchParams({
+      // POST with x-www-form-urlencoded body. Using GET + URLSearchParams
+      // double-encodes each value (e.g. tech@20247 becomes tech%254020247),
+      // which makes Nimbus reject the request. POST form body encodes exactly
+      // once, matching what the working techpotli.com site sends.
+      const form = new URLSearchParams({
         UserID: this.userId,
-        Password: encodedPassword,
+        Password: this.password,
         SenderID: this.senderId,
         Phno: tenDigitPhone,
-        Msg: encodedMessage,
+        Msg: message,
         EntityID: this.entityId,
         TemplateID: this.templateId,
       });
 
-      const url = `${this.endpoint}?${query.toString()}`;
-
-      this.logger.log(
-        JSON.stringify({ phone: maskedPhone, endpoint: this.endpoint }),
-      );
-
-      const res = await fetch(url, { method: 'GET' });
-
       this.logger.log(
         JSON.stringify({
           phone: maskedPhone,
-          httpStatus: res.status,
+          httpMethod: 'POST',
+          endpoint: this.endpoint,
         }),
       );
+
+      const res = await fetch(this.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: form.toString(),
+      });
 
       const data: NimbusResponse = await res.json();
       const status = (data.Status ?? '').toUpperCase();
@@ -144,7 +140,6 @@ export class NimbusSmsProvider implements SmsProvider {
 
       if (status === 'OK') {
         const messageId = data.MessageId;
-        // MessageId may come as "Message ID : 56" — extract just the number
         const idMatch = typeof messageId === 'string' ? messageId.match(/(\d+)/) : null;
         return { success: true, messageId: idMatch ? idMatch[1] : messageId };
       }
