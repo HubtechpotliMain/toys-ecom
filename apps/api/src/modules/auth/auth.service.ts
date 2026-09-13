@@ -320,11 +320,14 @@ export class AuthService implements OnModuleInit {
     const recent = await this.repo.getRecentLogins(user.id, 5);
     const knownIps = new Set(recent.map((r) => r.ipAddress).filter(Boolean));
     if (meta.ip && knownIps.size > 0 && !knownIps.has(meta.ip)) {
-      await this.queue.addJob(QUEUE_NAMES.EMAIL, 'suspicious-login', {
-        to: user.email,
-        subject: 'New sign-in detected',
-        ip: meta.ip,
-      });
+      // Phone-only OTP users may not have an email yet
+      if (user.email) {
+        await this.queue.addJob(QUEUE_NAMES.EMAIL, 'suspicious-login', {
+          to: user.email,
+          subject: 'New sign-in detected',
+          ip: meta.ip,
+        });
+      }
       void this.fraud?.evaluate({
         signalType: 'suspicious_login',
         userId: user.id,
