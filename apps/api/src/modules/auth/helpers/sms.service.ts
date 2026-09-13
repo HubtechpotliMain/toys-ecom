@@ -99,11 +99,9 @@ export class NimbusSmsProvider implements SmsProvider {
 
       const message = this.smsTemplate.replace(/\{otp\}/g, code);
 
-      // POST with x-www-form-urlencoded body. Using GET + URLSearchParams
-      // double-encodes each value (e.g. tech@20247 becomes tech%254020247),
-      // which makes Nimbus reject the request. POST form body encodes exactly
-      // once, matching what the working techpotli.com site sends.
-      const form = new URLSearchParams({
+      // Nimbus expects a JSON body. Form-encoded (x-www-form-urlencoded)
+      // returns "Invalid JSON format." errors.
+      const payload = {
         UserID: this.userId,
         Password: this.password,
         SenderID: this.senderId,
@@ -111,20 +109,21 @@ export class NimbusSmsProvider implements SmsProvider {
         Msg: message,
         EntityID: this.entityId,
         TemplateID: this.templateId,
-      });
+      };
 
       this.logger.log(
         JSON.stringify({
           phone: maskedPhone,
           httpMethod: 'POST',
           endpoint: this.endpoint,
+          contentType: 'application/json',
         }),
       );
 
       const res = await fetch(this.endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-        body: form.toString(),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
 
       const rawText = await res.text();
