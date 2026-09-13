@@ -708,7 +708,15 @@ export class AuthService implements OnModuleInit {
     } else {
       normalizedIdentifier = input.identifier;
     }
+
+    // DEBUG: log what we're looking up
+    this.logger.log(`[VERIFY_OTP] Looking up OTP: identifier=${normalizedIdentifier}, type=${input.type}, code=${input.code.slice(0, 2)}****`);
+
     const [otp] = await this.repo.findValidOtp(normalizedIdentifier, input.type);
+
+    // DEBUG: log what we found
+    this.logger.log(`[VERIFY_OTP] Found OTP record: id=${otp?.id}, hasCodeHash=${!!otp?.codeHash}, attempts=${otp?.attempts}, expiresAt=${otp?.expiresAt}`);
+
     if (!otp) throw new BadRequestException({ code: 'OTP_EXPIRED', message: 'OTP expired or not found. Please request a new code.' });
 
     const attempts = (otp.attempts ?? 0) + 1;
