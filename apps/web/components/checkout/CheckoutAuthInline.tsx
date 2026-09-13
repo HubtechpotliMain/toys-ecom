@@ -156,10 +156,11 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
       await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      setLoading(false);
       onAuthenticated();
     } else {
-      setError(res.error || 'Invalid verification code');
       setLoading(false);
+      setError(res.error || 'Invalid verification code');
     }
   };
 
