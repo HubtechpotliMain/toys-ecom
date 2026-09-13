@@ -154,6 +154,7 @@ export class NimbusSmsProvider implements SmsProvider {
           nimbusStatus: status,
           messageId: data.MessageId,
           message: data.Message,
+          rawResponse: rawText.slice(0, 300),
         }),
       );
 
