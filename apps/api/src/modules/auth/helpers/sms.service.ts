@@ -39,22 +39,38 @@ export class NimbusSmsProvider implements SmsProvider {
 
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {
     this.endpoint =
+      config.get<string>('NIMBUS_BASE_URL', { infer: true }) ??
       config.get<string>('NIMBUS_SMS_API_URL', { infer: true }) ??
       'http://nimbusit.biz/Api/smsapi/SendSms';
-    this.userId = config.get<string>('NIMBUS_SMS_USER_ID', { infer: true }) ?? '';
-    this.password = config.get<string>('NIMBUS_SMS_PASSWORD', { infer: true }) ?? '';
-    this.senderId = config.get<string>('NIMBUS_SMS_SENDER_ID', { infer: true }) ?? '';
-    this.entityId = config.get<string>('NIMBUS_SMS_ENTITY_ID', { infer: true }) ?? '';
-    this.templateId = config.get<string>('NIMBUS_SMS_TEMPLATE_ID', { infer: true }) ?? '';
+    this.userId =
+      config.get<string>('NIMBUS_USER_ID', { infer: true }) ??
+      config.get<string>('NIMBUS_SMS_USER_ID', { infer: true }) ??
+      '';
+    this.password =
+      config.get<string>('NIMBUS_PASSWORD', { infer: true }) ??
+      config.get<string>('NIMBUS_SMS_PASSWORD', { infer: true }) ??
+      '';
+    this.senderId =
+      config.get<string>('NIMBUS_SENDER_ID', { infer: true }) ??
+      config.get<string>('NIMBUS_SMS_SENDER_ID', { infer: true }) ??
+      '';
+    this.entityId =
+      config.get<string>('NIMBUS_ENTITY_ID', { infer: true }) ??
+      config.get<string>('NIMBUS_SMS_ENTITY_ID', { infer: true }) ??
+      '';
+    this.templateId =
+      config.get<string>('NIMBUS_TEMPLATE_ID', { infer: true }) ??
+      config.get<string>('NIMBUS_SMS_TEMPLATE_ID', { infer: true }) ??
+      '';
     this.smsTemplate = config.get<string>('OTP_SMS_TEMPLATE', { infer: true }) ?? defaultSmsTemplate;
 
     this.logger.log(
       JSON.stringify({
         endpoint: this.endpoint,
-        userId: this.userId ? '***' : 'MISSING',
-        senderId: this.senderId ? '***' : 'MISSING',
-        entityId: this.entityId ? '***' : 'MISSING',
-        templateId: this.templateId ? '***' : 'MISSING',
+        userId: this.userId ? 'set' : 'MISSING',
+        senderId: this.senderId ? 'set' : 'MISSING',
+        entityId: this.entityId ? 'set' : 'MISSING',
+        templateId: this.templateId ? 'set' : 'MISSING',
       }),
     );
   }
