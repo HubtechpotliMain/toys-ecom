@@ -43,7 +43,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       } else if (typeof body === 'object' && body !== null) {
         const obj = body as Record<string, unknown>;
         message = (obj['message'] as string) ?? message;
-        code = (typeof obj['error'] === 'string' ? obj['error'] : undefined) ?? HttpStatus[status] ?? 'HTTP_ERROR';
+        // Services pass structured errors as { code, message, details }.
+        // The legacy shape used { error, message } — support both.
+        code = (typeof obj['code'] === 'string' ? obj['code'] : undefined)
+          ?? (typeof obj['error'] === 'string' ? obj['error'] : undefined)
+          ?? HttpStatus[status] ?? 'HTTP_ERROR';
         if (Array.isArray(obj['message'])) {
           details = (obj['message'] as string[]).map((m) => ({ field: 'general', message: m }));
           message = 'Validation failed';
