@@ -10,7 +10,7 @@ export interface SmsProvider {
 }
 
 const defaultSmsTemplate =
-  'Your Techpolti OTP is {otp}. Valid for 5 minutes. Do not share with anyone.\nRegards,\nTECHPOTLI E-COMMERCE PRIVATE LIMITED';
+  'Your Techpotli OTP is {otp}. Valid for 5 minutes. Do not share with anyone. Regards, TECHPOTLI E-COMMERCE PRIVATE LIMITED';
 
 interface NimbusResponse {
   Status: string;
@@ -64,6 +64,12 @@ export class NimbusSmsProvider implements SmsProvider {
       '';
     this.smsTemplate = config.get<string>('OTP_SMS_TEMPLATE', { infer: true }) ?? defaultSmsTemplate;
 
+    // Normalize template: when stored as a Railway env var, \n becomes a
+    // literal backslash-n pair (5C 6E) which encodeURIComponent turns into
+    // %5Cn. Nimbus rejects that. Replace literal \\n with a space so the
+    // SMS always contains clean ASCII text.
+    this.smsTemplate = this.smsTemplate.replace(/\\n/g, ' ');
+
     this.logger.log(
       JSON.stringify({
         endpoint: this.endpoint,
@@ -115,6 +121,13 @@ export class NimbusSmsProvider implements SmsProvider {
       );
 
       const res = await fetch(url, { method: 'GET' });
+
+      this.logger.log(
+        JSON.stringify({
+          phone: maskedPhone,
+          httpStatus: res.status,
+        }),
+      );
 
       const data: NimbusResponse = await res.json();
       const status = (data.Status ?? '').toUpperCase();
