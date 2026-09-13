@@ -38,9 +38,11 @@ export class NimbusSmsProvider implements SmsProvider {
   private readonly smsTemplate: string;
 
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {
+    // Railway has NIMBUS_BASE_URL set to the correct SendSms endpoint.
+    // NIMBUS_SMS_API_URL may point to the legacy SendSingleApi which
+    // returns HTML — use it only as a fallback if BASE_URL is absent.
     this.endpoint =
       config.get<string>('NIMBUS_BASE_URL', { infer: true }) ??
-      config.get<string>('NIMBUS_SMS_API_URL', { infer: true }) ??
       'http://nimbusit.biz/Api/smsapi/SendSms';
     this.userId =
       config.get<string>('NIMBUS_USER_ID', { infer: true }) ??
@@ -125,7 +127,24 @@ export class NimbusSmsProvider implements SmsProvider {
         body: form.toString(),
       });
 
-      const data: NimbusResponse = await res.json();
+      const rawText = await res.text();
+      let data: NimbusResponse;
+      try {
+        data = JSON.parse(rawText) as NimbusResponse;
+      } catch {
+        this.logger.error(
+          JSON.stringify({
+            phone: maskedPhone,
+            httpStatus: res.status,
+            contentType: res.headers.get('content-type'),
+            rawSnippet: rawText.slice(0, 200),
+          }),
+        );
+        return {
+          success: false,
+          error: `SMS provider returned non-JSON (HTTP ${res.status}). Check endpoint URL.`,
+        };
+      }
       const status = (data.Status ?? '').toUpperCase();
 
       this.logger.log(
