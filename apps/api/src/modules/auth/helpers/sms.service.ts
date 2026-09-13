@@ -10,7 +10,7 @@ export interface SmsProvider {
 }
 
 const defaultSmsTemplate =
-  'Your Techpotli OTP is {otp}. Valid for 5 minutes. Do not share with anyone.\nRegards,\nTECHPOTLI E-COMMERCE PRIVATE LIMITED';
+  'Your Techpolti OTP is {otp}. Valid for 5 minutes. Do not share with anyone.\nRegards,\nTECHPOTLI E-COMMERCE PRIVATE LIMITED';
 
 interface NimbusResponse {
   Status: string;
@@ -40,13 +40,23 @@ export class NimbusSmsProvider implements SmsProvider {
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {
     this.endpoint =
       config.get<string>('NIMBUS_SMS_API_URL', { infer: true }) ??
-      'http://nimbusit.biz/api/SmsApi/SendSingleApi';
+      'http://nimbusit.biz/Api/smsapi/SendSms';
     this.userId = config.get<string>('NIMBUS_SMS_USER_ID', { infer: true }) ?? '';
     this.password = config.get<string>('NIMBUS_SMS_PASSWORD', { infer: true }) ?? '';
     this.senderId = config.get<string>('NIMBUS_SMS_SENDER_ID', { infer: true }) ?? '';
     this.entityId = config.get<string>('NIMBUS_SMS_ENTITY_ID', { infer: true }) ?? '';
     this.templateId = config.get<string>('NIMBUS_SMS_TEMPLATE_ID', { infer: true }) ?? '';
     this.smsTemplate = config.get<string>('OTP_SMS_TEMPLATE', { infer: true }) ?? defaultSmsTemplate;
+
+    this.logger.log(
+      JSON.stringify({
+        endpoint: this.endpoint,
+        userId: this.userId ? '***' : 'MISSING',
+        senderId: this.senderId ? '***' : 'MISSING',
+        entityId: this.entityId ? '***' : 'MISSING',
+        templateId: this.templateId ? '***' : 'MISSING',
+      }),
+    );
   }
 
   async sendOtp(phone: string, code: string): Promise<{
@@ -96,7 +106,8 @@ export class NimbusSmsProvider implements SmsProvider {
       this.logger.log(
         JSON.stringify({
           phone: maskedPhone,
-          status,
+          httpStatus: res.status,
+          nimbusStatus: status,
           messageId: data.MessageId,
           message: data.Message,
         }),
