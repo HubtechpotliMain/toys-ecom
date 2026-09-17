@@ -271,8 +271,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <p className="font-medium">{order.customerName}</p>
-              <p className="break-all text-muted-foreground">{order.customerEmail}</p>
-              {order.customerPhone ? <p className="text-muted-foreground">{order.customerPhone}</p> : null}
+              {order.customerPhone ? (
+                <p className="break-all text-foreground">{order.customerPhone}</p>
+              ) : null}
+              {order.customerEmail ? (
+                <p className="break-all text-muted-foreground">{order.customerEmail}</p>
+              ) : null}
             </CardContent>
           </Card>
 

@@ -9,17 +9,17 @@ export const ordersApi = {
   cancel: (id: string, reason?: string) => api.post<OrderDetailEntity>(`/orders/${id}/cancel`, reason ? { reason } : {}),
   reorder: (id: string) => api.post<unknown>(`/orders/${id}/reorder`),
   invoicePdf: (id: string) => api.get<ArrayBuffer>(`/orders/${id}/invoice`, { raw: true, timeoutMs: 20_000 }),
-  track: (orderNumber: string, email: string) => api.post<unknown>('/orders/track', { orderNumber, email }, { anonymous: true }),
+  track: (orderNumber: string, phone: string) => api.post<unknown>('/orders/track', { orderNumber, phone }, { anonymous: true }),
   /** Guest-safe status poll used while a payment settles. */
-  checkoutStatus: (id: string, guestEmail?: string, signal?: AbortSignal) =>
-    api.get<CheckoutOrderStatus>(`/checkout/orders/${id}/status`, { params: { guestEmail }, signal, timeoutMs: 8_000 }),
+  checkoutStatus: (id: string, guestPhone?: string, signal?: AbortSignal) =>
+    api.get<CheckoutOrderStatus>(`/checkout/orders/${id}/status`, { params: { guestPhone }, signal, timeoutMs: 8_000 }),
 };
 
 export const paymentsApi = {
-  createSession: (orderId: string, guestEmail?: string) =>
-    api.post<PaymentSessionResponse>(`/payments/session/${orderId}`, guestEmail ? { guestEmail } : {}, { retry: 'never' }),
-  verify: (orderId: string, guestEmail?: string, signal?: AbortSignal) =>
-    api.get<PaymentVerifyResponse>(`/payments/verify/${orderId}`, { params: { guestEmail }, signal, retry: 'never', timeoutMs: 20_000 }),
+  createSession: (orderId: string, guestPhone?: string) =>
+    api.post<PaymentSessionResponse>(`/payments/session/${orderId}`, guestPhone ? { guestPhone } : {}, { retry: 'never' }),
+  verify: (orderId: string, guestPhone?: string, signal?: AbortSignal) =>
+    api.get<PaymentVerifyResponse>(`/payments/verify/${orderId}`, { params: { guestPhone }, signal, retry: 'never', timeoutMs: 20_000 }),
 };
 
 export const returnsApi = {

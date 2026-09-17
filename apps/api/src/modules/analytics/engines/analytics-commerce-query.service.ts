@@ -222,13 +222,13 @@ export class AnalyticsCommerceQueryService {
     const from = rangeIso(days);
     const rows = (await this.db.execute(sql`
       SELECT u.id AS "userId",
-             coalesce(u.email, o.guest_email, 'Guest') AS email,
+             coalesce(u.email, o.guest_phone, 'Guest') AS email,
              COUNT(o.id)::int AS "orderCount",
              COALESCE(SUM(o.total_amount), 0)::text AS "lifetimeValue"
       FROM orders o
       LEFT JOIN users u ON u.id = o.user_id
       WHERE o.created_at >= ${from}::timestamptz AND o.cancelled_at IS NULL
-      GROUP BY u.id, coalesce(u.email, o.guest_email, 'Guest')
+      GROUP BY u.id, coalesce(u.email, o.guest_phone, 'Guest')
       ORDER BY SUM(o.total_amount) DESC NULLS LAST
       LIMIT ${limit}
     `)) as unknown as Array<{

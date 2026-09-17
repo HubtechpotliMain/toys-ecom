@@ -9,7 +9,6 @@ import { useRouter } from 'next/navigation';
 export function SettingsPageClient() {
   const router = useRouter();
 
-  // Auth is via HttpOnly cookie attached by /api/proxy server-side.
   const handleDeactivate = async () => {
     if (!confirm('Deactivate your account? You can contact support to reactivate.')) return;
     await accountApi.deactivate('');
@@ -26,6 +25,12 @@ export function SettingsPageClient() {
     <>
       <PageHeader title="Settings" description="Preferences and account options" />
       <PreferencesForm />
+
+      <section className="mt-10 space-y-4">
+        <h2 className="font-semibold">Contact preferences</h2>
+        <p className="text-sm text-muted-foreground">Phone is your primary contact. Email notifications may still be sent if an email is on file, but account recovery and OTPs use your phone number.</p>
+      </section>
+
       <section className="mt-10 space-y-4 border-t pt-8">
         <h2 className="font-semibold text-destructive">Danger zone</h2>
         <div className="flex flex-wrap gap-2">

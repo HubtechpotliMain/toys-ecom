@@ -312,10 +312,10 @@ export class ReturnsService {
         returnType: r.ret.returnType,
         customerName:
           [r.customerFirstName, r.customerLastName].filter(Boolean).join(' ') ||
-          r.guestEmail ||
+          r.guestPhone ||
           r.customerEmail ||
           'Guest',
-        customerEmail: r.customerEmail ?? r.guestEmail ?? '',
+        customerEmail: r.customerEmail ?? r.guestPhone ?? '',
         totalAmount: r.totalAmount,
         createdAt: r.ret.createdAt.toISOString(),
       })),

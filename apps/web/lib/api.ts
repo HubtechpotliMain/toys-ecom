@@ -297,8 +297,8 @@ export const authApi = {
   logout: (token: string) =>
     apiFetch<null>('/auth/logout', { method: 'POST', token }),
 
-  forgotPassword: (email: string) =>
-    apiFetch<{ message: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
+  forgotPassword: (data: { email?: string; phone?: string }) =>
+    apiFetch<{ message: string }>('/auth/forgot-password', { method: 'POST', body: data }),
 
   resetPassword: (token: string, password: string) =>
     apiFetch<{ message: string }>('/auth/reset-password', { method: 'POST', body: { token, password } }),
@@ -357,12 +357,12 @@ export const checkoutApi = {
       guestId,
     ),
 
-  confirmCod: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+  confirmCod: (orderId: string, guestPhone?: string, token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) =>
         apiFetch<OrderDetail>(`/checkout/orders/${orderId}/confirm-cod`, {
           method: 'POST',
-          body: { guestEmail },
+          body: { guestPhone },
           token: t,
           guestId: g,
         }),
@@ -375,7 +375,7 @@ export const checkoutApi = {
 
 export const paymentApi = {
   /**
-   * Deliberately sends ONLY `guestEmail`.
+   * Deliberately sends ONLY `guestPhone`.
    *
    * The API's SessionDto whitelists that single field and the global
    * ValidationPipe runs with `forbidNonWhitelisted: true`, so the
@@ -385,12 +385,12 @@ export const paymentApi = {
    * purpose: the amount charged comes solely from the stored order row, so no
    * cart/pricing input may travel with the session request.
    */
-  createSession: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+  createSession: (orderId: string, guestPhone?: string, token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) =>
         apiFetch<PaymentSessionResponse>(`/payments/session/${orderId}`, {
           method: 'POST',
-          body: guestEmail ? { guestEmail } : {},
+          body: guestPhone ? { guestPhone } : {},
           token: t,
           guestId: g,
         }),
@@ -398,11 +398,11 @@ export const paymentApi = {
       guestId,
     ),
 
-  verify: (orderId: string, guestEmail?: string, token?: string | null, guestId?: string | null) =>
+  verify: (orderId: string, guestPhone?: string, token?: string | null, guestId?: string | null) =>
     withAuth(
       (t, g) =>
         apiFetch<PaymentVerifyResponse>(`/payments/verify/${orderId}`, {
-          params: guestEmail ? { guestEmail } : undefined,
+          params: guestPhone ? { guestPhone } : undefined,
           token: t,
           guestId: g,
         }),

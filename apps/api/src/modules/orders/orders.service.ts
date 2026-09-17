@@ -200,7 +200,7 @@ export class OrdersService {
   }
 
   private customerName(row: {
-    guestEmail: string | null;
+    guestPhone: string | null;
     customerFirstName?: string | null;
     customerLastName?: string | null;
     customerEmail?: string | null;
@@ -211,7 +211,9 @@ export class OrdersService {
     if (first || last) return [first, last].filter(Boolean).join(' ');
     const addr = row.shippingAddress as { fullName?: string } | undefined;
     if (addr?.fullName) return addr.fullName;
-    return row.guestEmail ?? row.customerEmail ?? 'Guest';
+    const phone = row.guestPhone;
+    if (phone) return `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`;
+    return row.customerEmail ?? 'Guest';
   }
 
   async getOrderDetail(id: string, userId?: string) {
@@ -223,8 +225,8 @@ export class OrdersService {
     const [shipment] = await this.shipping.findByOrder(id);
 
     let customerName = 'Guest';
-    let customerEmail = order.guestEmail ?? '';
-    let customerPhone: string | null = null;
+    let customerEmail = '';
+    let customerPhone: string | null = order.guestPhone ?? null;
     if (order.userId) {
       const [customer] = await this.repo.findCustomer(order.userId);
       if (customer) {
@@ -232,6 +234,10 @@ export class OrdersService {
         customerEmail = customer.email ?? '';
         customerPhone = customer.phone;
       }
+    }
+    if (!customerEmail) {
+      const addr = order.shippingAddress as { email?: string };
+      if (addr?.email) customerEmail = addr.email;
     }
     if (customerName === 'Guest') {
       const addr = order.shippingAddress as { fullName?: string };
@@ -318,7 +324,7 @@ export class OrdersService {
     let matched =
       (isEmail && shippingAddress.email?.toLowerCase() === contact) ||
       (!isEmail && shippingAddress.phone === normalizedPhone) ||
-      (isEmail && order.guestEmail?.toLowerCase() === contact) ||
+      (!isEmail && order.guestPhone === normalizedPhone) ||
       false;
 
     if (!matched && order.userId) {
@@ -462,7 +468,7 @@ export class OrdersService {
         id: o.id,
         orderNumber: o.orderNumber,
         customerName: this.customerName(o),
-        customerEmail: o.customerEmail ?? o.guestEmail ?? '',
+        customerEmail: o.customerEmail ?? o.guestPhone ?? '',
         customerPhone: o.customerPhone,
         status: o.status,
         paymentStatus: o.paymentStatus,
@@ -580,7 +586,7 @@ export class OrdersService {
           o.channel,
           o.warehouseId,
           this.customerName(o),
-          o.customerEmail ?? o.guestEmail ?? '',
+          o.customerEmail ?? o.guestPhone ?? '',
           o.customerPhone ?? '',
           o.totalAmount,
           o.createdAt.toISOString(),

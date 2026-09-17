@@ -66,15 +66,15 @@ export class PaymentsService {
   }
 
   private assertOrderAccess(
-    order: { userId: string | null; guestId?: string | null; guestEmail: string | null; paymentMethod?: string },
+    order: { userId: string | null; guestId?: string | null; guestPhone: string | null; paymentMethod?: string },
     userId?: string,
-    guestEmail?: string,
+    guestPhone?: string,
   ) {
     if (userId) {
       if (order.userId === userId) return;
       throw new NotFoundException('Order not found');
     }
-    if (guestEmail && guestEmail.trim() && order.guestEmail === guestEmail) return;
+    if (guestPhone && guestPhone.trim() && order.guestPhone === guestPhone) return;
     throw new NotFoundException('Order not found');
   }
 
@@ -113,10 +113,10 @@ export class PaymentsService {
     }
   }
 
-  async createPaymentSession(orderId: string, userId?: string, guestEmail?: string) {
+  async createPaymentSession(orderId: string, userId?: string, guestPhone?: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
-    this.assertOrderAccess(order, userId, guestEmail);
+    this.assertOrderAccess(order, userId, guestPhone);
     if (order.paymentStatus === 'captured') throw new BadRequestException('Order already paid');
     if (order.paymentMethod === 'cod') throw new BadRequestException('COD orders do not require online payment');
 
@@ -147,7 +147,7 @@ export class PaymentsService {
     const cfOrderId = `cf_${order.orderNumber}${attemptSuffix}`;
 
     const shipping = order.shippingAddress as { email?: string; phone?: string; postalCode?: string };
-    const customerEmail = guestEmail ?? order.guestEmail ?? shipping.email ?? 'customer@example.com';
+    const customerEmail = guestPhone ?? order.guestPhone ?? shipping.email ?? 'customer@example.com';
 
     // The stored order total is the ONLY authority for what we charge.
     //
@@ -250,10 +250,10 @@ export class PaymentsService {
     };
   }
 
-  async verifyPayment(orderId: string, userId?: string, guestEmail?: string) {
+  async verifyPayment(orderId: string, userId?: string, guestPhone?: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
-    this.assertOrderAccess(order, userId, guestEmail);
+    this.assertOrderAccess(order, userId, guestPhone);
 
     if (order.paymentStatus === 'captured') {
       return {

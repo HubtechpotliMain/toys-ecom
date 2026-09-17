@@ -35,7 +35,7 @@ export class PackingService {
         warehouseId: orders.warehouseId,
         totalAmount: orders.totalAmount,
         createdAt: orders.createdAt,
-        guestEmail: orders.guestEmail,
+        guestPhone: orders.guestPhone,
         customerFirstName: users.firstName,
         customerLastName: users.lastName,
         customerEmail: users.email,
@@ -53,10 +53,10 @@ export class PackingService {
       ...r,
       customerName:
         [r.customerFirstName, r.customerLastName].filter(Boolean).join(' ') ||
-        r.guestEmail ||
+        r.guestPhone ||
         r.customerEmail ||
         'Guest',
-      customerEmail: r.customerEmail ?? r.guestEmail ?? '',
+      customerEmail: r.customerEmail ?? r.guestPhone ?? '',
       createdAt: r.createdAt.toISOString(),
     }));
   }

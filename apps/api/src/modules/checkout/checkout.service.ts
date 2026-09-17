@@ -271,8 +271,8 @@ export class CheckoutService {
     input: CreateOrderInput,
     opts: { channel?: 'web' | 'ios' | 'android' } = {},
   ) {
-    if (!userId && !input.guestEmail) {
-      throw new BadRequestException('Guest email is required for guest checkout');
+    if (!userId && !input.guestPhone) {
+      throw new BadRequestException('Guest phone number is required for guest checkout');
     }
 
     if (userId) {
@@ -299,7 +299,7 @@ export class CheckoutService {
           paymentMethod: input.paymentMethod ?? null,
         }),
       );
-      return this.getOrderDetail(existing.id, userId, guestId, input.guestEmail);
+      return this.getOrderDetail(existing.id, userId, guestId, input.guestPhone);
     }
     if (existing) {
       this.logger.log(
@@ -359,7 +359,7 @@ export class CheckoutService {
         orderNumber,
         userId: userId ?? null,
         guestId: guestId ?? null,
-        guestEmail: input.guestEmail ?? null,
+        guestPhone: input.guestPhone ?? null,
         status: 'pending',
         paymentStatus: 'pending',
         fulfillmentStatus: 'unfulfilled',
@@ -423,7 +423,7 @@ export class CheckoutService {
       );
     }
 
-    return this.getOrderDetail(orderId, userId, guestId, input.guestEmail);
+    return this.getOrderDetail(orderId, userId, guestId, input.guestPhone);
   }
 
   async confirmPaidOrder(orderId: string) {
@@ -550,10 +550,10 @@ export class CheckoutService {
     }
   }
 
-  async confirmCodOrder(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
+  async confirmCodOrder(orderId: string, userId?: string, guestId?: string, guestPhone?: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
-    this.assertOrderAccess(order, userId, guestId, guestEmail);
+    this.assertOrderAccess(order, userId, guestId, guestPhone);
 
     this.logger.log(
       JSON.stringify({
@@ -571,7 +571,7 @@ export class CheckoutService {
     if (!codEnabled) throw new BadRequestException('Cash on delivery is not available');
 
     if (isAlreadyPlacedOrder(order.status)) {
-      return this.getOrderDetail(orderId, userId, guestId, guestEmail);
+      return this.getOrderDetail(orderId, userId, guestId, guestPhone);
     }
 
     if (order.status === 'failed') {
@@ -635,7 +635,7 @@ export class CheckoutService {
     await this.schedulePostConfirmSideEffects(order, orderId);
     this.emitOrderEvents(order);
     void this.analytics.recordPurchaseForOrder(orderId);
-    return this.getOrderDetail(orderId, userId, guestId, guestEmail);
+    return this.getOrderDetail(orderId, userId, guestId, guestPhone);
   }
 
   /**
@@ -720,8 +720,8 @@ export class CheckoutService {
     });
   }
 
-  async getOrderStatus(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
-    const detail = await this.getOrderDetail(orderId, userId, guestId, guestEmail);
+  async getOrderStatus(orderId: string, userId?: string, guestId?: string, guestPhone?: string) {
+    const detail = await this.getOrderDetail(orderId, userId, guestId, guestPhone);
     return {
       status: detail.status,
       paymentStatus: detail.paymentStatus,
@@ -730,29 +730,29 @@ export class CheckoutService {
     };
   }
 
-  async getOrderDetail(orderId: string, userId?: string, guestId?: string, guestEmail?: string) {
+  async getOrderDetail(orderId: string, userId?: string, guestId?: string, guestPhone?: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
-    this.assertOrderAccess(order, userId, guestId, guestEmail);
+    this.assertOrderAccess(order, userId, guestId, guestPhone);
     const items = await this.orders.getItems(orderId);
     const history = await this.orders.getStatusHistory(orderId);
     return { ...order, items, statusHistory: history };
   }
 
   private assertOrderAccess(
-    order: { userId: string | null; guestId?: string | null; guestEmail: string | null },
+    order: { userId: string | null; guestId?: string | null; guestPhone: string | null },
     userId?: string,
     guestId?: string,
-    guestEmail?: string,
+    guestPhone?: string,
   ) {
     // Authenticated user — must own the order.
     if (userId) {
       if (order.userId === userId) return;
       throw new NotFoundException('Order not found');
     }
-    // Guest — must supply a matching guestId OR guestEmail; empty matches are not accepted.
+    // Guest — must supply a matching guestId OR guestPhone; empty matches are not accepted.
     if (guestId && guestId.trim() && order.guestId === guestId) return;
-    if (guestEmail && guestEmail.trim() && order.guestEmail === guestEmail) return;
+    if (guestPhone && guestPhone.trim() && order.guestPhone === guestPhone) return;
     // No identifier provided — deny access.
     throw new NotFoundException('Order not found');
   }

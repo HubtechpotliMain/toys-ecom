@@ -25,7 +25,7 @@ type Order = Record<string, unknown> & {
   fulfillmentStatus: string;
   userId: string | null;
   guestId: string | null;
-  guestEmail: string | null;
+  guestPhone: string | null;
   paymentMethod: string;
   totalAmount: string;
   currency: string;
@@ -52,7 +52,7 @@ function makeWorld() {
     fulfillmentStatus: 'unfulfilled',
     userId: 'user-1',
     guestId: null,
-    guestEmail: null,
+    guestPhone: null,
     paymentMethod: 'online',
     totalAmount: '1499.00',
     currency: 'INR',

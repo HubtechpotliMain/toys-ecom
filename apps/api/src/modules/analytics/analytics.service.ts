@@ -80,8 +80,8 @@ export class AnalyticsService {
         paymentStatus: orders.paymentStatus,
         totalAmount: orders.totalAmount,
         createdAt: orders.createdAt,
-        customerName: sql<string>`coalesce(${orders.guestEmail}, 'Customer')`,
-        customerEmail: sql<string>`coalesce(${orders.guestEmail}, '')`,
+        customerName: sql<string>`coalesce(${orders.guestPhone}, 'Customer')`,
+        customerEmail: sql<string>`coalesce(${orders.guestPhone}, '')`,
         itemCount: sql<number>`(
           SELECT coalesce(sum(oi.quantity), 0)::int
           FROM order_items oi

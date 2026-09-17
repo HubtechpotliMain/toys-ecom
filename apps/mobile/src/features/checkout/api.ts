@@ -19,7 +19,7 @@ export interface ValidateInput {
 export interface CreateOrderInput extends ValidateInput {
   idempotencyKey: string;
   notes?: string;
-  guestEmail?: string;
+  guestPhone?: string;
   paymentMethod: 'online' | 'cod';
   giftMessage?: string;
 }
@@ -37,7 +37,7 @@ export const checkoutApi = {
    * never create a second order.
    */
   createOrder: (input: CreateOrderInput) => api.post<OrderDetailEntity>('/checkout/orders', clean(input), { retry: 'idempotent-key' }),
-  confirmCod: (orderId: string, guestEmail?: string) => api.post<OrderDetailEntity>(`/checkout/orders/${orderId}/confirm-cod`, guestEmail ? { guestEmail } : {}, { retry: 'never' }),
+  confirmCod: (orderId: string, guestPhone?: string) => api.post<OrderDetailEntity>(`/checkout/orders/${orderId}/confirm-cod`, guestPhone ? { guestPhone } : {}, { retry: 'never' }),
   pincode: (pin: string, signal?: AbortSignal) => api.get<PincodeLookup>(`/checkout/pincode/${pin}`, { signal, anonymous: true }),
   couponValidate: (code: string, subtotal?: number) => api.post<{ valid: boolean; discount?: string; message?: string }>('/coupons/validate', clean({ code, subtotal }), { retry: 'never' }),
 };

@@ -11,7 +11,7 @@ export interface CheckoutDraft {
   addressId: string | null;
   /** Guest checkout keeps the typed address locally (never a card, never a secret). */
   guestAddress: (Omit<AddressEntity, 'id' | 'isDefault'> & { email: string }) | null;
-  guestEmail: string | null;
+  guestPhone: string | null;
   paymentMethod: 'online' | 'cod';
   giftWrap: boolean;
   giftMessage: string;
@@ -41,14 +41,14 @@ interface CheckoutState extends CheckoutDraft {
 }
 
 /** Fields that change what an order would contain; editing one after an order exists abandons that order. */
-const ORDER_FIELDS: (keyof CheckoutDraft)[] = ['addressId', 'guestAddress', 'guestEmail', 'giftWrap', 'giftMessage', 'notes', 'buyNow'];
+const ORDER_FIELDS: (keyof CheckoutDraft)[] = ['addressId', 'guestAddress', 'guestPhone', 'giftWrap', 'giftMessage', 'notes', 'buyNow'];
 
 function fresh(): CheckoutDraft {
   return {
     idempotencyKey: uuidV4(),
     addressId: null,
     guestAddress: null,
-    guestEmail: null,
+    guestPhone: null,
     paymentMethod: 'online',
     giftWrap: false,
     giftMessage: '',
@@ -80,7 +80,7 @@ const pick = (s: CheckoutState): CheckoutDraft => ({
   idempotencyKey: s.idempotencyKey,
   addressId: s.addressId,
   guestAddress: s.guestAddress,
-  guestEmail: s.guestEmail,
+  guestPhone: s.guestPhone,
   paymentMethod: s.paymentMethod,
   giftWrap: s.giftWrap,
   giftMessage: s.giftMessage,

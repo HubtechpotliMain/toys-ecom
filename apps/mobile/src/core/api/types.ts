@@ -243,7 +243,7 @@ export interface OrderDetailEntity {
   currency: string;
   shippingAddress: AddressInput & { email?: string };
   billingAddress: AddressInput;
-  guestEmail: string | null;
+  guestPhone: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

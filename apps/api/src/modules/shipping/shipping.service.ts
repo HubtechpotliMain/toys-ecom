@@ -283,7 +283,7 @@ export class ShippingService {
       );
     }
 
-    const email = (freshOrder ?? order).guestEmail || addr.email || 'customer@example.com';
+    const email = (freshOrder ?? order).guestPhone || addr.email || 'customer@example.com';
     const isCod = (freshOrder ?? order).paymentMethod === 'cod';
 
     // A parcel with no reachable phone number fails at the delivery attempt, not

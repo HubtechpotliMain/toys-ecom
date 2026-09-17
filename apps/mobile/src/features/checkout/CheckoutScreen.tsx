@@ -71,9 +71,9 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
       state: selectedAddress.state,
       postalCode: selectedAddress.postalCode,
       country: selectedAddress.country || 'IN',
-      ...(isGuest && draft.guestEmail ? { email: draft.guestEmail } : {}),
+      ...(isGuest && draft.guestPhone ? { phone: draft.guestPhone } : {}),
     };
-  }, [draft.guestEmail, isGuest, selectedAddress]);
+  }, [draft.guestPhone, isGuest, selectedAddress]);
 
   const validation = useCheckoutValidation(
     shippingPayload && !pendingOrder
@@ -91,7 +91,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
 
   // Re-entry with a saved order: one silent verify catches "paid meanwhile".
   useEffect(() => {
-    if (pendingOrder && payment.state.phase === 'idle') void payment.checkExistingOrder(pendingOrder.id, pendingOrder.number, draft.guestEmail ?? undefined);
+    if (pendingOrder && payment.state.phase === 'idle') void payment.checkExistingOrder(pendingOrder.id, pendingOrder.number, draft.guestPhone ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingOrder?.id]);
 
@@ -106,21 +106,21 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
       giftMessage: draft.giftMessage || undefined,
       notes: draft.notes || undefined,
       paymentMethod: draft.paymentMethod,
-      guestEmail: isGuest ? (draft.guestEmail ?? undefined) : undefined,
+      guestPhone: isGuest ? (draft.guestPhone ?? undefined) : undefined,
       buyNowVariantId: draft.buyNow?.variantId,
       buyNowQuantity: draft.buyNow?.quantity,
     };
   }, [draft, isGuest, shippingPayload]);
 
-  const guestEmail = isGuest ? (draft.guestEmail ?? undefined) : undefined;
+  const guestPhone = isGuest ? (draft.guestPhone ?? undefined) : undefined;
   const canPay = pendingOrder
     ? !payment.busy
-    : Boolean(shippingPayload && validation.data?.valid && !validation.isFetching && !payment.busy && (!isGuest || draft.guestEmail));
+    : Boolean(shippingPayload && validation.data?.valid && !validation.isFetching && !payment.busy && (!isGuest || draft.guestPhone));
 
   const onPay = useCallback(() => {
     if (!canPay) return;
     if (pendingOrder) {
-      void payment.start({ guestEmail, method: draft.paymentMethod, amount: parseMoney(pendingOrder.total) });
+      void payment.start({ guestPhone, method: draft.paymentMethod, amount: parseMoney(pendingOrder.total) });
       return;
     }
     // Re-validate right before paying so a price/stock change never goes unseen.
@@ -133,13 +133,13 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
         toast.info('Prices were updated. Please review the total before paying.');
         return;
       }
-      void payment.start({ buildOrder, guestEmail, method: draft.paymentMethod, amount: parseMoney(fresh.data.totalAmount) });
+      void payment.start({ buildOrder, guestPhone, method: draft.paymentMethod, amount: parseMoney(fresh.data.totalAmount) });
     });
-  }, [buildOrder, canPay, draft.paymentMethod, guestEmail, payment, pendingOrder, total, validation]);
+  }, [buildOrder, canPay, draft.paymentMethod, guestPhone, payment, pendingOrder, total, validation]);
 
   // Terminal payment phases take over the screen.
   if (TERMINAL_PHASES.has(payment.state.phase)) {
-    return <PaymentResult state={payment.state} onRetry={payment.retry} onPayAgain={onPay} guestEmail={draft.guestEmail} />;
+    return <PaymentResult state={payment.state} onRetry={payment.retry} onPayAgain={onPay} guestPhone={draft.guestPhone} />;
   }
 
   const payLabel = draft.paymentMethod === 'cod' ? `Place order${total ? ` · ${formatMoney(total)}` : ''}` : `Pay${total ? ` ${formatMoney(total)}` : ''}`;
@@ -228,7 +228,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
         ) : null}
         <AddressForm
           initial={isGuest ? draft.guestAddress : null}
-          initialEmail={isGuest ? (draft.guestEmail ?? draft.guestAddress?.email ?? '') : ''}
+          initialEmail={isGuest ? (draft.guestPhone ?? draft.guestAddress?.email ?? '') : ''}
           requireEmail={isGuest}
           showDefaultToggle={!isGuest}
           submitLabel="Deliver here"
@@ -236,7 +236,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
           onSubmit={(values) => {
             if (isGuest) {
               const { email, isDefault: _d, ...addr } = values;
-              draft.update({ guestAddress: { ...addr, line2: addr.line2 ?? null, country: 'IN', email: email ?? '' }, guestEmail: email ?? null });
+              draft.update({ guestAddress: { ...addr, line2: addr.line2 ?? null, country: 'IN', email: email ?? '' }, guestPhone: email ?? null });
             } else {
               saveAddress.mutate({ input: values }, { onSuccess: (a) => { draft.update({ addressId: a.id }); setAddingAddress(false); } });
             }
@@ -285,9 +285,9 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
                     <Text variant="bodySm" color={colors.textSecondary} style={{ paddingLeft: 28 }}>
                       {formatAddress(a)} · {a.phone}
                     </Text>
-                    {isGuest && draft.guestEmail ? (
+                    {isGuest && draft.guestPhone ? (
                       <Text variant="tiny" color={colors.textMuted} style={{ paddingLeft: 28 }}>
-                        Updates to {draft.guestEmail}
+                        Updates to {draft.guestPhone}
                       </Text>
                     ) : null}
                   </Card>

@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 
 const addressFormSchema = z.object({
   shippingAddress: addressSchema,
-  guestEmail: z.string().email().optional().or(z.literal('')),
+  guestPhone: z.string().min(10).max(15).optional().or(z.literal('')),
 });
 
 export function CheckoutShell() {
@@ -76,7 +76,7 @@ export function CheckoutShell() {
         type: 'home',
         ...(checkout.shippingAddress ?? {}),
       } as Address,
-      guestEmail: checkout.guestEmail,
+      guestPhone: checkout.guestPhone,
     },
   });
 
@@ -226,12 +226,12 @@ export function CheckoutShell() {
         const valid = await form.trigger();
         if (!valid) return;
         const values = form.getValues();
-        if (!isAuthenticated && !values.guestEmail) {
-          setError('Email is required for guest checkout');
+        if (!isAuthenticated && !values.guestPhone) {
+          setError('Phone number is required for guest checkout');
           return;
         }
         shippingAddress = values.shippingAddress;
-        checkout.setGuestEmail(values.guestEmail ?? '');
+        checkout.setGuestPhone(values.guestPhone ?? '');
       }
       checkout.setShippingAddress(shippingAddress);
       checkout.setPincode(shippingAddress.postalCode);

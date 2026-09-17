@@ -55,7 +55,7 @@ export function useCheckout() {
         couponCode: store.couponCode || undefined,
         idempotencyKey: store.idempotencyKey,
         notes: store.notes || undefined,
-        guestEmail: !isAuthenticated ? store.guestEmail : undefined,
+        guestPhone: !isAuthenticated ? store.guestPhone : undefined,
         paymentMethod: store.paymentMethod,
         giftWrap: store.giftWrap,
         giftMessage: store.giftMessage || undefined,
@@ -84,7 +84,7 @@ export function useCheckout() {
       }
       const res = await checkoutApi.confirmCod(
         order.id,
-        store.guestEmail || undefined,
+        store.guestPhone || undefined,
         token,
         guestId,
       );
@@ -94,7 +94,7 @@ export function useCheckout() {
     }
     const session = await paymentApi.createSession(
       order.id,
-      store.guestEmail || undefined,
+      store.guestPhone || undefined,
       token,
       guestId,
     );
@@ -109,7 +109,7 @@ export function useCheckout() {
   const verifyPayment = useCallback(
     async (orderId: string) => {
       const { token, guestId } = authContext();
-      const res = await paymentApi.verify(orderId, store.guestEmail || undefined, token, guestId);
+      const res = await paymentApi.verify(orderId, store.guestPhone || undefined, token, guestId);
       if (res.data?.paymentStatus === 'captured') {
         queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         store.reset();

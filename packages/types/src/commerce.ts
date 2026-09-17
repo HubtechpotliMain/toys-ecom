@@ -45,7 +45,7 @@ export const createOrderSchema = z.object({
   couponCode: z.string().optional(),
   idempotencyKey: z.string().uuid(),
   notes: z.string().max(500).optional(),
-  guestEmail: z.string().email().optional(),
+  guestPhone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number').optional(),
   paymentMethod: paymentMethodSchema.default('online'),
   giftWrap: z.boolean().optional(),
   giftMessage: z.string().max(500).optional(),

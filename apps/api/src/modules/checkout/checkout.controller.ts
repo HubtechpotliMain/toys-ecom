@@ -23,7 +23,7 @@ class ValidateCheckoutDto {
 class CreateCheckoutOrderDto extends ValidateCheckoutDto {
   @IsUUID() idempotencyKey!: string;
   @IsOptional() @IsString() notes?: string;
-  @IsOptional() @IsEmail() guestEmail?: string;
+  @IsOptional() @IsString() guestPhone?: string;
   @IsOptional() @IsEnum(['online', 'cod']) paymentMethod?: 'online' | 'cod';
   @IsOptional() @IsString() giftMessage?: string;
 }
@@ -74,9 +74,9 @@ export class CheckoutController {
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload | undefined,
     @GuestId() guestId: string | undefined,
-    @Body() body: { guestEmail?: string },
+    @Body() body: { guestPhone?: string },
   ) {
-    return this.checkout.confirmCodOrder(id, user?.sub, guestId, body.guestEmail);
+    return this.checkout.confirmCodOrder(id, user?.sub, guestId, body.guestPhone);
   }
 
   @Public()

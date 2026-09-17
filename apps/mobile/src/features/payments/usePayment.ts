@@ -14,7 +14,7 @@ import { initialPaymentState, isPaymentBusy, paymentReducer, VERIFY_INTERVAL_MS,
 interface StartArgs {
   /** Builds the order payload. Not called when a pending order already exists. */
   buildOrder?: () => CreateOrderInput;
-  guestEmail?: string;
+  guestPhone?: string;
   /** COD skips Cashfree entirely. */
   method: 'online' | 'cod';
   amount?: number;
@@ -38,7 +38,7 @@ export function usePayment() {
   const qc = useQueryClient();
   const checkout = useCheckoutStore();
   const cancelled = useRef(false);
-  const guestEmailRef = useRef<string | undefined>(undefined);
+  const guestPhoneRef = useRef<string | undefined>(undefined);
   const checkedOrderRef = useRef<string | null>(null);
 
   useEffect(() => () => void (cancelled.current = true), []);
@@ -63,7 +63,7 @@ export function usePayment() {
         const current = stateRef.current;
         if (current.phase !== 'verifying') return;
         try {
-          const result = await paymentsApi.verify(orderId, guestEmailRef.current);
+          const result = await paymentsApi.verify(orderId, guestPhoneRef.current);
           send({ type: 'VERIFY_RESULT', result });
         } catch (err) {
           if (isApiClientError(err) && err.status === 404) {
@@ -111,9 +111,9 @@ export function usePayment() {
   }, [verifyLoop]);
 
   const start = useCallback(
-    async ({ buildOrder, guestEmail, method, amount }: StartArgs) => {
+    async ({ buildOrder, guestPhone, method, amount }: StartArgs) => {
       if (isPaymentBusy(stateRef.current.phase)) return; // duplicate tap guard
-      guestEmailRef.current = guestEmail;
+      guestPhoneRef.current = guestPhone;
       send({ type: 'START' });
       let orderId = stateRef.current.orderId ?? checkout.orderId;
       let orderNumber = stateRef.current.orderNumber ?? checkout.orderNumber;
@@ -145,7 +145,7 @@ export function usePayment() {
       // COD: no gateway.
       if (method === 'cod') {
         try {
-          await checkoutApi.confirmCod(orderId, guestEmail);
+          await checkoutApi.confirmCod(orderId, guestPhone);
           send({ type: 'SESSION_CREATED' });
           send({ type: 'SDK_VERIFY' });
           send({ type: 'VERIFY_RESULT', result: { status: 'captured', orderId, orderNumber: orderNumber ?? '', paymentStatus: 'captured' } });
@@ -161,7 +161,7 @@ export function usePayment() {
       analytics.track('payment_started', { orderId, value: amount, currency: 'INR' });
       let session;
       try {
-        session = await paymentsApi.createSession(orderId, guestEmail);
+        session = await paymentsApi.createSession(orderId, guestPhone);
         send({ type: 'SESSION_CREATED' });
       } catch (err) {
         const message = isApiClientError(err) ? err.userMessage : 'Could not start the payment.';
@@ -188,12 +188,12 @@ export function usePayment() {
    * machine stays idle and the screen offers Pay for the saved order.
    */
   const checkExistingOrder = useCallback(
-    async (orderId: string, orderNumber: string | null, guestEmail?: string) => {
+    async (orderId: string, orderNumber: string | null, guestPhone?: string) => {
       if (checkedOrderRef.current === orderId || isPaymentBusy(stateRef.current.phase)) return;
       checkedOrderRef.current = orderId;
-      guestEmailRef.current = guestEmail;
+      guestPhoneRef.current = guestPhone;
       try {
-        const result = await paymentsApi.verify(orderId, guestEmail);
+        const result = await paymentsApi.verify(orderId, guestPhone);
         if (cancelled.current) return;
         if (result.paymentStatus === 'captured' || result.status === 'captured') {
           send({ type: 'RESUME', orderId, orderNumber });
@@ -209,8 +209,8 @@ export function usePayment() {
 
   /** Full resume through the machine (one verify, then success or "not completed"). */
   const resume = useCallback(
-    async (orderId: string, orderNumber: string | null, guestEmail?: string) => {
-      guestEmailRef.current = guestEmail;
+    async (orderId: string, orderNumber: string | null, guestPhone?: string) => {
+      guestPhoneRef.current = guestPhone;
       send({ type: 'RESUME', orderId, orderNumber });
       await verifyLoop(orderId);
     },

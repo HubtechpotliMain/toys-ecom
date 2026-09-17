@@ -97,7 +97,7 @@ export class ReturnsRepository {
         customerEmail: users.email,
         customerFirstName: users.firstName,
         customerLastName: users.lastName,
-        guestEmail: orders.guestEmail,
+        guestPhone: orders.guestPhone,
       })
       .from(returns)
       .innerJoin(orders, eq(returns.orderId, orders.id))

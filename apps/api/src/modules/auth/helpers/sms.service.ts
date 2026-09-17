@@ -91,7 +91,26 @@ export class NimbusSmsProvider implements SmsProvider {
     const maskedPhone = maskPhone(phone);
 
     try {
-      const digits = phone.replace(/\D/g, '');
+      if (this.userId === '' || this.password === '') {
+      if (process.env['NODE_ENV'] !== 'production') {
+        this.logger.warn(
+          JSON.stringify({
+            phone: maskPhone(phone),
+            devStub: true,
+            message: 'SMS credentials missing — using dev stub. OTP will be logged below.',
+            otp: code,
+          }),
+        );
+        return {
+          success: true,
+          messageId: `dev-stub-${Date.now()}`,
+          error: undefined,
+        };
+      }
+      return { success: false, error: 'SMS provider not configured' };
+    }
+
+    const digits = phone.replace(/\D/g, '');
       const tenDigitPhone = digits.length > 10 ? digits.slice(-10) : digits;
       if (tenDigitPhone.length !== 10) {
         return { success: false, error: `Invalid phone format: ${maskedPhone}` };

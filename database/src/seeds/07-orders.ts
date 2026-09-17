@@ -37,7 +37,7 @@ export async function seedOrders({ db }: SeedContext) {
       .values({
         orderNumber: `ORD-${String(10001 + i)}`,
         userId: user?.id,
-        guestEmail: user ? undefined : `guest${i}@example.com`,
+        guestPhone: user ? undefined : `9${String(100000000 + i * 7)}`,
         status,
         subtotal: lineTotal,
         discountAmount: '0',

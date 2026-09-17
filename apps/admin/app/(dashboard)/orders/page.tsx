@@ -272,6 +272,7 @@ export default function OrdersPage() {
       },
       { accessorKey: 'customerName', header: 'Customer' },
       { accessorKey: 'customerEmail', header: 'Email' },
+      { accessorKey: 'customerPhone', header: 'Phone' },
       {
         accessorKey: 'status',
         header: 'Status',

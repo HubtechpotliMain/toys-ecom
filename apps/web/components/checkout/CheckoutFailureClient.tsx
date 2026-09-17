@@ -22,7 +22,7 @@ export function CheckoutFailureClient() {
   // risks a confusing double-payment attempt if the original goes through.
   const stillPending = params.get('pending') === '1';
   const orderId = useCheckoutStore((s) => s.orderId);
-  const guestEmail = useCheckoutStore((s) => s.guestEmail);
+  const guestPhone = useCheckoutStore((s) => s.guestPhone);
   const [busy, setBusy] = useState<'retry' | 'check' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -35,7 +35,7 @@ export function CheckoutFailureClient() {
     setMessage(null);
     try {
       const { token, guestId } = auth();
-      const verified = await paymentApi.verify(orderId, guestEmail || undefined, token, guestId);
+      const verified = await paymentApi.verify(orderId, guestPhone || undefined, token, guestId);
       if (verified.data?.paymentStatus === 'captured') {
         useCheckoutStore.getState().reset();
         router.replace(`/checkout/success?order=${verified.data.orderNumber}`);
@@ -66,11 +66,11 @@ export function CheckoutFailureClient() {
     setMessage(null);
     try {
       const { token, guestId } = auth();
-      const session = await paymentApi.createSession(orderId, guestEmail || undefined, token, guestId);
+      const session = await paymentApi.createSession(orderId, guestPhone || undefined, token, guestId);
       if (!session.data) throw new Error('Could not start payment. Please try again.');
       const outcome = await openCashfreeCheckout(session.data);
       if (outcome === 'redirecting') return;
-      const verified = await paymentApi.verify(orderId, guestEmail || undefined, token, guestId);
+      const verified = await paymentApi.verify(orderId, guestPhone || undefined, token, guestId);
       if (verified.data?.paymentStatus === 'captured') {
         useCheckoutStore.getState().reset();
         router.replace(`/checkout/success?order=${verified.data.orderNumber}`);

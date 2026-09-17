@@ -22,15 +22,15 @@ interface PaymentResultProps {
   state: PaymentState;
   onRetry: () => void;
   onPayAgain: () => void;
-  /** Guest checkout email — lets a guest reach order tracking after paying. */
-  guestEmail?: string | null;
+  /** Guest checkout phone — lets a guest reach order tracking after paying. */
+  guestPhone?: string | null;
 }
 
 /**
  * Terminal payment screen. Copy comes from the state machine so every phase
  * has one truthful message; "closed" is never shown as "failed".
  */
-export const PaymentResult = memo(function PaymentResult({ state, onRetry, onPayAgain, guestEmail }: PaymentResultProps) {
+export const PaymentResult = memo(function PaymentResult({ state, onRetry, onPayAgain, guestPhone }: PaymentResultProps) {
   const { title, body } = paymentPhaseCopy(state);
   const icon = ICON[state.phase] ?? ICON['error']!;
   const reset = useCheckoutStore((s) => s.reset);
@@ -63,7 +63,7 @@ export const PaymentResult = memo(function PaymentResult({ state, onRetry, onPay
       return;
     }
     // Guests have no order list; the tracking screen is prefilled for them.
-    router.replace({ pathname: '/orders/track', params: { orderNumber: orderNumber ?? '', email: guestEmail ?? '' } });
+    router.replace({ pathname: '/orders/track', params: { orderNumber: orderNumber ?? '', phone: guestPhone ?? '' } });
   };
   const payLater = () => {
     // Keep the draft: My Orders (or tracking) offers "Complete payment" later.
@@ -89,9 +89,9 @@ export const PaymentResult = memo(function PaymentResult({ state, onRetry, onPay
         <Text variant="bodyMd" color={colors.textSecondary} align="center">
           {body}
         </Text>
-        {!signedIn && (state.phase === 'success' || state.phase === 'pendingUnresolved') && guestEmail ? (
+        {!signedIn && (state.phase === 'success' || state.phase === 'pendingUnresolved') && guestPhone ? (
           <Text variant="bodySm" color={colors.textMuted} align="center">
-            {`We've sent the details to ${guestEmail}. Use Track an order any time with your order number and email.`}
+            {`We've sent the details to +91 ${guestPhone}. Use Track an order any time with your order number and phone.`}
           </Text>
         ) : null}
         {pushNudge === 'offer' ? (

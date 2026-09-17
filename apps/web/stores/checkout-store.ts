@@ -9,7 +9,7 @@ interface CheckoutState {
   shippingAddress: Partial<Address> | null;
   billingAddress: Partial<Address> | null;
   billingSameAsShipping: boolean;
-  guestEmail: string;
+  guestPhone: string;
   pincode: string;
   paymentMethod: PaymentMethod;
   couponCode: string;
@@ -23,7 +23,7 @@ interface CheckoutState {
   setStep: (step: CheckoutStep) => void;
   setShippingAddress: (address: Partial<Address>) => void;
   setBillingAddress: (address: Partial<Address>) => void;
-  setGuestEmail: (email: string) => void;
+  setGuestPhone: (phone: string) => void;
   setPincode: (pincode: string) => void;
   setPaymentMethod: (method: PaymentMethod) => void;
   setCouponCode: (code: string) => void;
@@ -47,7 +47,7 @@ const initialState = {
   shippingAddress: null as Partial<Address> | null,
   billingAddress: null as Partial<Address> | null,
   billingSameAsShipping: true,
-  guestEmail: '',
+  guestPhone: '',
   pincode: '',
   paymentMethod: 'online' as PaymentMethod,
   couponCode: '',
@@ -81,7 +81,7 @@ export const useCheckoutStore = create<CheckoutState>()(
       setStep: (step) => set({ step }),
       setShippingAddress: (shippingAddress) => set({ shippingAddress }),
       setBillingAddress: (billingAddress) => set({ billingAddress }),
-      setGuestEmail: (guestEmail) => set({ guestEmail }),
+      setGuestPhone: (guestPhone) => set({ guestPhone }),
       setPincode: (pincode) => set({ pincode }),
       setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
       setCouponCode: (couponCode) => set({ couponCode }),
@@ -101,7 +101,7 @@ export const useCheckoutStore = create<CheckoutState>()(
         shippingAddress: s.shippingAddress,
         billingAddress: s.billingAddress,
         billingSameAsShipping: s.billingSameAsShipping,
-        guestEmail: s.guestEmail,
+        guestPhone: s.guestPhone,
         pincode: s.pincode,
         paymentMethod: s.paymentMethod,
         couponCode: s.couponCode,

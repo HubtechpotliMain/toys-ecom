@@ -38,7 +38,7 @@ export class OrderNotificationService {
   async sendOrderConfirmed(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) return;
-    const email = order.guestEmail ?? (order.shippingAddress as { email?: string }).email;
+    const email = order.guestPhone ?? (order.shippingAddress as { email?: string }).email;
     const userId = order.userId;
     const webAppUrl = this.webUrl();
     const html = renderBrandedEmail({
@@ -80,7 +80,7 @@ export class OrderNotificationService {
   async sendPaymentFailed(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) return;
-    const email = order.guestEmail ?? (order.shippingAddress as { email?: string }).email;
+    const email = order.guestPhone ?? (order.shippingAddress as { email?: string }).email;
     const webAppUrl = this.webUrl();
     const html = renderBrandedEmail({
       webAppUrl,

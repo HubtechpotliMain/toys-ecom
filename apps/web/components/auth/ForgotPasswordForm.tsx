@@ -17,6 +17,7 @@ type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export function ForgotPasswordForm() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'email' | 'phone'>('email');
 
   const {
     register,
@@ -24,12 +25,13 @@ export function ForgotPasswordForm() {
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '', phone: '' },
   });
 
   const onSubmit = async (data: ForgotPasswordInput) => {
     setError(null);
     try {
-      await authApi.forgotPassword(data.email);
+      await authApi.forgotPassword({ email: data.email || undefined, phone: data.phone || undefined });
       setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed');
@@ -42,7 +44,9 @@ export function ForgotPasswordForm() {
         <CardHeader>
           <CardTitle>Check your email</CardTitle>
           <CardDescription>
-            If an account exists with that email, we&apos;ve sent password reset instructions.
+            {mode === 'phone'
+              ? 'If an account exists with that phone number, we’ve sent password reset instructions.'
+              : 'If an account exists with that email, we’ve sent password reset instructions.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -58,17 +62,31 @@ export function ForgotPasswordForm() {
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
         <CardTitle>Forgot password</CardTitle>
-        <CardDescription>Enter your email and we&apos;ll send reset instructions</CardDescription>
+        <CardDescription>Enter your email or phone number and we’ll send reset instructions</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" autoComplete="email" {...register('email')} />
-            {errors.email && (
-              <p className="text-sm text-destructive">{errors.email.message}</p>
-            )}
+          <div className="flex items-center gap-2">
+            <Button type="button" variant={mode === 'email' ? 'default' : 'outline'} size="sm" onClick={() => setMode('email')}>Email</Button>
+            <Button type="button" variant={mode === 'phone' ? 'default' : 'outline'} size="sm" onClick={() => setMode('phone')}>Phone</Button>
           </div>
+          {mode === 'email' ? (
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" autoComplete="email" {...register('email')} />
+              {errors.email && (
+                <p className="text-sm text-destructive">{errors.email.message}</p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone number</Label>
+              <Input id="phone" type="tel" autoComplete="tel" {...register('phone')} />
+              {errors.phone && (
+                <p className="text-sm text-destructive">{errors.phone.message}</p>
+              )}
+            </div>
+          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? 'Sending...' : 'Send reset link'}

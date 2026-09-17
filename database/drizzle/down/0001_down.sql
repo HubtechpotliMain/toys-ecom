@@ -75,4 +75,4 @@ ALTER TABLE "users" DROP COLUMN IF EXISTS "metadata";
 ALTER TABLE "users" DROP COLUMN IF EXISTS "marketing_opt_in";
 ALTER TABLE "users" DROP COLUMN IF EXISTS "last_login_at";
 ALTER TABLE "orders" DROP COLUMN IF EXISTS "metadata";
-ALTER TABLE "orders" DROP COLUMN IF EXISTS "guest_email";
+ALTER TABLE "orders" DROP COLUMN IF EXISTS "guest_phone";

@@ -5,7 +5,7 @@ import { AdminOnly, Public, OptionalAuth, RequirePermissions } from '../../commo
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { PaymentsService } from './payments.service';
-import { IsEmail, IsNumber, IsOptional } from 'class-validator';
+import { IsEmail, IsNumber, IsOptional, IsString } from 'class-validator';
 
 class RefundDto { @IsOptional() @IsNumber() amount?: number; }
 /**
@@ -16,7 +16,7 @@ class RefundDto { @IsOptional() @IsNumber() amount?: number; }
  * solely from the order row. See createPaymentSession().
  */
 class SessionDto {
-  @IsOptional() @IsEmail() guestEmail?: string;
+  @IsOptional() @IsString() guestPhone?: string;
 }
 
 @ApiTags('payments')
@@ -33,7 +33,7 @@ export class PaymentsController {
     @Param('orderId') orderId: string,
     @Body() body: SessionDto,
   ) {
-    return this.payments.createPaymentSession(orderId, user?.sub, body.guestEmail);
+    return this.payments.createPaymentSession(orderId, user?.sub, body.guestPhone);
   }
 
   @Public()
@@ -42,9 +42,9 @@ export class PaymentsController {
   verify(
     @CurrentUser() user: JwtPayload | undefined,
     @Param('orderId') orderId: string,
-    @Query('guestEmail') guestEmail?: string,
+    @Query('guestPhone') guestPhone?: string,
   ) {
-    return this.payments.verifyPayment(orderId, user?.sub, guestEmail);
+    return this.payments.verifyPayment(orderId, user?.sub, guestPhone);
   }
 
   @Public()

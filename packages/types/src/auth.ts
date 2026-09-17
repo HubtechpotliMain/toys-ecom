@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const registerSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().optional().or(z.literal('')),
   password: z.string().min(8).max(128),
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),
@@ -9,7 +9,8 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().optional().or(z.literal('')),
+  phone: z.string().min(10).max(15).optional(),
   password: z.string().min(1),
   rememberMe: z.boolean().optional(),
 });
@@ -26,7 +27,11 @@ export const otpVerifySchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().optional().or(z.literal('')),
+  phone: z.string().min(10).max(15).optional(),
+}).refine((data) => !!data.email || !!data.phone, {
+  message: 'Enter email or phone',
+  path: ['email'],
 });
 
 export const resetPasswordSchema = z.object({

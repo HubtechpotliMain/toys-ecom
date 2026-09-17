@@ -187,19 +187,25 @@ export class AuthService implements OnModuleInit {
   }
 
   async register(input: RegisterInput, meta: SessionMeta) {
-    const existing = await this.repo.findUserByEmail(input.email);
-    if (existing.length) throw new ConflictException('Email already registered');
+    if (!input.phone && !input.email) {
+      throw new BadRequestException('Phone or email is required');
+    }
+
+    if (input.email) {
+      const existing = await this.repo.findUserByEmail(input.email);
+      if (existing.length) throw new ConflictException('Email already registered');
+    }
 
     const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
     if (!role) throw new BadRequestException('Default role not configured');
 
-    const passwordHash = hashSync(input.password, 12);
+    const passwordHash = input.password ? hashSync(input.password, 12) : null;
     const [user] = await this.repo.createUser({
-      email: input.email.toLowerCase(),
+      email: input.email?.toLowerCase() ?? null,
       passwordHash,
       firstName: input.firstName,
       lastName: input.lastName,
-      phone: input.phone,
+      phone: input.phone ?? null,
       roleId: role.id,
       status: 'active',
       passwordChangedAt: new Date(),
@@ -254,10 +260,16 @@ export class AuthService implements OnModuleInit {
   }
 
   async login(input: LoginInput, meta: SessionMeta) {
-    const [user] = await this.repo.findUserByEmail(input.email);
+    let user;
+    if (input.phone) {
+      user = (await this.repo.findUserByPhone(input.phone))[0];
+    } else if (input.email) {
+      user = (await this.repo.findUserByEmail(input.email))[0];
+    }
+
     if (!user?.passwordHash) {
       await this.repo.logLogin({
-        email: input.email.toLowerCase(),
+        email: input.email?.toLowerCase() ?? input.phone ?? '',
         success: false,
         failureReason: 'invalid_credentials',
         ipAddress: meta.ip,
@@ -269,7 +281,7 @@ export class AuthService implements OnModuleInit {
         actorType: 'customer',
         ipAddress: meta.ip,
         userAgent: meta.userAgent,
-        payload: { email: input.email.toLowerCase(), reason: 'invalid_credentials' },
+        payload: { email: input.email?.toLowerCase() ?? input.phone, reason: 'invalid_credentials' },
       });
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -838,17 +850,24 @@ export class AuthService implements OnModuleInit {
   }
 
   async forgotPassword(input: ForgotPasswordInput) {
-    const [user] = await this.repo.findUserByEmail(input.email);
-    if (!user) return { message: 'If the email exists, a reset link has been sent' };
-    if (!user.email) return { message: 'If the email exists, a reset link has been sent' };
+    let user;
+    if (input.phone) {
+      user = (await this.repo.findUserByPhone(input.phone))[0];
+    } else if (input.email) {
+      user = (await this.repo.findUserByEmail(input.email))[0];
+    }
+    if (!user) return { message: 'If the account exists, a reset link has been sent' };
 
     const rawToken = randomUUID();
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 3600000);
     await this.repo.createPasswordResetToken({ userId: user.id, tokenHash, expiresAt });
     await this.redis.set(`password-reset:${rawToken}`, user.id, 3600);
-    await this.email.sendPasswordResetEmail(user.email, rawToken);
-    return { message: 'If the email exists, a reset link has been sent' };
+
+    if (user.email) {
+      await this.email.sendPasswordResetEmail(user.email, rawToken);
+    }
+    return { message: 'If the account exists, a reset link has been sent' };
   }
 
   async resetPassword(input: ResetPasswordInput) {
