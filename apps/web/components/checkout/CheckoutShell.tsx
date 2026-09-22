@@ -640,7 +640,7 @@ export function CheckoutShell() {
           )}
           <Button
             type="button"
-            className="min-h-11 flex-1 bg-joy-700 hover:bg-joy-600"
+            className="min-h-11 flex-1 bg-spark-500 hover:bg-spark-600"
             disabled={checkout.isValidating || checkout.isPlacing}
             aria-busy={checkout.isPlacing || checkout.isValidating}
             onClick={goNext}
@@ -665,7 +665,7 @@ export function CheckoutShell() {
             </div>
             <Button
               type="button"
-              className="h-12 shrink-0 bg-joy-700 px-5 hover:bg-joy-600"
+              className="h-12 shrink-0 bg-spark-500 px-5 text-surface-ink hover:bg-spark-600"
               disabled={checkout.isValidating || checkout.isPlacing}
               aria-busy={checkout.isPlacing || checkout.isValidating}
               onClick={goNext}

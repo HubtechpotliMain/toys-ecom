@@ -87,7 +87,7 @@ export default function ShoppingAssistantPage() {
           <button
             type="submit"
             disabled={loading}
-            className="rounded-friendly bg-joy-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="rounded-friendly bg-spark-500 px-4 py-2 text-sm font-medium text-surface-ink disabled:opacity-50"
           >
             {loading ? '…' : 'Send'}
           </button>

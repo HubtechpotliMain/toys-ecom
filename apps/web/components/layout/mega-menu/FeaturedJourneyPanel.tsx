@@ -67,7 +67,7 @@ export function FeaturedJourneyPanel({ platform }: FeaturedJourneyPanelProps) {
         <Button
           asChild
           className={cn(
-            'mt-6 w-full bg-joy-600 text-white hover:bg-joy-700',
+            'mt-6 w-full bg-spark-500 text-surface-ink hover:bg-spark-600',
             'transition-transform duration-swift hover:-translate-y-0.5',
           )}
         >

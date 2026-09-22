@@ -29,7 +29,7 @@ export function OrderTimeline({ events, currentStatus }: OrderTimelineProps) {
           <span
             className={cn(
               'mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full',
-              i === 0 ? 'bg-joy-700' : 'bg-muted',
+              i === 0 ? 'bg-spark-500' : 'bg-muted',
             )}
             aria-hidden
           />

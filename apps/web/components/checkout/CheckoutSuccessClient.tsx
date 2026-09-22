@@ -71,7 +71,7 @@ export function CheckoutSuccessClient() {
         </p>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-        <Button asChild className="min-h-11 bg-joy-700 hover:bg-joy-600">
+        <Button asChild className="min-h-11 bg-spark-500 hover:bg-spark-600">
           <Link href={order ? `/account/orders/${order.id}` : '/account/orders'}>Track order</Link>
         </Button>
         <Button asChild variant="outline" className="min-h-11">

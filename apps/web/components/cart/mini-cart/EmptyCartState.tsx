@@ -31,7 +31,7 @@ export function EmptyCartState({ onContinue, className }: EmptyCartStateProps) {
       <Button
         asChild
         size="lg"
-        className="mt-8 min-h-11 bg-joy-600 hover:bg-joy-700"
+        className="mt-8 min-h-11 bg-spark-500 hover:bg-spark-600"
         onClick={onContinue}
       >
         <Link href="/products">Continue Exploring</Link>

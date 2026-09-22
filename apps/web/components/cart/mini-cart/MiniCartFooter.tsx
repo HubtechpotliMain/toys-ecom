@@ -34,7 +34,7 @@ export function MiniCartFooter({ cart, onClose }: MiniCartFooterProps) {
         <Button
           asChild
           size="lg"
-          className="min-h-11 w-full bg-joy-600 text-white hover:bg-joy-700"
+          className="min-h-11 w-full bg-spark-500 text-surface-ink hover:bg-spark-600"
           onClick={onClose}
         >
           <Link href="/checkout">Proceed to Checkout</Link>

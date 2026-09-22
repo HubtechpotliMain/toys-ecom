@@ -110,7 +110,7 @@ export function CartSummary({
         {!compact && <CartTrustStrip />}
 
         {showCheckout && (
-          <Button asChild size="lg" className="w-full bg-joy-700 hover:bg-joy-600">
+          <Button asChild size="lg" className="w-full bg-spark-500 hover:bg-spark-600">
             <Link href="/checkout">Proceed to Checkout</Link>
           </Button>
         )}

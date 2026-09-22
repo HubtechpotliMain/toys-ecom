@@ -329,7 +329,7 @@ export function ProductGallery({
           </div>
 
           {discount != null && discount > 0 && (
-            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-joy-600 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
+            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-spark-500 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-surface-ink">
               {discount}% Off
             </span>
           )}

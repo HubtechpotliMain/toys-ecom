@@ -134,7 +134,7 @@ export default function GiftFinderPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-friendly bg-joy-700 py-3 font-semibold text-white hover:bg-joy-800 disabled:opacity-60"
+            className="w-full rounded-friendly bg-spark-500 py-3 font-semibold text-surface-ink hover:bg-spark-600 disabled:opacity-60"
           >
             {loading ? 'Finding gifts…' : 'Find gifts 🎁'}
           </button>

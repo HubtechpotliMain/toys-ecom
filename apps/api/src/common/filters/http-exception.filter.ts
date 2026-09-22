@@ -29,7 +29,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let code = 'INTERNAL_ERROR';
-    let message = 'An unexpected error occurred';
+    let message = 'Something went wrong. Please try again.';
     let details: Array<{ field: string; message: string }> | undefined;
     let stack: string | undefined;
 

@@ -35,7 +35,7 @@ function CarouselCard({ item, index }: { item: ContentSectionItemDto; index: num
           </div>
         )}
         {item.badge && (
-          <span className="absolute left-3 top-3 rounded-full bg-joy-500 px-2.5 py-0.5 text-xs font-semibold text-white shadow">
+          <span className="absolute left-3 top-3 rounded-full bg-spark-500 px-2.5 py-0.5 text-xs font-semibold text-surface-ink shadow">
             {item.badge}
           </span>
         )}

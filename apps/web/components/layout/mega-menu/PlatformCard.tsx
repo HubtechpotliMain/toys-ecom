@@ -69,7 +69,7 @@ export function PlatformCard({
           className={cn(
             'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5',
             'text-[10px] font-semibold uppercase tracking-[0.18em]',
-            isActive ? 'bg-joy-600 text-white' : 'bg-surface-mist text-surface-ink-muted',
+            isActive ? 'bg-spark-500 text-surface-ink' : 'bg-surface-mist text-surface-ink-muted',
           )}
         >
           <MapPin className="h-3 w-3" aria-hidden />

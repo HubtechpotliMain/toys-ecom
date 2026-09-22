@@ -202,7 +202,7 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
               )}
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full bg-joy-700 hover:bg-joy-600" disabled={loading}>
+            <Button type="submit" className="w-full bg-spark-500 hover:bg-spark-600" disabled={loading}>
               {loading ? 'Sending...' : 'Continue'}
             </Button>
           </form>

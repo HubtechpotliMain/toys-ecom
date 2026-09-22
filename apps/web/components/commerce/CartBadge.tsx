@@ -27,8 +27,8 @@ export const CartBadge = memo(function CartBadge({ count, className }: CartBadge
     <span
       key={count}
       className={cn(
-        'absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-joy-600 px-1',
-        'text-[10px] font-semibold leading-none text-white',
+        'absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-spark-500 px-1',
+        'text-[10px] font-semibold leading-none text-surface-ink',
         'animate-badge-in motion-reduce:animate-none',
         className,
       )}

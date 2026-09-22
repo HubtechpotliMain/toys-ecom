@@ -73,7 +73,7 @@ export function CompareDrawer() {
 
         {items.length > 0 && (
           <div className="border-t border-border/60 p-4">
-            <Button asChild size="lg" className="w-full bg-joy-700 hover:bg-joy-600" onClick={closeCompare}>
+            <Button asChild size="lg" className="w-full bg-spark-500 hover:bg-spark-600" onClick={closeCompare}>
               <Link href="/compare">Open full compare</Link>
             </Button>
           </div>

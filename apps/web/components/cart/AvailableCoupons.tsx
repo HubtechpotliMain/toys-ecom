@@ -106,7 +106,7 @@ export function AvailableCoupons({ onApply, isApplying, subtotal }: AvailableCou
                   <Button
                     variant={isEligible ? 'default' : 'outline'}
                     size="sm"
-                    className={isEligible ? 'bg-joy-700 hover:bg-joy-600' : ''}
+                    className={isEligible ? 'bg-spark-500 hover:bg-spark-600' : ''}
                     disabled={!isEligible || isApplying}
                     onClick={() => onApply(coupon.code)}
                   >

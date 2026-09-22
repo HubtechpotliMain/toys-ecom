@@ -20,7 +20,7 @@ export function CheckoutProgress({ current }: { current: CheckoutStep }) {
             <span
               className={cn(
                 'flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-xs font-medium sm:text-sm',
-                i <= currentIdx ? 'bg-joy-700 text-white' : 'bg-muted text-muted-foreground',
+                i <= currentIdx ? 'bg-spark-500 text-white' : 'bg-muted text-muted-foreground',
               )}
               aria-current={step.id === current ? 'step' : undefined}
             >

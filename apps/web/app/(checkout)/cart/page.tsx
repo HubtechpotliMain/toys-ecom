@@ -146,7 +146,7 @@ export default function CartPage() {
                 ) : null}
               </p>
             </div>
-            <Button asChild size="lg" className="h-12 shrink-0 bg-joy-700 px-6 text-white hover:bg-joy-600">
+            <Button asChild size="lg" className="h-12 shrink-0 bg-spark-500 px-6 text-surface-ink hover:bg-spark-600">
               <Link href="/checkout">Checkout</Link>
             </Button>
           </div>
