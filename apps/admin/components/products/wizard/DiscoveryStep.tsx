@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Info, Sparkles } from 'lucide-react';
 import { Button } from '@repo/ui/button';
@@ -225,12 +225,18 @@ interface DiscoveryStepProps {
   ageMaxMonths?: number | null;
 }
 
-export function DiscoveryStep({
-  productId,
-  basePrice,
-  ageMinMonths,
-  ageMaxMonths,
-}: DiscoveryStepProps) {
+export type DiscoveryStepHandle = {
+  /** Trigger the step's save. Returns true on success. */
+  save: () => Promise<boolean>;
+};
+
+export const DiscoveryStep = forwardRef<DiscoveryStepHandle, DiscoveryStepProps>(
+  function DiscoveryStep({
+    productId,
+    basePrice,
+    ageMinMonths,
+    ageMaxMonths,
+  }: DiscoveryStepProps, ref) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [initialLoaded, setInitialLoaded] = useState(false);
 
@@ -296,6 +302,18 @@ export function DiscoveryStep({
       await discoveryApi.setProductMemberships(productId, [...selected]);
     },
   });
+
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    if (!productId) return false;
+    try {
+      await saveMutation.mutateAsync();
+      return true;
+    } catch {
+      return false;
+    }
+  }, [productId, saveMutation]);
+
+  useImperativeHandle(ref, () => ({ save: handleSave }), [handleSave]);
 
   // Group dimensions by type in the configured order
   const groups = useMemo<DimensionGroup[]>(() => {
@@ -434,4 +452,4 @@ export function DiscoveryStep({
       </CardContent>
     </Card>
   );
-}
+});

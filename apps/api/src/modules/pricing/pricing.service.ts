@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { parseMoney, roundMoney } from '@repo/utils';
+import { parseMoney, roundMoney, formatCurrency } from '@repo/utils';
 import { CouponEngineService } from '../marketing/engines/coupon-engine.service';
 import type { CartLineItem } from '../marketing/marketing.constants';
 import { PricingRepository } from './pricing.repository';
@@ -51,6 +51,15 @@ export class PricingService {
   ) {
     const updated: unknown[] = [];
     for (const i of items) {
+      const priceNum = i.price != null && i.price !== '' ? parseMoney(i.price) : null;
+      const mrpNum = i.mrp != null && i.mrp !== ''
+        ? parseMoney(i.mrp)
+        : i.compareAtPrice != null && i.compareAtPrice !== ''
+          ? parseMoney(i.compareAtPrice)
+          : null;
+      if (priceNum != null && mrpNum != null && priceNum > mrpNum) {
+        throw new Error(`sellingPrice (${formatCurrency(priceNum)}) cannot exceed MRP (${formatCurrency(mrpNum)}) for variant ${i.variantId}`);
+      }
       const [row] = await this.repo.updateVariantPricing(i.variantId, {
         price: i.price as never,
         compareAtPrice: i.compareAtPrice as never,

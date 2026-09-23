@@ -86,7 +86,7 @@ import {
   type WizardUiMode,
 } from './wizard-prefs';
 import { VariantBuilder, type VariantBuilderHandle } from './VariantBuilder';
-import { DiscoveryStep } from './DiscoveryStep';
+import { DiscoveryStep, type DiscoveryStepHandle } from './DiscoveryStep';
 import { Star } from 'lucide-react';
 import { cn } from '@repo/ui/utils';
 
@@ -180,6 +180,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
   const variantBuilderRef = useRef<VariantBuilderHandle>(null);
+  const discoveryRef = useRef<DiscoveryStepHandle>(null);
   const runSaveRef = useRef<() => Promise<void>>(async () => undefined);
 
   const { applyWizardFirstVisitCollapse } = useAdminShell();
@@ -240,6 +241,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   const [brandId, setBrandId] = useState('');
   const [basePrice, setBasePrice] = useState('');
   const [compareAt, setCompareAt] = useState('');
+  const [mrp, setMrp] = useState('');
   const [hsn, setHsn] = useState('');
   const [gst, setGst] = useState('18');
   const [shortDesc, setShortDesc] = useState('');
@@ -1469,6 +1471,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             const ok = await variantBuilderRef.current?.applyPending();
             if (ok === false) {
               throw new Error('Could not save variants. Retry');
+            }
+          } else if (step === 'discovery') {
+            const ok = await discoveryRef.current?.save();
+            if (ok === false) {
+              throw new Error('Could not save discovery memberships. Retry');
             }
           }
         });
@@ -3245,6 +3252,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             {/* DISCOVERY & MERCHANDISING */}
             <TabsContent value="discovery">
               <DiscoveryStep
+                ref={discoveryRef}
                 productId={productId}
                 basePrice={basePrice}
               />

@@ -104,7 +104,11 @@ export function LoginForm() {
         await queryClient.invalidateQueries({ queryKey: queryKeys.wishlist });
       }
 
+      // Notify all auth consumers that the session has changed.
+      clientAuth.notifyAuthChange();
+
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      // Wait for the /me query to refetch and confirm auth state before redirecting.
       await queryClient.refetchQueries({ queryKey: queryKeys.me, exact: true });
       setCelebrating(true);
       router.push(redirect);
