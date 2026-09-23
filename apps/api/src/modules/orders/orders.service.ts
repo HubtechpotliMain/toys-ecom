@@ -204,6 +204,7 @@ export class OrdersService {
     customerFirstName?: string | null;
     customerLastName?: string | null;
     customerEmail?: string | null;
+    customerPhone?: string | null;
     shippingAddress?: unknown;
   }) {
     const first = row.customerFirstName?.trim();
@@ -211,7 +212,7 @@ export class OrdersService {
     if (first || last) return [first, last].filter(Boolean).join(' ');
     const addr = row.shippingAddress as { fullName?: string } | undefined;
     if (addr?.fullName) return addr.fullName;
-    const phone = row.guestPhone;
+    const phone = row.customerPhone ?? row.guestPhone;
     if (phone) return `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`;
     return row.customerEmail ?? 'Guest';
   }
@@ -230,7 +231,11 @@ export class OrdersService {
     if (order.userId) {
       const [customer] = await this.repo.findCustomer(order.userId);
       if (customer) {
-        customerName = [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.email || customer.phone || 'Guest';
+        customerName =
+          [customer.firstName, customer.lastName].filter(Boolean).join(' ') ||
+          customer.phone ||
+          customer.email ||
+          'Guest';
         customerEmail = customer.email ?? '';
         customerPhone = customer.phone;
       }

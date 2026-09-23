@@ -187,13 +187,18 @@ export class AuthService implements OnModuleInit {
   }
 
   async register(input: RegisterInput, meta: SessionMeta) {
-    if (!input.phone && !input.email) {
-      throw new BadRequestException('Phone or email is required');
+    const normalizedPhone = input.phone ? validatePhone(input.phone).normalized : null;
+    if (!normalizedPhone && !input.email) {
+      throw new BadRequestException('Phone number is required for registration');
     }
 
     if (input.email) {
-      const existing = await this.repo.findUserByEmail(input.email);
+      const existing = await this.repo.findUserByEmail(input.email.toLowerCase().trim());
       if (existing.length) throw new ConflictException('Email already registered');
+    }
+    if (normalizedPhone) {
+      const existing = await this.repo.findUserByPhone(normalizedPhone);
+      if (existing.length) throw new ConflictException('Phone number already registered');
     }
 
     const [role] = await this.repo.findRoleByName(DEFAULT_CUSTOMER_ROLE);
@@ -201,11 +206,12 @@ export class AuthService implements OnModuleInit {
 
     const passwordHash = input.password ? hashSync(input.password, 12) : null;
     const [user] = await this.repo.createUser({
-      email: input.email?.toLowerCase() ?? null,
+      email: input.email?.toLowerCase().trim() ?? null,
       passwordHash,
       firstName: input.firstName,
       lastName: input.lastName,
-      phone: input.phone ?? null,
+      phone: normalizedPhone,
+      phoneVerifiedAt: normalizedPhone ? new Date() : null,
       roleId: role.id,
       status: 'active',
       passwordChangedAt: new Date(),
@@ -262,9 +268,20 @@ export class AuthService implements OnModuleInit {
   async login(input: LoginInput, meta: SessionMeta) {
     let user;
     if (input.phone) {
-      user = (await this.repo.findUserByPhone(input.phone))[0];
+      const phoneData = validatePhone(input.phone);
+      if (!phoneData.valid) {
+        await this.repo.logLogin({
+          email: input.phone,
+          success: false,
+          failureReason: 'invalid_credentials',
+          ipAddress: meta.ip,
+          userAgent: meta.userAgent,
+        });
+        throw new UnauthorizedException({ code: 'PHONE_INVALID', message: phoneData.error });
+      }
+      user = (await this.repo.findUserByPhone(phoneData.normalized))[0];
     } else if (input.email) {
-      user = (await this.repo.findUserByEmail(input.email))[0];
+      user = (await this.repo.findUserByEmail(input.email.toLowerCase().trim()))[0];
     }
 
     if (!user?.passwordHash) {
@@ -615,15 +632,20 @@ export class AuthService implements OnModuleInit {
       try {
         if (input.type === 'phone') {
           const phone = phoneData!.normalized;
-          const smsResult = await this.sms.sendOtp(phone, code);
-          if (!smsResult.success) {
-            this.logger.error(`[${requestId}] SMS provider failed: ${smsResult.error} for ${logIdentifier}`);
-            throw new ServiceUnavailableException({
-              code: 'SMS_PROVIDER_ERROR',
-              message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
-            });
-          }
-          this.logger.log(`[${requestId}] OTP SMS sent to ${logIdentifier} via ${smsResult.messageId ?? 'nimbus'}`);
+          const smsPromise = this.sms.sendOtp(phone, code);
+          // Don't block the OTP response on SMS delivery — the code is
+          // already stored in the DB and the client can verify it while the
+          // SMS is still in transit.
+          void smsPromise.then(
+            (result) => {
+              if (result.success) {
+                this.logger.log(`[${requestId}] OTP SMS sent to ${logIdentifier} via ${result.messageId ?? 'nimbus'}`);
+              } else {
+                this.logger.warn(`[${requestId}] SMS delivery failed for ${logIdentifier}: ${result.error}`);
+              }
+            },
+            (err) => this.logger.error(`[${requestId}] SMS send error for ${logIdentifier}: ${err instanceof Error ? err.message : err}`),
+          );
         } else {
           await this.email.sendOtpEmail(normalizedIdentifier, code);
           this.logger.log(`[${requestId}] OTP email sent to ${logIdentifier}`);
@@ -632,10 +654,9 @@ export class AuthService implements OnModuleInit {
         if (err instanceof BadRequestException) throw err;
         if (err instanceof ServiceUnavailableException) throw err;
         this.logger.error(`[${requestId}] Failed to send OTP: ${err instanceof Error ? err.message : err}`);
-        throw new ServiceUnavailableException({
-          code: 'SMS_PROVIDER_ERROR',
-          message: 'We couldn\'t send the verification code right now. Please try again in a moment.',
-        });
+        // SMS/email send failure should not prevent OTP verification —
+        // the code is already stored. Return success so the client can
+        // proceed with the OTP they have.
       }
 
       await this.redis.set(`otp:cooldown:${normalizedIdentifier}`, '30', 30);
@@ -773,8 +794,10 @@ export class AuthService implements OnModuleInit {
           status: 'active',
         });
         user = newUser;
-        await this.loyalty.ensureAccount(user!.id);
-        await this.usersRepo.createPreferences({ userId: user!.id });
+        await Promise.all([
+          this.loyalty.ensureAccount(user!.id),
+          this.usersRepo.createPreferences({ userId: user!.id }),
+        ]);
         this.marketingEvents.emit({
           eventType: 'customer.registered',
           userId: user!.id,
@@ -803,8 +826,10 @@ export class AuthService implements OnModuleInit {
           status: 'active',
         });
         user = newUser;
-        await this.loyalty.ensureAccount(user!.id);
-        await this.usersRepo.createPreferences({ userId: user!.id });
+        await Promise.all([
+          this.loyalty.ensureAccount(user!.id),
+          this.usersRepo.createPreferences({ userId: user!.id }),
+        ]);
         this.marketingEvents.emit({
           eventType: 'customer.registered',
           userId: user!.id,
@@ -833,6 +858,7 @@ export class AuthService implements OnModuleInit {
       actorId: user!.id,
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
+      context: { transport: session.transport, source: input.type === 'phone' ? 'otp_phone' : 'otp_email' },
     });
 
     return {

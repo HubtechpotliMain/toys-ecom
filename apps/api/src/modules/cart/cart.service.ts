@@ -405,7 +405,9 @@ export class CartService {
   }
 
   async applyCoupon(code: string, userId?: string, guestId?: string) {
-    if (!userId) throw new BadRequestException('Sign in to apply coupons');
+    if (!userId && !guestId) {
+      throw new BadRequestException('Sign in to apply coupons');
+    }
     const cartRow = await this.resolveCart(userId, guestId);
     const cart = await this.assembleCart(userId, guestId);
     await this.pricing.validateCoupon(code, parseMoney(cart.subtotal), userId, this.toCouponLineItems(cart.items));

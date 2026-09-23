@@ -1,10 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { Resend } from 'resend';
 import { AppConfigService } from '../../config/config.service';
 import { OrdersRepository } from '../orders/orders.repository';
 import { NotificationDispatchService } from './notification-dispatch.service';
 import { renderBrandedEmail } from './email-template';
 import { sendViaResend } from './resend-send';
+import { DRIZZLE } from '../../common/constants';
+import { createDatabase } from '@repo/database';
+import { users } from '@repo/database';
 
 @Injectable()
 export class OrderNotificationService {
@@ -14,10 +18,15 @@ export class OrderNotificationService {
     private readonly config: AppConfigService,
     private readonly orders: OrdersRepository,
     private readonly dispatch: NotificationDispatchService,
+    @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {
     if (config.resend.apiKey) {
       this.resend = new Resend(config.resend.apiKey);
     }
+  }
+
+  private get db() {
+    return this.drizzle.db;
   }
 
   private webUrl() {
@@ -35,11 +44,29 @@ export class OrderNotificationService {
     }
   }
 
+  private async resolveGuestPhone(order: { guestPhone: string | null; shippingAddress: unknown }): Promise<string | null> {
+    if (order.guestPhone) return order.guestPhone;
+    const addr = order.shippingAddress as { phone?: string } | undefined;
+    return addr?.phone ?? null;
+  }
+
+  private async resolveCustomerPhone(userId: string | null | undefined): Promise<string | null> {
+    if (!userId) return null;
+    try {
+      const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
+      return user?.phone ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   async sendOrderConfirmed(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) return;
-    const email = order.guestPhone ?? (order.shippingAddress as { email?: string }).email;
     const userId = order.userId;
+    const customerPhone = userId
+      ? await this.resolveCustomerPhone(userId)
+      : await this.resolveGuestPhone(order);
     const webAppUrl = this.webUrl();
     const html = renderBrandedEmail({
       webAppUrl,
@@ -51,36 +78,54 @@ export class OrderNotificationService {
       cta: { label: 'Track your order', url: `${webAppUrl}/account/orders/${order.id}` },
     });
 
+    const dispatchPayload: Parameters<typeof this.dispatch.dispatch>[0] = {
+      userId: userId!,
+      title: 'Order confirmed',
+      message: `Your order #${order.orderNumber} has been confirmed.`,
+      type: 'order_confirmed',
+      linkUrl: `/account/orders/${order.id}`,
+      email: { subject: `Order confirmed — #${order.orderNumber}`, html },
+    };
+
+    if (customerPhone) {
+      dispatchPayload.sms = {
+        phone: customerPhone,
+        message: `Khilona Junction: Order #${order.orderNumber} confirmed. Track at ${webAppUrl}/account/orders/${order.id}`,
+      };
+    }
+
     if (userId) {
-      await this.dispatch.dispatch({
-        userId,
-        title: 'Order confirmed',
-        message: `Your order #${order.orderNumber} has been confirmed.`,
-        type: 'order_confirmed',
-        linkUrl: `/account/orders/${order.id}`,
-        email: { subject: `Order confirmed — #${order.orderNumber}`, html },
-      });
-    } else if (email) {
-      await this.sendResendDirect(email, `Order confirmed — #${order.orderNumber}`, html);
+      await this.dispatch.dispatch(dispatchPayload);
+    } else if (dispatchPayload.email) {
+      const fallbackEmail = order.guestPhone ?? (order.shippingAddress as { email?: string }).email ?? '';
+      await this.sendResendDirect(fallbackEmail, `Order confirmed — #${order.orderNumber}`, html);
     }
   }
 
   async sendPaymentSuccess(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order?.userId) return;
-    await this.dispatch.dispatch({
+    const customerPhone = await this.resolveCustomerPhone(order.userId);
+    const payload: Parameters<typeof this.dispatch.dispatch>[0] = {
       userId: order.userId,
       title: 'Payment successful',
       message: `Payment for order #${order.orderNumber} was successful.`,
       type: 'payment_success',
       linkUrl: `/account/orders/${order.id}`,
-    });
+    };
+    if (customerPhone) {
+      payload.sms = {
+        phone: customerPhone,
+        message: `Khilona Junction: Payment for order #${order.orderNumber} successful.`,
+      };
+    }
+    await this.dispatch.dispatch(payload);
   }
 
   async sendPaymentFailed(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) return;
-    const email = order.guestPhone ?? (order.shippingAddress as { email?: string }).email;
+    const fallbackEmail = order.guestPhone ?? (order.shippingAddress as { email?: string }).email ?? '';
     const webAppUrl = this.webUrl();
     const html = renderBrandedEmail({
       webAppUrl,
@@ -91,6 +136,7 @@ export class OrderNotificationService {
     });
 
     if (order.userId) {
+      const customerPhone = await this.resolveCustomerPhone(order.userId);
       await this.dispatch.dispatch({
         userId: order.userId,
         title: 'Payment failed',
@@ -98,21 +144,24 @@ export class OrderNotificationService {
         type: 'payment_failed',
         linkUrl: `/checkout/failure?order=${order.orderNumber}`,
         email: { subject: `Payment failed — #${order.orderNumber}`, html },
+        ...(customerPhone ? { sms: { phone: customerPhone, message: `Khilona Junction: Payment for order #${order.orderNumber} failed. Retry at ${webAppUrl}/checkout` } } : {}),
       });
-    } else if (email) {
-      await this.sendResendDirect(email, `Payment failed — #${order.orderNumber}`, html);
+    } else if (fallbackEmail) {
+      await this.sendResendDirect(fallbackEmail, `Payment failed — #${order.orderNumber}`, html);
     }
   }
 
   async sendOrderCancelled(orderId: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order?.userId) return;
+    const customerPhone = await this.resolveCustomerPhone(order.userId);
     await this.dispatch.dispatch({
       userId: order.userId,
       title: 'Order cancelled',
       message: `Your order #${order.orderNumber} has been cancelled.`,
       type: 'order_confirmed',
       linkUrl: `/account/orders/${order.id}`,
+      ...(customerPhone ? { sms: { phone: customerPhone, message: `Khilona Junction: Order #${order.orderNumber} cancelled.` } } : {}),
     });
   }
 
@@ -126,42 +175,56 @@ export class OrderNotificationService {
       delivered: 'delivered',
     };
     const type = typeMap[status.toLowerCase()] ?? 'order_shipped';
-    await this.dispatch.dispatch({
+    const customerPhone = await this.resolveCustomerPhone(order.userId);
+    const payload: Parameters<typeof this.dispatch.dispatch>[0] = {
       userId: order.userId,
       title: 'Order update',
       message: `Your order #${order.orderNumber} is now ${status}.`,
       type,
       linkUrl: `/account/orders/${order.id}`,
-    });
+    };
+    if (customerPhone) {
+      payload.sms = {
+        phone: customerPhone,
+        message: `Khilona Junction: Order #${order.orderNumber} is now ${status}.`,
+      };
+    }
+    await this.dispatch.dispatch(payload);
   }
 
   async sendReturnSubmittedForOrder(userId: string, orderId: string, orderNumber: string) {
+    const customerPhone = await this.resolveCustomerPhone(userId);
     await this.dispatch.dispatch({
       userId,
       title: 'Return requested',
       message: `Your return for order #${orderNumber} has been submitted.`,
       type: 'return_approved',
       linkUrl: `/account/returns?orderId=${orderId}`,
+      ...(customerPhone ? { sms: { phone: customerPhone, message: `Khilona Junction: Return for order #${orderNumber} submitted.` } } : {}),
     });
   }
 
   async sendReturnApproved(userId: string, orderNumber: string) {
+    const customerPhone = await this.resolveCustomerPhone(userId);
     await this.dispatch.dispatch({
       userId,
       title: 'Return approved',
       message: `Your return for order #${orderNumber} has been approved.`,
       type: 'return_approved',
       linkUrl: '/account/returns',
+      ...(customerPhone ? { sms: { phone: customerPhone, message: `Khilona Junction: Return for order #${orderNumber} approved.` } } : {}),
     });
   }
 
   async sendRefundProcessed(userId: string, orderNumber: string, amount: string) {
+    const customerPhone = await this.resolveCustomerPhone(userId);
     await this.dispatch.dispatch({
       userId,
       title: 'Refund processed',
       message: `Refund of ₹${amount} for order #${orderNumber} has been processed.`,
       type: 'refund_processed',
       linkUrl: '/account/returns',
+      ...(customerPhone ? { sms: { phone: customerPhone, message: `Khilona Junction: Refund of ₹${amount} for order #${orderNumber} processed.` } } : {}),
     });
   }
 
@@ -186,12 +249,14 @@ export class OrderNotificationService {
   }
 
   async sendPasswordChanged(userId: string) {
+    const customerPhone = await this.resolveCustomerPhone(userId);
     await this.dispatch.dispatch({
       userId,
       title: 'Password changed',
       message: 'Your account password was changed successfully.',
       type: 'password_changed',
       linkUrl: '/account/security',
+      ...(customerPhone ? { sms: { phone: customerPhone, message: 'Khilona Junction: Your password was changed.' } } : {}),
     });
   }
 }

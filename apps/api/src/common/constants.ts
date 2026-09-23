@@ -40,7 +40,7 @@ export const MAX_OTP_ATTEMPTS = 5;
 
 export const MAX_LOGIN_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
-export const REFRESH_TTL_MS = 7 * 86400000;
+export const REFRESH_TTL_MS = 30 * 86400000;
 // Customer OTP/magic-link login defaults to rememberMe: true (see
 // verifyLoginOtp in auth.service.ts), so this is the TTL nearly every
 // storefront customer actually gets. 180 days matches the "stay signed in

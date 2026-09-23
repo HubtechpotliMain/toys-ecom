@@ -25,22 +25,23 @@ export class AuthCookieService {
 
   setCustomerRefreshCookie(res: Response, token: string, maxAgeMs: number) {
     res.cookie(REFRESH_COOKIE, token, this.baseCookieOptions(maxAgeMs));
-    this.setCsrfCookie(res);
+    this.setCsrfCookie(res, maxAgeMs);
   }
 
   setAdminRefreshCookie(res: Response, token: string, maxAgeMs: number) {
     res.cookie(ADMIN_REFRESH_COOKIE, token, this.baseCookieOptions(maxAgeMs));
-    this.setCsrfCookie(res);
+    this.setCsrfCookie(res, maxAgeMs);
   }
 
-  setCsrfCookie(res: Response) {
+  setCsrfCookie(res: Response, maxAgeMs?: number) {
     const csrf = generateSecureToken(32);
     const domain = this.config.cookieDomain;
+    const ttl = maxAgeMs ?? 7 * 86400000;
     res.cookie(CSRF_COOKIE, csrf, {
       httpOnly: false,
       secure: this.config.isProduction,
       sameSite: 'lax',
-      maxAge: 7 * 86400000,
+      maxAge: ttl,
       path: '/',
       ...(domain ? { domain } : {}),
     });

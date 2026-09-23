@@ -34,6 +34,22 @@ export class OrdersRepository {
   findByNumberInsensitive(num: string) { return this.db.select().from(orders).where(ilike(orders.orderNumber, num)).limit(1); }
   findByIdempotency(key: string, tx?: DbTransaction) { return (tx ?? this.db).select().from(orders).where(eq(orders.idempotencyKey, key)).limit(1); }
 
+  findPendingByUser(userId: string, tx?: DbTransaction) {
+    return (tx ?? this.db).select().from(orders).where(and(
+      eq(orders.userId, userId),
+      eq(orders.status, 'pending'),
+      eq(orders.paymentStatus, 'pending'),
+    )).limit(1);
+  }
+
+  findPendingByGuestPhone(guestPhone: string, tx?: DbTransaction) {
+    return (tx ?? this.db).select().from(orders).where(and(
+      eq(orders.guestPhone, guestPhone),
+      eq(orders.status, 'pending'),
+      eq(orders.paymentStatus, 'pending'),
+    )).limit(1);
+  }
+
   listByUser(userId: string, limit: number, offset: number, query: OrderListQuery = {}) {
     const conditions = [eq(orders.userId, userId)];
     if (query.status) conditions.push(eq(orders.status, query.status));

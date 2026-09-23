@@ -36,8 +36,17 @@ function addKolkataBusinessDays(days: number): string {
 }
 
 function shiprocketDate(etd: string | null): string | null {
-  const match = etd?.match(/^\d{4}-\d{2}-\d{2}/);
-  return match?.[0] ?? null;
+  const match = etd?.match(/^(\d{4}-\d{2}-\d{2})/);
+  const raw = match?.[1] ?? null;
+  if (!raw) return null;
+  const etdDate = new Date(`${raw}T00:00:00+05:30`);
+  const now = new Date();
+  const maxDays = 14;
+  const maxDate = new Date(now.getTime() + maxDays * 86400000);
+  if (isNaN(etdDate.getTime()) || etdDate > maxDate) {
+    return addKolkataBusinessDays(5);
+  }
+  return raw;
 }
 
 @Injectable()
@@ -285,6 +294,25 @@ export class CheckoutService {
         if (!couponRisk.allow) {
           throw new BadRequestException('Coupon blocked by fraud protection.');
         }
+      }
+      // Phone-primary checkout: block duplicate pending orders for logged-in users.
+      const [pending] = await this.orders.findPendingByUser(userId);
+      if (pending) {
+        throw new BadRequestException({
+          code: 'PENDING_ORDER_EXISTS',
+          message: 'You have a pending order. Please complete or cancel it before placing a new one.',
+          orderId: pending.id,
+        });
+      }
+    } else if (input.guestPhone) {
+      // Phone-primary checkout: block duplicate pending orders for guest phone numbers.
+      const [pending] = await this.orders.findPendingByGuestPhone(input.guestPhone);
+      if (pending) {
+        throw new BadRequestException({
+          code: 'PENDING_ORDER_EXISTS',
+          message: 'This phone number has a pending order. Please complete or cancel it before placing a new one.',
+          orderId: pending.id,
+        });
       }
     }
 
