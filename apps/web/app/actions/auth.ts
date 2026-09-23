@@ -3,6 +3,7 @@
 import { setAuthTokens, clearAuthTokens, getRefreshToken } from '@/lib/auth-server';
 import { apiFetch } from '@/lib/api-client';
 import type { AuthTokens } from '@repo/types';
+import { cookies } from 'next/headers';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -34,6 +35,7 @@ export async function verifyLoginOtpAction(phone: string, code: string) {
       user?: Record<string, unknown>;
       tokens?: AuthTokens;
       refreshTtlMs?: number;
+      kjAuth?: string;
     }>('/auth/otp/verify-login', {
       method: 'POST',
       body: { identifier: phone, type: 'phone', code },
@@ -41,6 +43,21 @@ export async function verifyLoginOtpAction(phone: string, code: string) {
 
     if (res.data?.tokens) {
       await setAuthTokens(res.data.tokens, res.data?.refreshTtlMs);
+    }
+
+    // The API also sets a kj_auth hint cookie so the storefront can detect the
+    // session without waiting for the next full-page navigation. Mirror that
+    // hint here so the client hasSessionHint() returns true immediately after
+    // OTP verification — no manual refresh required.
+    if (res.data?.kjAuth) {
+      const cookieStore = await cookies();
+      cookieStore.set('kj_auth', res.data.kjAuth, {
+        httpOnly: false,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60, // 1 hour — long enough to survive the next couple of navigations
+      });
     }
 
     return { success: true as const, user: res.data?.user, tokens: res.data?.tokens };

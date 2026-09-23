@@ -4,26 +4,32 @@ import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+
+const AUTH_STATE_EVENT = 'kj-auth-state-change';
 
 export function useAuth() {
   const [hasHydrated, setHasHydrated] = useState(false);
   const [hasSessionHint, setHasSessionHint] = useState(false);
 
-  useEffect(() => {
-    setHasHydrated(true);
+  const refreshSessionHint = useCallback(() => {
     setHasSessionHint(clientAuth.hasSessionHint());
   }, []);
 
+  useEffect(() => {
+    setHasHydrated(true);
+    setHasSessionHint(clientAuth.hasSessionHint());
+
+    const onAuthChange = () => refreshSessionHint();
+    window.addEventListener(AUTH_STATE_EVENT, onAuthChange);
+    return () => window.removeEventListener(AUTH_STATE_EVENT, onAuthChange);
+  }, [refreshSessionHint]);
+
   const query = useQuery({
     queryKey: queryKeys.me,
-    // Guests carry no session hint: asking the API would only produce a 401,
-    // which is what every guest page view used to do.
     enabled: hasHydrated && hasSessionHint,
     queryFn: async () => {
       try {
-        // Hit the BFF proxy; HttpOnly cookies are automatically attached.
-        // The proxy ignores the token argument but the call still authenticates via cookie.
         const res = await authApi.me('');
         return res.data ?? null;
       } catch (err: any) {
@@ -41,10 +47,10 @@ export function useAuth() {
   return {
     user: query.data ?? null,
     isLoading: !hasHydrated || query.isLoading,
-    isAuthenticated: hasHydrated && !!query.data,
+    isAuthenticated: hasHydrated && (hasSessionHint || !!query.data),
     hasHydrated,
-    // Return a dummy string only once auth has settled so the no-cookie state does not
-    // masquerade as a valid authenticated session during the initial hydration race.
-    token: hasHydrated && query.data ? 'http-only-cookie' : null,
+    token: hasHydrated && (hasSessionHint || query.data) ? 'http-only-cookie' : null,
+    /** Imperative refresh — re-reads the session hint cookie and refetches /me. */
+    refresh: refreshSessionHint,
   };
 }

@@ -37,6 +37,16 @@ export const clientAuth = {
     return getBrowserCookie('kj_auth') === '1';
   },
 
+  /**
+   * Notify any listening auth consumers that the session state may have changed.
+   * Call after OTP verification, login, logout, or token refresh.
+   */
+  notifyAuthChange(): void {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('kj-auth-state-change'));
+    }
+  },
+
   setGuestId(guestId: string): void {
     if (typeof document === 'undefined') return;
     document.cookie = `${GUEST_ID_KEY}=${encodeURIComponent(guestId)}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
