@@ -52,9 +52,8 @@ export class PublishingEngineService {
       }
     }
 
-    let result;
     try {
-      result = await this.repo.transitionPageAtomic(pageId, patch, {
+      const result = await this.repo.transitionPageAtomic(pageId, patch, {
         entityType: 'page',
         entityId: pageId,
         fromStatus,
@@ -62,6 +61,15 @@ export class PublishingEngineService {
         actorId: actorId ?? null,
         notes: notes ?? null,
       });
+
+      const publishedAt = (result as { publishedAt?: string | Date }).publishedAt;
+      const publishedAtStr = publishedAt instanceof Date ? publishedAt.toISOString() : String(publishedAt ?? 'null');
+      Logger.log(
+        `Page ${pageId} (slug=${page.slug}) transitioned from ${fromStatus} to ${toStatus}, publishedAt=${publishedAtStr}`,
+        PUBLISH_LOG_CTX,
+      );
+
+      return result;
     } catch (err) {
       const pageSlug = page.slug;
       const pageLocale = page.locale;
@@ -73,14 +81,6 @@ export class PublishingEngineService {
       );
       throw err;
     }
-
-    const publishedAt = result.publishedAt instanceof Date ? result.publishedAt.toISOString() : result.publishedAt;
-    Logger.log(
-      `Page ${pageId} (slug=${page.slug}) transitioned from ${fromStatus} to ${toStatus}, publishedAt=${publishedAt}`,
-      PUBLISH_LOG_CTX,
-    );
-
-    return result;
   }
 
   async publishPage(pageId: string, actorId?: string) {
