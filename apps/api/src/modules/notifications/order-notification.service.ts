@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { Resend } from 'resend';
 import { AppConfigService } from '../../config/config.service';
 import { OrdersRepository } from '../orders/orders.repository';
-import { NotificationDispatchService } from './notification-dispatch.service';
+import { NotificationDispatchService, DispatchPayload } from './notification-dispatch.service';
 import { renderBrandedEmail } from './email-template';
 import { sendViaResend } from './resend-send';
 import { DRIZZLE } from '../../common/constants';
@@ -106,7 +106,7 @@ export class OrderNotificationService {
     const [order] = await this.orders.findById(orderId);
     if (!order?.userId) return;
     const customerPhone = await this.resolveCustomerPhone(order.userId);
-    const payload: Parameters<typeof this.dispatch.dispatch>[0] = {
+    const payload: DispatchPayload = {
       userId: order.userId,
       title: 'Payment successful',
       message: `Payment for order #${order.orderNumber} was successful.`,
@@ -176,7 +176,7 @@ export class OrderNotificationService {
     };
     const type = typeMap[status.toLowerCase()] ?? 'order_shipped';
     const customerPhone = await this.resolveCustomerPhone(order.userId);
-    const payload: Parameters<typeof this.dispatch.dispatch>[0] = {
+    const payload: DispatchPayload = {
       userId: order.userId,
       title: 'Order update',
       message: `Your order #${order.orderNumber} is now ${status}.`,

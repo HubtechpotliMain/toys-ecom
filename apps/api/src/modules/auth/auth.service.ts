@@ -187,7 +187,8 @@ export class AuthService implements OnModuleInit {
   }
 
   async register(input: RegisterInput, meta: SessionMeta) {
-    const normalizedPhone = input.phone ? validatePhone(input.phone).normalized : null;
+    const phoneResult = validatePhone(input.phone ?? '');
+    const normalizedPhone = phoneResult.valid ? phoneResult.normalized : null;
     if (!normalizedPhone && !input.email) {
       throw new BadRequestException('Phone number is required for registration');
     }
@@ -858,7 +859,7 @@ export class AuthService implements OnModuleInit {
       actorId: user!.id,
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
-      context: { transport: session.transport, source: input.type === 'phone' ? 'otp_phone' : 'otp_email' },
+      payload: { transport: session.transport, source: input.type === 'phone' ? 'otp_phone' : 'otp_email' },
     });
 
     return {
