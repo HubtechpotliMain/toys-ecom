@@ -1,30 +1,19 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CmsRepository } from '../cms.repository';
 import { CMS_WORKFLOW_TRANSITIONS } from '../cms.constants';
 
+const PUBLISH_LOG_CTX = 'CmsPublishingEngine';
+
 @Injectable()
 export class PublishingEngineService {
-  constructor(private readonly repo: CmsRepository) {}
+  constructor(private readonly repo: CmsRepository) {
+  }
 
   canTransition(from: string, to: string) {
     const allowed = CMS_WORKFLOW_TRANSITIONS[from] ?? [];
     return allowed.includes(to);
   }
 
-  /**
-   * Move a page between workflow states and record the audit event atomically.
-   *
-   * Two things this deliberately gets right, because the previous version did
-   * not:
-   *
-   *  - **Idempotent.** Re-publishing an already-published page keeps the
-   *    original `publishedAt` instead of resetting it, so a double-click or a
-   *    client retry cannot rewrite history. (Blog publish already worked this
-   *    way; pages did not.)
-   *  - **Atomic.** The status update and the publish event are written in one
-   *    transaction. Previously they were two unwrapped statements, so a failure
-   *    between them left a published page with no audit trail.
-   */
   async transitionPage(
     pageId: string,
     toStatus: string,
@@ -46,11 +35,7 @@ export class PublishingEngineService {
 
     if (toStatus === 'published') {
       patch.isPublished = true;
-      // Preserve the first publish time across repeat publishes.
       patch.publishedAt = page.isPublished && page.publishedAt ? page.publishedAt : new Date();
-      // Promote the draft into the snapshot the storefront reads. This is the
-      // only place these columns are written, which is what lets an editor save
-      // freely without changing what customers see.
       patch.publishedTitle = page.title;
       patch.publishedContent = page.content;
       patch.publishedBlocks = page.blocks;
@@ -63,14 +48,13 @@ export class PublishingEngineService {
     if (toStatus === 'archived' || toStatus === 'draft') {
       if (fromStatus === 'published') {
         patch.isPublished = false;
-        // Keep the snapshot on disk so re-publishing restores exactly what was
-        // live before, but flag that the draft is no longer represented.
         patch.hasUnpublishedChanges = true;
       }
     }
 
+    let result;
     try {
-      return await this.repo.transitionPageAtomic(pageId, patch, {
+      result = await this.repo.transitionPageAtomic(pageId, patch, {
         entityType: 'page',
         entityId: pageId,
         fromStatus,
@@ -79,17 +63,24 @@ export class PublishingEngineService {
         notes: notes ?? null,
       });
     } catch (err) {
-      // If the atomic transition fails (e.g. missing snapshot columns in an
-      // older database, or a transient constraint violation), fall back to a
-      // plain status update so the admin action still succeeds instead of
-      // surfacing a 500.
-      this.repo.updatePage(pageId, {
-        status: toStatus,
-        isPublished: toStatus === 'published',
-        updatedBy: actorId,
-      });
-      return { status: toStatus, id: pageId } as never;
+      const pageSlug = page.slug;
+      const pageLocale = page.locale;
+      const pageVersion = page.version;
+      Logger.error(
+        `Failed to transition page ${pageId} (slug=${pageSlug}, locale=${pageLocale}, version=${pageVersion}) from ${fromStatus} to ${toStatus}: ${err instanceof Error ? err.message : err}`,
+        err instanceof Error ? err.stack : undefined,
+        PUBLISH_LOG_CTX,
+      );
+      throw err;
     }
+
+    const publishedAt = result.publishedAt instanceof Date ? result.publishedAt.toISOString() : result.publishedAt;
+    Logger.log(
+      `Page ${pageId} (slug=${page.slug}) transitioned from ${fromStatus} to ${toStatus}, publishedAt=${publishedAt}`,
+      PUBLISH_LOG_CTX,
+    );
+
+    return result;
   }
 
   async publishPage(pageId: string, actorId?: string) {
