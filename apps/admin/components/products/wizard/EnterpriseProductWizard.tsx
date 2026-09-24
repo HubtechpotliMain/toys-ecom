@@ -1198,7 +1198,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     onError: (e) => setError(msg(e, 'Approve failed — quality gates not met')),
   });
   const publishProduct = useMutation({
-    mutationFn: () => plmApi.publish(productId!),
+    mutationFn: async () => {
+      const currentAction = lifecycle?.nextAction?.code;
+      if (currentAction === 'publish_changes') {
+        return plmApi.publishChanges(productId!);
+      }
+      return plmApi.publish(productId!);
+    },
     onSuccess: async () => {
       setSuccess('Published');
       const n = incrementPublishCount();

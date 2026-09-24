@@ -213,7 +213,7 @@ export interface ProductLifecycleBlocker {
 }
 
 export type ProductLifecycleActionCode =
-  | 'complete_step' | 'review' | 'submit_for_review' | 'approve' | 'publish' | 'published' | 'restore' | 'wait_for_approver';
+  | 'complete_step' | 'review' | 'submit_for_review' | 'approve' | 'publish' | 'publish_changes' | 'published' | 'restore' | 'wait_for_approver';
 
 export interface ProductLifecycleNextAction {
   code: ProductLifecycleActionCode;
@@ -226,6 +226,8 @@ export interface ProductLifecycleNextAction {
 export interface ProductLifecycleGuidance {
   status: 'draft' | 'pending_approval' | 'changes_requested' | 'approved' | 'scheduled' | 'published' | 'archived';
   statusLabel: string;
+  /** True when the product is published and has saved-but-unpublished edits. */
+  hasUnpublishedChanges: boolean;
   progress: { completed: number; total: number };
   blockers: ProductLifecycleBlocker[];
   warnings: ProductLifecycleBlocker[];

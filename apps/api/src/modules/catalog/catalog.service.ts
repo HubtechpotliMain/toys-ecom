@@ -1092,6 +1092,16 @@ export class CatalogService {
     if (Object.keys(patch).length === 0) throw new BadRequestException('Nothing to update');
     const [before] = await this.repo.findProduct(id);
     if (!before) throw new NotFoundException('Product not found');
+    // If the product is published and this isn't a publish/unpublish operation,
+    // mark it as having unpublished changes so the admin UI can show the correct state.
+    if (
+      before.status === 'published' &&
+      !patch.unpublishedChanges &&
+      patch.status !== 'published' &&
+      patch.status !== 'draft'
+    ) {
+      patch.unpublishedChanges = true;
+    }
     const [p] = await this.repo.updateProduct(id, patch as never);
     if (!p) throw new NotFoundException('Product not found');
     this.recordSlugChange('product', id, before.slug, p.slug, '/products');

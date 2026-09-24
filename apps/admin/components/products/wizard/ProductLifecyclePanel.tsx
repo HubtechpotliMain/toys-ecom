@@ -122,6 +122,13 @@ export function ProductLifecyclePanel({
             {a.label} →
           </Button>
         );
+      case 'publish_changes':
+        return (
+          <Button data-testid="lifecycle-next-action" disabled={!a.enabled || pending} onClick={onPublish} variant="default">
+            {spinner}
+            {a.label} →
+          </Button>
+        );
       case 'published':
         return (
           <Button data-testid="lifecycle-next-action" variant="secondary" disabled>
@@ -183,6 +190,12 @@ export function ProductLifecyclePanel({
             <p className="text-sm" data-testid="lifecycle-headline">
               {g.headline}
             </p>
+
+            {g.hasUnpublishedChanges && g.status === 'published' ? (
+              <p className="text-sm font-medium text-amber-600 dark:text-amber-400" data-testid="unpublished-changes-badge">
+                Unpublished changes — edits are saved but not live on the storefront.
+              </p>
+            ) : null}
 
             {g.blockers.length ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">

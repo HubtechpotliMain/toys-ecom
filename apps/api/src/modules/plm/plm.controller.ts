@@ -145,6 +145,12 @@ export class PlmController {
   }
 
   @RequirePermissions('plm:publish')
+  @Post('products/:id/publish-changes')
+  async publishChanges(@Param('id') id: string, @CurrentUser() admin: JwtPayload, @Req() req: Request, @Body() body: { override?: boolean }) {
+    return this.plm.publishChanges(id, await this.ctx(admin, req, body));
+  }
+
+  @RequirePermissions('plm:publish')
   @Post('products/:id/unpublish')
   async unpublish(@Param('id') id: string, @CurrentUser() admin: JwtPayload, @Req() req: Request) {
     return this.plm.unpublish(id, await this.ctx(admin, req));

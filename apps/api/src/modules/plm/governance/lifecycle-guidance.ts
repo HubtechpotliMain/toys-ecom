@@ -86,6 +86,7 @@ export interface LifecycleGuidanceInput {
   /** Steps the product has data for (drives the X / N progress). */
   completedSteps: WizardStep[];
   totalSteps: number;
+  hasUnpublishedChanges?: boolean;
 }
 
 export interface LifecycleGuidance {
@@ -214,6 +215,10 @@ export function buildLifecycleGuidance(input: LifecycleGuidanceInput): Lifecycle
   if (status === 'published') {
     headline = 'This product is live on the storefront.';
     nextAction = { code: 'published', label: 'Published ✓', step: 'approval', enabled: false };
+    if (input.hasUnpublishedChanges) {
+      headline = 'You have unpublished changes. Publish them to make them live on the storefront.';
+      nextAction = { code: 'publish_changes', label: 'Publish Changes', step: 'approval', enabled: permissions.publish && dataComplete };
+    }
   } else if (status === 'archived') {
     headline = 'Archived products are not visible to customers.';
     nextAction = { code: 'restore', label: 'Restore to draft', step: 'approval', enabled: permissions.write };
@@ -288,5 +293,6 @@ export function buildLifecycleGuidance(input: LifecycleGuidanceInput): Lifecycle
     headline,
     nextAction,
     permissions,
+    hasUnpublishedChanges: false,
   };
 }

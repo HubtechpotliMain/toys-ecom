@@ -115,6 +115,7 @@ export const plmApi = {
   bulkApproval: (data: { productIds: string[]; action: 'approve' | 'reject'; notes?: string }) =>
     apiClient.post('/plm/products/bulk-approval', data),
   publish: (id: string, data?: { override?: boolean }) => apiClient.post(`/plm/products/${id}/publish`, data ?? {}),
+  publishChanges: (id: string, data?: { override?: boolean }) => apiClient.post(`/plm/products/${id}/publish-changes`, data ?? {}),
   unpublish: (id: string) => apiClient.post(`/plm/products/${id}/unpublish`, {}),
   schedulePublish: (id: string, data: { publishAt: string; unpublishAt?: string }) =>
     apiClient.post(`/plm/products/${id}/schedule-publish`, data),

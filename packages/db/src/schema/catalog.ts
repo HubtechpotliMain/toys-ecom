@@ -95,6 +95,10 @@ export const products = pgTable(
     gstRate: numeric('gst_rate', { precision: 5, scale: 2 }).notNull().default('18.00'),
     isActive: boolean('is_active').notNull().default(false),
     isFeatured: boolean('is_featured').notNull().default(false),
+    status: varchar('status', { length: 30 }).notNull().default('draft'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    unpublishedChanges: boolean('unpublished_changes').notNull().default(false),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     metaTitle: varchar('meta_title', { length: 255 }),
     metaDescription: text('meta_description'),
     canonicalUrl: text('canonical_url'),
@@ -109,6 +113,8 @@ export const products = pgTable(
     index('idx_products_category_active').on(table.categoryId, table.isActive),
     index('idx_products_brand').on(table.brandId),
     index('idx_products_featured').on(table.isFeatured),
+    index('idx_products_status').on(table.status),
+    index('idx_products_unpublished_changes').on(table.unpublishedChanges),
   ],
 );
 
@@ -154,6 +160,8 @@ export const productVariants = pgTable(
     barcode: varchar('barcode', { length: 100 }),
     price: numeric('price', { precision: 12, scale: 2 }).notNull(),
     compareAtPrice: numeric('compare_at_price', { precision: 12, scale: 2 }),
+    costPrice: numeric('cost_price', { precision: 12, scale: 2 }),
+    mrp: numeric('mrp', { precision: 12, scale: 2 }),
     weightGrams: integer('weight_grams'),
     attributes: jsonb('attributes').notNull().default({}),
     isDefault: boolean('is_default').notNull().default(false),

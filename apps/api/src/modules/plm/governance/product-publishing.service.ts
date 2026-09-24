@@ -99,6 +99,7 @@ export class ProductPublishingService implements OnModuleInit {
       status: 'published',
       isActive: true,
       publishedAt: new Date(),
+      unpublishedChanges: false,
     } as never);
     await this.repo.createWorkflowEvent({
       productId,

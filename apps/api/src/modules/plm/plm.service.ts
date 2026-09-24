@@ -124,6 +124,7 @@ export class PlmService {
       },
       completedSteps: stepDone.filter(([, ok]) => ok).map(([s]) => s),
       totalSteps: stepDone.length,
+      hasUnpublishedChanges: product.unpublishedChanges ?? false,
     });
   }
 
@@ -565,6 +566,21 @@ export class PlmService {
   }
 
   async publish(productId: string, ctx: GovernanceContext) {
+    const result = await this.publishing.publishNow(productId, ctx);
+    await this.repo.promoteNewVariantsOnPublish(productId);
+    return result;
+  }
+
+  async publishChanges(productId: string, ctx: GovernanceContext) {
+    const [product] = await this.repo.findProduct(productId);
+    if (!product) throw new NotFoundException('Product not found');
+    if (product.status !== 'published') {
+      throw new BadRequestException('Product is not published. Use the Publish action instead.');
+    }
+    if (!product.unpublishedChanges) {
+      return product; // nothing to do, idempotent
+    }
+    // Re-use the same validation + side-effects as a fresh publish.
     const result = await this.publishing.publishNow(productId, ctx);
     await this.repo.promoteNewVariantsOnPublish(productId);
     return result;

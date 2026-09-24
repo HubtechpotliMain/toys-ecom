@@ -596,6 +596,20 @@
       "when": 1789178560000,
       "tag": "0085_guest_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1789178570000,
+      "tag": "0087_product_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1789178580000,
+      "tag": "0088_variant_mrp",
+      "breakpoints": true
     }
   ]
 }
