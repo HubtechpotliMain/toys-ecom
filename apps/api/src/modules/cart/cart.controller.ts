@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Public } from '../../common/decorators';
+import { OptionalAuth, Public } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CartService } from './cart.service';
@@ -21,11 +21,11 @@ class CartMetaDto {
 export class CartController {
   constructor(private readonly cart: CartService) {}
 
-  @Public() @Get() get(@CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Get() get(@CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.getCart(user?.sub, guestId);
   }
 
-  @Public() @Get('preview') preview(
+  @OptionalAuth() @Get('preview') preview(
     @CurrentUser() user?: JwtPayload,
     @GuestId() guestId?: string,
     @Query('couponCode') couponCode?: string,
@@ -52,39 +52,39 @@ export class CartController {
     });
   }
 
-  @Public() @Post('items') add(@Body() dto: AddCartDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Post('items') add(@Body() dto: AddCartDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.addItem(dto.variantId, dto.quantity, user?.sub, guestId);
   }
 
-  @Public() @Patch('items/:id') update(@Param('id') id: string, @Body() dto: UpdateCartDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Patch('items/:id') update(@Param('id') id: string, @Body() dto: UpdateCartDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.updateItem(id, dto.quantity, user?.sub, guestId);
   }
 
-  @Public() @Delete('items/:id') remove(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Delete('items/:id') remove(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.removeItem(id, user?.sub, guestId);
   }
 
-  @Public() @Post('items/:id/save') saveForLater(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Post('items/:id/save') saveForLater(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.saveForLater(id, user?.sub, guestId);
   }
 
-  @Public() @Post('saved/:id/restore') restoreSaved(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Post('saved/:id/restore') restoreSaved(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.restoreSavedItem(id, user?.sub, guestId);
   }
 
-  @Public() @Delete('saved/:id') removeSaved(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Delete('saved/:id') removeSaved(@Param('id') id: string, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.removeSavedItem(id, user?.sub, guestId);
   }
 
-  @Public() @Post('coupon') applyCoupon(@Body() dto: CouponDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Post('coupon') applyCoupon(@Body() dto: CouponDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.applyCoupon(dto.code, user?.sub, guestId);
   }
 
-  @Public() @Delete('coupon') removeCoupon(@CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Delete('coupon') removeCoupon(@CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.removeCoupon(user?.sub, guestId);
   }
 
-  @Public() @Patch('meta') updateMeta(@Body() dto: CartMetaDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
+  @OptionalAuth() @Patch('meta') updateMeta(@Body() dto: CartMetaDto, @CurrentUser() user?: JwtPayload, @GuestId() guestId?: string) {
     return this.cart.updateMeta(dto, user?.sub, guestId);
   }
 

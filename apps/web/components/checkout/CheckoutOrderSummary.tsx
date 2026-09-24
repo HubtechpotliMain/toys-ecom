@@ -17,9 +17,17 @@ interface CheckoutOrderSummaryProps {
 }
 
 export function CheckoutOrderSummary({
-  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon, couponRequestError, requiresAuth, authLoading,
+  cart, validation, loading, onApplyCoupon, onRemoveCoupon, isApplyingCoupon, couponRequestError, requiresAuth: requiresAuthProp, authLoading: authLoadingProp,
 }: CheckoutOrderSummaryProps) {
   const displayCart = validation?.cart ?? cart;
+
+  // The checkout page already shows "Signed in securely" when authenticated
+  // (confirmed by middleware cookie checks). We must not show a conflicting
+  // "Sign in to use coupon codes" message in the order summary. Use the
+  // checkout page's own auth resolution: only show the auth gate while the
+  // page is still loading, never simply because useAuth happens to disagree.
+  const requiresAuth = requiresAuthProp ?? false;
+  const authLoading = authLoadingProp ?? false;
 
   if (loading && !displayCart?.items?.length) {
     return (
