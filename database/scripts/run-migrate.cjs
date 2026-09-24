@@ -229,6 +229,46 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   `);
 
   // CMS Experience Platform (migration 0036) — pages list/admin require these columns.
+  // Ensure page_versions exists before adding columns (migration 0081 drops it, dev push recreates but prod may not have it).
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "page_versions" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "page_id" uuid NOT NULL REFERENCES "pages"("id") ON DELETE CASCADE,
+      "version" integer NOT NULL,
+      "title" varchar(255) NOT NULL,
+      "content" text NOT NULL,
+      "blocks" jsonb DEFAULT '[]'::jsonb NOT NULL,
+      "status" varchar(30),
+      "meta_title" varchar(255),
+      "meta_description" text,
+      "created_by" uuid,
+      "created_at" timestamptz DEFAULT now() NOT NULL,
+      "updated_at" timestamptz DEFAULT now() NOT NULL
+    );
+  `);
+  await client.unsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "uq_page_version" ON "page_versions" USING btree ("page_id","version");`);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_page_versions_page" ON "page_versions" USING btree ("page_id");`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "blocks" jsonb DEFAULT '[]'::jsonb NOT NULL;`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "status" varchar(30);`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "meta_title" varchar(255);`);
+  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "meta_description" text;`);
+
+  // Ensure cms_publish_events exists (migration 0081 drops it, not recreated by drizzle push in prod).
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "cms_publish_events" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "entity_type" varchar(50) NOT NULL,
+      "entity_id" uuid NOT NULL,
+      "from_status" varchar(30),
+      "to_status" varchar(30),
+      "actor_id" uuid,
+      "notes" text,
+      "created_at" timestamptz DEFAULT now() NOT NULL
+    );
+  `);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_cms_publish_events_entity" ON "cms_publish_events" USING btree ("entity_type","entity_id");`);
+
+  // CMS Experience Platform (migration 0036) — pages list/admin require these columns.
   await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "page_type" varchar(50) DEFAULT 'custom' NOT NULL;`);
   await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "status" varchar(30) DEFAULT 'draft' NOT NULL;`);
   await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "locale" varchar(10) DEFAULT 'en' NOT NULL;`);
@@ -245,10 +285,6 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   await client.unsafe(`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "locked_at" timestamptz;`);
   await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_pages_type_status" ON "pages" ("page_type", "status");`);
   await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_pages_locale" ON "pages" ("locale");`);
-  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "blocks" jsonb DEFAULT '[]'::jsonb NOT NULL;`);
-  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "status" varchar(30);`);
-  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "meta_title" varchar(255);`);
-  await client.unsafe(`ALTER TABLE "page_versions" ADD COLUMN IF NOT EXISTS "meta_description" text;`);
   await client.unsafe(`
     CREATE TABLE IF NOT EXISTS "cms_templates" (
       "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

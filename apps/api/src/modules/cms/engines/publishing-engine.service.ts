@@ -52,35 +52,33 @@ export class PublishingEngineService {
       }
     }
 
-    try {
-      const result = await this.repo.transitionPageAtomic(pageId, patch, {
-        entityType: 'page',
-        entityId: pageId,
-        fromStatus,
-        toStatus,
-        actorId: actorId ?? null,
-        notes: notes ?? null,
-      });
+    const result = await this.repo.transitionPageAtomic(pageId, patch, {
+      entityType: 'page',
+      entityId: pageId,
+      fromStatus,
+      toStatus,
+      actorId: actorId ?? null,
+      notes: notes ?? null,
+    } as never);
 
-      const publishedAt = (result as { publishedAt?: string | Date }).publishedAt;
-      const publishedAtStr = publishedAt instanceof Date ? publishedAt.toISOString() : String(publishedAt ?? 'null');
-      Logger.log(
-        `Page ${pageId} (slug=${page.slug}) transitioned from ${fromStatus} to ${toStatus}, publishedAt=${publishedAtStr}`,
-        PUBLISH_LOG_CTX,
-      );
+    this.logSuccess(page, fromStatus, toStatus, result as { publishedAt?: string | Date });
 
-      return result;
-    } catch (err) {
-      const pageSlug = page.slug;
-      const pageLocale = page.locale;
-      const pageVersion = page.version;
-      Logger.error(
-        `Failed to transition page ${pageId} (slug=${pageSlug}, locale=${pageLocale}, version=${pageVersion}) from ${fromStatus} to ${toStatus}: ${err instanceof Error ? err.message : err}`,
-        err instanceof Error ? err.stack : undefined,
-        PUBLISH_LOG_CTX,
-      );
-      throw err;
-    }
+    return result;
+  }
+
+  private logSuccess(
+    page: { slug: string; version: number; status: string },
+    fromStatus: string,
+    toStatus: string,
+    result: { publishedAt?: string | Date },
+  ) {
+    const publishedAt = result.publishedAt instanceof Date
+      ? result.publishedAt.toISOString()
+      : String(result.publishedAt ?? 'null');
+    Logger.log(
+      `Page ${page.slug} (v${page.version}) transitioned from ${fromStatus} to ${toStatus}, publishedAt=${publishedAt}`,
+      PUBLISH_LOG_CTX,
+    );
   }
 
   async publishPage(pageId: string, actorId?: string) {

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { CmsRepository } from '../cms.repository';
@@ -13,6 +14,7 @@ import type { CmsPageBlock } from '../cms.constants';
 
 @Injectable()
 export class PageEngineService {
+  private readonly logger = new Logger(PageEngineService.name);
   constructor(
     private readonly repo: CmsRepository,
     private readonly registry: ComponentRegistryService,
@@ -170,7 +172,16 @@ export class PageEngineService {
 
   publish(id: string, actorId?: string) {
     return this.publishing.publishPage(id, actorId).then(async (page) => {
-      await this.versions.snapshotPage(id, actorId);
+      try {
+        await this.versions.snapshotPage(id, actorId);
+      } catch (err) {
+        // Version snapshot is best-effort: the page is already published in
+        // the DB. If the snapshot fails (e.g. page_versions table missing on
+        // a stale environment), log and return the published page anyway.
+        this.logger.warn(
+          `Version snapshot failed for page ${id} after publish; page is still published. Error: ${err instanceof Error ? err.message : err}`,
+        );
+      }
       return page;
     });
   }
