@@ -54,6 +54,7 @@ export type LifecycleActionCode =
   | 'submit_for_review'
   | 'approve'
   | 'publish'
+  | 'publish_changes'
   | 'published'
   | 'restore'
   | 'wait_for_approver';
@@ -107,6 +108,8 @@ export interface LifecycleGuidance {
   canSubmitForReview: boolean;
   canApprove: boolean;
   canPublish: boolean;
+  /** True when the product is published and has unsaved edits. */
+  hasUnpublishedChanges: boolean;
   /** Headline the panel shows above the blockers. */
   headline: string;
   nextAction: LifecycleNextAction;

@@ -129,6 +129,7 @@ export const products = pgTable(
     pdpContent: jsonb('pdp_content').$type<Record<string, unknown>>(),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     status: varchar('status', { length: 30 }).notNull().default('draft'),
+    unpublishedChanges: boolean('unpublished_changes').notNull().default(false),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     approvedBy: uuid('approved_by'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),

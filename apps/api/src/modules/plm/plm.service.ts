@@ -572,13 +572,13 @@ export class PlmService {
   }
 
   async publishChanges(productId: string, ctx: GovernanceContext) {
-    const [product] = await this.repo.findProduct(productId);
-    if (!product) throw new NotFoundException('Product not found');
+    const product = await this.catalog.requireProductRow(productId);
     if (product.status !== 'published') {
       throw new BadRequestException('Product is not published. Use the Publish action instead.');
     }
-    if (!product.unpublishedChanges) {
-      return product; // nothing to do, idempotent
+    const hasChanges = (product as Record<string, unknown>).unpublishedChanges ?? false;
+    if (!hasChanges) {
+      return product;
     }
     // Re-use the same validation + side-effects as a fresh publish.
     const result = await this.publishing.publishNow(productId, ctx);
