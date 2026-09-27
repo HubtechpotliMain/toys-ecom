@@ -140,28 +140,40 @@ const columns: ColumnDef<PlmProductRow>[] = [
   {
     accessorKey: 'name',
     header: 'Product',
+    // Max-width prevents a single long product name from pushing the table
+    // wider than the viewport. Overflow is hidden so the row stays compact;
+    // the full value is still reachable via tooltip on hover.
     cell: ({ row }) => (
-      <div>
-        <p className="font-medium">{row.original.name}</p>
-        <p className="text-xs text-muted-foreground">/{row.original.slug}</p>
+      <div className="max-w-[320px]">
+        <p className="truncate font-medium" title={row.original.name}>
+          {row.original.name}
+        </p>
+        <p className="truncate text-xs text-muted-foreground" title={`/${row.original.slug}`}>
+          /{row.original.slug}
+        </p>
       </div>
     ),
   },
   {
     accessorKey: 'brandName',
-    header: 'Brand',
-    cell: ({ row }) => row.original.brandName ?? '—',
+    // Brand names are short; cap to prevent outlier widths.
+    cell: ({ row }) => (
+      <span className="max-w-[140px] truncate" title={row.original.brandName ?? ''}>
+        {row.original.brandName ?? '—'}
+      </span>
+    ),
   },
   {
     accessorKey: 'status',
     header: 'Status',
-    cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
     accessorKey: 'basePrice',
     header: 'Price',
     cell: ({ row }) => (
-      <span className="tabular-nums font-medium">{formatCurrency(row.original.basePrice)}</span>
+      <span className="whitespace-nowrap tabular-nums font-medium">
+        {formatCurrency(row.original.basePrice)}
+      </span>
     ),
   },
   {
@@ -172,7 +184,9 @@ const columns: ColumnDef<PlmProductRow>[] = [
   {
     id: 'actions',
     header: 'Actions',
-    cell: ({ row }) => <ProductActions product={row.original} />,
+    // min-w-0 allows this flex child to shrink below its content width; the
+    // inner buttons keep their intrinsic size so icons never clip.
+    cell: ({ row }) => <div className="min-w-0"><ProductActions product={row.original} /></div>,
   },
 ];
 

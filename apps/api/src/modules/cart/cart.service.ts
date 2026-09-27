@@ -75,6 +75,7 @@ export class CartService {
     const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
     const img = imageByProductId.get(row.product.id) ?? null;
     const compareAtPrice = row.variant.compareAtPrice ?? row.product.compareAtPrice;
+    const mrp = row.variant.mrp ?? compareAtPrice;
     return {
       id: row.product.id,
       slug: row.product.slug,
@@ -89,7 +90,7 @@ export class CartService {
       thumbnailUrl: img?.url ?? row.product.ogImageUrl ?? null,
       pricing: {
         sellingPrice: row.variant.price,
-        mrp: compareAtPrice,
+        mrp,
         compareAtPrice,
         currency: 'INR',
         gstRate: row.product.gstRate ?? '18.00',
@@ -160,10 +161,9 @@ export class CartService {
     for (const item of items) {
       const linePrice = parseMoney(item.product.pricing.sellingPrice) * item.quantity;
       subtotal += linePrice;
-      const compare = item.product.pricing.compareAtPrice
-        ? parseMoney(item.product.pricing.compareAtPrice) * item.quantity
-        : linePrice;
-      mrp += compare;
+      const itemMrpRaw = item.product.pricing.mrp;
+      const itemMrp = itemMrpRaw ? parseMoney(itemMrpRaw) : 0;
+      mrp += itemMrp > 0 ? itemMrp * item.quantity : linePrice;
     }
     mrp = roundMoney(mrp);
     subtotal = roundMoney(subtotal);
