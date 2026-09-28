@@ -3,7 +3,6 @@
 import { setAuthTokens, clearAuthTokens, getRefreshToken } from '@/lib/auth-server';
 import { apiFetch } from '@/lib/api-client';
 import type { AuthTokens } from '@repo/types';
-import { cookies } from 'next/headers';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -35,7 +34,6 @@ export async function verifyLoginOtpAction(phone: string, code: string) {
       user?: Record<string, unknown>;
       tokens?: AuthTokens;
       refreshTtlMs?: number;
-      kjAuth?: string;
     }>('/auth/otp/verify-login', {
       method: 'POST',
       body: { identifier: phone, type: 'phone', code },
@@ -45,21 +43,18 @@ export async function verifyLoginOtpAction(phone: string, code: string) {
       await setAuthTokens(res.data.tokens, res.data?.refreshTtlMs);
     }
 
-    // The API also sets a kj_auth hint cookie so the storefront can detect the
-    // session without waiting for the next full-page navigation. Mirror that
-    // hint here so the client hasSessionHint() returns true immediately after
-    // OTP verification — no manual refresh required.
-    if (res.data?.kjAuth) {
-      const cookieStore = await cookies();
-      cookieStore.set('kj_auth', res.data.kjAuth, {
-        httpOnly: false,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 60 * 60, // 1 hour — long enough to survive the next couple of navigations
-      });
-    }
-
+    // The JS-readable `kj_auth` hint is set by setAuthTokens above, with the
+    // session's real TTL. There used to be a second block here that re-set it
+    // from `res.data.kjAuth` with a 1-hour maxAge, commented as being what makes
+    // the no-refresh flow work. It never ran — the API returns no `kjAuth`
+    // field — and had it ever returned anything other than the literal "1",
+    // it would have *broken* hasSessionHint(), which compares against "1", and
+    // capped a 30-day session's hint at an hour.
+    //
+    // Writing the cookie is only half of it: `useAuth` reads the hint into React
+    // state, so a caller that has just signed in must also call
+    // `clientAuth.notifyAuthChange()` for the session to propagate without a
+    // page refresh. See CheckoutAuthInline.tsx and LoginForm.tsx.
     return { success: true as const, user: res.data?.user, tokens: res.data?.tokens };
   } catch (err: unknown) {
     const response = isRecord(err) ? err.response : undefined;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,91 +12,13 @@ import { sendOtpAction, verifyLoginOtpAction, resendOtpAction } from '@/app/acti
 import { useQueryClient } from '@tanstack/react-query';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
-
-interface OtpStepProps {
-  phone: string;
-  onVerify: (code: string) => Promise<void>;
-  onResend: () => Promise<void>;
-  resendDisabled: boolean;
-  resendCountdown: number;
-  loading: boolean;
-  error: string;
-  requestId: string;
-}
-
-function OtpStep({ phone, onVerify, onResend, resendDisabled, resendCountdown, loading, error, requestId }: OtpStepProps) {
-  const [code, setCode] = useState('');
-  const [verifying, setVerifying] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (code.length === 6 && !verifying) {
-      setVerifying(true);
-      onVerify(code).catch(() => setVerifying(false));
-    }
-  }, [code, verifying, onVerify]);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value.replace(/\D/g, '').slice(0, 6);
-    setCode(val);
-  };
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <Input
-          ref={inputRef}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="one-time-code"
-          placeholder="123456"
-          value={code}
-          onChange={handleChange}
-          maxLength={6}
-          disabled={loading || verifying}
-          className="text-center text-2xl tracking-widest"
-        />
-        {verifying && (
-          <p className="text-sm text-muted-foreground text-center mt-2">Verifying...</p>
-        )}
-      </div>
-      {error && <p className="text-sm text-destructive text-center">{error}</p>}
-      <div className="flex flex-col gap-2 text-center text-sm">
-        {resendCountdown > 0 ? (
-          <p className="text-muted-foreground">
-            Resend code in {Math.floor(resendCountdown / 60)}:{String(resendCountdown % 60).padStart(2, '0')}
-          </p>
-        ) : (
-          <button
-            type="button"
-            className="text-joy-700 underline underline-offset-4"
-            onClick={onResend}
-            disabled={resendDisabled || loading}
-          >
-            Resend code
-          </button>
-        )}
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground"
-          onClick={() => setCode('')}
-          disabled={loading || verifying}
-        >
-          Change mobile number
-        </button>
-      </div>
-    </div>
-  );
-}
+import { OtpField } from '@/components/auth/OtpField';
 
 const phoneSchema = z.object({
   phone: z.string().min(10, 'Please enter a valid mobile number'),
 });
+
+const RESEND_SECONDS = 30;
 
 export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () => void }) {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
@@ -104,14 +26,12 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [resendCountdown, setResendCountdown] = useState(0);
-  const [requestId, setRequestId] = useState('');
+  const [otpResetSignal, setOtpResetSignal] = useState(0);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (resendCountdown > 0) {
-      timer = setTimeout(() => setResendCountdown(resendCountdown - 1), 1000);
-    }
+    if (resendCountdown <= 0) return;
+    const timer = setTimeout(() => setResendCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendCountdown]);
 
@@ -123,45 +43,81 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
   const onSubmitPhone = async (values: { phone: string }) => {
     setLoading(true);
     setError('');
-    setResendCountdown(30);
     const res = await sendOtpAction(values.phone);
     setLoading(false);
     if (res.success) {
       setPhone(values.phone);
-      setRequestId(res.requestId ?? '');
       setStep('otp');
+      setResendCountdown(RESEND_SECONDS);
     } else {
       setError(res.error || 'Failed to send OTP');
-      setResendCountdown(0);
     }
   };
 
-  const handleVerify = async (code: string) => {
+  /**
+   * Authentication, then — separately — cart adoption.
+   *
+   * Resolving `true` is what lets OtpField show its success state, so the UI can
+   * never claim success the backend did not confirm, and can never hang: every
+   * path through here settles the promise.
+   *
+   * Two things this deliberately does NOT do:
+   *
+   * 1. It does not call the cart merge. It used to `fetch('/api/cart/merge')`,
+   *    which is not a route in this app (browser calls reach the API through
+   *    `/api/proxy/*`), so it 404'd on every sign-in. The merge now has exactly
+   *    one owner — the effect in `useAuth`, which fires once the `/me` query
+   *    confirms the session. Auth and cart merge therefore sit on separate
+   *    failure boundaries: a failed merge cannot fail a login.
+   *
+   * 2. It does not reload or navigate to pick up the new session. The server
+   *    action sets the `kj_auth` hint cookie, but `useAuth` keeps that in React
+   *    state read at mount, so nothing re-read it — `isAuthenticated` stayed
+   *    false, CheckoutShell kept rendering this card, and only a refresh
+   *    appeared to fix it. `notifyAuthChange()` broadcasts the change, every
+   *    `useAuth` consumer re-reads the cookie, the `/me` query switches from
+   *    disabled to enabled, and the session propagates in-place.
+   */
+  const handleVerify = useCallback(async (code: string): Promise<boolean> => {
+    setError('');
+    const res = await verifyLoginOtpAction(phone, code);
+
+    if (!res.success) {
+      setError(res.error || 'Invalid verification code');
+      return false;
+    }
+
+    // Session cookies are set by the Server Action above; tell the client.
+    clientAuth.notifyAuthChange();
+
+    // Enable and settle the /me query so `isAuthenticated` is true — and the
+    // merge trigger in useAuth has a userId — before we hand control back.
+    await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    await queryClient.refetchQueries({ queryKey: queryKeys.me, exact: true });
+
+    onAuthenticated();
+    return true;
+  }, [phone, queryClient, onAuthenticated]);
+
+  const handleResend = useCallback(async () => {
+    if (resendCountdown > 0 || loading) return;
     setLoading(true);
     setError('');
-    setResendCountdown(0);
-    const res = await verifyLoginOtpAction(phone, code);
-    if (res.success && res.tokens) {
-      const guestId = clientAuth.getGuestId();
-      if (guestId) {
-        // Merge guest cart with authenticated cart
-        await fetch('/api/cart/merge', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${(res.tokens as { accessToken: string }).accessToken}`,
-          },
-          body: JSON.stringify({ guestId }),
-        }).catch(() => {});
-      }
-      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-      setLoading(false);
-      onAuthenticated();
+    const res = await resendOtpAction(phone);
+    setLoading(false);
+    if (res.success) {
+      setResendCountdown(RESEND_SECONDS);
+      setOtpResetSignal((n) => n + 1);
     } else {
-      setLoading(false);
-      setError(res.error || 'Invalid verification code');
+      setError(res.error || 'Failed to resend OTP');
     }
+  }, [phone, resendCountdown, loading]);
+
+  const backToPhone = () => {
+    setStep('phone');
+    setError('');
+    setResendCountdown(0);
+    setOtpResetSignal((n) => n + 1);
   };
 
   const displayPhone = phone.length >= 10
@@ -190,6 +146,7 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
                 <Input
                   id="phone"
                   type="tel"
+                  autoComplete="tel"
                   placeholder="9876543210"
                   {...form.register('phone')}
                   className="rounded-l-none"
@@ -207,24 +164,38 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
             </Button>
           </form>
         ) : (
-          <OtpStep
-            phone={phone}
-            onVerify={handleVerify}
-            onResend={async () => {
-              const res = await resendOtpAction(phone);
-              if (res.success) {
-                setResendCountdown(30);
-                setError('');
-              } else {
-                setError(res.error || 'Failed to resend OTP');
-              }
-            }}
-            resendDisabled={resendCountdown > 0}
-            resendCountdown={resendCountdown}
-            loading={loading}
-            error={error}
-            requestId={requestId}
-          />
+          <div className="space-y-6">
+            <OtpField
+              onComplete={handleVerify}
+              error={error || null}
+              resetSignal={otpResetSignal}
+              disabled={loading}
+            />
+            <div className="flex flex-col gap-2 text-center text-sm">
+              {resendCountdown > 0 ? (
+                <p className="text-muted-foreground">
+                  Resend code in {Math.floor(resendCountdown / 60)}:{String(resendCountdown % 60).padStart(2, '0')}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className="text-joy-700 underline underline-offset-4"
+                  onClick={handleResend}
+                  disabled={loading}
+                >
+                  Resend code
+                </button>
+              )}
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={backToPhone}
+                disabled={loading}
+              >
+                Change mobile number
+              </button>
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>

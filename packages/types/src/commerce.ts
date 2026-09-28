@@ -271,3 +271,44 @@ export interface PincodeLookup {
   state: string;
   district: string | null;
 }
+
+/**
+ * Guest → authenticated cart merge.
+ *
+ * `POST /cart/merge` keeps returning the canonical `Cart` it always returned —
+ * every existing consumer (web `cartApi.merge`, mobile `cartApi.merge`) reads
+ * only `Cart` fields and is unaffected. `merge` is additive: it reports what
+ * the server had to drop or clamp so the storefront can tell the shopper
+ * instead of silently losing a line.
+ */
+export type CartMergeRemovedReason =
+  | 'product_inactive'
+  | 'product_unpublished'
+  | 'variant_unavailable'
+  | 'out_of_stock';
+
+export interface CartMergeRemovedItem {
+  variantId: string;
+  requestedQuantity: number;
+  reason: CartMergeRemovedReason;
+}
+
+export interface CartMergeAdjustedItem {
+  variantId: string;
+  requestedQuantity: number;
+  /** What the line actually holds after merging and clamping. */
+  finalQuantity: number;
+  reason: 'limited_stock' | 'max_quantity';
+}
+
+export interface CartMergeSummary {
+  /** False when there was nothing to merge — no guest cart, or already merged. */
+  merged: boolean;
+  mergedItemCount: number;
+  mergedSavedCount: number;
+  removedItems: CartMergeRemovedItem[];
+  adjustedItems: CartMergeAdjustedItem[];
+  couponPromoted: boolean;
+}
+
+export type CartMergeResult = Cart & { merge: CartMergeSummary };
