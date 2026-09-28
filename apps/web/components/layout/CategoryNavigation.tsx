@@ -31,7 +31,7 @@ type DesktopMenus = ComponentType<{ categories: CategoryNode[] }>;
  *   ≥lg  yellow brand bar with All-Categories + hoverable category menus
  *   <lg  quiet white strip of horizontally scrollable category chips
  */
-export function CategoryNavigation({ categories = [] }: { categories?: CategoryNode[] }) {
+export function CategoryNavigation({ categories = [], showOnMobile = true }: { categories?: CategoryNode[]; showOnMobile?: boolean }) {
   const pathname = usePathname();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [Menus, setMenus] = useState<DesktopMenus | null>(null);
@@ -67,30 +67,32 @@ export function CategoryNavigation({ categories = [] }: { categories?: CategoryN
       </div>
 
       {/* ── Mobile / tablet ─────────────────────────────────────── */}
-      <div className="border-b border-mp-border bg-white lg:hidden">
-        <ul className="mp-scroll-hidden flex items-stretch gap-1 overflow-x-auto overflow-y-hidden px-3 py-1.5">
-          {categories.map((category) => {
-            const href = `/categories/${category.slug}`;
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <li key={category.id} className="shrink-0">
-                <Link
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'inline-flex h-10 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-                    active
-                      ? 'border-surface-ink bg-surface-ink text-white'
-                      : 'border-surface-ink/12 bg-white text-surface-ink',
-                  )}
-                >
-                  {category.name}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {showOnMobile && (
+        <div className="border-b border-mp-border bg-white lg:hidden">
+          <ul className="mp-scroll-hidden flex items-stretch gap-1 overflow-x-auto overflow-y-hidden px-3 py-1.5">
+            {categories.map((category) => {
+              const href = `/categories/${category.slug}`;
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <li key={category.id} className="shrink-0">
+                  <Link
+                    href={href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex h-10 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
+                      active
+                        ? 'border-surface-ink bg-surface-ink text-white'
+                        : 'border-surface-ink/12 bg-white text-surface-ink',
+                    )}
+                  >
+                    {category.name}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </nav>
   );
 }

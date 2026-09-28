@@ -69,7 +69,12 @@ export function Header({ categories = [] }: { categories?: CategoryNode[] }) {
       <div className="sticky top-0 z-sticky">
         <HeaderDesktop />
         {isHomepage ? <HeaderMobileSearchBar /> : <MobileInnerHeader />}
-        {isHomepage && <CategoryNavigation categories={categories} />}
+        {(isHomepage || pathname.startsWith('/categories')) && (
+          <CategoryNavigation
+            categories={categories}
+            showOnMobile={isHomepage}
+          />
+        )}
       </div>
 
       {/* Trust strip — below the sticky group, so it scrolls away and does
