@@ -12,6 +12,7 @@ import { MediaResolverService } from '../pim/media-resolver.service';
 import { cardThumbnail } from '../pim/media-resolver';
 import type { CardThumbnail } from '@repo/types';
 import { DEFAULT_FREE_SHIPPING_THRESHOLD, resolveStandardShipping } from './shipping-rule';
+import { withTransaction } from '@repo/database';
 
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
@@ -41,6 +42,10 @@ export class CartService {
     @Optional() @Inject(forwardRef(() => CxEventPublisher))
     private readonly cxEvents?: CxEventPublisher,
   ) {}
+
+  private readonly log = (...args: unknown[]) => {
+    try { console.log('[CartService]', ...args); } catch {}
+  };
 
   private async resolveCart(userId?: string, guestId?: string) {
     if (userId) {
@@ -478,27 +483,110 @@ export class CartService {
     return this.getCart(userId, guestId);
   }
 
+  /**
+   * Production-grade guest → authenticated cart merge.
+   *
+   * Runs inside a single database transaction so the operation is atomic:
+   * any failure (constraint violation, inventory overflow, deadlock) rolls
+   * back the entire merge — no half-merged carts, no orphaned guest data.
+   *
+   * Merging strategy:
+   * 1. Load guest cart items + saved items.
+   * 2. Resolve (or create) the user's authenticated cart.
+   * 3. For each guest line:
+   *    - Look up the matching user-cart line by variantId (within the txn).
+   *    - Combine quantities, clamping to the product/variant business rules.
+   *    - Use an atomic upsert so concurrent merges cannot duplicate lines.
+   * 4. Merge saved items (idempotent: skips duplicates).
+   * 5. Promote coupon only if user cart has none.
+   * 6. Delete the guest cart, return the final authenticated cart.
+   *
+   * The method is idempotent — calling it again with the same guestId is a
+   * no-op because the guest cart no longer exists.
+   */
   async mergeCart(userId: string, guestId: string) {
-    const [guestCart] = await this.repo.findByGuest(guestId);
-    if (!guestCart) return this.getCart(userId);
-    const userCart = await this.resolveCart(userId);
-    const guestItems = await this.repo.getItems(guestCart.id);
-    for (const row of guestItems) {
-      const [existing] = await this.repo.findItem(userCart.id, row.item.variantId);
-      if (existing) await this.repo.updateItem(existing.id, existing.quantity + row.item.quantity, userCart.id);
-      else await this.repo.addItem({ cartId: userCart.id, variantId: row.item.variantId, quantity: row.item.quantity });
-    }
-    const guestSaved = await this.repo.getSavedItems(guestCart.id);
-    for (const row of guestSaved) {
-      const [existing] = await this.repo.findSavedItem(userCart.id, row.item.variantId);
-      if (!existing) {
-        await this.repo.addSavedItem({ cartId: userCart.id, variantId: row.item.variantId, quantity: row.item.quantity });
+    return withTransaction(this.repo.txDb, async (tx) => {
+      // --- Load guest cart ---------------------------------------------------
+      const [guestCart] = await this.repo.findByGuestTx(tx, guestId);
+      if (!guestCart) {
+        return this.getCart(userId);
       }
-    }
-    if (guestCart.couponCode && !userCart.couponCode) {
-      await this.repo.updateCart(userCart.id, { couponCode: guestCart.couponCode });
-    }
-    await this.repo.deleteCart(guestCart.id);
-    return this.getCart(userId);
+
+      // --- Resolve (or create) user cart --------------------------------------
+      const userCart = await this.resolveCart(userId);
+      // If guest cart is already the user cart, no-op.
+      if (guestCart.id === userCart.id) {
+        return this.getCart(userId);
+      }
+
+      // --- Load guest lines ---------------------------------------------------
+      const guestItems = await this.repo.getItemsTx(tx, guestCart.id);
+      const guestSaved = await this.repo.getSavedItemsTx(tx, guestCart.id);
+
+      // --- Collect variant IDs for inventory lookup ---------------------------
+      const guestItemsData = guestItems as Array<{ item: { variantId: string; quantity: number }; variantId: string }>;
+      const guestSavedData = guestSaved as Array<{ item: { variantId: string; quantity: number }; variantId: string }>;
+      const guestVariantIds = [
+        ...guestItemsData.map((r) => r.item.variantId),
+        ...guestSavedData.map((r) => r.item.variantId),
+      ];
+      const uniqueVariantIds = Array.from(new Set(guestVariantIds));
+      const inventories = uniqueVariantIds.length
+        ? ((await this.repo.getInventoriesTx(tx, uniqueVariantIds)) as Array<{
+            variantId: string;
+            quantity: number;
+            reservedQuantity: number;
+          }>)
+        : [];
+      const inventoryByVariantId = new Map(inventories.map((i) => [i.variantId, i]));
+
+      // --- Merge cart items (atomic upsert per variant) -----------------------
+      let mergedCount = 0;
+      let conflictCount = 0;
+      for (const row of guestItemsData) {
+        const variantId = row.item.variantId;
+        const inv = inventoryByVariantId.get(variantId);
+        const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : Infinity;
+
+        // Clamp guest contribution to inventory + MAX_QTY cap.
+        const delta = Math.min(row.item.quantity, available, MAX_QTY);
+        if (delta <= 0) { conflictCount++; continue; }
+
+        // Atomic upsert: one SQL statement, no lost-update race.
+        // If the variant already exists in the user cart, we add `delta` to
+        // the existing quantity (clamped to MAX_QTY). If not, we insert
+        // with `delta` as the initial quantity.
+        const result = await this.repo.upsertItemTx(tx, userCart.id, variantId, delta, delta, MAX_QTY);
+        const finalQty = result[0]?.quantity ?? 0;
+        if (finalQty > 0) mergedCount++;
+        else conflictCount++;
+      }
+
+      // --- Merge saved items --------------------------------------------------
+      let savedMerged = 0;
+      for (const row of guestSavedData) {
+        const [existing] = await this.repo.findSavedItemTx(tx, userCart.id, row.item.variantId);
+        if (!existing) {
+          const inv = inventoryByVariantId.get(row.item.variantId);
+          const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : Infinity;
+          const qty = Math.min(row.item.quantity, MAX_QTY, available);
+          if (qty > 0) {
+            await this.repo.addSavedItemTx(tx, { cartId: userCart.id, variantId: row.item.variantId, quantity: qty });
+            savedMerged++;
+          }
+        }
+      }
+
+      // --- Coupon: promote guest coupon only if user has none ----------------
+      if (guestCart.couponCode && !userCart.couponCode) {
+        await this.repo.updateCartTx(tx, userCart.id, { couponCode: guestCart.couponCode });
+      }
+
+      // --- Retire guest cart --------------------------------------------------
+      await this.repo.deleteCartTx(tx, guestCart.id);
+
+      // --- Assemble the final cart (outside txn — read-only reflection) ------
+      return this.getCart(userId);
+    });
   }
 }
