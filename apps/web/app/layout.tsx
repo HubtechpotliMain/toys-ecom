@@ -64,10 +64,10 @@ export const metadata: Metadata = {
   manifest: BRAND_LOGO_PATHS.manifest,
   icons: {
     icon: [
-      { url: BRAND_LOGO_PATHS.favicon, sizes: '32x32' },
-      { url: BRAND_LOGO_PATHS.png, type: 'image/png', sizes: '728x342' },
+      { url: '/branding/favicon-v2.ico', sizes: '32x32' },
+      { url: '/branding/icon-192x192-v2.png', type: 'image/png', sizes: '728x342' },
     ],
-    apple: [{ url: BRAND_LOGO_PATHS.appleTouchIcon, sizes: '180x180', type: 'image/png' }],
+    apple: [{ url: '/branding/apple-touch-icon-v2.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
     type: 'website',
@@ -93,11 +93,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
-        <link rel="icon" href="/branding/favicon.ico?v=2" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/branding/icon-192x192.png?v=2" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/branding/icon-32x32.png?v=2" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/branding/icon-16x16.png?v=2" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon.png?v=2" />
+        <link rel="icon" href="/branding/favicon-v2.ico" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/branding/icon-192x192-v2.png" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/branding/icon-32x32-v2.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/branding/icon-16x16-v2.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon-v2.png" />
         <JsonLd data={homepageGraphJsonLd()} />
       </head>
       <body

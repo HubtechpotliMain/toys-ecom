@@ -8,19 +8,19 @@
   "theme_color": "#E85D04",
   "icons": [
     {
-      "src": "/branding/icon-192x192.png?v=2",
+      "src": "/branding/icon-192x192-v2.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/branding/icon-512x512.png?v=2",
+      "src": "/branding/icon-512x512-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/branding/icon-512x512.png?v=2",
+      "src": "/branding/icon-512x512-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
