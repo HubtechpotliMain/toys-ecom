@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: BRAND_LOGO_PATHS.favicon, sizes: '32x32' },
-      { url: BRAND_LOGO_PATHS.png, type: 'image/png', sizes: '1774x887' },
+      { url: BRAND_LOGO_PATHS.png, type: 'image/png', sizes: '728x342' },
     ],
     apple: [{ url: BRAND_LOGO_PATHS.appleTouchIcon, sizes: '180x180', type: 'image/png' }],
   },
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
     title: 'Khilona Junction | Premium Toys for Every Age',
     description:
       "India's premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
-    images: [{ url: BRAND_LOGO_PATHS.ogImage, width: 1774, height: 887, alt: 'Khilona Junction' }],
+    images: [{ url: BRAND_LOGO_PATHS.ogImage, width: 1200, height: 564, alt: 'Khilona Junction' }],
   },
   twitter: {
     card: 'summary_large_image',

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   // Belt and braces with app/robots.ts: never index the admin panel.
   robots: { index: false, follow: false, nocache: true },
   icons: {
-    icon: [{ url: '/favicon.png', type: 'image/png' }],
+    icon: [{ url: '/favicon.ico', type: 'image/x-icon' }],
     apple: [{ url: '/logo.png', type: 'image/png' }],
   },
 };

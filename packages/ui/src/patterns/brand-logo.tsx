@@ -9,7 +9,7 @@ type BrandLogoProps = {
 };
 
 export function BrandLogo({
-  src = '/logo.png',
+  src = '/branding/logo.png',
   alt = 'Khilona Junction',
   className,
   variant = 'full',

@@ -17,7 +17,7 @@ export class SchemaEngineService {
       url: SITE,
       logo: {
         '@type': 'ImageObject',
-        url: `${SITE}/logo.png`,
+        url: `${SITE}/branding/logo.png`,
       },
       sameAs: [],
       contactPoint: {
@@ -213,7 +213,7 @@ export class SchemaEngineService {
       publisher: {
         '@type': 'Organization',
         name: SITE_NAME,
-        logo: { '@type': 'ImageObject', url: `${SITE}/logo.png` },
+        logo: { '@type': 'ImageObject', url: `${SITE}/branding/logo.png` },
       },
       mainEntityOfPage: { '@type': 'WebPage', '@id': abs(`/blog/${data.slug}`) },
     };

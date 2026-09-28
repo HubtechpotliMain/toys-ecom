@@ -14,10 +14,10 @@ export const BRAND_LOGO_PATHS = {
   ogImage: '/branding/logo-og.png',
 } as const;
 
-/** Intrinsic dimensions of logo-og.png (1200×566) — the header logo files are 480×226 */
+/** Intrinsic dimensions of logo-og.png (1200×564) — the header logo files are 728×342 */
 export const BRAND_LOGO_INTRINSIC = {
   width: 1200,
-  height: 566,
+  height: 564,
 } as const;
 
 const ASPECT = BRAND_LOGO_INTRINSIC.width / BRAND_LOGO_INTRINSIC.height;
