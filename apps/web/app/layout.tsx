@@ -93,6 +93,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
+        <link rel="icon" href="/branding/favicon.ico?v=2" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/branding/icon-192x192.png?v=2" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/branding/icon-32x32.png?v=2" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/branding/icon-16x16.png?v=2" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon.png?v=2" />
         <JsonLd data={homepageGraphJsonLd()} />
       </head>
       <body
