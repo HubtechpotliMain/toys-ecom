@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { OptionalAuth, Public } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
@@ -8,7 +8,7 @@ import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-valid
 
 class AddCartDto { @IsUUID() variantId!: string; @IsInt() @Min(1) quantity!: number; }
 class UpdateCartDto { @IsInt() @Min(1) quantity!: number; }
-class MergeCartDto { @IsString() guestId!: string; }
+class MergeCartDto { @IsOptional() @IsString() guestId?: string; }
 class CouponDto { @IsString() code!: string; }
 class CartMetaDto {
   @IsOptional() @IsString() giftMessage?: string;
@@ -88,7 +88,26 @@ export class CartController {
     return this.cart.updateMeta(dto, user?.sub, guestId);
   }
 
-  @ApiBearerAuth() @Post('merge') merge(@CurrentUser() user: JwtPayload, @Body() dto: MergeCartDto) {
-    return this.cart.mergeCart(user.sub, dto.guestId);
+  /**
+   * Guest cart adoption. Not `@OptionalAuth` — the global JwtAuthGuard applies,
+   * so the owning user is always the authenticated subject and is never read
+   * from the request body.
+   *
+   * The guest cart is identified by the `X-Guest-Id` the web proxy sets from the
+   * caller's own `guest_id` cookie, in preference to `body.guestId`. A guest id
+   * is a bearer capability over an anonymous cart: taking it from the header
+   * means a signed-in caller can only adopt the guest cart belonging to their
+   * own browser, instead of naming an arbitrary one. The body remains accepted
+   * as a fallback for the mobile client, which has no cookie jar and sends the
+   * id it generated itself.
+   */
+  @ApiBearerAuth() @Post('merge') merge(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: MergeCartDto,
+    @GuestId() guestId?: string,
+  ) {
+    const resolved = guestId ?? dto.guestId;
+    if (!resolved) throw new BadRequestException('A guest id is required to merge a cart');
+    return this.cart.mergeCart(user.sub, resolved);
   }
 }

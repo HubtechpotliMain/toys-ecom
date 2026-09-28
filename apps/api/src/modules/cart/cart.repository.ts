@@ -10,6 +10,7 @@ import {
   productImages,
   productVariants,
   products,
+  type DbTransaction,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -141,6 +142,27 @@ export class CartRepository {
 
   findByGuestTx(tx: any, guestId: string) {
     return tx.select().from(carts).where(eq(carts.guestId, guestId)).limit(1);
+  }
+
+  /**
+   * Row-locking guest lookup — the idempotency primitive for mergeCart.
+   *
+   * Two concurrent merges (double-submit, two tabs, a retry after a proxy
+   * timeout) both used to read the same guest cart and both add its
+   * quantities, doubling the shopper's cart. FOR UPDATE serialises them: the
+   * second transaction blocks here until the first commits, and by then the
+   * guest cart row is deleted, so the second sees nothing and no-ops.
+   */
+  lockByGuestTx(tx: DbTransaction, guestId: string) {
+    return tx.select().from(carts).where(eq(carts.guestId, guestId)).limit(1).for('update');
+  }
+
+  findByUserTx(tx: DbTransaction, userId: string) {
+    return tx.select().from(carts).where(eq(carts.userId, userId)).limit(1);
+  }
+
+  createTx(tx: DbTransaction, d: typeof carts.$inferInsert) {
+    return tx.insert(carts).values(d).returning();
   }
 
   getItemsTx(tx: any, cartId: string) {

@@ -5,7 +5,7 @@ import { authApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { mergeGuestCart } from '@/lib/cart-merge';
+import { mergeGuestCartOnce, resetCartMergeState } from '@/lib/cart-merge';
 
 const AUTH_STATE_EVENT = 'kj-auth-state-change';
 
@@ -13,7 +13,6 @@ export function useAuth() {
   const queryClient = useQueryClient();
   const [hasHydrated, setHasHydrated] = useState(false);
   const [hasSessionHint, setHasSessionHint] = useState(false);
-  const mergeAttemptedRef = useRef(false);
   const currentUserIdRef = useRef<string | null>(null);
 
   const refreshSessionHint = useCallback(() => {
@@ -51,38 +50,41 @@ export function useAuth() {
   const isAuthenticated = hasHydrated && (hasSessionHint || !!query.data);
   const userId = query.data?.id ?? null;
 
-  // Trigger merge exactly once per user session: when we first learn the user's
-  // ID and they were previously a guest (had a guestId cookie).
+  // The storefront's single cart-merge trigger: the moment we know who the user
+  // is, adopt this browser's guest cart.
+  //
+  // The gate lives in lib/cart-merge.ts, not in a ref here. This hook is
+  // instantiated by 19 components, so a per-hook ref gated nothing — every
+  // mounted consumer fired its own merge on the same sign-in.
+  //
+  // It runs off `userId` (from the confirmed /me response) rather than off the
+  // verify call, so it cannot start before the session is real. Merge failure is
+  // deliberately not surfaced as an auth failure — see cart-merge.ts.
   useEffect(() => {
     if (!userId || !isAuthenticated) return;
-    if (mergeAttemptedRef.current) return;
-    // Re-run if user ID actually changed (edge case: rapid account switch).
     if (currentUserIdRef.current === userId) return;
     currentUserIdRef.current = userId;
 
-    mergeAttemptedRef.current = true;
-    const guestId = clientAuth.getGuestId();
-    if (!guestId) return;
+    let cancelled = false;
+    mergeGuestCartOnce(userId).then((outcome) => {
+      if (cancelled) return;
+      // Only the merged case changed server state worth re-reading.
+      if (outcome.status === 'merged') {
+        queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+      }
+    });
 
-    // Defer so session cookies are definitely written before the call.
-    const timer = setTimeout(() => {
-      mergeGuestCart(guestId).then((mergedCart) => {
-        if (mergedCart) {
-          queryClient.invalidateQueries({ queryKey: queryKeys.cart });
-        }
-      }).catch(() => {
-        // Non-fatal: cart query refetches on its own schedule.
-      });
-    }, 0);
-
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+    };
   }, [userId, isAuthenticated, queryClient]);
 
-  // Reset merge gate when the user logs out.
+  // Reset the merge gate when the user signs out, so the next account in this
+  // tab adopts its own guest cart.
   useEffect(() => {
     if (!isAuthenticated && hasHydrated) {
-      mergeAttemptedRef.current = false;
       currentUserIdRef.current = null;
+      resetCartMergeState();
     }
   }, [isAuthenticated, hasHydrated]);
 

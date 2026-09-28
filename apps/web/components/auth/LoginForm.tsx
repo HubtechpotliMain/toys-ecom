@@ -17,15 +17,13 @@ import { queryKeys } from '@/lib/query-keys';
 import { useQueryClient } from '@tanstack/react-query';
 import { sendOtpAction, verifyLoginOtpAction } from '@/app/actions/auth';
 import { clientAuth } from '@/lib/auth-client';
+import { OtpField } from '@/components/auth/OtpField';
 
 const phoneSchema = z.object({
   phone: z.string().min(10, 'Please enter a valid mobile number'),
 });
 
-const otpSchema = z.object({ code: z.string().length(6, 'OTP must be 6 digits') });
-
 type PhoneInput = z.infer<typeof phoneSchema>;
-type OtpInput = z.infer<typeof otpSchema>;
 
 export function LoginForm() {
   const router = useRouter();
@@ -41,6 +39,8 @@ export function LoginForm() {
   const [focused, setFocused] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
   const [celebrating, setCelebrating] = useState(false);
+  /** Bumped to clear the OTP cells after a resend or a number change. */
+  const [otpResetSignal, setOtpResetSignal] = useState(0);
 
   const phoneSubmitLock = useRef(false);
   const otpSubmitLock = useRef(false);
@@ -50,12 +50,6 @@ export function LoginForm() {
     handleSubmit: handlePhoneSubmit,
     formState: { errors: phoneErrors, isSubmitting: isPhoneSubmitting },
   } = useForm<PhoneInput>({ resolver: zodResolver(phoneSchema) });
-
-  const {
-    register: registerOtp,
-    handleSubmit: handleOtpSubmit,
-    formState: { errors: otpErrors, isSubmitting: isOtpSubmitting },
-  } = useForm<OtpInput>({ resolver: zodResolver(otpSchema) });
 
   const phoneField = registerPhone('phone');
 
@@ -83,37 +77,45 @@ export function LoginForm() {
     }
   };
 
-  const onOtpSubmit = async (data: OtpInput) => {
-    if (otpSubmitLock.current) return;
+/**
+   * Resolves true only once the backend has confirmed the code, so OtpField's
+   * success state always reflects the real result.
+   *
+   * The guest *cart* merge is not called from here. It has a single owner — the
+   * effect in useAuth, via lib/cart-merge.ts — which fires as soon as the /me
+   * query below confirms the session. That keeps authentication and cart merge
+   * on separate failure boundaries, and stops the login page and useAuth racing
+   * two merges against the same guest cart.
+   */
+  const handleVerify = async (code: string): Promise<boolean> => {
+    if (otpSubmitLock.current) return false;
     otpSubmitLock.current = true;
     setError(null);
     try {
-      await onOtpSubmitInner(data);
-    } finally {
-      otpSubmitLock.current = false;
-    }
-  };
+      const res = await verifyLoginOtpAction(phone, code);
+      if (!res.success) {
+        setError(res.error || 'Invalid OTP');
+        return false;
+      }
 
-  const onOtpSubmitInner = async (data: OtpInput) => {
-    const res = await verifyLoginOtpAction(phone, data.code);
-    if (res.success) {
+      // Session cookies are set by the Server Action; tell every auth consumer
+      // so the /me query flips from disabled to enabled.
+      clientAuth.notifyAuthChange();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      await queryClient.refetchQueries({ queryKey: queryKeys.me, exact: true });
+
+      // Wishlist only; see commerce-merge.ts. Never allowed to fail the sign-in.
       if (res.tokens) {
         clientAuth.setGuestId(clientAuth.ensureGuestId());
-        await mergeCommerceOnLogin((res.tokens as { accessToken: string }).accessToken);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+        await mergeCommerceOnLogin((res.tokens as { accessToken: string }).accessToken).catch(() => {});
         await queryClient.invalidateQueries({ queryKey: queryKeys.wishlist });
       }
 
-      // Notify all auth consumers that the session has changed.
-      clientAuth.notifyAuthChange();
-
-      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
-      // Wait for the /me query to refetch and confirm auth state before redirecting.
-      await queryClient.refetchQueries({ queryKey: queryKeys.me, exact: true });
       setCelebrating(true);
       router.push(redirect);
-    } else {
-      setError(res.error || 'Invalid OTP');
+      return true;
+    } finally {
+      otpSubmitLock.current = false;
     }
   };
 
@@ -123,7 +125,7 @@ export function LoginForm() {
 
   const mascotState: MascotState = celebrating
     ? 'success'
-    : isPhoneSubmitting || isOtpSubmitting
+    : isPhoneSubmitting
       ? 'loading'
       : error
         ? 'error'
@@ -204,49 +206,39 @@ export function LoginForm() {
           )}
 
           {step === 'otp' && (
-            <form
-              onSubmit={handleOtpSubmit(onOtpSubmit)}
-              className="space-y-4"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="code">Verification Code</Label>
-                <Input
-                  id="code"
-                  type="text"
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  maxLength={6}
-                  {...registerOtp('code')}
-                  placeholder="123456"
-                  className="text-center tracking-widest text-lg"
-                />
-                {otpErrors.code && (
-                  <p className="text-sm text-destructive">{otpErrors.code.message}</p>
-                )}
-              </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="w-full" disabled={isOtpSubmitting}>
-                {isOtpSubmitting ? 'Verifying...' : 'Verify & Sign In'}
-              </Button>
+            <div className="space-y-4">
+              <OtpField
+                onComplete={handleVerify}
+                error={error}
+                resetSignal={otpResetSignal}
+                disabled={isPhoneSubmitting}
+              />
 
               <div className="flex flex-col items-center gap-2 mt-4 text-sm">
                 <button
                   type="button"
-                  onClick={() => setStep('phone')}
+                  onClick={() => {
+                    setStep('phone');
+                    setError(null);
+                    setOtpResetSignal((n) => n + 1);
+                  }}
                   className="text-muted-foreground hover:text-foreground underline underline-offset-4"
                 >
                   Change mobile number
                 </button>
                 <button
                   type="button"
-                  onClick={() => onPhoneSubmit({ phone })}
+                  onClick={() => {
+                    setOtpResetSignal((n) => n + 1);
+                    void onPhoneSubmit({ phone });
+                  }}
                   disabled={cooldown > 0 || isPhoneSubmitting}
                   className="text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
                 >
                   {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
                 </button>
               </div>
-            </form>
+            </div>
           )}
         </CardContent>
       </Card>

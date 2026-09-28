@@ -1,5 +1,16 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Inject, forwardRef, HttpException } from '@nestjs/common';
-import type { Cart, CartItem, CartPreviewInput, CartTotals, CheckoutView, SavedCartItem } from '@repo/types';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional, Inject, forwardRef, HttpException } from '@nestjs/common';
+import type {
+  Cart,
+  CartItem,
+  CartMergeAdjustedItem,
+  CartMergeRemovedItem,
+  CartMergeResult,
+  CartMergeSummary,
+  CartPreviewInput,
+  CartTotals,
+  CheckoutView,
+  SavedCartItem,
+} from '@repo/types';
 import type { CartLineItem } from '../marketing/marketing.constants';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
@@ -12,10 +23,22 @@ import { MediaResolverService } from '../pim/media-resolver.service';
 import { cardThumbnail } from '../pim/media-resolver';
 import type { CardThumbnail } from '@repo/types';
 import { DEFAULT_FREE_SHIPPING_THRESHOLD, resolveStandardShipping } from './shipping-rule';
-import { withTransaction } from '@repo/database';
+import { withTransaction, type DbTransaction } from '@repo/database';
 
 const GIFT_WRAP_FEE = 49;
 const MAX_QTY = 99;
+
+/**
+ * The shape mergeCart actually reads off a guest cart line. Both item queries
+ * (`getItemsTx`, `getSavedItemsTx`) inner-join variant → product, so these three
+ * are always present together; only the columns the merge rules consult are
+ * named here.
+ */
+type MergeSourceRow = {
+  item: { variantId: string; quantity: number };
+  variant: { isActive: boolean } | null;
+  product: { isActive: boolean; status: string; publishedAt: Date | null } | null;
+};
 const CART_ABANDON_DELAY_MS = 3600000; // 1 hour
 
 /** Human-readable reason a stored coupon stopped applying; never a driver/stack message. */
@@ -43,9 +66,8 @@ export class CartService {
     private readonly cxEvents?: CxEventPublisher,
   ) {}
 
-  private readonly log = (...args: unknown[]) => {
-    try { console.log('[CartService]', ...args); } catch {}
-  };
+  /** Dedicated context so the merge lifecycle is greppable as `[cart.merge]`. */
+  private readonly mergeLogger = new Logger('cart.merge');
 
   private async resolveCart(userId?: string, guestId?: string) {
     if (userId) {
@@ -484,109 +506,215 @@ export class CartService {
   }
 
   /**
-   * Production-grade guest → authenticated cart merge.
+   * Guest → authenticated cart merge.
    *
-   * Runs inside a single database transaction so the operation is atomic:
-   * any failure (constraint violation, inventory overflow, deadlock) rolls
-   * back the entire merge — no half-merged carts, no orphaned guest data.
+   * Contract: this is a *cart* operation with its own failure boundary. The
+   * caller is already authenticated by the time it runs — a merge that fails
+   * must never invalidate the session, and the client treats a rejection here
+   * as "cart unchanged", not "login failed".
    *
-   * Merging strategy:
-   * 1. Load guest cart items + saved items.
-   * 2. Resolve (or create) the user's authenticated cart.
-   * 3. For each guest line:
-   *    - Look up the matching user-cart line by variantId (within the txn).
-   *    - Combine quantities, clamping to the product/variant business rules.
-   *    - Use an atomic upsert so concurrent merges cannot duplicate lines.
-   * 4. Merge saved items (idempotent: skips duplicates).
-   * 5. Promote coupon only if user cart has none.
-   * 6. Delete the guest cart, return the final authenticated cart.
+   * Atomicity. Everything that writes runs inside one transaction through the
+   * `tx` handle. The previous version called `this.resolveCart()` and
+   * `this.getCart()` from inside the callback, and both of those go through
+   * `this.repo`, i.e. the *pooled* connection — not `tx`. Two consequences,
+   * both real: a user cart created by `resolveCart` survived a rollback, and
+   * the cart returned to the client was read on a connection that could not
+   * see the still-uncommitted merge, so a successful merge answered with the
+   * pre-merge cart. The read is now done after the transaction commits.
    *
-   * The method is idempotent — calling it again with the same guestId is a
-   * no-op because the guest cart no longer exists.
+   * Idempotency. `lockByGuestTx` takes a row lock on the guest cart. A second
+   * concurrent merge (double submit, two tabs, a retry after the proxy's 8s
+   * timeout) blocks there until the first commits, then finds the guest cart
+   * deleted and returns the canonical cart untouched. Quantities cannot double.
+   *
+   * Merge rule for a variant present on both sides: quantities are ADDED, then
+   * clamped to whichever is smaller of MAX_QTY and sellable inventory. Adding
+   * is what a shopper means by "keep what I picked"; clamping is what stock and
+   * the per-line cap allow. A line that clamps is reported as adjusted, a line
+   * that cannot be carried over at all is reported as removed — neither aborts
+   * the merge.
    */
-  async mergeCart(userId: string, guestId: string) {
-    return withTransaction(this.repo.txDb, async (tx) => {
-      // --- Load guest cart ---------------------------------------------------
-      const [guestCart] = await this.repo.findByGuestTx(tx, guestId);
-      if (!guestCart) {
-        return this.getCart(userId);
+  async mergeCart(userId: string, guestId: string): Promise<CartMergeResult> {
+    const startedAt = Date.now();
+    this.logMergeEvent('CART_MERGE_STARTED', { userId });
+
+    let summary: CartMergeSummary;
+    try {
+      summary = await withTransaction(this.repo.txDb, (tx) => this.mergeCartTx(tx, userId, guestId));
+    } catch (err) {
+      this.logMergeEvent('CART_MERGE_FAILED', {
+        userId,
+        durationMs: Date.now() - startedAt,
+        reason: err instanceof Error ? err.message : 'unknown',
+      });
+      throw err;
+    }
+
+    // Read the canonical cart only after the transaction has committed, so the
+    // response reflects what was actually persisted.
+    const cart = await this.getCart(userId);
+
+    this.logMergeEvent(
+      summary.removedItems.length > 0 || summary.adjustedItems.length > 0
+        ? 'CART_MERGE_PARTIAL'
+        : 'CART_MERGE_SUCCESS',
+      {
+        userId,
+        durationMs: Date.now() - startedAt,
+        merged: summary.mergedItemCount,
+        removed: summary.removedItems.length,
+        adjusted: summary.adjustedItems.length,
+        savedMerged: summary.mergedSavedCount,
+        noop: !summary.merged,
+      },
+    );
+
+    return { ...cart, merge: summary };
+  }
+
+  /** The transactional body of {@link mergeCart}. Every write here uses `tx`. */
+  private async mergeCartTx(tx: DbTransaction, userId: string, guestId: string): Promise<CartMergeSummary> {
+    const noop: CartMergeSummary = {
+      merged: false,
+      mergedItemCount: 0,
+      mergedSavedCount: 0,
+      removedItems: [],
+      adjustedItems: [],
+      couponPromoted: false,
+    };
+
+    // Serialises concurrent merges for this guest id; see the doc comment above.
+    const [guestCart] = await this.repo.lockByGuestTx(tx, guestId);
+    if (!guestCart) return noop;
+
+    // Resolve (or create) the user cart on the transaction, so a rollback
+    // cannot leave a stray empty cart behind.
+    const userCart = await this.resolveCartTx(tx, userId);
+    if (guestCart.id === userCart.id) return noop;
+
+    const guestItems = (await this.repo.getItemsTx(tx, guestCart.id)) as MergeSourceRow[];
+    const guestSaved = (await this.repo.getSavedItemsTx(tx, guestCart.id)) as MergeSourceRow[];
+
+    const variantIds = Array.from(new Set([...guestItems, ...guestSaved].map((r) => r.item.variantId)));
+    const inventories = (await this.repo.getInventoriesTx(tx, variantIds)) as Array<{
+      variantId: string;
+      quantity: number;
+      reservedQuantity: number;
+    }>;
+    const inventoryByVariantId = new Map(inventories.map((i) => [i.variantId, i]));
+
+    const removedItems: CartMergeRemovedItem[] = [];
+    const adjustedItems: CartMergeAdjustedItem[] = [];
+    let mergedItemCount = 0;
+
+    for (const row of guestItems) {
+      const variantId = row.item.variantId;
+      const requested = row.item.quantity;
+
+      // A variant whose product was unpublished, deactivated or archived while
+      // the guest was shopping must not silently reappear in a real cart. (A
+      // hard-deleted product or variant never reaches this loop at all: both
+      // item queries inner-join through variant to product.)
+      const unavailable = this.unavailableReason(row);
+      if (unavailable) {
+        removedItems.push({ variantId, requestedQuantity: requested, reason: unavailable });
+        continue;
       }
 
-      // --- Resolve (or create) user cart --------------------------------------
-      const userCart = await this.resolveCart(userId);
-      // If guest cart is already the user cart, no-op.
-      if (guestCart.id === userCart.id) {
-        return this.getCart(userId);
+      const inv = inventoryByVariantId.get(variantId);
+      const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : 0;
+      if (available <= 0) {
+        removedItems.push({ variantId, requestedQuantity: requested, reason: 'out_of_stock' });
+        continue;
       }
 
-      // --- Load guest lines ---------------------------------------------------
-      const guestItems = await this.repo.getItemsTx(tx, guestCart.id);
-      const guestSaved = await this.repo.getSavedItemsTx(tx, guestCart.id);
+      const cap = Math.min(MAX_QTY, available);
+      const delta = Math.min(requested, cap);
 
-      // --- Collect variant IDs for inventory lookup ---------------------------
-      const guestItemsData = guestItems as Array<{ item: { variantId: string; quantity: number }; variantId: string }>;
-      const guestSavedData = guestSaved as Array<{ item: { variantId: string; quantity: number }; variantId: string }>;
-      const guestVariantIds = [
-        ...guestItemsData.map((r) => r.item.variantId),
-        ...guestSavedData.map((r) => r.item.variantId),
-      ];
-      const uniqueVariantIds = Array.from(new Set(guestVariantIds));
-      const inventories = uniqueVariantIds.length
-        ? ((await this.repo.getInventoriesTx(tx, uniqueVariantIds)) as Array<{
-            variantId: string;
-            quantity: number;
-            reservedQuantity: number;
-          }>)
-        : [];
-      const inventoryByVariantId = new Map(inventories.map((i) => [i.variantId, i]));
+      // One statement, so a concurrent writer on the same line cannot cause a
+      // lost update. The CASE in the repository clamps the summed quantity.
+      const upserted = (await this.repo.upsertItemTx(tx, userCart.id, variantId, delta, delta, cap)) as Array<{
+        quantity: number;
+      }>;
+      const finalQuantity = upserted[0]?.quantity ?? 0;
 
-      // --- Merge cart items (atomic upsert per variant) -----------------------
-      let mergedCount = 0;
-      let conflictCount = 0;
-      for (const row of guestItemsData) {
-        const variantId = row.item.variantId;
-        const inv = inventoryByVariantId.get(variantId);
-        const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : Infinity;
-
-        // Clamp guest contribution to inventory + MAX_QTY cap.
-        const delta = Math.min(row.item.quantity, available, MAX_QTY);
-        if (delta <= 0) { conflictCount++; continue; }
-
-        // Atomic upsert: one SQL statement, no lost-update race.
-        // If the variant already exists in the user cart, we add `delta` to
-        // the existing quantity (clamped to MAX_QTY). If not, we insert
-        // with `delta` as the initial quantity.
-        const result = await this.repo.upsertItemTx(tx, userCart.id, variantId, delta, delta, MAX_QTY);
-        const finalQty = result[0]?.quantity ?? 0;
-        if (finalQty > 0) mergedCount++;
-        else conflictCount++;
+      mergedItemCount++;
+      if (finalQuantity < requested) {
+        adjustedItems.push({
+          variantId,
+          requestedQuantity: requested,
+          finalQuantity,
+          reason: finalQuantity >= MAX_QTY ? 'max_quantity' : 'limited_stock',
+        });
       }
+    }
 
-      // --- Merge saved items --------------------------------------------------
-      let savedMerged = 0;
-      for (const row of guestSavedData) {
-        const [existing] = await this.repo.findSavedItemTx(tx, userCart.id, row.item.variantId);
-        if (!existing) {
-          const inv = inventoryByVariantId.get(row.item.variantId);
-          const available = inv ? Math.max(0, inv.quantity - inv.reservedQuantity) : Infinity;
-          const qty = Math.min(row.item.quantity, MAX_QTY, available);
-          if (qty > 0) {
-            await this.repo.addSavedItemTx(tx, { cartId: userCart.id, variantId: row.item.variantId, quantity: qty });
-            savedMerged++;
-          }
-        }
-      }
+    let mergedSavedCount = 0;
+    for (const row of guestSaved) {
+      const variantId = row.item.variantId;
+      // Saved-for-later is a wishlist, not a purchase: it deliberately tolerates
+      // out-of-stock, and only skips items that are no longer sellable products
+      // at all.
+      if (this.unavailableReason(row)) continue;
+      const [existing] = await this.repo.findSavedItemTx(tx, userCart.id, variantId);
+      if (existing) continue;
+      await this.repo.addSavedItemTx(tx, {
+        cartId: userCart.id,
+        variantId,
+        quantity: Math.min(row.item.quantity, MAX_QTY),
+      });
+      mergedSavedCount++;
+    }
 
-      // --- Coupon: promote guest coupon only if user has none ----------------
-      if (guestCart.couponCode && !userCart.couponCode) {
-        await this.repo.updateCartTx(tx, userCart.id, { couponCode: guestCart.couponCode });
-      }
+    // The signed-in cart's own coupon wins; a guest coupon only fills a gap.
+    let couponPromoted = false;
+    if (guestCart.couponCode && !userCart.couponCode) {
+      await this.repo.updateCartTx(tx, userCart.id, { couponCode: guestCart.couponCode });
+      couponPromoted = true;
+    }
 
-      // --- Retire guest cart --------------------------------------------------
-      await this.repo.deleteCartTx(tx, guestCart.id);
+    // Retiring the guest cart is what makes a replay a no-op. cart_items and
+    // cart_saved_items cascade on delete (see schema/commerce.ts).
+    await this.repo.deleteCartTx(tx, guestCart.id);
 
-      // --- Assemble the final cart (outside txn — read-only reflection) ------
-      return this.getCart(userId);
-    });
+    return {
+      merged: true,
+      mergedItemCount,
+      mergedSavedCount,
+      removedItems,
+      adjustedItems,
+      couponPromoted,
+    };
+  }
+
+  /** Transaction-bound twin of resolveCart, for the user side of a merge. */
+  private async resolveCartTx(tx: DbTransaction, userId: string) {
+    const [existing] = await this.repo.findByUserTx(tx, userId);
+    if (existing) return existing;
+    const [created] = await this.repo.createTx(tx, { userId });
+    return created!;
+  }
+
+  /**
+   * Why a guest line cannot be carried into a real cart, or null when it can.
+   * Mirrors the storefront's own sellability rules.
+   */
+  private unavailableReason(row: MergeSourceRow): CartMergeRemovedItem['reason'] | null {
+    if (!row.variant?.isActive) return 'variant_unavailable';
+    if (!row.product?.isActive) return 'product_inactive';
+    if (row.product.status !== 'published' || !row.product.publishedAt) return 'product_unpublished';
+    return null;
+  }
+
+  /**
+   * Structured, greppable lifecycle log. Deliberately carries ids and counts
+   * only — never cart contents, tokens, phone numbers or OTP values.
+   */
+  private logMergeEvent(event: string, fields: Record<string, unknown>) {
+    try {
+      this.mergeLogger.log(JSON.stringify({ event, ...fields }));
+    } catch {
+      /* logging must never break a request */
+    }
   }
 }

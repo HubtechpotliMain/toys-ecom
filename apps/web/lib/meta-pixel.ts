@@ -53,22 +53,33 @@ function loadedFbq(): Fbq | null {
 let pending: Array<(f: Fbq) => void> = [];
 let polling = false;
 let pollStarted = 0;
-let initialised = false;
 
-function ensureInit(f: Fbq): void {
-  if (initialised) return;
-  initialised = true;
-  const known = f.getState?.()?.pixels?.some((p) => p.id === META_PIXEL_ID) ?? false;
-  if (!known) {
-    f('init', META_PIXEL_ID);
-    // A loader we did not own (GTM) sends its own PageView; ours only when
-    // we registered the pixel ourselves.
-    f('track', 'PageView');
-  }
+/**
+ * True once GTM's Meta Pixel tag has registered our pixel id.
+ *
+ * This module never calls `fbq('init', ...)`. GTM is the sole loader *and* the
+ * sole owner of the pixel registration — that is the one initialisation path.
+ *
+ * It used to init here when `getState()` did not yet list the pixel, which
+ * looked safe but is a race, not a guard: fbevents.js executes before GTM's
+ * Meta Pixel tag fires, so between those two moments the library is "loaded"
+ * with no pixels registered. Any conversion event landing in that window made
+ * us init first, and GTM's own tag then init'd the same id a moment later —
+ * which is exactly what Meta reports as
+ * "[Meta Pixel] - Duplicate Pixel ID: 1369075972066142".
+ *
+ * Waiting instead of racing also fixes the double counting the warning was
+ * pointing at: one registration means one PageView and one of each conversion
+ * event, rather than two pixels each firing their own.
+ */
+function pixelReady(): Fbq | null {
+  const f = loadedFbq();
+  if (!f) return null;
+  const registered = f.getState?.()?.pixels?.some((p) => p.id === META_PIXEL_ID) ?? false;
+  return registered ? f : null;
 }
 
 function flush(f: Fbq): void {
-  ensureInit(f);
   const batch = pending;
   pending = [];
   for (const cb of batch) {
@@ -85,7 +96,7 @@ function startPolling(): void {
   polling = true;
   pollStarted = Date.now();
   const tick = () => {
-    const f = loadedFbq();
+    const f = pixelReady();
     if (f) {
       polling = false;
       flush(f);
@@ -102,12 +113,15 @@ function startPolling(): void {
   setTimeout(tick, POLL_MS);
 }
 
-/** Runs `cb` with the loaded pixel, now or as soon as it is available. */
+/**
+ * Runs `cb` against GTM's pixel, now or as soon as GTM has registered it.
+ * If GTM never does (container blocked, offline), the queue is dropped after
+ * READY_TIMEOUT_MS and nothing is sent — analytics must never affect checkout.
+ */
 function withFbq(cb: (f: Fbq) => void): void {
   if (!win() || !META_PIXEL_ID) return;
-  const f = loadedFbq();
+  const f = pixelReady();
   if (f) {
-    ensureInit(f);
     try {
       cb(f);
     } catch {
@@ -119,7 +133,12 @@ function withFbq(cb: (f: Fbq) => void): void {
   startPolling();
 }
 
-/** Called once from the root layout; makes sure the pixel gets loaded even on pages that fire no event. */
+/**
+ * Called once from the root layout. Starts the poll so conversion events fired
+ * early in a page's life are buffered rather than dropped. It does not track
+ * PageView: GTM's own Meta Pixel tag owns PageView, on first load and on SPA
+ * navigations, and sending one here too would double-count every view.
+ */
 export function ensureFbq(): void {
   withFbq(() => undefined);
 }
