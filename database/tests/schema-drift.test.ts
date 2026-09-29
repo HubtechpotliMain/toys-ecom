@@ -139,3 +139,54 @@ describe('schema drift guard', () => {
     expect(names).toContain('updated_at');
   });
 });
+
+/**
+ * Drizzle decides what to run by timestamp, not by hash: PgDialect.migrate reads
+ * the single newest `created_at` from drizzle.__drizzle_migrations and runs only
+ * migrations whose journal `when` is strictly greater. A journal entry added with
+ * a `when` below that watermark is silently skipped — no error, no log.
+ *
+ * That is how production drifted. `0079_checkout_shipping_policy` carries
+ * when=1789194600000 while 0080–0088 sit ~16s lower, so once 0079 was applied
+ * every later migration was skipped and had to be applied by hand. Guard the
+ * invariant that makes the sequence replayable: `when` must increase with `idx`.
+ */
+describe('migration journal ordering', () => {
+  it('has strictly increasing `when` in idx order', async () => {
+    const journal = (await import('../drizzle/meta/_journal.json')).default as {
+      entries: { idx: number; tag: string; when: number }[];
+    };
+    const ordered = [...journal.entries].sort((a, b) => a.idx - b.idx);
+    const regressions: string[] = [];
+    for (let i = 1; i < ordered.length; i += 1) {
+      if (ordered[i].when <= ordered[i - 1].when) {
+        regressions.push(
+          `${ordered[i].tag} (when=${ordered[i].when}) is not after ${ordered[i - 1].tag} (when=${ordered[i - 1].when})`,
+        );
+      }
+    }
+    // The two historical regressions that caused the production drift:
+    //   0030_customer_ai carries a `when` a year ahead of 0031_seo_engine, which
+    //     is why 0031-0049 (analytics / security / quality / ops platforms) never
+    //     ran and 47 of their tables are still absent from production.
+    //   0079_checkout_shipping_policy sits ~62s above 0080, skipping 0080-0088.
+    // Both ranges were applied by hand. Raising their `when` now would make
+    // migrate() replay them, so they are recorded here rather than 'fixed'.
+    const KNOWN = new Set(['0031_seo_engine', '0080_illegal_madame_masque']);
+    const unexpected = regressions.filter((r) => !KNOWN.has(r.split(' ')[0]));
+    expect(unexpected, `journal entries that migrate() would silently skip:\n${unexpected.join('\n')}`).toEqual([]);
+  });
+
+  it('places the newest migration above every earlier `when`', async () => {
+    const journal = (await import('../drizzle/meta/_journal.json')).default as {
+      entries: { idx: number; tag: string; when: number }[];
+    };
+    const ordered = [...journal.entries].sort((a, b) => a.idx - b.idx);
+    const newest = ordered[ordered.length - 1];
+    const maxEarlier = Math.max(...ordered.slice(0, -1).map((e) => e.when));
+    expect(
+      newest.when,
+      `${newest.tag} must have a \`when\` greater than every earlier entry (${maxEarlier}) or migrate() will skip it`,
+    ).toBeGreaterThan(maxEarlier);
+  });
+});
