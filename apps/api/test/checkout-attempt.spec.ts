@@ -3,6 +3,7 @@ import { canTransitionStatus } from '../src/modules/orders/order-engine/order-li
 import {
   isAlreadyPlacedOrder,
   resolveCheckoutIdempotency,
+  shouldReuseExistingOrder,
 } from '../src/modules/checkout/checkout-attempt';
 import { resolveStandardShipping } from '../src/modules/cart/shipping-rule';
 
@@ -25,6 +26,39 @@ describe('checkout attempt idempotency', () => {
   it('keeps cancelled → confirmed illegal', () => {
     expect(canTransitionStatus('cancelled', 'confirmed')).toBe(false);
     expect(canTransitionStatus('pending', 'confirmed')).toBe(true);
+  });
+});
+
+describe('multiple orders per customer / duplicate-submission protection', () => {
+  const cartA = [{ variantId: 'v1', quantity: 1 }];
+  const cartAB = [
+    { variantId: 'v2', quantity: 2 },
+    { variantId: 'v1', quantity: 1 },
+  ];
+
+  it('same key + same cart while pending is a retry: return the same order', () => {
+    expect(shouldReuseExistingOrder('pending', cartA, cartA)).toBe(true);
+    // line order must not matter
+    expect(shouldReuseExistingOrder('pending', cartAB, [...cartAB].reverse())).toBe(true);
+  });
+
+  it('a pending order under a stale key does not swallow a different cart', () => {
+    expect(shouldReuseExistingOrder('pending', cartA, cartAB)).toBe(false);
+    expect(shouldReuseExistingOrder('pending', cartA, [{ variantId: 'v1', quantity: 2 }])).toBe(false);
+  });
+
+  it('a failed-payment order is only reused for the same cart', () => {
+    expect(shouldReuseExistingOrder('failed', cartA, cartA)).toBe(true);
+    expect(shouldReuseExistingOrder('failed', cartA, cartAB)).toBe(false);
+  });
+
+  it('a placed order is always returned for its key, so a retry never double-orders', () => {
+    expect(shouldReuseExistingOrder('confirmed', cartA, cartAB)).toBe(true);
+    expect(shouldReuseExistingOrder('processing', cartA, [])).toBe(true);
+  });
+
+  it('cancelled/refunded never reused', () => {
+    expect(shouldReuseExistingOrder('cancelled', cartA, cartA)).toBe(false);
   });
 });
 

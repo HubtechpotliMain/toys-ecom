@@ -25,7 +25,9 @@ import {
   CHECKOUT_RETRY_MESSAGE,
   isAlreadyPlacedOrder,
   resolveCheckoutIdempotency,
+  shouldReuseExistingOrder,
 } from './checkout-attempt';
+import { isUniqueViolation } from '../cms/cms-slug.util';
 
 /**
  * Delivery-date arithmetic and validation live in ./shipping/delivery-eta,
@@ -305,32 +307,20 @@ export class CheckoutService {
           throw new BadRequestException('Coupon blocked by fraud protection.');
         }
       }
-      // Phone-primary checkout: block duplicate pending orders for logged-in users.
-      const [pending] = await this.orders.findPendingByUser(userId);
-      if (pending) {
-        throw new BadRequestException({
-          code: 'PENDING_ORDER_EXISTS',
-          message: 'You have a pending order. Please complete or cancel it before placing a new one.',
-          orderId: pending.id,
-        });
-      }
-    } else if (input.guestPhone) {
-      // Phone-primary checkout: block duplicate pending orders for guest phone numbers.
-      const [pending] = await this.orders.findPendingByGuestPhone(input.guestPhone);
-      if (pending) {
-        throw new BadRequestException({
-          code: 'PENDING_ORDER_EXISTS',
-          message: 'This phone number has a pending order. Please complete or cancel it before placing a new one.',
-          orderId: pending.id,
-        });
-      }
     }
 
+    // An earlier pending/unpaid order is NOT a checkout lock — customers may hold any
+    // number of orders. Duplicate submissions are stopped by the idempotency key
+    // (one key = one checkout attempt = at most one order), not by customer state.
     const [existing] = await this.orders.findByIdempotency(input.idempotencyKey);
-    if (existing && resolveCheckoutIdempotency(existing.status) === 'reuse') {
+    if (existing?.userId && existing.userId !== userId) {
+      // A key never grants access to (or the ability to detach) someone else's order.
+      throw new BadRequestException('Invalid checkout attempt. Please refresh and try again.');
+    }
+    if (existing && isAlreadyPlacedOrder(existing.status)) {
       this.logger.log(
         JSON.stringify({
-          msg: 'CHECKOUT_IDEMPOTENCY_REUSE',
+          msg: 'ORDER_CREATE_IDEMPOTENCY_HIT',
           orderId: existing.id,
           previousStatus: existing.status,
           userId: userId ?? null,
@@ -338,17 +328,6 @@ export class CheckoutService {
         }),
       );
       return this.getOrderDetail(existing.id, userId, guestId, input.guestPhone);
-    }
-    if (existing) {
-      this.logger.log(
-        JSON.stringify({
-          msg: 'CHECKOUT_IDEMPOTENCY_REPLACE',
-          orderId: existing.id,
-          previousStatus: existing.status,
-          userId: userId ?? null,
-          paymentMethod: input.paymentMethod ?? null,
-        }),
-      );
     }
 
     const pincode = input.pincode ?? input.shippingAddress.postalCode;
@@ -375,18 +354,70 @@ export class CheckoutService {
       if (!variantMap.get(item.product.variantId)) throw new BadRequestException('Invalid cart item');
     }
 
+    const cartLines = cart.items.map((i) => ({ variantId: i.product.variantId, quantity: i.quantity }));
+
+    // Decides whether an existing order under this key is a retry of THIS cart. A
+    // pending order for a different cart (abandoned payment, then the shopper added
+    // another product) is a new checkout: it keeps its own row, loses the key.
+    const isRetryOfSameCart = async (row: { id: string; status: string }) => {
+      if (isAlreadyPlacedOrder(row.status)) return true;
+      if (resolveCheckoutIdempotency(row.status) !== 'reuse') return false;
+      const rows = await this.orders.getItems(row.id);
+      return shouldReuseExistingOrder(
+        row.status,
+        rows.map((r) => ({ variantId: r.variantId, quantity: r.quantity })),
+        cartLines,
+      );
+    };
+
+    if (existing) {
+      if (await isRetryOfSameCart(existing)) {
+        this.logger.log(
+          JSON.stringify({
+            msg: 'ORDER_CREATE_IDEMPOTENCY_HIT',
+            orderId: existing.id,
+            previousStatus: existing.status,
+            userId: userId ?? null,
+            paymentMethod: input.paymentMethod ?? null,
+          }),
+        );
+        return this.getOrderDetail(existing.id, userId, guestId, input.guestPhone);
+      }
+      this.logger.log(
+        JSON.stringify({
+          msg: 'ORDER_CREATE_IDEMPOTENCY_REPLACE',
+          orderId: existing.id,
+          previousStatus: existing.status,
+          userId: userId ?? null,
+          paymentMethod: input.paymentMethod ?? null,
+        }),
+      );
+    }
+
+    this.logger.log(
+      JSON.stringify({
+        msg: 'ORDER_CREATE_STARTED',
+        checkoutAttemptId: input.idempotencyKey,
+        userId: userId ?? null,
+        paymentMethod: input.paymentMethod ?? null,
+        items: cartLines.length,
+      }),
+    );
+
     // Order row, inventory reservation, order items, and the reservation-expiry update must
     // succeed or fail together — otherwise a mid-sequence failure can strand reserved stock
     // with no order, or an order with no items/expiry set.
-    const orderId = await withTransaction(this.drizzle.db, async (tx) => {
-      // Re-check idempotency inside the transaction to close the race between the pre-check
-      // above and this write (two concurrent requests with the same key could otherwise both
-      // create an order).
+    let orderId: string;
+    try {
+      orderId = await withTransaction(this.drizzle.db, async (tx) => {
+      // Re-check idempotency inside the transaction to narrow the race between the pre-check
+      // above and this write. It cannot close it alone (READ COMMITTED) — the unique
+      // constraint on idempotency_key is the real guarantee, handled in the catch below.
       const [existingInTx] = await this.orders.findByIdempotency(input.idempotencyKey, tx);
       if (existingInTx) {
-        if (resolveCheckoutIdempotency(existingInTx.status) === 'reuse') return existingInTx.id;
-        // Cancelled/refunded rows keep their status. Drop the key so this
-        // attempt can insert a new pending order under the same key.
+        if (await isRetryOfSameCart(existingInTx)) return existingInTx.id;
+        // Cancelled/refunded rows, or a pending order for a different cart, keep their
+        // status. Drop the key so this attempt can insert a new pending order.
         await this.orders.update(existingInTx.id, { idempotencyKey: null }, tx);
       }
 
@@ -451,7 +482,45 @@ export class CheckoutService {
       await this.orders.update(order!.id, { reservationExpiresAt: orderExpiresAt } as never, tx);
       await this.orderEngine.recordCreated(order!.id, 'Order created — inventory reserved', 'customer', tx);
       return order!.id;
-    });
+      });
+    } catch (err) {
+      // Two simultaneous requests with the same key both passed the pre-checks; the loser
+      // hits the unique constraint. That is a duplicate submission, not an error: its
+      // transaction rolled back (no order, no reservation), so hand back the winner's order.
+      if (isUniqueViolation(err)) {
+        const [winner] = await this.orders.findByIdempotency(input.idempotencyKey);
+        if (winner && winner.userId === (userId ?? null)) {
+          this.logger.log(
+            JSON.stringify({
+              msg: 'ORDER_CREATE_IDEMPOTENCY_HIT',
+              orderId: winner.id,
+              reason: 'concurrent-duplicate',
+              userId: userId ?? null,
+            }),
+          );
+          return this.getOrderDetail(winner.id, userId, guestId, input.guestPhone);
+        }
+      }
+      this.logger.error(
+        JSON.stringify({
+          msg: 'ORDER_CREATE_FAILED',
+          checkoutAttemptId: input.idempotencyKey,
+          userId: userId ?? null,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+      throw err;
+    }
+
+    this.logger.log(
+      JSON.stringify({
+        msg: 'ORDER_CREATE_SUCCESS',
+        orderId,
+        checkoutAttemptId: input.idempotencyKey,
+        userId: userId ?? null,
+        paymentMethod: input.paymentMethod ?? null,
+      }),
+    );
 
     if (!input.buyNowVariantId && (input.giftMessage || input.giftWrap)) {
       await this.cart.updateMeta(
