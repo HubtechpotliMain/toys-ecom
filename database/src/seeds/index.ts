@@ -51,7 +51,7 @@ async function seed() {
     .values([
       { key: 'store_name', value: 'Khilona Junction', type: 'string', isPublic: true },
       { key: 'store_email', value: 'support@toyecom.com', type: 'string', isPublic: true },
-      { key: 'gstin', value: '07EPFK1839K1ZL', type: 'string', isPublic: true },
+      { key: 'gstin', value: '07AAMCT2923C1Z9', type: 'string', isPublic: true },
       { key: 'free_shipping_threshold', value: '200', type: 'number', isPublic: true },
       { key: 'delivery_sla_days', value: '5', type: 'number', isPublic: false },
       { key: 'plm.publish.min_completeness', value: '90', type: 'number', isPublic: false },
@@ -63,10 +63,10 @@ async function seed() {
   // Keep GSTIN current even when settings row already exists from older seeds.
   await db
     .insert(settings)
-    .values({ key: 'gstin', value: '07EPFK1839K1ZL', type: 'string', isPublic: true })
+    .values({ key: 'gstin', value: '07AAMCT2923C1Z9', type: 'string', isPublic: true })
     .onConflictDoUpdate({
       target: settings.key,
-      set: { value: '07EPFK1839K1ZL', isPublic: true, type: 'string' },
+      set: { value: '07AAMCT2923C1Z9', isPublic: true, type: 'string' },
     });
 
   await db

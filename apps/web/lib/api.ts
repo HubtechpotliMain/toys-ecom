@@ -774,7 +774,7 @@ export const productAssistantApi = {
 
 export const shippingApi = {
   estimate: (pincode: string, weightGrams?: number) =>
-    apiFetch<{ pincode: string; serviceable: boolean; estimatedDays: number | null; etd: string | null; weightGrams: number }>(
+    apiFetch<{ pincode: string; serviceable: boolean; estimatedDays: number | null; deliveryDate: string | null; source: string | null; weightGrams: number }>(
       '/shipping/estimate',
       { params: { pincode, weight: weightGrams } },
     ),

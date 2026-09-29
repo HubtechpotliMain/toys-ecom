@@ -624,6 +624,13 @@
       "when": 1789194620000,
       "tag": "0090_schema_drift_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1789194630000,
+      "tag": "0091_invoice_gstin_and_issue_date",
+      "breakpoints": true
     }
   ]
 }

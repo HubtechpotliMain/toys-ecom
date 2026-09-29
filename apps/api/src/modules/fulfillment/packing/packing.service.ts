@@ -136,6 +136,63 @@ export class PackingService {
     return this.getPackingJob(orderId);
   }
 
+  /**
+   * Record or correct the physically measured parcel for an order.
+   *
+   * Deliberately independent of packing-job status. `completePacking` only
+   * matches a `queued`/`in_progress` job, so once an order was packed there was
+   * no route in the product to supply weight and dimensions — and since the
+   * admin UI completed packing without sending any measurements, every such
+   * order reached "Create shipment", failed on missing package data, and could
+   * only be rescued by editing the database by hand. Warehouse staff can also
+   * legitimately re-weigh a parcel after repacking it, so this stays writable
+   * until the shipment is actually handed to the courier; the caller enforces
+   * that boundary.
+   *
+   * Values arrive validated (see validateMeasuredPackage) in grams and cm, and
+   * are stored in the units the column already uses.
+   */
+  async recordMeasuredPackage(
+    orderId: string,
+    input: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number },
+    adminId?: string,
+  ) {
+    const [job] = await this.db
+      .select()
+      .from(packingJobs)
+      .where(eq(packingJobs.orderId, orderId))
+      .orderBy(desc(packingJobs.createdAt))
+      .limit(1);
+
+    if (!job) {
+      throw new NotFoundException(
+        'No packing job for this order — start packing before recording the package.',
+      );
+    }
+
+    await this.db
+      .update(packingJobs)
+      .set({
+        packageWeightKg: (input.weightGrams / 1000).toFixed(3),
+        lengthCm: input.lengthCm.toFixed(2),
+        breadthCm: input.widthCm.toFixed(2),
+        heightCm: input.heightCm.toFixed(2),
+        packedBy: adminId ?? job.packedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(packingJobs.id, job.id));
+
+    await this.engine.appendNote(
+      orderId,
+      `Package measured: ${(input.weightGrams / 1000).toFixed(3)} kg, ` +
+        `${input.lengthCm} x ${input.widthCm} x ${input.heightCm} cm`,
+      adminId,
+      'admin',
+    );
+
+    return this.getPackingJob(orderId);
+  }
+
   async completePacking(
     orderId: string,
     input: {

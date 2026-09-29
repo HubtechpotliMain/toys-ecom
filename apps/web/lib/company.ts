@@ -11,7 +11,7 @@ export const COMPANY = {
   addressShort: 'C-52A LGF Kalkaji, New Delhi 110019',
   phoneDisplay: '+91 94303 96688',
   phoneTel: '+919430396688',
-  gstin: '07EPFK1839K1ZL',
+  gstin: '07AAMCT2923C1Z9',
   emailCare: 'care@khilonaJunction.in',
   hours: 'Mon–Sat, 10:00–19:00 IST',
 } as const;

@@ -335,11 +335,34 @@ export function CheckoutShell() {
   const reviewCart = checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart;
   const payableTotal =
     checkout.validation?.totalAmount ?? reviewCart?.totals?.grandTotal ?? reviewCart?.subtotal ?? '0';
-  const deliveryWindow = checkout.validation?.deliveryDate
-    ? new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short',
-      }).format(new Date(`${checkout.validation.deliveryDate}T00:00:00+05:30`))
-    : null;
+  /**
+   * The year is shown whenever the delivery date is not in the current year.
+   *
+   * Omitting it unconditionally is what let a backend bug ship silently: a date
+   * that had drifted to 2027-06-20 rendered as "Sun, 20 Jun" and read as a
+   * plausible near-term date. A cross-year delivery estimate is never normal
+   * for a domestic parcel, so making it visible turns a hidden defect into an
+   * obvious one. The backend already refuses to emit such a date; this is the
+   * second line of defence, not the fix.
+   */
+  const deliveryWindow = (() => {
+    const raw = checkout.validation?.deliveryDate;
+    if (!raw) return null;
+    const date = new Date(`${raw}T00:00:00+05:30`);
+    if (Number.isNaN(date.getTime())) return null;
+    const currentYear = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+    }).format(new Date());
+    const sameYear = raw.slice(0, 4) === currentYear;
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      ...(sameYear ? {} : { year: 'numeric' }),
+    }).format(date);
+  })();
   const primaryLabel =
     checkout.step === 'review'
       ? checkout.isPlacing

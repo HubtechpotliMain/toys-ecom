@@ -87,6 +87,14 @@ export const invoices = pgTable(
     subtotal: numeric('subtotal', { precision: 12, scale: 2 }).notNull(),
     taxAmount: numeric('tax_amount', { precision: 12, scale: 2 }).notNull(),
     totalAmount: numeric('total_amount', { precision: 12, scale: 2 }).notNull(),
+    /**
+     * Business issue date, pinned when the invoice is first generated.
+     *
+     * The PDF used to read `orders.created_at` at render time. That is the
+     * right event, but nothing recorded it on the invoice, so the document's
+     * date was a derived value rather than a stored fact.
+     */
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
     ...timestamps,
   },
   (table) => [index('idx_invoices_order').on(table.orderId)],

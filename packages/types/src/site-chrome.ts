@@ -98,7 +98,7 @@ export const siteChromeSchema = z.object({
     .string()
     .max(300)
     .default('C-52A, LGF, Kalkaji, New Delhi 110019'),
-  contactGstin: z.string().max(20).default('07EPFK1839K1ZL'),
+  contactGstin: z.string().max(20).default('07AAMCT2923C1Z9'),
   businessHours: z.string().max(120).default('Mon–Sat, 10:00–19:00 IST'),
   copyrightText: z.string().max(200).default('Khilona Junction'),
   legalEntityText: z
@@ -240,7 +240,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
   contactEmail: 'care@khilonaJunction.in',
   contactPhone: '+91 94303 96688',
   contactAddress: 'C-52A, LGF, Kalkaji, New Delhi 110019',
-  contactGstin: '07EPFK1839K1ZL',
+  contactGstin: '07AAMCT2923C1Z9',
   businessHours: 'Mon–Sat, 10:00–19:00 IST',
   copyrightText: 'Khilona Junction',
   legalEntityText: 'Khilona Junction is under TECHPOTLI E-COMMERCE PRIVATE LIMITED',

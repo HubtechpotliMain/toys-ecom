@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createReadStream, existsSync } from 'fs';
 import { join } from 'path';
-import PDFDocument from 'pdfkit';
+import { buildInvoiceModel, isValidGstin, stateCodeFromGstin } from './invoice-model';
+import { renderInvoicePdf } from './invoice-pdf';
 import { MediaStorageService } from '../media/media-storage.service';
 import { OrdersRepository } from '../orders/orders.repository';
 import { SettingsService } from '../settings/settings.service';
@@ -9,6 +10,35 @@ import { InvoicesRepository } from './invoices.repository';
 
 /** Object-key prefix for invoice PDFs in R2. */
 const INVOICE_PREFIX = 'invoices';
+
+/**
+ * Printed verbatim on every invoice.
+ *
+ * Deliberately generic and non-committal about the specifics of the returns
+ * window, because the authoritative policy lives on the storefront and this
+ * document must not contradict it or invent terms that were never agreed.
+ */
+const INVOICE_TERMS = [
+  'This is a computer-generated tax invoice and does not require a physical signature.',
+  'Goods sold are subject to the return and refund policy published on our website at the time of purchase.',
+  'Please retain this invoice for warranty, return and exchange purposes.',
+  'GST is charged as applicable under prevailing Indian tax rules and is included in the prices shown.',
+];
+
+/** Address block for the invoice, skipping fields the order did not record. */
+function addressLines(addr: Record<string, string>): string[] {
+  const cityState = [addr.city, addr.state].filter(Boolean).join(', ');
+  return [
+    addr.line1,
+    addr.line2,
+    addr.postalCode ? `${cityState} - ${addr.postalCode}` : cityState,
+    addr.country && addr.country !== 'IN' ? addr.country : 'India',
+  ].filter((line): line is string => Boolean(line && line.trim()));
+}
+
+function titleCase(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ') : 'Pending';
+}
 /** How previous builds recorded a local-disk invoice path. */
 const LEGACY_PATH_PREFIX = '/uploads/invoices/';
 
@@ -23,11 +53,41 @@ export class InvoiceService {
     private readonly storage: MediaStorageService,
   ) {}
 
+  /**
+   * A tax invoice is a legal document for a concluded sale, so it is issued
+   * only once the sale exists: a prepaid order that has been paid, or a COD
+   * order that has been accepted into fulfillment (COD collects on delivery, so
+   * waiting for payment would deny the customer an invoice for the whole
+   * journey). An abandoned or failed checkout never produces one.
+   *
+   * A later cancellation or refund does NOT withdraw the invoice — the original
+   * document stands and is corrected by a credit note, which the returns module
+   * owns.
+   */
+  private isInvoiceable(order: {
+    status: string;
+    paymentStatus: string;
+    paymentMethod: string;
+  }): boolean {
+    if (order.paymentStatus === 'paid' || order.paymentStatus === 'partially_refunded' || order.paymentStatus === 'refunded') {
+      return true;
+    }
+    return order.paymentMethod === 'cod' && !['pending', 'cancelled', 'failed'].includes(order.status);
+  }
+
   async generate(orderId: string) {
     const [existing] = await this.repo.findByOrder(orderId);
     if (existing) return existing;
 
-    const { invoiceNumber, pdf, lineItems, order, gstin } = await this.render(orderId);
+    const [order] = await this.orders.findById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    if (!this.isInvoiceable(order)) {
+      throw new NotFoundException(
+        'No tax invoice is available for this order yet. An invoice is issued once payment is confirmed.',
+      );
+    }
+
+    const { invoiceNumber, pdf, lineItems, gstin } = await this.render(orderId);
     const pdfUrl = await this.persist(invoiceNumber, pdf);
 
     const [invoice] = await this.repo.create({
@@ -35,11 +95,14 @@ export class InvoiceService {
       invoiceNumber,
       pdfUrl,
       gstin,
-      billingDetails: order.billingAddress,
+      billingDetails: order.billingAddress ?? order.shippingAddress,
       lineItems,
       subtotal: order.subtotal,
       taxAmount: order.taxAmount,
       totalAmount: order.totalAmount,
+      // Pinned at issuance so the printed date is a stored fact, not one
+      // re-derived from the order every time the PDF is regenerated.
+      issuedAt: order.createdAt,
     } as never);
 
     return invoice;
@@ -78,7 +141,9 @@ export class InvoiceService {
     // Legacy row. Serve the local file if this instance still happens to have
     // it, but migrate it to durable storage either way.
     const legacyPath = join(process.cwd(), invoice.pdfUrl.replace(/^\//, ''));
-    const { pdf } = await this.render(orderId);
+    // Re-render against the invoice's own recorded issue date, so healing a
+    // legacy row never re-dates the document.
+    const { pdf } = await this.render(orderId, (invoice as { issuedAt?: Date | null }).issuedAt ?? undefined);
 
     if (this.storage.isConfigured) {
       try {
@@ -135,55 +200,112 @@ export class InvoiceService {
     return key;
   }
 
-  /** Renders the invoice PDF fully in memory — no filesystem involved. */
-  private async render(orderId: string) {
+  /**
+   * Renders the invoice PDF fully in memory — no filesystem involved.
+   *
+   * Every figure comes from the order snapshot written at purchase time, so a
+   * later change to a product price, a GST rate or the company settings cannot
+   * alter a historical invoice. The only exception is seller identity (GSTIN,
+   * address, support contacts), which is read live and is intentionally current.
+   */
+  private async render(orderId: string, issuedAtOverride?: Date | string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     const items = await this.orders.getItems(orderId);
     const publicSettings = (await this.settings.getPublicSettings()) as Record<string, string>;
 
     const invoiceNumber = `INV-${order.orderNumber}`;
+    const gstin = publicSettings.gstin ?? null;
 
-    const pdf = await new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50 });
-      const chunks: Buffer[] = [];
-      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
+    if (gstin && !isValidGstin(gstin)) {
+      // Do not silently transform it — an invoice carrying a malformed GSTIN is
+      // a compliance problem the operator needs to see.
+      this.logger.error(
+        `Configured GSTIN "${gstin}" is not a structurally valid GSTIN; invoice ${invoiceNumber} will carry it as configured.`,
+      );
+    }
 
-      doc.fontSize(20).text(publicSettings.store_name ?? 'Khilona Junction', { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(12).text(`Invoice: ${invoiceNumber}`);
-      doc.text(`Order: ${order.orderNumber}`);
-      doc.text(`Date: ${new Date(order.createdAt).toLocaleDateString('en-IN')}`);
-      doc.moveDown();
-      const addr = order.shippingAddress as Record<string, string>;
-      doc.text(`Bill To: ${addr.fullName ?? ''}`);
-      doc.text(`${addr.line1 ?? ''}, ${addr.city ?? ''}, ${addr.state ?? ''} ${addr.postalCode ?? ''}`);
-      doc.moveDown();
-      doc.text('Items:');
-      for (const item of items) {
-        doc.text(`${item.productName} x${item.quantity} — ₹${item.totalPrice} (GST ${item.gstRate}%)`);
-      }
-      doc.moveDown();
-      doc.text(`Subtotal: ₹${order.subtotal}`);
-      doc.text(`Discount: ₹${order.discountAmount}`);
-      doc.text(`Shipping: ₹${order.shippingAmount}`);
-      doc.text(`Tax: ₹${order.taxAmount}`);
-      doc.fontSize(14).text(`Total: ₹${order.totalAmount}`, { underline: true });
-      if (publicSettings.gstin) doc.moveDown().text(`GSTIN: ${publicSettings.gstin}`);
-      doc.end();
+    const billing = (order.billingAddress ?? order.shippingAddress) as Record<string, string>;
+    const shipping = order.shippingAddress as Record<string, string>;
+    const sameAddress = JSON.stringify(billing) === JSON.stringify(shipping);
+
+    const model = {
+      items: items.map((i) => ({
+        productName: i.productName,
+        variantSku: i.variantSku,
+        hsnCode: i.hsnCode,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice,
+        totalPrice: i.totalPrice,
+        discountAmount: i.discountAmount,
+        gstRate: i.gstRate,
+      })),
+      order: {
+        subtotal: order.subtotal,
+        discountAmount: order.discountAmount,
+        shippingAmount: order.shippingAmount,
+        taxAmount: order.taxAmount,
+        totalAmount: order.totalAmount,
+      },
+      sellerStateCode: stateCodeFromGstin(gstin),
+      buyerState: shipping.state,
+    };
+
+    const { totals } = buildInvoiceModel(model);
+    if (Math.abs(totals.reconciliationDelta) >= 0.01) {
+      this.logger.error(
+        `Invoice ${invoiceNumber} does not reconcile: computed ${totals.grandTotal} vs recorded ${totals.recordedTotal} (delta ${totals.reconciliationDelta}).`,
+      );
+    }
+
+    const pdf = await renderInvoicePdf({
+      ...model,
+      invoiceNumber,
+      orderNumber: order.orderNumber,
+      // The business event, never the render time. Downloading an invoice a
+      // second time must not change its date.
+      issuedAt: issuedAtOverride ?? order.createdAt,
+      seller: {
+        brandName: publicSettings.store_name ?? 'Khilona Junction',
+        tagline: publicSettings.store_tagline ?? 'The Station of Joy',
+        legalName: publicSettings.company_legal_name ?? null,
+        gstin,
+        address: publicSettings.company_address ?? null,
+        stateName: publicSettings.company_state ?? null,
+        supportEmail: publicSettings.support_email ?? publicSettings.store_email ?? null,
+        supportPhone: publicSettings.support_phone ?? null,
+        website: publicSettings.company_website ?? null,
+      },
+      billTo: {
+        name: billing.fullName ?? 'Customer',
+        lines: addressLines(billing),
+        phone: billing.phone ?? shipping.phone ?? null,
+        email: billing.email ?? null,
+      },
+      shipTo: sameAddress
+        ? null
+        : { name: shipping.fullName ?? 'Customer', lines: addressLines(shipping) },
+      payment: {
+        status: order.paymentStatus === 'paid' ? 'Paid' : titleCase(order.paymentStatus),
+        method: order.paymentMethod === 'cod' ? 'Cash on delivery' : 'Online',
+        // Order reference only. Never a gateway token, card detail or OTP.
+        transactionId: null,
+      },
+      terms: INVOICE_TERMS,
     });
 
     return {
       invoiceNumber,
       pdf,
       order,
-      gstin: publicSettings.gstin ?? null,
+      gstin,
       lineItems: items.map((i) => ({
         name: i.productName,
+        sku: i.variantSku ?? null,
+        hsn: i.hsnCode ?? null,
         quantity: i.quantity,
         unitPrice: i.unitPrice,
+        discountAmount: i.discountAmount ?? '0',
         totalPrice: i.totalPrice,
         gstRate: i.gstRate,
       })),

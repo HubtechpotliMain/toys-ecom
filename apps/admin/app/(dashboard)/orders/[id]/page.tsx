@@ -11,6 +11,10 @@ import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
 import { buildFulfillmentSteps } from '@/components/orders/build-fulfillment-steps';
+import {
+  ShippingReadinessPanel,
+  type ShipmentReadiness,
+} from '@/components/orders/ShippingReadinessPanel';
 import { OrderItemsCard } from '@/components/orders/order-items-card';
 import { OrderTimelineCard } from '@/components/orders/order-timeline-card';
 import { fulfillmentApi, ordersApi, shippingApi, warehouseApi } from '@/lib/api';
@@ -41,6 +45,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
     await queryClient.invalidateQueries({ queryKey: queryKeys.shipping.shipment(id) });
     await queryClient.invalidateQueries({ queryKey: queryKeys.fulfillment.packingJob(id) });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.shipping.readiness(id) });
   };
 
   const { data: order, isLoading, isError, refetch } = useQuery({
@@ -67,6 +72,29 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       return res.data as { status: string; completedAt?: string | null } | null;
     },
     enabled: Boolean(order),
+  });
+
+  /**
+   * Shipping readiness drives the package panel above "Create shipment". It is
+   * fetched independently of the shipment row because its whole purpose is to
+   * describe orders that have no shipment yet.
+   */
+  const { data: readiness } = useQuery({
+    queryKey: queryKeys.shipping.readiness(id),
+    queryFn: async () => {
+      const res = await shippingApi.readiness(id);
+      return res.data as ShipmentReadiness;
+    },
+    enabled: Boolean(order),
+  });
+
+  const recordPackageMutation = useMutation({
+    mutationFn: (pkg: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number }) =>
+      fulfillmentApi.recordPackage(id, pkg),
+    onSuccess: async () => {
+      await invalidate();
+      toast.success('Package details saved');
+    },
   });
 
   const { data: warehouses } = useQuery({
@@ -228,6 +256,32 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     selectedCourierId,
     onSelectCourier: setSelectedCourierId,
     onDownloadPackingSlip: () => void downloadPackingSlip(),
+    // The package panel sits inside the "Create shipment" step so an admin can
+    // supply missing measurements without leaving the fulfillment pipeline.
+    shipmentExtra:
+      readiness && !shipmentCreated ? (
+        <ShippingReadinessPanel
+          readiness={readiness}
+          onSave={async (pkg) => {
+            await recordPackageMutation.mutateAsync(pkg);
+          }}
+          // The order snapshot carries the variant SKU, not a product id, so
+          // send the admin to the catalog pre-filtered on it rather than
+          // guessing a product route.
+          onEditProductShipping={
+            readiness.variantsMissingWeight[0] ?? readiness.variantsMissingDimensions[0]
+              ? () =>
+                  window.open(
+                    `/products?search=${encodeURIComponent(
+                      readiness.variantsMissingWeight[0] ?? readiness.variantsMissingDimensions[0]!,
+                    )}`,
+                    '_blank',
+                  )
+              : undefined
+          }
+        />
+      ) : null,
+    shipmentReady: readiness?.ready ?? false,
     allocateMutation,
     startPackMutation,
     completePackMutation,

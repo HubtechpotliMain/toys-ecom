@@ -30,6 +30,10 @@ export interface FulfillmentStepsInput {
   labelUrl?: string;
   trackingUrl?: string;
   couriers: Courier[];
+  /** Shipping-readiness panel rendered inside the "Create shipment" step. */
+  shipmentExtra?: React.ReactNode;
+  /** Whether the resolved package is complete enough to create a shipment. */
+  shipmentReady: boolean;
   selectedCourierId: number | null;
   onSelectCourier: (id: number) => void;
   onDownloadPackingSlip: () => void;
@@ -64,6 +68,8 @@ export function buildFulfillmentSteps(input: FulfillmentStepsInput): Fulfillment
     labelUrl,
     trackingUrl,
     couriers,
+    shipmentExtra,
+    shipmentReady,
     selectedCourierId,
     onSelectCourier,
     onDownloadPackingSlip,
@@ -117,6 +123,9 @@ export function buildFulfillmentSteps(input: FulfillmentStepsInput): Fulfillment
       ) : (
         'Confirms items are packed and quality-checked.'
       ),
+      // Warehouse staff weigh and measure the parcel while it is in front of
+      // them, so the package form belongs here as well as at "Create shipment".
+      extra: packStarted && !packCompleted ? shipmentExtra : null,
       action:
         packStarted && !packCompleted ? (
           <Button size="sm" loading={completePackMutation.isPending} onClick={() => completePackMutation.mutate()}>
@@ -129,9 +138,17 @@ export function buildFulfillmentSteps(input: FulfillmentStepsInput): Fulfillment
       title: 'Create shipment',
       state: shipmentCreated ? 'done' : packCompleted ? 'current' : 'upcoming',
       meta: shipmentCreated ? 'Shipment record created with the courier partner.' : 'Registers this order with Shiprocket.',
+      extra: shipmentCreated ? null : shipmentExtra,
       action:
         packCompleted && !shipmentCreated ? (
-          <Button size="sm" loading={createShipmentMutation.isPending} onClick={() => createShipmentMutation.mutate()}>
+          <Button
+            size="sm"
+            loading={createShipmentMutation.isPending}
+            // Disabled until the resolver reports a complete package, so the
+            // admin gets the inline form above rather than a failed API call.
+            disabled={!shipmentReady}
+            onClick={() => createShipmentMutation.mutate()}
+          >
             Create shipment
           </Button>
         ) : null,

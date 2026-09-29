@@ -11,7 +11,13 @@ import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-
 import { PackingService } from '../fulfillment/packing/packing.service';
 import { MarketingEventPublisher } from '../marketing/events/marketing-event.publisher';
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
-import { estimatePackage, normalizeIndianMobile } from './package-estimator';
+import { normalizeIndianMobile } from './package-estimator';
+import { addDaysIst, parseShiprocketEtd } from './delivery-eta';
+import {
+  ShipmentPackageDataMissingException,
+  resolveShipmentPackage,
+  type ShipmentPackageResolution,
+} from './shipment-package';
 
 /** Timeout for Shiprocket API calls in milliseconds. */
 const SR_TIMEOUT_MS = 20_000;
@@ -155,15 +161,41 @@ export class ShippingService {
     const weightKg = Math.max(0.1, weightGrams / 1000);
     try {
       const rates = (await this.getRates(pickupPincode, deliveryPincode, weightKg)) as {
-        data?: { available_courier_companies?: Array<{ etd?: string; estimated_delivery_days?: number }> };
+        data?: {
+          available_courier_companies?: Array<{ etd?: string; estimated_delivery_days?: number | string }>;
+        };
       };
       const couriers = rates?.data?.available_courier_companies ?? [];
-      const fastest = couriers[0];
+
+      // Shiprocket returns couriers ranked by its own recommendation/rate, not
+      // by speed, so couriers[0] is not the fastest — it was simply the first.
+      // Rank by the earliest date we can actually parse, falling back to the
+      // day count, and keep the raw provider values so the ETA resolver (not
+      // this method) decides whether they are trustworthy.
+      const ranked = couriers
+        .map((c) => ({
+          courier: c,
+          date: parseShiprocketEtd(c.etd),
+          days: Number(c.estimated_delivery_days),
+        }))
+        .sort((a, b) => {
+          const aKey = a.date ?? (Number.isFinite(a.days) ? addDaysIst(a.days) : null);
+          const bKey = b.date ?? (Number.isFinite(b.days) ? addDaysIst(b.days) : null);
+          if (aKey && bKey) return aKey < bKey ? -1 : aKey > bKey ? 1 : 0;
+          if (aKey) return -1;
+          if (bKey) return 1;
+          return 0;
+        });
+
+      const fastest = ranked[0]?.courier;
       if (fastest) {
         return {
           pincode: deliveryPincode,
           serviceable: true,
-          estimatedDays: fastest.estimated_delivery_days ?? 5,
+          // Raw provider values, deliberately un-defaulted. A missing day count
+          // used to become a hardcoded 5, which is a fabricated estimate
+          // dressed up as a provider answer.
+          estimatedDays: fastest.estimated_delivery_days ?? null,
           etd: fastest.etd ?? null,
           weightGrams,
         };
@@ -197,14 +229,6 @@ export class ShippingService {
     return res.json();
   }
 
-  /** Delegates to the pure estimator in ./package-estimator (unit tested there). */
-  private computePackage(
-    items: Array<{ variantId: string; quantity: number; variantSku?: string | null }>,
-    variants: Array<{ variant: { id: string; weightGrams: number | null; lengthCm: string | null; widthCm: string | null; heightCm: string | null } }>,
-  ) {
-    return estimatePackage(items, variants);
-  }
-
   private normalizeShippingPhone(raw: string | undefined | null): string | null {
     return normalizeIndianMobile(raw);
   }
@@ -219,6 +243,74 @@ export class ShippingService {
       trackingUrl: sr.trackingUrl ?? (sr.awbCode ? `https://shiprocket.co/tracking/${sr.awbCode}` : null),
       history,
       events,
+    };
+  }
+
+  /**
+   * The single entry point for "what package is this order shipping in?".
+   *
+   * Loads the three candidate sources — the packing job's measured parcel, any
+   * package already persisted on the shipment row, and the catalog's per-variant
+   * logistics data — and hands them to the pure resolver. Callers pass `prefetch`
+   * when they already hold the rows, so shipment creation does not re-query.
+   */
+  async resolveOrderPackage(
+    orderId: string,
+    prefetch?: {
+      items?: Awaited<ReturnType<OrdersRepository['getItems']>>;
+      variants?: Awaited<ReturnType<OrdersRepository['getVariants']>>;
+      existing?: { packageWeightKg: string | null; lengthCm: string | null; breadthCm: string | null; heightCm: string | null } | null;
+    },
+  ): Promise<ShipmentPackageResolution> {
+    const items = prefetch?.items ?? (await this.orders.getItems(orderId));
+    const variants =
+      prefetch?.variants ?? (await this.orders.getVariants(items.map((i) => i.variantId)));
+    const packing = await this.packing.getPackingJob(orderId);
+    const existing =
+      prefetch?.existing !== undefined ? prefetch.existing : (await this.repo.findByOrder(orderId))[0] ?? null;
+
+    return resolveShipmentPackage({
+      items: items.map((i) => ({
+        variantId: i.variantId,
+        quantity: i.quantity,
+        variantSku: i.variantSku,
+      })),
+      variants: variants as never,
+      packing: packing
+        ? {
+            packageWeightKg: packing.packageWeightKg,
+            lengthCm: packing.lengthCm,
+            breadthCm: packing.breadthCm,
+            heightCm: packing.heightCm,
+          }
+        : null,
+      override: existing
+        ? {
+            packageWeightKg: existing.packageWeightKg,
+            lengthCm: existing.lengthCm,
+            breadthCm: existing.breadthCm,
+            heightCm: existing.heightCm,
+          }
+        : null,
+    });
+  }
+
+  /**
+   * Everything the admin fulfillment page needs to decide whether "Create
+   * shipment" can be pressed, including which fields to ask for when it cannot.
+   */
+  async getShipmentReadiness(orderId: string) {
+    const resolution = await this.resolveOrderPackage(orderId);
+    const [existing] = await this.repo.findByOrder(orderId);
+    return {
+      ready: resolution.ready,
+      package: resolution.package,
+      missing: resolution.missing,
+      variantsMissingWeight: resolution.variantsMissingWeight,
+      variantsMissingDimensions: resolution.variantsMissingDimensions,
+      estimatedFromVariants: resolution.estimatedFromVariants,
+      shipmentCreated: Boolean(existing?.shiprocketShipmentId),
+      awbAssigned: Boolean(existing?.awbCode),
     };
   }
 
@@ -241,45 +333,28 @@ export class ShippingService {
     const addr = (freshOrder ?? order).shippingAddress as Record<string, string>;
     const items = await this.orders.getItems(orderId);
     const variants = await this.orders.getVariants(items.map((i) => i.variantId));
-    const packing = await this.packing.getPackingJob(orderId);
-    const dims = this.computePackage(items, variants);
+    // One resolver decides the carton for every caller — rate quoting, shipment
+    // creation, courier selection, the label and the admin readiness panel — so
+    // no two parts of the system can disagree about what is in the box. It
+    // never substitutes a default: a gap comes back as `ready: false`.
+    const resolution = await this.resolveOrderPackage(orderId, { items, variants, existing });
+    if (!resolution.ready || !resolution.package) {
+      // Structured, so the admin UI can render a package-entry form from
+      // `missing` instead of parsing this sentence.
+      throw new ShipmentPackageDataMissingException(resolution);
+    }
 
-    const weightKg = packing?.packageWeightKg ? Number(packing.packageWeightKg) : dims.weightKg;
-    const length = packing?.lengthCm ? Number(packing.lengthCm) : dims.length;
-    const breadth = packing?.breadthCm ? Number(packing.breadthCm) : dims.breadth;
-    const height = packing?.heightCm ? Number(packing.heightCm) : dims.height;
+    const pkg = resolution.package;
+    const weightKg = pkg.weightGrams / 1000;
+    const length = pkg.lengthCm;
+    const breadth = pkg.widthCm;
+    const height = pkg.heightCm;
 
-    // Never hand Shiprocket invented package data.
-    //
-    // This used to floor the weight at 0.1 kg and default any missing dimension
-    // to 10 cm, so an order whose variants carry no logistics data shipped as a
-    // 100 g, 10x10x10 parcel. Shiprocket quotes against that, reconciles against
-    // the real parcel at the hub, and re-bills the seller — silently, per
-    // shipment. Failing here instead makes the gap visible and actionable: the
-    // admin either completes the variant's logistics fields or enters real
-    // measurements on the packing job, which overrides this block entirely.
-    const invalid: string[] = [];
-    if (!(weightKg > 0)) {
-      invalid.push(
-        `weight is missing for ${dims.itemsMissingWeight.length ? dims.itemsMissingWeight.join(', ') : 'this order'}`,
-      );
-    }
-    if (!(length > 0) || !(breadth > 0) || !(height > 0)) {
-      invalid.push(
-        `dimensions are missing for ${dims.itemsMissingDims.length ? dims.itemsMissingDims.join(', ') : 'this order'}`,
-      );
-    }
-    if (invalid.length) {
-      throw new BadRequestException(
-        `Cannot create the shipment because ${invalid.join(' and ')}. ` +
-          `Add the missing weight/dimensions to the product variant, or record the measured package on this order's packing job, then retry.`,
-      );
-    }
-    if (dims.itemsMissingWeight.length && !packing?.packageWeightKg) {
-      // Partial data still under-declares. Loud, but not blocking: some real
-      // weight is better than none and the order can still go out.
+    if (resolution.variantsMissingWeight.length && pkg.source === 'VARIANT_DEFAULT') {
+      // Partial catalog data still under-declares. Loud, but not blocking: some
+      // real weight is better than none and the order can still go out.
       this.logger.warn(
-        `Order ${orderId} shipped with partial weight data — no weight on: ${dims.itemsMissingWeight.join(', ')}`,
+        `Order ${orderId} shipping with partial weight data — no weight on: ${resolution.variantsMissingWeight.join(', ')}`,
       );
     }
 
@@ -317,26 +392,56 @@ export class ShippingService {
         sku: i.variantSku,
         units: i.quantity,
         selling_price: parseFloat(i.unitPrice),
+        // Shiprocket accepts a per-line discount, tax rate and HSN. These were
+        // omitted, so the Shiprocket-side order value did not reconcile with
+        // ours and the courier invoice carried no HSN — a compliance gap on any
+        // shipment where an e-waybill is required.
+        discount: parseFloat(i.discountAmount ?? '0') || 0,
+        tax: parseFloat(i.gstRate ?? '0') || 0,
+        hsn: i.hsnCode ?? undefined,
       })),
       payment_method: isCod ? 'COD' : 'Prepaid',
       sub_total: parseFloat((freshOrder ?? order).subtotal),
+      // Order-level money, so Shiprocket's COD collectable matches what we
+      // actually charge the customer.
+      shipping_charges: parseFloat((freshOrder ?? order).shippingAmount ?? '0') || 0,
+      total_discount: parseFloat((freshOrder ?? order).discountAmount ?? '0') || 0,
       length,
       breadth,
       height,
       weight: weightKg,
     };
 
-    const data = (await this.api('/orders/create/adhoc', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })) as Record<string, unknown>;
+    this.logger.log(
+      `SHIPROCKET_ORDER_CREATE_STARTED order=${orderId} orderNumber=${payload.order_id} packageSource=${pkg.source} weightKg=${weightKg} dims=${length}x${breadth}x${height}`,
+    );
+
+    let data: Record<string, unknown>;
+    try {
+      data = (await this.api('/orders/create/adhoc', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })) as Record<string, unknown>;
+    } catch (err) {
+      this.logger.error(
+        `SHIPROCKET_ORDER_CREATE_FAILED order=${orderId} reason=${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw err;
+    }
 
     if (data.message && !data.order_id && !data.shipment_id) {
+      this.logger.error(
+        `SHIPROCKET_ORDER_CREATE_FAILED order=${orderId} providerMessage=${String(data.message)}`,
+      );
       throw new BadRequestException(String(data.message ?? 'Shiprocket create failed'));
     }
 
     const shiprocketOrderId = String(data.order_id ?? '');
     const shiprocketShipmentId = String(data.shipment_id ?? '');
+
+    this.logger.log(
+      `SHIPROCKET_ORDER_CREATE_SUCCESS order=${orderId} shiprocketOrderId=${shiprocketOrderId} shiprocketShipmentId=${shiprocketShipmentId}`,
+    );
 
     let sr;
     if (existing) {
@@ -385,13 +490,34 @@ export class ShippingService {
       throw new BadRequestException('Missing Shiprocket shipment id — recreate shipment');
     }
 
-    const data = (await this.api('/courier/assign/awb', {
-      method: 'POST',
-      body: JSON.stringify({
-        shipment_id: Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId,
-        courier_id: courierId,
-      }),
-    })) as Record<string, unknown>;
+    // Idempotency. A second click on "Assign courier" used to call Shiprocket
+    // again and overwrite the AWB on the row, orphaning the first waybill —
+    // which stays live and billable at the courier, and leaves the customer's
+    // tracking link pointing at a number nothing will ever move under.
+    if (sr.awbCode) {
+      this.logger.log(
+        `SHIPROCKET_AWB_ASSIGN_SKIPPED order=${orderId} reason=already_assigned awb=${sr.awbCode}`,
+      );
+      return { shipment: sr, response: null, reused: true };
+    }
+
+    this.logger.log(`SHIPROCKET_AWB_ASSIGN_STARTED order=${orderId} courierId=${courierId}`);
+
+    let data: Record<string, unknown>;
+    try {
+      data = (await this.api('/courier/assign/awb', {
+        method: 'POST',
+        body: JSON.stringify({
+          shipment_id: Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId,
+          courier_id: courierId,
+        }),
+      })) as Record<string, unknown>;
+    } catch (err) {
+      this.logger.error(
+        `SHIPROCKET_AWB_ASSIGN_FAILED order=${orderId} reason=${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw err;
+    }
 
     const response = data.response as Record<string, unknown> | undefined;
     const responseData = (response?.data ?? data) as Record<string, unknown>;
@@ -401,10 +527,17 @@ export class ShippingService {
     );
 
     if (!awb) {
+      this.logger.error(
+        `SHIPROCKET_AWB_ASSIGN_FAILED order=${orderId} providerMessage=${String((data as { message?: string }).message ?? 'no awb in response')}`,
+      );
       throw new BadRequestException(
         String((data as { message?: string }).message ?? 'AWB assignment failed'),
       );
     }
+
+    this.logger.log(
+      `SHIPROCKET_AWB_ASSIGN_SUCCESS order=${orderId} awb=${awb} courier=${courierName || courierId}`,
+    );
 
     const trackingUrl = `https://shiprocket.co/tracking/${awb}`;
     const [updated] = await this.repo.update(sr.id, {
@@ -472,16 +605,40 @@ export class ShippingService {
       throw new BadRequestException('Assign AWB before generating label');
     }
 
-    const data = (await this.api('/courier/generate/label', {
-      method: 'POST',
-      body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
-    })) as Record<string, unknown>;
+    // Idempotent: a label is a pure function of the AWB, so re-requesting it
+    // only burns a Shiprocket call and risks a second document for the same
+    // parcel. Return the one we already hold.
+    if (sr.labelUrl) {
+      this.logger.log(`SHIPROCKET_LABEL_GENERATE_SKIPPED order=${orderId} reason=already_generated`);
+      return { shipment: sr, labelUrl: sr.labelUrl, response: null, reused: true };
+    }
+
+    this.logger.log(`SHIPROCKET_LABEL_GENERATE_STARTED order=${orderId} awb=${sr.awbCode}`);
+
+    let data: Record<string, unknown>;
+    try {
+      data = (await this.api('/courier/generate/label', {
+        method: 'POST',
+        body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
+      })) as Record<string, unknown>;
+    } catch (err) {
+      this.logger.error(
+        `SHIPROCKET_LABEL_GENERATE_FAILED order=${orderId} reason=${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw err;
+    }
 
     const labelUrl = String(
       (data as { label_url?: string }).label_url ??
         ((data as { response?: { data?: { label?: { label?: string } } } }).response?.data?.label?.label) ??
         '',
     );
+
+    if (labelUrl) {
+      this.logger.log(`SHIPROCKET_LABEL_GENERATE_SUCCESS order=${orderId} awb=${sr.awbCode}`);
+    } else {
+      this.logger.warn(`SHIPROCKET_LABEL_GENERATE_PENDING order=${orderId} awb=${sr.awbCode}`);
+    }
 
     const [updated] = await this.repo.update(sr.id, {
       labelUrl: labelUrl || sr.labelUrl,
@@ -569,16 +726,21 @@ export class ShippingService {
     const addr = order.shippingAddress as Record<string, string>;
     const items = await this.orders.getItems(orderId);
     const variants = await this.orders.getVariants(items.map((i) => i.variantId));
-    const dims = this.computePackage(items, variants);
+    // Same resolver as shipment creation, so the courier list an admin picks
+    // from is quoted against the parcel that will actually be handed over —
+    // previously this quoted from variant defaults even when the warehouse had
+    // measured a heavier box, and the chosen rate then did not hold.
+    const resolution = await this.resolveOrderPackage(orderId, { items, variants });
     const pickupPincode = this.config.shiprocket.pickupPincode;
     const deliveryPincode = addr.postalCode ?? '';
     const isCod = order.paymentMethod === 'cod';
-    // Quoting, unlike createShipment, must still return something when catalogue
-    // weights are incomplete — an admin needs to see courier options even for an
+    // Quoting, unlike createShipment, must still return something when the
+    // package is incomplete — an admin needs to see courier options even for an
     // order that isn't shippable yet. Floor the weight so Shiprocket's
     // serviceability call has a usable figure; `estimated` tells the caller the
     // quote is not based on complete data.
-    const quoteWeightKg = dims.weightKg > 0 ? dims.weightKg : 0.5;
+    const resolvedWeightKg = (resolution.package?.weightGrams ?? 0) / 1000;
+    const quoteWeightKg = resolvedWeightKg > 0 ? resolvedWeightKg : 0.5;
     const rates = (await this.getRates(pickupPincode, deliveryPincode, quoteWeightKg, isCod)) as {
       data?: {
         available_courier_companies?: Array<{
@@ -593,9 +755,10 @@ export class ShippingService {
     return {
       couriers: rates?.data?.available_courier_companies ?? [],
       weightKg: quoteWeightKg,
-      estimated: dims.weightKg <= 0 || dims.itemsMissingWeight.length > 0,
-      itemsMissingWeight: dims.itemsMissingWeight,
-      itemsMissingDimensions: dims.itemsMissingDims,
+      packageSource: resolution.package?.source ?? null,
+      estimated: !resolution.ready,
+      itemsMissingWeight: resolution.variantsMissingWeight,
+      itemsMissingDimensions: resolution.variantsMissingDimensions,
       deliveryPincode,
     };
   }

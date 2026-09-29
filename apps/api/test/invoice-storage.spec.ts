@@ -16,11 +16,19 @@ const ORDER = {
   id: 'order-1',
   orderNumber: '10001',
   createdAt: new Date('2026-01-15T10:00:00Z'),
+  // A tax invoice is only issued for a concluded sale, so the fixture is a
+  // completed prepaid order.
+  status: 'delivered',
+  paymentStatus: 'paid',
+  paymentMethod: 'online',
+  // Consistent by construction: 1000 of goods (GST-inclusive) + 50 shipping.
+  // The fixture previously claimed a 1230 total against a 1050 order, which the
+  // invoice reconciliation check now flags.
   subtotal: '1000.00',
   discountAmount: '0.00',
   shippingAmount: '50.00',
-  taxAmount: '180.00',
-  totalAmount: '1230.00',
+  taxAmount: '152.54',
+  totalAmount: '1050.00',
   shippingAddress: { fullName: 'A Customer', line1: '1 Road', city: 'Pune', state: 'MH', postalCode: '411001' },
   billingAddress: { fullName: 'A Customer' },
 };

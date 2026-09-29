@@ -10,6 +10,7 @@ import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
 import { PricingRepository } from '../pricing/pricing.repository';
 import { ShippingService } from '../shipping/shipping.service';
+import { resolveEta } from '../shipping/delivery-eta';
 import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
 import { SettingsService } from '../settings/settings.service';
 import { InvoiceService } from '../invoices/invoice.service';
@@ -26,28 +27,19 @@ import {
   resolveCheckoutIdempotency,
 } from './checkout-attempt';
 
-function addKolkataBusinessDays(days: number): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date());
-  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-  const date = new Date(Date.UTC(value('year'), value('month') - 1, value('day') + days));
-  return date.toISOString().slice(0, 10);
-}
-
-function shiprocketDate(etd: string | null): string | null {
-  const match = etd?.match(/^(\d{4}-\d{2}-\d{2})/);
-  const raw = match?.[1] ?? null;
-  if (!raw) return null;
-  const etdDate = new Date(`${raw}T00:00:00+05:30`);
-  const now = new Date();
-  const maxDays = 14;
-  const maxDate = new Date(now.getTime() + maxDays * 86400000);
-  if (isNaN(etdDate.getTime()) || etdDate > maxDate) {
-    return addKolkataBusinessDays(5);
-  }
-  return raw;
-}
+/**
+ * Delivery-date arithmetic and validation live in ./shipping/delivery-eta,
+ * which is pure and unit-tested. The two helpers that used to sit here both
+ * had defects that reached production:
+ *
+ *  - the day-adding helper did `istDayOfMonth + days` without coercing `days`,
+ *    and Shiprocket sends `estimated_delivery_days` as a STRING, so `29 + "3"`
+ *    became the string "293" and `Date.UTC(2026, 8, 293)` resolved to
+ *    2027-06-20 — the "Sun, 20 Jun" shown at checkout on 29 Sep 2026;
+ *  - the ETD validator checked only an upper bound, so a past provider date
+ *    passed straight through, and on rejection it substituted a fabricated
+ *    "today + 5 days" instead of reporting that the provider data was bad.
+ */
 
 @Injectable()
 export class CheckoutService {
@@ -225,23 +217,41 @@ export class CheckoutService {
     let deliveryDate: string | null = null;
     let deliverySource: CheckoutValidation['deliverySource'] = null;
     if (pincode) {
+      let providerEtd: unknown = null;
+      let providerDays: unknown = null;
       try {
         const est = await this.shipping.estimateDelivery(pincode);
-        if (est.serviceable && est.estimatedDays != null) {
-          estimatedDeliveryDays = est.estimatedDays;
-          deliveryDate = shiprocketDate(est.etd) ?? addKolkataBusinessDays(est.estimatedDays);
-          deliverySource = 'shiprocket';
+        if (est.serviceable) {
+          providerEtd = est.etd;
+          providerDays = est.estimatedDays;
         }
       } catch {
-        // A configured backend SLA below handles provider failure without
-        // inventing a postcode-based ETA.
+        // Provider failure falls through to the configured SLA below; the
+        // shipping service has already logged the cause.
       }
-    }
-    if (!deliveryDate && pincode) {
+
       const configuredSla = Number(await this.settings.getSettingValue('delivery_sla_days'));
-      estimatedDeliveryDays = Number.isFinite(configuredSla) && configuredSla >= 0 ? configuredSla : 5;
-      deliveryDate = addKolkataBusinessDays(estimatedDeliveryDays);
-      deliverySource = 'configured_sla';
+      const { eta, rejected } = resolveEta({
+        etd: providerEtd,
+        estimatedDays: providerDays,
+        slaDays: Number.isFinite(configuredSla) && configuredSla >= 0 ? configuredSla : 5,
+      });
+
+      if (rejected.length) {
+        // A rejected ETA is bad provider data, not a formatting problem. Log it
+        // loudly rather than quietly reshaping it into something plausible.
+        this.logger.warn(
+          `Discarded unusable delivery estimate for pincode=${pincode}: ${rejected.join('; ')}`,
+        );
+      }
+
+      if (eta) {
+        estimatedDeliveryDays = eta.days;
+        deliveryDate = eta.date;
+        deliverySource = eta.source === 'configured_sla' ? 'configured_sla' : 'shiprocket';
+      }
+      // No usable candidate: both stay null and the storefront shows its
+      // "delivery estimate pending" copy. We never invent a date.
     }
 
     return {

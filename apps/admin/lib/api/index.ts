@@ -383,10 +383,16 @@ export const fulfillmentApi = {
     apiClient.get(`/fulfillment/orders/${orderId}/packing-slip`),
   packingJob: (orderId: string) =>
     apiClient.get(`/fulfillment/orders/${orderId}/packing`),
+  /** Records the measured parcel. Works at any packing-job status. */
+  recordPackage: (
+    orderId: string,
+    data: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number },
+  ) => apiClient.post(`/fulfillment/orders/${orderId}/package`, data),
 };
 
 export const shippingApi = {
   getShipment: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}`),
+  readiness: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/readiness`),
   createShipment: (orderId: string) => apiClient.post(`/shipping/shipments/${orderId}`, {}),
   couriers: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/couriers`),
   assignAwb: (orderId: string, courierId: number) =>

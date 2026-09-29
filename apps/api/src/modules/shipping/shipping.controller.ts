@@ -6,6 +6,8 @@ import type { JwtPayload } from '../../common/decorators/current-user.decorator'
 import { ShippingService } from './shipping.service';
 import { PackingService } from '../fulfillment/packing/packing.service';
 import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
+import { validateMeasuredPackage } from './shipment-package';
+import { resolveEta } from './delivery-eta';
 import {
   IsArray,
   IsBoolean,
@@ -48,6 +50,18 @@ class CompletePackDto {
   @IsOptional() @IsString() notes?: string;
 }
 
+/**
+ * The physically measured parcel. Units are explicit in the field names so a
+ * gram can never be posted into a kilogram column; the service validates
+ * ranges and rejects zero/negative/absurd values.
+ */
+class MeasuredPackageDto {
+  @IsNumber() weightGrams!: number;
+  @IsNumber() lengthCm!: number;
+  @IsNumber() widthCm!: number;
+  @IsNumber() heightCm!: number;
+}
+
 @ApiTags('shipping')
 @Controller('shipping')
 export class ShippingController {
@@ -69,10 +83,28 @@ export class ShippingController {
     return this.shipping.getRates(q.pickupPincode, q.deliveryPincode, q.weight);
   }
 
+  /**
+   * Public serviceability + delivery estimate.
+   *
+   * The raw provider fields are normalized and validated here rather than
+   * returned as-is: Shiprocket sends `estimated_delivery_days` as a string and
+   * can return a stale or unparseable `etd`, and a storefront that trusts those
+   * verbatim will print a wrong date. A candidate that fails validation yields
+   * `deliveryDate: null`, and the caller shows an honest empty state instead.
+   */
   @Public()
   @Get('estimate')
-  estimate(@Query('pincode') pincode: string, @Query('weight') weight?: string) {
-    return this.shipping.estimateDelivery(pincode, weight ? Number(weight) : 500);
+  async estimate(@Query('pincode') pincode: string, @Query('weight') weight?: string) {
+    const raw = await this.shipping.estimateDelivery(pincode, weight ? Number(weight) : 500);
+    const { eta } = resolveEta({ etd: raw.etd, estimatedDays: raw.estimatedDays });
+    return {
+      pincode: raw.pincode,
+      serviceable: raw.serviceable,
+      estimatedDays: eta?.days ?? null,
+      deliveryDate: eta?.date ?? null,
+      source: eta?.source ?? null,
+      weightGrams: raw.weightGrams,
+    };
   }
 
   /**
@@ -153,6 +185,30 @@ export class FulfillmentAdminController {
   @Get('fulfillment/orders/:id/packing')
   packingJob(@Param('id') id: string) {
     return this.packing.getPackingJob(id);
+  }
+
+  /**
+   * Records the measured parcel without touching packing-job state, so an
+   * already-packed order whose catalog data is incomplete can be rescued from
+   * the fulfillment page instead of by hand in the database.
+   */
+  @RequirePermissions('orders:ship')
+  @Post('fulfillment/orders/:id/package')
+  async recordPackage(
+    @Param('id') id: string,
+    @Body() dto: MeasuredPackageDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const measured = validateMeasuredPackage(dto);
+    await this.packing.recordMeasuredPackage(id, measured, user.sub);
+    return this.shipping.getShipmentReadiness(id);
+  }
+
+  /** Drives the admin shipping-readiness panel and its package-entry form. */
+  @RequirePermissions('shipping:write')
+  @Get('shipping/shipments/:orderId/readiness')
+  readiness(@Param('orderId') orderId: string) {
+    return this.shipping.getShipmentReadiness(orderId);
   }
 
   @RequirePermissions('shipping:write')
