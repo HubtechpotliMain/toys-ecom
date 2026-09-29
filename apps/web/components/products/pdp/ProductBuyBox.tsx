@@ -95,10 +95,9 @@ export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
         thumbnailUrl: thumb,
         pricing: {
           sellingPrice: selectedVariant.pricing?.sellingPrice ?? product.pricing?.sellingPrice ?? '0',
-          // The selected variant's own MRP, with compare-at as the legacy
-          // fallback — not the product-level value, which belongs to a
-          // different SKU and would misprice the saved item.
-          mrp: selectedVariant.pricing?.mrp ?? selectedVariant.pricing?.compareAtPrice ?? null,
+          // Already resolved by the API for this exact variant, so the saved
+          // item carries the same pair the shopper saw on the page.
+          mrp: selectedVariant.pricing?.mrp ?? null,
           compareAtPrice: selectedVariant.pricing?.compareAtPrice ?? null,
           currency: 'INR' as const,
           discountPercent:

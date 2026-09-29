@@ -22,7 +22,7 @@ import type {
   ProductViewVariant,
 } from '@repo/types';
 import { toPDPView } from '@repo/types';
-import { normalizeStringArray } from '@repo/utils';
+import { normalizeStringArray, resolveVariantPricing } from '@repo/utils';
 import { DRIZZLE } from '../../common/constants';
 import { PimRepository } from './pim.repository';
 import { ProductIntelligenceService } from './product-intelligence.service';
@@ -138,25 +138,47 @@ export class ProductViewAssembler {
     const invByVariant = new Map(invRows.map((inv) => [inv.variantId, inv]));
 
     const defaultVariant = variants.find((v) => v.isDefault) ?? variants[0];
-    const price = defaultVariant?.price ?? p.basePrice;
-    const compare = defaultVariant?.compareAtPrice ?? p.compareAtPrice;
-    const mrp = defaultVariant?.mrp ?? compare;
-    const discount =
-      compare && Number(compare) > Number(price)
-        ? Math.round(((Number(compare) - Number(price)) / Number(compare)) * 100)
-        : null;
+
+    // What a variant with no MRP of its own inherits: the default variant's
+    // MRP, then its legacy compare-at, then the product's. Resolved once here
+    // so the product page, the cards, the cart and the admin all show the same
+    // pair — previously each derived it differently and they disagreed.
+    const pricingFallback = {
+      basePrice: p.basePrice,
+      mrp: defaultVariant?.mrp ?? defaultVariant?.compareAtPrice ?? p.compareAtPrice,
+      compareAtPrice: p.compareAtPrice,
+    };
+
+    const defaultResolved = resolveVariantPricing(
+      {
+        price: defaultVariant?.price ?? p.basePrice,
+        mrp: defaultVariant?.mrp,
+        compareAtPrice: defaultVariant?.compareAtPrice,
+      },
+      { basePrice: p.basePrice, mrp: p.compareAtPrice, compareAtPrice: p.compareAtPrice },
+    );
 
     const pricing: ProductViewPricing = {
-      sellingPrice: String(price),
-      mrp: mrp != null ? String(mrp) : null,
-      compareAtPrice: compare != null ? String(compare) : null,
+      sellingPrice: defaultResolved.sellingPrice,
+      mrp: defaultResolved.mrp,
+      mrpInherited: defaultResolved.mrpInherited,
+      compareAtPrice:
+        defaultVariant?.compareAtPrice != null
+          ? String(defaultVariant.compareAtPrice)
+          : p.compareAtPrice != null
+            ? String(p.compareAtPrice)
+            : null,
       ...(includeCost
         ? { costPrice: defaultVariant?.costPrice != null ? String(defaultVariant.costPrice) : null }
         : {}),
       currency: 'INR',
       gstRate: String(p.gstRate ?? '18'),
       hsnCode: p.hsnCode,
-      discountPercent: discount,
+      // Computed from the MRP that is actually shown. It used to be derived
+      // from `compare_at_price` while the page displayed `mrp`, so a product
+      // could advertise "₹1,999" struck through beside a "10% off" badge that
+      // belonged to a different number entirely.
+      discountPercent: defaultResolved.discountPercent,
     };
 
     const resolved = resolvedMediaMap.get(productId);
@@ -204,8 +226,18 @@ export class ProductViewAssembler {
         status: 'active',
         attributes: attrs,
         pricing: {
-          sellingPrice: String(v.price),
-          mrp: v.mrp != null ? String(v.mrp) : null,
+          ...(() => {
+            const r = resolveVariantPricing(
+              { price: v.price, mrp: v.mrp, compareAtPrice: v.compareAtPrice },
+              pricingFallback,
+            );
+            return {
+              sellingPrice: r.sellingPrice,
+              mrp: r.mrp,
+              mrpInherited: r.mrpInherited,
+              discountPercent: r.discountPercent,
+            };
+          })(),
           compareAtPrice: v.compareAtPrice != null ? String(v.compareAtPrice) : null,
           ...(includeCost ? { costPrice: v.costPrice != null ? String(v.costPrice) : null } : {}),
           currency: 'INR',

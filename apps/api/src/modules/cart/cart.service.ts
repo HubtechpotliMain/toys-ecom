@@ -12,7 +12,7 @@ import type {
   SavedCartItem,
 } from '@repo/types';
 import type { CartLineItem } from '../marketing/marketing.constants';
-import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
+import { calculateOrderTotals, parseMoney, resolveVariantPricing, roundMoney } from '@repo/utils';
 import { CartRepository } from './cart.repository';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
@@ -102,7 +102,13 @@ export class CartService {
     const stock = this.stockInfo(inventoryByVariantId.get(row.variant.id));
     const img = imageByProductId.get(row.product.id) ?? null;
     const compareAtPrice = row.variant.compareAtPrice ?? row.product.compareAtPrice;
-    const mrp = row.variant.mrp ?? compareAtPrice;
+    // Same resolver the product page uses, so the "You save" figure in the cart
+    // matches the one the shopper saw before adding the item — including the
+    // product-level fallback for a variant with no MRP of its own.
+    const { mrp } = resolveVariantPricing(
+      { price: row.variant.price, mrp: row.variant.mrp, compareAtPrice: row.variant.compareAtPrice },
+      { basePrice: row.product.basePrice, mrp: row.product.compareAtPrice, compareAtPrice: row.product.compareAtPrice },
+    );
     return {
       id: row.product.id,
       slug: row.product.slug,

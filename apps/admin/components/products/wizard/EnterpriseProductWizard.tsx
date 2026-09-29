@@ -128,6 +128,8 @@ type VariantPricingRow = {
   price: string;
   compareAtPrice?: string | null;
   mrp?: string | null;
+  /** MRP shown when this variant has none of its own, i.e. what it inherits. */
+  inheritedMrp?: string | null;
   costPrice?: string | null;
   weightGrams?: number | null;
   lengthCm?: string | null;
@@ -695,7 +697,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             id: string;
             sku: string;
             price?: string;
-            pricing?: { sellingPrice: string; compareAtPrice?: string | null; mrp?: string | null; costPrice?: string | null };
+            pricing?: { sellingPrice: string; compareAtPrice?: string | null; mrp?: string | null; mrpInherited?: boolean; costPrice?: string | null };
             compareAtPrice?: string | null;
             mrp?: string | null;
             costPrice?: string | null;
@@ -722,7 +724,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
             sku: v.sku,
             price: v.pricing?.sellingPrice ?? v.price ?? '0',
             compareAtPrice: v.pricing?.compareAtPrice ?? v.compareAtPrice ?? null,
-            mrp: v.pricing?.mrp ?? v.mrp ?? null,
+            // The API resolves `pricing.mrp` and flags whether it was inherited
+            // from the product default. An inherited value must stay OUT of the
+            // input — binding it there would turn a fallback into stored data
+            // the moment anyone opened the page and pressed Save. It is shown
+            // as a placeholder instead.
+            mrp: v.pricing?.mrpInherited ? null : (v.pricing?.mrp ?? v.mrp ?? null),
+            inheritedMrp: v.pricing?.mrpInherited ? (v.pricing?.mrp ?? null) : null,
             costPrice: v.pricing?.costPrice ?? v.costPrice ?? null,
             weightGrams: v.weightGrams ?? null,
             lengthCm: v.dimensions?.lengthCm ?? null,
@@ -2451,65 +2459,76 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       Customer sees You Save ₹{youSave.amount} ({youSave.pct}%) when MRP &gt; sell.
                     </div>
                   ) : null}
-                  <p className="text-sm text-muted-foreground">Per-variant MRP / sell / cost — edit and save.</p>
+                  <p className="text-sm text-muted-foreground">
+                    Each variant has its own selling price and MRP. Leave MRP blank and the variant
+                    inherits the product default — shown greyed out in the box.
+                  </p>
                   {variantPricing.map((v, i) => (
                     <div key={v.id} className="space-y-3 rounded border p-3">
-                      <div className="grid gap-2 md:grid-cols-5">
+                      <div className="grid gap-2 md:grid-cols-4">
                         <span className="self-center font-mono text-xs">{v.sku}</span>
-                        <Input
-                          type="number"
-                          placeholder="Sell"
-                          value={v.price}
-                          onChange={(e) =>
-                            setVariantPricing((prev) =>
-                              prev.map((row, idx) => (idx === i ? { ...row, price: e.target.value } : row)),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          placeholder="MRP"
-                          value={v.mrp ?? ''}
-                          onChange={(e) =>
-                            setVariantPricing((prev) =>
-                              prev.map((row, idx) => (idx === i ? { ...row, mrp: e.target.value || null } : row)),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          placeholder="Compare at"
-                          value={v.compareAtPrice ?? ''}
-                          onChange={(e) =>
-                            setVariantPricing((prev) =>
-                              prev.map((row, idx) =>
-                                idx === i ? { ...row, compareAtPrice: e.target.value || null } : row,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          placeholder="Cost"
-                          value={v.costPrice ?? ''}
-                          onChange={(e) =>
-                            setVariantPricing((prev) =>
-                              prev.map((row, idx) =>
-                                idx === i ? { ...row, costPrice: e.target.value || null } : row,
-                              ),
-                            )
-                          }
-                        />
+                        <div className="space-y-1">
+                          <FieldLabel>Selling price (₹)</FieldLabel>
+                          <Input
+                            type="number"
+                            placeholder="Selling price"
+                            value={v.price}
+                            onChange={(e) =>
+                              setVariantPricing((prev) =>
+                                prev.map((row, idx) => (idx === i ? { ...row, price: e.target.value } : row)),
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <FieldLabel>MRP (₹)</FieldLabel>
+                          {/* One MRP box per variant. The old screen had "MRP"
+                              AND "Compare at" side by side — two inputs for the
+                              same crossed-out price, writing two different
+                              columns. Whichever one you filled, the other stayed
+                              empty and the page looked like it had not saved.
+                              MRP is now the only field; `compare_at_price`
+                              remains a read-only fallback for older rows. */}
+                          <Input
+                            type="number"
+                            placeholder={
+                              v.inheritedMrp ? `${v.inheritedMrp} (product default)` : 'MRP'
+                            }
+                            value={v.mrp ?? ''}
+                            onChange={(e) =>
+                              setVariantPricing((prev) =>
+                                prev.map((row, idx) => (idx === i ? { ...row, mrp: e.target.value || null } : row)),
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <FieldLabel>Cost (₹)</FieldLabel>
+                          <Input
+                            type="number"
+                            placeholder="Cost"
+                            value={v.costPrice ?? ''}
+                            onChange={(e) =>
+                              setVariantPricing((prev) =>
+                                prev.map((row, idx) =>
+                                  idx === i ? { ...row, costPrice: e.target.value || null } : row,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
                       </div>
                       {(() => {
-                        const mrp = Number(v.mrp || v.compareAtPrice || 0);
                         const sell = Number(v.price || 0);
+                        const own = Number(v.mrp || v.compareAtPrice || 0);
+                        const mrp = own || Number(v.inheritedMrp || 0);
                         if (!mrp || !sell || mrp <= sell) return null;
                         const amount = Math.round(mrp - sell);
                         const pct = Math.round((amount / mrp) * 100);
                         return (
                           <p className="text-xs font-medium text-emerald-700">
-                            You Save ₹{amount} ({pct}%)
+                            Customer sees You Save ₹{amount} ({pct}%)
+                            {!own ? ' — inherited from the product default' : ''}
                           </p>
                         );
                       })()}

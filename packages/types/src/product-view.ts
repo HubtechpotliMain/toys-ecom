@@ -51,7 +51,21 @@ export interface ProductViewCategory {
 
 export interface ProductViewPricing {
   sellingPrice: string;
+  /**
+   * The crossed-out price to show, already resolved: the variant's own MRP, or
+   * the product default inherited when the variant has none. Consumers render
+   * this directly — the fallback chain lives in `resolveVariantPricing`
+   * (@repo/utils), never in a component.
+   */
   mrp: string | null;
+  /**
+   * True when `mrp` was inherited from the product default rather than stored
+   * on this variant. The admin editor shows an inherited value as a
+   * placeholder, so opening a product and saving cannot silently turn the
+   * fallback into stored data.
+   */
+  mrpInherited?: boolean;
+  /** @deprecated Legacy column kept as a read fallback; write `mrp` instead. */
   compareAtPrice: string | null;
   /** Internal/admin only — stripped from public PDPView / SearchView / CheckoutView */
   costPrice?: string | null;

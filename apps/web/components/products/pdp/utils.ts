@@ -17,13 +17,15 @@ import { calculateDiscount, formatPrice } from '@/lib/format';
  * showed both. The two disagreeing is what made MRP look like it never saved.
  */
 export function getDisplayPrice(product: PDPView, variant?: ProductViewVariant | null) {
-  const price = variant?.pricing?.sellingPrice ?? product.pricing?.sellingPrice ?? '0';
-  const variantMrp = variant?.pricing?.mrp ?? variant?.pricing?.compareAtPrice ?? null;
-  const productMrp = product.pricing?.mrp ?? product.pricing?.compareAtPrice ?? null;
-  // A selected variant owns its pricing outright: never fall back to the
-  // product-level MRP while showing that variant's selling price, or the pair
-  // on screen describes two different SKUs.
-  const compareAt = variant ? variantMrp : productMrp;
+  const pricing = variant?.pricing ?? product.pricing;
+  const price = pricing?.sellingPrice ?? '0';
+  // `mrp` arrives already resolved by the API: the variant's own value, or the
+  // product default inherited when it has none, and null when there is no real
+  // saving. The fallback chain lives in `resolveVariantPricing` (@repo/utils)
+  // so the page, the cards and the cart cannot drift apart — this used to read
+  // `compareAtPrice` alone, which is why a variant priced through the admin
+  // (which writes `mrp`) showed a bare selling price and no discount.
+  const compareAt = pricing?.mrp ?? pricing?.compareAtPrice ?? null;
   const discount = calculateDiscount(price, compareAt);
   const savings = compareAt ? parseFloat(compareAt) - parseFloat(price) : 0;
   return { price, compareAt, discount, savings: savings > 0 ? savings : 0 };
