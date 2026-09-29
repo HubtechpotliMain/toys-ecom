@@ -431,8 +431,15 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                 collectionIds?: string[];
                 productTypeId?: string | null;
                 familyId?: string | null;
+                flags?: { featured?: boolean };
               };
-              pricing: { sellingPrice: string; compareAtPrice?: string | null };
+              pricing: {
+                sellingPrice: string;
+                compareAtPrice?: string | null;
+                mrp?: string | null;
+                gstRate?: string | null;
+                hsnCode?: string | null;
+              };
               seo?: ProductViewSeo | null;
               searchMeta?: { keywords?: string[] } | null;
               variants: Array<{
@@ -499,7 +506,17 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           productTypeId: p.general.productTypeId,
           familyId: p.general.familyId,
           basePrice: p.pricing.sellingPrice,
-          compareAtPrice: p.pricing.compareAtPrice,
+          // `mrp` is the canonical MRP; `compareAtPrice` is the legacy column
+          // it falls back to. Seeding this field from compareAtPrice alone is
+          // why an MRP saved on the Pricing step came back blank on the
+          // Details step — and why saving Details then wrote that blank back.
+          compareAtPrice: p.pricing.mrp ?? p.pricing.compareAtPrice,
+          // Carried through so the hydration effect below does not reset GST to
+          // the '18' default and blank the HSN code on every refetch — which the
+          // next Details save would then persist.
+          gstRate: p.pricing.gstRate ?? null,
+          hsnCode: p.pricing.hsnCode ?? null,
+          isFeatured: p.general.flags?.featured ?? false,
           // SEO lives under product.seo in the assembled view, not at the
           // top level — mapping it here is what stops the hydration effect
           // resetting the meta title to "" on every refetch.
@@ -2571,7 +2588,13 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                           })),
                         );
                         setSuccess('Pricing saved');
-                        await productQ.refetch();
+                        // A pricing edit on a live product marks it as having
+                        // unpublished changes, so the lifecycle panel has to be
+                        // re-read or the Publish Changes button never appears.
+                        await Promise.all([
+                          productQ.refetch(),
+                          qc.invalidateQueries({ queryKey: ['plm', 'lifecycle', productId] }),
+                        ]);
                       } catch (e) {
                         setError(msg(e, 'Pricing save failed'));
                       }
@@ -3373,8 +3396,19 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                   overallPercent={Math.round(healthQ.data?.overallScore ?? previewMetaQ.data?.conversionReadiness?.score ?? 0)}
                   publishPending={publishProduct.isPending}
                   publishDisabled={!productId || !(lifecycle?.canPublish ?? false)}
-                  publishedAlready={lifecycle?.status === 'published'}
-                  publishHint={lifecycle && !lifecycle.canPublish && lifecycle.status !== 'published' ? lifecycle.headline : undefined}
+                  // A published product with pending edits is NOT "already
+                  // published" as far as this button goes — that state is what
+                  // left an edited live product with no way to push the change
+                  // out. `canPublish` now covers the publish_changes case.
+                  publishedAlready={lifecycle?.status === 'published' && !lifecycle.hasUnpublishedChanges}
+                  publishLabel={lifecycle?.nextAction?.code === 'publish_changes' ? 'Publish Changes' : undefined}
+                  publishHint={
+                    lifecycle && !lifecycle.canPublish && lifecycle.status !== 'published'
+                      ? lifecycle.headline
+                      : lifecycle && lifecycle.hasUnpublishedChanges && !lifecycle.canPublish
+                        ? lifecycle.nextAction?.reason
+                        : undefined
+                  }
                   onPublish={() => publishProduct.mutate()}
                   checks={(() => {
                     const imageCount = Math.max(

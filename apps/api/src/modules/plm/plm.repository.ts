@@ -1086,6 +1086,13 @@ export class PlmRepository {
       .select()
       .from(productVariants)
       .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)));
+    // Single-SKU products only. On a multi-variant product the product-level
+    // price is a roll-up, not an authority: mirroring it onto the default
+    // variant meant every autosave of the Product Details step silently reset
+    // that variant's own selling price and MRP, which is exactly the "I changed
+    // it and it came back" report. Per-variant pricing is edited on the
+    // Variants / Pricing steps and nothing else may overwrite it.
+    if (variants.length > 1) return null;
     const variant = variants.find((v) => v.isDefault) ?? variants[0];
     if (!variant) return null;
 
@@ -1096,6 +1103,11 @@ export class PlmRepository {
         input.compareAtPrice == null || input.compareAtPrice === ''
           ? null
           : this.toMoney(input.compareAtPrice);
+      // `mrp` is the canonical variant MRP; `compare_at_price` is the legacy
+      // column the assembler still falls back to. Keep them in step for the
+      // single-SKU path, but never clear `mrp` from here — emptying the
+      // Details field must not wipe an MRP set on the Pricing step.
+      if (patch.compareAtPrice != null) patch.mrp = patch.compareAtPrice;
     }
     const [updated] = await this.db
       .update(productVariants)

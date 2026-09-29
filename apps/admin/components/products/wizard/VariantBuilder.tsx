@@ -457,12 +457,17 @@ export const VariantBuilder = forwardRef<
     saveTimers.current[variantId] = setTimeout(async () => {
       try {
         if (alsoPrice) {
+          // Only the keys actually present are forwarded: the API treats an
+          // absent key as "leave alone" and an explicit null as "clear", so a
+          // single-field edit can no longer blank its neighbours.
           await pricingApi.bulkVariantPricing([
             {
               variantId,
-              price: patch.price != null ? String(patch.price) : undefined,
-              mrp: patch.mrp != null ? String(patch.mrp) : undefined,
-              compareAtPrice: patch.compareAtPrice != null ? String(patch.compareAtPrice) : undefined,
+              ...('price' in patch ? { price: String(patch.price) } : {}),
+              ...('mrp' in patch ? { mrp: patch.mrp == null ? null : String(patch.mrp) } : {}),
+              ...('compareAtPrice' in patch
+                ? { compareAtPrice: patch.compareAtPrice == null ? null : String(patch.compareAtPrice) }
+                : {}),
               reason: 'variant_builder_autosave',
             },
           ]);
@@ -495,10 +500,17 @@ export const VariantBuilder = forwardRef<
     const apiPatch: Record<string, unknown> = {};
     if (patch.sku != null) apiPatch.sku = patch.sku;
     if (patch.barcode != null) apiPatch.barcode = patch.barcode;
-    if (patch.price != null) apiPatch.price = patch.price;
-    if (patch.mrp != null) apiPatch.mrp = patch.mrp;
-    if (patch.compareAtPrice != null) apiPatch.compareAtPrice = patch.compareAtPrice;
-    const priceKeys = 'price' in patch || 'mrp' in patch || 'compareAtPrice' in patch;
+    // Selling price is NOT NULL: an empty box means the operator is mid-edit,
+    // so hold the write rather than sending a value the API must reject.
+    if (patch.price != null && String(patch.price).trim() !== '') apiPatch.price = patch.price;
+    // MRP and compare-at are nullable — an empty box is a deliberate "clear",
+    // and must reach the API as null so the stored value is actually removed.
+    if (patch.mrp !== undefined) apiPatch.mrp = String(patch.mrp ?? '').trim() === '' ? null : patch.mrp;
+    if (patch.compareAtPrice !== undefined) {
+      apiPatch.compareAtPrice =
+        String(patch.compareAtPrice ?? '').trim() === '' ? null : patch.compareAtPrice;
+    }
+    const priceKeys = 'price' in apiPatch || 'mrp' in apiPatch || 'compareAtPrice' in apiPatch;
     scheduleSave(id, apiPatch, priceKeys);
   };
 

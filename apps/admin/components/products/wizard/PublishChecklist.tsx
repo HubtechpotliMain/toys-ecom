@@ -18,16 +18,23 @@ export function PublishChecklist({
   publishDisabled,
   publishedAlready,
   publishHint,
+  publishLabel,
 }: {
   checks: PublishCheck[];
   overallPercent: number;
   onPublish: () => void;
   publishPending?: boolean;
   publishDisabled?: boolean;
-  /** Product is already live: show a static "Published ✓" instead of a button. */
+  /**
+   * Product is live *and* has nothing pending: show a static "Published ✓".
+   * A live product with unpublished edits must keep a working button, or the
+   * edit can never reach the storefront.
+   */
   publishedAlready?: boolean;
   /** Why the button is disabled (from the lifecycle guidance). */
   publishHint?: string;
+  /** Overrides the button text, e.g. "Publish Changes" for a live product. */
+  publishLabel?: string;
 }) {
   const ready = checks.filter((c) => c.ok).length;
   const total = checks.length;
@@ -65,7 +72,11 @@ export function PublishChecklist({
             data-testid="publish-button"
             title={publishDisabled ? publishHint : undefined}
           >
-            {publishPending ? 'Publishing…' : `Publish Product · ${overallPercent}%`}
+            {publishPending
+              ? 'Publishing…'
+              : publishLabel
+                ? `${publishLabel} · ${overallPercent}%`
+                : `Publish Product · ${overallPercent}%`}
           </Button>
         )}
         {publishDisabled && publishHint && !publishedAlready ? (

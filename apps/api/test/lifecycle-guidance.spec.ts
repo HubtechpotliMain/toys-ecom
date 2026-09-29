@@ -116,6 +116,54 @@ describe('buildLifecycleGuidance', () => {
     expect(buildLifecycleGuidance(base({ status: 'archived' })).nextAction.code).toBe('restore');
   });
 
+  /**
+   * Editing a live product (a price or MRP correction) used to leave the admin
+   * with a permanently disabled "Published ✓" button and no way to push the
+   * change out. Two defects caused it: `hasUnpublishedChanges` was hardcoded
+   * `false` in the returned guidance, and `canPublish` only ever considered the
+   * `approved | scheduled` statuses.
+   */
+  describe('a published product with unpublished changes', () => {
+    it('reports the pending changes back to the admin instead of swallowing them', () => {
+      const g = buildLifecycleGuidance(base({ status: 'published', hasUnpublishedChanges: true }));
+      expect(g.hasUnpublishedChanges).toBe(true);
+    });
+
+    it('offers a working Publish Changes action', () => {
+      const g = buildLifecycleGuidance(base({ status: 'published', hasUnpublishedChanges: true }));
+      expect(g.canPublish).toBe(true);
+      expect(g.nextAction).toMatchObject({ code: 'publish_changes', label: 'Publish Changes', enabled: true });
+      expect(g.headline).toMatch(/unpublished changes/i);
+    });
+
+    it('still reports nothing pending when there are no changes', () => {
+      const g = buildLifecycleGuidance(base({ status: 'published' }));
+      expect(g.hasUnpublishedChanges).toBe(false);
+      expect(g.canPublish).toBe(false);
+      expect(g.nextAction.code).toBe('published');
+    });
+
+    it('blocks republishing when a data gate regressed, and says which step to fix', () => {
+      const g = buildLifecycleGuidance(
+        base({ status: 'published', hasUnpublishedChanges: true, checks: [critical('base_price', 'Selling price')] }),
+      );
+      expect(g.canPublish).toBe(false);
+      expect(g.nextAction).toMatchObject({ code: 'publish_changes', enabled: false });
+      // A disabled button must still say which step unblocks it.
+      expect(g.nextAction.reason).toMatch(/Fix Pricing first/);
+      expect(g.blockers.map((b) => b.step)).toEqual(['pricing']);
+    });
+
+    it('blocks republishing without plm:publish and names the permission', () => {
+      const g = buildLifecycleGuidance(
+        base({ status: 'published', hasUnpublishedChanges: true, permissions: editorOnly }),
+      );
+      expect(g.canPublish).toBe(false);
+      expect(g.nextAction).toMatchObject({ code: 'publish_changes', enabled: false });
+      expect(g.nextAction.reason).toMatch(/plm:publish/);
+    });
+  });
+
   it('submitting requires the existing 60% readiness floor', () => {
     const g = buildLifecycleGuidance(
       base({ readiness: { publishReadyPercent: 57, overallScore: 90 }, thresholds: { ...thresholds, minCompleteness: 50 } }),

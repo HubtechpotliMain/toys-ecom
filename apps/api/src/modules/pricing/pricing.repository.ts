@@ -94,6 +94,71 @@ export class PricingRepository {
     return this.db.update(productVariants).set({ ...patch, updatedAt: new Date() }).where(eq(productVariants.id, variantId)).returning();
   }
 
+  /** The stored pricing a bulk update must validate against before it writes. */
+  findVariantsForPricing(variantIds: string[]) {
+    if (!variantIds.length) return Promise.resolve([]);
+    return this.db
+      .select({
+        id: productVariants.id,
+        sku: productVariants.sku,
+        productId: productVariants.productId,
+        price: productVariants.price,
+        compareAtPrice: productVariants.compareAtPrice,
+        mrp: productVariants.mrp,
+        costPrice: productVariants.costPrice,
+      })
+      .from(productVariants)
+      .where(and(inArray(productVariants.id, variantIds), isNull(productVariants.deletedAt)));
+  }
+
+  /**
+   * Apply every validated variant patch and its history row in ONE transaction.
+   *
+   * Partial persistence is the failure this replaces: the previous per-item
+   * loop wrote as it went, so one rejected row left the earlier variants
+   * changed and the later ones untouched, with no signal to the operator.
+   */
+  async applyVariantPricing(
+    writes: Array<{
+      variantId: string;
+      patch: Record<string, string | null>;
+      history: typeof pricingHistory.$inferInsert;
+    }>,
+  ) {
+    if (!writes.length) return 0;
+    return this.drizzle.db.transaction(async (tx) => {
+      let count = 0;
+      for (const w of writes) {
+        const [row] = await tx
+          .update(productVariants)
+          .set({ ...(w.patch as Partial<typeof productVariants.$inferInsert>), updatedAt: new Date() })
+          .where(and(eq(productVariants.id, w.variantId), isNull(productVariants.deletedAt)))
+          .returning({ id: productVariants.id });
+        if (!row) continue;
+        await tx.insert(pricingHistory).values(w.history);
+        count += 1;
+      }
+      return count;
+    });
+  }
+
+  /**
+   * Flag the published products that own these variants as having unpublished
+   * changes. One statement, no per-variant round trip.
+   */
+  async markProductsDirtyForVariants(variantIds: string[]) {
+    if (!variantIds.length) return;
+    await this.db.execute(sql`
+      UPDATE products SET unpublished_changes = true, updated_at = now()
+      WHERE status = 'published'
+        AND unpublished_changes = false
+        AND id IN (
+          SELECT product_id FROM product_variants
+          WHERE id IN (${sql.join(variantIds.map((id) => sql`${id}::uuid`), sql`, `)})
+        )
+    `);
+  }
+
   insertHistory(input: typeof pricingHistory.$inferInsert) {
     return this.db.insert(pricingHistory).values(input).returning();
   }

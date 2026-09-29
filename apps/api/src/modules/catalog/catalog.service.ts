@@ -1086,6 +1086,22 @@ export class CatalogService {
     this.softSideEffect(`${source}.search`, this.searchSync.publishProductUpsert(id, source));
   }
 
+  /**
+   * A variant edit on a live product is an unpublished change too.
+   *
+   * `updateProduct` sets this flag for product-row edits, but variant pricing
+   * (MRP, selling price, cost) lives on `product_variants` and never went
+   * through it — so a published product whose MRP had just been corrected
+   * still reported "Published ✓" and offered no way to push the change live.
+   *
+   * Idempotent and cheap: one UPDATE, and only when the flag is not already set.
+   */
+  async markVariantChangeUnpublished(productId: string) {
+    const [before] = await this.repo.findProduct(productId);
+    if (!before || before.status !== 'published' || before.unpublishedChanges) return;
+    await this.repo.updateProduct(productId, { unpublishedChanges: true } as never);
+  }
+
   async updateProduct(id: string, data: Record<string, unknown>) {
     const started = Date.now();
     const patch = stripProtectedProductFields(data);
@@ -1146,6 +1162,7 @@ export class CatalogService {
     } as never);
     if (variant) {
       await this.repo.ensureDefaultVariantAndInventory(productId);
+      await this.markVariantChangeUnpublished(productId);
       this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     }
     return variant;
@@ -1228,6 +1245,7 @@ export class CatalogService {
     try {
       const [variant] = await this.repo.updateVariant(variantId, patch as never);
       if (!variant) throw new NotFoundException('Variant not found');
+      await this.markVariantChangeUnpublished(productId);
       this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
       return variant;
     } catch (err) {
@@ -1262,6 +1280,7 @@ export class CatalogService {
       isActive: false,
       lifecycleStatus: 'disabled',
     } as never);
+    await this.markVariantChangeUnpublished(productId);
     this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     return { message: 'Deleted' };
   }

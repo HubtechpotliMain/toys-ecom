@@ -206,9 +206,20 @@ export function buildLifecycleGuidance(input: LifecycleGuidanceInput): Lifecycle
   const canSubmitForReview = (status === 'draft' || status === 'changes_requested') && permissions.write && readiness.publishReadyPercent >= 60;
   const selfApprovalBlocked = permissions.isCreator && !permissions.override;
   const canApprove = status === 'pending_approval' && permissions.approve && !selfApprovalBlocked;
+  const hasUnpublishedChanges = input.hasUnpublishedChanges ?? false;
   // plm:override is applied only when a request explicitly sends override:true;
   // the guided path never does, so the guidance reflects the un-overridden rules.
-  const canPublish = (status === 'approved' || status === 'scheduled') && permissions.publish && dataComplete;
+  //
+  // A *published* product that has pending edits is publishable too — that is
+  // the `publish_changes` action, and it is the only way an operator can push
+  // a price/MRP correction live. Gating on `approved | scheduled` alone is what
+  // left the Publish button permanently disabled after editing a live product.
+  const canPublish =
+    (status === 'approved' ||
+      status === 'scheduled' ||
+      (status === 'published' && hasUnpublishedChanges)) &&
+    permissions.publish &&
+    dataComplete;
 
   const progress = { completed: Math.min(input.completedSteps.length, input.totalSteps), total: input.totalSteps };
 
@@ -218,9 +229,25 @@ export function buildLifecycleGuidance(input: LifecycleGuidanceInput): Lifecycle
   if (status === 'published') {
     headline = 'This product is live on the storefront.';
     nextAction = { code: 'published', label: 'Published ✓', step: 'approval', enabled: false };
-    if (input.hasUnpublishedChanges) {
+    if (hasUnpublishedChanges) {
       headline = 'You have unpublished changes. Publish them to make them live on the storefront.';
-      nextAction = { code: 'publish_changes', label: 'Publish Changes', step: 'approval', enabled: permissions.publish && dataComplete };
+      nextAction = {
+        code: 'publish_changes',
+        label: 'Publish Changes',
+        step: 'approval',
+        enabled: canPublish,
+        reason: canPublish
+          ? undefined
+          : !permissions.publish
+            ? 'Requires the plm:publish permission.'
+            : blockers.length
+              // Name the step that unblocks it: a disabled button with no route
+              // to the fix is what leaves an operator stuck.
+              ? `Fix ${STEP_LABELS[blockers[0]!.step]} first — missing: ${blockers.map((b) => b.label).join(', ')}.`
+              : !completeness.ok
+                ? `Completeness ${completeness.value}% is below the required ${completeness.min}%.`
+                : `Quality score ${quality.value}% is below the required ${quality.min}%.`,
+      };
     }
   } else if (status === 'archived') {
     headline = 'Archived products are not visible to customers.';
@@ -296,6 +323,6 @@ export function buildLifecycleGuidance(input: LifecycleGuidanceInput): Lifecycle
     headline,
     nextAction,
     permissions,
-    hasUnpublishedChanges: false,
+    hasUnpublishedChanges,
   };
 }

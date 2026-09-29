@@ -62,7 +62,13 @@ export class ProductPublishingService implements OnModuleInit {
         completedSteps: [],
         totalSteps: 15,
       });
-      const approvalMissing = thresholds.requireApproval && !['approved', 'scheduled'].includes(product.status);
+      // `published` counts as past the approval gate: the product cleared it
+      // when it first went live, and the workflow has no "re-approval" status
+      // to move it back to. Omitting it made `publishChanges` — the only way to
+      // push a price/MRP correction live — fail with "Approval is required
+      // first" on every already-published product.
+      const approvalMissing =
+        thresholds.requireApproval && !['approved', 'scheduled', 'published'].includes(product.status);
       const [dup] = await this.repo.findProductBySlug(product.slug, productId);
       const dataBlocked = validation.publishBlocked || !guidance.gates.completeness.ok || !guidance.gates.quality.ok || Boolean(dup);
       if (approvalMissing || dataBlocked) {
