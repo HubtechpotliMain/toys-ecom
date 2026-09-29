@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
@@ -196,8 +196,24 @@ export function CheckoutShell() {
     checkout.setShippingAddress(addr);
   };
 
-  const lookupPin = async (pin: string) => {
-    if (pin.length !== 6) return;
+  // In-flight PIN lookup, so a Continue tap that blurred the PIN field waits for
+  // city/state to land instead of validating the form while they are still empty.
+  const pinLookupRef = useRef<Promise<void> | null>(null);
+  const lastLookedUpPin = useRef<string | null>(null);
+  // Synchronous re-entrancy lock. `isValidating`/`isPlacing` only flip after a
+  // re-render, so two taps in the same tick both used to reach the handler.
+  const actionLock = useRef(false);
+
+  const lookupPin = (pin: string) => {
+    if (pin.length !== 6 || pin === lastLookedUpPin.current) return;
+    lastLookedUpPin.current = pin;
+    const run: Promise<void> = runPinLookup(pin).finally(() => {
+      if (pinLookupRef.current === run) pinLookupRef.current = null;
+    });
+    pinLookupRef.current = run;
+  };
+
+  const runPinLookup = async (pin: string) => {
     setPinLoading(true);
     try {
       const res = await checkoutApi.pincodeLookup(pin);
@@ -214,6 +230,16 @@ export function CheckoutShell() {
   };
 
   const goNext = async () => {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    try {
+      await runStep();
+    } finally {
+      actionLock.current = false;
+    }
+  };
+
+  const runStep = async () => {
     setError(null);
     if (checkout.step === 'address') {
       const usingSavedAddress = isAuthenticated && !addingNewAddress && !!selectedAddressId;
@@ -223,8 +249,14 @@ export function CheckoutShell() {
         // re-run the form's field validation.
         shippingAddress = checkout.shippingAddress as Address;
       } else {
-        const valid = await form.trigger();
-        if (!valid) return;
+        await pinLookupRef.current;
+        // shouldFocus scrolls the first invalid field into view — it can be
+        // hidden behind the fixed bottom bar on mobile.
+        const valid = await form.trigger(undefined, { shouldFocus: true });
+        if (!valid) {
+          setError('Please complete the highlighted address fields.');
+          return;
+        }
         const values = form.getValues();
         if (!isAuthenticated && !values.guestPhone) {
           setError('Phone number is required for guest checkout');
@@ -463,6 +495,11 @@ export function CheckoutShell() {
                       <div className="sm:col-span-2 space-y-2">
                         <Label>Full name</Label>
                         <Input {...form.register('shippingAddress.fullName')} />
+                        {form.formState.errors.shippingAddress?.fullName && (
+                          <p className="text-xs text-destructive">
+                            {form.formState.errors.shippingAddress.fullName.message}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-2">
                         <Label>Phone</Label>
@@ -491,11 +528,26 @@ export function CheckoutShell() {
                           {...form.register('shippingAddress.postalCode')}
                           onBlur={(e) => lookupPin(e.target.value)}
                         />
-                        {pinLoading && <p className="text-xs text-muted-foreground">Looking up PIN...</p>}
+                        {form.formState.errors.shippingAddress?.postalCode ? (
+                          <p className="text-xs text-destructive">
+                            {form.formState.errors.shippingAddress.postalCode.message}
+                          </p>
+                        ) : (
+                          // Always rendered: inserting this line on blur shifted the Continue
+                          // button between mousedown and mouseup and swallowed the click.
+                          <p className="min-h-4 text-xs text-muted-foreground" aria-live="polite">
+                            {pinLoading ? 'Looking up PIN...' : ''}
+                          </p>
+                        )}
                       </div>
                       <div className="sm:col-span-2 space-y-2">
                         <Label>Address line 1</Label>
                         <Input {...form.register('shippingAddress.line1')} />
+                        {form.formState.errors.shippingAddress?.line1 && (
+                          <p className="text-xs text-destructive">
+                            {form.formState.errors.shippingAddress.line1.message}
+                          </p>
+                        )}
                       </div>
                       <IndiaStateCityFields
                         state={form.watch('shippingAddress.state') ?? ''}
