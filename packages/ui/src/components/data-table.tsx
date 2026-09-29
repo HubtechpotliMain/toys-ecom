@@ -15,6 +15,29 @@ import { Button } from './button';
 import { Skeleton } from './skeleton';
 import { cn } from '../lib/utils';
 
+/**
+ * Per-column presentation, supplied through `columnDef.meta`.
+ *
+ * A table that must fit the viewport needs to say how its width is shared out;
+ * without that, intrinsic sizing lets one long cell push the trailing columns
+ * (typically Actions) past the right edge, reachable only by scrolling.
+ */
+export interface DataTableColumnMeta {
+  /** Column width under `layout="fixed"`, e.g. '32%' or '140px'. */
+  width?: string;
+  /** Extra classes on the `<td>`. */
+  className?: string;
+  /** Extra classes on the `<th>`. */
+  headerClassName?: string;
+  /**
+   * Pin the column to the right edge, so it stays visible if the table still
+   * has to scroll (very narrow window, zoomed-in browser).
+   */
+  stickyRight?: boolean;
+  /** Let this column's content wrap instead of the table-wide nowrap. */
+  wrap?: boolean;
+}
+
 export interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
@@ -22,6 +45,12 @@ export interface DataTableProps<TData, TValue> {
   emptyMessage?: string;
   pageSize?: number;
   stickyHeader?: boolean;
+  /**
+   * `'fixed'` applies `table-layout: fixed` and honours `meta.width`, so the
+   * columns divide the available width instead of being sized by their content.
+   * Default `'auto'` keeps every existing call site unchanged.
+   */
+  layout?: 'auto' | 'fixed';
   /** Called with the row's original data when a row is clicked. */
   onRowClick?: (row: TData) => void;
   /**
@@ -49,6 +78,7 @@ export function DataTable<TData, TValue>({
   emptyMessage = 'No results found.',
   pageSize = 10,
   stickyHeader = false,
+  layout = 'auto',
   onRowClick,
   rowCount,
   pageIndex: controlledPageIndex,
@@ -119,12 +149,28 @@ export function DataTable<TData, TValue>({
     <div className="space-y-3">
       <div className="overflow-hidden rounded-card border border-black/[0.06] bg-card shadow-soft">
         <div className="kj-scroll overflow-x-auto">
-          <table className="w-full caption-bottom border-collapse text-body-sm">
+          <table
+            className={cn(
+              'w-full caption-bottom border-collapse text-body-sm',
+              layout === 'fixed' && 'table-fixed',
+            )}
+          >
+            {layout === 'fixed' ? (
+              <colgroup>
+                {table.getVisibleLeafColumns().map((column) => (
+                  <col
+                    key={column.id}
+                    style={{ width: (column.columnDef.meta as DataTableColumnMeta | undefined)?.width }}
+                  />
+                ))}
+              </colgroup>
+            ) : null}
             <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="border-b border-black/[0.06] bg-muted/50">
                   {headerGroup.headers.map((header) => {
                     const sorted = header.column.getIsSorted();
+                    const meta = header.column.columnDef.meta as DataTableColumnMeta | undefined;
                     return (
                       <th
                         key={header.id}
@@ -136,7 +182,11 @@ export function DataTable<TData, TValue>({
                               ? 'descending'
                               : undefined
                         }
-                        className="h-11 whitespace-nowrap px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                        className={cn(
+                          'h-11 whitespace-nowrap px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-muted-foreground',
+                          meta?.stickyRight && 'sticky right-0 z-20 bg-muted/50',
+                          meta?.headerClassName,
+                        )}
                       >
                         {header.isPlaceholder ? null : header.column.getCanSort() ? (
                           <button
@@ -171,23 +221,34 @@ export function DataTable<TData, TValue>({
                     key={row.id}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                     className={cn(
-                      'transition-colors hover:bg-muted/40',
+                      'group/row transition-colors hover:bg-muted/40',
                       onRowClick && 'cursor-pointer',
                     )}
                   >
-                    {row.getVisibleCells().map((cell) => (
-                      // Cells do not wrap: at 1280px a nine-column order table
-                      // was folding dates and names onto three lines, which
-                      // tripled row height and made the list unscannable. Wide
-                      // tables scroll sideways instead — a column that really
-                      // needs to wrap can set `whitespace-normal` in its cell.
-                      <td
-                        key={cell.id}
-                        className="whitespace-nowrap px-4 py-2.5 align-middle"
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
+                    {row.getVisibleCells().map((cell) => {
+                      // Cells do not wrap by default: at 1280px a nine-column
+                      // order table was folding dates and names onto three
+                      // lines, which tripled row height and made the list
+                      // unscannable. A column that needs to wrap or truncate
+                      // opts in via `meta.wrap` / `meta.className`.
+                      const meta = cell.column.columnDef.meta as DataTableColumnMeta | undefined;
+                      return (
+                        <td
+                          key={cell.id}
+                          className={cn(
+                            'px-4 py-2.5 align-middle',
+                            meta?.wrap ? 'whitespace-normal' : 'whitespace-nowrap',
+                            // Pinned cells need the row background, or the
+                            // scrolled-under content shows through them.
+                            meta?.stickyRight &&
+                              'sticky right-0 z-10 bg-card transition-colors group-hover/row:bg-muted/40',
+                            meta?.className,
+                          )}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))
               ) : (

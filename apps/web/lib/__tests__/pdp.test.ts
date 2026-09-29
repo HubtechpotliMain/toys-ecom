@@ -56,3 +56,54 @@ describe('pdp utils', () => {
     expect(formatAgeRange(36, 96)).toBe('3–8 years');
   });
 });
+
+/**
+ * Variant MRP on the PDP. Admin writes the canonical MRP to
+ * `product_variants.mrp`; this used to read `compareAtPrice` only, so every
+ * variant priced through the admin rendered with no struck-through MRP and no
+ * discount badge — while the product cards, which already preferred `mrp`,
+ * showed both. That disagreement is what made MRP look like it never saved.
+ */
+describe('getDisplayPrice — per-variant MRP', () => {
+  const product = { pricing: { sellingPrice: '1499', mrp: '1999', compareAtPrice: null } } as never;
+
+  it('TEST 8 — shows the selected variant’s own MRP and selling price', () => {
+    const a = getDisplayPrice(product, {
+      pricing: { sellingPrice: '1499', mrp: '1999', compareAtPrice: null },
+    } as never);
+    expect(a.price).toBe('1499');
+    expect(a.compareAt).toBe('1999');
+
+    const b = getDisplayPrice(product, {
+      pricing: { sellingPrice: '1699', mrp: '2199', compareAtPrice: null },
+    } as never);
+    expect(b.price).toBe('1699');
+    expect(b.compareAt).toBe('2199');
+    expect(b.savings).toBe(500);
+    expect(b.discount).toBeGreaterThan(0);
+  });
+
+  it('never shows a product-level MRP beside a variant’s selling price', () => {
+    // Variant has no MRP of its own — the pair must stay honest rather than
+    // borrowing the product's ₹1,999 to sit beside this variant's ₹2,499.
+    const r = getDisplayPrice(product, {
+      pricing: { sellingPrice: '2499', mrp: null, compareAtPrice: null },
+    } as never);
+    expect(r.price).toBe('2499');
+    expect(r.compareAt).toBeNull();
+    expect(r.savings).toBe(0);
+  });
+
+  it('falls back to a variant’s legacy compare-at when it has no mrp column value', () => {
+    const r = getDisplayPrice(product, {
+      pricing: { sellingPrice: '499', mrp: null, compareAtPrice: '800' },
+    } as never);
+    expect(r.compareAt).toBe('800');
+  });
+
+  it('TEST 9 — products with no variant pricing still use the product-level pair', () => {
+    const r = getDisplayPrice(product, null);
+    expect(r.price).toBe('1499');
+    expect(r.compareAt).toBe('1999');
+  });
+});

@@ -8,7 +8,7 @@
     "start": "next start --port 3002",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run lib/__tests__/rbac-navigation.test.ts && tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts lib/__tests__/admin-catalog-list.test.ts components/products/wizard/form-hydration.test.ts components/products/wizard/wizard-seo.test.ts components/products/wizard/wizard-gifting.test.ts",
+    "test:unit": "vitest run lib/__tests__/rbac-navigation.test.ts && tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts lib/__tests__/admin-catalog-list.test.ts \"app/(dashboard)/products/product-list-layout.test.ts\" components/products/wizard/form-hydration.test.ts components/products/wizard/wizard-seo.test.ts components/products/wizard/wizard-gifting.test.ts",
     "test:e2e": "playwright test",
     "clean": "rimraf .next"
   },

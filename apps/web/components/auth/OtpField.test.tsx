@@ -14,20 +14,9 @@ import { OtpField } from './OtpField';
  * branch, so the spinner stuck forever; and it could not distinguish "the
  * backend confirmed this code" from "the request finished".
  *
- * framer-motion is stubbed to plain elements — the animation is presentation,
- * and mounting the real thing in jsdom tests nothing useful here.
+ * Nothing here stubs an animation library: the field animates with CSS
+ * keyframes, which jsdom simply ignores.
  */
-vi.mock('framer-motion', () => ({
-  motion: new Proxy({}, {
-    get: () => (props: Record<string, unknown>) => {
-      // Drop the motion-only props so they don't reach the DOM node.
-      const { children, animate: _a, transition: _t, ...rest } = props;
-      const React = require('react') as typeof import('react');
-      return React.createElement('div', rest, children as React.ReactNode);
-    },
-  }),
-  useReducedMotion: () => true,
-}));
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -73,10 +62,10 @@ function typeCode(code: string) {
 
 /**
  * Which cell the component considers active. jsdom does not model
- * document.activeElement reliably for these inputs, so this reads the
- * component's own focus ring — the thing a shopper actually sees.
+ * document.activeElement reliably for these inputs, so this reads the cell the
+ * component itself marks as current.
  */
-const activeCellIndex = () => cells().findIndex((c) => c.className.includes('ring-2'));
+const activeCellIndex = () => cells().findIndex((c) => c.dataset.active === 'true');
 
 const statusText = () => document.querySelector('[aria-live="polite"]')?.textContent ?? '';
 
@@ -132,6 +121,61 @@ describe('OtpField — entry', () => {
     });
     expect(cells().map((c) => c.value)).toEqual(['1', '', '', '', '', '']);
     expect(activeCellIndex()).toBe(1);
+  });
+});
+
+/**
+ * `cn` in this repo is a plain join — there is no tailwind-merge — so two
+ * conflicting utilities both land on the element and CSS source order silently
+ * picks the winner. That is a whole bug class, not a one-off: it is how the
+ * success state kept an orange `border-joy-400` while also carrying
+ * `border-emerald-500`, and rendered the wrong colour.
+ */
+describe('OtpField — one class per CSS property', () => {
+  const borderClasses = (el: Element) =>
+    el.className.split(/\s+/).filter((c) => /^border-(?!0|2|4|8)[a-z]/.test(c));
+  const bgClasses = (el: Element) =>
+    el.className.split(/\s+/).filter((c) => /^bg-/.test(c));
+
+  it('emits exactly one border colour and one background per cell while idle', () => {
+    render(<OtpField onComplete={async () => true} />);
+    for (const cell of cells()) {
+      expect(borderClasses(cell)).toHaveLength(1);
+      expect(bgClasses(cell)).toHaveLength(1);
+    }
+  });
+
+  it('turns the cells green on success, with no competing border colour', async () => {
+    render(<OtpField onComplete={async () => true} />);
+
+    await act(async () => { typeCode('966926'); });
+
+    for (const cell of cells()) {
+      expect(borderClasses(cell)).toEqual(['border-emerald-500']);
+      expect(bgClasses(cell)).toEqual(['bg-emerald-50']);
+    }
+  });
+
+  it('turns the cells red on failure, with no competing border colour', async () => {
+    render(<OtpField onComplete={async () => false} error="Incorrect OTP." />);
+
+    await act(async () => { typeCode('111111'); });
+
+    for (const cell of cells()) {
+      expect(borderClasses(cell)).toEqual(['border-destructive']);
+    }
+  });
+
+  it('emits exactly one border colour while verifying', async () => {
+    const d = deferred<boolean>();
+    render(<OtpField onComplete={() => d.promise} />);
+
+    typeCode('966926');
+
+    for (const cell of cells()) {
+      expect(borderClasses(cell)).toHaveLength(1);
+    }
+    await act(async () => { d.resolve(true); await d.promise; });
   });
 });
 

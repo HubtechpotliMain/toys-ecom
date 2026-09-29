@@ -17,6 +17,7 @@ import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
 import { formatCurrency } from '@/lib/utils';
+import { PRODUCT_COLUMN_WIDTHS } from './product-list-layout';
 
 interface PlmProductRow {
   id: string;
@@ -136,15 +137,23 @@ function QualityScore({ score }: { score: number }) {
   );
 }
 
+/**
+ * The table divides the available width rather than being sized by its content,
+ * so Actions stays inside the viewport at every normal desktop width and nothing
+ * has to be scrolled to reach Edit / View / Delete.
+ *
+ * The widths live in `product-list-layout.ts`, where `product-list-layout.test.ts`
+ * asserts they fit at 1920 / 1600 / 1440 / 1366 / 1280 — so adding a column or
+ * widening one cannot silently bring the scrollbar back. Product and Brand
+ * truncate with the full value kept in a `title` tooltip: nothing is hidden.
+ */
 const columns: ColumnDef<PlmProductRow>[] = [
   {
     accessorKey: 'name',
     header: 'Product',
-    // Max-width prevents a single long product name from pushing the table
-    // wider than the viewport. Overflow is hidden so the row stays compact;
-    // the full value is still reachable via tooltip on hover.
+    meta: { width: PRODUCT_COLUMN_WIDTHS.name ?? undefined, className: 'max-w-0' },
     cell: ({ row }) => (
-      <div className="max-w-[320px]">
+      <div className="min-w-0">
         <p className="truncate font-medium" title={row.original.name}>
           {row.original.name}
         </p>
@@ -156,39 +165,93 @@ const columns: ColumnDef<PlmProductRow>[] = [
   },
   {
     accessorKey: 'brandName',
-    // Brand names are short; cap to prevent outlier widths.
+    header: 'Brand',
+    meta: { width: PRODUCT_COLUMN_WIDTHS.brandName, className: 'max-w-0' },
+    // `truncate` needs a block box to have an effect — on the bare inline
+    // <span> this used to be, overflow and max-width were both ignored and a
+    // long brand name widened the whole table.
     cell: ({ row }) => (
-      <span className="max-w-[140px] truncate" title={row.original.brandName ?? ''}>
+      <p className="truncate" title={row.original.brandName ?? ''}>
         {row.original.brandName ?? '—'}
-      </span>
+      </p>
     ),
   },
   {
     accessorKey: 'status',
     header: 'Status',
+    // Wide enough for the longest label ("Pending approval") without the badge
+    // spilling out of its fixed-width cell.
+    meta: { width: PRODUCT_COLUMN_WIDTHS.status, className: 'px-3', headerClassName: 'px-3' },
+    cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
     accessorKey: 'basePrice',
     header: 'Price',
+    meta: { width: PRODUCT_COLUMN_WIDTHS.basePrice, className: 'text-right', headerClassName: 'text-right' },
     cell: ({ row }) => (
-      <span className="whitespace-nowrap tabular-nums font-medium">
-        {formatCurrency(row.original.basePrice)}
-      </span>
+      <span className="tabular-nums font-medium">{formatCurrency(row.original.basePrice)}</span>
     ),
   },
   {
     accessorKey: 'health',
     header: 'Quality',
+    meta: { width: PRODUCT_COLUMN_WIDTHS.health, className: 'px-3', headerClassName: 'px-3' },
     cell: ({ row }) => <QualityScore score={row.original.health?.score ?? 0} />,
   },
   {
     id: 'actions',
     header: 'Actions',
-    // min-w-0 allows this flex child to shrink below its content width; the
-    // inner buttons keep their intrinsic size so icons never clip.
-    cell: ({ row }) => <div className="min-w-0"><ProductActions product={row.original} /></div>,
+    // Pinned right: if an unusually narrow window or a zoomed-in browser still
+    // forces the table to scroll, the actions stay on screen rather than
+    // disappearing off the right edge.
+    meta: { width: PRODUCT_COLUMN_WIDTHS.actions, stickyRight: true, headerClassName: 'text-right' },
+    cell: ({ row }) => <ProductActions product={row.original} />,
   },
 ];
+
+/**
+ * Below 1280px a six-column table cannot fit the viewport, so the same rows —
+ * every field and every action, nothing dropped — render as cards instead.
+ */
+function ProductCards({ rows, emptyMessage }: { rows: PlmProductRow[]; emptyMessage: string }) {
+  if (!rows.length) {
+    return (
+      <div className="rounded-card border border-black/[0.06] bg-card p-8 text-center shadow-soft">
+        <p className="text-body-sm text-muted-foreground">{emptyMessage}</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="space-y-2">
+      {rows.map((product) => (
+        <li
+          key={product.id}
+          className="rounded-card border border-black/[0.06] bg-card p-3 shadow-soft"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium" title={product.name}>
+                {product.name}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">/{product.slug}</p>
+            </div>
+            <StatusBadge status={product.status} />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="truncate">{product.brandName ?? 'No brand'}</span>
+            <span className="tabular-nums font-medium text-foreground">
+              {formatCurrency(product.basePrice)}
+            </span>
+            <QualityScore score={product.health?.score ?? 0} />
+          </div>
+          <div className="mt-2 border-t border-black/[0.05] pt-2">
+            <ProductActions product={product} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function ProductsPageInner() {
   const searchParams = useSearchParams();
@@ -233,6 +296,12 @@ export default function ProductsPageInner() {
     },
   });
   const rows = data?.rows ?? [];
+  const emptyMessage = search
+    ? `No products match "${search}".`
+    : 'No products in this view yet.';
+  // The card list paginates against the same server total as the table, so the
+  // two layouts can never disagree about which page is showing.
+  const totalPages = Math.ceil((data?.total ?? rows.length) / PAGE_SIZE);
 
   return (
     <>
@@ -284,16 +353,60 @@ export default function ProductsPageInner() {
       {isError ? (
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
-        <DataTable
-          columns={columns}
-          data={rows}
-          loading={isLoading}
-          pageSize={PAGE_SIZE}
-          rowCount={data?.total}
-          pageIndex={pageIndex}
-          onPageChange={setPageIndex}
-          emptyMessage={search ? `No products match "${search}".` : 'No products in this view yet.'}
-        />
+        <>
+          {/* Desktop (≥1024px): one fixed-layout table that fits the viewport. */}
+          <div className="hidden xl:block">
+            <DataTable
+              columns={columns}
+              data={rows}
+              loading={isLoading}
+              layout="fixed"
+              pageSize={PAGE_SIZE}
+              rowCount={data?.total}
+              pageIndex={pageIndex}
+              onPageChange={setPageIndex}
+              emptyMessage={emptyMessage}
+            />
+          </div>
+          {/* Phone & tablet: the same rows and the same actions, as cards. */}
+          <div className="space-y-3 xl:hidden">
+            {isLoading ? (
+              <ul className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <li
+                    key={i}
+                    className="h-24 animate-pulse rounded-card border border-black/[0.06] bg-card shadow-soft"
+                  />
+                ))}
+              </ul>
+            ) : (
+              <ProductCards rows={rows} emptyMessage={emptyMessage} />
+            )}
+            {totalPages > 1 ? (
+              <div className="flex items-center justify-between gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pageIndex === 0}
+                  onClick={() => setPageIndex(pageIndex - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Page {pageIndex + 1} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pageIndex + 1 >= totalPages}
+                  onClick={() => setPageIndex(pageIndex + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </>
       )}
     </>
   );

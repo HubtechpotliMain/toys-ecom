@@ -1,6 +1,5 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -28,23 +27,32 @@ interface OtpFieldProps {
  *
  * Status is driven by the network call, not by a timer: `verifying` starts when
  * the request starts and ends when it settles, and `success` is only ever
- * reached from a resolved `true`. The sweep is a ~420ms looping highlight, so a
- * slow verify keeps animating rather than finishing early and claiming an
- * outcome it does not have — and a fast one is never padded.
+ * reached from a resolved `true`. The sweep loops for as long as the request is
+ * genuinely in flight, so a slow verify keeps animating rather than finishing
+ * early and claiming an outcome it does not have — and a fast one is never
+ * padded.
+ *
+ * Layout is a six-column grid of full-width cells inside a capped, centred
+ * track, so it fits any phone by construction. The first version used fixed
+ * `w-11` cells, which came to 304px of content and overflowed a 360px screen
+ * inside a padded card, and `h-13`, which is not a real Tailwind class — with
+ * no spacing scale entry for 13 the cells had no height at all below `sm:`.
+ *
+ * Animation is CSS keyframes (see packages/config/tailwind), not framer-motion.
+ * That is this repo's existing convention for micro-interactions, for the
+ * reason recorded next to the other keyframes: framer is ~34 KB gzip, and six
+ * cells each running an infinite JS-driven loop is precisely the case where it
+ * costs the most. These are transform/opacity only, so they composite off the
+ * main thread and typing stays responsive on a low-end phone.
  *
  * One `<input>` per cell, because iOS and Android only offer "from Messages"
  * autofill on a real text input with `autocomplete="one-time-code"`. Everything
  * that looks like multi-character entry (paste, WebOTP autofill, a keyboard
  * suggestion bar) is funnelled through `applyDigits`.
  *
- * The cells are mirrored in a ref, and completion is detected in the event
- * handler rather than in an effect on the rendered value. This app builds with
- * the React Compiler (see babel-plugin-react-compiler in the Next build), and
- * an effect keyed on derived state did not re-run reliably here — verified in a
- * browser, where the cells filled but verification never started. Reading and
- * writing one ref keeps the completion check independent of how the compiler
- * chooses to memoize, and gives every keystroke the true current value rather
- * than whatever the last render closed over.
+ * The cells are mirrored in a ref and completion is detected in the event
+ * handler rather than in an effect on derived state: this app builds with the
+ * React Compiler, which is entitled to assume state updaters are pure.
  */
 export function OtpField({
   length = 6,
@@ -59,6 +67,8 @@ export function OtpField({
   const [digits, setDigits] = useState<string[]>(empty);
   const [status, setStatus] = useState<OtpStatus>('idle');
   const [activeIndex, setActiveIndex] = useState(0);
+  /** Index of the cell that just received a digit, for the one-shot pop. */
+  const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
 
   /** Authoritative copy of the cells, updated synchronously with every edit. */
   const digitsRef = useRef<string[]>(empty());
@@ -66,9 +76,7 @@ export function OtpField({
   /** The code currently being verified, so a repeat cannot submit it twice. */
   const submittedRef = useRef<string | null>(null);
 
-  const reduceMotion = useReducedMotion();
   const describedById = useId();
-
   const locked = disabled || status === 'verifying' || status === 'success';
 
   const focusCell = useCallback((index: number) => {
@@ -83,6 +91,7 @@ export function OtpField({
     digitsRef.current = empty();
     setDigits(empty());
     setStatus('idle');
+    setPoppedIndex(null);
     submittedRef.current = null;
     focusCell(0);
   }, [empty, focusCell]);
@@ -124,6 +133,7 @@ export function OtpField({
     digitsRef.current = empty();
     setDigits(empty());
     setStatus('error');
+    setPoppedIndex(null);
     focusCell(0);
   }, [onComplete, empty, focusCell]);
 
@@ -144,6 +154,7 @@ export function OtpField({
     }
     digitsRef.current = next;
     setDigits(next);
+    setPoppedIndex(cursor - 1);
 
     if (next.every((d) => d !== '')) {
       void submit(next.join(''));
@@ -170,6 +181,7 @@ export function OtpField({
       next[target] = '';
       digitsRef.current = next;
       setDigits(next);
+      setPoppedIndex(null);
       if (status === 'error') setStatus('idle');
       focusCell(target);
       return;
@@ -194,65 +206,112 @@ export function OtpField({
         role="group"
         aria-label={label}
         aria-describedby={error ? describedById : undefined}
-        className="flex justify-center gap-2 sm:gap-2.5"
+        // A capped, centred track of equal columns: the cells divide whatever
+        // width is available, so this cannot overflow a narrow phone, and it
+        // still looks deliberate on a wide card.
+        className={cn(
+          'relative mx-auto grid w-full max-w-[19rem] grid-cols-6 gap-1.5 sm:max-w-[21rem] sm:gap-2.5',
+          status === 'error' && 'motion-safe:animate-otp-shake',
+        )}
       >
+        {/* Sheen travelling under the cells while the request is in flight.
+            Purely decorative and pointer-transparent. */}
+        {status === 'verifying' && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+            <div className="motion-safe:animate-otp-shimmer h-full w-1/3 bg-gradient-to-r from-transparent via-joy-200/50 to-transparent" />
+          </div>
+        )}
+
         {Array.from({ length }).map((_, i) => {
           const filled = digits[i] !== '';
+          const isActive = activeIndex === i && !locked;
+          // Exactly one class per CSS property, chosen by precedence.
+          // `cn` in this repo is a plain join with no tailwind-merge, so two
+          // conflicting utilities would both land and source order would pick
+          // the winner — which is how the success state kept an orange border
+          // from `border-joy-400` instead of turning green.
+          const stateClass =
+            status === 'success'
+              ? 'border-emerald-500 bg-emerald-50 text-emerald-700 motion-safe:animate-otp-success'
+              : status === 'error'
+                ? isActive
+                  // Still show where the caret landed, so a rejected code reads
+                  // as "start again here" rather than a dead red row.
+                  ? 'border-destructive bg-background text-destructive shadow-[0_0_0_3px_hsl(var(--destructive)/0.18)]'
+                  : 'border-destructive bg-background text-destructive'
+                : status === 'verifying'
+                  ? 'border-joy-400 bg-background text-foreground motion-safe:animate-otp-sweep'
+                  : isActive
+                    ? 'border-joy-600 bg-background text-foreground shadow-[0_0_0_3px_hsl(var(--ring)/0.18)]'
+                    : poppedIndex === i
+                      ? 'border-joy-400 bg-background text-foreground motion-safe:animate-otp-pop'
+                      : filled
+                        ? 'border-joy-400 bg-background text-foreground'
+                        : 'border-input bg-background text-foreground';
           return (
-            <motion.div
+            <input
               key={i}
-              className="relative"
-              // The sweep: each cell lifts in turn, left to right, on a ~420ms
-              // cycle, looping for as long as the request is genuinely in flight.
-              animate={
-                status === 'verifying' && !reduceMotion
-                  ? { y: [0, -4, 0] }
-                  : status === 'success' && !reduceMotion
-                    ? { scale: [1, 1.06, 1] }
-                    : { y: 0, scale: 1 }
-              }
-              transition={
-                status === 'verifying'
-                  ? { duration: 0.42, repeat: Infinity, delay: i * 0.06, ease: 'easeInOut' }
-                  : { duration: 0.28, delay: i * 0.03, ease: 'easeOut' }
-              }
-            >
-              <input
-                ref={(el) => { inputsRef.current[i] = el; }}
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                // Only the first cell advertises one-time-code: iOS fills the
-                // whole code from it, and repeating the hint on every cell makes
-                // some keyboards offer the suggestion six times over.
-                autoComplete={i === 0 ? 'one-time-code' : 'off'}
-                aria-label={`Digit ${i + 1} of ${length}`}
-                value={digits[i] ?? ''}
-                onChange={handleChange(i)}
-                onKeyDown={handleKeyDown(i)}
-                onPaste={handlePaste(i)}
-                onFocus={() => setActiveIndex(i)}
-                disabled={locked}
-                maxLength={length}
-                className={cn(
-                  'h-13 w-11 rounded-xl border bg-background text-center text-xl font-semibold tabular-nums',
-                  'outline-none transition-colors duration-200 sm:h-14 sm:w-12 sm:text-2xl',
-                  'disabled:opacity-100 disabled:cursor-default',
-                  filled ? 'border-joy-400' : 'border-input',
-                  activeIndex === i && !locked && 'border-joy-600 ring-2 ring-joy-200',
-                  status === 'error' && 'border-destructive',
-                  status === 'success' && 'border-emerald-500 bg-emerald-50 text-emerald-700',
-                )}
-              />
-            </motion.div>
+              ref={(el) => { inputsRef.current[i] = el; }}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              // Only the first cell advertises one-time-code: iOS fills the
+              // whole code from it, and repeating the hint on every cell makes
+              // some keyboards offer the suggestion six times over.
+              autoComplete={i === 0 ? 'one-time-code' : 'off'}
+              aria-label={`Digit ${i + 1} of ${length}`}
+              // Which cell the field considers current. Styling reads it via
+              // the chain below; tests read it because jsdom does not model
+              // document.activeElement faithfully for these inputs.
+              data-active={isActive || undefined}
+              value={digits[i] ?? ''}
+              onChange={handleChange(i)}
+              onKeyDown={handleKeyDown(i)}
+              onPaste={handlePaste(i)}
+              onFocus={() => setActiveIndex(i)}
+              disabled={locked}
+              maxLength={length}
+              // Staggering the delay by index is what turns six identical
+              // animations into one highlight travelling left to right.
+              style={status === 'verifying' ? { animationDelay: `${i * 90}ms` } : undefined}
+              className={cn(
+                'h-12 w-full min-w-0 rounded-xl border text-center text-xl font-semibold tabular-nums sm:h-14 sm:text-2xl',
+                'caret-joy-600 outline-none',
+                'transition-[border-color,box-shadow,background-color,color] duration-200 ease-out',
+                // Keep the filled look while locked; the browser's default
+                // disabled styling would read as "broken" mid-verify.
+                'disabled:cursor-default disabled:opacity-100',
+                stateClass,
+              )}
+            />
           );
         })}
       </div>
 
-      {/* One honest status line, announced without moving focus. */}
-      <div className="min-h-5 text-center text-sm" aria-live="polite" id={describedById}>
-        {status === 'verifying' && <span className="text-muted-foreground">Verifying…</span>}
-        {status === 'success' && <span className="font-medium text-emerald-600">Verified</span>}
+      {/* One honest status line, announced without moving focus. Reserved
+          height so the row never shifts as the state changes. */}
+      <div className="flex min-h-5 items-center justify-center text-sm" aria-live="polite" id={describedById}>
+        {status === 'verifying' && (
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <span
+              aria-hidden
+              className="h-3.5 w-3.5 rounded-full border-2 border-joy-600 border-t-transparent motion-safe:animate-spin"
+            />
+            Verifying…
+          </span>
+        )}
+        {status === 'success' && (
+          <span className="flex items-center gap-1.5 font-medium text-emerald-600">
+            <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor">
+              <path
+                fillRule="evenodd"
+                d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 0 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            Verified
+          </span>
+        )}
         {status !== 'verifying' && status !== 'success' && error && (
           <span className="text-destructive">{error}</span>
         )}

@@ -129,6 +129,39 @@ const config: Config = {
           '69.23%': { transform: 'translate(112vw, -50%)' },
           '100%': { transform: 'translate(112vw, -50%)' },
         },
+        // OTP entry (components/auth/OtpField.tsx). Same reasoning as above:
+        // six cells each running a looping animation is exactly the case where
+        // a JS physics engine costs the most and buys the least — these are
+        // transform/opacity only, so the compositor runs them off the main
+        // thread and typing stays responsive on a low-end phone.
+        'otp-pop': {
+          '0%': { transform: 'scale(0.86)' },
+          '60%': { transform: 'scale(1.04)' },
+          '100%': { transform: 'scale(1)' },
+        },
+        // The left-to-right sweep while verification is genuinely in flight.
+        // Each cell offsets this by its index, so the highlight travels.
+        'otp-sweep': {
+          '0%, 60%, 100%': { transform: 'translateY(0)', opacity: '1' },
+          '30%': { transform: 'translateY(-5px)', opacity: '0.72' },
+        },
+        // The sheen that runs across the row underneath the cells.
+        'otp-shimmer': {
+          '0%': { transform: 'translateX(-120%)' },
+          '100%': { transform: 'translateX(120%)' },
+        },
+        'otp-success': {
+          '0%': { transform: 'scale(1)' },
+          '45%': { transform: 'scale(1.08)' },
+          '100%': { transform: 'scale(1)' },
+        },
+        'otp-shake': {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '20%': { transform: 'translateX(-5px)' },
+          '40%': { transform: 'translateX(4px)' },
+          '60%': { transform: 'translateX(-3px)' },
+          '80%': { transform: 'translateX(2px)' },
+        },
       },
       animation: {
         'badge-in': `badge-in ${brandMotion.swift}ms cubic-bezier(0, 0, 0.2, 1)`,
@@ -137,6 +170,11 @@ const config: Config = {
         'rise-in': `rise-in ${brandMotion.swift}ms cubic-bezier(0, 0, 0.2, 1) both`,
         'logo-fade': `logo-fade ${brandMotion.gentle}ms cubic-bezier(${brandEasing.delight.join(', ')})`,
         'train-marquee': 'train-marquee 26s linear infinite',
+        'otp-pop': `otp-pop ${brandMotion.swift}ms cubic-bezier(${brandEasing.spring.join(', ')})`,
+        'otp-sweep': 'otp-sweep 1100ms cubic-bezier(0.4, 0, 0.2, 1) infinite',
+        'otp-shimmer': 'otp-shimmer 1100ms cubic-bezier(0.4, 0, 0.2, 1) infinite',
+        'otp-success': `otp-success ${brandMotion.delight}ms cubic-bezier(${brandEasing.spring.join(', ')})`,
+        'otp-shake': `otp-shake ${brandMotion.delight}ms cubic-bezier(0.4, 0, 0.2, 1)`,
       },
       screens,
       colors: {
