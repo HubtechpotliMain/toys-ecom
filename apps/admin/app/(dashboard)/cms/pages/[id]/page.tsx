@@ -194,7 +194,7 @@ function BlockPreview({ block, device }: { block: CmsBlock; device: Device }) {
     case 'custom_html':
       return (
         <div
-          className="prose prose-sm max-w-none p-3"
+          className="cms-prose max-w-none p-3"
           dangerouslySetInnerHTML={{ __html: String(p.html ?? '') }}
         />
       );

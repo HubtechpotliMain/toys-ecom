@@ -57,7 +57,7 @@ export async function PolicyContent({ slug, fallbackTitle = 'Policy' }: PolicyCo
       related={LEGAL_RELATED}
     >
       <article
-        className="prose prose-neutral max-w-none prose-headings:font-display prose-a:text-primary"
+        className="cms-prose max-w-none"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </ContentPageShell>

@@ -37,16 +37,30 @@ const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
 /**
  * CMS bodies (policies, pages, blog posts) render beneath a page hero that
- * already carries the H1. Authors routinely paste a heading of their own, so
- * every `<h1>` in a body is demoted to `<h2>` — one H1 per document
- * (confirmed live: two H1s on /policies/privacy-policy and on blog posts).
+ * already carries the H1. Authors routinely add a heading of their own, so
+ * every `<h1>` in a body is demoted — one H1 per document (confirmed live: two
+ * H1s on /policies/privacy-policy and on blog posts).
+ *
+ * The whole chain shifts down, not just the H1. Demoting only `h1 -> h2` left
+ * the author's H1 and their existing H2s rendering as the same level, so a body
+ * written as H1 > H2 > H3 lost a tier of hierarchy on the storefront — the
+ * outline flattened even though the editor had produced correct markup.
+ *
+ * Bodies with no H1 at all — the common case for policies — are left exactly as
+ * they are, so this cannot needlessly demote content that was already correct.
  */
-function demoteBodyH1(html: string): string {
-  return html.replace(/<(\/?)h1(\s[^>]*)?>/gi, '<$1h2$2>');
+function demoteBodyHeadings(html: string): string {
+  if (!/<h1(\s[^>]*)?>/i.test(html)) return html;
+  // A single global replace visits each match once and never re-scans its own
+  // output, so h1->h2 cannot cascade into h2->h3 on the same pass. h6 is left
+  // alone because there is no h7 to demote it to.
+  return html.replace(/<(\/?)h([1-5])((?:\s[^>]*)?)>/gi, (_m, slash: string, level: string, attrs: string) =>
+    `<${slash}h${Number(level) + 1}${attrs}>`,
+  );
 }
 
 export function sanitizeCmsHtml(html: string): string {
-  return demoteBodyH1(sanitizeHtml(html, {
+  return demoteBodyHeadings(sanitizeHtml(html, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: ALLOWED_ATTRIBUTES,
     allowedSchemes: ALLOWED_SCHEMES,

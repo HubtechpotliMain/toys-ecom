@@ -13,7 +13,7 @@ export function CmsRichTextRenderer({ html, className }: CmsRichTextRendererProp
   const safe = sanitizeCmsHtmlForSave(html);
   return (
     <div
-      className={cn('prose prose-sm max-w-none', className)}
+      className={cn('cms-prose max-w-none', className)}
       dangerouslySetInnerHTML={{ __html: safe }}
     />
   );

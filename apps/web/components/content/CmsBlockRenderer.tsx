@@ -59,7 +59,7 @@ function BlockInner({ block }: { block: CmsBlock }) {
     case 'custom_html':
       return (
         <div
-          className="prose prose-sm mx-auto max-w-3xl px-4 py-8 sm:prose-base"
+          className="cms-prose mx-auto max-w-3xl px-4 py-8"
           dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(String(p.html ?? '')) }}
         />
       );

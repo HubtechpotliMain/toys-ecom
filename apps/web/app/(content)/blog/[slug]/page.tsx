@@ -101,7 +101,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         </div>
       ) : null}
       <div
-        className="prose prose-sm max-w-none rounded-3xl border border-black/5 bg-white/80 p-6 shadow-soft backdrop-blur-sm sm:prose-base md:p-10"
+        className="cms-prose max-w-none rounded-3xl border border-black/5 bg-white/80 p-6 shadow-soft backdrop-blur-sm md:p-10"
         // Blog bodies are admin-authored HTML and must go through the same
         // allow-list sanitizer as policies and CMS pages before rendering.
         dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(post.content ?? '') }}
