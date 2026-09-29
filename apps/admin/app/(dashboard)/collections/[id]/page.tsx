@@ -9,11 +9,19 @@ import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { FormInput, FormTextarea, FormSelect } from '@/components/forms';
+import {
+  CollectionRulesFields,
+  mergeRules,
+  parseRules,
+  RULE_DRIVEN_TYPES,
+  COLLECTION_TYPE_OPTIONS,
+  type CollectionRules,
+} from '@/components/collections/collection-rules-fields';
 import { collectionsApi, mediaApi, productsApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 interface CollectionForm {
@@ -22,8 +30,26 @@ interface CollectionForm {
   description: string;
   imageUrl: string;
   collectionType: string;
-  rulesJson: string;
   isActive: boolean;
+}
+
+/** Rule keys this form owns; the rest of the stored object passes through. */
+const RULE_KEYS = [
+  'minDiscountPercent',
+  'priceMin',
+  'priceMax',
+  'categorySlug',
+  'brandSlug',
+  'featured',
+  'inStock',
+  'sort',
+  'limit',
+] as const;
+
+function toRuleFields(stored: Record<string, unknown>): CollectionRules {
+  const out: Record<string, unknown> = {};
+  for (const key of RULE_KEYS) if (stored[key] !== undefined) out[key] = stored[key];
+  return out as CollectionRules;
 }
 
 export default function EditCollectionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -41,8 +67,17 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
   });
 
   const collection = collections?.find((c) => c.id === id);
+  const storedRules = parseRules(collection?.rules);
+  const [rules, setRules] = useState<CollectionRules>({});
 
-  const { control, handleSubmit, register, setValue } = useForm<CollectionForm>({
+  // Seed the rule fields once the collection row arrives. Keyed on the id so
+  // it does not clobber edits when the list query refetches in the background.
+  useEffect(() => {
+    if (collection) setRules(toRuleFields(parseRules(collection.rules)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once per collection
+  }, [collection?.id]);
+
+  const { control, handleSubmit, register, setValue, watch } = useForm<CollectionForm>({
     values: collection
       ? {
           name: collection.name ?? '',
@@ -50,7 +85,6 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
           description: collection.description ?? '',
           imageUrl: collection.imageUrl ?? '',
           collectionType: collection.collectionType ?? 'manual',
-          rulesJson: collection.rules ? JSON.stringify(collection.rules, null, 2) : '{}',
           isActive: collection.isActive ?? true,
         }
       : {
@@ -59,10 +93,29 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
           description: '',
           imageUrl: '',
           collectionType: 'manual',
-          rulesJson: '{}',
           isActive: true,
         },
   });
+
+  const collectionType = watch('collectionType');
+
+  /**
+   * Current membership. The picker posts the WHOLE list back and
+   * setCollectionProducts deletes before it inserts, so starting from an empty
+   * selection (as this screen used to) meant opening Best Sellers, ticking one
+   * product and saving wiped the other thirteen.
+   */
+  const { data: members, isLoading: membersLoading } = useQuery({
+    queryKey: queryKeys.collections.products(id),
+    queryFn: async () => {
+      const res = await collectionsApi.getProducts(id);
+      return res.data ?? [];
+    },
+  });
+
+  useEffect(() => {
+    if (members) setSelectedProducts(new Set(members.map((m) => m.productId)));
+  }, [members]);
 
   const { data: products } = useQuery({
     queryKey: queryKeys.products.list({ limit: 100 }),
@@ -74,14 +127,10 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
 
   const updateMutation = useMutation({
     mutationFn: async (data: CollectionForm) => {
-      let rules: Record<string, unknown> | undefined;
-      try {
-        rules = data.rulesJson.trim() ? JSON.parse(data.rulesJson) : undefined;
-      } catch {
-        throw new Error('Invalid rules JSON');
-      }
-      const { rulesJson: _, ...rest } = data;
-      const updated = await collectionsApi.update(id, { ...rest, rules });
+      const updated = await collectionsApi.update(id, {
+        ...data,
+        rules: mergeRules(storedRules, rules),
+      });
       if (imageAssetId) {
         await mediaApi.registerUsage(imageAssetId, { entityType: 'collection', entityId: id, field: 'imageUrl' });
       }
@@ -103,6 +152,8 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
         [...selectedProducts].map((productId, sortOrder) => ({ productId, sortOrder })),
       ),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.products(id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
       toast.success('Product list updated');
     },
     onError: (err: unknown) => {
@@ -160,13 +211,15 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
                 control={control}
                 name="collectionType"
                 label="Type"
-                options={[
-                  { value: 'manual', label: 'Manual' },
-                  { value: 'rule_based', label: 'Rule based' },
-                  { value: 'trending', label: 'Trending' },
-                ]}
+                options={COLLECTION_TYPE_OPTIONS}
               />
-              <FormTextarea control={control} name="rulesJson" label="Rules (JSON)" />
+              {RULE_DRIVEN_TYPES.has(collectionType) ? (
+                <CollectionRulesFields value={rules} onChange={setRules} />
+              ) : (
+                <p className="rounded-md border bg-muted/20 p-3 text-xs text-muted-foreground">
+                  This collection shows exactly the products selected in the picker.
+                </p>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" {...register('isActive')} />
                 Active
@@ -182,7 +235,11 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
             <CardTitle className="text-lg">Product picker</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">Select products for this collection.</p>
+            <p className="text-sm text-muted-foreground">
+              {membersLoading
+                ? 'Loading current products…'
+                : `Ticked products are the collection's current contents (${selectedProducts.size}). Saving replaces the whole list.`}
+            </p>
             <div className="max-h-96 space-y-2 overflow-y-auto rounded-md border p-3">
               {products?.map((p) => (
                 <label key={p.id} className="flex items-center gap-2 text-sm">
@@ -203,10 +260,14 @@ export default function EditCollectionPage({ params }: { params: Promise<{ id: s
             <Button
               type="button"
               onClick={() => productsMutation.mutate()}
-              disabled={productsMutation.isPending || selectedProducts.size === 0}
+              disabled={productsMutation.isPending || membersLoading}
             >
-              Assign {selectedProducts.size} products
+              Save {selectedProducts.size} products
             </Button>
+            <p className="text-xs text-muted-foreground">
+              Saving zero products empties the collection; a rule-based collection then falls
+              back to its rules.
+            </p>
           </CardContent>
         </Card>
       </div>

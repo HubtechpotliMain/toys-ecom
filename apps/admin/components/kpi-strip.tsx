@@ -39,10 +39,17 @@ export function KpiStrip({ items, loading, className }: KpiStripProps) {
   return (
     <div
       className={cn(
-        'mb-6 grid overflow-hidden rounded-[12px] border border-black/[0.06] bg-card shadow-soft',
+        'mb-6 grid grid-cols-2 overflow-hidden rounded-[12px] border border-black/[0.06] bg-card shadow-soft [&>*]:-ml-px [&>*]:-mt-px',
+        'sm:grid-cols-3 md:grid-cols-4 lg:[grid-template-columns:repeat(var(--kpi-cols),minmax(0,1fr))]',
         className,
       )}
-      style={{ gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))` }}
+      // One column per item only from `lg` up. Below that, seven columns on a
+      // 390px phone gave each number ~40px, so "₹1,23,456" wrapped to four
+      // lines or clipped; two columns on a phone and four on a tablet keep
+      // every figure readable without the strip scrolling sideways.
+      style={{
+        ['--kpi-cols' as string]: String(Math.max(items.length, 1)),
+      }}
     >
       {items.map((item, i) => {
         const body = (
@@ -68,9 +75,12 @@ export function KpiStrip({ items, loading, className }: KpiStripProps) {
           </>
         );
 
+        // Every cell carries its own top/left rule and the grid is nudged up
+        // and left by one pixel inside the rounded, overflow-hidden container,
+        // so the separators stay correct once the strip wraps onto several
+        // rows (an `i > 0` left border only works on a single row).
         const cellClass = cn(
-          'min-w-0 px-5 py-4',
-          i > 0 && 'border-l border-black/[0.06]',
+          'min-w-0 border-l border-t border-black/[0.06] px-4 py-3.5 sm:px-5 sm:py-4',
           item.href && 'transition-colors hover:bg-muted/50',
         );
 

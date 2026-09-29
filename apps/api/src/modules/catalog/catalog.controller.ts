@@ -47,7 +47,19 @@ export class CatalogController {
   @Public() @Get('collections') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   listCollections() { return this.catalog.listCollections(200); }
   @Public() @Get('collections/:slug') @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
-  getCollection(@Param('slug') slug: string) { return this.catalog.getCollection(slug); }
+  getCollection(
+    @Param('slug') slug: string,
+    // The storefront has always sent `limit`/`sort` on this route; they were
+    // dropped here, so every collection page got the same 20 curated rows in
+    // curated order and its sort control could not do anything.
+    @Query('limit') limit?: string,
+    @Query('sort') sort?: string,
+  ) {
+    return this.catalog.getCollection(slug, {
+      limit: clampLimit(limit, 20, 60),
+      sort: sort || undefined,
+    });
+  }
   @Public() @Get('products') @Header('Cache-Control', 'public, max-age=30, s-maxage=120')
   listProducts(@Query() q: ProductsQueryDto) {
     return this.catalog.listProducts(q);
@@ -232,6 +244,9 @@ export class CatalogController {
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
   @Delete('admin/collections/:id') deleteCollection(@Param('id') id: string) { return this.catalog.deleteCollection(id); }
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:write')
+  @Get('admin/collections/:id/products') listCollectionProducts(@Param('id') id: string) {
+    return this.catalog.listCollectionProducts(id);
+  }
   @Post('admin/collections/:id/products') setCollectionProducts(
     @Param('id') id: string,
     @Body() body: { products: Array<{ productId: string; sortOrder: number }> },

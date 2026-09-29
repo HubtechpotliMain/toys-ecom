@@ -11,6 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { FileUpload } from '@repo/ui/file-upload';
 import { PageHeader } from '@/components/page-header';
 import { FormInput, FormTextarea, FormSelect } from '@/components/forms';
+import {
+  CollectionRulesFields,
+  mergeRules,
+  RULE_DRIVEN_TYPES,
+  COLLECTION_TYPE_OPTIONS,
+  type CollectionRules,
+} from '@/components/collections/collection-rules-fields';
 import { collectionsApi, mediaApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
@@ -23,7 +30,6 @@ interface CollectionForm {
   description: string;
   imageUrl: string;
   collectionType: string;
-  rulesJson: string;
   isActive: boolean;
 }
 
@@ -31,28 +37,27 @@ export default function NewCollectionPage() {
   const router = useRouter();
   const queryClient = getQueryClient();
   const [imageAssetId, setImageAssetId] = useState<string | null>(null);
-  const { control, handleSubmit, register, setValue } = useForm<CollectionForm>({
+  const [rules, setRules] = useState<CollectionRules>({});
+  const { control, handleSubmit, register, setValue, watch } = useForm<CollectionForm>({
     defaultValues: {
       name: '',
       slug: '',
       description: '',
       imageUrl: '',
       collectionType: 'manual',
-      rulesJson: '{}',
       isActive: true,
     },
   });
 
+  const collectionType = watch('collectionType');
+
   const mutation = useMutation({
     mutationFn: async (data: CollectionForm) => {
-      let rules: Record<string, unknown> | undefined;
-      try {
-        rules = data.rulesJson.trim() ? JSON.parse(data.rulesJson) : undefined;
-      } catch {
-        throw new Error('Invalid rules JSON');
-      }
-      const { rulesJson: _, ...rest } = data;
-      const created = await collectionsApi.create({ ...rest, rules });
+      const merged = RULE_DRIVEN_TYPES.has(data.collectionType) ? mergeRules({}, rules) : {};
+      const created = await collectionsApi.create({
+        ...data,
+        rules: Object.keys(merged).length ? merged : undefined,
+      });
       const id = (created.data as { id?: string } | undefined)?.id;
       if (id && imageAssetId) {
         await mediaApi.registerUsage(imageAssetId, { entityType: 'collection', entityId: id, field: 'imageUrl' });
@@ -108,15 +113,16 @@ export default function NewCollectionPage() {
               control={control}
               name="collectionType"
               label="Type"
-              options={[
-                { value: 'manual', label: 'Manual' },
-                { value: 'rule_based', label: 'Rule based' },
-                { value: 'trending', label: 'Trending' },
-                { value: 'festival', label: 'Festival' },
-                { value: 'marketing', label: 'Marketing' },
-              ]}
+              options={COLLECTION_TYPE_OPTIONS}
             />
-            <FormTextarea control={control} name="rulesJson" label="Rules (JSON)" placeholder='{"priceMax":999,"ageMin":36}' />
+            {RULE_DRIVEN_TYPES.has(collectionType) ? (
+              <CollectionRulesFields value={rules} onChange={setRules} />
+            ) : (
+              <p className="rounded-md border bg-muted/20 p-3 text-xs text-muted-foreground">
+                A manual collection takes its products from the picker on the edit screen. Choose
+                an automatic or campaign type above to fill it from rules instead.
+              </p>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" {...register('isActive')} />
               Active

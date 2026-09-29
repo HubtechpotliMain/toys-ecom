@@ -5,13 +5,18 @@ import { CollectionLayout } from '@/components/collections/CollectionLayout';
 import {
   resolveCollectionLanding,
 } from '@/components/collections/collection-landing-data';
+import { EmptyState } from '@/components/common/EmptyState';
 import { ProductGrid } from '@/components/products/ProductGrid';
+import { SortDropdown } from '@/components/products/SortDropdown';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/json-ld';
 import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import { collectionMeta, fallbackMeta } from '@/lib/seo-engine';
 import type { ProductFilter } from '@repo/types';
 import type { Collection } from '@/lib/api-types';
+
+/** Sort values the collections API accepts (see catalog.repository productOrder). */
+const ALLOWED_SORTS = new Set(['newest', 'popular', 'price_asc', 'price_desc', 'rating', 'discount']);
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;
@@ -53,31 +58,17 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
   });
 }
 
-function ProductGridPlaceholder() {
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="aspect-square rounded-friendly border border-dashed border-border/50 bg-surface-mist/40"
-            aria-hidden
-          />
-        ))}
-      </div>
-      <p className="text-center text-sm text-surface-ink-muted">
-        Products for this journey will appear here.
-      </p>
-    </div>
-  );
-}
-
 export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
   const { slug } = await params;
   const sp = await searchParams;
 
+  const requestedSort = typeof sp.sort === 'string' ? sp.sort : undefined;
   const filters: ProductFilter = {
-    sort: (sp.sort as ProductFilter['sort']) ?? 'newest',
+    // Only forward a sort the API actually understands; an unknown value used
+    // to be passed straight through and silently widened the cache key.
+    sort: (requestedSort && ALLOWED_SORTS.has(requestedSort)
+      ? requestedSort
+      : undefined) as ProductFilter['sort'],
     limit: 24,
   };
 
@@ -93,6 +84,18 @@ export default async function CollectionPage({ params, searchParams }: Collectio
   }
 
   const products = api?.products ?? [];
+
+  // Real headline saving, taken from the products on the page rather than from
+  // a marketing field — a campaign can't advertise a discount no product has.
+  // Only shown on promotion-shaped collections; every product card already
+  // carries its own badge, so repeating it on, say, Best Sellers adds nothing.
+  const isPromotion =
+    api?.collectionType === 'campaign' ||
+    Boolean((api?.rules as { minDiscountPercent?: unknown } | undefined)?.minDiscountPercent);
+  const maxDiscountPercent = isPromotion
+    ? products.reduce((best, p) => Math.max(best, p.pricing?.discountPercent ?? 0), 0) || null
+    : null;
+
   const breadcrumbLd = breadcrumbJsonLd([
     { name: 'Home', href: '/' },
     { name: 'Collections', href: '/collections' },
@@ -110,11 +113,35 @@ export default async function CollectionPage({ params, searchParams }: Collectio
           products: api?.products,
         })}
       />
-      <CollectionLayout content={landing}>
+      <CollectionLayout
+        content={landing}
+        maxDiscountPercent={maxDiscountPercent}
+        // A sort control only means something when there is more than one row
+        // to reorder, and it must not appear above an empty state.
+        toolbar={
+          products.length > 1 ? (
+            <>
+              <p className="text-sm text-surface-ink-muted">
+                {products.length} {products.length === 1 ? 'product' : 'products'}
+              </p>
+              <SortDropdown />
+            </>
+          ) : undefined
+        }
+      >
         {products.length > 0 ? (
           <ProductGrid products={products} />
         ) : (
-          <ProductGridPlaceholder />
+          // The fetch has already resolved by this point, so this is an empty
+          // result, not a pending one — a skeleton here would be a permanent
+          // fake-loading state. (It previously rendered eight dashed boxes and
+          // "Products for this journey will appear here.")
+          <EmptyState
+            title="No products in this collection yet"
+            description="We're still filling this one up. Browse the full catalogue in the meantime."
+            actionLabel="Shop all toys"
+            actionHref="/products"
+          />
         )}
       </CollectionLayout>
     </>

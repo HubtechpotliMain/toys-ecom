@@ -6,8 +6,14 @@ import { cn } from '@/lib/utils';
 
 interface CollectionLayoutProps {
   content: CollectionLandingContent;
+  /** Best genuine saving among the products shown; see CollectionHero. */
+  maxDiscountPercent?: number | null;
   breadcrumbItems?: BreadcrumbItem[];
-  /** Featured / filters / sort / grid regions */
+  /** Merchandising region rendered above the product grid, when there is one. */
+  featured?: ReactNode;
+  /** Sort / filter controls, when the page has any. */
+  toolbar?: ReactNode;
+  /** The product grid. */
   children?: ReactNode;
   className?: string;
 }
@@ -21,48 +27,23 @@ function defaultBreadcrumbs(content: CollectionLandingContent): BreadcrumbItem[]
 }
 
 /**
- * Reserved intro regions for upcoming merchandising work.
- * Layout-stable placeholders — no filtering or product logic.
+ * Collection landing shell: breadcrumb → hero → [featured] → [toolbar] → grid.
+ *
+ * The `featured` and `toolbar` regions used to be unconditional dashed
+ * placeholders — four aspect-square boxes plus a "Featured products arriving on
+ * this platform soon" line — reserved for merchandising work that never
+ * shipped. They rendered on every collection, including ones with a full
+ * product grid, so /collections/best-sellers opened on ~500px of empty dashed
+ * boxes and the real products sat below the fold. A region with no content now
+ * renders nothing at all; a caller that has real featured content or real
+ * controls passes them in.
  */
-function CollectionIntroPlaceholders() {
-  return (
-    <div className="mt-10 space-y-10 md:mt-12 md:space-y-12">
-      <section aria-labelledby="collection-featured-heading" className="space-y-4">
-        <div className="flex items-end justify-between gap-4">
-          <h2 id="collection-featured-heading" className="font-display text-xl font-bold tracking-tight text-surface-ink">
-            Featured on this platform
-          </h2>
-        </div>
-        <div
-          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
-          data-collection-slot="featured"
-        >
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-square rounded-friendly border border-dashed border-border/50 bg-surface-mist/40"
-              aria-hidden
-            />
-          ))}
-        </div>
-        <p className="text-sm text-surface-ink-muted">Featured products arriving on this platform soon.</p>
-      </section>
-
-      <section
-        aria-label="Filters and sorting"
-        className="flex flex-col gap-4 border-y border-border/40 py-5 sm:flex-row sm:items-center sm:justify-between"
-        data-collection-slot="toolbar"
-      >
-        <div className="h-10 w-full max-w-xs rounded-friendly border border-dashed border-border/50 bg-surface-mist/30" />
-        <div className="h-10 w-40 rounded-friendly border border-dashed border-border/50 bg-surface-mist/30" />
-      </section>
-    </div>
-  );
-}
-
 export function CollectionLayout({
   content,
+  maxDiscountPercent,
   breadcrumbItems,
+  featured,
+  toolbar,
   children,
   className,
 }: CollectionLayoutProps) {
@@ -71,9 +52,42 @@ export function CollectionLayout({
   return (
     <div className={cn('container mx-auto px-4 py-8 sm:py-10 md:py-12', className)}>
       <Breadcrumb items={crumbs} className="mb-6 md:mb-8" />
-      <CollectionHero content={content} />
-      <CollectionIntroPlaceholders />
-      <section aria-labelledby="collection-products-heading" className="mt-10 md:mt-12" data-collection-slot="grid">
+      <CollectionHero content={content} maxDiscountPercent={maxDiscountPercent} />
+
+      {featured ? (
+        <section
+          aria-labelledby="collection-featured-heading"
+          className="mt-10 space-y-4 md:mt-12"
+          data-collection-slot="featured"
+        >
+          <h2
+            id="collection-featured-heading"
+            className="font-display text-xl font-bold tracking-tight text-surface-ink"
+          >
+            Featured in this collection
+          </h2>
+          {featured}
+        </section>
+      ) : null}
+
+      {toolbar ? (
+        <section
+          aria-label="Filters and sorting"
+          // `border-b` only: the hero already draws a rule directly above, and
+          // `border-y` stacked a second one a few pixels below it, which read
+          // as an empty band on a phone.
+          className="mt-5 flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between md:mt-6"
+          data-collection-slot="toolbar"
+        >
+          {toolbar}
+        </section>
+      ) : null}
+
+      <section
+        aria-labelledby="collection-products-heading"
+        className="mt-8 md:mt-10"
+        data-collection-slot="grid"
+      >
         <h2 id="collection-products-heading" className="sr-only">
           Products
         </h2>

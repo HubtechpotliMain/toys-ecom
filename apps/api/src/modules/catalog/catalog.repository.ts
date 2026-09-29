@@ -385,6 +385,21 @@ export class CatalogRepository {
       .orderBy(asc(collectionProducts.sortOrder))
       .limit(limit);
   }
+
+  /**
+   * Every curated member, in curated order — no limit.
+   *
+   * The admin editor needs the complete list: its product picker posts the
+   * whole membership back (setCollectionProducts deletes then re-inserts), so
+   * a truncated read would silently drop every member past the cut.
+   */
+  listAllCollectionProductIds(collectionId: string) {
+    return this.db
+      .select({ productId: collectionProducts.productId, sortOrder: collectionProducts.sortOrder })
+      .from(collectionProducts)
+      .where(eq(collectionProducts.collectionId, collectionId))
+      .orderBy(asc(collectionProducts.sortOrder));
+  }
   findCategory(id: string) { return this.db.select().from(categories).where(and(eq(categories.id, id), isNull(categories.deletedAt))).limit(1); }
   // Public slug lookups are case-insensitive: URLs are normalised to lowercase by the
   // storefront middleware, while some stored slugs (e.g. "Festival-toys") carry capitals.
@@ -516,10 +531,22 @@ export class CatalogRepository {
     }
   }
 
+  /**
+   * `discount` and `rating` are both offered by the storefront's shared sort
+   * vocabulary (apps/web/lib/product-sort.ts) and were both falling through to
+   * the `newest` default here, so picking either on the PLP, on search or on a
+   * collection reordered nothing at all.
+   *
+   * `rating` sorts NULLS LAST: a product nobody has reviewed has no rating, and
+   * Postgres sorts NULLs first on DESC, which would have put the unrated
+   * products at the top of "Customer Rating".
+   */
   private productOrder(sort?: string) {
     if (sort === 'price_asc') return asc(products.basePrice);
     if (sort === 'price_desc') return desc(products.basePrice);
     if (sort === 'popular') return desc(products.viewCount);
+    if (sort === 'discount') return desc(this.discountExpr());
+    if (sort === 'rating') return sql`${products.averageRating} DESC NULLS LAST`;
     return desc(products.createdAt);
   }
 
@@ -554,6 +581,16 @@ export class CatalogRepository {
    *  bucket, consistent with what the shopper sees. */
   private discountExpr() {
     return sql<number>`ROUND((CASE WHEN ${products.compareAtPrice} IS NOT NULL AND ${products.compareAtPrice} > ${products.basePrice} THEN ((${products.compareAtPrice} - ${products.basePrice}) / ${products.compareAtPrice} * 100) ELSE 0 END))`;
+  }
+
+  /**
+   * `discount >= n`. Built from the same ROUND()-ed expression the bucketed
+   * facet uses, so a rule-driven "20% or more" collection and the PLP's
+   * "20–30%" facet can never disagree about a product's discount.
+   */
+  private minDiscountConds(min: number | undefined) {
+    if (min === undefined || !Number.isFinite(min) || min <= 0) return [];
+    return [gte(this.discountExpr(), min)];
   }
 
   private discountFilterConds(bucket: string | undefined) {
@@ -628,6 +665,12 @@ export class CatalogRepository {
     ageMaxMonths?: number;
     includeInactive?: boolean;
     discountBucket?: string;
+    /**
+     * Open-ended discount floor (`discount >= n`), as opposed to the bucketed
+     * `discountBucket` the PLP facet uses. Rule-driven collections ("Offers",
+     * "Clearance") need "20% or more", which no single bucket expresses.
+     */
+    minDiscountPercent?: number;
     inStockOnly?: boolean;
   }) {
     const conds = [isNull(products.deletedAt)];
@@ -644,6 +687,7 @@ export class CatalogRepository {
       conds.push(this.ageBandCond(filters.ageSlug, filters.ageMinMonths, filters.ageMaxMonths));
     }
     conds.push(...this.discountFilterConds(filters.discountBucket));
+    conds.push(...this.minDiscountConds(filters.minDiscountPercent));
     if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db
       .select(PRODUCT_CARD_COLUMNS)
@@ -694,6 +738,8 @@ export class CatalogRepository {
     ageMaxMonths?: number;
     includeInactive?: boolean;
     discountBucket?: string;
+    /** See listProducts — kept in step so counts match the rows returned. */
+    minDiscountPercent?: number;
     inStockOnly?: boolean;
   }) {
     const conds = [isNull(products.deletedAt)];
@@ -710,6 +756,7 @@ export class CatalogRepository {
       conds.push(this.ageBandCond(filters.ageSlug, filters.ageMinMonths, filters.ageMaxMonths));
     }
     conds.push(...this.discountFilterConds(filters.discountBucket));
+    conds.push(...this.minDiscountConds(filters.minDiscountPercent));
     if (filters.inStockOnly) conds.push(this.inStockCond());
     return this.db.select({ count: sql<number>`count(*)` }).from(products).where(and(...conds));
   }

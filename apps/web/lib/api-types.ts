@@ -103,7 +103,13 @@ export interface Collection {
   description: string | null;
   imageUrl: string | null;
   updatedAt?: string | null;
+  /** `manual` | `rule_based` | `campaign` | `trending` | … — see collections.collection_type. */
+  collectionType?: string | null;
+  /** Automatic-membership rules; see catalog.service.resolveRuleBasedProducts. */
+  rules?: Record<string, unknown> | null;
   products?: SearchView[];
+  /** How `products` was resolved: curated membership, automatic rules, or neither. */
+  resolvedBy?: 'manual' | 'rules' | 'empty';
 }
 
 export interface BlogPost {

@@ -548,3 +548,32 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ─── Collection landing enter ──────────────────────────────────────────────
+   The collection landing's enter animation used to be a framer-motion
+   `motion.div` inside a route `template.tsx`, so `initial={{opacity: 0}}` was
+   serialised into the SERVER HTML: every /collections/[slug] page shipped its
+   whole body at opacity 0 and only became visible once framer-motion had
+   hydrated and run. Any hydration error — one was reproducible in dev — or a
+   slow/blocked bundle left the page permanently blank with the products
+   present in the DOM.
+
+   As CSS the animation cannot depend on hydration: the browser runs it from
+   first paint, and if the stylesheet somehow doesn't apply the content is
+   simply visible with no animation. Defined outside @layer for the same
+   reason as the marquee above.
+   ─────────────────────────────────────────────────────────────────────────── */
+@keyframes kj-collection-enter {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.animate-collection-enter {
+  animation: kj-collection-enter 300ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-collection-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

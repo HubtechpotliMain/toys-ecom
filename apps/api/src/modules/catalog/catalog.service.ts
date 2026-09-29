@@ -620,17 +620,92 @@ export class CatalogService {
     return this.catalogCache.getOrSet(key, CACHE_TTL.MEDIUM, () => this.repo.listCollections(limit));
   }
 
-  async getCollection(slug: string, limit = 20) {
-    return this.catalogCache.getOrSet(`collection:${slug}:${limit}`, CACHE_TTL.SHORT, async () => {
-    const [collection] = await this.repo.findCollectionBySlug(slug);
-    if (!collection) throw new NotFoundException('Collection not found');
-    const links = await this.repo.listCollectionProductIds(collection.id, limit);
-    const productIds = links.map((l) => l.productId);
-    const products = productIds.length
-      ? await this.listCardViews({ limit: productIds.length, productIds })
-      : [];
-    return { ...collection, products };
+  async getCollection(slug: string, opts: { limit?: number; sort?: string } = {}) {
+    const limit = opts.limit ?? 20;
+    const sort = opts.sort;
+    return this.catalogCache.getOrSet(
+      `collection:${slug}:${limit}:${sort ?? 'curated'}`,
+      CACHE_TTL.SHORT,
+      async () => {
+        const [collection] = await this.repo.findCollectionBySlug(slug);
+        if (!collection) throw new NotFoundException('Collection not found');
+
+        // Curated membership always wins when it exists, whatever the type —
+        // an operator who has hand-picked products for a campaign expects to
+        // see exactly those. Rules resolve the rest.
+        const links = await this.repo.listCollectionProductIds(collection.id, limit);
+        const curatedIds = links.map((l) => l.productId);
+        if (curatedIds.length) {
+          const products = await this.listCardViews({
+            limit: curatedIds.length,
+            productIds: curatedIds,
+            // No explicit sort ⇒ keep the operator's curated order.
+            sort,
+          });
+          return { ...collection, products, resolvedBy: 'manual' as const };
+        }
+
+        const products = await this.resolveRuleBasedProducts(collection.rules, limit, sort);
+        return {
+          ...collection,
+          products,
+          resolvedBy: products.length ? ('rules' as const) : ('empty' as const),
+        };
+      },
+    );
+  }
+
+  /**
+   * Product membership for a rule-driven collection.
+   *
+   * Collections have carried `collection_type` and a `rules` JSONB column since
+   * the schema was written, and the admin has always been able to save rules —
+   * but nothing ever read them, so every non-manual collection resolved to zero
+   * products and looked broken on the storefront. Rules map onto the filters
+   * `listProducts` already implements, so this adds a translation layer rather
+   * than a second query path: the same WHERE clauses that serve the PLP facets
+   * decide collection membership, and the two can't drift.
+   *
+   * Unknown keys are ignored rather than rejected, so a rules object saved by a
+   * future admin build never empties a live campaign page.
+   */
+  private async resolveRuleBasedProducts(
+    rules: Record<string, unknown> | null | undefined,
+    limit: number,
+    sort?: string,
+  ): Promise<CardView[]> {
+    if (!rules || typeof rules !== 'object' || Object.keys(rules).length === 0) return [];
+
+    const num = (v: unknown): number | undefined => {
+      const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const str = (v: unknown): string | undefined =>
+      typeof v === 'string' && v.trim() ? v.trim() : undefined;
+
+    const categorySlug = str(rules.categorySlug);
+    const brandSlug = str(rules.brandSlug);
+
+    const [category] = categorySlug ? await this.repo.findCategoryBySlug(categorySlug) : [];
+    const [brand] = brandSlug ? await this.repo.findBrandBySlug(brandSlug) : [];
+
+    // A rule naming a category or brand that no longer exists must return
+    // nothing, not silently widen to the whole catalogue.
+    if ((categorySlug && !category) || (brandSlug && !brand)) return [];
+
+    const rows = await this.repo.listProducts({
+      limit: Math.min(num(rules.limit) ?? limit, 100),
+      offset: 0,
+      sort: sort ?? str(rules.sort) ?? 'newest',
+      categoryId: category?.id,
+      brandId: brand?.id,
+      minPrice: num(rules.priceMin),
+      maxPrice: num(rules.priceMax),
+      minDiscountPercent: num(rules.minDiscountPercent),
+      featured: rules.featured === true ? true : undefined,
+      inStockOnly: rules.inStock === true,
     });
+    return this.repo.mapToCardViews(rows);
   }
 
   async getFeaturedProducts(limit = 12) {
@@ -820,6 +895,14 @@ export class CatalogService {
     await this.catalogCache.onBrandOrCollectionWrite('delete_collection');
     this.softSideEffect('collection.delete.search', this.searchSync.publishDelete('collection', id));
     return { message: 'Deleted' };
+  }
+
+  /** Curated membership of a collection, for the admin editor's product picker. */
+  async listCollectionProducts(id: string) {
+    const [collection] = await this.repo.findCollectionById(id);
+    if (!collection) throw new NotFoundException('Collection not found');
+    const rows = await this.repo.listAllCollectionProductIds(id);
+    return rows.map((r) => ({ productId: r.productId, sortOrder: r.sortOrder }));
   }
 
   async setCollectionProducts(id: string, items: Array<{ productId: string; sortOrder: number }>) {

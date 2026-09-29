@@ -612,6 +612,9 @@ export const collectionsApi = {
   create: (data: unknown) => apiClient.post('/collections', data),
   update: (id: string, data: unknown) => apiClient.put(`/collections/${id}`, data),
   delete: (id: string) => apiClient.delete(`/collections/${id}`),
+  /** Current curated membership — the picker must start from this, not from empty. */
+  getProducts: (id: string) =>
+    apiClient.get<Array<{ productId: string; sortOrder: number }>>(`/collections/${id}/products`),
   setProducts: (id: string, products: Array<{ productId: string; sortOrder: number }>) =>
     apiClient.post(`/collections/${id}/products`, { products }),
 };

@@ -18,6 +18,8 @@ import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/utils';
 import { KpiStrip } from '@/components/kpi-strip';
 import { FilterBar, FilterField } from '@/components/filter-bar';
+import { OrderCardList } from '@/components/orders/order-card-list';
+import { ORDER_COLUMN_WIDTHS } from './order-list-layout';
 
 const STATUS_FILTERS = [
   { value: '', label: 'All statuses' },
@@ -239,10 +241,29 @@ export default function OrdersPage() {
     onError: (err: unknown) => toast.error(`Export failed — ${getQueryErrorMessage(err)}`),
   });
 
+  /**
+   * Seven priority columns, each with an explicit share of the width.
+   *
+   * The list used to carry eleven — order number, customer, email, phone,
+   * status, payment, method, channel, total, date and the checkbox — sized by
+   * their content, so at 1366px the table was wider than the window and the
+   * total and date (the two numbers an operator scans for) sat off the right
+   * edge behind a horizontal scrollbar. Email, phone, method and channel are
+   * still shown: email and phone fold under the customer name, method under
+   * the payment badge, and channel under the order number. Nothing was
+   * removed from the screen, only from the column count. Everything else
+   * belongs to the order detail page.
+   */
   const columns: ColumnDef<OrderListItem>[] = useMemo(
     () => [
       {
         id: 'select',
+        // Every width is a percentage and they sum to exactly 100, so with
+        // `table-fixed` + `w-full` the table can never be wider than its
+        // container — which is what made the old list scroll sideways. A
+        // mixed px/percent set would overflow again as soon as the sidebar
+        // is expanded on a 1280px screen.
+        meta: { width: ORDER_COLUMN_WIDTHS.select },
         header: () => (
           <input
             type="checkbox"
@@ -257,55 +278,103 @@ export default function OrdersPage() {
             aria-label={`Select ${row.original.orderNumber}`}
             checked={selected.has(row.original.id)}
             onChange={() => toggle(row.original.id)}
+            // The row is a link target; selecting must not navigate.
+            onClick={(e) => e.stopPropagation()}
           />
         ),
         enableSorting: false,
       },
       {
         accessorKey: 'orderNumber',
-        header: 'Order #',
+        header: 'Order',
+        // `max-w-0` is what makes `truncate` bite inside a table-fixed cell —
+        // same trick the products list uses on its name/brand columns.
+        meta: { width: ORDER_COLUMN_WIDTHS.orderNumber, className: 'max-w-0' },
         cell: ({ row }) => (
-          <Link href={`/orders/${row.original.id}`} className="font-medium text-primary hover:underline">
-            {row.original.orderNumber}
-          </Link>
+          <div className="min-w-0">
+            <Link
+              href={`/orders/${row.original.id}`}
+              className="block truncate font-medium text-primary hover:underline"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {row.original.orderNumber}
+            </Link>
+            <p className="truncate text-xs text-muted-foreground">
+              {row.original.itemCount} item{row.original.itemCount === 1 ? '' : 's'}
+              {row.original.channel ? ` · ${row.original.channel}` : ''}
+            </p>
+          </div>
         ),
       },
-      { accessorKey: 'customerName', header: 'Customer' },
-      { accessorKey: 'customerEmail', header: 'Email' },
-      { accessorKey: 'customerPhone', header: 'Phone' },
+      {
+        accessorKey: 'customerName',
+        header: 'Customer',
+        meta: { width: ORDER_COLUMN_WIDTHS.customer, className: 'max-w-0' },
+        cell: ({ row }) => {
+          const o = row.original;
+          // The name column often held the phone number repeated verbatim
+          // (guest COD orders store the phone as the name); don't print it twice.
+          const secondary =
+            o.customerEmail && o.customerEmail !== o.customerName
+              ? o.customerEmail
+              : o.customerPhone && o.customerPhone !== o.customerName
+                ? o.customerPhone
+                : null;
+          return (
+            <div className="min-w-0">
+              <p className="truncate font-medium">{o.customerName || '—'}</p>
+              {secondary ? (
+                <p className="truncate text-xs text-muted-foreground">{secondary}</p>
+              ) : null}
+            </div>
+          );
+        },
+      },
       {
         accessorKey: 'status',
         header: 'Status',
+        meta: { width: ORDER_COLUMN_WIDTHS.status },
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       },
       {
         accessorKey: 'paymentStatus',
         header: 'Payment',
-        cell: ({ row }) => <StatusBadge status={row.original.paymentStatus} />,
-      },
-      {
-        accessorKey: 'paymentMethod',
-        header: 'Method',
+        meta: { width: ORDER_COLUMN_WIDTHS.payment, className: 'max-w-0' },
         cell: ({ row }) => (
-          <span className="uppercase text-xs text-muted-foreground">{row.original.paymentMethod ?? '—'}</span>
-        ),
-      },
-      {
-        accessorKey: 'channel',
-        header: 'Channel',
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">{row.original.channel ?? '—'}</span>
+          <div className="min-w-0 space-y-0.5">
+            <StatusBadge status={row.original.paymentStatus} />
+            <p className="truncate text-xs uppercase text-muted-foreground">
+              {row.original.paymentMethod ?? '—'}
+            </p>
+          </div>
         ),
       },
       {
         accessorKey: 'totalAmount',
         header: 'Total',
+        meta: { width: ORDER_COLUMN_WIDTHS.total, className: 'text-right tabular-nums font-medium', headerClassName: 'text-right' },
         cell: ({ row }) => formatCurrency(row.original.totalAmount),
       },
       {
         accessorKey: 'createdAt',
         header: 'Date',
-        cell: ({ row }) => formatDateTime(row.original.createdAt),
+        meta: { width: ORDER_COLUMN_WIDTHS.createdAt },
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground">{formatDateTime(row.original.createdAt)}</span>
+        ),
+      },
+      {
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        meta: { width: ORDER_COLUMN_WIDTHS.actions, stickyRight: true, className: 'text-right' },
+        cell: ({ row }) => (
+          <Button variant="outline" size="sm" asChild className="h-8">
+            <Link href={`/orders/${row.original.id}`} onClick={(e) => e.stopPropagation()}>
+              View
+            </Link>
+          </Button>
+        ),
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selection state drives checkbox column
@@ -349,6 +418,7 @@ export default function OrdersPage() {
         }
         activeCount={activeFilterCount}
         onClear={clearFilters}
+        collapsibleOnMobile
         actions={
           <Button
             variant="outline"
@@ -510,7 +580,28 @@ export default function OrdersPage() {
         <ErrorState onRetry={() => refetch()} />
       ) : (
         <>
-          <DataTable columns={columns} data={items} loading={isLoading} pageSize={50} />
+          {/* Even seven columns cannot fit a phone, and below `xl` the 264px
+              sidebar leaves too little for the trailing View button. Below
+              that the same rows render as cards instead — same data, same
+              links, no horizontal scrolling anywhere on the page. */}
+          <div className="xl:hidden">
+            <OrderCardList
+              items={items}
+              loading={isLoading}
+              selected={selected}
+              onToggle={toggle}
+            />
+          </div>
+          <div className="hidden xl:block">
+            <DataTable
+              columns={columns}
+              data={items}
+              loading={isLoading}
+              pageSize={50}
+              layout="fixed"
+              stickyHeader
+            />
+          </div>
           {pagination && pagination.totalPages > 1 ? (
             <div className="mt-4 flex items-center justify-between">
               <p className="text-sm text-muted-foreground">

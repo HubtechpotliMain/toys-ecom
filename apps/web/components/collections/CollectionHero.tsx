@@ -3,12 +3,28 @@ import { cn } from '@/lib/utils';
 
 interface CollectionHeroProps {
   content: CollectionLandingContent;
+  /**
+   * Best genuine saving in this collection, as a whole percent.
+   *
+   * Computed from the products actually on the page (pricing.discountPercent,
+   * which resolveVariantPricing produces) — never a marketing number typed into
+   * a CMS field, so the banner cannot promise a discount no product offers.
+   * Omitted when nothing is discounted.
+   */
+  maxDiscountPercent?: number | null;
   className?: string;
 }
 
-export function CollectionHero({ content, className }: CollectionHeroProps) {
+export function CollectionHero({ content, maxDiscountPercent, className }: CollectionHeroProps) {
   return (
     <header className={cn('border-b border-border/40 pb-8 md:pb-10', className)}>
+      {maxDiscountPercent ? (
+        <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-joy-100 px-4 py-1.5 text-sm font-bold text-joy-900">
+          <span aria-hidden>🔥</span>
+          Save up to {maxDiscountPercent}% today
+        </p>
+      ) : null}
+
       {content.platformNumber && (
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-surface-ink-muted">
           Platform {content.platformNumber}

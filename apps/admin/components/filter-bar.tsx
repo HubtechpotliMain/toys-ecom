@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/utils';
 
@@ -14,6 +14,15 @@ export interface FilterBarProps {
   /** Rendered as a "Clear filters" button when any filter is set. */
   onClear?: () => void;
   activeCount?: number;
+  /**
+   * Collapse the control row behind a "Filters" button below `lg`.
+   *
+   * A screen with eight filters stacks to most of a phone viewport, pushing the
+   * list itself off-screen. Search and the actions stay visible; only the
+   * secondary controls fold away, and they start expanded when a filter is
+   * already applied so an active filter is never hidden.
+   */
+  collapsibleOnMobile?: boolean;
   className?: string;
 }
 
@@ -30,8 +39,12 @@ export function FilterBar({
   actions,
   onClear,
   activeCount = 0,
+  collapsibleOnMobile = false,
   className,
 }: FilterBarProps) {
+  const [openOnMobile, setOpenOnMobile] = useState(false);
+  const showControls = !collapsibleOnMobile || openOnMobile || activeCount > 0;
+
   return (
     <div
       className={cn(
@@ -42,9 +55,33 @@ export function FilterBar({
       {/* The search box is the primary control here, so it gets more room than
           the shared component's default `max-w-sm`. */}
       {search && <div className="[&_>div]:max-w-xl">{search}</div>}
+      {collapsibleOnMobile && children ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-10 w-full gap-1.5 lg:hidden"
+          aria-expanded={showControls}
+          onClick={() => setOpenOnMobile((v) => !v)}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          {showControls ? 'Hide filters' : 'Filters'}
+          {activeCount > 0 ? (
+            <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">
+              {activeCount}
+            </span>
+          ) : null}
+        </Button>
+      ) : null}
       {(children || actions || onClear) && (
         <div className="flex flex-wrap items-center gap-2">
-          {children}
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-2',
+              collapsibleOnMobile && !showControls && 'hidden lg:flex',
+            )}
+          >
+            {children}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             {onClear && activeCount > 0 && (
               <Button variant="ghost" size="sm" onClick={onClear} className="h-10 gap-1.5">

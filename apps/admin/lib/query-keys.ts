@@ -109,6 +109,7 @@ export const queryKeys = {
   collections: {
     all: ['collections'] as const,
     list: (params?: Record<string, unknown>) => ['collections', 'list', params] as const,
+    products: (id: string) => ['collections', 'products', id] as const,
   },
   discovery: {
     all: ['discovery'] as const,
