@@ -5,9 +5,9 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { catalogApi, discoveryApi } from '@/lib/api';
 import { ApiClientError } from '@/lib/api-client';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/common/Breadcrumbs';
-import { CategoryHero, PlpToolbar, CategoryPagination } from '@/components/category';
+import { CategoryHero, PlpToolbar } from '@/components/category';
 import { CategorySeoFooter } from '@/components/category/CategorySeoFooter';
-import { ProductListing } from '@/components/products/ProductListing';
+import { ProductListingLoadMore } from '@/components/products/ProductListingLoadMore';
 import { FilterSidebar } from '@/components/products/FilterSidebar';
 import { ActiveFilters } from '@/components/products/ActiveFilters';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -211,6 +211,10 @@ export async function CategoryPageView(args: { slug: string; subSlug?: string; s
   const subcategory = resolveSubcategory(category, subSlug);
   if (subSlug && !subcategory) notFound();
 
+  // Everything a later batch must repeat so it stays in the same filtered,
+  // sorted result set. `page` and `limit` are supplied per batch.
+  const { page: _page, limit: _limit, ...batchFilters } = filters;
+
   const products: SearchView[] = Array.isArray(category.products) ? category.products : [];
   const total = category.meta?.total ?? products.length;
   const hasActiveFilters = hasFacetFilter(sp);
@@ -287,7 +291,17 @@ export async function CategoryPageView(args: { slug: string; subSlug?: string; s
             </Suspense>
             <div className={plpStyles.gridWrap}>
               {products.length > 0 ? (
-                <ProductListing products={products} variant="catalog" />
+                <ProductListingLoadMore
+                  initialProducts={products}
+                  page={category.meta?.page ?? filters.page ?? 1}
+                  limit={category.meta?.limit ?? PRODUCTS_PER_PAGE}
+                  total={total}
+                  source={{ kind: 'category', slug }}
+                  filters={batchFilters}
+                  pathname={pagePath}
+                  searchParams={sp}
+                  variant="catalog"
+                />
               ) : (
                 <EmptyState
                   title="No toys found"
@@ -301,15 +315,6 @@ export async function CategoryPageView(args: { slug: string; subSlug?: string; s
                 />
               )}
             </div>
-
-            {category.meta ? (
-              <CategoryPagination
-                page={category.meta.page}
-                limit={category.meta.limit}
-                total={category.meta.total}
-                searchParams={sp}
-              />
-            ) : null}
           </div>
         </div>
 

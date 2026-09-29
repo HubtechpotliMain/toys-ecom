@@ -5,12 +5,11 @@ import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import type { Metadata } from 'next';
 import { catalogApi, discoveryApi } from '@/lib/api';
 import { PageHeader } from '@/components/common/PageHeader';
-import { ProductListing } from '@/components/products/ProductListing';
+import { ProductListingLoadMore } from '@/components/products/ProductListingLoadMore';
 import { ProductFilters } from '@/components/products/ProductFilters';
 import { ActiveFilters } from '@/components/products/ActiveFilters';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
-import { CategoryPagination } from '@/components/category';
 import { buildMetadata } from '@/lib/seo-engine';
 import type { ProductFilter } from '@repo/types';
 
@@ -109,6 +108,8 @@ async function ProductsList({
     page,
   };
 
+  const { page: _page, limit: _limit, ...batchFilters } = filters;
+
   try {
     const res = await catalogApi.getProducts(filters);
     const products = res.data ?? [];
@@ -119,15 +120,16 @@ async function ProductsList({
     }
 
     return (
-      <>
-        <ProductListing products={products} />
-        <CategoryPagination
-          page={res.meta?.page ?? page}
-          limit={res.meta?.limit ?? PRODUCTS_PER_PAGE}
-          total={total}
-          searchParams={searchParams}
-        />
-      </>
+      <ProductListingLoadMore
+        initialProducts={products}
+        page={res.meta?.page ?? page}
+        limit={res.meta?.limit ?? PRODUCTS_PER_PAGE}
+        total={total}
+        source={{ kind: 'products' }}
+        filters={batchFilters}
+        pathname="/products"
+        searchParams={searchParams}
+      />
     );
   } catch {
     return (
