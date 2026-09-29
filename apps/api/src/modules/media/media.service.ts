@@ -126,7 +126,18 @@ export class MediaService {
         // Audit must not block upload success.
       }
 
-      return row;
+      // Return the canonical MediaAssetItem, not the raw `media_assets` row.
+      //
+      // The row exposes the column name `publicUrl`; every read path
+      // (GET /media, GET /media/:id) maps that to `url` through enrichAssets,
+      // and that mapped shape is what the whole admin consumes. Returning the
+      // raw row here meant a successful upload answered with an object that
+      // had no `url` at all, so the media picker rejected its own success with
+      // "Upload succeeded but no asset URL was returned" — the asset was in R2
+      // and in the database, and simply could not be selected. Going through
+      // getAsset also means an upload and a subsequent list return identical
+      // objects, variants and all.
+      return this.dam.getAsset(row!.id);
     } catch (err) {
       if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
       const detail = err instanceof Error ? err.message : 'Media commit failed';

@@ -64,6 +64,14 @@ const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
   { id: 'default-3', message: '↩ Easy Returns',                      linkUrl: null, openInNewTab: false, isActive: true, sortOrder: 3 },
 ];
 
+/**
+ * Deliberately permissive about version/variant nibbles: the point is to keep a
+ * value that Postgres cannot parse as a uuid from ever reaching the driver, not
+ * to enforce RFC 4122. Rejecting a legitimately stored non-v4 id (seed data,
+ * an import) would be a worse failure than letting one through to a clean 404.
+ */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const SHOP_BY_CATEGORY_TYPE = 'shop_by_category';
 const TRUSTED_BRANDS_TYPE = 'trusted_brands';
 const ADVENTURE_TYPE = 'choose_your_adventure';
@@ -939,7 +947,21 @@ export class CmsService {
     return b;
   }
 
+  /**
+   * `blogs.id` is a uuid column, so any non-uuid path param reaches Postgres as
+   * `WHERE id = 'new'` and comes back as 22P02 — an unhandled driver error that
+   * the admin saw as a bare "Server error (500)". The admin used to call
+   * /admin/blogs/new/publish before the draft existed and hit exactly this.
+   *
+   * A route addressing a blog that cannot exist is a 404, the same answer a
+   * well-formed but unknown id gets, so the two behave alike.
+   */
+  private assertBlogId(id: string): void {
+    if (!UUID_RE.test(id)) throw new NotFoundException('Blog not found');
+  }
+
   async updateBlog(id: string, data: Record<string, unknown>) {
+    this.assertBlogId(id);
     const [existing] = await this.repo.findBlogById(id);
     if (!existing) throw new NotFoundException('Blog not found');
 
@@ -975,6 +997,7 @@ export class CmsService {
 
   /** Explicit publish action — idempotent, sets publishedAt only on first publish. */
   async publishBlog(id: string) {
+    this.assertBlogId(id);
     const [existing] = await this.repo.findBlogById(id);
     if (!existing) throw new NotFoundException('Blog not found');
 
@@ -998,6 +1021,7 @@ export class CmsService {
 
   /** Explicit unpublish action — idempotent, clears publishedAt. */
   async unpublishBlog(id: string) {
+    this.assertBlogId(id);
     const [existing] = await this.repo.findBlogById(id);
     if (!existing) throw new NotFoundException('Blog not found');
 
@@ -1029,6 +1053,7 @@ export class CmsService {
   listAllBanners(q?: string) { return this.repo.listAllBanners(q); }
   listAllBlogs(q?: string) { return this.repo.listAllBlogs(q); }
   async deleteBlog(id: string) {
+    this.assertBlogId(id);
     const [b] = await this.repo.softDeleteBlog(id);
     if (!b) throw new NotFoundException('Blog not found');
     this.bumpCache('delete_blog');
@@ -1447,6 +1472,7 @@ export class CmsService {
 
   // Blogs detail for admin
   async getBlogById(id: string) {
+    this.assertBlogId(id);
     const [b] = await this.repo.findBlogById(id);
     if (!b) throw new NotFoundException('Blog not found');
     return b;

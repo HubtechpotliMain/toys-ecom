@@ -15,6 +15,16 @@ interface PublishingControlsProps {
   publishPending?: boolean;
   unpublishPending?: boolean;
   publicUrl?: string;
+  /**
+   * Why publishing is not possible yet, or undefined when it is.
+   *
+   * This control previously offered an always-enabled Publish button whenever
+   * an `onPublish` handler was passed, so on a create page it invited the
+   * operator to publish a record that did not exist. Callers now state the
+   * precondition and the reason is shown instead of failing at the API.
+   */
+  publishBlockedReason?: string;
+  canUnpublish?: boolean;
 }
 
 export function PublishingControls({
@@ -27,6 +37,8 @@ export function PublishingControls({
   publishPending,
   unpublishPending,
   publicUrl,
+  publishBlockedReason,
+  canUnpublish,
 }: PublishingControlsProps) {
   const label = getCmsPublishLabel(kind, { isActive, isPublished, status });
   const isLive =
@@ -45,16 +57,30 @@ export function PublishingControls({
       ) : null}
       <div className="flex flex-wrap gap-2">
         {onPublish ? (
-          <Button type="button" size="sm" disabled={publishPending || isLive} onClick={onPublish}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={publishPending || isLive || Boolean(publishBlockedReason)}
+            onClick={onPublish}
+          >
             {publishPending ? 'Publishing…' : 'Publish'}
           </Button>
         ) : null}
         {onUnpublish ? (
-          <Button type="button" size="sm" variant="outline" disabled={unpublishPending || !isLive} onClick={onUnpublish}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={unpublishPending || !isLive || canUnpublish === false}
+            onClick={onUnpublish}
+          >
             {unpublishPending ? 'Unpublishing…' : 'Unpublish'}
           </Button>
         ) : null}
       </div>
+      {!isLive && publishBlockedReason ? (
+        <p className="text-xs text-muted-foreground">{publishBlockedReason}</p>
+      ) : null}
     </div>
   );
 }

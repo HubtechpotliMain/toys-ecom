@@ -8,6 +8,11 @@ import type {
 import { getAdminApiBase, getAdminMediaUploadBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
 import { getAdminAccessToken } from '../auth-store';
+// Media upload posts straight to Railway instead of going through apiClient,
+// so it does not inherit apiClient's request logging. Wire it up explicitly —
+// this is the flow that failed in production with nothing in the console
+// beyond the browser's own red line.
+import { createRequestId, logApiRequest } from './logger';
 import {
   ADMIN_CATALOG_LIST_LIMIT,
   clampAdminListLimit,
@@ -1018,9 +1023,16 @@ export const mediaApi = {
     form.append('file', typed);
     if (opts?.folderId) form.append('folderId', opts.folderId);
     if (opts?.sha256) form.append('sha256', opts.sha256);
+    const requestId = createRequestId();
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const uploadUrl = `${API_BASE}/admin/media/upload`;
+    const elapsed = () =>
+      Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+
     const token = getAdminAccessToken();
     const headers: HeadersInit = {
       'X-Requested-With': 'XMLHttpRequest',
+      'X-Request-Id': requestId,
     };
     if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
     if (typeof document !== 'undefined') {
@@ -1031,7 +1043,7 @@ export const mediaApi = {
     }
     let res: Response;
     try {
-      res = await fetch(`${API_BASE}/admin/media/upload`, {
+      res = await fetch(uploadUrl, {
         method: 'POST',
         headers,
         // Include cookies so admin_refresh_token (domain=.khilonajunction.com) reaches Railway.
@@ -1041,6 +1053,14 @@ export const mediaApi = {
       });
     } catch (err) {
       const detail = err instanceof Error ? err.message : 'Network error';
+      logApiRequest({
+        url: uploadUrl,
+        method: 'POST',
+        durationMs: elapsed(),
+        requestId,
+        error: detail,
+        level: 'error',
+      });
       throw new ApiError(
         `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
         'NETWORK_ERROR',
@@ -1048,6 +1068,15 @@ export const mediaApi = {
       );
     }
     const json = await res.json().catch(() => null);
+    logApiRequest({
+      url: uploadUrl,
+      method: 'POST',
+      status: res.status,
+      durationMs: elapsed(),
+      requestId,
+      // Only the server's own safe message — never the token or the file bytes.
+      error: !res.ok || !json?.success ? (json?.error?.message ?? `HTTP ${res.status}`) : undefined,
+    });
     if (!res.ok || !json?.success) {
       const fallback =
         res.status === 413

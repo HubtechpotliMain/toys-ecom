@@ -8,7 +8,7 @@
     "start": "next start --port 3002",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run lib/__tests__/rbac-navigation.test.ts lib/sanitize-cms-html.test.ts components/cms/cms-rich-text-editor.structure.test.ts components/cms/cms-rich-text-editor.toolbar.test.tsx components/cms/link-dialog.test.ts && tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts lib/__tests__/admin-catalog-list.test.ts \"app/(dashboard)/products/product-list-layout.test.ts\" \"app/(dashboard)/orders/order-list-layout.test.ts\" components/products/wizard/form-hydration.test.ts components/products/wizard/wizard-seo.test.ts components/products/wizard/wizard-gifting.test.ts",
+    "test:unit": "vitest run lib/__tests__/rbac-navigation.test.ts lib/sanitize-cms-html.test.ts components/cms/cms-rich-text-editor.structure.test.ts components/cms/cms-rich-text-editor.toolbar.test.tsx components/cms/link-dialog.test.ts components/cms/media-picker.upload.test.tsx \"app/(dashboard)/blogs/[id]/publish-flow.test.tsx\" && tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts lib/__tests__/admin-catalog-list.test.ts \"app/(dashboard)/products/product-list-layout.test.ts\" \"app/(dashboard)/orders/order-list-layout.test.ts\" components/products/wizard/form-hydration.test.ts components/products/wizard/wizard-seo.test.ts components/products/wizard/wizard-gifting.test.ts",
     "test:e2e": "playwright test",
     "clean": "rimraf .next"
   },

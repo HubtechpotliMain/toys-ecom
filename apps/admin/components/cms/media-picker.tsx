@@ -63,20 +63,36 @@ export function MediaPicker({
     enabled: open,
   });
 
+  // Kept so a failed upload can be retried with the same file instead of
+  // making the operator find it in the file dialog again.
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
       const res = await mediaApi.upload(file);
       const asset = (res as { data?: MediaAssetItem }).data ?? (res as MediaAssetItem);
       if (!asset?.id || !asset.url) {
-        throw new Error('Upload succeeded but no asset URL was returned');
+        // The API stores the asset under `publicUrl` internally but every read
+        // path maps it to `url`; if this ever fires again the upload contract
+        // has drifted from GET /media, so say that rather than blaming the file.
+        throw new Error(
+          'The upload finished but the server did not return a usable asset URL. The file may be in the library — search for it, or try again.',
+        );
       }
       return asset;
     },
     onSuccess: (asset) => {
+      setPendingFile(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.media.all });
       if (asset?.id) void handleSelect(asset);
     },
   });
+
+  function startUpload(file: File) {
+    if (uploadMutation.isPending) return;
+    setPendingFile(file);
+    uploadMutation.mutate(file);
+  }
 
   async function handleSelect(asset: MediaAssetItem) {
     if (usage) {
@@ -141,22 +157,47 @@ export function MediaPicker({
                 disabled={uploadMutation.isPending}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) uploadMutation.mutate(file);
+                  if (file) startUpload(file);
+                  // Clearing the input lets the same file be picked again after
+                  // a failure, and stops a re-render replaying the last choice.
                   e.target.value = '';
                 }}
               />
             </label>
           </div>
+          {/*
+            An indeterminate indicator, deliberately: this is a single
+            multipart POST and the API reports no byte progress, so a
+            percentage here would be invented. The filename is shown instead so
+            a slow upload is still legible as "this file, still going".
+          */}
           {uploadMutation.isPending ? (
-            <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Uploading image to media library…
+            <p
+              className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+              role="status"
+              aria-live="polite"
+            >
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <span className="truncate">
+                Uploading{pendingFile ? ` ${pendingFile.name}` : ''} to the media library…
+              </span>
             </p>
           ) : null}
           {uploadError ? (
-            <p className="mt-2 text-xs text-destructive" role="alert">
-              {uploadError}
-            </p>
+            <div className="mt-2 flex items-start gap-2 text-xs text-destructive" role="alert">
+              <span className="flex-1">{uploadError}</span>
+              {pendingFile ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-6 shrink-0 px-2 text-xs"
+                  onClick={() => startUpload(pendingFile)}
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
 

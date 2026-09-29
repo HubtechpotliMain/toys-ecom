@@ -10,7 +10,13 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { ApiResponse } from '@repo/types';
-import { isCheckViolation, isForeignKeyViolation, isUniqueViolation } from '@repo/database';
+import {
+  isCheckViolation,
+  isForeignKeyViolation,
+  isInvalidTextRepresentation,
+  isNotNullViolation,
+  isUniqueViolation,
+} from '@repo/database';
 import { ZodError } from 'zod';
 import { ErrorTrackerService } from '../../modules/performance/engines/error-tracker.service';
 import { captureException } from '../observability/sentry';
@@ -21,6 +27,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   constructor(@Optional() private readonly errors?: ErrorTrackerService) {}
+
+  /**
+   * Postgres driver errors that we answer with a 4xx still need a server-side
+   * record, or the cause is lost entirely. drizzle-orm >=0.44 hides the real
+   * driver error in `.cause`, so unwrap that too.
+   */
+  private logDriverError(exception: unknown, request: Request) {
+    const where = `${request.method} ${request.originalUrl ?? request.url}`;
+    const err = exception instanceof Error ? exception : null;
+    const cause = (exception as { cause?: unknown } | null)?.cause;
+    const causeMessage = cause instanceof Error ? cause.message : cause ? JSON.stringify(cause) : undefined;
+    this.logger.warn(
+      `${where} rejected by Postgres: ${err?.message ?? String(exception)}` +
+        (causeMessage ? ` | caused by: ${causeMessage}` : ''),
+    );
+  }
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -87,6 +109,24 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = HttpStatus.BAD_REQUEST;
       code = 'CONSTRAINT_VIOLATION';
       message = 'A request constraint was violated';
+    } else if (isInvalidTextRepresentation(exception)) {
+      // 22P02 — a path/query/body value that cannot be parsed into its column
+      // type, overwhelmingly a non-uuid id in a route param (the admin calling
+      // /admin/blogs/new/publish before the draft exists produced exactly this,
+      // and it surfaced to the operator as an unexplained 500). The request is
+      // malformed, not a server fault, so it must not be reported as one.
+      status = HttpStatus.BAD_REQUEST;
+      code = 'INVALID_IDENTIFIER';
+      message = 'A value in the request is not valid for its field.';
+      // Downgrading the status must not also lose the diagnosis: the driver
+      // message names the column and the offending literal, which is the only
+      // thing that makes one of these debuggable. It stays server-side.
+      this.logDriverError(exception, request);
+    } else if (isNotNullViolation(exception)) {
+      status = HttpStatus.BAD_REQUEST;
+      code = 'MISSING_REQUIRED_FIELD';
+      message = 'A required field was missing.';
+      this.logDriverError(exception, request);
     } else if (exception instanceof ZodError) {
       status = HttpStatus.BAD_REQUEST;
       code = 'VALIDATION_ERROR';

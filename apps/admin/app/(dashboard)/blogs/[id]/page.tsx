@@ -154,23 +154,59 @@ export default function BlogEditorPage() {
   });
 
   // ── Publish ────────────────────────────────────────────────────────────────
+  /**
+   * A blog created during this session but not yet reflected in the route.
+   *
+   * Publishing an unsaved post has to create the draft first, and a publish
+   * that fails after that (a slug clash, a validation error) must not create a
+   * second blog when the operator clicks Publish again. Holding the new id
+   * here makes the retry update-then-publish the same draft.
+   */
+  const createdIdRef = useRef<string | null>(null);
+
   const publishMutation = useMutation({
     mutationFn: async () => {
+      // `id` is the literal "new" on the create route. Publishing that sent
+      // POST /admin/blogs/new/publish, which reached Postgres as a uuid
+      // comparison against 'new' and came back 500. A new post must become a
+      // real draft first, then be published by its real id.
+      const existingId = isNew ? createdIdRef.current : id;
+
+      if (!existingId) {
+        const res = await blogsApi.create({ ...form, isPublished: false });
+        const created = res.data as { id?: string } | null;
+        if (!created?.id) {
+          throw new Error('The draft was saved but the server did not return its id.');
+        }
+        createdIdRef.current = created.id;
+        return blogsApi.publish(created.id);
+      }
+
       // Flush any unsaved edits before publishing.
-      if (!isNew) await blogsApi.update(id, { ...form });
-      return blogsApi.publish(id);
+      await blogsApi.update(existingId, { ...form });
+      return blogsApi.publish(existingId);
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.blogs.all });
       setForm((f) => ({ ...f, isPublished: true }));
       showToast('success', 'Blog published successfully and is now live on the storefront.');
+      // Move off /blogs/new onto the real record so a reload, a further edit
+      // or an unpublish all address the blog that actually exists.
+      if (isNew && createdIdRef.current) router.replace(`/blogs/${createdIdRef.current}`);
     },
     onError: (err) => showToast('error', `Publish failed: ${getQueryErrorMessage(err)}`),
   });
 
   // ── Unpublish ──────────────────────────────────────────────────────────────
   const unpublishMutation = useMutation({
-    mutationFn: () => blogsApi.unpublish(id),
+    mutationFn: () => {
+      // Same hazard as publish: right after a new post is published the route
+      // is still /blogs/new for a tick, so resolve the real id rather than
+      // sending the literal "new".
+      const target = isNew ? createdIdRef.current : id;
+      if (!target) throw new Error('This blog has not been saved yet.');
+      return blogsApi.unpublish(target);
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.blogs.all });
       setForm((f) => ({ ...f, isPublished: false }));
@@ -182,8 +218,11 @@ export default function BlogEditorPage() {
   const anyPending =
     saveMutation.isPending || publishMutation.isPending || unpublishMutation.isPending;
 
-  const canPublish = !isNew && !form.isPublished && !!form.title.trim() && !!form.content.trim();
-  const canUnpublish = !isNew && form.isPublished;
+  // A brand-new post can now be published directly — the mutation creates the
+  // draft first — so this no longer excludes `isNew`. It still requires the
+  // fields the API insists on, so the button cannot be clicked into a 400.
+  const canPublish = !form.isPublished && !!form.title.trim() && !!form.content.trim();
+  const canUnpublish = form.isPublished && (!isNew || !!createdIdRef.current);
 
   if (!isNew && isError) return <ErrorState onRetry={() => refetch()} />;
 
@@ -211,8 +250,8 @@ export default function BlogEditorPage() {
               {saveMutation.isPending ? 'Saving…' : isNew ? 'Create draft' : 'Save draft'}
             </Button>
 
-            {/* Publish / Unpublish — only available for existing blogs */}
-            {!isNew && !form.isPublished && (
+            {/* Publish creates the draft first when the post is new. */}
+            {!form.isPublished && (
               <Button
                 id="btn-publish-blog"
                 disabled={!canPublish || anyPending}
@@ -224,11 +263,11 @@ export default function BlogEditorPage() {
               </Button>
             )}
 
-            {!isNew && form.isPublished && (
+            {form.isPublished && (
               <Button
                 id="btn-unpublish-blog"
                 variant="outline"
-                disabled={anyPending}
+                disabled={!canUnpublish || anyPending}
                 onClick={() => unpublishMutation.mutate()}
                 className="border-amber-300 text-amber-700 hover:border-amber-400 hover:bg-amber-50 disabled:opacity-50"
               >
@@ -379,6 +418,16 @@ export default function BlogEditorPage() {
             onUnpublish={() => unpublishMutation.mutate()}
             publishPending={publishMutation.isPending}
             unpublishPending={unpublishMutation.isPending}
+            canUnpublish={canUnpublish}
+            publishBlockedReason={
+              !form.title.trim()
+                ? 'Add a title before publishing.'
+                : !form.content.trim()
+                  ? 'Add body content before publishing.'
+                  : anyPending
+                    ? 'Waiting for the current action to finish…'
+                    : undefined
+            }
           />
 
           {/* Copyable public path. PublishingControls only printed the URL as
