@@ -47,8 +47,24 @@ export const addressTypeSchema = z.enum(['home', 'office', 'other']);
 const INDIA_MOBILE_RE = /^[6-9]\d{9}$/;
 const INDIA_PINCODE_RE = /^[1-9]\d{5}$/;
 
+/**
+ * An optional address field as it really arrives.
+ *
+ * `addresses.email` / `line2` / `landmark` / `type` are nullable columns, and
+ * `/users/me/addresses` returns the raw rows, so a saved address carries
+ * `null` — which plain `.optional()` rejects ("Expected string, received
+ * null"). A cleared input likewise yields `''`, which fails `.email()`.
+ * Both mean "not provided", so they normalise to `undefined` before the inner
+ * schema runs. Without this, an address that came back from the address book
+ * could never re-validate on the client, even though every visible field was
+ * filled in correctly.
+ */
+function optionalField<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess((v) => (v === null || v === '' ? undefined : v), schema.optional());
+}
+
 export const addressSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: optionalField(z.string().uuid()),
   fullName: z.string().min(2).max(100),
   phone: z
     .string()
@@ -56,10 +72,10 @@ export const addressSchema = z.object({
     .refine((v) => INDIA_MOBILE_RE.test(v), {
       message: 'Enter a valid 10-digit Indian mobile number',
     }),
-  email: z.string().email().optional(),
+  email: optionalField(z.string().email()),
   line1: z.string().min(5).max(255),
-  line2: z.string().max(255).optional(),
-  landmark: z.string().max(255).optional(),
+  line2: optionalField(z.string().max(255)),
+  landmark: optionalField(z.string().max(255)),
   city: z.string().min(2).max(100),
   state: z.string().min(2).max(100),
   postalCode: z
@@ -69,7 +85,7 @@ export const addressSchema = z.object({
       message: 'Enter a valid 6-digit PIN code',
     }),
   country: z.string().default('IN'),
-  type: addressTypeSchema.optional(),
+  type: optionalField(addressTypeSchema),
   isDefault: z.boolean().optional(),
 });
 

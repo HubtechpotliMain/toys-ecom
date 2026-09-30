@@ -15,6 +15,20 @@ import {
 import { AGE_BANDS } from '@/lib/navigation';
 import type { SearchNavItem } from '@/lib/search/search-types';
 
+/**
+ * How a search surface leaves itself behind when the shopper navigates away.
+ *
+ * The mobile overlay pushes a history entry when it opens, so it must REPLACE
+ * that entry with the destination — and must not pop it, which would race the
+ * navigation and land the shopper back on the page they searched from. The
+ * desktop dropdown pushes nothing and keeps the defaults.
+ */
+export type SearchNavigateAway = {
+  /** Close callback for the navigating case; defaults to `onDismiss`. */
+  onNavigate?: () => void;
+  replaceHistory?: boolean;
+};
+
 const DEBOUNCE_MS = 200;
 
 export function getSearchItemId(key: string, prefix: string) {
@@ -210,42 +224,46 @@ export function useSearchSuggestions({ active }: { active: boolean }) {
    * history-aware close.
    */
   const makeKeyDownHandler = useCallback(
-    (onDismiss: () => void) => (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((i) => Math.min(i + 1, Math.max(flatItems.length - 1, 0)));
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((i) => Math.max(i - 1, 0));
-        return;
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const item = flatItems[activeIndex];
-        if (item) {
-          const label =
-            item.type === 'history' || item.type === 'trending' || item.type === 'suggestion'
-              ? item.label
-              : trimmedQuery;
-          if (label) saveRecentSearch(label);
-          if (item.product) trackRecentlyViewed(item.product);
-          onDismiss();
-          setQuery('');
-          router.push(item.href);
-        } else if (trimmedQuery) {
-          saveRecentSearch(trimmedQuery);
-          onDismiss();
-          router.push(`/search?q=${encodeURIComponent(trimmedQuery)}`);
+    (onDismiss: () => void, nav?: SearchNavigateAway) =>
+      (e: React.KeyboardEvent<HTMLInputElement>) => {
+        const leave = nav?.onNavigate ?? onDismiss;
+        const go = (href: string) =>
+          nav?.replaceHistory ? router.replace(href) : router.push(href);
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setActiveIndex((i) => Math.min(i + 1, Math.max(flatItems.length - 1, 0)));
+          return;
         }
-        return;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onDismiss();
-      }
-    },
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setActiveIndex((i) => Math.max(i - 1, 0));
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const item = flatItems[activeIndex];
+          if (item) {
+            const label =
+              item.type === 'history' || item.type === 'trending' || item.type === 'suggestion'
+                ? item.label
+                : trimmedQuery;
+            if (label) saveRecentSearch(label);
+            if (item.product) trackRecentlyViewed(item.product);
+            leave();
+            setQuery('');
+            go(item.href);
+          } else if (trimmedQuery) {
+            saveRecentSearch(trimmedQuery);
+            leave();
+            go(`/search?q=${encodeURIComponent(trimmedQuery)}`);
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onDismiss();
+        }
+      },
     [activeIndex, flatItems, router, trimmedQuery],
   );
 
@@ -255,11 +273,13 @@ export function useSearchSuggestions({ active }: { active: boolean }) {
   }, [trimmedQuery]);
 
   const submitFreeText = useCallback(
-    (onDismiss: () => void) => {
+    (onDismiss: () => void, nav?: SearchNavigateAway) => {
       if (!trimmedQuery) return;
       saveRecentSearch(trimmedQuery);
-      onDismiss();
-      router.push(`/search?q=${encodeURIComponent(trimmedQuery)}`);
+      (nav?.onNavigate ?? onDismiss)();
+      const href = `/search?q=${encodeURIComponent(trimmedQuery)}`;
+      if (nav?.replaceHistory) router.replace(href);
+      else router.push(href);
     },
     [router, trimmedQuery],
   );

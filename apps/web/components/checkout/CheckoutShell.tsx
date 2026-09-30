@@ -31,6 +31,11 @@ import { CheckoutReviewItems } from './CheckoutReviewItems';
 import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated';
 import { ShoppingBag, Truck, Banknote, Smartphone, ShieldCheck, Lock, Pencil } from 'lucide-react';
 import { formatPrice, parseMoney } from '@/lib/format';
+import {
+  blankCheckoutAddress,
+  describeAddressErrors,
+  toCheckoutAddress,
+} from '@/lib/checkout-address';
 import { cn } from '@/lib/utils';
 
 const addressFormSchema = z.object({
@@ -71,11 +76,12 @@ export function CheckoutShell() {
   const form = useForm<z.infer<typeof addressFormSchema>>({
     resolver: zodResolver(addressFormSchema),
     defaultValues: {
-      shippingAddress: {
-        country: 'IN',
-        type: 'home',
-        ...(checkout.shippingAddress ?? {}),
-      } as Address,
+      // Normalised, never the raw store/API object: a saved address carries
+      // nullable columns (email/line2/landmark) and DB-only fields that
+      // addressSchema rejects, and that the shopper can neither see nor fix.
+      shippingAddress: checkout.shippingAddress
+        ? toCheckoutAddress(checkout.shippingAddress)
+        : blankCheckoutAddress(),
       guestPhone: checkout.guestPhone,
     },
   });
@@ -186,14 +192,40 @@ export function CheckoutShell() {
     if (!addresses || addresses.length === 0 || selectedAddressId || addingNewAddress) return;
     const preferred = addresses.find((a) => a.isDefault) ?? addresses[0]!;
     setSelectedAddressId(preferred.id ?? null);
-    checkout.setShippingAddress(preferred);
+    checkout.setShippingAddress(toCheckoutAddress(preferred));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedAddresses.data]);
 
   const selectAddress = (addr: Address) => {
     setSelectedAddressId(addr.id ?? null);
     setAddingNewAddress(false);
-    checkout.setShippingAddress(addr);
+    checkout.setShippingAddress(toCheckoutAddress(addr));
+  };
+
+  /**
+   * "+ Add a new address" starts from a clean slate. It used to inherit
+   * whatever the form was seeded with — i.e. the saved address that was
+   * auto-selected — so the new address silently carried that address's `id`
+   * and its unrenderable null fields into validation and into the order.
+   */
+  const startNewAddress = () => {
+    setAddingNewAddress(true);
+    setSelectedAddressId(null);
+    setError(null);
+    form.reset({ shippingAddress: blankCheckoutAddress(), guestPhone: form.getValues('guestPhone') });
+  };
+
+  /**
+   * Going back to the address book re-selects a saved address. Without this,
+   * `selectedAddressId` stayed null from "add a new address", so Continue kept
+   * validating the (now hidden, now blank) manual form.
+   */
+  const switchToSavedAddresses = () => {
+    setAddingNewAddress(false);
+    setError(null);
+    const addresses = savedAddresses.data;
+    if (!addresses || addresses.length === 0) return;
+    selectAddress(addresses.find((a) => a.isDefault) ?? addresses[0]!);
   };
 
   // In-flight PIN lookup, so a Continue tap that blurred the PIN field waits for
@@ -246,15 +278,33 @@ export function CheckoutShell() {
       let shippingAddress: Address;
       if (usingSavedAddress) {
         // Already validated when it was saved to the address book — no need to
-        // re-run the form's field validation.
-        shippingAddress = checkout.shippingAddress as Address;
+        // re-run the form's field validation. Still normalised: the store may
+        // hold a raw row (nullable columns, DB-only fields) either from this
+        // session's address book or from persisted state written before this.
+        shippingAddress = toCheckoutAddress((checkout.shippingAddress ?? {}) as Address);
       } else {
         await pinLookupRef.current;
+        // Normalise BEFORE validating, so the schema only ever sees the
+        // canonical shape — the same one the saved-address path produces.
+        const entered = toCheckoutAddress(form.getValues('shippingAddress') ?? {});
+        // A manually typed address is not an address-book entry; carrying a
+        // stale `id` over would attach the order to somebody else's saved row.
+        delete entered.id;
+        form.setValue('shippingAddress', entered);
         // shouldFocus scrolls the first invalid field into view — it can be
         // hidden behind the fixed bottom bar on mobile.
         const valid = await form.trigger(undefined, { shouldFocus: true });
         if (!valid) {
-          setError('Please complete the highlighted address fields.');
+          // The message is derived from the schema, not from `form.formState`
+          // — that proxy is captured at render time and still holds the
+          // pre-trigger errors here, which is how the shopper ended up with a
+          // banner that named nothing at all.
+          const parsed = addressSchema.safeParse(entered);
+          setError(
+            describeAddressErrors(
+              parsed.success ? [] : parsed.error.issues.map((i) => String(i.path[0] ?? '')),
+            ),
+          );
           return;
         }
         const values = form.getValues();
@@ -262,7 +312,8 @@ export function CheckoutShell() {
           setError('Phone number is required for guest checkout');
           return;
         }
-        shippingAddress = values.shippingAddress;
+        shippingAddress = toCheckoutAddress(values.shippingAddress);
+        delete shippingAddress.id;
         checkout.setGuestPhone(values.guestPhone ?? '');
       }
       checkout.setShippingAddress(shippingAddress);
@@ -476,10 +527,7 @@ export function CheckoutShell() {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => {
-                        setAddingNewAddress(true);
-                        setSelectedAddressId(null);
-                      }}
+                      onClick={startNewAddress}
                     >
                       + Add a new address
                     </Button>
@@ -487,7 +535,7 @@ export function CheckoutShell() {
                 ) : (
                   <div className="space-y-4">
                     {savedAddresses.data && savedAddresses.data.length > 0 && (
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setAddingNewAddress(false)}>
+                      <Button type="button" variant="ghost" size="sm" onClick={switchToSavedAddresses}>
                         ← Use a saved address
                       </Button>
                     )}

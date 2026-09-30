@@ -117,7 +117,12 @@ describe('CheckoutShell Continue', () => {
     });
 
     expect(validateCheckout).not.toHaveBeenCalled();
-    expect(el.textContent).toContain('Please complete the highlighted address fields.');
+    // The banner names the fields that are actually wrong. The old copy
+    // ("complete the highlighted address fields") was a dead end whenever the
+    // failing field had no visible input to highlight.
+    expect(el.textContent).toContain(
+      'Please check your full name, phone number, address line 1, city / district, state and PIN code.',
+    );
     // Fields that previously failed with no message at all.
     expect(el.textContent).toMatch(/Too small|at least|Enter a valid 6-digit PIN code/i);
     expect(el.querySelector('[role="alert"]')).not.toBeNull();

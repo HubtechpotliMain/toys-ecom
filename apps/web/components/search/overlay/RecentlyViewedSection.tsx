@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useSearchLinkReplace } from '@/lib/search/search-navigation';
 import type { CardView } from '@repo/types';
 import { SearchSection } from '@/components/search/overlay/SearchSection';
 import { formatPrice } from '@/lib/format';
@@ -21,6 +22,7 @@ export function RecentlyViewedSection({
   activeId,
   getItemId,
 }: RecentlyViewedSectionProps) {
+  const replace = useSearchLinkReplace();
   if (products.length === 0) return null;
 
   return (
@@ -34,6 +36,7 @@ export function RecentlyViewedSection({
                 href={`/products/${product.slug}`}
                 id={id}
                 onClick={onNavigate}
+                replace={replace}
                 className={cn(
                   'flex items-center gap-3 rounded-friendly px-2 py-2',
                   'transition-[transform,background-color] duration-swift hover:-translate-y-0.5 hover:bg-surface-mist',
@@ -43,12 +46,22 @@ export function RecentlyViewedSection({
               >
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mist">
                   {product.thumbnailUrl ? (
-                    <Image src={product.thumbnailUrl} alt="" fill className="object-cover" sizes="56px" loading="lazy" unoptimized={!isOptimizableImageHost(product.thumbnailUrl)} />
+                    <Image
+                      src={product.thumbnailUrl}
+                      alt=""
+                      fill
+                      className="object-cover"
+                      sizes="56px"
+                      loading="lazy"
+                      unoptimized={!isOptimizableImageHost(product.thumbnailUrl)}
+                    />
                   ) : null}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-surface-ink">{product.name}</p>
-                  <p className="text-sm text-joy-700">{formatPrice(product.pricing.sellingPrice)}</p>
+                  <p className="text-sm text-joy-700">
+                    {formatPrice(product.pricing.sellingPrice)}
+                  </p>
                 </div>
               </Link>
             </li>

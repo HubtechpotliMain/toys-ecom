@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchLinkReplace } from '@/lib/search/search-navigation';
 import { SearchSection } from '@/components/search/overlay/SearchSection';
 import { AGE_BANDS } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
@@ -12,6 +13,7 @@ interface SearchByAgeProps {
 }
 
 export function SearchByAge({ onNavigate, activeId, getItemId }: SearchByAgeProps) {
+  const replace = useSearchLinkReplace();
   return (
     <SearchSection title="Search by Age">
       <div className="flex flex-wrap gap-2">
@@ -23,6 +25,7 @@ export function SearchByAge({ onNavigate, activeId, getItemId }: SearchByAgeProp
               href={age.href}
               id={id}
               onClick={onNavigate}
+              replace={replace}
               className={cn(
                 'rounded-full border border-border/60 px-3 py-1.5 text-sm font-medium',
                 'transition-colors duration-swift hover:border-joy-300 hover:bg-joy-50/50',

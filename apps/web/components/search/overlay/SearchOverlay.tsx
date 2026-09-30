@@ -8,6 +8,7 @@ import { NoResults } from '@/components/search/overlay/NoResults';
 import { SearchResults } from '@/components/search/overlay/SearchResults';
 import { getSearchItemId, useSearchSuggestions } from '@/hooks/use-search-suggestions';
 import { useSearchOverlay } from '@/stores/search-overlay-store';
+import { SearchLinkReplaceProvider } from '@/lib/search/search-navigation';
 import { cn } from '@/lib/utils';
 
 /**
@@ -58,6 +59,21 @@ export function SearchOverlay() {
     }
   }, [close]);
 
+  /**
+   * Closing *because the shopper is navigating somewhere*.
+   *
+   * This must NOT call history.back(). The result's <Link> (or router.replace
+   * for the Enter key) replaces the overlay's own history entry with the
+   * destination, so the entry is consumed by the navigation itself. The old
+   * code popped it here as well, and the queued traversal was applied after
+   * the push — the shopper was thrown straight back to the page they searched
+   * from, which on mobile read as "tapping a product does nothing".
+   */
+  const closeForNavigation = useCallback(() => {
+    pushedStateRef.current = false;
+    close();
+  }, [close]);
+
   // Ctrl/Cmd-K below lg only. At lg and above HeaderSearchInline claims the
   // shortcut and focuses the header field instead, so the two never both fire.
   useEffect(() => {
@@ -72,75 +88,81 @@ export function SearchOverlay() {
   }, [open]);
 
   const s = useSearchSuggestions({ active: isOpen });
-  const handleKeyDown = s.makeKeyDownHandler(closeOverlay);
+  // Escape dismisses (pop the pushed entry); Enter navigates (replace it).
+  const handleKeyDown = s.makeKeyDownHandler(closeOverlay, {
+    onNavigate: closeForNavigation,
+    replaceHistory: true,
+  });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(next) => !next && closeOverlay()}>
-      <DialogContent
-        aria-modal="true"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className={cn(
-          'flex max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden border-mp-border bg-mp-surface-base p-0 shadow-md',
-          'max-lg:fixed max-lg:inset-0 max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:w-full max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:rounded-none max-lg:border-0',
-          'lg:top-[10vh] lg:max-w-[900px] lg:translate-y-0',
-          'data-[state=open]:animate-in data-[state=closed]:animate-out',
-          'data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0',
-          'data-[state=open]:slide-in-from-top-3 data-[state=closed]:slide-out-to-top-1',
-          'data-[state=open]:duration-[250ms] data-[state=closed]:duration-150',
-          '!zoom-in-0 !zoom-out-0',
-          '[&>button.absolute]:hidden',
-        )}
-      >
-        <DialogTitle className="sr-only">Search Khilona Junction</DialogTitle>
-
-        <SearchInput
-          value={s.query}
-          onChange={s.handleQueryChange}
-          onKeyDown={handleKeyDown}
-          onClear={() => s.handleQueryChange('')}
-        />
-
-        <div
-          className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6"
-          role="listbox"
-          aria-label="Search suggestions and results"
+    <SearchLinkReplaceProvider value>
+      <Dialog open={isOpen} onOpenChange={(next) => !next && closeOverlay()}>
+        <DialogContent
+          aria-modal="true"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className={cn(
+            'flex max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden border-mp-border bg-mp-surface-base p-0 shadow-md',
+            'max-lg:fixed max-lg:inset-0 max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:w-full max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:rounded-none max-lg:border-0',
+            'lg:top-[10vh] lg:max-w-[900px] lg:translate-y-0',
+            'data-[state=open]:animate-in data-[state=closed]:animate-out',
+            'data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0',
+            'data-[state=open]:slide-in-from-top-3 data-[state=closed]:slide-out-to-top-1',
+            'data-[state=open]:duration-[250ms] data-[state=closed]:duration-150',
+            '!zoom-in-0 !zoom-out-0',
+            '[&>button.absolute]:hidden',
+          )}
         >
-          {!s.hasQuery ? (
-            <EmptyState
-              trending={s.trending}
-              recentSearches={s.recentSearches}
-              recentlyViewed={s.recentlyViewed}
-              activeId={s.activeId}
-              onSelectQuery={s.selectQuery}
-              onRecentChange={s.setRecentSearches}
-              onNavigate={closeOverlay}
-              getItemId={getSearchItemId}
-            />
-          ) : null}
+          <DialogTitle className="sr-only">Search Khilona Junction</DialogTitle>
 
-          {s.showResults ? (
-            <SearchResults
-              groups={s.resultGroups}
-              activeId={s.activeId}
-              onSelect={() => {
-                s.commitResultNavigation();
-                closeOverlay();
-              }}
-              isLoading={s.isLoading}
-            />
-          ) : null}
+          <SearchInput
+            value={s.query}
+            onChange={s.handleQueryChange}
+            onKeyDown={handleKeyDown}
+            onClear={() => s.handleQueryChange('')}
+          />
 
-          {s.showNoResults ? (
-            <NoResults
-              query={s.trimmedQuery}
-              trending={s.trending}
-              activeId={s.activeId}
-              onSelectQuery={s.selectQuery}
-              getItemId={getSearchItemId}
-            />
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
+          <div
+            className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6"
+            role="listbox"
+            aria-label="Search suggestions and results"
+          >
+            {!s.hasQuery ? (
+              <EmptyState
+                trending={s.trending}
+                recentSearches={s.recentSearches}
+                recentlyViewed={s.recentlyViewed}
+                activeId={s.activeId}
+                onSelectQuery={s.selectQuery}
+                onRecentChange={s.setRecentSearches}
+                onNavigate={closeForNavigation}
+                getItemId={getSearchItemId}
+              />
+            ) : null}
+
+            {s.showResults ? (
+              <SearchResults
+                groups={s.resultGroups}
+                activeId={s.activeId}
+                onSelect={() => {
+                  s.commitResultNavigation();
+                  closeForNavigation();
+                }}
+                isLoading={s.isLoading}
+              />
+            ) : null}
+
+            {s.showNoResults ? (
+              <NoResults
+                query={s.trimmedQuery}
+                trending={s.trending}
+                activeId={s.activeId}
+                onSelectQuery={s.selectQuery}
+                getItemId={getSearchItemId}
+              />
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </SearchLinkReplaceProvider>
   );
 }

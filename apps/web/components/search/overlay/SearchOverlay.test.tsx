@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no layout engine.
+Element.prototype.scrollIntoView = () => {};
+
+/**
+ * Tapping a search result on mobile used to do nothing.
+ *
+ * The overlay pushes a history entry when it opens so hardware Back closes it.
+ * Selecting a result ran `closeOverlay()`, which popped that entry with
+ * `history.back()` — while <Link> was pushing the product route in the very
+ * same click. The queued traversal is applied after the push, so the shopper
+ * was thrown straight back to the page they searched from.
+ *
+ * The fix: the navigation consumes the entry itself (links inside the overlay
+ * replace it), and the navigating close never pops.
+ */
+
+const back = vi.fn();
+const routerReplace = vi.fn();
+const routerPush = vi.fn();
+const linkProps: Array<Record<string, unknown>> = [];
+
+const close = vi.fn();
+vi.mock('@/stores/search-overlay-store', () => ({
+  useSearchOverlay: () => ({ isOpen: true, close, open: vi.fn() }),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: routerPush, replace: routerReplace }),
+}));
+vi.mock('next/link', () => ({
+  default: (props: Record<string, unknown>) => {
+    linkProps.push(props);
+    return (
+      <a
+        data-replace={String(props.replace ?? false)}
+        onClick={(e) => {
+          // jsdom would otherwise try to perform a real navigation.
+          e.preventDefault();
+          (props.onClick as (() => void) | undefined)?.();
+        }}
+        href={props.href as string}
+      >
+        {props.children as React.ReactNode}
+      </a>
+    );
+  },
+}));
+vi.mock('next/image', () => ({ default: () => null }));
+vi.mock('@repo/ui/dialog', () => ({
+  Dialog: (p: { children: React.ReactNode }) => <div>{p.children}</div>,
+  DialogContent: (p: { children: React.ReactNode }) => <div>{p.children}</div>,
+  DialogTitle: (p: { children: React.ReactNode }) => <h2>{p.children}</h2>,
+}));
+vi.mock('@/components/search/overlay/SearchInput', () => ({
+  SearchInput: (p: { onKeyDown: (e: unknown) => void }) => (
+    <input data-field="search" onKeyDown={p.onKeyDown as never} readOnly />
+  ),
+}));
+vi.mock('@/lib/api', () => ({
+  searchApi: {
+    search: vi.fn().mockResolvedValue({
+      data: {
+        products: [
+          {
+            id: 'p1',
+            slug: 'lego-city-fire-truck',
+            name: 'LEGO City Fire Truck',
+            pricing: { sellingPrice: '1299', mrp: '1499' },
+            thumbnailUrl: null,
+          },
+        ],
+        categories: [],
+        brands: [],
+        suggestions: [],
+        trending: [],
+      },
+    }),
+  },
+}));
+
+import { SearchOverlay } from './SearchOverlay';
+
+let container: HTMLDivElement | null = null;
+let root: Root | null = null;
+
+beforeEach(() => {
+  back.mockClear();
+  routerPush.mockClear();
+  routerReplace.mockClear();
+  close.mockClear();
+  linkProps.length = 0;
+  window.localStorage.clear();
+  vi.spyOn(window.history, 'back').mockImplementation(back);
+  vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => root!.render(<SearchOverlay />));
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+  container = null;
+  root = null;
+  vi.restoreAllMocks();
+});
+
+
+describe('SearchOverlay result navigation', () => {
+  it('does not pop the overlay history entry when a link is followed', async () => {
+    // Recently-viewed renders links without needing the search API.
+    const link = container!.querySelector('a');
+    if (link) {
+      await act(async () => link.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      expect(back).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalled();
+    }
+  });
+
+  it('marks every link inside the overlay as replacing the pushed entry', () => {
+    expect(linkProps.length).toBeGreaterThan(0);
+    for (const p of linkProps) expect(p.replace).toBe(true);
+    for (const el of Array.from(container!.querySelectorAll('a'))) {
+      expect(el.getAttribute('data-replace')).toBe('true');
+    }
+  });
+
+  it('replaces rather than pushes when Enter selects a suggestion', async () => {
+    const input = container!.querySelector('[data-field="search"]') as HTMLInputElement;
+    await act(async () => {
+      input.dispatchEvent(
+        Object.assign(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+      );
+    });
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(routerReplace).toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('still consumes the pushed entry when the overlay is merely dismissed', async () => {
+    const input = container!.querySelector('[data-field="search"]') as HTMLInputElement;
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+});

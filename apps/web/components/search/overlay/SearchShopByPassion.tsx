@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchLinkReplace } from '@/lib/search/search-navigation';
 import { SearchSection } from '@/components/search/overlay/SearchSection';
 import { SEARCH_PASSIONS } from '@/lib/search/search-constants';
 import { cn } from '@/lib/utils';
@@ -12,6 +13,7 @@ interface SearchShopByPassionProps {
 }
 
 export function SearchShopByPassion({ onNavigate, activeId, getItemId }: SearchShopByPassionProps) {
+  const replace = useSearchLinkReplace();
   return (
     <SearchSection title="Shop by Passion">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -23,6 +25,7 @@ export function SearchShopByPassion({ onNavigate, activeId, getItemId }: SearchS
               href={passion.href}
               id={id}
               onClick={onNavigate}
+              replace={replace}
               className={cn(
                 'flex min-h-11 items-center gap-2 rounded-friendly border border-border/40 px-4 py-2.5',
                 'text-[15px] font-medium text-surface-ink transition-[transform,box-shadow] duration-swift',
