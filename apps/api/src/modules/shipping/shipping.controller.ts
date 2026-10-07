@@ -4,6 +4,7 @@ import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { ShippingService } from './shipping.service';
+import { ShiprocketPickupLocationService } from './pickup-location.service';
 import { PackingService } from '../fulfillment/packing/packing.service';
 import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-allocation.service';
 import { validateMeasuredPackage } from './shipment-package';
@@ -149,7 +150,29 @@ export class FulfillmentAdminController {
     private readonly shipping: ShippingService,
     private readonly packing: PackingService,
     private readonly allocation: WarehouseAllocationService,
+    private readonly pickupLocations: ShiprocketPickupLocationService,
   ) {}
+
+  /**
+   * Shiprocket integration health for the admin settings page.
+   *
+   * Reports credentials-present, authentication, the account's pickup
+   * addresses, and whether a pickup location can be selected — each as a
+   * separate fact, because that is what tells an admin which one to fix.
+   * Returns no credentials and no auth token.
+   */
+  @RequirePermissions('shipping:write')
+  @Get('shipping/integration-health')
+  integrationHealth(@Query('warehouseId') warehouseId?: string) {
+    return this.pickupLocations.health(warehouseId ?? null);
+  }
+
+  /** The account's pickup addresses, for the admin to read the exact nickname off. */
+  @RequirePermissions('shipping:write')
+  @Get('shipping/pickup-locations')
+  listPickupLocations(@Query('refresh') refresh?: string) {
+    return this.pickupLocations.listPickupLocations(refresh === 'true');
+  }
 
   @RequirePermissions('orders:ship')
   @Get('fulfillment/packing-queue')

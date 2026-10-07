@@ -64,8 +64,18 @@ export const envSchema = z.object({
   SHIPROCKET_EMAIL: z.string().optional(),
   SHIPROCKET_PASSWORD: z.string().optional(),
   SHIPROCKET_WEBHOOK_SECRET: z.string().optional(),
-  /** Shiprocket pickup location name as configured in the Shiprocket dashboard. */
-  SHIPROCKET_PICKUP_LOCATION: z.string().default('Primary'),
+  /**
+   * Shiprocket pickup location NICKNAME, exactly as it appears under
+   * Settings → Company → Pickup Addresses in the Shiprocket dashboard.
+   *
+   * Deliberately has no default. It previously defaulted to 'Primary', so an
+   * unset variable did not fail loudly — it silently shipped a guessed nickname
+   * to Shiprocket, which rejected every order with "Wrong Pickup location
+   * entered". Unset is now an honest "not configured": the resolver validates
+   * against the account's real list and, if the account has exactly one active
+   * pickup address, uses that.
+   */
+  SHIPROCKET_PICKUP_LOCATION: z.string().optional(),
   /** Warehouse/pickup pincode used for rate/serviceability queries. */
   SHIPROCKET_PICKUP_PINCODE: z.string().default('110001'),
   RESEND_API_KEY: z.string().optional(),

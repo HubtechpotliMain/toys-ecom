@@ -13,24 +13,19 @@ import { MarketingEventPublisher } from '../marketing/events/marketing-event.pub
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 import { normalizeIndianMobile } from './package-estimator';
 import { addDaysIst, parseShiprocketEtd } from './delivery-eta';
+import { ShiprocketClient } from './shiprocket.client';
+import { ShiprocketPickupLocationService } from './pickup-location.service';
+import { paymentBlockReason, resolveShiprocketCharges } from './shipment-payment';
+import {
+  ShiprocketException,
+  ShiprocketPickupLocationException,
+  classifyProviderMessage,
+} from './shiprocket-errors';
 import {
   ShipmentPackageDataMissingException,
   resolveShipmentPackage,
   type ShipmentPackageResolution,
 } from './shipment-package';
-
-/** Timeout for Shiprocket API calls in milliseconds. */
-const SR_TIMEOUT_MS = 20_000;
-
-/**
- * Shiprocket auth tokens are valid for ~240 hours (10 days) per Shiprocket's own
- * documentation. Cache for 228 hours (9.5 days) — under the real lifetime with a
- * safety margin, but nowhere near CACHE_TTL.MEDIUM's 5 minutes, which forced a
- * fresh /auth/login call roughly every 5 minutes on any Shiprocket-touching
- * request (needless load + real risk of Shiprocket rate-limiting/flagging
- * excessive logins from one API user).
- */
-const SR_TOKEN_TTL_SECONDS = 228 * 60 * 60;
 
 /** Normalized internal shipment statuses derived from Shiprocket status strings. */
 type InternalShipmentStatus =
@@ -68,7 +63,6 @@ function mapShiprocketStatus(raw: string): InternalShipmentStatus {
 @Injectable()
 export class ShippingService {
   private readonly logger = new Logger(ShippingService.name);
-  private token: string | null = null;
 
   verifyWebhookSignature(rawBody: string, signature: string): boolean {
     const secret = this.config.shiprocket.webhookSecret;
@@ -95,69 +89,29 @@ export class ShippingService {
     private readonly packing: PackingService,
     private readonly marketingEvents: MarketingEventPublisher,
     private readonly analyticsEvents: AnalyticsEventPublisher,
+    private readonly client: ShiprocketClient,
+    private readonly pickupLocations: ShiprocketPickupLocationService,
   ) {}
 
-  private async authenticate(): Promise<string> {
-    const cached = await this.redis.get('shiprocket:token');
-    if (cached) {
-      this.token = cached;
-      return this.token;
-    }
-    const { email, password } = this.config.shiprocket;
-    if (!email || !password) throw new BadRequestException('Shiprocket not configured');
-    const res = await this.srFetch(`${this.config.shiprocket.baseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = (await res.json()) as { token?: string };
-    if (!data.token) throw new BadRequestException('Shiprocket auth failed');
-    this.token = data.token;
-    await this.redis.set('shiprocket:token', data.token, SR_TOKEN_TTL_SECONDS);
-    return this.token;
-  }
-
-  /** Wraps fetch with an AbortSignal timeout so Shiprocket never hangs a request indefinitely. */
-  private async srFetch(url: string, opts: RequestInit = {}): Promise<Response> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SR_TIMEOUT_MS);
-    try {
-      return await fetch(url, { ...opts, signal: controller.signal });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  private async api(path: string, options: RequestInit = {}, retried = false): Promise<unknown> {
-    const token = await this.authenticate();
-    const res = await this.srFetch(`${this.config.shiprocket.baseUrl}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        ...(options.headers as Record<string, string>),
-      },
-    });
-
-    // On 401, clear the cached token and retry once with a fresh token.
-    if (res.status === 401 && !retried) {
-      this.logger.warn('Shiprocket 401 — clearing cached token and retrying');
-      await this.redis.del('shiprocket:token');
-      this.token = null;
-      return this.api(path, options, true);
-    }
-
-    // Surface rate-limit errors clearly.
-    if (res.status === 429) {
-      const retryAfter = res.headers.get('Retry-After') ?? '60';
-      throw new BadRequestException(`Shiprocket rate limit hit — retry after ${retryAfter}s`);
-    }
-
-    return res.json();
+  /**
+   * Authenticated Shiprocket call. Auth, token caching, timeout, retry policy
+   * and error classification all live in {@link ShiprocketClient}; this is the
+   * thin shim the rest of the service calls.
+   */
+  private api(
+    path: string,
+    options: {
+      method?: 'GET' | 'POST';
+      body?: unknown;
+      errorCode?: ConstructorParameters<typeof ShiprocketException>[0];
+      retries?: number;
+    } = {},
+  ): Promise<unknown> {
+    return this.client.request(path, options);
   }
 
   async estimateDelivery(deliveryPincode: string, weightGrams = 500) {
-    const pickupPincode = this.config.shiprocket.pickupPincode;
+    const pickupPincode = await this.pickupLocations.resolvePickupPincode();
     const weightKg = Math.max(0.1, weightGrams / 1000);
     try {
       const rates = (await this.getRates(pickupPincode, deliveryPincode, weightKg)) as {
@@ -223,10 +177,10 @@ export class ShippingService {
   }
 
   async getRates(pickupPincode: string, deliveryPincode: string, weight: number, cod = false) {
-    const token = await this.authenticate();
-    const url = `${this.config.shiprocket.baseUrl}/courier/serviceability/?pickup_postcode=${pickupPincode}&delivery_postcode=${deliveryPincode}&weight=${weight}&cod=${cod ? 1 : 0}`;
-    const res = await this.srFetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    return res.json();
+    return this.api(
+      `/courier/serviceability/?pickup_postcode=${pickupPincode}&delivery_postcode=${deliveryPincode}&weight=${weight}&cod=${cod ? 1 : 0}`,
+      { errorCode: 'SHIPROCKET_SERVICEABILITY_ERROR' },
+    );
   }
 
   private normalizeShippingPhone(raw: string | undefined | null): string | null {
@@ -314,11 +268,73 @@ export class ShippingService {
     };
   }
 
+  /**
+   * Asks Shiprocket whether it already holds an order under our order number.
+   *
+   * This is the guard against the classic double-shipment: we call
+   * `/orders/create/adhoc`, Shiprocket accepts it, and our process dies before
+   * writing the ids. The admin clicks again, our table still looks empty, and
+   * without this check a second live parcel is booked.
+   *
+   * Best-effort by design. If the lookup itself fails we return null and let
+   * creation proceed — the alternative is refusing to ship because a read
+   * failed, which is worse. It never invents an id: only an exact match on the
+   * channel order id counts.
+   */
+  private async findExistingShiprocketOrder(
+    orderNumber: string,
+  ): Promise<{ shiprocketOrderId: string; raw: Record<string, unknown> } | null> {
+    try {
+      const res = (await this.api(`/orders?search=${encodeURIComponent(orderNumber)}&per_page=25`, {
+        errorCode: 'SHIPROCKET_ORDER_CREATE_ERROR',
+        retries: 1,
+      })) as { data?: Array<Record<string, unknown>> };
+
+      const match = (res?.data ?? []).find(
+        (o) => String(o.channel_order_id ?? '').trim() === orderNumber,
+      );
+      if (!match) return null;
+
+      const srOrderId = String(match.id ?? '');
+      if (!srOrderId) return null;
+
+      // Shiprocket nests the shipment under the order row; take the first.
+      const shipments = (match.shipments ?? []) as
+        | Array<Record<string, unknown>>
+        | Record<string, unknown>;
+      const shipment = Array.isArray(shipments) ? shipments[0] : shipments;
+      const srShipmentId = String((shipment as Record<string, unknown>)?.id ?? '');
+
+      return {
+        shiprocketOrderId: srOrderId,
+        raw: { order_id: srOrderId, shipment_id: srShipmentId, reconciled: true },
+      };
+    } catch (err) {
+      this.logger.warn(
+        `SHIPROCKET_ORDER_LOOKUP_FAILED orderNumber=${orderNumber} reason=${
+          err instanceof Error ? err.message : String(err)
+        } — proceeding with creation`,
+      );
+      return null;
+    }
+  }
+
   async createShipment(orderId: string, adminId?: string) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     if (!['packed', 'ready_to_ship', 'processing', 'confirmed'].includes(order.status)) {
       throw new BadRequestException(`Cannot create shipment from status "${order.status}"`);
+    }
+
+    // Prepaid goods must not leave the warehouse before the money is captured.
+    // COD is deliberately exempt — it is unpaid by design until the courier
+    // collects, so gating it on payment status would block every COD order.
+    const paymentBlock = paymentBlockReason(order);
+    if (paymentBlock) {
+      this.logger.warn(
+        `SHIPROCKET_ORDER_CREATE_BLOCKED order=${orderId} reason=${paymentBlock.code} paymentMethod=${order.paymentMethod} paymentStatus=${order.paymentStatus}`,
+      );
+      throw new BadRequestException(paymentBlock.message);
     }
 
     const [existing] = await this.repo.findByOrder(orderId);
@@ -361,6 +377,15 @@ export class ShippingService {
     const email = (freshOrder ?? order).guestPhone || addr.email || 'customer@example.com';
     const isCod = (freshOrder ?? order).paymentMethod === 'cod';
 
+    const charges = resolveShiprocketCharges(freshOrder ?? order);
+    if (!charges.reconciled) {
+      // Shiprocket derives the COD collectable from these figures, so a gap is
+      // money the courier would not collect. Never silent.
+      this.logger.error(
+        `SHIPROCKET_CHARGES_UNRECONCILED order=${orderId} storedTotal=${(freshOrder ?? order).totalAmount} derivedTotal=${charges.derivedTotal} isCod=${isCod}`,
+      );
+    }
+
     // A parcel with no reachable phone number fails at the delivery attempt, not
     // at creation — so validate it here rather than letting Shiprocket accept a
     // blank/malformed number and discovering it days later as an NDR.
@@ -371,12 +396,18 @@ export class ShippingService {
       );
     }
 
-    const pickupLocation = this.config.shiprocket.pickupLocation;
+    // Validated against the account's live pickup-address list. This never
+    // sends a nickname Shiprocket has not just confirmed it has — a mismatch
+    // raises ShiprocketPickupLocationException here, naming the real options,
+    // instead of becoming an opaque 422 from /orders/create/adhoc.
+    const { location: pickup, source: pickupSource } = await this.pickupLocations.resolveForOrder(
+      (freshOrder ?? order).warehouseId,
+    );
 
     const payload = {
       order_id: (freshOrder ?? order).orderNumber,
       order_date: (freshOrder ?? order).createdAt.toISOString().split('T')[0],
-      pickup_location: pickupLocation,
+      pickup_location: pickup.name,
       billing_customer_name: addr.fullName ?? 'Customer',
       billing_last_name: '',
       billing_address: addr.line1 ?? '',
@@ -401,11 +432,14 @@ export class ShippingService {
         hsn: i.hsnCode ?? undefined,
       })),
       payment_method: isCod ? 'COD' : 'Prepaid',
-      sub_total: parseFloat((freshOrder ?? order).subtotal),
-      // Order-level money, so Shiprocket's COD collectable matches what we
-      // actually charge the customer.
-      shipping_charges: parseFloat((freshOrder ?? order).shippingAmount ?? '0') || 0,
-      total_discount: parseFloat((freshOrder ?? order).discountAmount ?? '0') || 0,
+      // Order-level money, reconciled against the stored order total so
+      // Shiprocket's COD collectable matches what we actually charge. The
+      // gift-wrap fee is inside total_amount but in no column of its own, so
+      // without giftwrap_charges a gift-wrapped COD parcel is under-collected.
+      sub_total: charges.subTotal,
+      shipping_charges: charges.shippingCharges,
+      total_discount: charges.totalDiscount,
+      giftwrap_charges: charges.giftwrapCharges,
       length,
       breadth,
       height,
@@ -413,27 +447,75 @@ export class ShippingService {
     };
 
     this.logger.log(
-      `SHIPROCKET_ORDER_CREATE_STARTED order=${orderId} orderNumber=${payload.order_id} packageSource=${pkg.source} weightKg=${weightKg} dims=${length}x${breadth}x${height}`,
+      `SHIPROCKET_ORDER_CREATE_STARTED order=${orderId} orderNumber=${payload.order_id} pickupLocation="${pickup.name}" pickupSource=${pickupSource} packageSource=${pkg.source} weightKg=${weightKg} dims=${length}x${breadth}x${height}`,
     );
 
-    let data: Record<string, unknown>;
-    try {
-      data = (await this.api('/orders/create/adhoc', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      })) as Record<string, unknown>;
-    } catch (err) {
-      this.logger.error(
-        `SHIPROCKET_ORDER_CREATE_FAILED order=${orderId} reason=${err instanceof Error ? err.message : String(err)}`,
+    // A previous attempt may have reached Shiprocket and died before we could
+    // persist the ids — a timeout, a deploy, a crash. Adopt that order instead
+    // of creating a second live one for the same customer parcel.
+    const reconciled = await this.findExistingShiprocketOrder(payload.order_id);
+    if (reconciled) {
+      this.logger.warn(
+        `SHIPROCKET_ORDER_CREATE_RECONCILED order=${orderId} orderNumber=${payload.order_id} shiprocketOrderId=${reconciled.shiprocketOrderId} reason=already_exists_at_provider`,
       );
-      throw err;
+    }
+
+    // Marks the attempt in our own data BEFORE the call, so a crash mid-flight
+    // leaves evidence that a Shiprocket order may exist for this order number.
+    const row = existing ?? (await this.repo.create({ orderId, status: 'create_pending' }))[0];
+    if (!row) {
+      throw new ShiprocketException('SHIPROCKET_SHIPMENT_CREATE_ERROR', {
+        message: 'Could not record the shipment attempt. Retry in a moment.',
+      });
+    }
+
+    let data: Record<string, unknown>;
+    if (reconciled) {
+      data = reconciled.raw;
+    } else {
+      try {
+        data = (await this.api('/orders/create/adhoc', {
+          method: 'POST',
+          body: payload,
+          errorCode: 'SHIPROCKET_ORDER_CREATE_ERROR',
+          // Deliberately not retried: /orders/create/adhoc is not idempotent, so
+          // replaying a timeout could produce two live shipments. Recovery is
+          // the reconciliation above on the admin's next click.
+          retries: 0,
+        })) as Record<string, unknown>;
+      } catch (err) {
+        const code = err instanceof ShiprocketException ? err.code : 'SHIPROCKET_ORDER_CREATE_ERROR';
+        this.logger.error(
+          `SHIPROCKET_ORDER_CREATE_FAILED order=${orderId} orderNumber=${payload.order_id} code=${code} reason=${err instanceof Error ? err.message : String(err)}`,
+        );
+        // The failure is recorded, never swallowed: the order stays un-shipped
+        // and the admin sees the classified reason.
+        await this.repo.update(row.id, { status: 'create_failed' });
+        throw err;
+      }
     }
 
     if (data.message && !data.order_id && !data.shipment_id) {
+      const providerMessage = String(data.message);
       this.logger.error(
-        `SHIPROCKET_ORDER_CREATE_FAILED order=${orderId} providerMessage=${String(data.message)}`,
+        `SHIPROCKET_ORDER_CREATE_FAILED order=${orderId} providerMessage=${providerMessage}`,
       );
-      throw new BadRequestException(String(data.message ?? 'Shiprocket create failed'));
+      await this.repo.update(row.id, { status: 'create_failed' });
+      // A 200 with a prose message is still a rejection. Classify it the same
+      // way as a 4xx so the pickup-location case reaches the admin as such.
+      if (providerMessage.toLowerCase().includes('pickup location')) {
+        const available = await this.pickupLocations.listPickupLocations(true);
+        throw new ShiprocketPickupLocationException({
+          configured: pickup.name,
+          available: available.filter((l) => l.active).map((l) => l.name),
+          source: pickupSource,
+          providerMessage,
+        });
+      }
+      throw new ShiprocketException(
+        classifyProviderMessage(providerMessage, 'SHIPROCKET_ORDER_CREATE_ERROR'),
+        { message: providerMessage, providerMessage },
+      );
     }
 
     const shiprocketOrderId = String(data.order_id ?? '');
@@ -443,31 +525,16 @@ export class ShippingService {
       `SHIPROCKET_ORDER_CREATE_SUCCESS order=${orderId} shiprocketOrderId=${shiprocketOrderId} shiprocketShipmentId=${shiprocketShipmentId}`,
     );
 
-    let sr;
-    if (existing) {
-      [sr] = await this.repo.update(existing.id, {
-        shiprocketOrderId,
-        shiprocketShipmentId,
-        warehouseId: (freshOrder ?? order).warehouseId,
-        status: 'created',
-        packageWeightKg: weightKg.toFixed(3),
-        lengthCm: length.toFixed(2),
-        breadthCm: breadth.toFixed(2),
-        heightCm: height.toFixed(2),
-      });
-    } else {
-      [sr] = await this.repo.create({
-        orderId,
-        warehouseId: (freshOrder ?? order).warehouseId,
-        shiprocketOrderId,
-        shiprocketShipmentId,
-        status: 'created',
-        packageWeightKg: weightKg.toFixed(3),
-        lengthCm: length.toFixed(2),
-        breadthCm: breadth.toFixed(2),
-        heightCm: height.toFixed(2),
-      });
-    }
+    const [sr] = await this.repo.update(row.id, {
+      shiprocketOrderId,
+      shiprocketShipmentId,
+      warehouseId: (freshOrder ?? order).warehouseId,
+      status: 'created',
+      packageWeightKg: weightKg.toFixed(3),
+      lengthCm: length.toFixed(2),
+      breadthCm: breadth.toFixed(2),
+      heightCm: height.toFixed(2),
+    });
 
     await this.orderEngine.transition({
       orderId,
@@ -507,10 +574,14 @@ export class ShippingService {
     try {
       data = (await this.api('/courier/assign/awb', {
         method: 'POST',
-        body: JSON.stringify({
+        body: {
           shipment_id: Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId,
           courier_id: courierId,
-        }),
+        },
+        errorCode: 'SHIPROCKET_AWB_ERROR',
+        // A retried AWB request can mint a second waybill at the courier, so
+        // transient failures are surfaced rather than replayed.
+        retries: 0,
       })) as Record<string, unknown>;
     } catch (err) {
       this.logger.error(
@@ -573,7 +644,7 @@ export class ShippingService {
 
     const data = (await this.api('/courier/generate/pickup', {
       method: 'POST',
-      body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
+      body: { shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] },
     })) as Record<string, unknown>;
 
     const pickupAt = new Date();
@@ -619,7 +690,8 @@ export class ShippingService {
     try {
       data = (await this.api('/courier/generate/label', {
         method: 'POST',
-        body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
+        body: { shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] },
+        errorCode: 'SHIPROCKET_LABEL_ERROR',
       })) as Record<string, unknown>;
     } catch (err) {
       this.logger.error(
@@ -666,7 +738,7 @@ export class ShippingService {
 
     const data = (await this.api('/manifests/generate', {
       method: 'POST',
-      body: JSON.stringify({ shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] }),
+      body: { shipment_id: [Number(sr.shiprocketShipmentId) || sr.shiprocketShipmentId] },
     })) as Record<string, unknown>;
 
     const manifestUrl = String(
@@ -697,7 +769,7 @@ export class ShippingService {
 
     const data = (await this.api('/orders/print/invoice', {
       method: 'POST',
-      body: JSON.stringify({ ids: [Number(sr.shiprocketOrderId) || sr.shiprocketOrderId] }),
+      body: { ids: [Number(sr.shiprocketOrderId) || sr.shiprocketOrderId] },
     })) as Record<string, unknown>;
 
     const invoiceUrl = String(
@@ -731,7 +803,9 @@ export class ShippingService {
     // previously this quoted from variant defaults even when the warehouse had
     // measured a heavier box, and the chosen rate then did not hold.
     const resolution = await this.resolveOrderPackage(orderId, { items, variants });
-    const pickupPincode = this.config.shiprocket.pickupPincode;
+    // Quote from the pincode the parcel is actually collected from, so the rate
+    // the admin picks is the rate that holds at AWB time.
+    const pickupPincode = await this.pickupLocations.resolvePickupPincode(order.warehouseId);
     const deliveryPincode = addr.postalCode ?? '';
     const isCod = order.paymentMethod === 'cod';
     // Quoting, unlike createShipment, must still return something when the

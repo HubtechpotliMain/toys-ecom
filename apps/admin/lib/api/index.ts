@@ -405,6 +405,10 @@ export const shippingApi = {
   generateLabel: (orderId: string) =>
     apiClient.post(`/shipping/shipments/${orderId}/label`, {}),
   tracking: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/tracking`),
+  /** Shiprocket integration diagnostics for the shipping settings page. */
+  integrationHealth: () => apiClient.get('/shipping/integration-health'),
+  pickupLocations: (refresh = false) =>
+    apiClient.get('/shipping/pickup-locations', refresh ? { refresh: 'true' } : undefined),
   markShipped: (orderId: string) =>
     apiClient.post(`/shipping/shipments/${orderId}/mark-shipped`, {}),
 };

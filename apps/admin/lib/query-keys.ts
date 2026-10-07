@@ -54,6 +54,7 @@ export const queryKeys = {
   shipping: {
     shipment: (orderId: string) => ['shipping', 'shipment', orderId] as const,
     readiness: (orderId: string) => ['shipping', 'readiness', orderId] as const,
+    integrationHealth: () => ['shipping', 'integration-health'] as const,
   },
   returns: {
     all: ['returns'] as const,

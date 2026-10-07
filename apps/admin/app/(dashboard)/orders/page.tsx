@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download } from 'lucide-react';
+import { Download, Warehouse } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/page-header';
@@ -19,6 +19,7 @@ import { formatCurrency, formatDateTime, formatNumber } from '@/lib/utils';
 import { KpiStrip } from '@/components/kpi-strip';
 import { FilterBar, FilterField } from '@/components/filter-bar';
 import { OrderCardList } from '@/components/orders/order-card-list';
+import { PaymentBadge } from '@/components/orders/payment-badge';
 import { ORDER_COLUMN_WIDTHS } from './order-list-layout';
 
 const STATUS_FILTERS = [
@@ -162,6 +163,16 @@ export default function OrdersPage() {
 
   const items = data?.items ?? [];
   const pagination = data?.pagination;
+
+  /**
+   * warehouseId → name, from the list already fetched for the filter dropdown.
+   * Presentation only: the rows still carry just the id, and nothing extra is
+   * requested to resolve it.
+   */
+  const warehouseNames = useMemo(
+    () => new Map((warehouses ?? []).map((w) => [w.id, w.name])),
+    [warehouses],
+  );
 
   const activeFilters = [status, paymentStatus, paymentMethod, channel, warehouseId, fromDate, toDate];
   const activeFilterCount = activeFilters.filter(Boolean).length;
@@ -340,13 +351,17 @@ export default function OrdersPage() {
         accessorKey: 'paymentStatus',
         header: 'Payment',
         meta: { width: ORDER_COLUMN_WIDTHS.payment, className: 'max-w-0' },
+        // Method first, state second. The old order ("Pending" over "ONLINE")
+        // put the ambiguous word on top: a COD order awaiting its courier and a
+        // prepaid order the customer never paid for both read "Pending", and
+        // they call for opposite actions.
         cell: ({ row }) => (
-          <div className="min-w-0 space-y-0.5">
-            <StatusBadge status={row.original.paymentStatus} />
-            <p className="truncate text-xs uppercase text-muted-foreground">
-              {row.original.paymentMethod ?? '—'}
-            </p>
-          </div>
+          <PaymentBadge
+            className="min-w-0"
+            paymentMethod={row.original.paymentMethod}
+            paymentStatus={row.original.paymentStatus}
+            totalAmount={row.original.totalAmount}
+          />
         ),
       },
       {
@@ -358,9 +373,25 @@ export default function OrdersPage() {
       {
         accessorKey: 'createdAt',
         header: 'Date',
-        meta: { width: ORDER_COLUMN_WIDTHS.createdAt },
+        meta: { width: ORDER_COLUMN_WIDTHS.createdAt, className: 'max-w-0' },
+        // The fulfilling warehouse folds in here rather than taking a column of
+        // its own: the list API returns only `warehouseId`, and the warehouse
+        // names are already in memory for the filter dropdown above, so this
+        // costs no extra request and no backend change.
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">{formatDateTime(row.original.createdAt)}</span>
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground">
+              {formatDateTime(row.original.createdAt)}
+            </p>
+            {warehouseNames.get(row.original.warehouseId ?? '') ? (
+              <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                <Warehouse className="h-3 w-3 shrink-0" aria-hidden />
+                <span className="truncate">
+                  {warehouseNames.get(row.original.warehouseId ?? '')}
+                </span>
+              </p>
+            ) : null}
+          </div>
         ),
       },
       {
@@ -378,7 +409,7 @@ export default function OrdersPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selection state drives checkbox column
-    [items, selected],
+    [items, selected, warehouseNames],
   );
 
   return (

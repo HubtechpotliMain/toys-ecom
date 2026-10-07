@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle } from 'lucide-react';
+import { Banknote, CreditCard, Package } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { PageHeader } from '@/components/common/PageHeader';
 import { useSearchParams } from 'next/navigation';
 import { orderApi } from '@/lib/api';
 import type { OrderDetail } from '@/lib/api-types';
 import { formatPrice } from '@/lib/format';
+import { OrderSuccessCelebration } from './OrderSuccessCelebration';
 import { fbqPurchaseOnce, takePendingOrder } from '@/lib/meta-pixel';
 
 export function CheckoutSuccessClient() {
@@ -52,11 +53,14 @@ export function CheckoutSuccessClient() {
     });
   }, [orderNumber]);
 
+  // Display only, from the order the API already returned. "Total paid" was
+  // printed for COD orders too, which is simply untrue at this moment — the
+  // courier has not collected anything yet.
+  const isCod = String(order?.paymentMethod ?? '').toLowerCase() === 'cod';
+
   return (
     <div className="mx-auto max-w-lg py-12 text-center">
-      <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.4 }}>
-        <CheckCircle className="mx-auto h-16 w-16 text-success" aria-hidden />
-      </motion.div>
+      <OrderSuccessCelebration />
       <PageHeader
         title="Order confirmed!"
         description={
@@ -65,14 +69,43 @@ export function CheckoutSuccessClient() {
             : 'Thank you for your order.'
         }
       />
+
       {order && (
-        <p className="mb-6 text-sm text-muted-foreground">
-          Total paid: {formatPrice(order.totalAmount)}
-        </p>
+        <motion.dl
+          className="mx-auto mb-6 max-w-sm divide-y divide-border/60 rounded-friendly border border-border/60 text-left text-sm"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.35 }}
+        >
+          <div className="flex items-center justify-between gap-3 p-3">
+            <dt className="text-muted-foreground">Payment</dt>
+            <dd className="flex items-center gap-1.5 font-medium">
+              {isCod ? (
+                <>
+                  <Banknote className="h-4 w-4 text-amber-600" aria-hidden />
+                  Cash on delivery
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4 text-emerald-600" aria-hidden />
+                  Paid online
+                </>
+              )}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 p-3">
+            <dt className="text-muted-foreground">{isCod ? 'Pay on delivery' : 'Total paid'}</dt>
+            <dd className="font-semibold tabular-nums">{formatPrice(order.totalAmount)}</dd>
+          </div>
+        </motion.dl>
       )}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
         <Button asChild className="min-h-11 bg-spark-500 hover:bg-spark-600">
-          <Link href={order ? `/account/orders/${order.id}` : '/account/orders'}>Track order</Link>
+          <Link href={order ? `/account/orders/${order.id}` : '/account/orders'}>
+            <Package className="mr-2 h-4 w-4" aria-hidden />
+            Track order
+          </Link>
         </Button>
         <Button asChild variant="outline" className="min-h-11">
           <Link href="/products">Continue shopping</Link>

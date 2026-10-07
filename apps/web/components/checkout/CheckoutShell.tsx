@@ -29,7 +29,8 @@ import { useCheckoutStore } from '@/stores/checkout-store';
 import { IndiaStateCityFields } from '@/components/shared/IndiaStateCityFields';
 import { CheckoutReviewItems } from './CheckoutReviewItems';
 import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated';
-import { ShoppingBag, Truck, Banknote, Smartphone, ShieldCheck, Lock, Pencil } from 'lucide-react';
+import { ShoppingBag, Truck, ShieldCheck, Lock, Loader2, Pencil } from 'lucide-react';
+import { CheckoutPaymentMethods } from './CheckoutPaymentMethods';
 import { formatPrice, parseMoney } from '@/lib/format';
 import {
   blankCheckoutAddress,
@@ -449,13 +450,31 @@ export function CheckoutShell() {
   const primaryLabel =
     checkout.step === 'review'
       ? checkout.isPlacing
-        ? 'Processing your order...'
+        ? checkout.paymentMethod === 'cod'
+          ? 'Placing your order…'
+          : 'Processing payment…'
         : checkout.paymentMethod === 'cod'
-          ? 'Place order'
-          : `Pay ${formatPrice(payableTotal)}`
+          ? 'Place COD order'
+          : `Pay ${formatPrice(payableTotal)} securely`
       : checkout.isValidating
         ? 'Checking…'
         : 'Continue';
+
+  /**
+   * Leading glyph on the CTA. Purely decorative: the label already carries the
+   * meaning, and the button's behaviour is unchanged.
+   *
+   * A spinner while placing is the point — the previous button only swapped its
+   * text, so on a slow connection it looked inert and invited a second tap.
+   */
+  const PrimaryIcon =
+    checkout.step !== 'review'
+      ? null
+      : checkout.isPlacing || checkout.isValidating
+        ? Loader2
+        : checkout.paymentMethod === 'cod'
+          ? ShoppingBag
+          : Lock;
 
   if (!buyNowVariantId && !cart?.items.length) {
     return (
@@ -664,55 +683,12 @@ export function CheckoutShell() {
         {checkout.step === 'payment' && (
           <Card>
             <CardHeader><CardTitle>Payment method</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {(
-                [
-                  {
-                    id: 'online' as const,
-                    icon: Smartphone,
-                    title: 'Pay online',
-                    detail: 'UPI, cards, net banking and wallets. Paid instantly and securely via Cashfree.',
-                    hint: 'Recommended',
-                  },
-                  {
-                    id: 'cod' as const,
-                    icon: Banknote,
-                    title: 'Cash on delivery',
-                    detail: 'Pay in cash or by UPI to the courier when your order arrives.',
-                    hint: null,
-                  },
-                ]
-              ).map(({ id, icon: Icon, title, detail, hint }) => {
-                const selected = checkout.paymentMethod === id;
-                return (
-                  <label
-                    key={id}
-                    className={cn(
-                      'flex cursor-pointer items-start gap-3 rounded-friendly border p-4 transition-colors',
-                      selected ? 'border-joy-600 bg-joy-50/50' : 'border-border hover:border-muted-foreground/40',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="payment"
-                      className="mt-1 h-4 w-4 accent-joy-700"
-                      checked={selected}
-                      onChange={() => checkout.setPaymentMethod(id)}
-                    />
-                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-joy-700" aria-hidden />
-                    <span className="min-w-0 flex-1 text-sm">
-                      <span className="flex flex-wrap items-center gap-2 font-semibold">
-                        {title}
-                        {hint ? <Badge variant="secondary" className="text-[11px]">{hint}</Badge> : null}
-                      </span>
-                      <span className="mt-0.5 block text-muted-foreground">{detail}</span>
-                    </span>
-                  </label>
-                );
-              })}
-              <p className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-                <Lock className="h-3.5 w-3.5" aria-hidden /> 256-bit encrypted checkout. We never store card details.
-              </p>
+            <CardContent>
+              {/* Presentation only — the same setter, the same two values. */}
+              <CheckoutPaymentMethods
+                value={checkout.paymentMethod}
+                onChange={(id) => checkout.setPaymentMethod(id)}
+              />
             </CardContent>
           </Card>
         )}
@@ -768,6 +744,15 @@ export function CheckoutShell() {
             aria-busy={checkout.isPlacing || checkout.isValidating}
             onClick={goNext}
           >
+            {PrimaryIcon ? (
+              <PrimaryIcon
+                className={cn(
+                  'mr-2 h-4 w-4 shrink-0',
+                  checkout.isPlacing || checkout.isValidating ? 'animate-spin' : null,
+                )}
+                aria-hidden
+              />
+            ) : null}
             {primaryLabel}
           </Button>
         </div>
@@ -793,6 +778,15 @@ export function CheckoutShell() {
               aria-busy={checkout.isPlacing || checkout.isValidating}
               onClick={goNext}
             >
+              {PrimaryIcon ? (
+                <PrimaryIcon
+                  className={cn(
+                    'mr-1.5 h-4 w-4 shrink-0',
+                    checkout.isPlacing || checkout.isValidating ? 'animate-spin' : null,
+                  )}
+                  aria-hidden
+                />
+              ) : null}
               {primaryLabel}
             </Button>
           </div>

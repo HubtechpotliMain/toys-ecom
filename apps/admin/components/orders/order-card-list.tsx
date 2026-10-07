@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Inbox } from 'lucide-react';
 import { Skeleton } from '@repo/ui/skeleton';
 import { StatusBadge } from '@/components/status-badge';
+import { PaymentBadge } from '@/components/orders/payment-badge';
 import type { OrderListItem } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -92,14 +93,17 @@ export function OrderCardList({
                   <p className="truncate text-xs text-muted-foreground">{secondary}</p>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                {/* Order state and payment state read as one row of pills, with
+                    the money line directly under the payment pill — the same
+                    hierarchy as the desktop table, so an operator moving
+                    between phone and desk is reading the same shapes. */}
+                <div className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-1">
                   <StatusBadge status={order.status} />
-                  <StatusBadge status={order.paymentStatus} />
-                  {order.paymentMethod ? (
-                    <span className="text-xs uppercase text-muted-foreground">
-                      {order.paymentMethod}
-                    </span>
-                  ) : null}
+                  <PaymentBadge
+                    paymentMethod={order.paymentMethod}
+                    paymentStatus={order.paymentStatus}
+                    totalAmount={order.totalAmount}
+                  />
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3">

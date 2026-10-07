@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/error-state';
 import { StatusBadge } from '@/components/status-badge';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
 import { buildFulfillmentSteps } from '@/components/orders/build-fulfillment-steps';
+import { ShiprocketErrorPanel } from '@/components/orders/shiprocket-error-panel';
 import {
   ShippingReadinessPanel,
   type ShipmentReadiness,
@@ -38,6 +39,8 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const [notes, setNotes] = useState('');
   const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
+  /** Last Create-shipment failure, rendered as an actionable panel in the step. */
+  const [shipmentError, setShipmentError] = useState<unknown>(null);
   const queryClient = getQueryClient();
 
   const invalidate = async () => {
@@ -174,8 +177,18 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   });
   const createShipmentMutation = useMutation({
     mutationFn: () => shippingApi.createShipment(id),
-    onSuccess: async () => { await invalidate(); toast.success('Shipment created'); },
-    onError: (err: unknown) => toast.error(`Create shipment failed — ${getQueryErrorMessage(err)}`),
+    onSuccess: async () => {
+      setShipmentError(null);
+      await invalidate();
+      toast.success('Shipment created');
+    },
+    // The toast is the alert; the panel is the diagnosis. A wrong pickup
+    // location needs the account's real location names in front of the admin,
+    // and those do not fit — or persist — in a toast.
+    onError: (err: unknown) => {
+      setShipmentError(err);
+      toast.error(`Create shipment failed — ${getQueryErrorMessage(err)}`);
+    },
   });
   const assignAwbMutation = useMutation({
     mutationFn: (courierId: number) => shippingApi.assignAwb(id, courierId),
@@ -259,7 +272,19 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     // The package panel sits inside the "Create shipment" step so an admin can
     // supply missing measurements without leaving the fulfillment pipeline.
     shipmentExtra:
-      readiness && !shipmentCreated ? (
+      shipmentError && !shipmentCreated ? (
+        <div className="space-y-3">
+          <ShiprocketErrorPanel error={shipmentError} />
+          {readiness ? (
+            <ShippingReadinessPanel
+              readiness={readiness}
+              onSave={async (pkg) => {
+                await recordPackageMutation.mutateAsync(pkg);
+              }}
+            />
+          ) : null}
+        </div>
+      ) : readiness && !shipmentCreated ? (
         <ShippingReadinessPanel
           readiness={readiness}
           onSave={async (pkg) => {
