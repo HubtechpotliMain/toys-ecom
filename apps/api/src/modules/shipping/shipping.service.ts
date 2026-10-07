@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import { createHash } from 'crypto';
 import type { OmsFulfillmentStatus } from '../orders/order-engine/order-lifecycle';
 import { ShippingRepository } from './shipping.repository';
 import { OrdersRepository } from '../orders/orders.repository';
@@ -16,6 +16,7 @@ import { addDaysIst, parseShiprocketEtd } from './delivery-eta';
 import { ShiprocketClient } from './shiprocket.client';
 import { ShiprocketPickupLocationService } from './pickup-location.service';
 import { paymentBlockReason, resolveShiprocketCharges } from './shipment-payment';
+import { extractWebhookToken, isValidWebhookToken, type WebhookHeaders } from './webhook-auth';
 import {
   ShiprocketException,
   ShiprocketPickupLocationException,
@@ -64,18 +65,20 @@ function mapShiprocketStatus(raw: string): InternalShipmentStatus {
 export class ShippingService {
   private readonly logger = new Logger(ShippingService.name);
 
-  verifyWebhookSignature(rawBody: string, signature: string): boolean {
+  /**
+   * Authenticates a Shiprocket webhook by the static token it carries.
+   *
+   * Shiprocket sends the token configured in its dashboard, in the header named
+   * there — it does not sign the body. See webhook-auth.ts for why this replaced
+   * an HMAC check that could never have matched.
+   */
+  verifyWebhookToken(headers: WebhookHeaders): boolean {
     const secret = this.config.shiprocket.webhookSecret;
     if (!secret) {
       this.logger.warn('SHIPROCKET_WEBHOOK_SECRET not configured — rejecting webhook');
       return false;
     }
-    const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-    try {
-      return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature, 'hex'));
-    } catch {
-      return false;
-    }
+    return isValidWebhookToken(extractWebhookToken(headers), secret);
   }
 
   constructor(

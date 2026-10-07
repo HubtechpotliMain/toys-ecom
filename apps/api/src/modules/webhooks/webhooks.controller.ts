@@ -26,15 +26,23 @@ export class WebhooksController {
     return this.payments.handleWebhook(body, signature ?? '', rawBody, timestamp ?? undefined);
   }
 
-  @Post('shiprocket')
-  shiprocket(
-    @Req() req: RawBodyRequest<Request>,
-    @Body() body: Record<string, unknown>,
-    @Headers('x-shiprocket-hmac-sha256') signature: string,
-  ) {
-    const rawBody = req.rawBody?.toString() ?? JSON.stringify(body);
-    if (!this.shipping.verifyWebhookSignature(rawBody, signature ?? '')) {
-      throw new ForbiddenException('Invalid webhook signature');
+  /**
+   * Shiprocket tracking webhook.
+   *
+   * Registered at `/webhooks/logistics`, not `/webhooks/shiprocket`: Shiprocket's
+   * own webhook form refuses a URL containing "shiprocket", "kartrocket", "sr" or
+   * "kr", so the provider's name cannot appear in the path it calls.
+   *
+   * `/webhooks/shiprocket` is kept as an alias so any already-registered endpoint
+   * keeps working; both run the same handler.
+   *
+   * Authentication is the static token Shiprocket is configured to send (it does
+   * not sign bodies) — see shipping/webhook-auth.ts.
+   */
+  @Post(['logistics', 'shiprocket'])
+  shiprocket(@Req() req: Request, @Body() body: Record<string, unknown>) {
+    if (!this.shipping.verifyWebhookToken(req.headers as Record<string, string | string[] | undefined>)) {
+      throw new ForbiddenException('Invalid webhook token');
     }
     return this.shipping.handleWebhook(body);
   }
