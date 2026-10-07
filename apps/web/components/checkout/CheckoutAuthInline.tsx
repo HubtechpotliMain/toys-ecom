@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { Input } from '@repo/ui/input';
 import { Button } from '@repo/ui/button';
 import { Label } from '@repo/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@repo/ui/card';
+import { Lock } from 'lucide-react';
+import { Section } from './CheckoutUI';
 import { sendOtpAction, verifyLoginOtpAction, resendOtpAction } from '@/app/actions/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { clientAuth } from '@/lib/auth-client';
@@ -124,80 +125,96 @@ export function CheckoutAuthInline({ onAuthenticated }: { onAuthenticated: () =>
     ? `+91 ${phone.slice(-10).slice(0, 5)} ${phone.slice(-10).slice(5)}`
     : phone;
 
+
   return (
-    <Card className="border-joy-200 shadow-sm">
-      <CardHeader>
-        <CardTitle>{step === 'phone' ? 'Sign in to continue' : 'Verify your mobile'}</CardTitle>
-        <CardDescription>
-          {step === 'phone'
-            ? 'Enter your mobile number to securely continue your purchase.'
-            : `We sent a 6-digit code to ${displayPhone}`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {step === 'phone' ? (
-          <form onSubmit={form.handleSubmit(onSubmitPhone)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="phone">Mobile Number</Label>
-              <div className="flex gap-2">
-                <span className="flex items-center px-3 rounded-l-md border border-r-0 border-input bg-muted text-muted-foreground text-sm">
-                  +91
-                </span>
-                <Input
-                  id="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="9876543210"
-                  {...form.register('phone')}
-                  className="rounded-l-none"
-                  inputMode="numeric"
-                  maxLength={10}
-                />
-              </div>
-              {form.formState.errors.phone && (
-                <p className="text-sm text-destructive">{form.formState.errors.phone.message}</p>
-              )}
+    <Section
+      title={step === 'phone' ? 'Sign in to continue' : 'Verify your mobile'}
+      hint={
+        step === 'phone'
+          ? 'Enter your mobile number to securely continue your purchase.'
+          : `We sent a 6-digit code to ${displayPhone}`
+      }
+    >
+      {step === 'phone' ? (
+        <form onSubmit={form.handleSubmit(onSubmitPhone)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="phone">Mobile number</Label>
+            <div className="flex">
+              <span className="flex items-center rounded-l-button border border-r-0 border-input bg-surface-mist px-3 text-[14px] font-medium text-surface-ink-muted">
+                +91
+              </span>
+              <Input
+                id="phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="9876543210"
+                {...form.register('phone')}
+                className="rounded-l-none"
+                inputMode="numeric"
+                maxLength={10}
+              />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full bg-spark-500 hover:bg-spark-600" disabled={loading}>
-              {loading ? 'Sending...' : 'Continue'}
-            </Button>
-          </form>
-        ) : (
-          <div className="space-y-6">
-            <OtpField
-              onComplete={handleVerify}
-              error={error || null}
-              resetSignal={otpResetSignal}
-              disabled={loading}
-            />
-            <div className="flex flex-col gap-2 text-center text-sm">
-              {resendCountdown > 0 ? (
-                <p className="text-muted-foreground">
-                  Resend code in {Math.floor(resendCountdown / 60)}:{String(resendCountdown % 60).padStart(2, '0')}
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  className="text-joy-700 underline underline-offset-4"
-                  onClick={handleResend}
-                  disabled={loading}
-                >
-                  Resend code
-                </button>
-              )}
+            {form.formState.errors.phone && (
+              <p className="text-xs text-destructive">{form.formState.errors.phone.message}</p>
+            )}
+          </div>
+
+          {error && (
+            <p className="text-[14px] text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+
+          <Button
+            type="submit"
+            className="h-12 w-full bg-spark-500 text-[15px] font-semibold text-surface-ink hover:bg-spark-600"
+            disabled={loading}
+          >
+            {loading ? 'Sending…' : 'Continue'}
+          </Button>
+
+          {/* The same footnote the payment step ends on, so the two screens a
+              shopper sees before paying make the same promise in the same words. */}
+          <p className="flex items-start gap-1.5 text-[12px] leading-snug text-surface-ink-muted">
+            <Lock className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>We use your number only to confirm this order and its delivery.</span>
+          </p>
+        </form>
+      ) : (
+        <div className="space-y-5">
+          <OtpField
+            onComplete={handleVerify}
+            error={error || null}
+            resetSignal={otpResetSignal}
+            disabled={loading}
+          />
+          <div className="flex flex-col items-center gap-1 text-[14px]">
+            {resendCountdown > 0 ? (
+              <p className="flex min-h-[44px] items-center text-surface-ink-muted" aria-live="polite">
+                Resend code in {Math.floor(resendCountdown / 60)}:
+                {String(resendCountdown % 60).padStart(2, '0')}
+              </p>
+            ) : (
               <button
                 type="button"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={backToPhone}
+                className="inline-flex min-h-[44px] items-center rounded-button px-3 font-semibold text-joy-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 disabled:opacity-50"
+                onClick={handleResend}
                 disabled={loading}
               >
-                Change mobile number
+                Resend code
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] items-center rounded-button px-3 text-surface-ink-muted transition-colors hover:text-surface-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 disabled:opacity-50"
+              onClick={backToPhone}
+              disabled={loading}
+            >
+              Change mobile number
+            </button>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </Section>
   );
 }

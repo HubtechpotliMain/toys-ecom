@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { XCircle, Clock } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { PageHeader } from '@/components/common/PageHeader';
+import { cn } from '@/lib/utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { paymentApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
@@ -95,49 +95,79 @@ export function CheckoutFailureClient() {
   };
 
   return (
-    <div className="mx-auto max-w-lg py-12 text-center">
-      {stillPending ? (
-        <Clock className="mx-auto h-16 w-16 text-amber-500" aria-hidden />
-      ) : (
-        <XCircle className="mx-auto h-16 w-16 text-destructive" aria-hidden />
-      )}
-      <PageHeader
-        title={stillPending ? 'Still confirming your payment' : 'Payment failed'}
-        description={
-          stillPending
-            ? `We're still waiting for your bank/UPI app to confirm payment for order #${orderNumber}. If it completes, we'll update your order automatically — you can check the status below or in your order history before retrying.`
-            : orderNumber
-              ? `We couldn't process payment for order #${orderNumber}. Nothing has been charged — you can try again.`
-              : 'Your payment could not be processed. Nothing has been charged.'
-        }
-      />
+    <div className="mx-auto max-w-md py-10 text-center sm:py-14">
+      <span
+        className={cn(
+          'mx-auto flex h-16 w-16 items-center justify-center rounded-full',
+          stillPending ? 'bg-sunrise-500/12 text-sunrise-500' : 'bg-destructive/10 text-destructive',
+        )}
+      >
+        {stillPending ? (
+          <Clock className="h-8 w-8" aria-hidden />
+        ) : (
+          <XCircle className="h-8 w-8" aria-hidden />
+        )}
+      </span>
+
+      <h1 className="mt-5 text-[26px] font-bold leading-tight tracking-[-0.02em] text-surface-ink sm:text-[30px]">
+        {stillPending ? 'Still confirming your payment' : "Payment couldn't be completed"}
+      </h1>
+
+      {/* The reassurance comes first and in plain words, because the single
+          question a shopper has on this screen is whether they have been
+          charged. The wording is unchanged from the version this replaces. */}
+      <p className="mx-auto mt-2 max-w-sm text-[15px] leading-snug text-surface-ink-muted">
+        {stillPending
+          ? `We're still waiting for your bank or UPI app to confirm payment for order #${orderNumber}. If it completes, we'll update your order automatically — check the status below or in your order history before retrying.`
+          : orderNumber
+            ? `We couldn't process payment for order #${orderNumber}. Nothing has been charged — you can try again.`
+            : 'Your payment could not be processed. Nothing has been charged.'}
+      </p>
+
       {message && (
-        <p className="mb-4 text-sm text-muted-foreground" role="status" aria-live="polite">
+        <p
+          className="mx-auto mt-4 max-w-sm rounded-friendly bg-surface-mist px-3 py-2.5 text-[14px] leading-snug text-surface-ink"
+          role="status"
+          aria-live="polite"
+        >
           {message}
         </p>
       )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+
+      {/* One primary action, then quieter ways out. The previous row put four
+          equally-weighted buttons side by side, so the safe next step and the
+          escape hatch looked like the same kind of decision. */}
+      <div className="mt-7 space-y-2.5">
         {orderId && stillPending && (
-          <Button className="min-h-11" onClick={checkStatus} disabled={busy !== null}>
+          <Button
+            className="h-12 w-full bg-spark-500 text-[15px] font-semibold text-surface-ink hover:bg-spark-600"
+            onClick={checkStatus}
+            disabled={busy !== null}
+          >
             {busy === 'check' ? 'Checking…' : 'Check payment status'}
           </Button>
         )}
         {orderId && (
           <Button
-            className="min-h-11"
+            className={cn(
+              'h-12 w-full text-[15px] font-semibold',
+              stillPending ? '' : 'bg-spark-500 text-surface-ink hover:bg-spark-600',
+            )}
             variant={stillPending ? 'outline' : 'default'}
             onClick={retryPayment}
             disabled={busy !== null}
           >
-            {busy === 'retry' ? 'Opening payment…' : 'Retry payment'}
+            {busy === 'retry' ? 'Opening payment…' : 'Try again'}
           </Button>
         )}
-        <Button asChild variant="outline" className="min-h-11">
-          <Link href="/account/orders">View my orders</Link>
-        </Button>
-        <Button asChild variant="ghost" className="min-h-11">
-          <Link href="/cart">Back to cart</Link>
-        </Button>
+        <div className="flex items-center justify-center gap-5 pt-1 text-[14px] font-medium">
+          <Link href="/account/orders" className="text-joy-700 hover:underline">
+            View my orders
+          </Link>
+          <Link href="/cart" className="text-surface-ink-muted hover:underline">
+            Back to cart
+          </Link>
+        </div>
       </div>
     </div>
   );

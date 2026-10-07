@@ -2,17 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { addressSchema, type Address, type CheckoutStep } from '@repo/types';
 import { z } from 'zod';
-import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
-import { Badge } from '@repo/ui/badge';
 import { useCart } from '@/hooks/use-cart';
 import { useCheckout } from '@/hooks/use-checkout';
 import { cartSnapshot, fbqInitiateCheckout, rememberPendingOrder } from '@/lib/meta-pixel';
@@ -20,16 +16,18 @@ import { checkoutApi, cartApi, accountApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { CheckoutProgress } from './CheckoutProgress';
 import { CheckoutOrderSummary } from './CheckoutOrderSummary';
-import { CartTrustStrip } from '@/components/cart/CartTrustStrip';
+import { Section, STEP_HEADING_ID } from './CheckoutUI';
+import { CheckoutAddressStep } from './CheckoutAddressStep';
+import { CheckoutActionBar } from './CheckoutActionBar';
+import { CheckoutDeliveryStep } from './CheckoutDeliveryStep';
+import { CheckoutReviewStep } from './CheckoutReviewStep';
 import { useAuth } from '@/hooks/use-auth';
 import { useSearchParams } from 'next/navigation';
 import { CheckoutAuthInline } from './CheckoutAuthInline';
 import { PaymentWindowClosedError } from '@/lib/cashfree-checkout';
 import { useCheckoutStore } from '@/stores/checkout-store';
-import { IndiaStateCityFields } from '@/components/shared/IndiaStateCityFields';
-import { CheckoutReviewItems } from './CheckoutReviewItems';
 import { EmptyStateIllustrated } from '@repo/ui/patterns/empty-state-illustrated';
-import { ShoppingBag, Truck, ShieldCheck, Lock, Loader2, Pencil } from 'lucide-react';
+import { ShoppingBag, Lock, Loader2, ShieldCheck } from 'lucide-react';
 import { CheckoutPaymentMethods } from './CheckoutPaymentMethods';
 import { formatPrice, parseMoney } from '@/lib/format';
 import {
@@ -488,314 +486,112 @@ export function CheckoutShell() {
     );
   }
 
+
+  /**
+   * On the review step the primary button already states the amount, so the
+   * separate total block would print it twice and, at 360px, push the row into
+   * a horizontal overflow. COD keeps the block: "Place COD order" names no
+   * figure, and the shopper must still see what the courier will collect.
+   */
+  const ctaStatesTotal = checkout.step === 'review' && checkout.paymentMethod !== 'cod';
+
+  const savedList = savedAddresses.data;
+  const usingAddressBook = !!savedList && savedList.length > 0 && !addingNewAddress;
+
   return (
-    <div className="grid gap-8 pb-24 sm:pb-0 lg:grid-cols-3">
-      <div className="lg:col-span-2 space-y-6">
-        
+    <div className="grid gap-5 pb-28 sm:gap-6 sm:pb-0 lg:grid-cols-5 lg:gap-8">
+      <div className="lg:col-span-3">
         {isAuthLoading ? (
-          <Card>
-            <CardContent className="py-8">
-              <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-joy-600 border-t-transparent" />
-                <span>Checking your session…</span>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="-mx-4 flex items-center justify-center gap-2 border-y border-border/70 bg-surface-snow px-4 py-12 text-[14px] text-surface-ink-muted sm:mx-0 sm:rounded-friendly sm:border">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            Checking your session…
+          </div>
         ) : !isAuthenticated ? (
           <CheckoutAuthInline onAuthenticated={() => checkout.setStep('address')} />
         ) : (
-          <div className="space-y-6">
-            <div className="flex items-center gap-2 text-sm text-joy-700 font-medium">
-              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-joy-100 text-joy-700">✓</span>
-              Signed in securely
+          <div className="space-y-5">
+            <div>
+              <p className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-forest-600">
+                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
+                Signed in securely
+              </p>
+              <CheckoutProgress current={checkout.step} />
             </div>
 
-            <CheckoutProgress current={checkout.step} />
-            
             {checkout.step === 'address' && (
-              <Card>
-                <CardHeader><CardTitle>Shipping address</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                {savedAddresses.data && savedAddresses.data.length > 0 && !addingNewAddress ? (
-                  <div className="space-y-3">
-                    {savedAddresses.data.map((addr) => (
-                      <label
-                        key={addr.id}
-                        className={`flex cursor-pointer items-start gap-3 rounded-friendly border p-4 text-sm transition-colors ${
-                          selectedAddressId === addr.id ? 'border-joy-600 bg-joy-50/50' : ''
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="saved-address"
-                          className="mt-1"
-                          checked={selectedAddressId === addr.id}
-                          onChange={() => selectAddress(addr)}
-                        />
-                        <div>
-                          <div className="mb-1 flex items-center gap-2">
-                            <span className="font-medium">{addr.fullName}</span>
-                            {addr.isDefault && <Badge variant="secondary">Default</Badge>}
-                          </div>
-                          <p className="text-muted-foreground">{addr.line1}{addr.line2 ? `, ${addr.line2}` : ''}</p>
-                          <p className="text-muted-foreground">{addr.city}, {addr.state} {addr.postalCode}</p>
-                          <p className="text-muted-foreground">{addr.phone}</p>
-                        </div>
-                      </label>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={startNewAddress}
-                    >
-                      + Add a new address
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {savedAddresses.data && savedAddresses.data.length > 0 && (
-                      <Button type="button" variant="ghost" size="sm" onClick={switchToSavedAddresses}>
-                        ← Use a saved address
-                      </Button>
-                    )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="sm:col-span-2 space-y-2">
-                        <Label>Full name</Label>
-                        <Input {...form.register('shippingAddress.fullName')} />
-                        {form.formState.errors.shippingAddress?.fullName && (
-                          <p className="text-xs text-destructive">
-                            {form.formState.errors.shippingAddress.fullName.message}
-                          </p>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Phone</Label>
-                        <Input
-                          type="tel"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={10}
-                          autoComplete="tel"
-                          placeholder="10-digit mobile number"
-                          {...form.register('shippingAddress.phone')}
-                        />
-                        {form.formState.errors.shippingAddress?.phone && (
-                          <p className="text-xs text-destructive">
-                            {form.formState.errors.shippingAddress.phone.message}
-                          </p>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <Label>PIN code</Label>
-                        <Input
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={6}
-                          autoComplete="postal-code"
-                          {...form.register('shippingAddress.postalCode')}
-                          onBlur={(e) => lookupPin(e.target.value)}
-                        />
-                        {form.formState.errors.shippingAddress?.postalCode ? (
-                          <p className="text-xs text-destructive">
-                            {form.formState.errors.shippingAddress.postalCode.message}
-                          </p>
-                        ) : (
-                          // Always rendered: inserting this line on blur shifted the Continue
-                          // button between mousedown and mouseup and swallowed the click.
-                          <p className="min-h-4 text-xs text-muted-foreground" aria-live="polite">
-                            {pinLoading ? 'Looking up PIN...' : ''}
-                          </p>
-                        )}
-                      </div>
-                      <div className="sm:col-span-2 space-y-2">
-                        <Label>Address line 1</Label>
-                        <Input {...form.register('shippingAddress.line1')} />
-                        {form.formState.errors.shippingAddress?.line1 && (
-                          <p className="text-xs text-destructive">
-                            {form.formState.errors.shippingAddress.line1.message}
-                          </p>
-                        )}
-                      </div>
-                      <IndiaStateCityFields
-                        state={form.watch('shippingAddress.state') ?? ''}
-                        city={form.watch('shippingAddress.city') ?? ''}
-                        onStateChange={(v) =>
-                          form.setValue('shippingAddress.state', v, { shouldValidate: true, shouldDirty: true })
-                        }
-                        onCityChange={(v) =>
-                          form.setValue('shippingAddress.city', v, { shouldValidate: true, shouldDirty: true })
-                        }
-                        stateError={form.formState.errors.shippingAddress?.state?.message}
-                        cityError={form.formState.errors.shippingAddress?.city?.message}
-                        stateId="checkout-state"
-                        cityId="checkout-city"
-                      />
-                    </div>
-                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={saveNewAddress}
-                        onChange={(e) => setSaveNewAddress(e.target.checked)}
-                      />
-                      Save this address to my account
-                    </label>
-                  </div>
-                )}
-                </CardContent>
-            </Card>
-          )}
-        {checkout.step === 'delivery' && (
-          <Card>
-            <CardHeader><CardTitle>Delivery</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start gap-3 rounded-friendly border border-joy-600 bg-joy-50/50 p-4">
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-joy-100 text-joy-700">
-                  <Truck className="h-4 w-4" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1 text-sm">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="font-semibold">Standard delivery</p>
-                    <p className="font-semibold text-joy-700">
-                      {parseMoney(checkout.validation?.shippingAmount ?? '0') === 0
-                        ? 'FREE'
-                        : formatPrice(checkout.validation?.shippingAmount ?? '0')}
-                    </p>
-                  </div>
-                  <p className="mt-1 text-muted-foreground">
-                    {deliveryWindow ? <>Arrives by <span className="font-medium text-foreground">{deliveryWindow}</span></> : 'Delivery date will be confirmed after availability is checked'}
-                    {checkout.shippingAddress?.postalCode ? (
-                      <> · to {checkout.shippingAddress.city ? `${checkout.shippingAddress.city}, ` : ''}{checkout.shippingAddress.postalCode}</>
-                    ) : null}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">Tracked and insured. You will get the tracking link by email and SMS.</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => checkout.setStep('address')}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden /> Change address
-              </button>
-            </CardContent>
-          </Card>
-        )}
-        {checkout.step === 'payment' && (
-          <Card>
-            <CardHeader><CardTitle>Payment method</CardTitle></CardHeader>
-            <CardContent>
-              {/* Presentation only — the same setter, the same two values. */}
-              <CheckoutPaymentMethods
-                value={checkout.paymentMethod}
-                onChange={(id) => checkout.setPaymentMethod(id)}
+              <CheckoutAddressStep
+                form={form}
+                savedAddresses={savedAddresses.data}
+                addingNewAddress={addingNewAddress}
+                selectedAddressId={selectedAddressId}
+                onSelectAddress={selectAddress}
+                onStartNewAddress={startNewAddress}
+                onUseSavedAddresses={switchToSavedAddresses}
+                saveNewAddress={saveNewAddress}
+                onSaveNewAddressChange={setSaveNewAddress}
+                pinLoading={pinLoading}
+                onPinBlur={lookupPin}
               />
-            </CardContent>
-          </Card>
-        )}
-        {checkout.step === 'review' && (
-          <Card>
-            <CardHeader><CardTitle>Review your order</CardTitle></CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              {reviewCart ? <CheckoutReviewItems cart={reviewCart} /> : null}
-              <dl className="divide-y divide-border/60 rounded-friendly border border-border/60">
-                <div className="flex items-start gap-3 p-3">
-                  <dt className="w-24 shrink-0 text-muted-foreground">Deliver to</dt>
-                  <dd className="min-w-0 flex-1">
-                    <span className="font-medium">{checkout.shippingAddress?.fullName}</span>
-                    <span className="block text-muted-foreground">
-                      {checkout.shippingAddress?.line1}
-                      {checkout.shippingAddress?.line2 ? `, ${checkout.shippingAddress.line2}` : ''}, {checkout.shippingAddress?.city}, {checkout.shippingAddress?.state} {checkout.shippingAddress?.postalCode}
-                    </span>
-                    {deliveryWindow && <span className="block text-muted-foreground">Arrives by {deliveryWindow}</span>}
-                  </dd>
-                  <button type="button" onClick={() => checkout.setStep('address')} className="text-xs font-medium text-primary hover:underline">Change</button>
-                </div>
-                <div className="flex items-start gap-3 p-3">
-                  <dt className="w-24 shrink-0 text-muted-foreground">Payment</dt>
-                  <dd className="min-w-0 flex-1 font-medium">{checkout.paymentMethod === 'cod' ? 'Cash on delivery' : 'Pay online (UPI, cards, net banking)'}</dd>
-                  <button type="button" onClick={() => checkout.setStep('payment')} className="text-xs font-medium text-primary hover:underline">Change</button>
-                </div>
-              </dl>
-              <div className="space-y-2 pt-1">
-                <Label>Gift message (optional)</Label>
-                <Input
-                  value={checkout.giftMessage}
-                  onChange={(e) => checkout.setGiftOptions({ giftMessage: e.target.value })}
-                />
-              </div>
-            </CardContent>
-          </Card>
-        )}
-        {error && <p className="mt-4 text-sm text-destructive" role="alert">{error}</p>}
-        <div className="mt-6 hidden gap-3 sm:flex">
-          {checkout.step !== 'address' && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={goBack}
-            >
-              Back
-            </Button>
-          )}
-          <Button
-            type="button"
-            className="min-h-11 flex-1 bg-spark-500 hover:bg-spark-600"
-            disabled={checkout.isValidating || checkout.isPlacing}
-            aria-busy={checkout.isPlacing || checkout.isValidating}
-            onClick={goNext}
-          >
-            {PrimaryIcon ? (
-              <PrimaryIcon
-                className={cn(
-                  'mr-2 h-4 w-4 shrink-0',
-                  checkout.isPlacing || checkout.isValidating ? 'animate-spin' : null,
-                )}
-                aria-hidden
+            )}
+
+            {checkout.step === 'delivery' && (
+              <CheckoutDeliveryStep
+                shippingAmount={checkout.validation?.shippingAmount}
+                deliveryWindow={deliveryWindow}
+                city={checkout.shippingAddress?.city}
+                postalCode={checkout.shippingAddress?.postalCode}
+                onChangeAddress={() => checkout.setStep('address')}
               />
-            ) : null}
-            {primaryLabel}
-          </Button>
-        </div>
-        <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-border/60 bg-surface-snow/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-floating backdrop-blur-md sm:hidden">
-          <div className="flex items-center gap-3">
-            {checkout.step !== 'address' ? (
-              <button
-                type="button"
-                onClick={goBack}
-                className="h-12 shrink-0 rounded-button border border-border px-4 text-sm font-medium"
-              >
-                Back
-              </button>
-            ) : null}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted-foreground">Total to pay</p>
-              <p className="text-lg font-semibold leading-tight tabular-nums" aria-live="polite">{formatPrice(payableTotal)}</p>
-            </div>
-            <Button
-              type="button"
-              className="h-12 shrink-0 bg-spark-500 px-5 text-surface-ink hover:bg-spark-600"
-              disabled={checkout.isValidating || checkout.isPlacing}
-              aria-busy={checkout.isPlacing || checkout.isValidating}
-              onClick={goNext}
-            >
-              {PrimaryIcon ? (
-                <PrimaryIcon
-                  className={cn(
-                    'mr-1.5 h-4 w-4 shrink-0',
-                    checkout.isPlacing || checkout.isValidating ? 'animate-spin' : null,
-                  )}
-                  aria-hidden
+            )}
+
+            {checkout.step === 'payment' && (
+              <Section labelledBy={STEP_HEADING_ID} flush>
+                {/* Presentation only — the same setter, the same two values. */}
+                <CheckoutPaymentMethods
+                  value={checkout.paymentMethod}
+                  onChange={(id) => checkout.setPaymentMethod(id)}
                 />
-              ) : null}
-              {primaryLabel}
-            </Button>
-          </div>
-        </div>
+              </Section>
+            )}
+
+            {checkout.step === 'review' && (
+              <CheckoutReviewStep
+                cart={reviewCart}
+                address={checkout.shippingAddress}
+                deliveryWindow={deliveryWindow}
+                paymentMethod={checkout.paymentMethod}
+                giftMessage={checkout.giftMessage}
+                onGiftMessageChange={(giftMessage) => checkout.setGiftOptions({ giftMessage })}
+                onEditAddress={() => checkout.setStep('address')}
+                onEditPayment={() => checkout.setStep('payment')}
+              />
+            )}
+
+            {error && (
+              <p
+                className="flex items-start gap-2 rounded-friendly border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-[14px] leading-snug text-destructive"
+                role="alert"
+              >
+                {error}
+              </p>
+            )}
+
+            <CheckoutActionBar
+              label={primaryLabel}
+              icon={PrimaryIcon}
+              busy={checkout.isValidating || checkout.isPlacing}
+              showBack={checkout.step !== 'address'}
+              onBack={goBack}
+              onNext={goNext}
+              total={payableTotal}
+              labelStatesTotal={ctaStatesTotal}
+              showChevron={checkout.step !== 'review' && !checkout.isValidating}
+            />
           </div>
         )}
-        
       </div>
-      <div className="lg:sticky lg:top-24 lg:self-start">
+
+      <aside className="lg:col-span-2 lg:sticky lg:top-24 lg:self-start">
         <CheckoutOrderSummary
           cart={(checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart)!}
           validation={checkout.validation}
@@ -807,7 +603,7 @@ export function CheckoutShell() {
           requiresAuth={!isAuthenticated}
           authLoading={isAuthLoading}
         />
-      </div>
+      </aside>
     </div>
   );
 }
