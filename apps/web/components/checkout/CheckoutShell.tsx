@@ -499,7 +499,7 @@ export function CheckoutShell() {
   const usingAddressBook = !!savedList && savedList.length > 0 && !addingNewAddress;
 
   return (
-    <div className="grid gap-5 pb-28 sm:gap-6 sm:pb-0 lg:grid-cols-5 lg:gap-8">
+    <div className="grid gap-5 sm:gap-6 lg:grid-cols-5 lg:gap-8">
       <div className="lg:col-span-3">
         {isAuthLoading ? (
           <div className="-mx-4 flex items-center justify-center gap-2 border-y border-border/70 bg-surface-snow px-4 py-12 text-[14px] text-surface-ink-muted sm:mx-0 sm:rounded-friendly sm:border">

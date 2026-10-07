@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
+import { CheckoutHeader } from '@/components/layout/CheckoutHeader';
 import { HeaderDesktop } from '@/components/layout/HeaderDesktop';
 import { HeaderMobileTopBar, HeaderMobileSearchBar } from '@/components/layout/HeaderMobile';
 import { MobileInnerHeader } from '@/components/layout/MobileInnerHeader';
@@ -59,6 +60,27 @@ export function Header({ categories = [] }: { categories?: CategoryNode[] }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const isHomepage = isHomePathname(pathname);
+  /**
+   * Checkout gets a reduced header: back, brand, "secure", and nothing that
+   * leads out of the funnel. See CheckoutHeader. The cart page is deliberately
+   * NOT included — a shopper there is still shopping, and search and the cart
+   * icon are exactly what they want.
+   */
+  const isCheckout = pathname?.startsWith('/checkout') ?? false;
+
+  if (isCheckout) {
+    return (
+      <>
+        <div className="sticky top-0 z-sticky">
+          <CheckoutHeader />
+        </div>
+        {/* Still mounted: a shopper can have a location set mid-checkout and
+            the modal is shared chrome, not header furniture. */}
+        <LocationModal />
+        <LocationAutoPrefill />
+      </>
+    );
+  }
 
   return (
     <>

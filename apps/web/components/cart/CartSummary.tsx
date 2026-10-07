@@ -1,15 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Card, CardContent } from '@repo/ui/card';
-import { formatPrice, parseMoney } from '@/lib/format';
 import type { Cart } from '@repo/types';
-import { CartCouponField } from './CartCouponField';
-import { AvailableCoupons } from './AvailableCoupons';
-import { FreeShippingBar } from './FreeShippingBar';
-import { CartTrustStrip } from './CartTrustStrip';
 import { useAuth } from '@/hooks/use-auth';
+import { Section } from '@/components/checkout/CheckoutUI';
+import { CheckoutSummaryPanel } from '@/components/checkout/CheckoutSummaryPanel';
+import { CartTrustStrip } from './CartTrustStrip';
+
+/**
+ * The cart page's order summary.
+ *
+ * It is now the *same* panel checkout renders, inside the same section band,
+ * with a checkout button added. Previously this was a separate card component
+ * with its own typography and its own free-shipping meter, so a shopper moving
+ * from /cart to /checkout watched the totals they were reading change shape and
+ * weight — the one place in the journey where that is least welcome.
+ *
+ * Every figure still comes from the API's cart totals. Nothing is computed here
+ * and no cart behaviour lives in this file.
+ */
 
 interface CartSummaryProps {
   cart: Cart;
@@ -18,9 +29,10 @@ interface CartSummaryProps {
   onRemoveCoupon?: () => void;
   isApplyingCoupon?: boolean;
   couponRequestError?: string | null;
-  /** Lets checkout pass its already-resolved session state to prevent auth-gate drift. */
+  /** Lets a caller pass its already-resolved session state to prevent auth drift. */
   requiresAuth?: boolean;
   authLoading?: boolean;
+  /** Drops the trust strip, for places with no room for it. */
   compact?: boolean;
 }
 
@@ -38,92 +50,36 @@ export function CartSummary({
   const { isAuthenticated, isLoading } = useAuth();
   const requiresAuth = requiresAuthOverride ?? !isAuthenticated;
   const authLoading = authLoadingOverride ?? isLoading;
-  const totals = cart.totals;
-  const savings = totals?.savings ?? null;
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-6">
-        <h2 className="text-lg font-semibold">Order Summary</h2>
+    <Section title="Order summary">
+      <CheckoutSummaryPanel
+        cart={cart}
+        onApplyCoupon={onApplyCoupon}
+        onRemoveCoupon={onRemoveCoupon}
+        isApplyingCoupon={isApplyingCoupon}
+        couponRequestError={couponRequestError}
+        requiresAuth={requiresAuth}
+        authLoading={authLoading}
+      />
 
-        {!compact && (
-          <FreeShippingBar subtotal={cart.subtotal} totals={totals} />
-        )}
+      {showCheckout && (
+        <Button
+          asChild
+          className="mt-4 h-12 w-full bg-spark-500 text-[15px] font-semibold text-surface-ink hover:bg-spark-600"
+        >
+          <Link href="/checkout">
+            Proceed to checkout
+            <ArrowRight className="ml-1.5 h-4 w-4 shrink-0" aria-hidden />
+          </Link>
+        </Button>
+      )}
 
-        {onApplyCoupon && onRemoveCoupon && (
-          <div className="space-y-4">
-            <CartCouponField
-              appliedCoupon={cart.appliedCoupon}
-              onApply={onApplyCoupon}
-              onRemove={onRemoveCoupon}
-              isApplying={isApplyingCoupon}
-              requiresAuth={requiresAuth}
-              authLoading={authLoading}
-              serverMessage={cart.totals?.couponError ?? null}
-              requestError={couponRequestError}
-            />
-            {!cart.appliedCoupon && (
-              <AvailableCoupons
-                onApply={onApplyCoupon}
-                isApplying={isApplyingCoupon}
-                subtotal={cart.subtotal}
-              />
-            )}
-          </div>
-        )}
-
-        <div className="space-y-2 text-sm" aria-live="polite" aria-atomic="true">
-          {totals ? (
-            <>
-              <Row label="MRP" value={formatPrice(totals.mrp)} />
-              {parseMoney(totals.productDiscount) > 0 && (
-                <Row label="Product discount" value={`-${formatPrice(totals.productDiscount)}`} className="text-joy-700" />
-              )}
-              {parseMoney(totals.couponDiscount) > 0 && (
-                <Row label="Coupon" value={`-${formatPrice(totals.couponDiscount)}`} className="text-joy-700" />
-              )}
-              <Row label="Shipping" value={parseMoney(totals.shipping) === 0 ? 'FREE' : formatPrice(totals.shipping)} />
-              {parseMoney(totals.giftWrap) > 0 && <Row label="Gift wrap" value={formatPrice(totals.giftWrap)} />}
-              <div className="border-t pt-2">
-                <Row label="Total" value={formatPrice(totals.grandTotal)} bold />
-              </div>
-              {/* GST is already inside every listed price (see ProductPricing's
-                  "Inclusive of GST" label) — shown here as an informational
-                  note, not as another line the customer might read as being
-                  added on top of Total. */}
-              {parseMoney(totals.tax) > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Inclusive of all taxes (GST {formatPrice(totals.tax)})
-                </p>
-              )}
-              {savings && parseMoney(savings) > 0 && (
-                <p className="text-center text-sm font-medium text-joy-700">
-                  You save {formatPrice(savings)} on this order
-                </p>
-              )}
-            </>
-          ) : (
-            <Row label={`Subtotal (${cart.itemCount} items)`} value={formatPrice(cart.subtotal)} />
-          )}
+      {!compact && (
+        <div className="mt-4 border-t border-border/70 pt-3">
+          <CartTrustStrip compact />
         </div>
-
-        {!compact && <CartTrustStrip />}
-
-        {showCheckout && (
-          <Button asChild size="lg" className="w-full bg-spark-500 hover:bg-spark-600">
-            <Link href="/checkout">Proceed to Checkout</Link>
-          </Button>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Row({ label, value, bold, className }: { label: string; value: string; bold?: boolean; className?: string }) {
-  return (
-    <div className={`flex justify-between gap-4 ${bold ? 'text-base font-semibold' : ''}`}>
-      <span className="text-muted-foreground">{label}</span>
-      <span className={className ?? (bold ? '' : 'font-medium')}>{value}</span>
-    </div>
+      )}
+    </Section>
   );
 }

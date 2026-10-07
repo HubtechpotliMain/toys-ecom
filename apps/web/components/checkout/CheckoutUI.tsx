@@ -6,7 +6,12 @@ import { cn } from '@/lib/utils';
 /**
  * The checkout design system.
  *
- * Every step of checkout is built from these four primitives and nothing else.
+ * Shared by the whole purchase journey — the cart page included, since a
+ * shopper crossing from /cart to /checkout should not see the furniture change
+ * under them. The file keeps its checkout name because checkout is where the
+ * system was designed; both routes live in the same (checkout) group.
+ *
+ * Every step is built from these primitives and nothing else.
  * The rule that holds the whole thing together: **one container level.** A
  * `Section` is the only element allowed to draw a surface. Everything inside it
  * is separated by rules, spacing and type weight — never by another box.
@@ -294,6 +299,74 @@ export function MoneyRow({
       >
         {value}
       </span>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* StickyBar                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Height of the fixed bottom bar, in rem: 12px top padding + a 52px control +
+ * 12px bottom padding. `BottomChromeSpacer` reserves exactly this at the end of
+ * the document, so the footer's last rows are never stranded behind it — keep
+ * the two in step if this ever changes.
+ */
+export const STICKY_BAR_REM = 4.75;
+
+/**
+ * The fixed bottom action bar shared by /cart and /checkout.
+ *
+ * Opaque, not translucent: it overlays the site's own mobile bottom nav, and a
+ * frosted bar let that nav's icons ghost through the single most important
+ * control on the page. The bottom padding takes the larger of the home
+ * indicator inset and 12px, so notched and flat phones both get a real gutter.
+ */
+export function StickyBar({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  /** Pass the breakpoint that hides it — `sm:hidden` or `lg:hidden`. */
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-sticky border-t border-border/70 bg-surface-snow',
+        'px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3',
+        'shadow-[0_-10px_30px_-18px_rgba(17,24,39,0.45)]',
+        className,
+      )}
+    >
+      <div className="mx-auto flex max-w-lg items-center gap-2.5 lg:max-w-none">{children}</div>
+    </div>
+  );
+}
+
+/** The amount block inside a sticky bar. Label above, figure below. */
+export function StickyBarTotal({
+  label = 'Total',
+  value,
+  note,
+}: {
+  label?: string;
+  value: string;
+  note?: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 shrink-0">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-surface-ink-muted">
+        {label}
+      </p>
+      <p
+        className="text-[18px] font-bold leading-tight tabular-nums text-surface-ink"
+        aria-live="polite"
+      >
+        {value}
+      </p>
+      {note}
     </div>
   );
 }
