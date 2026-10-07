@@ -119,13 +119,20 @@ export function AddressForm({ address, onSuccess, onCancel }: AddressFormProps) 
           cityId="address-form-city"
         />
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : 'Save address'}
+      {error && (
+        <p className="rounded-lg bg-ember-600/10 px-3 py-2 text-sm text-ember-700" role="alert">
+          {error}
+        </p>
+      )}
+      {/* Save first and full-width on a phone, side by side from `sm`: a
+          thumb reaches the bottom of the screen, and the primary action
+          should be what is under it. */}
+      <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+        <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+          {isSubmitting ? 'Saving…' : 'Save address'}
         </Button>
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button type="button" variant="outline" onClick={onCancel} className="w-full sm:w-auto">
             Cancel
           </Button>
         )}

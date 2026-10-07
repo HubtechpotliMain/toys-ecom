@@ -2,157 +2,199 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import dynamic from 'next/dynamic';
-import { Package } from 'lucide-react';
-import { Breadcrumbs } from '@/components/common/Breadcrumbs';
-import { PageHeader } from '@/components/common/PageHeader';
-import { EmptyState } from '@/components/common/EmptyState';
-import { Badge } from '@repo/ui/badge';
-import { formatPrice } from '@/lib/format';
+import { Package, PackageSearch } from 'lucide-react';
+import { Button } from '@repo/ui/button';
+import { formatPrice, formatStatusLabel } from '@/lib/format';
 import { formatDateTime } from '@/lib/utils';
-import { useOrder } from '@/hooks/use-orders';
-import { OrderDetailActions } from '@/components/account/OrderDetailActions';
-import { OrderShipmentCard } from '@/components/account/OrderShipmentCard';
-import { LoadingRows } from '@/components/common/LoadingRows';
-import { Skeleton } from '@repo/ui/skeleton';
 import { isOptimizableImageHost } from '@/lib/image-utils';
+import { useOrder } from '@/hooks/use-orders';
+import { OrderDetailActions } from './OrderDetailActions';
+import { OrderShipmentCard } from './OrderShipmentCard';
+import { OrderTimeline } from './OrderTimeline';
+import { AccountEmpty, DataRow, PageIntro, Panel, Section } from './ui/primitives';
+import { OrderListSkeleton } from './ui/skeletons';
+import { StatusPill } from './ui/status';
 
-const OrderTimelineAnimated = dynamic(
-  () => import('@/components/account/OrderTimelineAnimated').then((m) => m.OrderTimelineAnimated),
-  { loading: () => <Skeleton className="h-24 w-full rounded-friendly" /> },
-);
-
+/**
+ * One vertical column at every width. A two-column desktop split was tried
+ * and dropped: it put the summary beside the timeline, which means the one
+ * question the page answers — "where is my order" — stops being the thing
+ * at the top of the screen as soon as the viewport is wide.
+ *
+ * Order of sections is the order the questions get asked: what state is it
+ * in, what can I do about it, what is in it, what did it cost, where is it
+ * going, where is it now, what has happened so far.
+ */
 export function OrderDetailClient({ id }: { id: string }) {
   const { data: order, isLoading } = useOrder(id);
 
   if (isLoading) {
-    return <LoadingRows rows={5} />;
+    return (
+      <>
+        <PageIntro title="Order" backHref="/account/orders" backLabel="Orders" />
+        <OrderListSkeleton rows={2} />
+      </>
+    );
   }
 
   if (!order) {
     return (
-      <EmptyState
-        title="Order not found"
-        description="We couldn't find that order, or it doesn't belong to your account."
-      />
+      <>
+        <PageIntro title="Order" backHref="/account/orders" backLabel="Orders" />
+        <Panel>
+          <AccountEmpty
+            icon={PackageSearch}
+            title="Order not found"
+            description="We couldn't find that order, or it doesn't belong to this account."
+            action={
+              <Button variant="outline" asChild>
+                <Link href="/account/orders">Back to orders</Link>
+              </Button>
+            }
+          />
+        </Panel>
+      </>
     );
   }
 
+  const hasDiscount = parseFloat(order.discountAmount) > 0;
+  const hasTax = parseFloat(order.taxAmount) > 0;
+
   return (
     <>
-      <Breadcrumbs
-        items={[
-          { label: 'Account', href: '/account' },
-          { label: 'Orders', href: '/account/orders' },
-          { label: `#${order.orderNumber}` },
-        ]}
-      />
-      <PageHeader title={`Order #${order.orderNumber}`}>
-        <Badge className="capitalize">{order.status}</Badge>
-      </PageHeader>
+      <PageIntro title={`Order #${order.orderNumber}`} backHref="/account/orders" backLabel="Orders" />
 
-      <div className="mb-6">
+      <div className="space-y-8">
+        {/* The headline fact, and the only filled status chip in the app. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <StatusPill status={order.status} />
+          <p className="text-sm text-muted-foreground">
+            Placed on {formatDateTime(order.createdAt)}
+          </p>
+        </div>
+
         <OrderDetailActions order={order} />
-      </div>
 
-      <p className="mb-6 text-sm text-muted-foreground">
-        Placed on {formatDateTime(order.createdAt)}
-      </p>
+        <Section title={`Items (${order.items.length})`}>
+          <Panel>
+            <ul className="divide-y divide-border/70">
+              {order.items.map((item) => {
+                const body = (
+                  <>
+                    <span className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/70 bg-muted/40">
+                      {item.imageUrl ? (
+                        <Image
+                          src={item.imageUrl}
+                          alt=""
+                          fill
+                          className="object-cover"
+                          sizes="64px"
+                          unoptimized={!isOptimizableImageHost(item.imageUrl)}
+                        />
+                      ) : (
+                        <Package className="h-6 w-6 text-muted-foreground" aria-hidden />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-foreground">
+                        {item.productName}
+                      </span>
+                      <span className="mt-0.5 block break-all text-xs text-muted-foreground">
+                        {item.variantSku}
+                      </span>
+                      <span className="mt-1 block text-sm text-muted-foreground">
+                        Qty {item.quantity}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                      {formatPrice(item.totalPrice)}
+                    </span>
+                  </>
+                );
 
-      <div className="space-y-4">
-        {order.items.map((item) => {
-          const content = (
-            <>
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-muted/40">
-                {item.imageUrl ? (
-                  <Image src={item.imageUrl} alt={item.productName} fill className="object-cover" sizes="64px" unoptimized={!isOptimizableImageHost(item.imageUrl)} />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
-                    <Package className="h-6 w-6" aria-hidden />
+                // productSlug is null when the product has since been removed
+                // from the catalogue — the line still renders (name and SKU
+                // are a point-in-time snapshot), it just isn't a link.
+                return (
+                  <li key={item.id} className="min-w-0">
+                    {item.productSlug ? (
+                      <Link
+                        href={`/products/${item.productSlug}`}
+                        className="flex items-start gap-3 p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-spark-500"
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className="flex items-start gap-3 p-4">{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        </Section>
+
+        <Section title="Payment summary">
+          <Panel className="px-4 py-2">
+            <dl className="divide-y divide-border/70">
+              <DataRow label="Subtotal">
+                <span className="tabular-nums">{formatPrice(order.subtotal)}</span>
+              </DataRow>
+              <DataRow label="Shipping">
+                <span className="tabular-nums">{formatPrice(order.shippingAmount)}</span>
+              </DataRow>
+              {hasDiscount && (
+                <DataRow label="Discount">
+                  <span className="tabular-nums text-forest-700">
+                    −{formatPrice(order.discountAmount)}
                   </span>
-                )}
+                </DataRow>
+              )}
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="text-sm font-semibold text-foreground">Total paid</dt>
+                <dd className="text-base font-semibold tabular-nums text-foreground">
+                  {formatPrice(order.totalAmount)}
+                </dd>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{item.productName}</p>
-                <p className="text-sm text-muted-foreground break-all">SKU: {item.variantSku}</p>
-                <p className="text-sm">Qty: {item.quantity}</p>
-              </div>
-              <p className="shrink-0 font-semibold">{formatPrice(item.totalPrice)}</p>
-            </>
-          );
+            </dl>
+            {/* GST is already inside Subtotal — every listed price is
+                tax-inclusive — so this is a note, not a line a customer
+                could read as added on top of Total. */}
+            {hasTax && (
+              <p className="pb-3 text-xs text-muted-foreground">
+                Inclusive of all taxes (GST {formatPrice(order.taxAmount)})
+              </p>
+            )}
+            <p className="pb-3 text-xs text-muted-foreground">
+              Paid by {formatStatusLabel(order.paymentMethod === 'cod' ? 'Cash on delivery' : order.paymentMethod)}
+              {' · '}
+              {formatStatusLabel(order.paymentStatus)}
+            </p>
+          </Panel>
+        </Section>
 
-          // productSlug is null if the product has since been deleted from
-          // the catalog — the order line item itself still renders fine
-          // (productName/SKU are a point-in-time snapshot), it just isn't
-          // clickable to a page that no longer exists.
-          return item.productSlug ? (
-            <Link
-              key={item.id}
-              href={`/products/${item.productSlug}`}
-              className="flex gap-4 rounded-lg border p-4 transition-colors hover:bg-muted/50"
-            >
-              {content}
-            </Link>
-          ) : (
-            <div key={item.id} className="flex gap-4 rounded-lg border p-4">
-              {content}
-            </div>
-          );
-        })}
-      </div>
+        <Section title="Delivery address">
+          <Panel className="p-4">
+            <p className="text-sm font-medium text-foreground">{order.shippingAddress.fullName}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {order.shippingAddress.line1}
+              {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}
+              <br />
+              {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
+              <span className="tabular-nums">{order.shippingAddress.postalCode}</span>
+            </p>
+          </Panel>
+        </Section>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
-        <div className="rounded-lg border p-6">
-          <h2 className="mb-4 font-semibold">Order timeline</h2>
-          <OrderTimelineAnimated
-            events={order.statusHistory ?? []}
-            currentStatus={order.status}
-          />
-        </div>
-        <div className="space-y-6">
+        <Section title="Tracking">
           <OrderShipmentCard orderNumber={order.orderNumber} shipment={order.shipment ?? null} />
-          <div className="rounded-lg border p-6">
-            <h2 className="mb-4 font-semibold">Order Summary</h2>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span>{formatPrice(order.subtotal)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping</span>
-                <span>{formatPrice(order.shippingAmount)}</span>
-              </div>
-              {parseFloat(order.discountAmount) > 0 && (
-                <div className="flex justify-between text-success">
-                  <span>Discount</span>
-                  <span>-{formatPrice(order.discountAmount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between border-t pt-2 font-semibold">
-                <span>Total</span>
-                <span>{formatPrice(order.totalAmount)}</span>
-              </div>
-              {/* GST is already inside Subtotal (every listed price is
-                  tax-inclusive) — an informational note, not another line
-                  the customer might read as added on top of Total. */}
-              {parseFloat(order.taxAmount) > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Inclusive of all taxes (GST {formatPrice(order.taxAmount)})
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+        </Section>
 
-      <div className="mt-6 rounded-lg border p-6">
-        <h2 className="mb-2 font-semibold">Shipping Address</h2>
-        <p className="text-sm text-muted-foreground">
-          {order.shippingAddress.fullName}<br />
-          {order.shippingAddress.line1}<br />
-          {order.shippingAddress.line2 && <>{order.shippingAddress.line2}<br /></>}
-          {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode}
-        </p>
+        <Section title="Order timeline">
+          <Panel className="p-4">
+            <OrderTimeline events={order.statusHistory ?? []} currentStatus={order.status} />
+          </Panel>
+        </Section>
       </div>
     </>
   );

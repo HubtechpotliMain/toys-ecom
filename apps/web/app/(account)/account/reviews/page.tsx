@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/common/PageHeader';
+import { PageIntro } from '@/components/account/ui/primitives';
 import { MyReviewsClient } from '@/components/account/MyReviewsClient';
 
-export const metadata: Metadata = { title: 'My Reviews' };
+export const metadata: Metadata = { title: 'My reviews' };
 
 export default function MyReviewsPage() {
   return (
     <>
-      <PageHeader title="My reviews" description="Reviews you have submitted" />
+      <PageIntro
+        title="My reviews"
+        description="Reviews you have written"
+        backHref="/account"
+      />
       <MyReviewsClient />
     </>
   );

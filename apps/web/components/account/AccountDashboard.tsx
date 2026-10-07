@@ -3,53 +3,47 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Package,
-  Heart,
   Bell,
-  Gift,
-  RotateCcw,
-  MapPin,
-  LifeBuoy,
-  Shield,
-  Settings,
-  User,
   ChevronRight,
+  Gift,
+  Heart,
+  LifeBuoy,
   LogOut,
+  MapPin,
+  Package,
+  PackageOpen,
+  RotateCcw,
+  Settings,
+  Shield,
+  Star,
+  User,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { StatCard } from '@repo/ui/stat-card';
 import { Avatar, AvatarFallback, AvatarImage } from '@repo/ui/avatar';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
-import { ErrorState } from '@repo/ui/empty-state';
 import { useDashboard } from '@/hooks/use-dashboard';
-import { formatPrice } from '@/lib/format';
 import { formatDateTime } from '@/lib/utils';
-import { cn } from '@/lib/utils';
-import { AccountCompletionCard } from './AccountCompletionCard';
-import { LoadingRows } from '@/components/common/LoadingRows';
+import {
+  AccountEmpty,
+  InlineError,
+  Panel,
+  RowLink,
+  RowList,
+  Section,
+} from './ui/primitives';
+import { DashboardSkeleton } from './ui/skeletons';
+import { OrderRow } from './OrderRow';
 
-/** Neutral status tone map — no rainbow badges, just legible state. */
-function statusTone(status: string): string {
-  const s = status.toLowerCase();
-  if (['delivered', 'completed'].includes(s)) return 'text-forest-600';
-  if (['cancelled', 'failed', 'refunded'].includes(s)) return 'text-ember-600';
-  if (['pending', 'processing', 'confirmed'].includes(s)) return 'text-joy-700';
-  return 'text-muted-foreground';
-}
-
-interface QuickLink {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  meta?: string;
-}
-
-interface QuickLinkGroup {
-  title: string;
-  items: QuickLink[];
-}
-
+/**
+ * The mobile account home — and the same component at every width, because
+ * the thing a customer comes here to do (find an order) does not change with
+ * the viewport. What changes is only how much horizontal room the rows get.
+ *
+ * Deliberately NOT a dashboard. There is no grid of statistic tiles: a count
+ * is only interesting attached to the thing it counts, so every number lives
+ * on the row that navigates to it ("Wishlist … 4 ›"). What leads the page is
+ * the customer's two most recent orders, in full, because that is the answer
+ * to the question that brought them.
+ */
 export function AccountDashboard() {
   const router = useRouter();
   const { data: dashboard, isLoading, isError, refetch } = useDashboard();
@@ -60,12 +54,20 @@ export function AccountDashboard() {
     router.refresh();
   };
 
-  if (isLoading && !dashboard) {
-    return <LoadingRows rows={4} />;
-  }
+  if (isLoading && !dashboard) return <DashboardSkeleton />;
 
   if (isError) {
-    return <ErrorState message="We couldn't load your account right now." onRetry={() => refetch()} />;
+    return (
+      <InlineError message="We couldn't load your account right now.">
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="shrink-0 font-semibold underline underline-offset-2"
+        >
+          Try again
+        </button>
+      </InlineError>
+    );
   }
 
   if (!dashboard) return null;
@@ -77,182 +79,225 @@ export function AccountDashboard() {
     profile.email?.[0]?.toUpperCase() ||
     '';
 
+  // No invented greeting: if the backend has no name on file this stays the
+  // neutral "Hi there", and the prompt to add one is the completion strip
+  // below rather than a fake first name.
   const displayName = profile.firstName
     ? `${profile.firstName}${profile.lastName ? ` ${profile.lastName}` : ''}`
-    : 'there';
+    : null;
 
-  const groups: QuickLinkGroup[] = [
-    {
-      title: 'Shopping',
-      items: [
-        { href: '/account/orders', label: 'My orders', icon: Package, meta: stats.orderCount ? String(stats.orderCount) : undefined },
-        { href: '/account/wishlist', label: 'Wishlist', icon: Heart, meta: stats.wishlistCount ? String(stats.wishlistCount) : undefined },
-        { href: '/account/returns', label: 'Returns', icon: RotateCcw, meta: stats.returnCount ? String(stats.returnCount) : undefined },
-        { href: '/account/addresses', label: 'Addresses', icon: MapPin },
-      ],
-    },
-    {
-      title: 'Offers & rewards',
-      items: [
-        { href: '/account/loyalty', label: 'Loyalty & offers', icon: Gift, meta: stats.loyaltyPoints ? `${stats.loyaltyPoints} pts` : undefined },
-      ],
-    },
-    {
-      title: 'Support',
-      items: [{ href: '/account/support', label: 'Help & support', icon: LifeBuoy }],
-    },
-    {
-      title: 'Account',
-      items: [
-        { href: '/account/profile', label: 'Profile', icon: User },
-        { href: '/account/security', label: 'Security', icon: Shield },
-        { href: '/account/settings', label: 'Settings', icon: Settings },
-      ],
-    },
-  ];
+  const count = (n: number) => (n > 0 ? String(n) : undefined);
 
   return (
-    <div className="space-y-6">
-      {/* Compact profile — never dominates the mobile viewport */}
-      <div className="flex items-center gap-3">
+    <div className="space-y-8">
+      {/*
+        Identity — one row, never a banner. The whole row is the link to the
+        profile rather than a small "Manage profile" anchor beside it: a
+        20px-tall text link is well under the 44px touch guidance, and here
+        the obvious target is the person's own name and picture.
+      */}
+      <Link
+        href="/account/profile"
+        className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500"
+      >
         <Avatar className="h-12 w-12 shrink-0">
           {profile.avatarUrl && <AvatarImage src={profile.avatarUrl} alt="" />}
-          <AvatarFallback>{initials}</AvatarFallback>
+          <AvatarFallback className="text-sm font-semibold">{initials}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold leading-tight">Hi, {displayName}</h2>
-          <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
-        </div>
-        <Button asChild variant="ghost" size="sm" className="ml-auto shrink-0">
-          <Link href="/account/profile">Manage</Link>
-        </Button>
-      </div>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-lg font-semibold leading-tight tracking-tight text-foreground">
+            {displayName ? `Hi, ${displayName}` : 'Hi there'}
+          </span>
+          <span className="mt-0.5 block text-sm font-medium text-muted-foreground">
+            Manage profile
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden />
+      </Link>
 
-      {/* Stats — 2×2 on phones, 4-up on desktop. Compact, not full-width stacks. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard title="Orders" value={stats.orderCount} icon={Package} loading={isLoading} />
-        <StatCard title="Wishlist" value={stats.wishlistCount} icon={Heart} loading={isLoading} />
-        <StatCard
-          title="Loyalty"
-          value={stats.loyaltyPoints}
-          description={stats.loyaltyTier}
-          icon={Gift}
-          loading={isLoading}
-        />
-        <StatCard title="Returns" value={stats.returnCount} icon={RotateCcw} loading={isLoading} />
-      </div>
-
-      {accountCompletion < 100 && <AccountCompletionCard completion={accountCompletion} />}
-
-      {/* Recent orders — the primary reason people open this page, so it leads. */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-          <CardTitle className="text-base">Recent orders</CardTitle>
-          <Button variant="link" asChild className="h-auto px-0">
-            <Link href="/account/orders">View all</Link>
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {recentOrders.length === 0 ? (
-            <div className="py-4 text-center">
-              <p className="text-sm text-muted-foreground">No orders yet.</p>
-              <Button asChild variant="outline" size="sm" className="mt-3">
-                <Link href="/">Start shopping</Link>
-              </Button>
-            </div>
-          ) : (
-            recentOrders.map((order) => (
-              <Link
-                key={order.id}
-                href={`/account/orders/${order.id}`}
-                className="flex items-center gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50"
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                  <Package className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">#{order.orderNumber}</p>
-                  <p className="truncate text-xs text-muted-foreground">{formatDateTime(order.createdAt)}</p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-sm font-semibold tabular-nums">{formatPrice(order.totalAmount)}</p>
-                  <p className={cn('text-xs capitalize', statusTone(order.status))}>{order.status}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              </Link>
-            ))
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Grouped quick links — plain rows, not decorative card spam. */}
-      <div className="space-y-5">
-        {groups.map((group) => (
-          <div key={group.title}>
-            <h3 className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {group.title}
-            </h3>
-            <div className="overflow-hidden rounded-lg border">
-              {group.items.map((item, i) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      'flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50',
-                      i > 0 && 'border-t',
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.label}</span>
-                    {item.meta && (
-                      <span className="shrink-0 text-xs font-medium text-muted-foreground">{item.meta}</span>
-                    )}
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Notifications — compact, only when there is something to show. */}
-      {recentNotifications.length > 0 && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bell className="h-4 w-4" />
-              Notifications
-              {stats.unreadNotifications > 0 && (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
-                  {stats.unreadNotifications}
-                </span>
-              )}
-            </CardTitle>
-            <Button variant="link" asChild className="h-auto px-0">
-              <Link href="/account/notifications">View all</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {recentNotifications.map((n) => (
-              <div key={n.id} className={n.isRead ? 'opacity-70' : ''}>
-                <p className="text-sm font-medium">{n.title}</p>
-                <p className="line-clamp-2 text-xs text-muted-foreground">{n.message}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      {/*
+        Account completion — a progress rule and a link, nothing more.
+        The previous card drew a four-item checklist with ticks derived from
+        `Math.round(completion / 100 * 4)`. The API computes the percentage
+        over FIVE fields (first name, last name, phone, avatar, saved
+        address) and never says which ones are missing, so those ticks were
+        invented. Showing the real number and sending the customer to the
+        profile is the honest version of the same nudge.
+      */}
+      {accountCompletion < 100 && (
+        <Link
+          href="/account/profile"
+          className="block rounded-xl bg-spark-500/10 px-4 py-3 transition-colors hover:bg-spark-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500"
+        >
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold text-foreground">Finish setting up your account</span>
+            <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+              {accountCompletion}%
+            </span>
+          </span>
+          <span
+            className="mt-2 block h-1 w-full overflow-hidden rounded-full bg-foreground/10"
+            role="progressbar"
+            aria-valuenow={accountCompletion}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Account completion"
+          >
+            <span
+              className="block h-full rounded-full bg-spark-500"
+              style={{ width: `${accountCompletion}%` }}
+            />
+          </span>
+        </Link>
       )}
 
-      {/* Sign out — mobile only; desktop has it in the persistent sidebar. */}
-      <Button
-        variant="outline"
-        className="w-full justify-center gap-2 lg:hidden"
-        onClick={handleLogout}
+      {/* Orders lead. Everything else on this page is navigation. */}
+      <Section
+        title="Recent orders"
+        actionLabel={stats.orderCount > 0 ? `All ${stats.orderCount}` : undefined}
+        actionHref={stats.orderCount > 0 ? '/account/orders' : undefined}
       >
-        <LogOut className="h-4 w-4" />
+        <Panel>
+          {recentOrders.length === 0 ? (
+            <AccountEmpty
+              icon={PackageOpen}
+              title="No orders yet"
+              description="Your next favourite toy could be the first one here."
+              action={
+                <Button asChild>
+                  <Link href="/products">Start shopping</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <RowList>
+              {recentOrders.slice(0, 3).map((order) => (
+                <OrderRow
+                  key={order.id}
+                  order={{
+                    id: order.id,
+                    orderNumber: order.orderNumber,
+                    status: order.status,
+                    totalAmount: order.totalAmount,
+                    createdAt: order.createdAt,
+                    items: order.items ?? [],
+                  }}
+                />
+              ))}
+            </RowList>
+          )}
+        </Panel>
+      </Section>
+
+      <Section title="Shopping" quiet>
+        <Panel>
+          <RowList>
+            <RowLink href="/account/orders" label="My orders" icon={Package} meta={count(stats.orderCount)} />
+            <RowLink href="/account/wishlist" label="Wishlist" icon={Heart} meta={count(stats.wishlistCount)} />
+            <RowLink href="/account/returns" label="Returns" icon={RotateCcw} meta={count(stats.returnCount)} />
+            <RowLink href="/account/addresses" label="Addresses" icon={MapPin} />
+            <RowLink href="/account/reviews" label="My reviews" icon={Star} />
+          </RowList>
+        </Panel>
+      </Section>
+
+      <Section title="Rewards" quiet>
+        <Panel>
+          <RowList>
+            <RowLink
+              href="/account/loyalty"
+              label="Loyalty & offers"
+              icon={Gift}
+              sublabel={
+                // The API returns the tier lowercase ("member"); it reads as
+                // a label here, not as prose.
+                stats.loyaltyTier
+                  ? `${stats.loyaltyTier.charAt(0).toUpperCase()}${stats.loyaltyTier.slice(1)} tier`
+                  : null
+              }
+              meta={`${stats.loyaltyPoints} pts`}
+            />
+          </RowList>
+        </Panel>
+      </Section>
+
+      {recentNotifications.length > 0 && (
+        <Section title="Notifications" actionLabel="See all" actionHref="/account/notifications">
+          <Panel>
+            <ul className="divide-y divide-border/70">
+              {recentNotifications.slice(0, 3).map((n) => {
+                const body = (
+                  <>
+                    <span className="flex items-start gap-2">
+                      {!n.isRead && (
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-spark-500" aria-hidden />
+                      )}
+                      <span
+                        className={
+                          n.isRead
+                            ? 'min-w-0 flex-1 truncate text-sm text-foreground'
+                            : 'min-w-0 flex-1 truncate text-sm font-semibold text-foreground'
+                        }
+                      >
+                        {n.title}
+                        {!n.isRead && <span className="sr-only"> (unread)</span>}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block line-clamp-2 pl-3.5 text-xs text-muted-foreground">
+                      {n.message}
+                    </span>
+                    <span className="mt-1 block pl-3.5 text-xs text-muted-foreground">
+                      {formatDateTime(n.createdAt)}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={n.id} className="min-w-0">
+                    {n.linkUrl ? (
+                      <Link
+                        href={n.linkUrl}
+                        className="block px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-spark-500"
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className="px-4 py-3">{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        </Section>
+      )}
+
+      <Section title="Support" quiet>
+        <Panel>
+          <RowList>
+            <RowLink href="/account/support" label="Help & support" icon={LifeBuoy} />
+          </RowList>
+        </Panel>
+      </Section>
+
+      <Section title="Account" quiet>
+        <Panel>
+          <RowList>
+            <RowLink href="/account/profile" label="Profile" icon={User} />
+            <RowLink
+              href="/account/notifications"
+              label="Notifications"
+              icon={Bell}
+              meta={count(stats.unreadNotifications)}
+            />
+            <RowLink href="/account/security" label="Security" icon={Shield} />
+            <RowLink href="/account/settings" label="Settings" icon={Settings} />
+          </RowList>
+        </Panel>
+      </Section>
+
+      {/* Mobile only — desktop signs out from the persistent sidebar. */}
+      <Button variant="outline" className="w-full justify-center gap-2 lg:hidden" onClick={handleLogout}>
+        <LogOut className="h-4 w-4" aria-hidden />
         Sign out
       </Button>
     </div>

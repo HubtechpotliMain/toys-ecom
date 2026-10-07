@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { PageHeader } from '@/components/common/PageHeader';
+import { PageIntro } from '@/components/account/ui/primitives';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCart } from '@/hooks/use-cart';
 import { useAuth } from '@/hooks/use-auth';
@@ -21,11 +20,24 @@ export default function AccountWishlistPage() {
     }
   };
 
+  // The wishlist is a shopping surface, not a settings screen, so it keeps
+  // the storefront's own product cards and grid — the same cards the
+  // customer saved from. The count replaces the generic description: it is
+  // the only fact about the list that is worth a line of its own.
+  const description = isLoading
+    ? undefined
+    : items.length === 0
+      ? undefined
+      : `${items.length} item${items.length === 1 ? '' : 's'} saved`;
+
   return (
     <>
-      <PageHeader title="Wishlist" description="Items you've saved for later">
-        {items.length > 0 && <WishlistShareButton />}
-      </PageHeader>
+      <PageIntro
+        title="Wishlist"
+        description={description}
+        backHref="/account"
+        action={items.length > 0 ? <WishlistShareButton /> : undefined}
+      />
       {items.length > 0 ? (
         <WishlistGrid items={items} loading={isLoading} onMoveToCart={handleMoveToCart} onRemove={remove} />
       ) : isLoading ? (

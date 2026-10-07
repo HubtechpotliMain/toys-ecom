@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/common/PageHeader';
+import { PageIntro } from '@/components/account/ui/primitives';
 import { AccountDashboard } from '@/components/account/AccountDashboard';
 
 export const metadata: Metadata = {
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function AccountPage() {
   return (
     <>
-      <PageHeader title="My Account" description="Your dashboard and quick actions" />
+      <PageIntro title="My account" />
       <AccountDashboard />
     </>
   );

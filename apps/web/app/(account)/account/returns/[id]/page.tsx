@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/common/PageHeader';
+import { PageIntro } from '@/components/account/ui/primitives';
 import { ReturnDetailClient } from '@/components/account/ReturnDetailClient';
 
-export const metadata: Metadata = { title: 'Return Details' };
+export const metadata: Metadata = { title: 'Return details' };
 
 export default function ReturnDetailPage() {
   return (
     <>
-      <PageHeader title="Return details" />
+      <PageIntro title="Return details" backHref="/account/returns" backLabel="Returns" />
       <ReturnDetailClient />
     </>
   );

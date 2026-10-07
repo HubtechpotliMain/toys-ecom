@@ -77,40 +77,61 @@ export function OrderDetailActions({ order }: OrderDetailActionsProps) {
     }
   };
 
+  // Exactly one action is promoted, and only when the order is in a state
+  // that has an obvious next move: finish an interrupted payment, or follow
+  // a parcel that is already out. Everything else is a peer in the row
+  // below, so a settled order does not present six equally loud buttons.
+  const primary = awaitingPayment ? (
+    <Button onClick={handlePayNow} disabled={paying} className="w-full sm:w-auto">
+      {paying ? 'Opening payment…' : 'Complete payment'}
+    </Button>
+  ) : order.shipment?.trackingUrl ? (
+    <Button asChild className="w-full sm:w-auto">
+      <a href={order.shipment.trackingUrl} target="_blank" rel="noopener noreferrer">
+        Track shipment
+      </a>
+    </Button>
+  ) : null;
+
   return (
-    <div className="flex flex-wrap gap-2">
-      {awaitingPayment && (
-        <Button size="sm" onClick={handlePayNow} disabled={paying}>
-          {paying ? 'Opening payment…' : 'Complete payment'}
-        </Button>
-      )}
+    <div className="space-y-3">
+      {primary}
       {payError && (
-        <p className="basis-full text-sm text-destructive" role="alert">
+        <p
+          className="rounded-lg bg-ember-600/10 px-3 py-2 text-sm text-ember-700"
+          role="alert"
+        >
           {payError}
         </p>
       )}
-      {order.canCancel && (
-        <Button variant="outline" size="sm" onClick={handleCancel} disabled={cancel.isPending}>
-          Cancel order
+      <div className="flex flex-wrap gap-2">
+        {order.canCancel && (
+          <Button variant="outline" size="sm" onClick={handleCancel} disabled={cancel.isPending}>
+            Cancel order
+          </Button>
+        )}
+        {order.canReturn && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/account/returns/new?orderId=${order.id}`}>Request return</Link>
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={handleReorder} disabled={reorder.isPending}>
+          Reorder
         </Button>
-      )}
-      {order.canReturn && (
-        <Button variant="outline" size="sm" asChild>
-          <Link href={`/account/returns/new?orderId=${order.id}`}>Request return</Link>
+        {/* Still offered as a secondary route when a payment is the promoted
+            action, so a shipped-but-unpaid order never loses its tracking. */}
+        {awaitingPayment && order.shipment?.trackingUrl && (
+          <Button variant="outline" size="sm" asChild>
+            <a href={order.shipment.trackingUrl} target="_blank" rel="noopener noreferrer">
+              Track shipment
+            </a>
+          </Button>
+        )}
+        <OrderInvoiceButton orderId={order.id} />
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/account/support">Get support</Link>
         </Button>
-      )}
-      <Button variant="outline" size="sm" onClick={handleReorder} disabled={reorder.isPending}>
-        Reorder
-      </Button>
-      {order.shipment?.trackingUrl && (
-        <Button variant="outline" size="sm" asChild>
-          <a href={order.shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Track shipment</a>
-        </Button>
-      )}
-      <OrderInvoiceButton orderId={order.id} />
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/account/support">Get support</Link>
-      </Button>
+      </div>
     </div>
   );
 }

@@ -1,43 +1,95 @@
 'use client';
 
-import { PageHeader } from '@/components/common/PageHeader';
-import { PreferencesForm } from '@/components/account/PreferencesForm';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Bell, MapPin, Shield, User } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { accountApi } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import { PreferencesForm } from '@/components/account/PreferencesForm';
+import {
+  InlineError,
+  PageIntro,
+  Panel,
+  RowLink,
+  RowList,
+  Section,
+} from './ui/primitives';
 
 export function SettingsPageClient() {
   const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleDeactivate = async () => {
     if (!confirm('Deactivate your account? You can contact support to reactivate.')) return;
-    await accountApi.deactivate('');
-    router.push('/login');
+    setError(null);
+    try {
+      await accountApi.deactivate('');
+      router.push('/login');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not deactivate the account.');
+    }
   };
 
   const handleDeleteRequest = async () => {
     if (!confirm('Request permanent account deletion? Our team will review your request.')) return;
-    await accountApi.requestDelete('');
-    alert('Deletion request submitted.');
+    setError(null);
+    setNotice(null);
+    try {
+      await accountApi.requestDelete('');
+      // Was a native `alert()`. The result of an irreversible-sounding
+      // request belongs on the page that asked for it, not in a dialog the
+      // customer dismisses and cannot get back.
+      setNotice('Deletion request submitted. Our team will be in touch by email.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit the request.');
+    }
   };
 
   return (
     <>
-      <PageHeader title="Settings" description="Preferences and account options" />
-      <PreferencesForm />
+      <PageIntro title="Settings" description="Preferences and account options" backHref="/account" />
 
-      <section className="mt-10 space-y-4">
-        <h2 className="font-semibold">Contact preferences</h2>
-        <p className="text-sm text-muted-foreground">Phone is your primary contact. Email notifications may still be sent if an email is on file, but account recovery and OTPs use your phone number.</p>
-      </section>
+      <div className="space-y-8">
+        <PreferencesForm />
 
-      <section className="mt-10 space-y-4 border-t pt-8">
-        <h2 className="font-semibold text-destructive">Danger zone</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={handleDeactivate}>Deactivate account</Button>
-          <Button variant="destructive" onClick={handleDeleteRequest}>Request account deletion</Button>
-        </div>
-      </section>
+        <Section title="Account" quiet>
+          <Panel>
+            <RowList>
+              <RowLink href="/account/profile" label="Profile" icon={User} />
+              <RowLink href="/account/security" label="Security" icon={Shield} />
+              <RowLink href="/account/addresses" label="Addresses" icon={MapPin} />
+              <RowLink href="/account/notifications" label="Notifications" icon={Bell} />
+            </RowList>
+          </Panel>
+        </Section>
+
+        {/*
+          No red panel, no warning triangle. These are legitimate things a
+          customer is entitled to do; the confirmation dialog is where the
+          weight belongs, not in the decoration around the buttons.
+        */}
+        <Section
+          title="Close account"
+          quiet
+          description="Deactivating hides your account; deletion is reviewed by our team and is permanent."
+        >
+          {error && <InlineError message={error} />}
+          {notice && (
+            <p className="mb-3 rounded-lg bg-forest-600/10 px-3 py-2 text-sm text-forest-700" role="status">
+              {notice}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={handleDeactivate}>
+              Deactivate account
+            </Button>
+            <Button variant="outline" size="sm" className="text-ember-700" onClick={handleDeleteRequest}>
+              Request deletion
+            </Button>
+          </div>
+        </Section>
+      </div>
     </>
   );
 }

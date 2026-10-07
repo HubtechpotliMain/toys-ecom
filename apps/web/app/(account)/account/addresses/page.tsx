@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PageHeader } from '@/components/common/PageHeader';
+import { MapPinOff, Plus } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Card, CardContent } from '@repo/ui/card';
 import { AddressForm } from '@/components/account/AddressForm';
 import { accountApi } from '@/lib/api';
 import type { Address } from '@repo/types';
-import { EmptyState } from '@/components/common/EmptyState';
-import { Badge } from '@repo/ui/badge';
-import { LoadingRows } from '@/components/common/LoadingRows';
-import { ErrorState } from '@repo/ui/empty-state';
+import {
+  AccountEmpty,
+  InlineError,
+  PageIntro,
+  Panel,
+} from '@/components/account/ui/primitives';
+import { RowListSkeleton } from '@/components/account/ui/skeletons';
 
 export default function AddressesPage() {
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -18,6 +20,7 @@ export default function AddressesPage() {
   const [editing, setEditing] = useState<Address | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Auth is via HttpOnly cookies attached by /api/proxy server-side — there is no
   // client-readable access token to gate on (clientAuth.getAccessToken() always
@@ -37,8 +40,6 @@ export default function AddressesPage() {
   useEffect(() => {
     loadAddresses();
   }, []);
-
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
     if (!confirm('Remove this address?')) return;
@@ -81,80 +82,127 @@ export default function AddressesPage() {
     }
   };
 
+  const formOpen = showForm || editing !== null;
+
+  // Default first — it is the one that gets used, so it is the one to check.
+  const ordered = [...addresses].sort(
+    (a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)),
+  );
+
   return (
     <>
-      <PageHeader title="Addresses" description="Manage your shipping addresses">
-        {!showForm && !editing && (
-          <Button onClick={() => setShowForm(true)}>Add address</Button>
-        )}
-      </PageHeader>
+      <PageIntro
+        title="Addresses"
+        description="Where we deliver your orders"
+        backHref="/account"
+        action={
+          !formOpen && addresses.length > 0 ? (
+            <Button size="sm" onClick={() => setShowForm(true)} className="gap-1.5">
+              <Plus className="h-4 w-4" aria-hidden />
+              Add address
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {actionError && (
-        <p className="mb-4 text-sm text-destructive" role="alert">{actionError}</p>
-      )}
+      {actionError && <InlineError message={actionError} />}
 
-      {(showForm || editing) && (
-        <Card className="mb-6">
-          <CardContent className="p-6">
-            <AddressForm
-              address={editing ?? undefined}
-              onSuccess={() => {
-                setShowForm(false);
-                setEditing(null);
-                loadAddresses();
-              }}
-              onCancel={() => {
-                setShowForm(false);
-                setEditing(null);
-              }}
-            />
-          </CardContent>
-        </Card>
+      {formOpen && (
+        <Panel className="mb-5 p-4 sm:p-5">
+          <h2 className="mb-4 text-base font-semibold tracking-tight">
+            {editing ? 'Edit address' : 'New address'}
+          </h2>
+          <AddressForm
+            address={editing ?? undefined}
+            onSuccess={() => {
+              setShowForm(false);
+              setEditing(null);
+              loadAddresses();
+            }}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
+          />
+        </Panel>
       )}
 
       {loading ? (
-        <LoadingRows rows={3} />
+        <RowListSkeleton rows={2} />
       ) : loadError ? (
-        <ErrorState message="We couldn't load your addresses right now." onRetry={loadAddresses} />
-      ) : addresses.length > 0 ? (
-        <div className="space-y-4">
-          {addresses.map((address) => (
-            <Card key={address.id}>
-              <CardContent className="flex items-start justify-between gap-4 p-4">
-                <div className="text-sm">
-                  <div className="mb-1 flex items-center gap-2">
-                    <p className="font-medium">{address.fullName}</p>
-                    {address.isDefault && <Badge variant="secondary">Default</Badge>}
-                  </div>
-                  <p className="text-muted-foreground">{address.line1}</p>
-                  {address.line2 && <p className="text-muted-foreground">{address.line2}</p>}
-                  <p className="text-muted-foreground">
-                    {address.city}, {address.state} {address.postalCode}
+        <InlineError message="We couldn't load your addresses right now.">
+          <button
+            type="button"
+            onClick={loadAddresses}
+            className="shrink-0 font-semibold underline underline-offset-2"
+          >
+            Try again
+          </button>
+        </InlineError>
+      ) : ordered.length > 0 ? (
+        <Panel>
+          <ul className="divide-y divide-border/70">
+            {ordered.map((address) => (
+              <li key={address.id} className="min-w-0 p-4">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="min-w-0 break-words text-sm font-semibold text-foreground">
+                    {address.fullName}
                   </p>
-                  <p className="text-muted-foreground">{address.phone}</p>
+                  {address.isDefault && (
+                    <span className="shrink-0 rounded-full bg-spark-500/20 px-2 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-foreground">
+                      Default
+                    </span>
+                  )}
                 </div>
-                <div className="flex shrink-0 flex-col gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(address)}>Edit</Button>
+                {/* `break-words`, not `truncate`: an address that is cut off
+                    is useless, and these wrap to at most three lines. */}
+                <p className="mt-1 break-words text-sm leading-relaxed text-muted-foreground">
+                  {address.line1}
+                  {address.line2 ? `, ${address.line2}` : ''}
+                  <br />
+                  {address.city}, {address.state} —{' '}
+                  <span className="tabular-nums">{address.postalCode}</span>
+                </p>
+                <p className="mt-1 text-sm tabular-nums text-muted-foreground">{address.phone}</p>
+
+                <div className="-mx-2 mt-2 flex flex-wrap items-center">
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(address)}>
+                    Edit
+                  </Button>
                   {!address.isDefault && address.id && (
                     <Button variant="ghost" size="sm" onClick={() => handleSetDefault(address)}>
-                      Set default
+                      Set as default
                     </Button>
                   )}
                   {address.id && (
-                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(address.id!)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-ember-700"
+                      onClick={() => handleDelete(address.id!)}
+                    >
                       Remove
                     </Button>
                   )}
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : !showForm ? (
-        <div className="text-center">
-          <EmptyState title="No addresses saved" description="Add a shipping address for faster checkout." actionLabel="Add address" actionHref="/account/addresses" />
-          <Button className="mt-4" onClick={() => setShowForm(true)}>Add address</Button>
-        </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : !formOpen ? (
+        <Panel>
+          <AccountEmpty
+            icon={MapPinOff}
+            title="No addresses saved"
+            description="Save one now and checkout becomes a single tap."
+            action={
+              <Button onClick={() => setShowForm(true)} className="gap-1.5">
+                <Plus className="h-4 w-4" aria-hidden />
+                Add address
+              </Button>
+            }
+          />
+        </Panel>
       ) : null}
     </>
   );

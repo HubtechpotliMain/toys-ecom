@@ -1,29 +1,42 @@
 'use client';
 
 import Link from 'next/link';
+import { RotateCcw } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { useReturns } from '@/hooks/use-returns';
 import { ReturnCard } from './ReturnCard';
-import { ReturnsEmpty } from './ReturnsEmpty';
-import { LoadingRows } from '@/components/common/LoadingRows';
+import { AccountEmpty, Panel } from './ui/primitives';
+import { OrderListSkeleton } from './ui/skeletons';
 
 export function ReturnsListClient() {
   const { data: returns, isLoading } = useReturns();
 
+  if (isLoading) return <OrderListSkeleton rows={2} />;
+
+  if (!returns?.length) {
+    return (
+      <Panel>
+        <AccountEmpty
+          icon={RotateCcw}
+          title="No returns yet"
+          description="Returns are started from an order you have received."
+          action={
+            <Button variant="outline" asChild>
+              <Link href="/account/orders">View orders</Link>
+            </Button>
+          }
+        />
+      </Panel>
+    );
+  }
+
   return (
-    <div>
-      <div className="mb-6 flex justify-end">
-        <Button asChild><Link href="/account/returns/new">New return</Link></Button>
-      </div>
-      {isLoading ? (
-        <LoadingRows rows={2} />
-      ) : returns?.length ? (
-        <div className="space-y-3">
-          {returns.map((r) => <ReturnCard key={r.id} item={r} />)}
-        </div>
-      ) : (
-        <ReturnsEmpty />
-      )}
-    </div>
+    <Panel>
+      <ul className="divide-y divide-border/70">
+        {returns.map((r) => (
+          <ReturnCard key={r.id} item={r} />
+        ))}
+      </ul>
+    </Panel>
   );
 }

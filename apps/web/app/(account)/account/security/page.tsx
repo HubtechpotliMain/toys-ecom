@@ -1,13 +1,22 @@
+import type { Metadata } from 'next';
+import { PageIntro } from '@/components/account/ui/primitives';
 import { SecuritySettings } from '@/components/account/SecuritySettings';
 import { ActiveSessions } from '@/components/account/ActiveSessions';
-import { PageHeader } from '@/components/common/PageHeader';
+
+export const metadata: Metadata = { title: 'Security' };
 
 export default function SecurityPage() {
   return (
-    <div className="space-y-8">
-      <PageHeader title="Security" description="Manage your password and active sessions" />
-      <SecuritySettings />
-      <ActiveSessions />
-    </div>
+    <>
+      <PageIntro
+        title="Security"
+        description="Your password and the devices you are signed in on"
+        backHref="/account"
+      />
+      <div className="space-y-8">
+        <SecuritySettings />
+        <ActiveSessions />
+      </div>
+    </>
   );
 }

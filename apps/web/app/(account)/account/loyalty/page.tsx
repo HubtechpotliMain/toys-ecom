@@ -1,20 +1,23 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/common/PageHeader';
+import { PageIntro, Section } from '@/components/account/ui/primitives';
 import { LoyaltyCard } from '@/components/account/LoyaltyCard';
 import { LoyaltyHistory } from '@/components/account/LoyaltyHistory';
 
-export const metadata: Metadata = { title: 'Loyalty' };
+export const metadata: Metadata = { title: 'Loyalty & offers' };
 
 export default function LoyaltyPage() {
   return (
     <>
-      <PageHeader title="Loyalty rewards" description="Earn points on every order" />
+      <PageIntro
+        title="Loyalty & offers"
+        description="Earn points on every order you receive"
+        backHref="/account"
+      />
       <div className="space-y-8">
         <LoyaltyCard />
-        <div>
-          <h2 className="mb-4 font-semibold">Transaction history</h2>
+        <Section title="Points activity">
           <LoyaltyHistory />
-        </div>
+        </Section>
       </div>
     </>
   );

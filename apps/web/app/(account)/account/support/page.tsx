@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/common/PageHeader';
+import { PageIntro } from '@/components/account/ui/primitives';
 import { SupportTickets } from '@/components/account/SupportTickets';
 
-export const metadata: Metadata = { title: 'Support' };
+export const metadata: Metadata = { title: 'Help & support' };
 
 export default function SupportPage() {
   return (
     <>
-      <PageHeader title="Support" description="Get help with orders and account issues" />
+      <PageIntro
+        title="Help & support"
+        description="Get help with an order, a payment or your account"
+        backHref="/account"
+      />
       <SupportTickets />
     </>
   );

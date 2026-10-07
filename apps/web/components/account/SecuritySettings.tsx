@@ -7,9 +7,9 @@ import { changePasswordSchema, type ChangePasswordInput } from '@repo/types';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui/card';
 import { authApi } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import { InlineError, Panel, Section } from './ui/primitives';
 
 export function SecuritySettings() {
   const { token } = useAuth();
@@ -39,34 +39,48 @@ export function SecuritySettings() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Change password</CardTitle>
-        <CardDescription>Update your password regularly to keep your account secure</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="max-w-md space-y-4">
-          <div className="space-y-2">
+    <Section title="Password" description="Changing it signs you out everywhere else.">
+      <Panel className="p-4 sm:p-6">
+        <form onSubmit={handleSubmit(onSubmit)} className="max-w-md space-y-5">
+          <div className="space-y-1.5">
             <Label htmlFor="currentPassword">Current password</Label>
-            <Input id="currentPassword" type="password" {...register('currentPassword')} />
+            <Input
+              id="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              {...register('currentPassword')}
+            />
             {errors.currentPassword && (
-              <p className="text-sm text-destructive">{errors.currentPassword.message}</p>
+              <p className="text-sm text-ember-700" role="alert">
+                {errors.currentPassword.message}
+              </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="newPassword">New password</Label>
-            <Input id="newPassword" type="password" {...register('newPassword')} />
+            <Input
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              {...register('newPassword')}
+            />
             {errors.newPassword && (
-              <p className="text-sm text-destructive">{errors.newPassword.message}</p>
+              <p className="text-sm text-ember-700" role="alert">
+                {errors.newPassword.message}
+              </p>
             )}
           </div>
-          {message && <p className="text-sm text-success">{message}</p>}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" disabled={isSubmitting || !token}>
-            {isSubmitting ? 'Updating...' : 'Update password'}
+          {message && (
+            <p className="rounded-lg bg-forest-600/10 px-3 py-2 text-sm text-forest-700" role="status">
+              {message}
+            </p>
+          )}
+          {error && <InlineError message={error} />}
+          <Button type="submit" disabled={isSubmitting || !token} className="w-full sm:w-auto">
+            {isSubmitting ? 'Updating…' : 'Update password'}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+      </Panel>
+    </Section>
   );
 }
