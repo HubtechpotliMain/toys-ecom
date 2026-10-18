@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { getHomepageData, getHomepageBanners } from '@/lib/homepage';
+import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { cmsApi, contentApi } from '@/lib/api';
 import { HeroBanner } from '@/components/home/HeroBanner';
 import { ShopByCategorySection } from '@/components/homepage/shop-by-category';
@@ -59,11 +60,15 @@ export const metadata: Metadata = {
     description: "India's premium toy destination — safe, fun, and delivered with love.",
     type: 'website',
     url: '/',
+    // Next replaces a parent's `openGraph` wholesale rather than merging it,
+    // so the layout's share image has to be restated (it was missing live).
+    images: [{ url: BRAND_LOGO_PATHS.ogImage, width: 1200, height: 564, alt: 'Khilona Junction' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Khilona Junction',
     description: "India's premium toy destination.",
+    images: [BRAND_LOGO_PATHS.ogImage],
   },
   alternates: { canonical: '/' },
 };

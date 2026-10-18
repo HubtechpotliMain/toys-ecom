@@ -7,6 +7,7 @@ import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
 import { ContentPageShell } from '@/components/content/page-kit';
 import { cmsExcerpt } from '@/components/content/CmsPageContent';
 import { pageMeta } from '@/lib/seo-engine';
+import { isCmsPolicyStub } from '@/lib/seo/sitemap';
 
 interface CmsPageRouteProps {
   params: Promise<{ slug: string }>;
@@ -33,13 +34,15 @@ export async function generateMetadata({ params }: CmsPageRouteProps): Promise<M
     if (!page) return { title: 'Page Not Found' };
     // Shared engine: the CMS meta title often already ends in the site name
     // (confirmed live: "… - Khilona Junction | Khilona Junction").
-    return pageMeta({
+    const meta = pageMeta({
       title: page.title ?? slug,
       slug: `pages/${slug}`,
       metaTitle: page.metaTitle ?? null,
       metaDescription: page.metaDescription ?? null,
       description: cmsExcerpt(page),
     });
+    // Duplicates of the /policies/* documents stay reachable but out of the index.
+    return isCmsPolicyStub(page) ? { ...meta, robots: { index: false, follow: true } } : meta;
   } catch {
     return { title: 'Page Not Found' };
   }

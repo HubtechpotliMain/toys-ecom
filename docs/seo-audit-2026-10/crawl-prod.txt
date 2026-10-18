@@ -1,0 +1,202 @@
+Sitemap: 116 URLs discovered, auditing 116
+
+200 https://www.khilonajunction.com/
+   ▲ og-image-missing
+
+200 https://www.khilonajunction.com/blog/best-hindu-god-soft-toys-online-india
+   ▲ title-long: 66 chars: Best Hindu God Soft Toys to Buy Online in India | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/best-outside-toys-for-children
+   ▲ title-long: 69 chars: Best Outside Toys for Children – Fun Outdoor Picks | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/best-remote-control-cars-under-1000-for-kids
+   ▲ title-long: 75 chars: Best Remote Control Cars Under ₹1000: Top Picks for Kids | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/best-teddy-bears-for-babies
+   ▲ title-long: 73 chars: The Best Teddy Bears for Babies: A Simple Buying Guide | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/bringing-gokul-home-why-festive-toys-make-krishna-janmashtami-magical-for-kids
+   ▲ title-long: 89 chars: Krishna Janmashtami Toys for Kids: Plush Dolls, Wooden Sets & DIY Kits | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/diwali-gifts-toys-for-kids
+   ▲ title-long: 74 chars: Diwali Gifts Toys for Kids: 10 Fun Ideas They Will Love | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/educational-toys-for-kids
+   ▲ title-long: 92 chars: Educational Toys for Kids: How to Choose Toys That Make Learning Fun | Khilona Junction Blog
+   ▲ description-duplicate: https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774, https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774
+
+200 https://www.khilonajunction.com/blog/navigating-the-world-of-imported-toys-a-premium-guide-for-indian-parents
+   ▲ title-long: 92 chars: Premium Imported Toys in India: A Parent&#x27;s Guide to Safety & Quality | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/navratri-dussehra-toy-gifts-for-kids-india
+   ▲ title-long: 70 chars: Navratri & Dussehra Toy Gifts for Kids Across India | Khilona Junction
+
+200 https://www.khilonajunction.com/blog/which-are-the-best-kitchen-sets-for-kids-in-india
+   ▲ title-long: 69 chars: Which Are the Best Kitchen Sets for Kids in India? | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/arts-crafts/drawing-coloring
+   ▲ title-long: 66 chars: Drawing & Coloring – Buy Online | Arts & Crafts | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/baby-toddler/baby-musical-lighting-toys
+   ▲ title-long: 75 chars: Baby Musical&Lighting Toys – Buy Online | Baby & Toddler | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/baby-toddler/baby-rattles-toys
+   ▲ title-long: 66 chars: Baby Rattles Toys – Buy Online | Baby & Toddler | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/building-construction/classic-blocks
+   ▲ title-long: 72 chars: Classic Blocks – Buy Online | Building & Construction | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/building-construction/magnetic-blocks
+   ▲ title-long: 73 chars: Magnetic Blocks – Buy Online | Building & Construction | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/building-construction/vehicle-building-sets
+   ▲ title-long: 79 chars: Vehicle Building Sets – Buy Online | Building & Construction | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/educational-learning
+   ▲ title-long: 75 chars: Educational & Learning Toys for Kids | Fun Learning Toys | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/educational-learning/educational-toys
+   ▲ title-long: 73 chars: Educational Toys – Buy Online | Educational & Learning | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/educational-learning/learning-board-puzzle
+   ▲ title-long: 78 chars: Learning Board Puzzle – Buy Online | Educational & Learning | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/musical-toy/interactive-musical-toys
+   ▲ title-long: 71 chars: Interactive Musical Toys – Buy Online | Musical Toys | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/outdoor-sports/bikes-tricycles
+   ▲ title-long: 68 chars: Bikes & Tricycles – Buy Online | Outdoor & Sports | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/outdoor-sports/kids-ride-on-toys
+   ▲ title-long: 68 chars: Kids Ride-On Toys – Buy Online | Outdoor & Sports | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/outdoor-sports/kids-scooters-scooty
+   ▲ title-long: 73 chars: Kids Scooters & Scooty – Buy Online | Outdoor & Sports | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/outdoor-sports/slides-kids
+   ▲ title-long: 66 chars: Slides for kids – Buy Online | Outdoor & Sports | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/outdoor-sports/toy-guns-blasters
+   ▲ title-long: 70 chars: Toy Guns & Blasters – Buy Online | Outdoor & Sports | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/plush-soft-toys/animals-soft-toys
+   ▲ title-long: 69 chars: Animals Soft Toys – Buy Online | Plush / Soft Toys | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/plush-soft-toys/cartoon-character-toys
+   ▲ title-long: 76 chars: Cartoon & Character Toys – Buy Online | Plush / Soft Toys | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/plush-soft-toys/dolls-plush-dolls
+   ▲ title-long: 71 chars: Dolls & Plush Dolls – Buy Online | Plush / Soft Toys | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/non-remote-vehicles
+   ▲ title-long: 73 chars: Non-Remote Vehicles – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-animals
+   ▲ title-long: 76 chars: Remote control animals – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-cars
+   ▲ title-long: 73 chars: Remote Control Cars – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-flying-toy
+   ▲ title-long: 79 chars: Remote Control Flying Toy – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-racing-car
+   ▲ title-long: 79 chars: Remote Control Racing Car – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-robots
+   ▲ title-long: 75 chars: Remote Control Robots – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-stunt-car
+   ▲ title-long: 78 chars: Remote Control Stunt Car – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/remote-control-rc/remote-control-vehicles
+   ▲ title-long: 77 chars: Remote Control Vehicles – Buy Online | Remote Control (RC) | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/role-pretend-play/action-figures-playsets
+   ▲ title-long: 79 chars: Action Figures & Playsets – Buy Online | Role & Pretend Play | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/role-pretend-play/doctor-play-sets
+   ▲ title-long: 70 chars: Doctor Play Sets – Buy Online | Role & Pretend Play | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/role-pretend-play/kitchen-sets
+   ▲ title-long: 66 chars: Kitchen Sets – Buy Online | Role & Pretend Play | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/stem-toys
+   ▲ title-long: 75 chars: STEM Toys for Kids: Science & Maths Learning Toys Online | Khilona Junction
+
+200 https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774
+   ✖ soft-404: expected 404, got 200
+   ✖ title-duplicate: https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774
+   ▲ description-duplicate: https://www.khilonajunction.com/blog/educational-toys-for-kids, https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774
+
+200 https://www.khilonajunction.com/collections
+   ▲ title-long: 76 chars: Toy Collections – Best Sellers, New Arrivals & Gift Ideas | Khilona Junction
+
+200 https://www.khilonajunction.com/collections/best-sellers
+   ▲ description-short: Best Sellers curated collection
+
+200 https://www.khilonajunction.com/collections/new-arrivals
+   ▲ description-short: New Arrivals curated collection
+
+200 https://www.khilonajunction.com/explore
+   ▲ title-long: 67 chars: Explore Toys by Age, Interest, Occasion & Budget | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/age/adults
+   ▲ title-long: 71 chars: Toys for Adults & Collectibles – Buy Online in India | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/interest/creative
+   ▲ title-long: 70 chars: Creative & Arts Toys for Kids – Buy Online in India | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/interest/stem
+   ▲ title-long: 69 chars: STEM & Science Toys for Kids – Buy Online in India | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/occasion/birthday-gifts
+   ▲ title-long: 69 chars: Birthday Gifts for Kids – Toys & Gift Ideas Online | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/occasion/return-gifts
+   ▲ title-long: 67 chars: Return Gifts for Kids – Toys & Gift Ideas Online | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/trending/editors-picks
+   ▲ title-long: 72 chars: Editor&#x27;s Picks – Trending Toys for Kids in India | Khilona Junction
+
+200 https://www.khilonajunction.com/explore/trending/trending-today
+   ▲ title-long: 67 chars: Trending Today – Trending Toys for Kids in India | Khilona Junction
+
+200 https://www.khilonajunction.com/pages/privacy
+   ✖ title-duplicate: https://www.khilonajunction.com/policies/privacy-policy
+
+200 https://www.khilonajunction.com/pages/rakhi-sale-premium-toys
+   ▲ title-long: 69 chars: Rakhi Toy Sale 2024 | Premium Indian Toys for Kids - Khilona Junction
+
+200 https://www.khilonajunction.com/pages/refund
+   ✖ title-duplicate: https://www.khilonajunction.com/policies/refund-policy
+
+200 https://www.khilonajunction.com/pages/shipping-policy
+   ✖ title-duplicate: https://www.khilonajunction.com/policies/shipping-policy
+
+200 https://www.khilonajunction.com/policies/privacy-policy
+   ✖ title-duplicate: https://www.khilonajunction.com/pages/privacy
+
+200 https://www.khilonajunction.com/policies/refund-policy
+   ✖ title-duplicate: https://www.khilonajunction.com/pages/refund
+
+200 https://www.khilonajunction.com/policies/shipping-policy
+   ✖ title-duplicate: https://www.khilonajunction.com/pages/shipping-policy
+
+200 https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774
+   ✖ soft-404: expected 404, got 200
+   ✖ title-duplicate: https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774
+   ▲ description-duplicate: https://www.khilonajunction.com/blog/educational-toys-for-kids, https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774
+
+200 https://www.khilonajunction.com/search?q=car
+   ▲ description-short: Search results for "car" at Khilona Junction.
+
+── Summary ──────────────────────────────────────────────
+Pages audited: 119   errors: 10   warnings: 57   info: 1
+    50  title-long
+     8  title-duplicate
+     3  description-short
+     3  description-duplicate
+     2  soft-404
+     1  og-image-missing
+     1  img-alt-empty

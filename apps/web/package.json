@@ -18,7 +18,8 @@
     "clean": "rimraf .next",
     "generate:brand-icons": "node scripts/generate-brand-icons.cjs",
     "seo:validate": "node scripts/seo-validate.mjs",
-    "seo:validate:prod": "node scripts/seo-validate.mjs --base https://www.khilonajunction.com --max 120"
+    "seo:validate:prod": "node scripts/seo-validate.mjs --base https://www.khilonajunction.com --max 120",
+    "catalog:audit": "node scripts/catalog-audit.mjs --api https://api.khilonajunction.com/v1"
   },
   "dependencies": {
     "@cashfreepayments/cashfree-js": "^1.0.7",

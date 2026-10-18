@@ -18,6 +18,7 @@
 import { NextResponse } from 'next/server';
 import { catalogApi } from '@/lib/api';
 import { absoluteUrl } from '@/lib/format';
+import { API_MAX_PAGE_SIZE } from '@/lib/seo/sitemap';
 import type { SearchView } from '@repo/types';
 
 export const revalidate = 3600;
@@ -61,7 +62,7 @@ function buildItem(p: SearchView, taxonomy: Record<string, string>): string | nu
       ${p.brand?.name ? `<g:brand>${escapeXml(p.brand.name)}</g:brand>` : ''}
       ${gtin ? `<g:gtin>${escapeXml(gtin)}</g:gtin>` : ''}
       ${p.mpn ? `<g:mpn>${escapeXml(p.mpn)}</g:mpn>` : ''}
-      ${!gtin && !p.mpn && p.brand?.name ? '<g:identifier_exists>no</g:identifier_exists>' : ''}
+      ${!gtin && !p.mpn ? '<g:identifier_exists>no</g:identifier_exists>' : ''}
       ${googleCategory ? `<g:google_product_category>${escapeXml(googleCategory)}</g:google_product_category>` : ''}
       <g:product_type>${escapeXml(p.category.name)}</g:product_type>
       ${p.ageMin != null && p.ageMax != null ? `<g:custom_label_0>${escapeXml(`age ${p.ageMin}-${p.ageMax}`)}</g:custom_label_0>` : ''}
@@ -70,29 +71,31 @@ function buildItem(p: SearchView, taxonomy: Record<string, string>): string | nu
 
 export async function GET() {
   const items: string[] = [];
-  const limit = 200;
-  const maxPages = 50; // mirrors app/sitemap.ts's cap; raise both together once the catalog exceeds 10,000 active products
+  const limit = API_MAX_PAGE_SIZE;
+  // 5,000 products. Raise it (and expect a longer render) before the catalog gets there.
+  const maxPages = 50;
 
   const taxonomy = await catalogApi
     .getGoogleProductTaxonomy()
     .then((res) => res.data ?? {})
     .catch(() => ({}) as Record<string, string>);
 
-  try {
-    let page = 1;
-    while (page <= maxPages) {
-      const res = await catalogApi.getProducts({ page, limit, sort: 'newest' } as never);
-      const products = res.data ?? [];
-      for (const p of products) {
-        const item = buildItem(p, taxonomy);
-        if (item) items.push(item);
-      }
-      if (products.length < limit) break;
-      page += 1;
+  // Merchant Center treats every successful fetch as the complete catalog, so
+  // a partial or empty feed delists the missing products. Any failure throws
+  // instead: at runtime ISR keeps serving the last good file, and during
+  // `next build` the deploy fails and the previous one stays live — both are
+  // better than publishing a truncated catalog.
+  for (let page = 1; ; page += 1) {
+    if (page > maxPages) {
+      throw new Error(`Merchant feed exceeded ${maxPages} pages of ${limit}; raise maxPages`);
     }
-  } catch {
-    // Serve whatever was collected before the failure rather than a 500 — a
-    // partial feed is more useful to Merchant Center than a hard error.
+    const res = await catalogApi.getProducts({ page, limit, sort: 'newest' } as never);
+    const products = res.data ?? [];
+    for (const p of products) {
+      const item = buildItem(p, taxonomy);
+      if (item) items.push(item);
+    }
+    if (products.length < limit) break;
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

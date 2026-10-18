@@ -20,7 +20,22 @@ import { getSiteUrl } from '@/lib/format';
 import { isThinListing } from '@/lib/seo-engine';
 
 export const PRODUCTS_PER_SITEMAP = 1000;
-const PRODUCT_PAGE_SIZE = 200;
+/**
+ * The API's hard page-size ceiling (`@Max(100)` in apps/api pagination.dto).
+ * Asking for more is a 400, not a clamp — a page size of 200 here once left
+ * the product sitemap and the Merchant feed empty in production for weeks.
+ */
+export const API_MAX_PAGE_SIZE = 100;
+const PRODUCT_PAGE_SIZE = API_MAX_PAGE_SIZE;
+
+/**
+ * During `next build` the API may be unreachable; tolerate that so a deploy
+ * still ships. At runtime a failed fetch must throw instead: ISR then keeps
+ * serving the last good file rather than caching an empty-but-valid one.
+ */
+export function shouldThrowOnFetchError(): boolean {
+  return process.env.NEXT_PHASE !== 'phase-production-build';
+}
 
 export type ChangeFreq = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
@@ -124,6 +139,11 @@ const PLACEHOLDER_PAGE_SLUG = /^new-page-\d+$/;
 /** CMS pages mounted on a first-class route; /pages/<slug> 301s there. */
 const ROUTED_PAGE_SLUGS = new Set(['about']);
 
+/** The canonical policy text lives at /policies/<slug>; a policy-type CMS page is a duplicate. */
+export function isCmsPolicyStub(page: { pageType?: string | null }): boolean {
+  return page.pageType === 'policy';
+}
+
 async function pagesSegment(): Promise<SitemapUrl[]> {
   const [policies, pages] = await Promise.all([
     cmsApi.getPolicies().then((r) => r.data ?? []).catch(() => []),
@@ -136,6 +156,9 @@ async function pagesSegment(): Promise<SitemapUrl[]> {
       // Skip placeholders and pages mounted on a first-class route (/about…),
       // which 301 there from /pages/… and would list a redirect.
       .filter((p) => p.slug && !PLACEHOLDER_PAGE_SLUG.test(p.slug) && !ROUTED_PAGE_SLUGS.has(p.slug.toLowerCase()))
+      // Policy-type CMS pages are stub copies of the /policies/* documents
+      // (confirmed live: /pages/privacy duplicated /policies/privacy-policy).
+      .filter((p) => !isCmsPolicyStub(p))
       .map((p) => entry(`/pages/${p.slug}`, { freq: 'monthly', priority: 0.4, lastmod: p.updatedAt })),
   ];
 }
@@ -282,7 +305,8 @@ export async function productsSegment(chunk: number): Promise<SitemapUrl[]> {
     let items;
     try {
       items = (await catalogApi.getProducts({ page, limit: PRODUCT_PAGE_SIZE } as never)).data ?? [];
-    } catch {
+    } catch (err) {
+      if (shouldThrowOnFetchError()) throw err;
       break;
     }
     for (const p of items) {

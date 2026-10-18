@@ -121,9 +121,25 @@ async function discoverFromSitemap() {
       out.push({ url: src, sitemapError: `child sitemap ${res.status}` });
       continue;
     }
+    const before = out.length;
     for (const m of res.body.matchAll(/<url>[\s\S]*?<loc>([^<]+)<\/loc>/g)) out.push({ url: decode(m[1]), fromSitemap: src });
+    // An empty child is still valid XML, so nothing else notices it: the
+    // product sitemap served 0 URLs in production for weeks this way.
+    if (out.length === before) out.push({ url: src, sitemapError: 'child sitemap lists 0 URLs' });
   }
   return { urls: out };
+}
+
+/** The Merchant feed is valid RSS even with no products, so count the items. */
+async function auditMerchantFeed() {
+  const url = `${BASE}/feed/google-merchant.xml`;
+  const res = await fetchFollow(url);
+  const items = res.status === 200 ? (res.body.match(/<item>/g) ?? []).length : 0;
+  const findings = [];
+  if (res.status !== 200) findings.push({ level: 'ERROR', code: 'merchant-feed', detail: `status ${res.status}` });
+  else if (items === 0) findings.push({ level: 'ERROR', code: 'merchant-feed', detail: 'feed lists 0 items' });
+  else findings.push({ level: 'INFO', code: 'merchant-feed-items', detail: String(items) });
+  return { url, status: res.status, findings };
 }
 
 function sample(urls, max) {
@@ -260,6 +276,7 @@ async function auditPage(entry) {
 
 async function main() {
   let entries;
+  let sitemapErrors = [];
   const explicit = opt('urls', null);
   if (explicit) {
     entries = explicit.split(',').map((u) => ({ url: u.startsWith('http') ? u : `${BASE}${u}` }));
@@ -270,7 +287,7 @@ async function main() {
       process.exit(STRICT ? 1 : 0);
     }
     entries = sample(found.urls.filter((u) => !u.sitemapError), MAX);
-    for (const e of found.urls.filter((u) => u.sitemapError)) console.error(`✖ ${e.url}: ${e.sitemapError}`);
+    sitemapErrors = found.urls.filter((u) => u.sitemapError);
     console.log(`Sitemap: ${found.urls.length} URLs discovered, auditing ${entries.length}`);
   }
 
@@ -280,6 +297,8 @@ async function main() {
   entries.push({ url: `${BASE}/categories/this-slug-does-not-exist-${Date.now()}`, expect404: true });
 
   const results = [];
+  for (const e of sitemapErrors) results.push({ url: e.url, status: 0, findings: [{ level: 'ERROR', code: 'sitemap-error', detail: e.sitemapError }] });
+  if (!explicit) results.push(await auditMerchantFeed());
   const concurrency = 6;
   let i = 0;
   await Promise.all(

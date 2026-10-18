@@ -1,0 +1,3077 @@
+{
+  "base": "https://www.khilonajunction.com",
+  "generatedAt": "2026-10-18T06:40:56.713Z",
+  "counts": {
+    "ERROR": 10,
+    "WARN": 57,
+    "INFO": 1
+  },
+  "results": [
+    {
+      "url": "https://www.khilonajunction.com/",
+      "status": 200,
+      "title": "Khilona Junction | Premium Toys for Every Age",
+      "description": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India. Shop by age, brand, and collection.",
+      "robots": "",
+      "canonical": "https://www.khilonajunction.com",
+      "h1": [
+        "Khilona Junction — Premium Toys for Every Age"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 111,
+      "internalLinks": 148,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "og-image-missing"
+        },
+        {
+          "level": "INFO",
+          "code": "img-alt-empty",
+          "detail": "12 of 111"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/about",
+      "status": 200,
+      "title": "About Us | Khilona Junction",
+      "description": "About U Welcome to Khilona Junctionn The Station of Your Happine Welcome to Khilona Junction , an online de tination for toy and play product for every age…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/about",
+      "h1": [
+        "About Us"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 54,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog",
+      "status": 200,
+      "title": "Blog | Khilona Junction",
+      "description": "Tips, guides, and news from the world of toys at Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog",
+      "h1": [
+        "Journal from the Junction"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 14,
+      "internalLinks": 65,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/best-hindu-god-soft-toys-online-india",
+      "status": 200,
+      "title": "Best Hindu God Soft Toys to Buy Online in India | Khilona Junction",
+      "description": "Looking for Hindu god soft toys? Explore Bal Gopal, Radha Krishna, Hanuman and Narasimha plush toys, plus tips to buy the right one online in India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/best-hindu-god-soft-toys-online-india",
+      "h1": [
+        "Best Hindu God Soft Toys to Buy Online in India"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "66 chars: Best Hindu God Soft Toys to Buy Online in India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/best-outside-toys-for-children",
+      "status": 200,
+      "title": "Best Outside Toys for Children – Fun Outdoor Picks | Khilona Junction",
+      "description": "Discover the best outside toys for children, from scooters to blasters and sports sets, perfect for active, fun-filled outdoor play.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/best-outside-toys-for-children",
+      "h1": [
+        "What Are the Best Outside Toys for Children?"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 9,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "69 chars: Best Outside Toys for Children – Fun Outdoor Picks | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/best-rc-cars-for-a-soon-to-be-4-year-old",
+      "status": 200,
+      "title": "Best RC Cars for a Soon-to-Be 4 Year Old | Khilona Junction",
+      "description": "Looking for the best RC cars for a 4 year old? Explore remote control cars, monster trucks, and light-up models perfect for young kids.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/best-rc-cars-for-a-soon-to-be-4-year-old",
+      "h1": [
+        "Best RC Cars for a Soon-to-Be 4 Year Old"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/best-remote-control-cars-under-1000-for-kids",
+      "status": 200,
+      "title": "Best Remote Control Cars Under ₹1000: Top Picks for Kids | Khilona Junction",
+      "description": "Looking for the best remote control cars under ₹1000? Compare smoke RC cars, racing cars, sport cars and LED light cars, plus tips to buy the right one.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/best-remote-control-cars-under-1000-for-kids",
+      "h1": [
+        "Best Remote Control Cars Under ₹1000: Top Picks for Kids"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "75 chars: Best Remote Control Cars Under ₹1000: Top Picks for Kids | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/best-teddy-bears-for-babies",
+      "status": 200,
+      "title": "The Best Teddy Bears for Babies: A Simple Buying Guide | Khilona Junction",
+      "description": "Looking for the best teddy bears for babies? Learn how to pick a soft, safe bear, from a 2 feet teddy bear to a teddy bear with bow.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/best-teddy-bears-for-babies",
+      "h1": [
+        "The Best Teddy Bears for Babies"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "73 chars: The Best Teddy Bears for Babies: A Simple Buying Guide | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/bringing-gokul-home-why-festive-toys-make-krishna-janmashtami-magical-for-kids",
+      "status": 200,
+      "title": "Krishna Janmashtami Toys for Kids: Plush Dolls, Wooden Sets & DIY Kits | Khilona Junction",
+      "description": "Discover engaging Janmashtami toys for kids, from soft Little Krishna plushies and wooden Gokul play sets to DIY jhulas. Bring festival stories to life through",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/bringing-gokul-home-why-festive-toys-make-krishna-janmashtami-magical-for-kids",
+      "h1": [
+        "Bringing Gokul Home: Why Festive Toys Make Krishna Janmashtami Magical for Kids"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "89 chars: Krishna Janmashtami Toys for Kids: Plush Dolls, Wooden Sets & DIY Kits | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/diwali-gifts-toys-for-kids",
+      "status": 200,
+      "title": "Diwali Gifts Toys for Kids: 10 Fun Ideas They Will Love | Khilona Junction",
+      "description": "Looking for Diwali gifts toys for kids? Here are 10 fun toy ideas, from die-cast cars and RC toys to soft toys and DIY craft kits.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/diwali-gifts-toys-for-kids",
+      "h1": [
+        "Diwali Gifts Toys for Kids: 10 Fun Ideas They Will Love"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "74 chars: Diwali Gifts Toys for Kids: 10 Fun Ideas They Will Love | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/educational-toys-for-kids",
+      "status": 200,
+      "title": "Educational Toys for Kids: How to Choose Toys That Make Learning Fun | Khilona Junction Blog",
+      "description": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/educational-toys-for-kids",
+      "h1": [
+        "Educational Toys for Kids: How to Choose Toys That Make Learning Fun"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 5,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "92 chars: Educational Toys for Kids: How to Choose Toys That Make Learning Fun | Khilona Junction Blog"
+        },
+        {
+          "level": "WARN",
+          "code": "description-duplicate",
+          "detail": "https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774, https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/navigating-the-world-of-imported-toys-a-premium-guide-for-indian-parents",
+      "status": 200,
+      "title": "Premium Imported Toys in India: A Parent&#x27;s Guide to Safety & Quality | Khilona Junction",
+      "description": "Looking for the best international toy brands in India? Read our expert guide on choosing safe, authentic, and educational premium imported toys for your child.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/navigating-the-world-of-imported-toys-a-premium-guide-for-indian-parents",
+      "h1": [
+        "Navigating the World of Imported Toys: A Premium Guide for Indian Parents"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "92 chars: Premium Imported Toys in India: A Parent&#x27;s Guide to Safety & Quality | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/navratri-dussehra-toy-gifts-for-kids-india",
+      "status": 200,
+      "title": "Navratri & Dussehra Toy Gifts for Kids Across India | Khilona Junction",
+      "description": "Looking for Navratri and Dussehra gifts for kids? Explore easy toy gift ideas for babies and young car lovers, with delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/navratri-dussehra-toy-gifts-for-kids-india",
+      "h1": [
+        "Navratri and Dussehra Toy Gifts for Kids Across India"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "70 chars: Navratri & Dussehra Toy Gifts for Kids Across India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/blog/which-are-the-best-kitchen-sets-for-kids-in-india",
+      "status": 200,
+      "title": "Which Are the Best Kitchen Sets for Kids in India? | Khilona Junction",
+      "description": "Looking for the best kitchen sets for kids in India? Explore kids play kitchen set and kitchen set for kids girls with useful buying tips.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/blog/which-are-the-best-kitchen-sets-for-kids-in-india",
+      "h1": [
+        "Which Are the Best Kitchen Sets for Kids in India?"
+      ],
+      "jsonLdBlocks": 2,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "images": 4,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "69 chars: Which Are the Best Kitchen Sets for Kids in India? | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/brands",
+      "status": 200,
+      "title": "Toy Brands – Shop Kids Toys by Brand | Khilona Junction",
+      "description": "Shop genuine toys from the brands stocked at Khilona Junction, with quality checks and fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/brands",
+      "h1": [
+        "Brands"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 9,
+      "internalLinks": 79,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/brands/generic",
+      "status": 200,
+      "title": "Generic Toys Online in India | Khilona Junction",
+      "description": "Shop genuine Generic toys at Khilona Junction — 20 products. Quality-checked products with fast delivery across India and easy returns.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/brands/generic",
+      "h1": [
+        "Generic Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "Brand",
+        "BreadcrumbList"
+      ],
+      "images": 23,
+      "internalLinks": 76,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories",
+      "status": 200,
+      "title": "Toy Categories – Shop Kids Toys by Type | Khilona Junction",
+      "description": "Browse every toy category at Khilona Junction: educational, diecast, remote control, soft toys, puzzles, outdoor play and more, delivered across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories",
+      "h1": [
+        "Categories"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 17,
+      "internalLinks": 70,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/arts-crafts",
+      "status": 200,
+      "title": "Arts & Crafts Toys for Kids Online | Khilona Junction",
+      "description": "Buy kids arts and crafts kits online in India. Explore colouring kits, DIY craft sets, and drawing toys for children at Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/arts-crafts",
+      "h1": [
+        "Arts & Crafts"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 19,
+      "internalLinks": 87,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/arts-crafts/clay-modeling",
+      "status": 200,
+      "title": "Clay & Modeling – Buy Online | Arts & Crafts | Khilona Junction",
+      "description": "Shop Clay & Modeling in our Arts & Crafts range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/arts-crafts/clay-modeling",
+      "h1": [
+        "Clay & Modeling"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 78,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/arts-crafts/diy-kits",
+      "status": 200,
+      "title": "DIY kits – Buy Online | Arts & Crafts | Khilona Junction",
+      "description": "Shop DIY kits in our Arts & Crafts range at Khilona Junction — 5 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/arts-crafts/diy-kits",
+      "h1": [
+        "DIY kits"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 8,
+      "internalLinks": 79,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/arts-crafts/drawing-coloring",
+      "status": 200,
+      "title": "Drawing & Coloring – Buy Online | Arts & Crafts | Khilona Junction",
+      "description": "Shop Drawing & Coloring in our Arts & Crafts range at Khilona Junction — 7 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/arts-crafts/drawing-coloring",
+      "h1": [
+        "Drawing & Coloring"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 10,
+      "internalLinks": 81,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "66 chars: Drawing & Coloring – Buy Online | Arts & Crafts | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/baby-toddler",
+      "status": 200,
+      "title": "Buy Baby & Toddler Toys Online | Khilona Junction",
+      "description": "Shop safe and engaging baby toys online. Explore rattles, teethers, sensory toys, and activity sets for early development at Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/baby-toddler",
+      "h1": [
+        "Baby & Toddler"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 23,
+      "internalLinks": 93,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/baby-toddler/baby-musical-lighting-toys",
+      "status": 200,
+      "title": "Baby Musical&Lighting Toys – Buy Online | Baby & Toddler | Khilona Junction",
+      "description": "Shop Baby Musical&Lighting Toys in our Baby & Toddler range at Khilona Junction — 10 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/baby-toddler/baby-musical-lighting-toys",
+      "h1": [
+        "Baby Musical&Lighting Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 13,
+      "internalLinks": 87,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "75 chars: Baby Musical&Lighting Toys – Buy Online | Baby & Toddler | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/baby-toddler/baby-rattles-toys",
+      "status": 200,
+      "title": "Baby Rattles Toys – Buy Online | Baby & Toddler | Khilona Junction",
+      "description": "Shop Baby Rattles Toys in our Baby & Toddler range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/baby-toddler/baby-rattles-toys",
+      "h1": [
+        "Baby Rattles Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 80,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "66 chars: Baby Rattles Toys – Buy Online | Baby & Toddler | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/baby-toddler/bath-toys",
+      "status": 200,
+      "title": "Bath Toys – Buy Online | Baby & Toddler | Khilona Junction",
+      "description": "Shop Bath Toys in our Baby & Toddler range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/baby-toddler/bath-toys",
+      "h1": [
+        "Bath Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 80,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/barbie-dolls",
+      "status": 200,
+      "title": "Barbie Doll for Girls | Cute Dolls & Play Sets | Khilona Junction",
+      "description": "Shop Barbie Doll for Girls with cute outfits, stylish looks and fun play sets. Perfect for pretend play and creative fun.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/barbie-dolls",
+      "h1": [
+        "Barbie Dolls"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 8,
+      "internalLinks": 75,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/barbie-dolls/dolls",
+      "status": 200,
+      "title": "Dolls – Buy Online | Barbie Dolls | Khilona Junction",
+      "description": "Shop Dolls in our Barbie Dolls range at Khilona Junction — 5 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/barbie-dolls/dolls",
+      "h1": [
+        "Dolls"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 8,
+      "internalLinks": 76,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/building-construction",
+      "status": 200,
+      "title": "Building & Construction Toys Online | Khilona Junction",
+      "description": "Buy building blocks, magnetic sets and construction toys for kids at Khilona Junction. Boost your child&#x27;s creativity and motor skills with free shipping.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/building-construction",
+      "h1": [
+        "Building & Construction"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 14,
+      "internalLinks": 84,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/building-construction/classic-blocks",
+      "status": 200,
+      "title": "Classic Blocks – Buy Online | Building & Construction | Khilona Junction",
+      "description": "Shop Classic Blocks in our Building & Construction range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/building-construction/classic-blocks",
+      "h1": [
+        "Classic Blocks"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 79,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "72 chars: Classic Blocks – Buy Online | Building & Construction | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/building-construction/magnetic-blocks",
+      "status": 200,
+      "title": "Magnetic Blocks – Buy Online | Building & Construction | Khilona Junction",
+      "description": "Shop Magnetic Blocks in our Building & Construction range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/building-construction/magnetic-blocks",
+      "h1": [
+        "Magnetic Blocks"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 78,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "73 chars: Magnetic Blocks – Buy Online | Building & Construction | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/building-construction/vehicle-building-sets",
+      "status": 200,
+      "title": "Vehicle Building Sets – Buy Online | Building & Construction | Khilona Junction",
+      "description": "Shop Vehicle Building Sets in our Building & Construction range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/building-construction/vehicle-building-sets",
+      "h1": [
+        "Vehicle Building Sets"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 78,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "79 chars: Vehicle Building Sets – Buy Online | Building & Construction | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/collectibles",
+      "status": 200,
+      "title": "Collectible Toys & Action Figures Online | Khilona Junction",
+      "description": "Shop premium collectible toys, model cars, and character figures at Khilona Junction. Perfect for kids, hobbyists, and collectors. Enjoy fast delivery in India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/collectibles",
+      "h1": [
+        "Collectible Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 12,
+      "internalLinks": 77,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/diecast",
+      "status": 200,
+      "title": "Die-Cast Cars, Bikes, Buses & Trucks Online | Khilona Junction",
+      "description": "Buy diecast cars, bikes, buses, and trucks online at Khilona Junction. Explore a wide range of stylish diecast toys for children and collectors at great prices.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/diecast",
+      "h1": [
+        "Diecast Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 37,
+      "internalLinks": 108,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/diecast/1-24-diecast",
+      "status": 200,
+      "title": "1 : 24 Diecast – Buy Online | Diecast Toys | Khilona Junction",
+      "description": "Shop 1 : 24 Diecast in our Diecast Toys range at Khilona Junction — 10 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/diecast/1-24-diecast",
+      "h1": [
+        "1 : 24 Diecast"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 13,
+      "internalLinks": 90,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/diecast/1-32-diecast",
+      "status": 200,
+      "title": "1 : 32 Diecast – Buy Online | Diecast Toys | Khilona Junction",
+      "description": "Shop 1 : 32 Diecast in our Diecast Toys range at Khilona Junction — 12 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/diecast/1-32-diecast",
+      "h1": [
+        "1 : 32 Diecast"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 15,
+      "internalLinks": 92,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/diecast/die-cast-trucks",
+      "status": 200,
+      "title": "Die-Cast Trucks – Buy Online | Diecast Toys | Khilona Junction",
+      "description": "Shop Die-Cast Trucks in our Diecast Toys range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/diecast/die-cast-trucks",
+      "h1": [
+        "Die-Cast Trucks"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 84,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/educational-learning",
+      "status": 200,
+      "title": "Educational & Learning Toys for Kids | Fun Learning Toys | Khilona Junction",
+      "description": "Shop educational & learning toys for kids that make play more engaging and meaningful. Explore puzzles, activity toys, building sets, and creative learning…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/educational-learning",
+      "h1": [
+        "Educational & Learning"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 32,
+      "internalLinks": 101,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "75 chars: Educational & Learning Toys for Kids | Fun Learning Toys | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/educational-learning/educational-toys",
+      "status": 200,
+      "title": "Educational Toys – Buy Online | Educational & Learning | Khilona Junction",
+      "description": "Shop Educational Toys in our Educational & Learning range at Khilona Junction — 11 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/educational-learning/educational-toys",
+      "h1": [
+        "Educational Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 14,
+      "internalLinks": 86,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "73 chars: Educational Toys – Buy Online | Educational & Learning | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/educational-learning/learning-board-puzzle",
+      "status": 200,
+      "title": "Learning Board Puzzle – Buy Online | Educational & Learning | Khilona Junction",
+      "description": "Shop Learning Board Puzzle in our Educational & Learning range at Khilona Junction — 15 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/educational-learning/learning-board-puzzle",
+      "h1": [
+        "Learning Board Puzzle"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 18,
+      "internalLinks": 89,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "78 chars: Learning Board Puzzle – Buy Online | Educational & Learning | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/musical-toy",
+      "status": 200,
+      "title": "Buy Musical Toys Online | Khilona Junction",
+      "description": "You can purchase a wide variety of musical toys from us. Toy Junction offers musical toys suitable for all ages, contact us today.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/musical-toy",
+      "h1": [
+        "Musical Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 29,
+      "internalLinks": 99,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/musical-toy/interactive-musical-toys",
+      "status": 200,
+      "title": "Interactive Musical Toys – Buy Online | Musical Toys | Khilona Junction",
+      "description": "Shop Interactive Musical Toys in our Musical Toys range at Khilona Junction — 14 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/musical-toy/interactive-musical-toys",
+      "h1": [
+        "Interactive Musical Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 17,
+      "internalLinks": 91,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "71 chars: Interactive Musical Toys – Buy Online | Musical Toys | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/musical-toy/toy-guitar",
+      "status": 200,
+      "title": "Toy Guitar – Buy Online | Musical Toys | Khilona Junction",
+      "description": "Shop Toy Guitar in our Musical Toys range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/musical-toy/toy-guitar",
+      "h1": [
+        "Toy Guitar"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 80,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/musical-toy/toy-piano",
+      "status": 200,
+      "title": "Toy Piano – Buy Online | Musical Toys | Khilona Junction",
+      "description": "Shop Toy Piano in our Musical Toys range at Khilona Junction — 5 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/musical-toy/toy-piano",
+      "h1": [
+        "Toy Piano"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 8,
+      "internalLinks": 81,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/musical-toy/xylophone",
+      "status": 200,
+      "title": "Xylophone – Buy Online | Musical Toys | Khilona Junction",
+      "description": "Shop Xylophone in our Musical Toys range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/musical-toy/xylophone",
+      "h1": [
+        "Xylophone"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 79,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports",
+      "status": 200,
+      "title": "Buy Kids Outdoor & Sports Toys Online | Khilona Junction",
+      "description": "Shop premium outdoor toys, garden games, and sports sets for kids at Khilona Junction. Encourage active play with our range of fun outdoor activities.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports",
+      "h1": [
+        "Outdoor & Sports"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 37,
+      "internalLinks": 109,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports/bikes-tricycles",
+      "status": 200,
+      "title": "Bikes & Tricycles – Buy Online | Outdoor & Sports | Khilona Junction",
+      "description": "Shop Bikes & Tricycles in our Outdoor & Sports range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports/bikes-tricycles",
+      "h1": [
+        "Bikes & Tricycles"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 84,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "68 chars: Bikes & Tricycles – Buy Online | Outdoor & Sports | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports/kids-ride-on-toys",
+      "status": 200,
+      "title": "Kids Ride-On Toys – Buy Online | Outdoor & Sports | Khilona Junction",
+      "description": "Shop Kids Ride-On Toys in our Outdoor & Sports range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports/kids-ride-on-toys",
+      "h1": [
+        "Kids Ride-On Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 83,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "68 chars: Kids Ride-On Toys – Buy Online | Outdoor & Sports | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports/kids-scooters-scooty",
+      "status": 200,
+      "title": "Kids Scooters & Scooty – Buy Online | Outdoor & Sports | Khilona Junction",
+      "description": "Shop Kids Scooters & Scooty in our Outdoor & Sports range at Khilona Junction — 8 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports/kids-scooters-scooty",
+      "h1": [
+        "Kids Scooters & Scooty"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 88,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "73 chars: Kids Scooters & Scooty – Buy Online | Outdoor & Sports | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports/slides-kids",
+      "status": 200,
+      "title": "Slides for kids – Buy Online | Outdoor & Sports | Khilona Junction",
+      "description": "Shop Slides for kids in our Outdoor & Sports range at Khilona Junction — 9 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports/slides-kids",
+      "h1": [
+        "Slides for kids"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 12,
+      "internalLinks": 89,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "66 chars: Slides for kids – Buy Online | Outdoor & Sports | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports/sports-toys",
+      "status": 200,
+      "title": "Sports Toys – Buy Online | Outdoor & Sports | Khilona Junction",
+      "description": "Shop Sports Toys in our Outdoor & Sports range at Khilona Junction — 6 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports/sports-toys",
+      "h1": [
+        "Sports Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 9,
+      "internalLinks": 87,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/outdoor-sports/toy-guns-blasters",
+      "status": 200,
+      "title": "Toy Guns & Blasters – Buy Online | Outdoor & Sports | Khilona Junction",
+      "description": "Shop Toy Guns & Blasters in our Outdoor & Sports range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/outdoor-sports/toy-guns-blasters",
+      "h1": [
+        "Toy Guns & Blasters"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 84,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "70 chars: Toy Guns & Blasters – Buy Online | Outdoor & Sports | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/plush-soft-toys",
+      "status": 200,
+      "title": "Buy Soft Toys & Plush Toys Online | Khilona Junction",
+      "description": "Shop cute, cuddly soft toys and plushies for kids at Khilona Junction. Find the perfect huggable companion and gifts for your little ones today.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/plush-soft-toys",
+      "h1": [
+        "Plush / Soft Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 43,
+      "internalLinks": 112,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/plush-soft-toys/animals-soft-toys",
+      "status": 200,
+      "title": "Animals Soft Toys – Buy Online | Plush / Soft Toys | Khilona Junction",
+      "description": "Shop Animals Soft Toys in our Plush / Soft Toys range at Khilona Junction — 18 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/plush-soft-toys/animals-soft-toys",
+      "h1": [
+        "Animals Soft Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 21,
+      "internalLinks": 94,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "69 chars: Animals Soft Toys – Buy Online | Plush / Soft Toys | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/plush-soft-toys/cartoon-character-toys",
+      "status": 200,
+      "title": "Cartoon & Character Toys – Buy Online | Plush / Soft Toys | Khilona Junction",
+      "description": "Shop Cartoon & Character Toys in our Plush / Soft Toys range at Khilona Junction — 8 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/plush-soft-toys/cartoon-character-toys",
+      "h1": [
+        "Cartoon & Character Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 84,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "76 chars: Cartoon & Character Toys – Buy Online | Plush / Soft Toys | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/plush-soft-toys/dolls-plush-dolls",
+      "status": 200,
+      "title": "Dolls & Plush Dolls – Buy Online | Plush / Soft Toys | Khilona Junction",
+      "description": "Shop Dolls & Plush Dolls in our Plush / Soft Toys range at Khilona Junction — 8 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/plush-soft-toys/dolls-plush-dolls",
+      "h1": [
+        "Dolls & Plush Dolls"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 84,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "71 chars: Dolls & Plush Dolls – Buy Online | Plush / Soft Toys | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/plush-soft-toys/teddy-bears",
+      "status": 200,
+      "title": "Teddy Bears – Buy Online | Plush / Soft Toys | Khilona Junction",
+      "description": "Shop Teddy Bears in our Plush / Soft Toys range at Khilona Junction — 9 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/plush-soft-toys/teddy-bears",
+      "h1": [
+        "Teddy Bears"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 12,
+      "internalLinks": 85,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/puzzles-games",
+      "status": 200,
+      "title": "Buy Puzzles & Board Games Online | Khilona Junction",
+      "description": "Shop premium puzzles and board games for all ages at Khilona Junction. Enjoy fast delivery across India on top-quality educational toys.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/puzzles-games",
+      "h1": [
+        "Puzzles & Games"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 19,
+      "internalLinks": 89,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/puzzles-games/board-games",
+      "status": 200,
+      "title": "Board Games – Buy Online | Puzzles & Games | Khilona Junction",
+      "description": "Shop Board Games in our Puzzles & Games range at Khilona Junction — 6 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/puzzles-games/board-games",
+      "h1": [
+        "Board Games"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 9,
+      "internalLinks": 83,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/puzzles-games/brain-teasers",
+      "status": 200,
+      "title": "Brain Teasers – Buy Online | Puzzles & Games | Khilona Junction",
+      "description": "Shop Brain Teasers in our Puzzles & Games range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/puzzles-games/brain-teasers",
+      "h1": [
+        "Brain Teasers"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 79,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/puzzles-games/cards",
+      "status": 200,
+      "title": "Cards – Buy Online | Puzzles & Games | Khilona Junction",
+      "description": "Shop Cards in our Puzzles & Games range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/puzzles-games/cards",
+      "h1": [
+        "Cards"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 79,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/puzzles-games/toddler-toys",
+      "status": 200,
+      "title": "Toddler Toys – Buy Online | Puzzles & Games | Khilona Junction",
+      "description": "Shop Toddler Toys in our Puzzles & Games range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/puzzles-games/toddler-toys",
+      "h1": [
+        "Toddler Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 80,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc",
+      "status": 200,
+      "title": "Remote Control (RC) Toys Online in India | Khilona Junction",
+      "description": "Buy remote control toys for kids online. Explore our premium collection of RC cars, trucks, bikes, and boats at Khilona Junction. Fast delivery in India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc",
+      "h1": [
+        "Remote Control (RC)"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 43,
+      "internalLinks": 116,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/non-remote-vehicles",
+      "status": 200,
+      "title": "Non-Remote Vehicles – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Non-Remote Vehicles in our Remote Control (RC) range at Khilona Junction — 6 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/non-remote-vehicles",
+      "h1": [
+        "Non-Remote Vehicles"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 9,
+      "internalLinks": 90,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "73 chars: Non-Remote Vehicles – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-animals",
+      "status": 200,
+      "title": "Remote control animals – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote control animals in our Remote Control (RC) range at Khilona Junction — 5 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-animals",
+      "h1": [
+        "Remote control animals"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 8,
+      "internalLinks": 89,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "76 chars: Remote control animals – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-cars",
+      "status": 200,
+      "title": "Remote Control Cars – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote Control Cars in our Remote Control (RC) range at Khilona Junction — 6 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-cars",
+      "h1": [
+        "Remote Control Cars"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 9,
+      "internalLinks": 90,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "73 chars: Remote Control Cars – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-flying-toy",
+      "status": 200,
+      "title": "Remote Control Flying Toy – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote Control Flying Toy in our Remote Control (RC) range at Khilona Junction — 10 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-flying-toy",
+      "h1": [
+        "Remote Control Flying Toy"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 13,
+      "internalLinks": 94,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "79 chars: Remote Control Flying Toy – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-racing-car",
+      "status": 200,
+      "title": "Remote Control Racing Car – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote Control Racing Car in our Remote Control (RC) range at Khilona Junction — 7 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-racing-car",
+      "h1": [
+        "Remote Control Racing Car"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 10,
+      "internalLinks": 92,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "79 chars: Remote Control Racing Car – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-robots",
+      "status": 200,
+      "title": "Remote Control Robots – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote Control Robots in our Remote Control (RC) range at Khilona Junction — 8 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-robots",
+      "h1": [
+        "Remote Control Robots"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 92,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "75 chars: Remote Control Robots – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-stunt-car",
+      "status": 200,
+      "title": "Remote Control Stunt Car – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote Control Stunt Car in our Remote Control (RC) range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-stunt-car",
+      "h1": [
+        "Remote Control Stunt Car"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 88,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "78 chars: Remote Control Stunt Car – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-vehicles",
+      "status": 200,
+      "title": "Remote Control Vehicles – Buy Online | Remote Control (RC) | Khilona Junction",
+      "description": "Shop Remote Control Vehicles in our Remote Control (RC) range at Khilona Junction — 10 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/remote-control-rc/remote-control-vehicles",
+      "h1": [
+        "Remote Control Vehicles"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 13,
+      "internalLinks": 94,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "77 chars: Remote Control Vehicles – Buy Online | Remote Control (RC) | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/role-pretend-play",
+      "status": 200,
+      "title": "Role & Pretend Play Toys for Kids | Khilona Junction",
+      "description": "Make-believe play more fun with role play toys, doctor sets, kitchen sets, tool kits and dress-up toys. Find fun pretend play options for kids at Khilona…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/role-pretend-play",
+      "h1": [
+        "Role & Pretend Play"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 31,
+      "internalLinks": 103,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/role-pretend-play/action-figures-playsets",
+      "status": 200,
+      "title": "Action Figures & Playsets – Buy Online | Role & Pretend Play | Khilona Junction",
+      "description": "Shop Action Figures & Playsets in our Role & Pretend Play range at Khilona Junction — 9 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/role-pretend-play/action-figures-playsets",
+      "h1": [
+        "Action Figures & Playsets"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 12,
+      "internalLinks": 88,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "79 chars: Action Figures & Playsets – Buy Online | Role & Pretend Play | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/role-pretend-play/beauty-sets",
+      "status": 200,
+      "title": "Beauty Sets – Buy Online | Role & Pretend Play | Khilona Junction",
+      "description": "Shop Beauty Sets in our Role & Pretend Play range at Khilona Junction — 4 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/role-pretend-play/beauty-sets",
+      "h1": [
+        "Beauty Sets"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 7,
+      "internalLinks": 84,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/role-pretend-play/doctor-play-sets",
+      "status": 200,
+      "title": "Doctor Play Sets – Buy Online | Role & Pretend Play | Khilona Junction",
+      "description": "Shop Doctor Play Sets in our Role & Pretend Play range at Khilona Junction — 5 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/role-pretend-play/doctor-play-sets",
+      "h1": [
+        "Doctor Play Sets"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 8,
+      "internalLinks": 83,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "70 chars: Doctor Play Sets – Buy Online | Role & Pretend Play | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/role-pretend-play/kitchen-sets",
+      "status": 200,
+      "title": "Kitchen Sets – Buy Online | Role & Pretend Play | Khilona Junction",
+      "description": "Shop Kitchen Sets in our Role & Pretend Play range at Khilona Junction — 6 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/role-pretend-play/kitchen-sets",
+      "h1": [
+        "Kitchen Sets"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 9,
+      "internalLinks": 84,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "66 chars: Kitchen Sets – Buy Online | Role & Pretend Play | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/role-pretend-play/role-play",
+      "status": 200,
+      "title": "Role Play – Buy Online | Role & Pretend Play | Khilona Junction",
+      "description": "Shop Role Play in our Role & Pretend Play range at Khilona Junction — 3 products. Quality toys for kids with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/role-pretend-play/role-play",
+      "h1": [
+        "Role Play"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 6,
+      "internalLinks": 82,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/stem-toys",
+      "status": 200,
+      "title": "STEM Toys for Kids: Science & Maths Learning Toys Online | Khilona Junction",
+      "description": "Shop premium STEM toys online at Khilona Junction. Explore educational science, technology, engineering, and maths toys to boost your child&#x27;s learning.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/categories/stem-toys",
+      "h1": [
+        "STEM Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 78,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "75 chars: STEM Toys for Kids: Science & Maths Learning Toys Online | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774",
+      "status": 200,
+      "title": "Page Not Found | Khilona Junction",
+      "description": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
+      "robots": "noindex, nofollow",
+      "canonical": null,
+      "h1": [],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 56,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "soft-404",
+          "detail": "expected 404, got 200"
+        },
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774"
+        },
+        {
+          "level": "WARN",
+          "code": "description-duplicate",
+          "detail": "https://www.khilonajunction.com/blog/educational-toys-for-kids, https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/collections",
+      "status": 200,
+      "title": "Toy Collections – Best Sellers, New Arrivals & Gift Ideas | Khilona Junction",
+      "description": "Curated toy collections at Khilona Junction: best sellers, new arrivals, gift ideas and budget picks for kids across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/collections",
+      "h1": [
+        "Collections"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 9,
+      "internalLinks": 54,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "76 chars: Toy Collections – Best Sellers, New Arrivals & Gift Ideas | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/collections/best-sellers",
+      "status": 200,
+      "title": "Best Sellers | Toys for Kids | Khilona Junction",
+      "description": "Best Sellers curated collection",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/collections/best-sellers",
+      "h1": [
+        "Best Sellers"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BreadcrumbList",
+        "ListItem",
+        "CollectionPage",
+        "ItemList"
+      ],
+      "images": 16,
+      "internalLinks": 62,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "description-short",
+          "detail": "Best Sellers curated collection"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/collections/new-arrivals",
+      "status": 200,
+      "title": "New Arrivals | Toys for Kids | Khilona Junction",
+      "description": "New Arrivals curated collection",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/collections/new-arrivals",
+      "h1": [
+        "New Arrivals"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BreadcrumbList",
+        "ListItem",
+        "CollectionPage",
+        "ItemList"
+      ],
+      "images": 22,
+      "internalLinks": 68,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "description-short",
+          "detail": "New Arrivals curated collection"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/collections/offers",
+      "status": 200,
+      "title": "Offers & Deals | Toys for Kids | Khilona Junction",
+      "description": "Every toy currently discounted by 20% or more at Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/collections/offers",
+      "h1": [
+        "Offers & Deals"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BreadcrumbList",
+        "ListItem",
+        "CollectionPage",
+        "ItemList"
+      ],
+      "images": 63,
+      "internalLinks": 109,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/collections/remote-control-rc-toys",
+      "status": 200,
+      "title": "Remote Control (RC) Toys | Toys for Kids | Khilona Junction",
+      "description": "Shop the Remote Control (RC) Toys collection at Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/collections/remote-control-rc-toys",
+      "h1": [
+        "Remote Control (RC) Toys"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "BreadcrumbList",
+        "ListItem",
+        "CollectionPage",
+        "ItemList"
+      ],
+      "images": 8,
+      "internalLinks": 54,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/contact",
+      "status": 200,
+      "title": "Contact Us | Khilona Junction",
+      "description": "Contact Khilona Junction — email, phone, office address, and a secure message form for order and product support.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/contact",
+      "h1": [
+        "Contact us"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 55,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore",
+      "status": 200,
+      "title": "Explore Toys by Age, Interest, Occasion & Budget | Khilona Junction",
+      "description": "Find the right toy fast: browse Khilona Junction by age group, interest, occasion or budget, with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore",
+      "h1": [
+        "Explore"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 65,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "67 chars: Explore Toys by Age, Interest, Occasion & Budget | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/0-12-months",
+      "status": 200,
+      "title": "Toys for 0–12 Months – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for 0–12 Months — 15 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/0-12-months",
+      "h1": [
+        "0–12 Months"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/1-3-years",
+      "status": 200,
+      "title": "Toys for 1–3 Years – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for 1–3 Years — 21 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/1-3-years",
+      "h1": [
+        "1–3 Years"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/13-18-years",
+      "status": 200,
+      "title": "Toys for Teenagers – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for Teenagers — 17 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/13-18-years",
+      "h1": [
+        "Teenagers"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/3-5-years",
+      "status": 200,
+      "title": "Toys for 3–5 Years – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for 3–5 Years — 68 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/3-5-years",
+      "h1": [
+        "3–5 Years"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/5-8-years",
+      "status": 200,
+      "title": "Toys for 5–8 Years – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for 5–8 Years — 82 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/5-8-years",
+      "h1": [
+        "5–8 Years"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/8-12-years",
+      "status": 200,
+      "title": "Toys for 8–12 Years – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for 8–12 Years — 52 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/8-12-years",
+      "h1": [
+        "8–12 Years"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/age/adults",
+      "status": 200,
+      "title": "Toys for Adults & Collectibles – Buy Online in India | Khilona Junction",
+      "description": "Age-appropriate toys for Adults & Collectibles — 10 products. Safe, developmentally matched picks with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/age/adults",
+      "h1": [
+        "Adults & Collectibles"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "71 chars: Toys for Adults & Collectibles – Buy Online in India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/budget/300-499",
+      "status": 200,
+      "title": "Toys Priced ₹300 – ₹499 – Kids Toys by Budget | Khilona Junction",
+      "description": "Great kids&#x27; toys priced ₹300 – ₹499 — 100 products. Quality-checked picks at every budget with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/budget/300-499",
+      "h1": [
+        "₹300 – ₹499"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 59,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/budget/500-999",
+      "status": 200,
+      "title": "Toys Priced ₹500 – ₹999 – Kids Toys by Budget | Khilona Junction",
+      "description": "Great kids&#x27; toys priced ₹500 – ₹999 — 76 products. Quality-checked picks at every budget with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/budget/500-999",
+      "h1": [
+        "₹500 – ₹999"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 59,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/budget/under-299",
+      "status": 200,
+      "title": "Toys Under ₹299 – Best Kids Toys Under ₹299 | Khilona Junction",
+      "description": "Great kids&#x27; toys under ₹299 — 62 products. Quality-checked picks at every budget with fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/budget/under-299",
+      "h1": [
+        "Under ₹299"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 59,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/gift-finder",
+      "status": 200,
+      "title": "AI Gift Finder | Khilona Junction",
+      "description": "Find the perfect toy gift with our AI-powered gift finder. Personalised recommendations for every child.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/gift-finder",
+      "h1": [
+        "Toy Gift Finder"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 47,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/interest/building-blocks",
+      "status": 200,
+      "title": "Building Blocks for Kids – Buy Online in India | Khilona Junction",
+      "description": "Shop building blocks for kids — 10 products. Curated for skills and fun, with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/interest/building-blocks",
+      "h1": [
+        "Building Blocks"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/interest/creative",
+      "status": 200,
+      "title": "Creative & Arts Toys for Kids – Buy Online in India | Khilona Junction",
+      "description": "Shop creative & arts toys for kids — 9 products. Curated for skills and fun, with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/interest/creative",
+      "h1": [
+        "Creative & Arts"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "70 chars: Creative & Arts Toys for Kids – Buy Online in India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/interest/gaming",
+      "status": 200,
+      "title": "Games & Puzzles for Kids – Buy Online in India | Khilona Junction",
+      "description": "Shop games & puzzles for kids — 14 products. Curated for skills and fun, with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/interest/gaming",
+      "h1": [
+        "Games & Puzzles"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/interest/outdoor",
+      "status": 200,
+      "title": "Outdoor Play for Kids – Buy Online in India | Khilona Junction",
+      "description": "Shop outdoor play for kids — 11 products. Curated for skills and fun, with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/interest/outdoor",
+      "h1": [
+        "Outdoor Play"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/interest/stem",
+      "status": 200,
+      "title": "STEM & Science Toys for Kids – Buy Online in India | Khilona Junction",
+      "description": "Shop stem & science toys for kids — 10 products. Curated for skills and fun, with fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/interest/stem",
+      "h1": [
+        "STEM Toys for Curious Minds"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 61,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "69 chars: STEM & Science Toys for Kids – Buy Online in India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/occasion/birthday-gifts",
+      "status": 200,
+      "title": "Birthday Gifts for Kids – Toys & Gift Ideas Online | Khilona Junction",
+      "description": "Birthday Gifts for kids — 13 products: thoughtful toy and gift ideas by age and interest, with gift wrapping and fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/occasion/birthday-gifts",
+      "h1": [
+        "Birthday Gifts"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 58,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "69 chars: Birthday Gifts for Kids – Toys & Gift Ideas Online | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/occasion/return-gifts",
+      "status": 200,
+      "title": "Return Gifts for Kids – Toys & Gift Ideas Online | Khilona Junction",
+      "description": "Return Gifts for kids — 8 products: thoughtful toy and gift ideas by age and interest, with gift wrapping and fast delivery across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/occasion/return-gifts",
+      "h1": [
+        "Return Gifts"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 58,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "67 chars: Return Gifts for Kids – Toys & Gift Ideas Online | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/trending/editors-picks",
+      "status": 200,
+      "title": "Editor&#x27;s Picks – Trending Toys for Kids in India | Khilona Junction",
+      "description": "Editor&#x27;s Picks: the toys Indian parents are buying right now — 3 products. Fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/trending/editors-picks",
+      "h1": [
+        "Editor&#x27;s Picks"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 58,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "72 chars: Editor&#x27;s Picks – Trending Toys for Kids in India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/explore/trending/trending-today",
+      "status": 200,
+      "title": "Trending Today – Trending Toys for Kids in India | Khilona Junction",
+      "description": "Trending Today: the toys Indian parents are buying right now — 14 products. Fast delivery across India from Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/explore/trending/trending-today",
+      "h1": [
+        "Trending Today"
+      ],
+      "jsonLdBlocks": 3,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite",
+        "CollectionPage",
+        "ItemList",
+        "ListItem",
+        "FAQPage",
+        "Question",
+        "BreadcrumbList"
+      ],
+      "images": 11,
+      "internalLinks": 58,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "67 chars: Trending Today – Trending Toys for Kids in India | Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/faq",
+      "status": 200,
+      "title": "FAQ – Orders, Delivery, Returns & Toy Safety | Khilona Junction",
+      "description": "Answers to common questions about ordering toys from Khilona Junction: delivery times across India, returns and refunds, payment options, and toy safety.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/faq",
+      "h1": [
+        "Frequently asked questions"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 54,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/pages/privacy",
+      "status": 200,
+      "title": "Privacy Policy | Khilona Junction",
+      "description": "Your privacy matter to u . Your privacy matter to u .",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/pages/privacy",
+      "h1": [
+        "Privacy Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 49,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/policies/privacy-policy"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/pages/rakhi-sale-premium-toys",
+      "status": 200,
+      "title": "Rakhi Toy Sale 2024 | Premium Indian Toys for Kids - Khilona Junction",
+      "description": "Celebrate the bond of love this Raksha Bandhan. Explore our premium collection of educational, wooden, and creative toys with exclusive festive discounts.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/pages/rakhi-sale-premium-toys",
+      "h1": [
+        "Rakhi Sale at Khilona Junction"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 50,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "title-long",
+          "detail": "69 chars: Rakhi Toy Sale 2024 | Premium Indian Toys for Kids - Khilona Junction"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/pages/refund",
+      "status": 200,
+      "title": "Refund Policy | Khilona Junction",
+      "description": "Return accepted within 7 day for unu ed item . Return accepted within 7 day for unu ed item .",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/pages/refund",
+      "h1": [
+        "Refund Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 49,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/policies/refund-policy"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/pages/shipping-policy",
+      "status": 200,
+      "title": "Shipping Policy | Khilona Junction",
+      "description": "We hip acro India with care. We hip acro India with care.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/pages/shipping-policy",
+      "h1": [
+        "Shipping Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 49,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/policies/shipping-policy"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/pages/terms",
+      "status": 200,
+      "title": "Terms of Service | Khilona Junction",
+      "description": "Term governing u e of Khilona Junction. Term governing u e of Khilona Junction.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/pages/terms",
+      "h1": [
+        "Terms of Service"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 49,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/policies/cancellation-policy",
+      "status": 200,
+      "title": "Cancellation Policy | Khilona Junction",
+      "description": "Cancellation Policy of Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED). Effective Date: 3 September 2026 1. Introduction Thi Cancellation Policy…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/policies/cancellation-policy",
+      "h1": [
+        "Cancellation Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 55,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/policies/privacy-policy",
+      "status": 200,
+      "title": "Privacy Policy | Khilona Junction",
+      "description": "Privacy Policy of Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED). Privacy Policy Effective Date: 2 September 2026 1. Introduction Welcome to Khilona…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/policies/privacy-policy",
+      "h1": [
+        "Privacy Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 55,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/pages/privacy"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/policies/refund-policy",
+      "status": 200,
+      "title": "Refund Policy | Khilona Junction",
+      "description": "Refund Policy of Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED). Return &amp; Refund Policy – Khilona Junction At Khilona Junction, we want every…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/policies/refund-policy",
+      "h1": [
+        "Refund Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 4,
+      "internalLinks": 55,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/pages/refund"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/policies/shipping-policy",
+      "status": 200,
+      "title": "Shipping Policy | Khilona Junction",
+      "description": "Shipping Policy of Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED). Effective Date: 3 September 2026 Thi Shipping Policy explain how Khilona Junction…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/policies/shipping-policy",
+      "h1": [
+        "Shipping Policy"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 55,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/pages/shipping-policy"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/policies/terms-and-conditions",
+      "status": 200,
+      "title": "Terms and conditions | Khilona Junction",
+      "description": "Terms and conditions of Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED). Effective Date: 3 September 2026 1. Introduction Welcome to Khilona Junction…",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/policies/terms-and-conditions",
+      "h1": [
+        "Terms and conditions"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 55,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/products",
+      "status": 200,
+      "title": "All Toys – Buy Kids Toys Online in India | Khilona Junction",
+      "description": "Browse every toy at Khilona Junction: educational, diecast, remote control, soft toys, puzzles and outdoor play for all ages, delivered across India.",
+      "robots": "index, follow",
+      "canonical": "https://www.khilonajunction.com/products",
+      "h1": [
+        "All Products"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 27,
+      "internalLinks": 73,
+      "findings": []
+    },
+    {
+      "url": "https://www.khilonajunction.com/products/this-slug-does-not-exist-1792305647774",
+      "status": 200,
+      "title": "Page Not Found | Khilona Junction",
+      "description": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
+      "robots": "noindex, nofollow",
+      "canonical": null,
+      "h1": [],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 3,
+      "internalLinks": 47,
+      "findings": [
+        {
+          "level": "ERROR",
+          "code": "soft-404",
+          "detail": "expected 404, got 200"
+        },
+        {
+          "level": "ERROR",
+          "code": "title-duplicate",
+          "detail": "https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774"
+        },
+        {
+          "level": "WARN",
+          "code": "description-duplicate",
+          "detail": "https://www.khilonajunction.com/blog/educational-toys-for-kids, https://www.khilonajunction.com/categories/this-slug-does-not-exist-1792305647774"
+        }
+      ]
+    },
+    {
+      "url": "https://www.khilonajunction.com/search?q=car",
+      "status": 200,
+      "title": "Search: \"car\" | Khilona Junction",
+      "description": "Search results for \"car\" at Khilona Junction.",
+      "robots": "noindex, follow",
+      "canonical": null,
+      "h1": [
+        "Search"
+      ],
+      "jsonLdBlocks": 1,
+      "jsonLdTypes": [
+        "OnlineStore",
+        "WebSite"
+      ],
+      "images": 27,
+      "internalLinks": 78,
+      "findings": [
+        {
+          "level": "WARN",
+          "code": "description-short",
+          "detail": "Search results for \"car\" at Khilona Junction."
+        }
+      ]
+    }
+  ]
+}
