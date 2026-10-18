@@ -5,13 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { addressSchema, type Address, type CheckoutStep } from '@repo/types';
+import { addressSchema, type Address, type Cart, type CheckoutStep } from '@repo/types';
 import { z } from 'zod';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { useCart } from '@/hooks/use-cart';
 import { useCheckout } from '@/hooks/use-checkout';
-import { cartSnapshot, fbqInitiateCheckout, rememberPendingOrder } from '@/lib/meta-pixel';
+import { trackAddPaymentInfo, trackBeginCheckout, type TrackItem } from '@/lib/analytics/events';
 import { checkoutApi, cartApi, accountApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { CheckoutProgress } from './CheckoutProgress';
@@ -42,6 +42,25 @@ const addressFormSchema = z.object({
   guestPhone: z.string().min(10).max(15).optional().or(z.literal('')),
 });
 
+/**
+ * Analytics items for a cart: slug ids, the same convention as the Merchant
+ * feed. Tolerates partial lines — analytics must never be able to throw inside
+ * a checkout render.
+ */
+function basketItems(basket: Pick<Cart, 'items'>): TrackItem[] {
+  return (basket.items ?? []).flatMap((i) =>
+    i?.product?.slug
+      ? [{
+          id: i.product.slug,
+          name: i.product.name,
+          price: i.product.pricing?.sellingPrice ?? 0,
+          quantity: i.quantity,
+          brand: i.brandName,
+        }]
+      : [],
+  );
+}
+
 export function CheckoutShell() {
   const router = useRouter();
   const { cart, applyCoupon, removeCoupon, isApplyingCoupon, couponRequestError } = useCart();
@@ -57,20 +76,11 @@ export function CheckoutShell() {
   const [addingNewAddress, setAddingNewAddress] = useState(false);
   const [saveNewAddress, setSaveNewAddress] = useState(true);
 
-  // Meta Pixel InitiateCheckout: once per checkout visit, as soon as the
-  // cart has loaded with at least one line.
   useEffect(() => {
     if (isAuthenticated && checkout.step === 'address') {
       // Address selection will be handled by the saved addresses effect
     }
   }, [isAuthenticated, checkout.step, checkout]);
-
-  const [initiateTracked, setInitiateTracked] = useState(false);
-  useEffect(() => {
-    if (initiateTracked || !cart || cart.items.length === 0) return;
-    fbqInitiateCheckout(cartSnapshot(cart));
-    setInitiateTracked(true);
-  }, [cart, initiateTracked]);
 
   const form = useForm<z.infer<typeof addressFormSchema>>({
     resolver: zodResolver(addressFormSchema),
@@ -127,6 +137,16 @@ export function CheckoutShell() {
     enabled: !!buyNowVariantId,
     staleTime: 30_000,
   });
+
+  // begin_checkout / InitiateCheckout, once per checkout visit. For Buy Now the
+  // basket is the previewed item, not the shopper's saved cart.
+  const [initiateTracked, setInitiateTracked] = useState(false);
+  const checkoutBasket = buyNowVariantId ? buyNowPreview.data : cart;
+  useEffect(() => {
+    if (initiateTracked || !checkoutBasket || checkoutBasket.items.length === 0) return;
+    trackBeginCheckout(basketItems(checkoutBasket), checkoutBasket.totals?.grandTotal ?? checkoutBasket.subtotal);
+    setInitiateTracked(true);
+  }, [checkoutBasket, initiateTracked]);
 
   useEffect(() => {
     const couponError = buyNowPreview.data?.totals?.couponError;
@@ -353,14 +373,24 @@ export function CheckoutShell() {
       return;
     }
     if (checkout.step === 'payment') {
-      checkout.setStep('review');
+      try {
+        // Re-price for the chosen method: the server adds the COD handling fee
+        // for COD and removes it for prepaid, and the review total, the Pay
+        // button amount and the summary all read that response.
+        const priced = await checkout.validateCheckout();
+        if (priced?.cart) {
+          trackAddPaymentInfo(checkout.paymentMethod, basketItems(priced.cart), priced.totalAmount);
+        }
+        checkout.setStep('review');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not update your order total');
+      }
       return;
     }
     if (checkout.step === 'review') {
       try {
-        // Snapshot for the Purchase event: the success page cannot read a
-        // guest's order back, and the cart is emptied once the order exists.
-        if (cart) rememberPendingOrder(cartSnapshot(cart));
+        // Purchase is reported from the server's order, stashed by
+        // completeCheckout and released only once the server confirms it.
         const result = await checkout.completeCheckout();
         if (result.type === 'cod' && result.order) {
           router.push(`/checkout/success?order=${result.order.orderNumber}`);
@@ -417,6 +447,9 @@ export function CheckoutShell() {
   const reviewCart = checkout.validation?.cart ?? (buyNowVariantId ? buyNowPreview.data : undefined) ?? cart;
   const payableTotal =
     checkout.validation?.totalAmount ?? reviewCart?.totals?.grandTotal ?? reviewCart?.subtotal ?? '0';
+  // The server's policy figure, so the option label always matches what the
+  // review step will then add.
+  const codHandlingFee = reviewCart?.totals?.codHandlingFee ?? null;
   /**
    * The year is shown whenever the delivery date is not in the current year.
    *
@@ -550,6 +583,7 @@ export function CheckoutShell() {
                 <CheckoutPaymentMethods
                   value={checkout.paymentMethod}
                   onChange={(id) => checkout.setPaymentMethod(id)}
+                  codFee={codHandlingFee ? formatPrice(codHandlingFee) : null}
                 />
               </Section>
             )}

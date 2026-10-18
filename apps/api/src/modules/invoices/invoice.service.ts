@@ -244,6 +244,7 @@ export class InvoiceService {
         subtotal: order.subtotal,
         discountAmount: order.discountAmount,
         shippingAmount: order.shippingAmount,
+        codFee: order.codFee,
         taxAmount: order.taxAmount,
         totalAmount: order.totalAmount,
       },

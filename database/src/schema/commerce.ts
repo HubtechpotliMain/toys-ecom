@@ -206,6 +206,12 @@ export const orders = pgTable(
     shippingAmount: numeric('shipping_amount', { precision: 12, scale: 2 })
       .notNull()
       .default('0'),
+    /**
+     * Cash-on-delivery handling fee actually charged, included in
+     * `total_amount`. Snapshotted per order so a later policy change never
+     * rewrites history. Always 0 for prepaid orders.
+     */
+    codFee: numeric('cod_fee', { precision: 12, scale: 2 }).notNull().default('0'),
     taxAmount: numeric('tax_amount', { precision: 12, scale: 2 }).notNull().default('0'),
     cgst: numeric('cgst', { precision: 12, scale: 2 }).notNull().default('0'),
     sgst: numeric('sgst', { precision: 12, scale: 2 }).notNull().default('0'),

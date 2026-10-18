@@ -97,6 +97,8 @@ export interface InvoiceTotals {
   itemsTotal: number;
   orderDiscount: number;
   shipping: number;
+  /** Cash-on-delivery handling fee (0 for prepaid orders). */
+  codFee: number;
   taxableValue: number;
   cgst: number;
   sgst: number;
@@ -131,6 +133,7 @@ export interface BuildInvoiceModelInput {
     subtotal: string | number;
     discountAmount: string | number;
     shippingAmount: string | number;
+    codFee?: string | number | null;
     taxAmount: string | number;
     totalAmount: string | number;
   };
@@ -204,12 +207,13 @@ export function buildInvoiceModel(input: BuildInvoiceModelInput): {
   const itemsTotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
   const orderDiscount = round2(num(input.order.discountAmount));
   const shipping = round2(num(input.order.shippingAmount));
+  const codFee = round2(num(input.order.codFee));
   const cgst = round2(taxRows.reduce((s, r) => s + r.cgst, 0));
   const sgst = round2(taxRows.reduce((s, r) => s + r.sgst, 0));
   const igst = round2(taxRows.reduce((s, r) => s + r.igst, 0));
   const totalTax = round2(cgst + sgst + igst);
   const taxableValue = round2(taxRows.reduce((s, r) => s + r.taxableValue, 0));
-  const grandTotal = round2(itemsTotal - orderDiscount + shipping);
+  const grandTotal = round2(itemsTotal - orderDiscount + shipping + codFee);
   const recordedTotal = round2(num(input.order.totalAmount));
 
   return {
@@ -219,6 +223,7 @@ export function buildInvoiceModel(input: BuildInvoiceModelInput): {
       itemsTotal,
       orderDiscount,
       shipping,
+      codFee,
       taxableValue,
       cgst,
       sgst,

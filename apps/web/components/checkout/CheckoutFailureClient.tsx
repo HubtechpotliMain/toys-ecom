@@ -9,6 +9,7 @@ import { paymentApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { openCashfreeCheckout, PaymentWindowClosedError } from '@/lib/cashfree-checkout';
 import { useCheckoutStore } from '@/stores/checkout-store';
+import { markPurchaseConfirmed } from '@/lib/analytics/events';
 import { useState } from 'react';
 
 export function CheckoutFailureClient() {
@@ -37,6 +38,7 @@ export function CheckoutFailureClient() {
       const { token, guestId } = auth();
       const verified = await paymentApi.verify(orderId, guestPhone || undefined, token, guestId);
       if (verified.data?.paymentStatus === 'captured') {
+        markPurchaseConfirmed(verified.data.orderNumber);
         useCheckoutStore.getState().reset();
         router.replace(`/checkout/success?order=${verified.data.orderNumber}`);
         return;
@@ -72,6 +74,7 @@ export function CheckoutFailureClient() {
       if (outcome === 'redirecting') return;
       const verified = await paymentApi.verify(orderId, guestPhone || undefined, token, guestId);
       if (verified.data?.paymentStatus === 'captured') {
+        markPurchaseConfirmed(verified.data.orderNumber);
         useCheckoutStore.getState().reset();
         router.replace(`/checkout/success?order=${verified.data.orderNumber}`);
         return;

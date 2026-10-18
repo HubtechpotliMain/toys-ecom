@@ -61,7 +61,8 @@ export function ProductOffers({ offers }: ProductOffersProps) {
           <li className="flex items-start gap-2 py-2 text-sm">
             <Truck className="mt-0.5 h-4 w-4 shrink-0 text-spark-600" />
             <span className="text-surface-ink-muted">
-              Free shipping on orders above {formatPrice(freeShippingThreshold)}
+              {/* "or more", not "above": an order of exactly the threshold qualifies. */}
+              Free delivery on orders of {formatPrice(freeShippingThreshold)} or more
             </span>
           </li>
         )}

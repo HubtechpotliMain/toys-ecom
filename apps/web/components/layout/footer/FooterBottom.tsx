@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { FOOTER_COLORS } from './footer-data';
 import { RailwayTrackDivider } from './FooterDecor';
 import { useSiteChrome } from './SiteChromeContext';
+import { openConsentSettings } from '@/lib/analytics/consent';
 
 export function FooterBottom() {
   const chrome = useSiteChrome();
@@ -30,6 +31,14 @@ export function FooterBottom() {
               © {year} {chrome.copyrightText}
             </p>
             <p className="text-sm text-white/70">{chrome.madeInText}</p>
+            {/* Re-opens the consent banner so a choice can be changed or withdrawn. */}
+            <button
+              type="button"
+              onClick={openConsentSettings}
+              className="min-h-[44px] text-sm text-white/80 underline-offset-2 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              Cookie settings
+            </button>
             <p className="text-xs tracking-wide text-white/50">{chrome.versionText}</p>
           </div>
           {(legal || gstin || chrome.contactAddress || chrome.contactPhone) && (

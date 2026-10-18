@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
 import { Cormorant_Garamond, Inter, Manrope, Roboto } from 'next/font/google';
 import '@repo/ui/globals.css';
 import { CartInitializer } from '@/components/cart/CartInitializer';
@@ -12,6 +11,8 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { homepageGraphJsonLd } from '@/lib/json-ld';
 import { StarSprite } from '@/components/products/card/StarSprite';
 import { MetaPixel } from '@/components/analytics/MetaPixel';
+import { consentBootstrapScript } from '@/lib/analytics/consent-bootstrap';
+import { META_PIXEL_ID } from '@/lib/meta-pixel';
 import { Suspense } from 'react';
 
 const display = Manrope({
@@ -99,32 +100,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="icon" type="image/png" sizes="16x16" href="/branding/icon-16x16-v2.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon-v2.png" />
         <JsonLd data={homepageGraphJsonLd()} />
+        {/* Consent gate for every third-party tag — must run before anything
+            else. Sets Consent Mode defaults to denied and loads GTM / the Meta
+            Pixel only for purposes the visitor has granted. There is
+            deliberately no <noscript> GTM iframe or pixel image: a visitor
+            without JavaScript cannot consent, so nothing tracks them. */}
+        <script
+          id="kj-consent-bootstrap"
+          dangerouslySetInnerHTML={{
+            __html: consentBootstrapScript({ gtmId: GTM_ID, pixelId: META_PIXEL_ID }),
+          }}
+        />
       </head>
       <body
         className={`${display.variable} ${inter.variable} ${marketplace.variable} ${signature.variable} min-h-screen font-sans antialiased`}
       >
-        {/* Google Tag Manager — deferred until after hydration to avoid render-blocking */}
-        <Script
-          id="gtm"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${GTM_ID}');`,
-          }}
-        />
-        <noscript>
-          <iframe
-            src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
-            height="0"
-            width="0"
-            style={{ display: 'none', visibility: 'hidden' }}
-          />
-        </noscript>
         <StarSprite />
-        {/* Meta Pixel (conversion ads). useSearchParams inside needs a Suspense boundary. */}
+        {/* Meta PageView on client-side navigations (the bootstrap sends the first). */}
         <Suspense fallback={null}>
           <MetaPixel />
         </Suspense>

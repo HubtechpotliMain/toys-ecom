@@ -22,7 +22,12 @@ import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { MediaResolverService } from '../pim/media-resolver.service';
 import { cardThumbnail } from '../pim/media-resolver';
 import type { CardThumbnail } from '@repo/types';
-import { DEFAULT_FREE_SHIPPING_THRESHOLD, resolveStandardShipping } from './shipping-rule';
+import {
+  COD_HANDLING_FEE,
+  resolveCodFee,
+  resolveFreeShippingThreshold,
+  resolveStandardShipping,
+} from './shipping-rule';
 import { withTransaction, type DbTransaction } from '@repo/database';
 
 const GIFT_WRAP_FEE = 49;
@@ -177,17 +182,17 @@ export class CartService {
     cart: { couponCode?: string | null; giftWrap?: boolean },
     userId?: string,
     pincode?: string,
+    paymentMethod?: string,
   ): Promise<CartTotals> {
     // Merchandise value is the server-computed selling price × quantity. It
     // deliberately excludes shipping, tax and coupons: a discount must never
-    // make a shopper who qualified at ₹200 lose free shipping.
+    // make a shopper who qualified at ₹300 lose free shipping.
     // Read this policy setting directly instead of through the public-settings
     // cache. A policy migration must take effect immediately even when Redis
     // still holds a pre-deploy public settings snapshot.
-    const configuredThreshold = Number(await this.settings.getSettingValue('free_shipping_threshold'));
-    const freeShippingThreshold = Number.isFinite(configuredThreshold) && configuredThreshold >= 0
-      ? configuredThreshold
-      : DEFAULT_FREE_SHIPPING_THRESHOLD;
+    const freeShippingThreshold = resolveFreeShippingThreshold(
+      await this.settings.getSettingValue('free_shipping_threshold'),
+    );
 
     let mrp = 0;
     let subtotal = 0;
@@ -234,7 +239,10 @@ export class CartService {
     // This is the one customer shipping rule used for cart preview, checkout
     // validation and order creation because all three call buildTotals.
     const shipping = resolveStandardShipping(subtotal, freeShippingThreshold);
-    const grandTotal = roundMoney(totals.total + shipping + giftWrapFee);
+    // Added on top of everything and never discounted: it is a payment-handling
+    // charge, not merchandise, so coupons and the free-delivery rule ignore it.
+    const codFee = resolveCodFee(paymentMethod);
+    const grandTotal = roundMoney(totals.total + shipping + giftWrapFee + codFee);
     const savings = roundMoney(productDiscount + couponDiscount);
     const amountToFreeShipping = roundMoney(Math.max(0, freeShippingThreshold - subtotal));
 
@@ -246,6 +254,8 @@ export class CartService {
       shipping: shipping.toFixed(2),
       tax: totals.totalTax.toFixed(2),
       giftWrap: giftWrapFee.toFixed(2),
+      codFee: codFee.toFixed(2),
+      codHandlingFee: COD_HANDLING_FEE,
       grandTotal: grandTotal.toFixed(2),
       savings: savings.toFixed(2),
       freeShippingThreshold,
@@ -264,7 +274,12 @@ export class CartService {
     }));
   }
 
-  private async assembleCart(userId: string | undefined, guestId: string | undefined, pincode?: string): Promise<Cart> {
+  private async assembleCart(
+    userId: string | undefined,
+    guestId: string | undefined,
+    pincode?: string,
+    paymentMethod?: string,
+  ): Promise<Cart> {
     const cartRow = await this.resolveCart(userId, guestId);
     const rows = await this.repo.getItems(cartRow.id);
     const savedRows = await this.repo.getSavedItems(cartRow.id);
@@ -289,7 +304,7 @@ export class CartService {
     const savedItems = await Promise.all(savedRows.map((r) => this.mapSavedItem(r, inventoryByVariantId, imageByProductId)));
     const subtotal = roundMoney(items.reduce((s, i) => s + parseMoney(i.lineTotal), 0)).toFixed(2);
     const itemCount = items.reduce((s, i) => s + i.quantity, 0);
-    const totals = await this.buildTotals(items, cartRow, userId, pincode);
+    const totals = await this.buildTotals(items, cartRow, userId, pincode, paymentMethod);
 
     let appliedCoupon = null;
     if (cartRow.couponCode && userId && parseMoney(totals.couponDiscount) > 0) {
@@ -319,7 +334,7 @@ export class CartService {
       const cartRow = await this.resolveCart(userId, guestId);
       await this.repo.updateCart(cartRow.id, { couponCode: input.couponCode.toUpperCase() });
     }
-    return this.assembleCart(userId, guestId, input.pincode);
+    return this.assembleCart(userId, guestId, input.pincode, input.paymentMethod);
   }
 
   async previewBuyNowCart(
@@ -361,7 +376,7 @@ export class CartService {
     const subtotal = roundMoney(parseMoney(ephemeralItem.lineTotal)).toFixed(2);
     
     const cartState = { couponCode: input.couponCode?.toUpperCase(), giftWrap: input.giftWrap ?? false };
-    const totals = await this.buildTotals(items, cartState, userId, input.pincode);
+    const totals = await this.buildTotals(items, cartState, userId, input.pincode, input.paymentMethod);
 
     let appliedCoupon = null;
     if (cartState.couponCode && userId && parseMoney(totals.couponDiscount) > 0) {

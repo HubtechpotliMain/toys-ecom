@@ -9,6 +9,12 @@ import { queryKeys } from '@/lib/query-keys';
 import { useCheckoutStore } from '@/stores/checkout-store';
 import type { Address, CreateOrderInput } from '@repo/types';
 import { useAuth } from '@/hooks/use-auth';
+import {
+  isConfirmedPurchase,
+  markPurchaseConfirmed,
+  rememberPlacedOrder,
+  toPurchaseOrder,
+} from '@/lib/analytics/events';
 
 function authContext() {
   return { token: clientAuth.getAccessToken(), guestId: clientAuth.ensureGuestId() };
@@ -34,6 +40,8 @@ export function useCheckout() {
           giftWrap: store.giftWrap,
           buyNowVariantId: store.buyNowVariantId || undefined,
           buyNowQuantity: store.buyNowQuantity || undefined,
+          // The server prices the COD handling fee; the summary shows its number.
+          paymentMethod: store.paymentMethod,
         },
         token,
         guestId,
@@ -66,6 +74,10 @@ export function useCheckout() {
       const res = await checkoutApi.createOrder(input, token, guestId);
       if (!res.data) throw new Error('Failed to create order');
       store.setOrderId(res.data.id);
+      // The server's order (its items, its totals) is what Purchase reports —
+      // never the browser cart, which for Buy Now is a different basket.
+      // Not reportable until the server confirms it below.
+      rememberPlacedOrder(toPurchaseOrder(res.data, store.couponCode || null));
       return res.data;
     },
   });
@@ -88,9 +100,16 @@ export function useCheckout() {
         token,
         guestId,
       );
+      const confirmed = res.data ?? order;
+      // The COD response carries the final charges (the handling fee is bound
+      // at confirmation), so the stashed order is refreshed from it first.
+      if (isConfirmedPurchase(confirmed)) {
+        rememberPlacedOrder(toPurchaseOrder(confirmed, store.couponCode || null));
+        markPurchaseConfirmed(confirmed.orderNumber);
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.cart });
       store.reset();
-      return { type: 'cod' as const, order: res.data ?? order };
+      return { type: 'cod' as const, order: confirmed };
     }
     const session = await paymentApi.createSession(
       order.id,
@@ -111,6 +130,7 @@ export function useCheckout() {
       const { token, guestId } = authContext();
       const res = await paymentApi.verify(orderId, store.guestPhone || undefined, token, guestId);
       if (res.data?.paymentStatus === 'captured') {
+        if (res.data.orderNumber) markPurchaseConfirmed(res.data.orderNumber);
         queryClient.invalidateQueries({ queryKey: queryKeys.cart });
         store.reset();
       }

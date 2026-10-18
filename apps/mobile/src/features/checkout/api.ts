@@ -12,6 +12,8 @@ export interface ValidateInput {
   couponCode?: string;
   pincode?: string;
   giftWrap?: boolean;
+  /** Prices the COD handling fee into the totals; part of the query key, so switching re-prices. */
+  paymentMethod?: 'online' | 'cod';
   buyNowVariantId?: string;
   buyNowQuantity?: number;
 }

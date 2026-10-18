@@ -83,10 +83,9 @@ vi.mock('@/hooks/use-cart', () => ({
 }));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ isAuthenticated: true, isLoading: false }) }));
 vi.mock('@/hooks/use-checkout', () => ({ useCheckout: () => checkoutState }));
-vi.mock('@/lib/meta-pixel', () => ({
-  cartSnapshot: () => ({}),
-  fbqInitiateCheckout: vi.fn(),
-  rememberPendingOrder: vi.fn(),
+vi.mock('@/lib/analytics/events', () => ({
+  trackBeginCheckout: vi.fn(),
+  trackAddPaymentInfo: vi.fn(),
 }));
 vi.mock('@/lib/api', () => ({
   checkoutApi: { pincodeLookup: vi.fn().mockResolvedValue({ data: null }) },

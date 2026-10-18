@@ -172,8 +172,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <Breadcrumbs items={breadcrumbItems} withJsonLd currentPath={`/products/${product.slug}`} />
         </div>
         <MetaViewContent
-          id={product.id}
+          id={product.slug}
           name={product.general.name}
+          brand={product.general.brand?.name ?? null}
           price={product.pricing.sellingPrice}
           category={category?.name ?? null}
         />

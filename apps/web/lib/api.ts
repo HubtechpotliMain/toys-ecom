@@ -831,6 +831,12 @@ export const cmsApi = {
       next: { revalidate: 60, tags: ['cms', 'site-chrome'] },
     }),
 
+  /** Public store settings (free-delivery threshold among them). 60s-cached. */
+  getPublicSettings: () =>
+    apiFetch<Record<string, string>>('/settings/public', {
+      next: { revalidate: 60, tags: ['settings'] },
+    }),
+
   trackEvent: (data: Record<string, unknown>) =>
     apiFetch<null>('/cms/events', { method: 'POST', body: data }),
 

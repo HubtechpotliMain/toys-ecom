@@ -175,7 +175,20 @@ export class PaymentsService {
     // belongs: the inventory reservation carries a TTL and InventoryLockService
     // .releaseExpired() sweeps it, while commitForOrder() records when payment
     // landed after expiry. An order is never silently re-priced.
-    const chargeAmount = parseFloat(order.totalAmount);
+    //
+    // One adjustment is allowed, and it only ever lowers the total: a prepaid
+    // payment must never include the COD handling fee. The conditional update
+    // strips any stray fee from an order that is bound to online payment and
+    // returns the stored row, which is then the authority as above. It refuses
+    // an order that has meanwhile been bound to COD (a confirm-cod racing this
+    // request) instead of removing that order's fee.
+    const [prepaid] = await this.orders.applyPaymentMethodCharges(orderId, 'online', 0, { onlyIfMethod: 'online' });
+    if (!prepaid) {
+      const [current] = await this.orders.findById(orderId);
+      if (current?.paymentMethod === 'cod') throw new BadRequestException('COD orders do not require online payment');
+      throw new BadRequestException('This order can no longer be paid online. Please place a new order.');
+    }
+    const chargeAmount = parseFloat(prepaid.totalAmount);
     if (!Number.isFinite(chargeAmount) || chargeAmount <= 0) {
       this.logger.error(`Refusing to create a payment session for a non-positive total — orderId=${orderId} total=${order.totalAmount}`);
       throw new BadRequestException('This order cannot be paid. Please start checkout again.');
@@ -225,7 +238,9 @@ export class PaymentsService {
     const [txn] = await this.repo.createTransaction({
       orderId,
       cashfreeOrderId: cfOrderId,
-      amount: order.totalAmount,
+      // Same figure Cashfree was asked to charge — the webhook's amount guard
+      // compares the captured amount against this row.
+      amount: prepaid.totalAmount,
       currency: order.currency,
       status: 'pending',
       paymentSessionId: data.payment_session_id,

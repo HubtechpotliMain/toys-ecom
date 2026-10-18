@@ -18,13 +18,14 @@ class ValidateCheckoutDto {
   @IsOptional() @IsBoolean() giftWrap?: boolean;
   @IsOptional() @IsString() buyNowVariantId?: string;
   @IsOptional() @IsInt() buyNowQuantity?: number;
+  // Lets the summary price the COD handling fee before the order is placed.
+  @IsOptional() @IsEnum(['online', 'cod']) paymentMethod?: 'online' | 'cod';
 }
 
 class CreateCheckoutOrderDto extends ValidateCheckoutDto {
   @IsUUID() idempotencyKey!: string;
   @IsOptional() @IsString() notes?: string;
   @IsOptional() @IsString() guestPhone?: string;
-  @IsOptional() @IsEnum(['online', 'cod']) paymentMethod?: 'online' | 'cod';
   @IsOptional() @IsString() giftMessage?: string;
 }
 

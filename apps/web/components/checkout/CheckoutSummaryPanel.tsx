@@ -125,12 +125,15 @@ export function CheckoutSummaryPanel({
               />
             )}
             <MoneyRow
-              label="Shipping"
+              label="Delivery"
               value={parseMoney(totals.shipping) === 0 ? 'FREE' : formatPrice(totals.shipping)}
               tone={parseMoney(totals.shipping) === 0 ? 'credit' : undefined}
             />
             {parseMoney(totals.giftWrap) > 0 && (
               <MoneyRow label="Gift wrap" value={formatPrice(totals.giftWrap)} />
+            )}
+            {parseMoney(totals.codFee ?? '0') > 0 && (
+              <MoneyRow label="COD handling fee" value={formatPrice(totals.codFee!)} />
             )}
 
             <div className="border-t border-border/70">
@@ -184,7 +187,7 @@ function FreeShippingNote({ cart }: { cart: Cart }) {
     return (
       <p className="flex items-center gap-2 text-[13px] font-medium text-forest-600" role="status">
         <Truck className="h-4 w-4 shrink-0" aria-hidden />
-        Free shipping applied
+        Free delivery applied
       </p>
     );
   }
@@ -198,7 +201,7 @@ function FreeShippingNote({ cart }: { cart: Cart }) {
           <strong className="font-semibold text-surface-ink">
             {formatPrice(amountToFree ?? threshold - sub)}
           </strong>{' '}
-          for free shipping
+          more for free delivery
         </span>
       </p>
       <div className="h-1 overflow-hidden rounded-full bg-border">

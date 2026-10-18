@@ -85,6 +85,17 @@ function makeWorld() {
       order.status = 'confirmed';
       return [order];
     }),
+    applyPaymentMethodCharges: vi.fn(async (_id: string, paymentMethod: string, codFee: number, opts: { onlyIfMethod?: string } = {}) => {
+      // Mirrors the SQL: swap the stored fee inside total_amount, unpaid orders only.
+      if (order.paymentStatus === 'captured') return [];
+      if (!['pending', 'failed'].includes(order.status)) return [];
+      if (opts.onlyIfMethod && order.paymentMethod !== opts.onlyIfMethod) return [];
+      const previous = Number((order as { codFee?: string }).codFee ?? 0);
+      order.totalAmount = (Number(order.totalAmount) - previous + codFee).toFixed(2);
+      (order as { codFee?: string }).codFee = codFee.toFixed(2);
+      order.paymentMethod = paymentMethod;
+      return [order];
+    }),
     clearItemsReserved: vi.fn(async () => {
       for (const i of items) i.reservedQuantity = 0;
     }),
@@ -475,5 +486,45 @@ describe('online payment lifecycle', () => {
     w.order.status = 'cancelled';
     await expect(w.payments.createPaymentSession(w.order.id, 'user-1')).rejects.toThrow(/no longer/i);
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('never charges the COD handling fee on a prepaid payment', async () => {
+    const w = makeWorld();
+    // The shopper first chose COD (fee priced into the order), backed out,
+    // and is now paying online for the same pending order.
+    (w.order as { codFee?: string }).codFee = '10.00';
+    w.order.totalAmount = '1509.00';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(cashfreeResponse({ payment_session_id: 'sess_1', order_id: 'cf_KJ1001' }));
+
+    await w.payments.createPaymentSession(w.order.id, 'user-1');
+
+    const body = JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body));
+    expect(body.order_amount).toBe(1499);
+    expect(w.order.totalAmount).toBe('1499.00');
+    expect((w.order as { codFee?: string }).codFee).toBe('0.00');
+    expect(w.order.paymentMethod).toBe('online');
+    // The webhook amount guard compares against this row, so it must agree.
+    expect(w.txns.at(-1)?.amount).toBe('1499.00');
+  });
+
+  it('refuses a session for an order bound to COD meanwhile, and keeps its COD fee', async () => {
+    const w = makeWorld();
+    // createPaymentSession read the order as online; a racing confirm-cod
+    // has since bound it to COD with the fee (the conditional update sees this).
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const realApply = w.ordersRepo.applyPaymentMethodCharges.getMockImplementation()!;
+    w.ordersRepo.applyPaymentMethodCharges.mockImplementationOnce(async (...args: Parameters<typeof realApply>) => {
+      w.order.paymentMethod = 'cod';
+      (w.order as { codFee?: string }).codFee = '10.00';
+      w.order.totalAmount = '1509.00';
+      return realApply(...args);
+    });
+
+    await expect(w.payments.createPaymentSession(w.order.id, 'user-1')).rejects.toThrow(/COD orders do not require online payment/);
+    expect(w.order.totalAmount).toBe('1509.00');
+    expect((w.order as { codFee?: string }).codFee).toBe('10.00');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

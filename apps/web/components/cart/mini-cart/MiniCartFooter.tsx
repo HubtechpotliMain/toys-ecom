@@ -15,8 +15,8 @@ export function MiniCartFooter({ cart, onClose }: MiniCartFooterProps) {
   const subtotal = cart.totals?.grandTotal ?? cart.subtotal;
   const shippingNote =
     cart.totals?.amountToFreeShipping != null && cart.totals.amountToFreeShipping > 0
-      ? `Add ${formatPrice(cart.totals.amountToFreeShipping)} more for free shipping`
-      : 'Shipping calculated at checkout';
+      ? `Add ${formatPrice(cart.totals.amountToFreeShipping)} more for free delivery`
+      : 'Delivery calculated at checkout';
 
   return (
     <div

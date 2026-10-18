@@ -1,26 +1,9 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import { OPEN_CONSENT_EVENT, readConsent, saveConsent } from '@/lib/analytics/consent';
 
-const STORAGE_KEY = 'kj_cookie_consent_v1';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
-
-type ConsentState = {
-  essential: true;
-  analytics: boolean;
-  marketing: boolean;
-  decidedAt: string;
-};
-
-function loadConsent(): ConsentState | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ConsentState) : null;
-  } catch {
-    return null;
-  }
-}
 
 async function postConsent(type: string, granted: boolean, guestId?: string) {
   try {
@@ -44,33 +27,36 @@ async function postConsent(type: string, granted: boolean, guestId?: string) {
 }
 
 /**
- * Cookie Consent Management Platform (CMP) — GDPR / DPDP ready.
+ * Cookie consent banner.
+ *
+ * The choice is enforced by the bootstrap in layout.tsx (lib/analytics/
+ * consent-bootstrap.ts): nothing non-essential loads until a purpose is
+ * granted here. Re-opened from the footer's "Cookie settings" link so a choice
+ * can be changed or withdrawn at any time.
  */
 export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (!loadConsent()) setVisible(true);
+    if (!readConsent()) setVisible(true);
+    const open = () => setVisible(true);
+    window.addEventListener(OPEN_CONSENT_EVENT, open);
+    return () => window.removeEventListener(OPEN_CONSENT_EVENT, open);
   }, []);
 
   const persist = (analytics: boolean, marketing: boolean) => {
-    const state: ConsentState = {
-      essential: true,
-      analytics,
-      marketing,
-      decidedAt: new Date().toISOString(),
-    };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const guestId =
       window.localStorage.getItem('guest_id') ??
       document.cookie.match(/guest_id=([^;]+)/)?.[1];
 
+    // The server record is written before a withdrawal reloads the page.
     startTransition(async () => {
       await postConsent('cookie_essential', true, guestId ?? undefined);
       await postConsent('cookie_analytics', analytics, guestId ?? undefined);
       await postConsent('cookie_marketing', marketing, guestId ?? undefined);
-      setVisible(false);
+      const { reloaded } = saveConsent({ analytics, marketing });
+      if (!reloaded) setVisible(false);
     });
   };
 
@@ -89,8 +75,9 @@ export function CookieConsentBanner() {
         <div className="max-w-2xl">
           <h2 className="font-display text-lg font-semibold text-stone-900">Cookies & privacy</h2>
           <p className="mt-1 text-sm text-stone-600">
-            We use essential cookies to run the shop. Analytics and marketing cookies are optional
-            and help us improve your experience (GDPR / DPDP).
+            We use essential cookies to run the shop. Analytics (Google Analytics, Microsoft
+            Clarity) and marketing (Google Ads, Meta) cookies are optional and only load if you
+            allow them. You can change this any time from &ldquo;Cookie settings&rdquo; in the footer.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

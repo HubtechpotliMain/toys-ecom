@@ -94,8 +94,33 @@ export function resolveAvailability(
   return 'in_stock';
 }
 
-/** Whisper labels — max 24 chars; stock states never invent a second badge */
-export function resolveDispatch(product: ProductCardProduct): {
+/**
+ * Whether this product alone qualifies for free delivery. Delivery is free when
+ * the order's merchandise subtotal reaches the threshold, so a single unit at
+ * or above it always qualifies; anything cheaper depends on the rest of the
+ * cart and is not advertised as free. An explicit `freeDelivery` flag wins;
+ * with no readable threshold no claim is made.
+ */
+export function qualifiesForFreeDelivery(
+  product: ProductCardProduct,
+  freeDeliveryThreshold: number | null,
+): boolean {
+  if (product.freeDelivery != null) return product.freeDelivery;
+  if (freeDeliveryThreshold == null) return false;
+  const price = Number(product.pricing?.sellingPrice);
+  return Number.isFinite(price) && price >= freeDeliveryThreshold;
+}
+
+/**
+ * Whisper labels — max 24 chars; stock states never invent a second badge.
+ *
+ * In stock reads "In stock", not "Ships Tomorrow": no dispatch promise is made
+ * unless the product carries a real `dispatchEta`.
+ */
+export function resolveDispatch(
+  product: ProductCardProduct,
+  freeDeliveryThreshold: number | null = null,
+): {
   label: string;
   tone: DispatchTone;
   freeDelivery: boolean;
@@ -142,15 +167,15 @@ export function resolveDispatch(product: ProductCardProduct): {
       return {
         label: custom || 'Pre-order',
         tone: 'default',
-        freeDelivery: product.freeDelivery === true,
+        freeDelivery: qualifiesForFreeDelivery(product, freeDeliveryThreshold),
         ctaLabel: 'Pre-order',
         ctaDisabled: false,
       };
     default:
       return {
-        label: custom || 'Tomorrow',
+        label: custom || 'In stock',
         tone: 'default',
-        freeDelivery: product.freeDelivery !== false,
+        freeDelivery: qualifiesForFreeDelivery(product, freeDeliveryThreshold),
         ctaLabel: 'Add Cart',
         ctaDisabled: false,
       };

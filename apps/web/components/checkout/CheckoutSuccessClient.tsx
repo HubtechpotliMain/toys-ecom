@@ -7,39 +7,33 @@ import { Button } from '@repo/ui/button';
 import { useSearchParams } from 'next/navigation';
 import { orderApi } from '@/lib/api';
 import type { OrderDetail } from '@/lib/api-types';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, parseMoney } from '@/lib/format';
 import { OrderSuccessCelebration } from './OrderSuccessCelebration';
-import { fbqPurchaseOnce, takePendingOrder } from '@/lib/meta-pixel';
+import {
+  isConfirmedPurchase,
+  toPurchaseOrder,
+  trackConfirmedPendingPurchase,
+  trackPurchaseOnce,
+} from '@/lib/analytics/events';
 
 export function CheckoutSuccessClient() {
   const params = useSearchParams();
   const orderNumber = params.get('order');
   const [order, setOrder] = useState<OrderDetail | null>(null);
 
-  // Meta Pixel Purchase, once per order number. The value comes from the cart
-  // snapshot stashed at "Place order" (works for guests too); if that is
-  // missing (direct visit, storage cleared) the order detail below fills it
-  // in for signed-in shoppers.
+  // Purchase (GA4 + Meta), at most once per order number. Two sources, both
+  // the server's own order and both gated on the server having confirmed it:
+  //   1. the order stashed when it was placed, released by the COD
+  //      confirmation or the captured-payment verify (works for guests);
+  //   2. for signed-in shoppers, the order detail fetched below — reported
+  //      only if it is captured or a confirmed COD order, so opening this URL
+  //      for a pending or failed order never counts as a sale.
   useEffect(() => {
-    if (!orderNumber) return;
-    const pending = takePendingOrder();
-    if (pending) fbqPurchaseOnce(orderNumber, pending);
+    if (orderNumber) trackConfirmedPendingPurchase(orderNumber);
   }, [orderNumber]);
   useEffect(() => {
-    if (!orderNumber || !order) return;
-    fbqPurchaseOnce(orderNumber, {
-      value: Number(order.totalAmount) || 0,
-      numItems: order.items?.reduce((n, i) => n + (i.quantity ?? 0), 0) ?? 0,
-      // Order lines carry a slug/SKU snapshot rather than the product id; the
-      // stashed cart snapshot (above) is the authoritative source of ids.
-      contentIds: order.items?.map((i) => i.productSlug ?? i.variantSku) ?? [],
-      contents:
-        order.items?.map((i) => ({
-          id: i.productSlug ?? i.variantSku,
-          quantity: i.quantity ?? 1,
-          item_price: Number(i.unitPrice ?? 0) || 0,
-        })) ?? [],
-    });
+    if (!orderNumber || !order || order.orderNumber !== orderNumber) return;
+    if (isConfirmedPurchase(order)) trackPurchaseOnce(toPurchaseOrder(order));
   }, [orderNumber, order]);
 
   useEffect(() => {
@@ -102,6 +96,18 @@ export function CheckoutSuccessClient() {
               )}
             </dd>
           </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-surface-ink-muted">Delivery</dt>
+            <dd className="font-medium tabular-nums text-surface-ink">
+              {parseMoney(order.shippingAmount ?? '0') === 0 ? 'FREE' : formatPrice(order.shippingAmount)}
+            </dd>
+          </div>
+          {parseMoney(order.codFee ?? '0') > 0 && (
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-surface-ink-muted">COD handling fee</dt>
+              <dd className="font-medium tabular-nums text-surface-ink">{formatPrice(order.codFee!)}</dd>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-surface-ink-muted">{isCod ? 'Pay on delivery' : 'Total paid'}</dt>
             <dd className="text-[19px] font-bold tabular-nums text-surface-ink">

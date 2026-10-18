@@ -29,6 +29,7 @@ import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { ProductViewAssembler } from '../pim/product-view.assembler';
 import { ProductViewTrackingService } from './product-view-tracking.service';
 import { SlugManagerService } from '../seo/engines/slug-manager.service';
+import { resolveFreeShippingThreshold } from '../cart/shipping-rule';
 
 /**
  * The cacheable half of a PDP response.
@@ -1057,10 +1058,13 @@ export class CatalogService {
       })),
     };
 
-    const freeShippingThreshold =
-      publicSettings && typeof publicSettings === 'object' && 'free_shipping_threshold' in publicSettings
-        ? Number((publicSettings as Record<string, string>).free_shipping_threshold)
-        : null;
+    // Same parser as the cart, so the PDP can never advertise a threshold the
+    // checkout will not honour (a blank setting used to read as "above ₹0").
+    const freeShippingThreshold = resolveFreeShippingThreshold(
+      publicSettings && typeof publicSettings === 'object'
+        ? (publicSettings as Record<string, unknown>).free_shipping_threshold
+        : null,
+    );
 
     return {
       productId,

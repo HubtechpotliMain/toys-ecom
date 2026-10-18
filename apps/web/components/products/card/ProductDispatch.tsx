@@ -50,12 +50,14 @@ export function ProductDispatch({
         ) : null}
         <span className={styles.dispatchText}>{shipsLabel}</span>
       </span>
-      {freeDelivery && !isStockState ? (
+      {/* Only for purchasable products: resolveDispatch already decided the
+          product genuinely qualifies, so a sold-out card never shows it. */}
+      {freeDelivery && tone === 'default' ? (
         <>
           <span className={styles.dispatchDot} aria-hidden>·</span>
           <span className={cn(styles.dispatchItem, styles.dispatchFree)}>
             <CardIcon name="truck" className={styles.dispatchIcon} />
-            <span className={cn(styles.dispatchText, styles.dispatchFree)}>Free</span>
+            <span className={cn(styles.dispatchText, styles.dispatchFree)}>Free delivery</span>
           </span>
         </>
       ) : null}

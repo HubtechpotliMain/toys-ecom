@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Package, PackageSearch } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { formatPrice, formatStatusLabel } from '@/lib/format';
+import { formatPrice, formatStatusLabel, parseMoney } from '@/lib/format';
 import { formatDateTime } from '@/lib/utils';
 import { isOptimizableImageHost } from '@/lib/image-utils';
 import { useOrder } from '@/hooks/use-orders';
@@ -59,6 +59,8 @@ export function OrderDetailClient({ id }: { id: string }) {
 
   const hasDiscount = parseFloat(order.discountAmount) > 0;
   const hasTax = parseFloat(order.taxAmount) > 0;
+  const codFee = parseMoney(order.codFee ?? '0');
+  const isCod = String(order.paymentMethod ?? '').toLowerCase() === 'cod';
 
   return (
     <>
@@ -140,9 +142,16 @@ export function OrderDetailClient({ id }: { id: string }) {
               <DataRow label="Subtotal">
                 <span className="tabular-nums">{formatPrice(order.subtotal)}</span>
               </DataRow>
-              <DataRow label="Shipping">
-                <span className="tabular-nums">{formatPrice(order.shippingAmount)}</span>
+              <DataRow label="Delivery">
+                <span className="tabular-nums">
+                  {parseMoney(order.shippingAmount) === 0 ? 'FREE' : formatPrice(order.shippingAmount)}
+                </span>
               </DataRow>
+              {codFee > 0 && (
+                <DataRow label="COD handling fee">
+                  <span className="tabular-nums">{formatPrice(codFee)}</span>
+                </DataRow>
+              )}
               {hasDiscount && (
                 <DataRow label="Discount">
                   <span className="tabular-nums text-forest-700">
@@ -151,7 +160,10 @@ export function OrderDetailClient({ id }: { id: string }) {
                 </DataRow>
               )}
               <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="text-sm font-semibold text-foreground">Total paid</dt>
+                <dt className="text-sm font-semibold text-foreground">
+                  {/* A COD order is not paid until the courier collects it. */}
+                  {isCod && order.paymentStatus !== 'captured' ? 'Total to pay on delivery' : 'Total paid'}
+                </dt>
                 <dd className="text-base font-semibold tabular-nums text-foreground">
                   {formatPrice(order.totalAmount)}
                 </dd>

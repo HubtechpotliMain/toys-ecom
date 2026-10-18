@@ -1,29 +1,26 @@
 'use client';
 
-import { useEffect } from 'react';
-import { META_PIXEL_ID, ensureFbq } from '@/lib/meta-pixel';
+import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { trackPageView } from '@/lib/analytics/events';
 
 /**
- * Lets the GTM-owned Meta Pixel become available after the layout hydrates.
- * Conversion events queue until it is ready; GTM owns PageView tracking.
+ * Meta PageView for client-side navigations. The first page load's PageView
+ * is sent by the consent bootstrap when the pixel starts, so this skips the
+ * initial render and reports each later route change once. Without marketing
+ * consent the call is dropped.
  */
 export function MetaPixel() {
+  const pathname = usePathname();
+  const first = useRef(true);
+
   useEffect(() => {
-    ensureFbq();
-  }, []);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    trackPageView();
+  }, [pathname]);
 
-  if (!META_PIXEL_ID) return null;
-
-  return (
-    <noscript>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        height="1"
-        width="1"
-        style={{ display: 'none' }}
-        alt=""
-        src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-      />
-    </noscript>
-  );
+  return null;
 }

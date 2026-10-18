@@ -5,6 +5,7 @@ import { createDatabase, withTransaction } from '@repo/database';
 import { DRIZZLE, QUEUE_NAMES } from '../../common/constants';
 import { QueueService } from '../../queue/queue.module';
 import { CartService } from '../cart/cart.service';
+import { resolveCodFee } from '../cart/shipping-rule';
 import { InventoryLockService } from '../inventory/inventory-lock.service';
 import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
@@ -180,22 +181,25 @@ export class CheckoutService {
       giftWrap?: boolean;
       buyNowVariantId?: string;
       buyNowQuantity?: number;
+      paymentMethod?: 'online' | 'cod';
     },
   ): Promise<CheckoutValidation> {
     const pincode = input.pincode ?? String((input.shippingAddress as { postalCode?: string }).postalCode ?? '');
-    
+    const paymentMethod = input.paymentMethod ?? 'online';
+
     const cart = input.buyNowVariantId
       ? await this.cart.previewBuyNowCart(
           input.buyNowVariantId,
           input.buyNowQuantity || 1,
           userId,
           guestId,
-          { couponCode: input.couponCode, pincode, giftWrap: input.giftWrap }
+          { couponCode: input.couponCode, pincode, giftWrap: input.giftWrap, paymentMethod }
         )
       : await this.cart.previewCart(userId, guestId, {
           couponCode: input.couponCode,
           pincode,
           giftWrap: input.giftWrap,
+          paymentMethod,
         });
 
     if (!cart.items.length) throw new BadRequestException('Cart is empty');
@@ -259,6 +263,7 @@ export class CheckoutService {
     return {
       cart,
       shippingAmount: totals.shipping,
+      codFee: totals.codFee ?? '0.00',
       taxAmount: totals.tax,
       discountAmount: totals.couponDiscount,
       totalAmount: totals.grandTotal,
@@ -338,6 +343,7 @@ export class CheckoutService {
       giftWrap: input.giftWrap,
       buyNowVariantId: input.buyNowVariantId,
       buyNowQuantity: input.buyNowQuantity,
+      paymentMethod: input.paymentMethod ?? 'online',
     });
 
     const cart = validation.cart;
@@ -381,6 +387,9 @@ export class CheckoutService {
             paymentMethod: input.paymentMethod ?? null,
           }),
         );
+        // The shopper may have switched between prepaid and COD since the
+        // first attempt; the reused order must carry this attempt's charges.
+        await this.bindPaymentMethod(existing.id, input.paymentMethod ?? 'online');
         return this.getOrderDetail(existing.id, userId, guestId, input.guestPhone);
       }
       this.logger.log(
@@ -437,6 +446,7 @@ export class CheckoutService {
         subtotal: totals.subtotal,
         discountAmount: totals.couponDiscount,
         shippingAmount: totals.shipping,
+        codFee: totals.codFee ?? '0.00',
         taxAmount: totals.tax,
         cgst: (Math.floor(parseMoney(totals.tax) * 100 / 2) / 100).toFixed(2),
         sgst: (Math.ceil(parseMoney(totals.tax) * 100 / 2) / 100).toFixed(2),
@@ -498,6 +508,7 @@ export class CheckoutService {
               userId: userId ?? null,
             }),
           );
+          await this.bindPaymentMethod(winner.id, input.paymentMethod ?? 'online');
           return this.getOrderDetail(winner.id, userId, guestId, input.guestPhone);
         }
       }
@@ -511,6 +522,10 @@ export class CheckoutService {
       );
       throw err;
     }
+
+    // Covers the in-transaction reuse of a pending order created under another
+    // payment method; for a freshly inserted order it changes nothing.
+    await this.bindPaymentMethod(orderId, input.paymentMethod ?? 'online');
 
     this.logger.log(
       JSON.stringify({
@@ -531,6 +546,18 @@ export class CheckoutService {
     }
 
     return this.getOrderDetail(orderId, userId, guestId, input.guestPhone);
+  }
+
+  /**
+   * Makes an unpaid order's payment method and COD handling fee agree with how
+   * the shopper is about to pay. Called at every point where the method is
+   * decided — order creation (including idempotent reuse), COD confirmation and
+   * the online payment session — so a prepaid payment can never include the
+   * COD fee and a COD order can never miss it. No-op for captured/closed orders.
+   */
+  async bindPaymentMethod(orderId: string, paymentMethod: 'online' | 'cod') {
+    const [updated] = await this.orders.applyPaymentMethodCharges(orderId, paymentMethod, resolveCodFee(paymentMethod));
+    return updated ?? null;
   }
 
   async confirmPaidOrder(orderId: string) {
@@ -703,6 +730,13 @@ export class CheckoutService {
       throw new BadRequestException(CHECKOUT_RETRY_MESSAGE);
     }
 
+    // The order may have been created for online payment (the shopper closed
+    // the gateway and chose COD instead). Add the COD handling fee before the
+    // order is confirmed, so the courier collects — and the invoice shows —
+    // the full amount owed.
+    const bound = await this.bindPaymentMethod(orderId, 'cod');
+    if (!bound) throw new BadRequestException(CHECKOUT_RETRY_MESSAGE);
+
     await this.inventoryLock.commitForOrder(orderId);
     await this.orders.clearItemsReserved(orderId);
     try {
@@ -731,6 +765,9 @@ export class CheckoutService {
           result: err instanceof Error ? err.message : 'unknown',
         }),
       );
+      // Still unconfirmed: hand the order back to prepaid (and drop the COD
+      // fee) so the shopper can pay online instead of being refused as "COD".
+      await this.bindPaymentMethod(orderId, 'online').catch(() => undefined);
       if (err instanceof BadRequestException) throw new BadRequestException(CHECKOUT_RETRY_MESSAGE);
       throw err;
     }
@@ -739,8 +776,9 @@ export class CheckoutService {
     await this.recordCouponUsage(order, orderId);
 
     await this.cart.clearCart(order.userId ?? undefined, order.guestId ?? undefined);
-    await this.schedulePostConfirmSideEffects(order, orderId);
-    this.emitOrderEvents(order);
+    // The bound row carries the COD fee; loyalty and order events use it.
+    await this.schedulePostConfirmSideEffects(bound, orderId);
+    this.emitOrderEvents(bound);
     void this.analytics.recordPurchaseForOrder(orderId);
     return this.getOrderDetail(orderId, userId, guestId, guestPhone);
   }

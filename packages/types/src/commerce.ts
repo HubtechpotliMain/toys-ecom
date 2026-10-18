@@ -25,6 +25,8 @@ export const cartPreviewSchema = z.object({
   couponCode: z.string().optional(),
   pincode: z.string().optional(),
   giftWrap: z.boolean().optional(),
+  /** 'cod' prices the COD handling fee into the totals. */
+  paymentMethod: z.enum(['online', 'cod']).optional(),
 });
 
 export const paymentMethodSchema = z.enum(['online', 'cod']);
@@ -37,6 +39,8 @@ export const checkoutValidateSchema = z.object({
   giftWrap: z.boolean().optional(),
   buyNowVariantId: z.string().uuid().optional(),
   buyNowQuantity: z.number().int().min(1).optional(),
+  /** Prices the COD handling fee into the preview when 'cod'. */
+  paymentMethod: paymentMethodSchema.optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -119,6 +123,13 @@ export interface CartTotals {
   shipping: string;
   tax: string;
   giftWrap: string;
+  /**
+   * Cash-on-delivery handling fee included in `grandTotal` — "0.00" unless the
+   * totals were priced for COD. Prepaid orders never carry it.
+   */
+  codFee?: string;
+  /** What choosing COD would add, for labelling the payment option. */
+  codHandlingFee?: number;
   grandTotal: string;
   savings: string;
   freeShippingThreshold: number | null;
@@ -210,6 +221,8 @@ export interface OrderSummary {
 export interface CheckoutValidation {
   cart: Cart;
   shippingAmount: string;
+  /** COD handling fee included in `totalAmount` ("0.00" for prepaid). */
+  codFee?: string;
   taxAmount: string;
   discountAmount: string;
   totalAmount: string;

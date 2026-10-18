@@ -788,6 +788,13 @@ async function ensureCriticalSchema(client, migrationsFolder) {
       await client.unsafe(readFileSync(migration, 'utf8'));
     }
   }
+
+  // Order creation inserts every mapped column, cod_fee included (0092). If
+  // that migration were skipped by the journal watermark, checkout would stop
+  // creating orders entirely, so the column is guaranteed here as well. Only
+  // the DDL is repeated — the threshold update in 0092 is deliberately
+  // one-off so it never overwrites a value an admin set later.
+  await client.unsafe(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "cod_fee" numeric(12, 2) DEFAULT '0' NOT NULL;`);
 }
 
 async function preMigrateSchema(client) {

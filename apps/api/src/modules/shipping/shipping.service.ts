@@ -443,6 +443,8 @@ export class ShippingService {
       shipping_charges: charges.shippingCharges,
       total_discount: charges.totalDiscount,
       giftwrap_charges: charges.giftwrapCharges,
+      // COD handling fee (orders.cod_fee). Part of what the courier collects.
+      transaction_charges: charges.transactionCharges,
       length,
       breadth,
       height,

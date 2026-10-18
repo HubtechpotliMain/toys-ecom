@@ -259,6 +259,8 @@ export interface OrderDetail extends OrderSummary {
   subtotal: string;
   discountAmount: string;
   shippingAmount: string;
+  /** COD handling fee charged on this order ("0.00" for prepaid). */
+  codFee?: string;
   taxAmount: string;
   updatedAt: string;
   statusHistory?: Array<{

@@ -7,7 +7,7 @@ import { ApiClientError } from '@/lib/api-client';
 import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useCartStore, useCartUI } from '@/stores/cart-store';
-import { fbqAddToCart } from '@/lib/meta-pixel';
+import { trackAddToCart } from '@/lib/analytics/events';
 import type { AddToCartInput, Cart, CartItem } from '@repo/types';
 
 function getAuthContext() {
@@ -93,14 +93,15 @@ export function useCart() {
       setCart(data);
       queryClient.setQueryData(queryKeys.cart, data);
       openCart();
-      // Meta Pixel AddToCart — fired only after the server accepted the line.
+      // add_to_cart / AddToCart — fired only after the server accepted the line.
       const line = data?.items?.find((i) => i.product.variantId === input.variantId);
       if (line) {
-        fbqAddToCart({
-          id: line.product.id,
+        trackAddToCart({
+          id: line.product.slug,
           name: line.product.name,
           price: line.product.pricing.sellingPrice,
           quantity: input.quantity,
+          brand: line.brandName,
         });
       }
     },

@@ -631,6 +631,13 @@
       "when": 1789194630000,
       "tag": "0091_invoice_gstin_and_issue_date",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1789194690000,
+      "tag": "0092_cod_fee_and_shipping_threshold_300",
+      "breakpoints": true
     }
   ]
 }

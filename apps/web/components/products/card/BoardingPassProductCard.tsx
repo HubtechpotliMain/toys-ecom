@@ -15,6 +15,7 @@ import { ProductBadge } from './ProductBadge';
 import { ProductRating } from './ProductRating';
 import { ProductPrice } from './ProductPrice';
 import { ProductDispatch } from './ProductDispatch';
+import { useFreeDeliveryThreshold } from './DeliveryPolicyContext';
 import { ProductCardActions } from './ProductCardActions';
 import { ProductCardWishlist } from './ProductCardWishlist';
 import {
@@ -85,7 +86,11 @@ export function BoardingPassProductCard({
   );
   const rating = useMemo(() => resolveRating(product), [product]);
   const badge = useMemo(() => resolveBadge(product), [product]);
-  const dispatch = useMemo(() => resolveDispatch(product), [product]);
+  const freeDeliveryThreshold = useFreeDeliveryThreshold();
+  const dispatch = useMemo(
+    () => resolveDispatch(product, freeDeliveryThreshold),
+    [product, freeDeliveryThreshold],
+  );
 
   const handleWishlist = useCallback(() => {
     toggleWishlist({

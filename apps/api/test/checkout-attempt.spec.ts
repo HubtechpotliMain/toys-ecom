@@ -63,13 +63,14 @@ describe('multiple orders per customer / duplicate-submission protection', () =>
 });
 
 describe('standard shipping rule', () => {
-  it('charges ₹49 below ₹200', () => {
-    expect(resolveStandardShipping(199)).toBe(49);
+  it('charges ₹49 below ₹300', () => {
+    expect(resolveStandardShipping(299)).toBe(49);
+    expect(resolveStandardShipping(299.99)).toBe(49);
     expect(resolveStandardShipping(0)).toBe(49);
   });
 
-  it('is free at ₹200 and above', () => {
-    expect(resolveStandardShipping(200)).toBe(0);
+  it('is free at ₹300 and above', () => {
+    expect(resolveStandardShipping(300)).toBe(0);
     expect(resolveStandardShipping(591)).toBe(0);
   });
 });

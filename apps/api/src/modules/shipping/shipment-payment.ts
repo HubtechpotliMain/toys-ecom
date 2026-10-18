@@ -77,6 +77,7 @@ export interface OrderMoneyColumns {
   subtotal?: string | number | null;
   shippingAmount?: string | number | null;
   discountAmount?: string | number | null;
+  codFee?: string | number | null;
   totalAmount?: string | number | null;
 }
 
@@ -84,6 +85,8 @@ export interface ShiprocketCharges {
   subTotal: number;
   shippingCharges: number;
   totalDiscount: number;
+  /** The COD handling fee, sent as Shiprocket's `transaction_charges`. */
+  transactionCharges: number;
   /** Charges in the order total that no other column accounts for. */
   giftwrapCharges: number;
   /** What Shiprocket will derive from the four fields above. */
@@ -129,16 +132,20 @@ export function resolveShiprocketCharges(order: OrderMoneyColumns): ShiprocketCh
   const subTotal = money(order.subtotal);
   const shippingCharges = money(order.shippingAmount);
   const totalDiscount = money(order.discountAmount);
+  const transactionCharges = money(order.codFee);
   const total = money(order.totalAmount);
 
-  const residual = toPaise(total - (subTotal + shippingCharges - totalDiscount));
+  // The COD fee has its own column and its own Shiprocket field, so only what
+  // is still unaccounted for after it is treated as gift wrap.
+  const residual = toPaise(total - (subTotal + shippingCharges + transactionCharges - totalDiscount));
   const giftwrapCharges = residual > 0 ? residual : 0;
-  const derivedTotal = toPaise(subTotal + shippingCharges + giftwrapCharges - totalDiscount);
+  const derivedTotal = toPaise(subTotal + shippingCharges + transactionCharges + giftwrapCharges - totalDiscount);
 
   return {
     subTotal,
     shippingCharges,
     totalDiscount,
+    transactionCharges,
     giftwrapCharges,
     derivedTotal,
     reconciled: derivedTotal === total,

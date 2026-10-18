@@ -112,11 +112,40 @@ describe('CartSummary', () => {
     expect(container.querySelector('a[href="/checkout"]')).toBeNull();
   });
 
-  it('states free shipping as a sentence once it is earned, with no meter', () => {
+  it('states free delivery as a sentence once it is earned, with no meter', () => {
     render(<CartSummary cart={CART} />);
-    expect(container.textContent).toContain('Free shipping applied');
+    expect(container.textContent).toContain('Free delivery applied');
     // The qualified state has nothing left to progress towards, so the bar
     // that used to shout here is gone entirely.
-    expect(container.textContent).not.toContain('for free shipping');
+    expect(container.textContent).not.toContain('for free delivery');
+  });
+
+  it('shows the ₹49 delivery fee and how much more unlocks free delivery below ₹300', () => {
+    const below: Cart = {
+      ...CART,
+      totals: {
+        ...CART.totals!,
+        subtotal: '299.00',
+        shipping: '49.00',
+        grandTotal: '348.00',
+        freeShippingThreshold: 300,
+        amountToFreeShipping: 1,
+      },
+    };
+    render(<CartSummary cart={below} />);
+    expect(container.textContent).toContain('Delivery₹49');
+    expect(container.textContent).toMatch(/Add\s*₹1\s*more for free delivery/);
+  });
+
+  it('lists the COD handling fee as its own line only when the server priced it', () => {
+    const cod: Cart = {
+      ...CART,
+      totals: { ...CART.totals!, codFee: '10.00', grandTotal: '510.00' },
+    };
+    render(<CartSummary cart={cod} />);
+    expect(container.textContent).toContain('COD handling fee₹10');
+
+    act(() => root.render(<CartSummary cart={{ ...CART, totals: { ...CART.totals!, codFee: '0.00' } }} />));
+    expect(container.textContent).not.toContain('COD handling fee');
   });
 });

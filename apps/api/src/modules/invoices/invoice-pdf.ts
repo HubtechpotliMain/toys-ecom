@@ -333,6 +333,7 @@ function drawTotals(
   }
   if (totals.orderDiscount > 0) rows.push(['Discount', `- ${money(totals.orderDiscount)}`, false]);
   rows.push(['Shipping', totals.shipping > 0 ? money(totals.shipping) : 'FREE', false]);
+  if (totals.codFee > 0) rows.push(['COD handling fee', money(totals.codFee), false]);
   rows.push(['Grand total', money(totals.grandTotal), true]);
 
   const boxWidth = 230;

@@ -230,6 +230,8 @@ export interface CustomerOrderDetail {
   subtotal: string;
   discountAmount: string;
   shippingAmount: string;
+  /** COD handling fee charged on this order ("0.00" for prepaid). */
+  codFee?: string;
   taxAmount: string;
   createdAt: string;
   updatedAt: string;

@@ -11,6 +11,7 @@ import { SearchFilterBar } from '@/components/search/SearchFilterBar';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { SearchBar } from '@/components/search/SearchBar';
 import { EmptyState } from '@/components/common/EmptyState';
+import { SearchTracker } from '@/components/analytics/SearchTracker';
 import { AGE_BANDS } from '@/lib/navigation';
 import { searchMeta } from '@/lib/seo-engine';
 import type { SearchFilters } from '@/lib/api-types';
@@ -130,6 +131,7 @@ async function SearchResults({
 
     return (
       <div className="space-y-8">
+        <SearchTracker term={query} resultCount={results.products.length} />
         <div>
           <SearchSortBar query={query} sort={sort} brands={brands} />
           <ActiveFilters brands={brands} />

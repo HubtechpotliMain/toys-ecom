@@ -259,6 +259,40 @@ export class OrdersRepository {
       )
       .returning();
   }
+  /**
+   * Binds an unpaid order to a payment method and its COD handling fee in one
+   * conditional UPDATE. The stored fee is swapped for the new one inside
+   * `total_amount`, so the order total is never recomputed from anything else
+   * and repeated or concurrent calls are idempotent. Captured or closed orders
+   * are never touched — returns [] for them.
+   */
+  applyPaymentMethodCharges(
+    id: string,
+    paymentMethod: 'online' | 'cod',
+    codFee: number,
+    opts: { onlyIfMethod?: 'online' | 'cod'; tx?: DbTransaction } = {},
+  ) {
+    const fee = codFee.toFixed(2);
+    return (opts.tx ?? this.db)
+      .update(orders)
+      .set({
+        paymentMethod,
+        codFee: fee,
+        totalAmount: sql`${orders.totalAmount} - ${orders.codFee} + ${fee}::numeric`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(orders.id, id),
+          sql`${orders.paymentStatus} != 'captured'`,
+          inArray(orders.status, ['pending', 'failed']),
+          // Lets a caller act only on an order still bound the way it expects,
+          // so a concurrent switch to the other method is never overwritten.
+          ...(opts.onlyIfMethod ? [eq(orders.paymentMethod, opts.onlyIfMethod)] : []),
+        ),
+      )
+      .returning();
+  }
   updateItemsReserved(orderId: string) {
     return this.db
       .update(orderItems)

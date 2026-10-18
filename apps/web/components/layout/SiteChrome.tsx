@@ -13,6 +13,8 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { BottomChromeSpacer } from '@/components/layout/BottomChromeSpacer';
 import { MobileDiscoveryGrid } from '@/components/layout/mobile-discovery/MobileDiscoveryGrid';
 import { catalogApi, cmsApi } from '@/lib/api';
+import { DeliveryPolicyProvider } from '@/components/products/card/DeliveryPolicyContext';
+import { parseFreeDeliveryThreshold } from '@/lib/delivery-policy';
 import type { CategoryNode } from '@/lib/api-types';
 import type { AnnouncementItem } from '@repo/types';
 
@@ -26,6 +28,16 @@ async function loadAnnouncements(): Promise<AnnouncementItem[] | null> {
   try {
     const res = await cmsApi.getAnnouncementBar();
     return Array.isArray(res.data) && res.data.length > 0 ? res.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The free-delivery threshold for product-card claims; null when unreadable. */
+async function loadFreeDeliveryThreshold(): Promise<number | null> {
+  try {
+    const res = await cmsApi.getPublicSettings();
+    return parseFreeDeliveryThreshold(res.data?.free_shipping_threshold);
   } catch {
     return null;
   }
@@ -68,34 +80,37 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
   // Category navigation is now always fetched. It is a 60s-cached call, and
   // paying it on non-homepage routes is far cheaper than making every route in
   // the application dynamic to avoid it.
-  const [chrome, categories, announcements] = await Promise.all([
+  const [chrome, categories, announcements, freeDeliveryThreshold] = await Promise.all([
     fetchSiteChrome(),
     loadCategoryNavigation(),
     loadAnnouncements(),
+    loadFreeDeliveryThreshold(),
   ]);
 
   return (
     <SiteChromeProvider value={chrome}>
-      <SkipLink />
-      <ScrollProgress />
-      <div className="flex min-h-screen flex-col">
-        <AnnouncementBarClient initialItems={announcements} />
-        <Header categories={categories} />
-        {/* Mobile-only discovery grid. Self-gating: returns null off the
-            homepage via usePathname(), which — unlike a server-rendered gate —
-            also reacts to client-side navigations within this shared layout. */}
-        <MobileDiscoveryGrid />
-        <main id="main-content" className="flex-1" tabIndex={-1}>
-          {children}
-        </main>
-        <Footer />
-        <BottomChromeSpacer />
-      </div>
-      <LazyMiniCartDrawer />
-      <LazyNotificationDrawer />
-      <LazyCompareDrawer />
-      <SearchOverlayHost />
-      <MobileBottomNav />
+      <DeliveryPolicyProvider freeDeliveryThreshold={freeDeliveryThreshold}>
+        <SkipLink />
+        <ScrollProgress />
+        <div className="flex min-h-screen flex-col">
+          <AnnouncementBarClient initialItems={announcements} />
+          <Header categories={categories} />
+          {/* Mobile-only discovery grid. Self-gating: returns null off the
+              homepage via usePathname(), which — unlike a server-rendered gate —
+              also reacts to client-side navigations within this shared layout. */}
+          <MobileDiscoveryGrid />
+          <main id="main-content" className="flex-1" tabIndex={-1}>
+            {children}
+          </main>
+          <Footer />
+          <BottomChromeSpacer />
+        </div>
+        <LazyMiniCartDrawer />
+        <LazyNotificationDrawer />
+        <LazyCompareDrawer />
+        <SearchOverlayHost />
+        <MobileBottomNav />
+      </DeliveryPolicyProvider>
     </SiteChromeProvider>
   );
 }
