@@ -182,8 +182,13 @@ export class SearchService implements OnModuleInit {
     const rules = await this.ranking.listRules();
     productIds = this.ranking.applyRules(query, productIds, rules);
 
+    // The id lookup returns rows in the catalogue's default order; put them
+    // back in the engine's ranked order (relevance, then pin/hide/boost rules).
+    const rank = new Map(productIds.map((id, i) => [id, i]));
     const productRows = productIds.length
-      ? await this.catalog.listProducts({ productIds, limit: productIds.length, offset: 0 })
+      ? (await this.catalog.listProducts({ productIds, limit: productIds.length, offset: 0 })).sort(
+          (a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity),
+        )
       : [];
     const products = await this.catalog.mapToSearchViews(productRows);
 

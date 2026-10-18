@@ -541,6 +541,30 @@ export class CatalogRepository {
    * Postgres sorts NULLs first on DESC, which would have put the unrated
    * products at the top of "Customer Rating".
    */
+  /**
+   * Relevance for the Postgres search path (the only one in production —
+   * Meilisearch is disabled; see textSearchCond). Without it, `/search?q=car`
+   * matched on `ILIKE '%car%'` and was then sorted newest-first, so keychains
+   * that merely carry a "car" keyword outranked every actual car.
+   *
+   *   0  the name contains the term as a whole word (car, cars)
+   *   1  the name contains it anywhere (racecar, card)
+   *   2  only a search keyword / synonym matched
+   *
+   * Ties keep the default order. Fresh SQL each call (see discountExpr).
+   */
+  private relevanceRank(q: string) {
+    const term = q.trim().toLowerCase();
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stem = escaped.replace(/s$/, '');
+    const wholeWord = `\\m(${escaped}|${stem}s?)\\M`;
+    return sql`case
+      when ${products.name} ~* ${wholeWord} then 0
+      when ${products.name} ilike ${`%${term}%`} then 1
+      else 2
+    end`;
+  }
+
   private productOrder(sort?: string) {
     if (sort === 'price_asc') return asc(products.basePrice);
     if (sort === 'price_desc') return desc(products.basePrice);
@@ -693,7 +717,11 @@ export class CatalogRepository {
       .select(PRODUCT_CARD_COLUMNS)
       .from(products)
       .where(and(...conds))
-      .orderBy(this.productOrder(filters.sort))
+      .orderBy(
+        ...(filters.q?.trim() && (!filters.sort || filters.sort === 'relevance')
+          ? [this.relevanceRank(filters.q), this.productOrder()]
+          : [this.productOrder(filters.sort)]),
+      )
       .limit(filters.limit)
       .offset(filters.offset);
   }
