@@ -31,7 +31,7 @@ export function FulfillmentStepper({ steps }: { steps: FulfillmentStep[] }) {
       {steps.map((step, i) => {
         const isLast = i === steps.length - 1;
         return (
-          <li key={step.key} className="relative flex gap-4 pb-8 last:pb-0">
+          <li key={step.key} className="relative flex gap-3 pb-4 last:pb-0">
             {!isLast ? (
               <span
                 aria-hidden

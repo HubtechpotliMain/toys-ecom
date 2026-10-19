@@ -266,8 +266,8 @@ function OrdersScreen() {
         onSelect={(t) => setView(t.view, t.stage)}
       />
 
-      <div className="-mx-1 mb-3 overflow-x-auto px-1 pb-1" data-testid="order-tabs">
-        <div className="flex min-w-max items-center gap-2" role="tablist" aria-label="Order views">
+      <div className="mb-3" data-testid="order-tabs">
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Order views">
           {ORDER_TABS.map((t) => {
             const active = tabIsActive(t, filters.view, filters.stage);
             const count = tabs?.[t.count];
@@ -279,7 +279,7 @@ function OrdersScreen() {
                 aria-selected={active}
                 onClick={() => setView(t.view, t.stage ?? '')}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   active
                     ? 'border-foreground bg-foreground text-background'
                     : 'border-black/[0.1] bg-card text-foreground hover:bg-muted',
@@ -288,7 +288,7 @@ function OrdersScreen() {
                 {t.label}
                 <span
                   className={cn(
-                    'min-w-[1.6rem] rounded-full border px-1.5 py-0.5 text-center text-xs font-bold tabular-nums',
+                    'min-w-[1.35rem] rounded-full border px-1 text-center text-[11px] font-bold leading-5 tabular-nums',
                     active ? 'border-white/30 bg-white/20 text-background' : PILL_CLASS[t.tone],
                   )}
                 >
@@ -358,7 +358,7 @@ function OrdersScreen() {
         <ErrorState error={list.error} message={getQueryErrorMessage(list.error)} onRetry={() => void list.refetch()} section="Orders" />
       ) : (
         <>
-          <div className="min-[1360px]:hidden">
+          <div className="min-[1600px]:hidden">
             <div className="mb-2 flex items-center justify-between text-sm">
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all orders on this page" />
@@ -381,7 +381,7 @@ function OrdersScreen() {
               </div>
             ) : null}
           </div>
-          <div className="hidden min-[1360px]:block">
+          <div className="hidden min-[1600px]:block">
             <DataTable
               columns={columns}
               data={items}

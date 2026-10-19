@@ -21,11 +21,11 @@
  */
 
 /**
- * Widths that must never need a horizontal scrollbar. 1366 (the common laptop
- * width) is the narrowest the table is ever asked to render at — TABLE_MIN_WIDTH
- * sends anything narrower to OrderCardList.
+ * Widths that must never need a horizontal scrollbar. 1600 is the narrowest the
+ * table is ever asked to render at — TABLE_MIN_WIDTH sends anything narrower
+ * (including 1366px and 1440px laptops) to OrderCardList.
  */
-export const DESKTOP_WIDTHS = [1920, 1600, 1440, 1366] as const;
+export const DESKTOP_WIDTHS = [1920, 1800, 1680, 1600] as const;
 
 /** Sidebar + page gutters subtracted from the window to get the table's width. */
 export const ADMIN_CHROME_WIDTH = 264 + 48;
@@ -42,27 +42,30 @@ export const MIN_ACTIONS_WIDTH = 56;
  * row menu lives inside the last cell). Order, payment and shipment state stay
  * in separate columns because they answer different questions.
  *
- * Ten columns need more room than the old seven, so the table takes over from
- * the card list at `TABLE_MIN_WIDTH` (1360px) rather than 1280px; below that the
- * same rows render as cards. The widths below are percentages summing to
- * exactly 100, which keeps horizontal overflow arithmetically impossible at
- * every width in DESKTOP_WIDTHS.
+ * Ten readable columns need about 1250px of table (cells use 8px side padding):
+ * a full order id, a "Ready to ship" pill and a "Begin processing" button must
+ * not be ellipsised. That is the table width at a 1600px window, so the table
+ * takes over from the card list at `TABLE_MIN_WIDTH` (1600px); on narrower
+ * windows — including 1366px and 1440px laptops — the same rows render as
+ * cards, which carry every fact the table does. The widths are percentages
+ * summing to exactly 100, which keeps horizontal overflow arithmetically
+ * impossible at every width in DESKTOP_WIDTHS.
  */
 export const ORDER_COLUMN_WIDTHS = {
-  select: '3%',
-  orderNumber: '13.5%',
-  customer: '14.5%',
-  items: '7%',
-  status: '11%',
-  payment: '12%',
-  shipment: '9.5%',
-  total: '7.5%',
-  createdAt: '7.5%',
-  actions: '14.5%',
+  select: '2.2%',
+  orderNumber: '13%',
+  customer: '14.8%',
+  items: '6.6%',
+  status: '11.5%',
+  payment: '13%',
+  shipment: '11%',
+  total: '6.9%',
+  createdAt: '8%',
+  actions: '13%',
 } as const;
 
 /** Window width at which the table replaces the card list (Tailwind arbitrary breakpoint). */
-export const TABLE_MIN_WIDTH = 1360;
+export const TABLE_MIN_WIDTH = 1600;
 
 const pct = (value: string) => Number.parseFloat(value);
 

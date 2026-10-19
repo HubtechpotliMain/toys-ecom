@@ -48,7 +48,7 @@ export function OrderNextStep({
     <div
       role="status"
       className={cn(
-        'mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-4 py-3',
+        'mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-2.5',
         blocked
           ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50'
           : 'border-black/[0.08] bg-card',

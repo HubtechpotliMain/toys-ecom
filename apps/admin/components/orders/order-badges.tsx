@@ -26,7 +26,7 @@ import {
 } from './order-status-model';
 
 const pill =
-  'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold leading-none';
+  'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold leading-none';
 
 const ORDER_ICON: Record<string, LucideIcon> = {
   pending: Clock,
@@ -117,7 +117,7 @@ export function PaymentStateBadge({
     <div className={cn('min-w-0', className)}>
       <Pill style={p.style} icon={paymentState === 'paid' ? CheckCircle2 : Icon} title={p.description}>
         <span className="sr-only">Payment: </span>
-        {p.method} · {p.state}
+        {p.label}
       </Pill>
       <span className="sr-only">{p.description}</span>
       {showCollect ? (

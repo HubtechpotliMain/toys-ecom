@@ -12,27 +12,25 @@ import {
 import { readFilters, toApiParams } from './use-order-filters';
 import { estimateChargeable, kgToGrams, validatePackageInput } from './package-weight';
 
-const label = (state: string, method: string) => {
-  const p = presentPaymentState(state, method);
-  return `${p.method} · ${p.state}`;
-};
+const label = (state: string, method: string) => presentPaymentState(state, method).label;
 
 describe('payment labels come from the API payment state, never the raw columns', () => {
   it('uses the agreed wording', () => {
     expect(label('paid', 'online')).toBe('Prepaid · Paid');
-    expect(label('payment_pending', 'online')).toBe('Prepaid · Payment pending');
-    expect(label('payment_failed', 'online')).toBe('Prepaid · Payment failed');
-    expect(label('verification_required', 'online')).toBe('Prepaid · Verification required');
-    expect(label('refund_pending', 'online')).toBe('Prepaid · Refund pending');
-    expect(label('refunded', 'online')).toBe('Prepaid · Refunded');
+    // Problem states read on their own, as in the design mockup.
+    expect(label('payment_pending', 'online')).toBe('Payment pending');
+    expect(label('payment_failed', 'online')).toBe('Payment failed');
+    expect(label('verification_required', 'online')).toBe('Needs verification');
+    expect(label('refund_pending', 'online')).toBe('Refund pending');
+    expect(label('refunded', 'online')).toBe('Refunded');
     expect(label('cod_confirmed', 'cod')).toBe('COD · Confirmed');
-    expect(label('cod_confirmation_required', 'cod')).toBe('COD · Confirmation required');
+    expect(label('cod_confirmation_required', 'cod')).toBe('COD · Not confirmed');
     expect(label('cod_collected', 'cod')).toBe('COD · Collected');
     expect(label('cod_collection_unrecorded', 'cod')).toBe('COD · Collection pending');
   });
 
   it('does not manufacture a paid state for an unknown value', () => {
-    expect(label('', 'online')).toBe('Prepaid · Unknown');
+    expect(label('', 'online')).toBe('Payment unknown');
     expect(presentPaymentState(undefined, 'cod').style).toBe('gray');
   });
 
@@ -176,7 +174,7 @@ describe('next action', () => {
 
   it('surfaces a failed courier booking and a cancellation', () => {
     expect(presentNextAction('create_shipment', { shipmentStatus: 'create_failed' })).toMatchObject({
-      label: 'Resolve shipment issue',
+      label: 'Fix shipment',
       exception: true,
     });
     expect(presentNextAction('none', { status: 'cancelled' }).label).toBe('View cancellation');
@@ -186,7 +184,7 @@ describe('next action', () => {
 describe('tabs', () => {
   it('lists every requested view', () => {
     expect(ORDER_TABS.map((t) => t.label)).toEqual([
-      'All orders', 'Needs action', 'Confirmed', 'Processing', 'Ready to ship',
+      'All', 'Needs action', 'Confirmed', 'Processing', 'Ready to ship',
       'In transit', 'Delivered', 'Payment issues', 'Cancelled', 'Returns / RTO',
     ]);
   });

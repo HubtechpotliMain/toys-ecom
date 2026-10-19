@@ -3,13 +3,15 @@
 import { use, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowLeft, FileText } from 'lucide-react';
+import { ArrowLeft, Truck } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
-import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
-import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from '@/components/orders/order-badges';
-import { OrderMoneyCard, OrderPaymentCard } from '@/components/orders/order-payment-card';
+import { OrderPaymentCard } from '@/components/orders/order-payment-card';
+import { OrderDetailHeader, OrderSectionNav, type ShipmentSummary } from '@/components/orders/order-detail-header';
+import { OrderProgressTracker } from '@/components/orders/order-progress';
+import { OrderCustomerCard } from '@/components/orders/order-customer-card';
+import { OrderActionsCard } from '@/components/orders/order-actions-card';
+import { DetailCard } from '@/components/orders/order-detail-ui';
 import { OrderNextStep } from '@/components/orders/order-next-step';
 import { OrderPackageCard, type PackageCardReadiness } from '@/components/orders/order-package-card';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
@@ -24,7 +26,6 @@ import { OrderTimelineCard } from '@/components/orders/order-timeline-card';
 import { fulfillmentApi, ordersApi, shippingApi, warehouseApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { getQueryClient } from '@/lib/query-client';
 import { toast } from 'sonner';
 import { useAdminPermissions } from '@/lib/permissions';
@@ -41,7 +42,6 @@ function saveBlob(blob: Blob, filename: string) {
 
 export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [notes, setNotes] = useState('');
   const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   /** Last Create-shipment failure, rendered as an actionable panel in the step. */
@@ -142,11 +142,10 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   });
 
   const transitionMutation = useMutation({
-    mutationFn: async (status: string) => {
-      await ordersApi.updateStatus(id, status as never, notes || undefined);
+    mutationFn: async ({ status, notes }: { status: string; notes: string }) => {
+      await ordersApi.updateStatus(id, status as never, notes.trim() || undefined);
     },
     onSuccess: async () => {
-      setNotes('');
       await invalidate();
       toast.success('Order status updated');
     },
@@ -154,11 +153,10 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   });
 
   const cancelMutation = useMutation({
-    mutationFn: async () => {
-      await ordersApi.cancel(id, notes || 'Cancelled by admin');
+    mutationFn: async (reason: string) => {
+      await ordersApi.cancel(id, reason);
     },
     onSuccess: async () => {
-      setNotes('');
       await invalidate();
       toast.success('Order cancelled');
     },
@@ -260,8 +258,6 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  // Server-filtered: lifecycle-legal AND permitted by the payment policy.
-  const allowed = order.adminTransitions ?? [];
   const fulfillment = order.fulfillment;
   const fulfillmentBlocked = Boolean(fulfillment && !fulfillment.paymentSettled);
   const timeline = order.statusHistory ?? [];
@@ -332,93 +328,84 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     markShippedMutation,
   });
 
+  const shipmentSummary: ShipmentSummary | null = ship
+    ? {
+        status: ship['status'] ? String(ship['status']) : null,
+        awbCode: ship['awbCode'] ? String(ship['awbCode']) : null,
+        courierName: ship['courierName'] ? String(ship['courierName']) : null,
+        hasLabel: Boolean(ship['labelUrl']),
+      }
+    : null;
+
   return (
     <div className="min-w-0">
-      <Button variant="ghost" asChild className="mb-4">
-        <Link href="/orders">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Orders
-        </Link>
-      </Button>
-
-      <PageHeader
-        title={`Order ${order.orderNumber}`}
-        description={`Placed on ${formatDateTime(order.createdAt)}`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={order.status} />
-            <PaymentStateBadge paymentState={fulfillment?.paymentState} paymentMethod={order.paymentMethod} />
-            <ShipmentBadge
-              orderStatus={order.status}
-              shipment={
-                ship
-                  ? {
-                      status: ship['status'] ? String(ship['status']) : null,
-                      awbCode: ship['awbCode'] ? String(ship['awbCode']) : null,
-                      hasLabel: Boolean(ship['labelUrl']),
-                    }
-                  : null
-              }
-            />
-            <Button size="sm" variant="outline" loading={invoiceLoading} onClick={() => void downloadInvoice()}>
-              <FileText className="mr-1.5 h-4 w-4" />
-              Invoice
-            </Button>
-          </div>
-        }
-      />
-
-      <OrderNextStep
+      <OrderDetailHeader
         order={order}
-        busy={startPackMutation.isPending || createShipmentMutation.isPending || labelMutation.isPending || markShippedMutation.isPending}
-        handlers={{
-          begin_processing: () => startPackMutation.mutate(),
-          create_shipment: () => createShipmentMutation.mutate(),
-          print_label: () => labelMutation.mutate(),
-          mark_shipped: () => markShippedMutation.mutate(),
-          track_shipment: ship?.['trackingUrl']
-            ? () => window.open(String(ship['trackingUrl']), '_blank', 'noopener,noreferrer')
-            : undefined,
-          verify_payment: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
-          investigate_payment_failure: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
-          record_cod_collection: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
-        }}
+        shipment={shipmentSummary}
+        invoiceLoading={invoiceLoading}
+        onInvoice={() => void downloadInvoice()}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <OrderItemsCard items={order.items} />
+      <div className="space-y-3">
+        <OrderProgressTracker
+          status={order.status}
+          createdAt={order.createdAt}
+          history={timeline}
+          shipmentStatus={shipmentSummary?.status}
+        />
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Customer</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <p className="font-medium">{order.customerName}</p>
-              {order.customerPhone ? (
-                <p className="break-all text-foreground">{order.customerPhone}</p>
-              ) : null}
-              {order.customerEmail ? (
-                <p className="break-all text-muted-foreground">{order.customerEmail}</p>
-              ) : null}
-            </CardContent>
-          </Card>
+        <OrderNextStep
+          order={order}
+          busy={startPackMutation.isPending || createShipmentMutation.isPending || labelMutation.isPending || markShippedMutation.isPending}
+          handlers={{
+            begin_processing: () => startPackMutation.mutate(),
+            create_shipment: () => createShipmentMutation.mutate(),
+            print_label: () => labelMutation.mutate(),
+            mark_shipped: () => markShippedMutation.mutate(),
+            track_shipment: ship?.['trackingUrl']
+              ? () => window.open(String(ship['trackingUrl']), '_blank', 'noopener,noreferrer')
+              : undefined,
+            verify_payment: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
+            investigate_payment_failure: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
+            record_cod_collection: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
+          }}
+        />
+      </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Shipping Address</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">{order.shippingAddress['fullName']}</p>
-              <p>{order.shippingAddress['line1']}</p>
-              {order.shippingAddress['line2'] && <p>{order.shippingAddress['line2']}</p>}
-              <p>
-                {order.shippingAddress['city']}, {order.shippingAddress['state']}{' '}
-                {order.shippingAddress['postalCode']}
+      <OrderSectionNav />
+
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-3">
+          <OrderItemsCard order={order} />
+
+          <DetailCard id="fulfillment" title="Fulfillment & shipping" icon={<Truck className="h-4 w-4" aria-hidden />}>
+            {fulfillmentBlocked ? (
+              <p className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
+                Fulfillment is blocked: {fulfillment?.blocker?.message ?? 'payment is not settled.'} Packing and shipment
+                creation are refused by the server until it is resolved.
               </p>
-              {order.shippingAddress['phone'] ? <p>{order.shippingAddress['phone']}</p> : null}
-            </CardContent>
-          </Card>
+            ) : (
+              <>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Each stage runs once, in order. To reverse a shipped order, cancel it or open a return.
+                </p>
+                <FulfillmentStepper steps={steps} />
+              </>
+            )}
+          </DetailCard>
+
+          <OrderTimelineCard events={timeline} />
+        </div>
+
+        <aside className="min-w-0 space-y-3" aria-label="Order details">
+          <OrderCustomerCard order={order} />
+
+          <OrderPaymentCard
+            order={order}
+            canRecordCod={can('payments:write')}
+            recordingCod={codCollectionMutation.isPending}
+            onRecordCod={(input) => codCollectionMutation.mutateAsync(input)}
+          />
 
           <OrderPackageCard
             readiness={readiness as PackageCardReadiness | undefined}
@@ -437,94 +424,15 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             }
           />
 
-          <OrderMoneyCard order={order} />
-
-          <OrderPaymentCard
+          <OrderActionsCard
             order={order}
-            canRecordCod={can('payments:write')}
-            recordingCod={codCollectionMutation.isPending}
-            onRecordCod={(input) => codCollectionMutation.mutateAsync(input)}
+            blocked={fulfillmentBlocked}
+            pending={transitionMutation.isPending}
+            cancelling={cancelMutation.isPending}
+            onTransition={(status, notes) => transitionMutation.mutateAsync({ status, notes })}
+            onCancel={(reason) => cancelMutation.mutateAsync(reason)}
           />
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <input
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                placeholder="Notes (required for a delivery override)"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-              {allowed.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {fulfillmentBlocked
-                    ? 'No status changes are available until the payment is settled.'
-                    : 'No manual status changes apply to this order. Confirmation, refunds and cancellation run through their own workflows.'}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                {allowed.map((status) => (
-                  <Button
-                    key={status}
-                    size="sm"
-                    variant="outline"
-                    disabled={transitionMutation.isPending}
-                    onClick={() => {
-                      const isOverride = status === 'delivered' || status === 'completed';
-                      if (isOverride && notes.trim().length < 10) {
-                        toast.error('Marking an order delivered by hand overrides the courier’s tracking. Enter a reason (10+ characters) in the notes box first.');
-                        return;
-                      }
-                      if (window.confirm(`${isOverride ? 'Manual override: m' : 'M'}ove order ${order.orderNumber} to "${status.replace(/_/g, ' ')}"?`)) {
-                        transitionMutation.mutate(status);
-                      }
-                    }}
-                  >
-                    → {status.replace(/_/g, ' ')}{status === 'delivered' || status === 'completed' ? ' (override)' : ''}
-                  </Button>
-                ))}
-                {order.canCancel ? (
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    disabled={cancelMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Cancel order ${order.orderNumber}? This cannot be undone.`)) {
-                        cancelMutation.mutate();
-                      }
-                    }}
-                  >
-                    Cancel order
-                  </Button>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle className="text-lg">Fulfillment & Shipping</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Each stage runs once, in order — completed stages are locked so they can&apos;t be triggered twice.
-              There&apos;s no rewind button here: to reverse a shipped order, cancel it or open a return instead.
-            </p>
-          </CardHeader>
-          <CardContent>
-            {fulfillmentBlocked ? (
-              <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                Fulfillment is blocked: {fulfillment?.blocker?.message ?? 'payment is not settled.'} Packing and shipment
-                creation are refused by the server until it is resolved.
-              </p>
-            ) : (
-              <FulfillmentStepper steps={steps} />
-            )}
-          </CardContent>
-        </Card>
-
-        <OrderTimelineCard events={timeline} />
+        </aside>
       </div>
     </div>
   );

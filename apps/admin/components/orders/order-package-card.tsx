@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, ExternalLink, Lock, Pencil } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Lock, Package, Pencil } from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
+import { DetailCard } from './order-detail-ui';
 import {
   Dialog,
   DialogContent,
@@ -116,17 +116,20 @@ export function OrderPackageCard({
   };
 
   return (
-    <Card id="package">
-      <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
-        <CardTitle className="text-lg">Package &amp; shipment</CardTitle>
-        {canEdit && !locked ? (
-          <Button size="sm" variant="outline" onClick={openEditor} disabled={!readiness}>
-            <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+    <DetailCard
+      id="package"
+      title="Package & courier"
+      icon={<Package className="h-4 w-4" aria-hidden />}
+      bodyClassName="space-y-3 text-sm"
+      action={
+        canEdit && !locked ? (
+          <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={openEditor} disabled={!readiness}>
+            <Pencil className="mr-1 h-3 w-3" aria-hidden />
             Edit package
           </Button>
-        ) : null}
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+        ) : null
+      }
+    >
         {!readiness ? (
           <p className="text-muted-foreground">Loading package details…</p>
         ) : pkg ? (
@@ -197,7 +200,6 @@ export function OrderPackageCard({
             </div>
           </div>
         ) : null}
-      </CardContent>
 
       <Dialog open={open} onOpenChange={(o) => !saving && setOpen(o)}>
         <DialogContent className="sm:max-w-md">
@@ -267,6 +269,6 @@ export function OrderPackageCard({
           </form>
         </DialogContent>
       </Dialog>
-    </Card>
+    </DetailCard>
   );
 }

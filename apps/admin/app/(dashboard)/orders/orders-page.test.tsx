@@ -209,7 +209,7 @@ describe('Orders page', () => {
     await mount();
     const tabs = [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent ?? '');
     expect(tabs).toHaveLength(10);
-    expect(tabs.find((t) => /^All orders/.test(t))).toContain('9');
+    expect(tabs.find((t) => /^All/.test(t))).toContain('9');
     expect(tabs.find((t) => /^In transit/.test(t))).toContain('3');
     expect(tabs.find((t) => /^Returns/.test(t))).toContain('1');
   });

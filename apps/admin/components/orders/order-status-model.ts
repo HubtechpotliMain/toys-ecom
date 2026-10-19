@@ -105,20 +105,22 @@ export type PaymentState =
 
 export interface PaymentStatePresentation {
   method: 'Prepaid' | 'COD';
-  /** e.g. "Paid", "Payment pending", "Confirmation required". */
+  /** e.g. "Paid", "Payment pending", "Not confirmed". */
   state: string;
+  /** What the pill says: "Prepaid · Paid", "COD · Confirmed", "Payment failed". */
+  label: string;
   style: PillStyle;
   /** Full sentence for screen readers and tooltips. */
   description: string;
 }
 
-const PAYMENT_STATE: Record<PaymentState, Omit<PaymentStatePresentation, 'method'> & { method?: 'Prepaid' | 'COD' }> = {
+const PAYMENT_STATE: Record<PaymentState, Omit<PaymentStatePresentation, 'method' | 'label'> & { method?: 'Prepaid' | 'COD' }> = {
   paid: { state: 'Paid', style: 'mint-soft', description: 'Prepaid — payment verified with the gateway.' },
   payment_pending: { state: 'Payment pending', style: 'amber-soft', description: 'Prepaid — the customer has not completed payment.' },
   payment_authorized: { state: 'Authorized', style: 'amber-soft', description: 'Prepaid — authorized at the gateway but not captured.' },
   payment_failed: { state: 'Payment failed', style: 'crimson', description: 'Prepaid — the payment failed.' },
   verification_required: {
-    state: 'Verification required',
+    state: 'Needs verification',
     style: 'amber-soft',
     description: 'No verified gateway capture matches this order. Do not fulfil until reconciled.',
   },
@@ -137,7 +139,7 @@ const PAYMENT_STATE: Record<PaymentState, Omit<PaymentStatePresentation, 'method
   },
   cod_confirmation_required: {
     method: 'COD',
-    state: 'Confirmation required',
+    state: 'Not confirmed',
     style: 'amber-soft',
     description: 'Cash on delivery — the customer has not confirmed this order.',
   },
@@ -157,9 +159,13 @@ export function presentPaymentState(
   const isCod = String(paymentMethod ?? '').toLowerCase() === 'cod';
   const entry = PAYMENT_STATE[paymentState as PaymentState];
   if (!entry) {
-    return { method: isCod ? 'COD' : 'Prepaid', state: 'Unknown', style: 'gray', description: 'Payment state unavailable.' };
+    return { method: isCod ? 'COD' : 'Prepaid', state: 'Unknown', label: 'Payment unknown', style: 'gray', description: 'Payment state unavailable.' };
   }
-  return { method: entry.method ?? (isCod ? 'COD' : 'Prepaid'), state: entry.state, style: entry.style, description: entry.description };
+  const method = entry.method ?? (isCod ? 'COD' : 'Prepaid');
+  // The method prefix earns its space only for COD and for a settled prepaid order;
+  // problem states read on their own ("Payment failed"), which keeps the pill short.
+  const label = method === 'COD' || paymentState === 'paid' ? `${method} · ${entry.state}` : entry.state;
+  return { method, state: entry.state, label, style: entry.style, description: entry.description };
 }
 
 const SHIPMENT_STATUS: Record<string, StatusPresentation> = {
@@ -264,7 +270,7 @@ export function presentNextAction(
   const key = String(action ?? 'none');
   // The API's policy has no notion of a failed booking; the shipment row does.
   if (context?.shipmentStatus === 'create_failed') {
-    return { label: 'Resolve shipment issue', actionable: true, exception: true };
+    return { label: 'Fix shipment', actionable: true, exception: true };
   }
   if (key === 'none' && context?.status === 'cancelled') {
     return { label: 'View cancellation', actionable: false, exception: false };
@@ -288,7 +294,7 @@ export interface OrderTab {
 }
 
 export const ORDER_TABS: OrderTab[] = [
-  { key: 'all', label: 'All orders', view: 'all', count: 'all', tone: 'gray' },
+  { key: 'all', label: 'All', view: 'all', count: 'all', tone: 'gray' },
   { key: 'needs_action', label: 'Needs action', view: 'queue', count: 'queue', tone: 'amber-soft' },
   { key: 'confirmed', label: 'Confirmed', view: 'queue', stage: 'to_process', count: 'to_process', tone: 'green-soft' },
   { key: 'processing', label: 'Processing', view: 'queue', stage: 'processing', count: 'processing', tone: 'amber-soft' },

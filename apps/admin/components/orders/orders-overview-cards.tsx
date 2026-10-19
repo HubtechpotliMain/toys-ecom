@@ -29,7 +29,7 @@ const CARDS: CardDef[] = [
     accent: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
     target: { view: 'queue', stage: 'to_process' },
     value: (c) => formatNumber(c.toProcess.count),
-    hint: (c) => `To process · ${formatCurrency(c.toProcess.value)}`,
+    hint: (c) => `${formatCurrency(c.toProcess.value)} to process`,
   },
   {
     key: 'processing',
@@ -47,7 +47,7 @@ const CARDS: CardDef[] = [
     accent: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
     target: { view: 'queue', stage: 'ready_to_ship' },
     value: (c) => formatNumber(c.readyToShip.count),
-    hint: (c) => `Awaiting pickup · ${formatCurrency(c.readyToShip.value)}`,
+    hint: (c) => formatCurrency(c.readyToShip.value),
   },
   {
     key: 'inTransit',
@@ -56,7 +56,7 @@ const CARDS: CardDef[] = [
     accent: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
     target: { view: 'in_transit' },
     value: (c) => formatNumber(c.inTransit.count),
-    hint: (c) => `With courier · ${formatCurrency(c.inTransit.value)}`,
+    hint: (c) => formatCurrency(c.inTransit.value),
   },
   {
     key: 'deliveredToday',
@@ -74,7 +74,7 @@ const CARDS: CardDef[] = [
     accent: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
     target: { view: 'payment_issues' },
     value: (c) => formatNumber(c.paymentIssues.count),
-    hint: (c) => (c.paymentIssues.count ? `${formatCurrency(c.paymentIssues.value)} unverified` : 'All verified'),
+    hint: (c) => (c.paymentIssues.count ? `${formatCurrency(c.paymentIssues.value)} at risk` : 'All verified'),
   },
   {
     key: 'codToCollect',
@@ -85,8 +85,8 @@ const CARDS: CardDef[] = [
     value: (c) => formatCurrency(c.codToCollect.value),
     hint: (c) =>
       c.codToCollect.deliveredUnrecordedCount
-        ? `${formatNumber(c.codToCollect.count)} orders · ${formatNumber(c.codToCollect.deliveredUnrecordedCount)} to reconcile`
-        : `${formatNumber(c.codToCollect.count)} orders · expected, not received`,
+        ? `${formatNumber(c.codToCollect.deliveredUnrecordedCount)} to reconcile`
+        : `${formatNumber(c.codToCollect.count)} orders`,
   },
 ];
 
@@ -139,13 +139,14 @@ export function OrdersOverviewCards({
               type="button"
               onClick={() => onSelect(card.target)}
               aria-pressed={selected}
+              title={c ? `${card.label}: ${card.value(c)} — ${card.hint(c)}${card.key === 'codToCollect' ? '. Expected on delivery, not received.' : ''}` : card.label}
               className={cn(
-                'flex min-w-0 items-start gap-3 rounded-2xl border bg-card p-3.5 text-left shadow-soft transition-all hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4',
+                'flex min-w-0 items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-soft transition-all hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected ? 'border-primary ring-1 ring-primary' : 'border-black/[0.06]',
               )}
             >
-              <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', card.accent)}>
-                <card.icon className="h-5 w-5" aria-hidden />
+              <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', card.accent)}>
+                <card.icon className="h-[18px] w-[18px]" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-semibold text-foreground">{card.label}</span>

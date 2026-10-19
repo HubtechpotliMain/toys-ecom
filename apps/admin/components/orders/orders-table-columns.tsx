@@ -76,7 +76,7 @@ export function NextActionButton({ order, className }: { order: OrderListItem; c
       href={`/orders/${order.id}`}
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        'inline-flex h-8 max-w-full items-center justify-center truncate rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex h-8 max-w-full items-center justify-center truncate rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         p.exception
           ? 'bg-red-700 text-white hover:bg-red-800'
           : p.actionable
@@ -102,7 +102,7 @@ export function buildOrderColumns(opts: {
     {
       id: 'select',
       enableSorting: false,
-      meta: { width: ORDER_COLUMN_WIDTHS.select },
+      meta: { width: ORDER_COLUMN_WIDTHS.select, className: 'px-2', headerClassName: 'px-2' },
       header: () => (
         <input
           type="checkbox"
@@ -128,13 +128,13 @@ export function buildOrderColumns(opts: {
       id: 'orderNumber',
       accessorKey: 'orderNumber',
       header: 'Order',
-      meta: { width: ORDER_COLUMN_WIDTHS.orderNumber, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.orderNumber, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => (
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-0.5">
             <Link
               href={`/orders/${row.original.id}`}
-              className="truncate text-[13px] font-semibold text-foreground underline-offset-2 hover:underline"
+              className="truncate text-xs font-semibold text-foreground underline-offset-2 hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               {row.original.orderNumber}
@@ -152,7 +152,7 @@ export function buildOrderColumns(opts: {
       id: 'customer',
       header: 'Customer',
       enableSorting: false,
-      meta: { width: ORDER_COLUMN_WIDTHS.customer, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.customer, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => {
         const o = row.original;
         const secondary = customerSecondary(o);
@@ -168,21 +168,21 @@ export function buildOrderColumns(opts: {
       id: 'items',
       header: 'Items',
       enableSorting: false,
-      meta: { width: ORDER_COLUMN_WIDTHS.items },
-      cell: ({ row }) => <OrderThumb order={row.original} />,
+      meta: { width: ORDER_COLUMN_WIDTHS.items, className: 'px-2', headerClassName: 'px-2' },
+      cell: ({ row }) => <OrderThumb order={row.original} size={36} />,
     },
     {
       id: 'status',
       accessorKey: 'status',
       header: 'Order status',
-      meta: { width: ORDER_COLUMN_WIDTHS.status, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.status, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
     },
     {
       id: 'payment',
       header: 'Payment',
       enableSorting: false,
-      meta: { width: ORDER_COLUMN_WIDTHS.payment, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.payment, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => (
         <PaymentStateBadge
           paymentState={row.original.paymentState}
@@ -195,21 +195,21 @@ export function buildOrderColumns(opts: {
       id: 'shipment',
       header: 'Shipment',
       enableSorting: false,
-      meta: { width: ORDER_COLUMN_WIDTHS.shipment, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.shipment, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => <ShipmentBadge orderStatus={row.original.status} shipment={row.original.shipment} />,
     },
     {
       id: 'totalAmount',
       accessorKey: 'totalAmount',
       header: 'Total',
-      meta: { width: ORDER_COLUMN_WIDTHS.total, className: 'text-right tabular-nums text-[13px] font-bold', headerClassName: 'text-right' },
+      meta: { width: ORDER_COLUMN_WIDTHS.total, className: 'px-2 text-right tabular-nums text-[13px] font-bold', headerClassName: 'px-2 text-right' },
       cell: ({ row }) => formatCurrency(row.original.totalAmount),
     },
     {
       id: 'createdAt',
       accessorKey: 'createdAt',
       header: 'Placed on',
-      meta: { width: ORDER_COLUMN_WIDTHS.createdAt, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.createdAt, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => {
         const d = new Date(row.original.createdAt);
         if (Number.isNaN(d.getTime())) return '—';
@@ -225,7 +225,7 @@ export function buildOrderColumns(opts: {
       id: 'actions',
       header: 'Next action',
       enableSorting: false,
-      meta: { width: ORDER_COLUMN_WIDTHS.actions, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.actions, className: 'max-w-0 px-2', headerClassName: 'px-2' },
       cell: ({ row }) => (
         <div className="flex min-w-0 items-center gap-1">
           <NextActionButton order={row.original} className="min-w-0 flex-1" />

@@ -1,57 +1,10 @@
-import { CheckCircle2, CircleSlash } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
+import { CheckCircle2, CircleSlash, CreditCard } from 'lucide-react';
+import { DetailCard } from './order-detail-ui';
 import type { OrderDetail } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { PaymentStateBadge } from './order-badges';
 import { presentPaymentState } from './order-status-model';
 import { RecordCodCollection, type CodCollectionInput } from './record-cod-collection';
-
-function Row({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) {
-  return (
-    <div className={strong ? 'flex justify-between gap-3 border-t pt-2 text-base font-bold' : 'flex justify-between gap-3'}>
-      <span className={strong ? '' : 'text-muted-foreground'}>{label}</span>
-      <span className="tabular-nums">{value}</span>
-    </div>
-  );
-}
-
-const num = (v: string | null | undefined) => {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-};
-
-/** Price breakdown exactly as stored on the order — nothing recomputed. */
-export function OrderMoneyCard({ order }: { order: OrderDetail }) {
-  const isCod = order.paymentMethod === 'cod';
-  const tax = num(order.taxAmount);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Summary</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-1.5 text-sm">
-        <Row label="Items subtotal" value={formatCurrency(order.subtotal)} />
-        {num(order.discountAmount) > 0 ? <Row label="Discount" value={`− ${formatCurrency(order.discountAmount)}`} /> : null}
-        <Row label="Delivery" value={num(order.shippingAmount) > 0 ? formatCurrency(order.shippingAmount) : 'Free'} />
-        {num(order.codFee) > 0 ? <Row label="COD handling fee" value={formatCurrency(order.codFee)} /> : null}
-        {tax > 0 ? (
-          <Row
-            label={`GST included${num(order.igst) > 0 ? ' (IGST)' : ' (CGST + SGST)'}`}
-            value={formatCurrency(order.taxAmount)}
-          />
-        ) : null}
-        <Row label="Order total" value={formatCurrency(order.totalAmount)} strong />
-        {isCod ? (
-          <p className="pt-1 text-xs text-muted-foreground">
-            {order.paymentStatus === 'captured'
-              ? 'COD collection recorded.'
-              : `Courier to collect ${formatCurrency(order.totalAmount)} on delivery — expected, not received.`}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
 
 function Evidence({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
@@ -92,11 +45,7 @@ export function OrderPaymentCard({
   );
 
   return (
-    <Card id="payment">
-      <CardHeader>
-        <CardTitle className="text-lg">Payment</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
+    <DetailCard id="payment" title="Payment" icon={<CreditCard className="h-4 w-4" aria-hidden />} bodyClassName="space-y-3 text-sm">
         <div className="space-y-1.5">
           <PaymentStateBadge paymentState={f?.paymentState} paymentMethod={order.paymentMethod} />
           <p className="text-muted-foreground">{p.description}</p>
@@ -179,7 +128,6 @@ export function OrderPaymentCard({
             </ul>
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+    </DetailCard>
   );
 }
