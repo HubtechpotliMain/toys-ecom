@@ -147,3 +147,36 @@ describe('CheckoutShell Continue', () => {
     expect(document.querySelectorAll('[role="alert"]').length).toBe(1);
   });
 });
+
+describe('CheckoutShell payment method', () => {
+  const state = checkoutState as unknown as { step: string; paymentMethod: string };
+
+  afterEach(() => {
+    state.step = 'address';
+    state.paymentMethod = 'online';
+    checkoutState.setPaymentMethod.mockReset();
+  });
+
+  it('re-prices for COD the moment it is chosen, so the summary adds the handling fee', async () => {
+    state.step = 'payment';
+    validateCheckout.mockResolvedValue({});
+    render();
+    const cod = document.querySelector<HTMLInputElement>('input[type="radio"][value="cod"]')!;
+    await act(async () => {
+      cod.click();
+    });
+    expect(checkoutState.setPaymentMethod).toHaveBeenCalledWith('cod');
+    expect(validateCheckout).toHaveBeenCalledWith({ paymentMethod: 'cod' });
+  });
+
+  it('does not re-price when the already-selected method is chosen again', async () => {
+    state.step = 'payment';
+    state.paymentMethod = 'cod';
+    render();
+    const cod = document.querySelector<HTMLInputElement>('input[type="radio"][value="cod"]')!;
+    await act(async () => {
+      cod.click();
+    });
+    expect(validateCheckout).not.toHaveBeenCalled();
+  });
+});

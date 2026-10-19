@@ -104,7 +104,7 @@ export function CheckoutSuccessClient() {
           </div>
           {parseMoney(order.codFee ?? '0') > 0 && (
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-surface-ink-muted">COD handling fee</dt>
+              <dt className="text-surface-ink-muted">Payment handling fee</dt>
               <dd className="font-medium tabular-nums text-surface-ink">{formatPrice(order.codFee!)}</dd>
             </div>
           )}

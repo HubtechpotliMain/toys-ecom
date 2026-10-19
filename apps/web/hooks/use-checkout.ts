@@ -26,7 +26,10 @@ export function useCheckout() {
   const store = useCheckoutStore();
 
   const validateMutation = useMutation({
-    mutationFn: async () => {
+    // `paymentMethod` lets a caller price the method the shopper has just
+    // picked: `store` is this render's snapshot, so reading it right after
+    // setPaymentMethod would still price the previous choice.
+    mutationFn: async (opts?: { paymentMethod?: 'online' | 'cod' }) => {
       const { token, guestId } = authContext();
       if (!store.shippingAddress) throw new Error('Shipping address required');
       const res = await checkoutApi.validate(
@@ -41,11 +44,17 @@ export function useCheckout() {
           buyNowVariantId: store.buyNowVariantId || undefined,
           buyNowQuantity: store.buyNowQuantity || undefined,
           // The server prices the COD handling fee; the summary shows its number.
-          paymentMethod: store.paymentMethod,
+          paymentMethod: opts?.paymentMethod ?? store.paymentMethod,
         },
         token,
         guestId,
       );
+      // A shopper toggling COD ↔ online quickly can have responses land out of
+      // order; never let a price for a method they have since left overwrite
+      // the summary.
+      if (opts?.paymentMethod && useCheckoutStore.getState().paymentMethod !== opts.paymentMethod) {
+        return res.data;
+      }
       store.setValidation(res.data);
       return res.data;
     },
@@ -142,7 +151,7 @@ export function useCheckout() {
   return {
     ...store,
     isAuthenticated,
-    validateCheckout: validateMutation.mutateAsync,
+    validateCheckout: (opts?: { paymentMethod?: 'online' | 'cod' }) => validateMutation.mutateAsync(opts),
     isValidating: validateMutation.isPending,
     completeCheckout,
     verifyPayment,

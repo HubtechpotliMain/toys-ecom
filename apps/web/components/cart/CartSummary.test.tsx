@@ -137,15 +137,15 @@ describe('CartSummary', () => {
     expect(container.textContent).toMatch(/Add\s*₹1\s*more for free delivery/);
   });
 
-  it('lists the COD handling fee as its own line only when the server priced it', () => {
+  it('lists the payment handling fee as its own line only when the server priced COD', () => {
     const cod: Cart = {
       ...CART,
       totals: { ...CART.totals!, codFee: '10.00', grandTotal: '510.00' },
     };
     render(<CartSummary cart={cod} />);
-    expect(container.textContent).toContain('COD handling fee₹10');
+    expect(container.textContent).toContain('Payment handling fee₹10');
 
     act(() => root.render(<CartSummary cart={{ ...CART, totals: { ...CART.totals!, codFee: '0.00' } }} />));
-    expect(container.textContent).not.toContain('COD handling fee');
+    expect(container.textContent).not.toContain('Payment handling fee');
   });
 });

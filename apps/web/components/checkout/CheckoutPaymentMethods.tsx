@@ -30,9 +30,8 @@ interface CheckoutPaymentMethodsProps {
   value: CheckoutPaymentMethod;
   onChange: (value: CheckoutPaymentMethod) => void;
   /**
-   * Extra charge for choosing COD, already computed upstream. Pass `null` when
-   * there is none — the copy then states that plainly instead of staying silent,
-   * because an unexplained blank is where shoppers assume a hidden fee.
+   * Payment handling fee for choosing COD, already formatted upstream from the
+   * server's policy figure. Shown as "+₹10" beside the option; `null` hides it.
    */
   codFee?: string | null;
   className?: string;
@@ -88,11 +87,9 @@ export function CheckoutPaymentMethods({
             ) : null
           }
         >
-          <RowMeta>Pay when your order arrives</RowMeta>
-          <RowMeta className="text-surface-ink-muted/80">
-            {/* Only ever the real figure handed down from the cart. */}
-            {codFee ? `${codFee} additional charge` : 'No additional payment fee'}
-          </RowMeta>
+          {/* The fee itself is the "+₹10" on the right and, once chosen, its own
+              line in the order summary — no second sentence restating it. */}
+          <RowMeta>Pay when your order arrives at your doorstep</RowMeta>
         </ChoiceRow>
       </RowList>
 

@@ -88,14 +88,15 @@ describe('CheckoutPaymentMethods', () => {
     expect(radios()).toHaveLength(2);
   });
 
-  it('states plainly that COD carries no fee when none is passed', () => {
+  it('describes COD as paying at the doorstep, with no fee badge when none is passed', () => {
     render(<CheckoutPaymentMethods value="cod" onChange={() => {}} />);
-    expect(container.textContent).toContain('No additional payment fee');
+    expect(container.textContent).toContain('Pay when your order arrives at your doorstep');
+    expect(container.textContent).not.toMatch(/\+₹/);
   });
 
-  it('shows only a COD fee that was actually supplied', () => {
-    render(<CheckoutPaymentMethods value="cod" onChange={() => {}} codFee="₹49" />);
-    expect(container.textContent).toContain('₹49 additional charge');
-    expect(container.textContent).not.toContain('No additional payment fee');
+  it('shows only a COD fee that was actually supplied, as a +₹ badge and no extra sentence', () => {
+    render(<CheckoutPaymentMethods value="cod" onChange={() => {}} codFee="₹10" />);
+    expect(container.textContent).toContain('+₹10');
+    expect(container.textContent).not.toContain('additional charge');
   });
 });

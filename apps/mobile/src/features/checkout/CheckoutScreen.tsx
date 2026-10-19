@@ -169,7 +169,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
         Payment
       </Text>
       <MethodOption selected={draft.paymentMethod === 'online'} title="Pay online" subtitle="UPI, cards, net banking, wallets · secured by Cashfree" accessibilityLabel="Pay online with UPI, cards, net banking or wallets" onPress={() => draft.update({ paymentMethod: 'online' })} />
-      {codEnabled ? <MethodOption selected={draft.paymentMethod === 'cod'} title="Cash on delivery" subtitle={codHandlingFee ? `+${formatMoney(codHandlingFee)} handling fee` : undefined} accessibilityLabel="Cash on delivery" onPress={() => draft.update({ paymentMethod: 'cod' })} /> : null}
+      {codEnabled ? <MethodOption selected={draft.paymentMethod === 'cod'} title="Cash on delivery" subtitle={`Pay when your order arrives at your doorstep${codHandlingFee ? ` · +${formatMoney(codHandlingFee)}` : ''}`} accessibilityLabel="Cash on delivery" onPress={() => draft.update({ paymentMethod: 'cod' })} /> : null}
     </View>
   );
 
@@ -381,7 +381,7 @@ export const CheckoutScreen = memo(function CheckoutScreen() {
               ['Items', formatMoney(cart?.totals?.subtotal ?? cart?.subtotal)],
               ...(parseMoney(validation.data.discountAmount) > 0 ? [['Discount', `−${formatMoney(validation.data.discountAmount)}`]] : []),
               ['Delivery', parseMoney(validation.data.shippingAmount) === 0 ? 'Free' : formatMoney(validation.data.shippingAmount)],
-              ...(parseMoney(validation.data.codFee ?? '0') > 0 ? [['COD handling fee', formatMoney(validation.data.codFee)]] : []),
+              ...(parseMoney(validation.data.codFee ?? '0') > 0 ? [['Payment handling fee', formatMoney(validation.data.codFee)]] : []),
               ['GST', formatMoney(validation.data.taxAmount)],
             ].map(([k, v]) => (
               <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessible accessibilityLabel={`${k} ${v}`}>

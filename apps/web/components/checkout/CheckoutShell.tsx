@@ -582,7 +582,14 @@ export function CheckoutShell() {
                 {/* Presentation only — the same setter, the same two values. */}
                 <CheckoutPaymentMethods
                   value={checkout.paymentMethod}
-                  onChange={(id) => checkout.setPaymentMethod(id)}
+                  onChange={(id) => {
+                    if (id === checkout.paymentMethod) return;
+                    checkout.setPaymentMethod(id);
+                    // Re-price straight away so the summary adds (COD) or drops
+                    // (online) the payment handling fee the moment the shopper
+                    // chooses. Best effort: Continue re-validates before review.
+                    checkout.validateCheckout({ paymentMethod: id }).catch(() => {});
+                  }}
                   codFee={codHandlingFee ? formatPrice(codHandlingFee) : null}
                 />
               </Section>

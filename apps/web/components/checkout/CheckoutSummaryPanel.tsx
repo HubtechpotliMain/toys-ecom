@@ -133,7 +133,7 @@ export function CheckoutSummaryPanel({
               <MoneyRow label="Gift wrap" value={formatPrice(totals.giftWrap)} />
             )}
             {parseMoney(totals.codFee ?? '0') > 0 && (
-              <MoneyRow label="COD handling fee" value={formatPrice(totals.codFee!)} />
+              <MoneyRow label="Payment handling fee" value={formatPrice(totals.codFee!)} />
             )}
 
             <div className="border-t border-border/70">
