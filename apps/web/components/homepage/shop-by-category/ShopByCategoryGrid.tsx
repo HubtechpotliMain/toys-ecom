@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { CategoryDestinationCard } from './CategoryDestinationCard';
+import { CategoryEditorialGrid } from './CategoryEditorialGrid';
 import styles from './shop-by-category.module.css';
 import type { HomepageCategoryItem } from './types';
 
@@ -9,39 +8,53 @@ interface ShopByCategoryGridProps {
   heading: string;
   subtitle?: string | null;
   maxCategories?: number;
-  mobileColumns?: number;
-  tabletColumns?: number;
-  desktopColumns?: number;
+  featuredImage?: string | null;
 }
 
+/** Admin defaults that get the editorial copy instead of the generic wording. */
+const GENERIC_HEADING = 'shop by category';
+const GENERIC_SUBTITLE = 'choose your next destination and discover toys for every imagination.';
+
+const EDITORIAL_HEADING = 'A World of Wonder';
+const EDITORIAL_SUBTITLE = 'From little discoveries to big adventures.';
+
 /**
- * Shop by Category — static CSS Grid.
- * Dynamically styled using CSS custom properties for columns.
+ * Shop by Category — editorial header + featured/standard grid.
+ * Heading and subtitle stay admin-editable; only the untouched defaults are
+ * swapped for the editorial wording.
  */
 export function ShopByCategoryGrid({
   categories,
   heading,
   subtitle,
   maxCategories = 10,
-  mobileColumns = 2,
-  tabletColumns = 4,
-  desktopColumns = 5,
+  featuredImage,
 }: ShopByCategoryGridProps) {
   const visible = categories.slice(0, maxCategories);
+  const title =
+    !heading || heading.trim().toLowerCase() === GENERIC_HEADING ? EDITORIAL_HEADING : heading;
+  const copy =
+    !subtitle || subtitle.trim().toLowerCase() === GENERIC_SUBTITLE ? EDITORIAL_SUBTITLE : subtitle;
 
   return (
     <div>
       <header className={styles.header}>
-        <div className="flex flex-col gap-1">
+        <div className={styles.headerText}>
+          <p className={styles.eyebrow}>Find their next favourite</p>
           <h2 id="shop-by-category-heading" className={styles.heading}>
-            {heading}
+            {title.includes(' ') ? (
+              <>
+                {title.slice(0, title.lastIndexOf(' '))}{' '}
+                <span className={styles.accent}>{title.slice(title.lastIndexOf(' ') + 1)}</span>
+              </>
+            ) : (
+              title
+            )}
           </h2>
-          {subtitle && (
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
-          )}
+          <p className={styles.subtitle}>{copy}</p>
         </div>
         <Link href="/categories" className={styles.viewAll}>
-          View All
+          Explore all categories
           <span className={styles.viewAllArrow} aria-hidden>
             →
           </span>
@@ -53,28 +66,9 @@ export function ShopByCategoryGrid({
           No categories available right now.
         </p>
       ) : (
-        <ul
-          role="list"
-          className={styles.staticGrid}
-          style={
-            {
-              '--cols-mobile': mobileColumns,
-              '--cols-tablet': tabletColumns,
-              '--cols-desktop': desktopColumns,
-            } as React.CSSProperties
-          }
-        >
-          {visible.map((category, index) => (
-            <li key={category.id} className={styles.staticGridItem}>
-              {/* Never `priority`: that preloads the tile ahead of the hero. On a
-                  phone this whole grid sits below the hero, so six preloaded
-                  tiles competed with the LCP image for bandwidth (confirmed:
-                  18 <link rel=preload as=image> on the live homepage). Lazy
-                  images near the viewport still load immediately. */}
-              <CategoryDestinationCard category={category} />
-            </li>
-          ))}
-        </ul>
+        /* Never `priority`: the grid sits below the hero and preloading its
+           images competed with the LCP image (see git history). */
+        <CategoryEditorialGrid categories={visible} featuredImage={featuredImage} />
       )}
     </div>
   );

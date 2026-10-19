@@ -33,6 +33,7 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { FormCheckbox, FormInput, FormTextarea } from '@/components/forms';
 import { MediaPicker } from '@/components/cms/media-picker';
+import { CategoryImageGuide } from '@/components/categories/category-image-guide';
 import { categoriesApi, homepageApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
@@ -92,7 +93,7 @@ function SortableCategoryRow({
         type="button"
         onClick={() => onPickImage(category.id)}
         disabled={imagePending}
-        className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-muted hover:ring-2 hover:ring-primary disabled:opacity-60"
+        className="relative aspect-[4/3] h-12 shrink-0 overflow-hidden rounded-md border bg-muted hover:ring-2 hover:ring-primary disabled:opacity-60"
         aria-label={`Change image for ${category.name}`}
         title="Upload or choose from gallery"
       >
@@ -101,7 +102,7 @@ function SortableCategoryRow({
             src={category.imageUrl}
             alt=""
             fill
-            className="object-contain p-1"
+            className="object-cover"
             unoptimized
           />
         ) : (
@@ -148,8 +149,11 @@ export default function ShopByCategoryAdminPage() {
     },
   });
 
-  const { control, handleSubmit, reset } = useForm<SettingsForm>({
+  const [featuredPickerOpen, setFeaturedPickerOpen] = useState(false);
+
+  const { control, handleSubmit, reset, watch, setValue } = useForm<SettingsForm>({
     defaultValues: {
+      featuredImageUrl: '',
       enabled: true,
       heading: 'Shop by Category',
       subtitle: 'Choose your next destination and discover toys for every imagination.',
@@ -176,6 +180,15 @@ export default function ShopByCategoryAdminPage() {
       })),
     );
   }, [data, reset]);
+
+  const featuredImageUrl = watch('featuredImageUrl') ?? '';
+  const firstCategory = categories.find((c) => c.selected);
+
+  function saveFeaturedImage(url: string) {
+    setValue('featuredImageUrl', url, { shouldDirty: true });
+    // Publish straight away so the picker result is never left unsaved.
+    void handleSubmit((config) => saveMutation.mutate(config))();
+  }
 
   const selectedIds = useMemo(
     () => categories.filter((c) => c.selected).map((c) => c.id),
@@ -300,26 +313,10 @@ export default function ShopByCategoryAdminPage() {
               label="Maximum categories"
               type="number"
             />
-            <div className="grid grid-cols-3 gap-3">
-              <FormInput
-                control={control}
-                name="desktopColumns"
-                label="Desktop cols"
-                type="number"
-              />
-              <FormInput
-                control={control}
-                name="tabletColumns"
-                label="Tablet cols"
-                type="number"
-              />
-              <FormInput
-                control={control}
-                name="mobileColumns"
-                label="Mobile cols"
-                type="number"
-              />
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Layout is automatic: the first selected category is the large featured tile, the
+              rest flow into a 2 / 3 / 4 column grid on mobile / tablet / desktop.
+            </p>
             <FormInput control={control} name="padding" label="Section padding (Tailwind)" />
             <FormInput
               control={control}
@@ -347,10 +344,9 @@ export default function ShopByCategoryAdminPage() {
               Select categories for the homepage. Click a thumbnail to upload from your computer
               or choose from the media gallery. Drag selected rows to set order.
             </p>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Image size: <strong>1000×1000 px</strong> transparent PNG/WebP (subject ~70–80% of
-              canvas).
-            </p>
+            <div className="mb-3">
+              <CategoryImageGuide />
+            </div>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={selectedIds} strategy={verticalListSortingStrategy}>
                 <ul className="max-h-[32rem] space-y-2 overflow-y-auto rounded-md border p-3">
@@ -382,7 +378,78 @@ export default function ShopByCategoryAdminPage() {
             </p>
           </CardContent>
         </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-lg">Featured tile photo (desktop)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              The first selected category
+              {firstCategory ? (
+                <>
+                  {' '}
+                  (<strong className="text-foreground">{firstCategory.name}</strong>)
+                </>
+              ) : null}{' '}
+              is shown as a large, almost square tile on desktop. Upload a square photo for it
+              here. If you leave this empty, its normal category image is used.
+            </p>
+
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <div className="relative aspect-square w-full max-w-[14rem] shrink-0 overflow-hidden rounded-xl border bg-muted">
+                {featuredImageUrl ? (
+                  <Image
+                    src={featuredImageUrl}
+                    alt=""
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-muted-foreground">
+                    <ImageIcon className="h-10 w-10" />
+                    <span className="text-xs">Using the normal category image</span>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saveMutation.isPending}
+                  onClick={() => setFeaturedPickerOpen(true)}
+                >
+                  {featuredImageUrl ? 'Replace photo' : 'Upload / choose photo'}
+                </Button>
+                {featuredImageUrl ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={saveMutation.isPending}
+                    onClick={() => saveFeaturedImage('')}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            <CategoryImageGuide kind="featured" imageUrl={featuredImageUrl || null} />
+          </CardContent>
+        </Card>
       </form>
+
+      <MediaPicker
+        open={featuredPickerOpen}
+        onOpenChange={setFeaturedPickerOpen}
+        title="Featured tile photo"
+        onSelect={(asset) => {
+          saveFeaturedImage(asset.url);
+          setFeaturedPickerOpen(false);
+        }}
+      />
 
       <MediaPicker
         open={Boolean(pickerCategoryId)}

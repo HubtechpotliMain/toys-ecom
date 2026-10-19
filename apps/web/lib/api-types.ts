@@ -215,6 +215,8 @@ export interface ShopByCategoryPayload {
   mobileColumns: number;
   padding: string;
   background: string;
+  /** Square photo for the large desktop tile; absent/empty = use the category's own image. */
+  featuredImageUrl?: string;
   categories: HomepageCategoryItem[];
 }
 

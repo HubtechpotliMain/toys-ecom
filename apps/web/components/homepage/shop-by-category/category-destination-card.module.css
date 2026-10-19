@@ -1,133 +1,282 @@
 /**
- * Category Destination Card -- homepage Shop by Category static grid.
- * Compact but premium: image fills area, title is clamped to 2 lines.
+ * Editorial category tiles + grid (homepage Shop by Category and /categories).
+ *
+ * Standard tile : edge-to-edge 4:3 photo, title/count row beneath.
+ * Featured tile : first category; photo fills the tile, title sits on a
+ *                 bottom scrim. Spans 2x2 on desktop, full row on tablet/mobile.
+ *
+ * Source images should be full-bleed 4:3 (see the admin image guide) so
+ * `object-fit: cover` never has to crop a subject.
  */
 
+/* ── Grid ── */
+.grid {
+  --cat-gap: 12px;
+  --cat-radius: 16px;
+
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cat-gap);
+}
+
+.item {
+  min-width: 0;
+}
+
+/* Featured tile: full-width banner row on mobile */
+.itemFeatured {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .grid {
+    --cat-gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    --cat-gap: 20px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+  }
+
+  .itemFeatured {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+}
+
+/* ── Card ── */
 .card {
   --sbc-duration: 200ms;
   --sbc-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  display: grid;
-  grid-template-rows: auto auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-width: 0;
   overflow: hidden;
   border: 1px solid rgba(17, 24, 39, 0.08);
-  border-radius: 10px;
+  border-radius: var(--cat-radius, 16px);
   background: #ffffff;
-  color: #1f2937;
+  color: #111827;
   text-decoration: none;
   transition:
     border-color var(--sbc-duration) var(--sbc-ease),
-    box-shadow var(--sbc-duration) var(--sbc-ease),
-    transform var(--sbc-duration) var(--sbc-ease);
+    box-shadow var(--sbc-duration) var(--sbc-ease);
 }
 
-.imageWrap {
+.media {
   position: relative;
   aspect-ratio: 4 / 3;
-  min-height: 0;
   overflow: hidden;
-  background: #f5f5f4;
-}
-
-.imageStage {
-  position: absolute;
-  inset: 0;
+  background: #f3efe6;
 }
 
 .image {
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
-  padding: 1.5%;
-  transition: transform var(--sbc-duration) var(--sbc-ease);
+  transition: transform 400ms var(--sbc-ease);
+}
+
+/* Featured tile with a dedicated square desktop photo */
+.showOnDesktop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .showOnDesktop {
+    display: block;
+  }
+
+  .hideOnDesktop {
+    display: none;
+  }
 }
 
 .imagePlaceholder {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+  background: linear-gradient(135deg, #f6f1e4, #ece5d3);
 }
 
-/* ── Body / footer ── */
 .body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 12px;
+}
+
+.meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 8px 8px;
-  background: #ffffff;
   min-width: 0;
 }
 
-.bodyMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.footerTitle {
-  font-size: 12px;
-  font-weight: 700;
-  color: #111827;
-  /* Clamp to 2 lines so long titles don't make cards taller than siblings */
+.title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-height: 1.35;
+  font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
-.productCount {
-  font-size: 11px;
-  color: #6b7280;
+.count {
+  font-size: 12px;
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-  margin-top: 1px;
+  line-height: 1.3;
+  color: #6b7280;
 }
 
-/* Desktop: slightly larger text since cards are wider */
+.arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(17, 24, 39, 0.16);
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1;
+  color: #111827;
+  transition:
+    background-color var(--sbc-duration) var(--sbc-ease),
+    border-color var(--sbc-duration) var(--sbc-ease);
+}
+
 @media (min-width: 640px) {
-  .footerTitle {
-    font-size: 13px;
+  .title {
+    font-size: 15px;
   }
 
   .body {
-    padding: 8px 10px 10px;
+    padding: 12px 14px;
+  }
+
+  .arrow {
+    width: 32px;
+    height: 32px;
   }
 }
 
-/* ── Hover / focus states ── */
+/* ── Featured: photo fills the tile, text on a bottom scrim ── */
+.featured {
+  border-color: transparent;
+  background: #111827;
+  color: #ffffff;
+}
+
+.featured .media {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+
+.featured::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(17, 24, 39, 0.72) 0%, rgba(17, 24, 39, 0) 55%);
+  pointer-events: none;
+}
+
+.featured .body {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding: 16px;
+}
+
+.featured .title {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.featured .count {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+}
+
+.featured .arrow {
+  width: 40px;
+  height: 40px;
+  border-color: transparent;
+  background: #ffffff;
+  font-size: 18px;
+}
+
+/* Banner proportions where the featured tile spans a whole row */
+@media (max-width: 1023px) {
+  .featured {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (min-width: 1024px) {
+  .featured {
+    min-height: 320px;
+  }
+
+  .featured .body {
+    padding: 24px;
+  }
+
+  .featured .title {
+    font-size: 32px;
+  }
+
+  .featured .count {
+    font-size: 14px;
+  }
+
+  .featured .arrow {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+  }
+}
+
+/* ── Hover / focus ── */
 @media (hover: hover) {
   .card:hover {
-    border-color: rgba(17, 24, 39, 0.16);
-    box-shadow: 0 6px 18px rgba(17, 24, 39, 0.08);
-    transform: translateY(-2px);
+    border-color: rgba(17, 24, 39, 0.18);
+    box-shadow: 0 8px 24px rgba(17, 24, 39, 0.1);
   }
 
   .card:hover .image {
-    transform: scale(1.02);
+    transform: scale(1.04);
+  }
+
+  .card:hover .arrow {
+    background: #ffd400;
+    border-color: #ffd400;
   }
 }
 
 .card:focus-visible {
   outline: 2px solid #111827;
   outline-offset: 3px;
-  box-shadow: 0 0 0 4px rgba(255, 212, 0, 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .image {
+  .image,
+  .arrow {
     transition: none;
-  }
-
-  .card:hover,
-  .card:focus-visible {
-    transform: none;
   }
 
   .card:hover .image {

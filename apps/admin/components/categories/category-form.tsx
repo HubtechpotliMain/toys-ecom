@@ -6,6 +6,7 @@ import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CheckCircle2, ImageIcon, Loader2, Sparkles, Upload } from 'lucide-react';
+import { CategoryImageGuide } from './category-image-guide';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
@@ -260,13 +261,13 @@ export function CategoryForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="relative h-48 w-full max-w-[12rem] shrink-0 overflow-hidden rounded-xl border bg-[#fcfbf8] sm:h-48 sm:w-48">
+            <div className="relative aspect-[4/3] w-full max-w-[16rem] shrink-0 overflow-hidden rounded-xl border bg-[#fcfbf8]">
               {imageUrl ? (
                 <Image
                   src={imageUrl}
                   alt=""
                   fill
-                  className="object-contain p-3"
+                  className="object-cover"
                   unoptimized
                 />
               ) : (
@@ -285,10 +286,10 @@ export function CategoryForm({
 
             <div className="min-w-0 flex-1 space-y-3">
               <p className="text-sm text-muted-foreground">
-                Upload from your computer or choose from the media library. Recommended:{' '}
-                <strong className="text-foreground">1000×1000</strong> transparent PNG/WebP,
-                subject filling ~70–80% of the canvas.
+                Upload from your computer or choose from the media library. The preview shows
+                exactly how the tile is cropped on the storefront.
               </p>
+              <CategoryImageGuide imageUrl={imageUrl} />
 
               <div className="flex flex-wrap gap-2">
                 <Button

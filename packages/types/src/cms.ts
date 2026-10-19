@@ -328,6 +328,8 @@ export const shopByCategoryConfigSchema = z.object({
   mobileColumns: z.coerce.number().int().min(2).max(4).default(3),
   padding: z.string().max(80).default('py-16 md:py-24'),
   background: z.string().max(80).default('bg-background'),
+  /** Optional square (1:1) photo for the large desktop tile of the first category. Empty = use its normal image. */
+  featuredImageUrl: z.string().max(2000).default(''),
 });
 
 export const replaceShopByCategorySchema = z.object({
@@ -366,6 +368,7 @@ export const DEFAULT_SHOP_BY_CATEGORY_CONFIG: ShopByCategoryConfig = {
   mobileColumns: 3,
   padding: 'py-16 md:py-24',
   background: 'bg-background',
+  featuredImageUrl: '',
 };
 
 export const DEFAULT_HEADER_CATEGORY_NAVIGATION_CONFIG: HeaderCategoryNavigationConfig = {
