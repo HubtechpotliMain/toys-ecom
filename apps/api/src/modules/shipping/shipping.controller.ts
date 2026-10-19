@@ -10,6 +10,8 @@ import { WarehouseAllocationService } from '../fulfillment/allocation/warehouse-
 import { validateMeasuredPackage } from './shipment-package';
 import { resolveEta } from './delivery-eta';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsNumber,
@@ -56,6 +58,13 @@ class CompletePackDto {
  * gram can never be posted into a kilogram column; the service validates
  * ranges and rejects zero/negative/absurd values.
  */
+class BulkShipmentsDto {
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsUUID('4', { each: true })
+  orderIds!: string[];
+}
+
 class MeasuredPackageDto {
   @IsNumber() weightGrams!: number;
   @IsNumber() lengthCm!: number;
@@ -244,6 +253,33 @@ export class FulfillmentAdminController {
   @Post('shipping/shipments/:orderId')
   createShipment(@Param('orderId') orderId: string, @CurrentUser() user: JwtPayload) {
     return this.shipping.createShipment(orderId, user.sub);
+  }
+
+  /**
+   * Creates shipments one order at a time and reports each outcome. Every
+   * order goes through createShipment's own checks (status, verified payment
+   * or COD confirmation, package data, duplicate claim), so one bad order
+   * fails alone and never blocks or poisons the rest.
+   */
+  @RequirePermissions('shipping:write')
+  @Post('shipping/shipments-bulk')
+  async createShipmentsBulk(@Body() dto: BulkShipmentsDto, @CurrentUser() user: JwtPayload) {
+    const ids = [...new Set(dto.orderIds)];
+    const results: Array<{ id: string; ok: boolean; error?: string; reused?: boolean }> = [];
+    for (const id of ids) {
+      try {
+        const res = await this.shipping.createShipment(id, user.sub);
+        results.push({ id, ok: true, reused: Boolean((res as { reused?: boolean }).reused) });
+      } catch (err) {
+        results.push({ id, ok: false, error: err instanceof Error ? err.message : 'Failed' });
+      }
+    }
+    return {
+      total: ids.length,
+      succeeded: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      results,
+    };
   }
 
   @RequirePermissions('shipping:write')

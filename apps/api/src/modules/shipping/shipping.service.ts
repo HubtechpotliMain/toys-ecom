@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import type { OmsFulfillmentStatus } from '../orders/order-engine/order-lifecycle';
 import { ShippingRepository } from './shipping.repository';
 import { OrdersRepository } from '../orders/orders.repository';
 import { OrderEngineService } from '../orders/order-engine/order-engine.service';
+import { FulfillmentGuardService } from '../orders/fulfillment/fulfillment-guard.service';
 import { AppConfigService } from '../../config/config.service';
 import { RedisService } from '../../redis/redis.module';
 import { OrderNotificationService } from '../notifications/order-notification.service';
@@ -94,6 +95,7 @@ export class ShippingService {
     private readonly analyticsEvents: AnalyticsEventPublisher,
     private readonly client: ShiprocketClient,
     private readonly pickupLocations: ShiprocketPickupLocationService,
+    private readonly fulfillmentGuard: FulfillmentGuardService,
   ) {}
 
   /**
@@ -339,6 +341,9 @@ export class ShippingService {
       );
       throw new BadRequestException(paymentBlock.message);
     }
+    // The column check above trusts payment_status; this one requires the
+    // verified gateway capture (prepaid) or the customer's COD confirmation.
+    await this.fulfillmentGuard.assertPaymentSettled(orderId, 'create a shipment');
 
     const [existing] = await this.repo.findByOrder(orderId);
     if (existing?.shiprocketShipmentId) {
@@ -467,11 +472,15 @@ export class ShippingService {
 
     // Marks the attempt in our own data BEFORE the call, so a crash mid-flight
     // leaves evidence that a Shiprocket order may exist for this order number.
-    const row = existing ?? (await this.repo.create({ orderId, status: 'create_pending' }))[0];
+    // Two clicks (or two admins) must not both reach Shiprocket. Claim the
+    // attempt row atomically right before the external call; the loser gets a
+    // 409. A claim left by a crash mid-flight expires after two minutes, and
+    // the retry adopts any order Shiprocket already holds (reconciliation above).
+    const row = existing
+      ? (await this.repo.claimCreateAttempt(existing.id))[0]
+      : await this.repo.createAttemptRow(orderId);
     if (!row) {
-      throw new ShiprocketException('SHIPROCKET_SHIPMENT_CREATE_ERROR', {
-        message: 'Could not record the shipment attempt. Retry in a moment.',
-      });
+      throw new ConflictException('A shipment is already being created for this order. Refresh in a moment.');
     }
 
     let data: Record<string, unknown>;

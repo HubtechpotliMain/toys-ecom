@@ -73,6 +73,12 @@ function makeWorld() {
       Object.assign(order, patch);
       return [order];
     }),
+    // Mirrors the SQL: UPDATE ... WHERE id = $1 AND status = $2.
+    updateIfStatus: vi.fn(async (_id: string, expected: string, patch: Record<string, unknown>) => {
+      if (order.status !== expected) return [];
+      Object.assign(order, patch);
+      return [order];
+    }),
     addStatusHistory: vi.fn(async (row: Record<string, unknown>) => {
       history.push(row);
       return [row];

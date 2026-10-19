@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { DbTransaction } from '@repo/database';
 import { OrdersRepository } from '../orders.repository';
 import {
@@ -65,7 +65,16 @@ export class OrderEngineService {
       patch.completedAt = new Date();
     }
 
-    if (Object.keys(patch).length > 0) {
+    if (patch.status !== undefined) {
+      // Conditional on the status validated above: a concurrent transition that
+      // landed first makes this one stale, so it is refused, not applied on top.
+      const updated = await this.repo.updateIfStatus(input.orderId, order.status, patch as never);
+      if (!updated.length) {
+        throw new ConflictException(
+          'This order was updated by someone else a moment ago. Refresh and try again.',
+        );
+      }
+    } else if (Object.keys(patch).length > 0) {
       await this.repo.update(input.orderId, patch as never);
     }
 

@@ -11,6 +11,7 @@ import {
 import { DRIZZLE } from '../../../common/constants';
 import { OrderEngineService } from '../../orders/order-engine/order-engine.service';
 import { WarehouseAllocationService } from '../allocation/warehouse-allocation.service';
+import { FulfillmentGuardService } from '../../orders/fulfillment/fulfillment-guard.service';
 
 @Injectable()
 export class PackingService {
@@ -18,6 +19,7 @@ export class PackingService {
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
     private readonly engine: OrderEngineService,
     private readonly allocation: WarehouseAllocationService,
+    private readonly guard: FulfillmentGuardService,
   ) {}
 
   private get db() {
@@ -67,6 +69,9 @@ export class PackingService {
     if (!['confirmed', 'processing'].includes(order.status)) {
       throw new BadRequestException(`Cannot start packing from status "${order.status}"`);
     }
+    // A confirmed status is not proof of payment: unpaid prepaid and
+    // unconfirmed COD orders must never reach the packing bench.
+    await this.guard.assertPaymentSettled(orderId, 'start packing');
 
     if (!order.warehouseId) {
       await this.allocation.allocateForOrder(orderId);

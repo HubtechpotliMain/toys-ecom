@@ -47,9 +47,100 @@ export interface OrderListItem {
   warehouseId?: string | null;
   channel?: string;
   createdAt: string;
+  /** Derived server-side from verified evidence (order-fulfillment-policy). */
+  paymentState?: string;
+  paymentSettled?: boolean;
+  fulfillmentEligible?: boolean;
+  stage?: string;
+  nextAction?: string;
+  blocker?: { code: string; message: string } | null;
+  unitCount?: number;
+  codFee?: string;
+  currency?: string;
+  shippingCity?: string | null;
+  shipment?: OrderShipmentSummary | null;
 }
 
-export interface OrderDetail extends OrderListItem {
+export interface OrderShipmentSummary {
+  status?: string | null;
+  awbCode?: string | null;
+  courierName?: string | null;
+  hasLabel?: boolean;
+  created?: boolean;
+}
+
+export interface OrdersOverview {
+  tabs: Record<'queue' | 'all' | 'payment_issues' | 'cancelled' | 'to_process' | 'processing' | 'ready_to_ship', number>;
+  cards: {
+    toProcess: { count: number; value: string };
+    processing: { count: number };
+    readyToShip: { count: number; value: string };
+    inTransit: { count: number; value: string };
+    deliveredToday: { count: number; previous: number };
+    paymentIssues: { count: number; value: string };
+    codToCollect: { count: number; value: string; deliveredUnrecordedCount: number; deliveredUnrecordedValue: string };
+    prepaidCollected: { today: string; yesterday: string };
+    /** COD cash recorded as received (admin-recorded remittances). */
+    codCollected?: { today: string; yesterday: string };
+    placedToday: number;
+  };
+  currency: string;
+  timezone: string;
+  dayStart: string;
+  generatedAt: string;
+}
+
+export interface BulkOrderResult {
+  total: number;
+  succeeded: number;
+  failed: number;
+  results: Array<{ id: string; orderNumber?: string; ok: boolean; error?: string }>;
+}
+
+export interface OrderDetail extends Omit<OrderListItem, 'shipment'> {
+  subtotal?: string;
+  discountAmount?: string;
+  shippingAmount?: string;
+  taxAmount?: string;
+  cgst?: string;
+  sgst?: string;
+  igst?: string;
+  cancelledAt?: string | null;
+  adminTransitions?: string[];
+  /** Present on COD orders: whether collection can be recorded now, and why not. */
+  codCollection?: { expectedAmount: string; blocker: { code: string; message: string } | null } | null;
+  fulfillment?: {
+    paymentState: string;
+    paymentSettled: boolean;
+    eligible: boolean;
+    stage: string;
+    nextAction: string;
+    blocker: { code: string; message: string } | null;
+    evidence: { verifiedCapture: boolean; codConfirmed: boolean };
+  };
+  payments?: Array<{
+    id: string;
+    cashfreeOrderId: string | null;
+    cashfreePaymentId: string | null;
+    amount: string;
+    currency: string;
+    status: string;
+    paymentMethod: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  refunds?: Array<{
+    id: string;
+    refundNumber: string | null;
+    amount: string;
+    refundType: string;
+    refundMethod: string;
+    status: string;
+    reason: string | null;
+    providerRefundId: string | null;
+    processedAt: string | null;
+    createdAt: string;
+  }>;
   items: {
     id: string;
     productName: string;
@@ -71,6 +162,8 @@ export interface OrderDetail extends OrderListItem {
     eventType?: string;
     fromStatus: string | null;
     toStatus: string;
+    paymentStatusFrom?: string | null;
+    paymentStatusTo?: string | null;
     actorType?: string;
     notes: string | null;
     createdAt: string;
@@ -340,6 +433,7 @@ export const aiApi = {
 export const ordersApi = {
   list: (params?: PaginatedParams) => apiClient.get('/orders', params),
   dashboardSummary: () => apiClient.get('/orders/dashboard/summary'),
+  overview: (params?: PaginatedParams) => apiClient.get<OrdersOverview>('/orders/overview', params),
   kpis: (range?: string) => apiClient.get('/orders/analytics/kpis', range ? { range } : undefined),
   sla: () => apiClient.get('/orders/analytics/sla'),
   reports: (range?: string) =>
@@ -347,14 +441,17 @@ export const ordersApi = {
   get: (id: string) => apiClient.get<OrderDetail>(`/orders/${id}`),
   updateStatus: (id: string, status: OrderStatus | string, notes?: string) =>
     apiClient.patch<OrderDetail>(`/orders/${id}/status`, { status, notes }),
+  /** Record a delivered COD order's cash as received (payments:write). */
+  recordCodCollection: (id: string, data: { amount: number; reference: string; collectedOn: string; notes?: string }) =>
+    apiClient.post<OrderDetail>(`/orders/${id}/cod-collection`, data),
   cancel: (id: string, reason?: string) =>
     apiClient.post<OrderDetail>(`/orders/${id}/cancel`, { reason }),
   bulkStatus: (data: { orderIds: string[]; status: string; notes?: string }) =>
-    apiClient.post('/orders/bulk/status', data),
+    apiClient.post<BulkOrderResult>('/orders/bulk/status', data),
   bulkCancel: (data: { orderIds: string[]; reason?: string }) =>
-    apiClient.post('/orders/bulk/cancel', data),
+    apiClient.post<BulkOrderResult>('/orders/bulk/cancel', data),
   export: (data: { orderIds?: string[]; filters?: Record<string, string | undefined> }) =>
-    apiClient.post<{ csv: string; count: number }>('/orders/export', data),
+    apiClient.post<{ csv: string; count: number; truncated?: boolean }>('/orders/export', data),
   /**
    * Streams the order invoice PDF. Not routed through apiClient — that helper
    * always expects a JSON `{ success, data }` envelope, and this response body
@@ -399,6 +496,9 @@ export const shippingApi = {
   getShipment: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}`),
   readiness: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/readiness`),
   createShipment: (orderId: string) => apiClient.post(`/shipping/shipments/${orderId}`, {}),
+  /** Server creates each shipment through the same guarded path and reports per order. */
+  createShipmentsBulk: (orderIds: string[]) =>
+    apiClient.post<BulkOrderResult>('/shipping/shipments-bulk', { orderIds }),
   couriers: (orderId: string) => apiClient.get(`/shipping/shipments/${orderId}/couriers`),
   assignAwb: (orderId: string, courierId: number) =>
     apiClient.post(`/shipping/shipments/${orderId}/awb`, { courierId }),

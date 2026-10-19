@@ -43,6 +43,7 @@ export const queryKeys = {
     list: (params?: Record<string, unknown>) => ['orders', 'list', params] as const,
     detail: (id: string) => ['orders', 'detail', id] as const,
     summary: ['orders', 'summary'] as const,
+    overview: (params?: Record<string, unknown>) => ['orders', 'overview', params] as const,
     kpis: (range?: string) => ['orders', 'kpis', range] as const,
     sla: ['orders', 'sla'] as const,
     reports: (range?: string) => ['orders', 'reports', range] as const,

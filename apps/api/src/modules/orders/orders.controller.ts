@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -7,8 +7,11 @@ import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { OrdersService } from './orders.service';
+import { OrdersAdminService } from './orders-admin.service';
+import type { AdminOrderQuery, AdminOrderSort } from './orders-admin.repository';
+import { ORDER_VIEWS, QUEUE_STAGES, isOrderView, isQueueStage, type OrderView, type QueueStage } from './fulfillment/order-views.sql';
 import { InvoiceService } from '../invoices/invoice.service';
-import { IsInt, IsObject, IsOptional, IsString, IsUUID, ArrayMaxSize, ArrayMinSize } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, ArrayMaxSize, ArrayMinSize, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 class TrackOrderDto {
@@ -27,8 +30,15 @@ class UpdateStatusDto {
   @IsOptional() @IsString() notes?: string;
 }
 
+const ADMIN_SORTS: AdminOrderSort[] = [
+  'newest', 'oldest', 'total_asc', 'total_desc', 'number_asc', 'number_desc', 'status_asc', 'status_desc',
+];
+
 class AdminOrderListQuery {
-  @IsOptional() @IsString() q?: string;
+  @IsOptional() @IsIn([...ORDER_VIEWS]) view?: OrderView;
+  @IsOptional() @IsIn(Object.keys(QUEUE_STAGES)) stage?: QueueStage;
+  @IsOptional() @IsString() shipmentStatus?: string;
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @IsString() status?: string;
   @IsOptional() @IsString() paymentStatus?: string;
   @IsOptional() @IsString() paymentMethod?: string;
@@ -37,9 +47,18 @@ class AdminOrderListQuery {
   @IsOptional() @IsString() channel?: string;
   @IsOptional() @IsString() fromDate?: string;
   @IsOptional() @IsString() toDate?: string;
-  @IsOptional() @IsString() sort?: 'newest' | 'oldest' | 'total_asc' | 'total_desc';
-  @IsOptional() @Transform(({ value }) => parseInt(value, 10)) @IsInt() page?: number;
-  @IsOptional() @Transform(({ value }) => parseInt(value, 10)) @IsInt() limit?: number;
+  @IsOptional() @IsIn(ADMIN_SORTS) sort?: AdminOrderSort;
+  @IsOptional() @Transform(({ value }) => parseInt(value, 10)) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Transform(({ value }) => parseInt(value, 10)) @IsInt() @Min(1) @Max(100) limit?: number;
+}
+
+class RecordCodCollectionDto {
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(10_000_000) amount!: number;
+  /** UTR / Shiprocket remittance id — every recorded rupee must trace to a record. */
+  @IsString() @MinLength(3) @MaxLength(100) @Matches(/^[\w\-/.# ]+$/, { message: 'reference may contain letters, digits, spaces and - / . #' })
+  reference!: string;
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) collectedOn!: string;
+  @IsOptional() @IsString() @MaxLength(500) notes?: string;
 }
 
 class BulkStatusDto {
@@ -65,6 +84,31 @@ class ExportOrdersDto {
   @IsUUID('4', { each: true })
   orderIds?: string[];
   @IsOptional() @IsObject() filters?: Record<string, string | undefined>;
+}
+
+function toAdminQuery(q: {
+  view?: OrderView; stage?: QueueStage; q?: string; status?: string; paymentStatus?: string; paymentMethod?: string;
+  fulfillmentStatus?: string; shipmentStatus?: string; warehouseId?: string; channel?: string; fromDate?: string;
+  toDate?: string; sort?: AdminOrderSort; page?: number; limit?: number;
+}): AdminOrderQuery {
+  return {
+    view: q.view,
+    // A stage only narrows the fulfillment queue.
+    stage: q.view === 'queue' ? q.stage : undefined,
+    search: q.q,
+    status: q.status || undefined,
+    paymentStatus: q.paymentStatus || undefined,
+    paymentMethod: q.paymentMethod || undefined,
+    fulfillmentStatus: q.fulfillmentStatus || undefined,
+    shipmentStatus: q.shipmentStatus || undefined,
+    warehouseId: q.warehouseId || undefined,
+    channel: q.channel || undefined,
+    fromDate: q.fromDate || undefined,
+    toDate: q.toDate || undefined,
+    sort: q.sort,
+    page: q.page,
+    limit: q.limit,
+  };
 }
 
 @ApiTags('orders')
@@ -141,8 +185,16 @@ export class OrdersController {
 export class OrdersAdminController {
   constructor(
     private readonly orders: OrdersService,
+    private readonly admin: OrdersAdminService,
     private readonly invoices: InvoiceService,
   ) {}
+
+  /** Tab counts (under the active filters) and the operational cards. */
+  @RequirePermissions('orders:read')
+  @Get('overview')
+  overview(@Query() query: AdminOrderListQuery) {
+    return this.admin.overview(toAdminQuery(query));
+  }
 
   @RequirePermissions('orders:read')
   @Get('dashboard/summary')
@@ -171,58 +223,42 @@ export class OrdersAdminController {
   @RequirePermissions('orders:read')
   @Get()
   list(@Query() query: AdminOrderListQuery) {
-    return this.orders.listAllOrders({
-      search: query.q,
-      status: query.status,
-      paymentStatus: query.paymentStatus,
-      paymentMethod: query.paymentMethod,
-      fulfillmentStatus: query.fulfillmentStatus,
-      warehouseId: query.warehouseId,
-      channel: query.channel,
-      fromDate: query.fromDate,
-      toDate: query.toDate,
-      sort: query.sort,
-      page: query.page,
-      limit: query.limit,
-    });
+    return this.admin.list(toAdminQuery(query));
   }
 
   @RequirePermissions('orders:update')
   @Post('bulk/status')
   bulkStatus(@Body() dto: BulkStatusDto, @CurrentUser() user: JwtPayload) {
-    return this.orders.bulkTransition(dto.orderIds, dto.status, user.sub, dto.notes);
+    return this.admin.bulkTransition(dto.orderIds, dto.status, user.sub, dto.notes);
   }
 
   @RequirePermissions('orders:cancel')
   @Post('bulk/cancel')
   bulkCancel(@Body() dto: BulkCancelDto, @CurrentUser() user: JwtPayload) {
-    return this.orders.bulkCancel(dto.orderIds, user.sub, dto.reason);
+    return this.admin.bulkCancel(dto.orderIds, user.sub, dto.reason);
   }
 
   @RequirePermissions('orders:read')
   @Post('export')
   exportCsv(@Body() dto: ExportOrdersDto) {
     const f = dto.filters ?? {};
-    return this.orders.exportOrdersCsv({
+    if (f.view !== undefined && !isOrderView(f.view)) throw new BadRequestException('Unknown view');
+    if (f.stage !== undefined && !isQueueStage(f.stage)) throw new BadRequestException('Unknown stage');
+    return this.admin.exportCsv({
       orderIds: dto.orderIds,
-      query: {
-        search: f.q,
-        status: f.status,
-        paymentStatus: f.paymentStatus,
-        paymentMethod: f.paymentMethod,
-        fulfillmentStatus: f.fulfillmentStatus,
-        warehouseId: f.warehouseId,
-        channel: f.channel,
-        fromDate: f.fromDate,
-        toDate: f.toDate,
-      },
+      query: toAdminQuery({
+        ...f,
+        view: f.view as OrderView | undefined,
+        stage: f.stage as QueueStage | undefined,
+        sort: ADMIN_SORTS.includes(f.sort as AdminOrderSort) ? (f.sort as AdminOrderSort) : undefined,
+      }),
     });
   }
 
   @RequirePermissions('orders:read')
   @Get(':id')
-  detail(@Param('id') id: string) {
-    return this.orders.getOrderDetail(id);
+  detail(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.detail(id);
   }
 
   @RequirePermissions('orders:read')
@@ -242,20 +278,35 @@ export class OrdersAdminController {
   @RequirePermissions('orders:update')
   @Patch(':id/status')
   updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateStatusDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.orders.adminTransition(id, dto.status, user.sub, dto.notes);
+    return this.admin.transition(id, dto.status, user.sub, dto.notes);
   }
 
   @RequirePermissions('orders:cancel')
   @Post(':id/cancel')
-  cancel(
-    @Param('id') id: string,
+  async cancel(
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelOrderDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.orders.adminCancel(id, user.sub, dto.reason);
+    await this.orders.adminCancel(id, user.sub, dto.reason);
+    return this.admin.detail(id);
+  }
+
+  /**
+   * Record that a delivered COD order's cash was received. Money-state change,
+   * so it takes payments:write (super-admin by default), like gateway refunds.
+   */
+  @RequirePermissions('payments:write')
+  @Post(':id/cod-collection')
+  recordCodCollection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RecordCodCollectionDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.admin.recordCodCollection(id, user.sub, dto);
   }
 }

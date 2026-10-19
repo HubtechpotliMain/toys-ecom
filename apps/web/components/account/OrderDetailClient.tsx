@@ -148,7 +148,7 @@ export function OrderDetailClient({ id }: { id: string }) {
                 </span>
               </DataRow>
               {codFee > 0 && (
-                <DataRow label="COD handling fee">
+                <DataRow label="Payment handling fee">
                   <span className="tabular-nums">{formatPrice(codFee)}</span>
                 </DataRow>
               )}

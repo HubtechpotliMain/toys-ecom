@@ -69,6 +69,8 @@ export interface DataTableProps<TData, TValue> {
   onPageChange?: (pageIndex: number) => void;
   /** Called when the user sorts, so the server can re-query. */
   onSortingChange?: (sorting: SortingState) => void;
+  /** Controlled sort state (e.g. read from the URL). Omit to keep it internal. */
+  sorting?: SortingState;
 }
 
 export function DataTable<TData, TValue>({
@@ -84,8 +86,10 @@ export function DataTable<TData, TValue>({
   pageIndex: controlledPageIndex,
   onPageChange,
   onSortingChange,
+  sorting: controlledSorting,
 }: DataTableProps<TData, TValue>) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [internalSorting, setSorting] = useState<SortingState>([]);
+  const sorting = controlledSorting ?? internalSorting;
   // Server-driven only when the caller tells us the real total. Everything
   // else keeps the previous client-side behaviour, so existing call sites are
   // unaffected until they opt in.

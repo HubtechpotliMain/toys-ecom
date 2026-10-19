@@ -36,15 +36,20 @@ export const MIN_TEXT_COLUMN_WIDTH = 140;
 /** Narrowest the trailing View button may get before its label wraps. */
 export const MIN_ACTIONS_WIDTH = 56;
 
+/**
+ * Eight columns since the OMS redesign: order status and payment state are
+ * separate columns (they answer different questions), and the trailing
+ * `actions` column carries the next-action label plus the Open button.
+ */
 export const ORDER_COLUMN_WIDTHS = {
   select: '4%',
-  orderNumber: '19%',
-  customer: '24%',
-  status: '13%',
-  payment: '13%',
-  total: '10%',
+  orderNumber: '15%',
+  customer: '18%',
+  status: '12%',
+  payment: '17%',
+  total: '9%',
   createdAt: '10%',
-  actions: '7%',
+  actions: '15%',
 } as const;
 
 const pct = (value: string) => Number.parseFloat(value);

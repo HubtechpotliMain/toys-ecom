@@ -17,8 +17,6 @@ import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
 import { DRIZZLE } from '../../common/constants';
 import { resolveCheckoutIdempotency } from '../checkout/checkout-attempt';
 
-const BULK_MAX = 100;
-
 @Injectable()
 export class OrdersService {
   constructor(
@@ -197,24 +195,6 @@ export class OrdersService {
     if (!['delivered', 'shipped', 'out_for_delivery', 'completed'].includes(order.status)) return false;
     const open = await this.returns.findOpenByOrder(orderId);
     return open.length === 0;
-  }
-
-  private customerName(row: {
-    guestPhone: string | null;
-    customerFirstName?: string | null;
-    customerLastName?: string | null;
-    customerEmail?: string | null;
-    customerPhone?: string | null;
-    shippingAddress?: unknown;
-  }) {
-    const first = row.customerFirstName?.trim();
-    const last = row.customerLastName?.trim();
-    if (first || last) return [first, last].filter(Boolean).join(' ');
-    const addr = row.shippingAddress as { fullName?: string } | undefined;
-    if (addr?.fullName) return addr.fullName;
-    const phone = row.customerPhone ?? row.guestPhone;
-    if (phone) return `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`;
-    return row.customerEmail ?? 'Guest';
   }
 
   async getOrderDetail(id: string, userId?: string) {
@@ -445,17 +425,6 @@ export class OrdersService {
     await this.notifications.sendOrderCancelled(order.id);
   }
 
-  async adminTransition(id: string, status: string, adminId: string, notes?: string) {
-    await this.engine.transition({
-      orderId: id,
-      toStatus: status,
-      actorType: 'admin',
-      actorId: adminId,
-      notes: notes ?? `Status updated to ${status}`,
-    });
-    return this.getOrderDetail(id);
-  }
-
   async reorder(id: string, userId: string) {
     const [order] = await this.repo.findById(id);
     if (!order || order.userId !== userId) throw new NotFoundException('Order not found');
@@ -464,29 +433,6 @@ export class OrdersService {
       await this.cart.addItem(item.variantId, item.quantity, userId);
     }
     return { message: 'Items added to cart', itemCount: items.length };
-  }
-
-  async listAllOrders(query: OrderListQuery = {}) {
-    const { rows, total, page, limit } = await this.repo.listAdmin(query);
-    return {
-      items: rows.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        customerName: this.customerName(o),
-        customerEmail: o.customerEmail ?? o.guestPhone ?? '',
-        customerPhone: o.customerPhone,
-        status: o.status,
-        paymentStatus: o.paymentStatus,
-        fulfillmentStatus: o.fulfillmentStatus,
-        paymentMethod: o.paymentMethod,
-        totalAmount: o.totalAmount,
-        itemCount: o.itemCount,
-        warehouseId: o.warehouseId,
-        channel: o.channel,
-        createdAt: o.createdAt.toISOString(),
-      })),
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
   }
 
   async getDashboardSummary() {
@@ -514,92 +460,5 @@ export class OrdersService {
 
   getOmsReports(range?: string) {
     return this.analytics.getReports(range);
-  }
-
-  async bulkTransition(orderIds: string[], status: string, adminId: string, notes?: string) {
-    const ids = [...new Set(orderIds)].slice(0, BULK_MAX);
-    if (!ids.length) throw new BadRequestException('No orders selected');
-    const results: Array<{ id: string; ok: boolean; error?: string }> = [];
-    for (const id of ids) {
-      try {
-        await this.adminTransition(id, status, adminId, notes ?? `Bulk status → ${status}`);
-        results.push({ id, ok: true });
-      } catch (err) {
-        results.push({ id, ok: false, error: err instanceof Error ? err.message : 'Failed' });
-      }
-    }
-    return {
-      total: ids.length,
-      succeeded: results.filter((r) => r.ok).length,
-      failed: results.filter((r) => !r.ok).length,
-      results,
-    };
-  }
-
-  async bulkCancel(orderIds: string[], adminId: string, reason?: string) {
-    const ids = [...new Set(orderIds)].slice(0, BULK_MAX);
-    if (!ids.length) throw new BadRequestException('No orders selected');
-    const results: Array<{ id: string; ok: boolean; error?: string }> = [];
-    for (const id of ids) {
-      try {
-        await this.adminCancel(id, adminId, reason ?? 'Bulk cancelled by admin');
-        results.push({ id, ok: true });
-      } catch (err) {
-        results.push({ id, ok: false, error: err instanceof Error ? err.message : 'Failed' });
-      }
-    }
-    return {
-      total: ids.length,
-      succeeded: results.filter((r) => r.ok).length,
-      failed: results.filter((r) => !r.ok).length,
-      results,
-    };
-  }
-
-  async exportOrdersCsv(input: { orderIds?: string[]; query?: OrderListQuery }) {
-    const rows = input.orderIds?.length
-      ? await this.repo.findByIds(input.orderIds.slice(0, 2000))
-      : await this.repo.listForExport(input.query ?? {}, 2000);
-
-    const header = [
-      'orderNumber',
-      'status',
-      'paymentStatus',
-      'fulfillmentStatus',
-      'paymentMethod',
-      'channel',
-      'warehouseId',
-      'customerName',
-      'customerEmail',
-      'customerPhone',
-      'totalAmount',
-      'createdAt',
-    ];
-    const escape = (v: unknown) => {
-      const s = v == null ? '' : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const lines = [
-      header.join(','),
-      ...rows.map((o) =>
-        [
-          o.orderNumber,
-          o.status,
-          o.paymentStatus,
-          o.fulfillmentStatus,
-          o.paymentMethod,
-          o.channel,
-          o.warehouseId,
-          this.customerName(o),
-          o.customerEmail ?? o.guestPhone ?? '',
-          o.customerPhone ?? '',
-          o.totalAmount,
-          o.createdAt.toISOString(),
-        ]
-          .map(escape)
-          .join(','),
-      ),
-    ];
-    return { csv: lines.join('\n'), count: rows.length };
   }
 }

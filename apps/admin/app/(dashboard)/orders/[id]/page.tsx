@@ -8,7 +8,9 @@ import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
-import { StatusBadge } from '@/components/status-badge';
+import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from '@/components/orders/order-badges';
+import { OrderMoneyCard, OrderPaymentCard } from '@/components/orders/order-payment-card';
+import { OrderNextStep } from '@/components/orders/order-next-step';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
 import { buildFulfillmentSteps } from '@/components/orders/build-fulfillment-steps';
 import { ShiprocketErrorPanel } from '@/components/orders/shiprocket-error-panel';
@@ -24,6 +26,8 @@ import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { getQueryClient } from '@/lib/query-client';
 import { toast } from 'sonner';
+import { useAdminPermissions } from '@/lib/permissions';
+import type { CodCollectionInput } from '@/components/orders/record-cod-collection';
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -200,6 +204,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     onSuccess: async () => { await invalidate(); toast.success('Shipping label generated'); },
     onError: (err: unknown) => toast.error(`Label generation failed — ${getQueryErrorMessage(err)}`),
   });
+  const { can } = useAdminPermissions();
+  const codCollectionMutation = useMutation({
+    mutationFn: (input: CodCollectionInput) => ordersApi.recordCodCollection(id, input),
+    onSuccess: async () => {
+      await invalidate();
+      toast.success('COD collection recorded');
+    },
+  });
   const markShippedMutation = useMutation({
     mutationFn: () => shippingApi.markShipped(id),
     onSuccess: async () => { await invalidate(); toast.success('Order marked as shipped'); },
@@ -247,7 +259,10 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  const allowed = order.allowedTransitions ?? [];
+  // Server-filtered: lifecycle-legal AND permitted by the payment policy.
+  const allowed = order.adminTransitions ?? [];
+  const fulfillment = order.fulfillment;
+  const fulfillmentBlocked = Boolean(fulfillment && !fulfillment.paymentSettled);
   const timeline = order.statusHistory ?? [];
   const couriers = couriersData?.couriers ?? [];
   const warehouseName = warehouses?.find((w) => w.id === order.warehouseId)?.name;
@@ -330,14 +345,32 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         description={`Placed on ${formatDateTime(order.createdAt)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={order.status} />
-            <StatusBadge status={order.paymentStatus} />
+            <OrderStatusBadge status={order.status} />
+            <PaymentStateBadge paymentState={fulfillment?.paymentState} paymentMethod={order.paymentMethod} />
+            {ship?.['status'] ? <ShipmentBadge status={String(ship['status'])} awbCode={ship['awbCode'] ? String(ship['awbCode']) : null} /> : null}
             <Button size="sm" variant="outline" loading={invoiceLoading} onClick={() => void downloadInvoice()}>
               <FileText className="mr-1.5 h-4 w-4" />
               Invoice
             </Button>
           </div>
         }
+      />
+
+      <OrderNextStep
+        order={order}
+        busy={startPackMutation.isPending || createShipmentMutation.isPending || labelMutation.isPending || markShippedMutation.isPending}
+        handlers={{
+          begin_processing: () => startPackMutation.mutate(),
+          create_shipment: () => createShipmentMutation.mutate(),
+          print_label: () => labelMutation.mutate(),
+          mark_shipped: () => markShippedMutation.mutate(),
+          track_shipment: ship?.['trackingUrl']
+            ? () => window.open(String(ship['trackingUrl']), '_blank', 'noopener,noreferrer')
+            : undefined,
+          verify_payment: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
+          investigate_payment_failure: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
+          record_cod_collection: () => document.getElementById('payment')?.scrollIntoView({ behavior: 'smooth' }),
+        }}
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -375,17 +408,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex justify-between text-lg font-bold">
-                <span>Total</span>
-                <span>{formatCurrency(order.totalAmount)}</span>
-              </div>
-            </CardContent>
-          </Card>
+          <OrderMoneyCard order={order} />
+
+          <OrderPaymentCard
+            order={order}
+            canRecordCod={can('payments:write')}
+            recordingCod={codCollectionMutation.isPending}
+            onRecordCod={(input) => codCollectionMutation.mutateAsync(input)}
+          />
 
           <Card>
             <CardHeader>
@@ -398,6 +428,13 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
+              {allowed.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {fulfillmentBlocked
+                    ? 'No status changes are available until the payment is settled.'
+                    : 'No manual status changes apply to this order. Confirmation, refunds and cancellation run through their own workflows.'}
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 {allowed.map((status) => (
                   <Button
@@ -405,7 +442,11 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                     size="sm"
                     variant="outline"
                     disabled={transitionMutation.isPending}
-                    onClick={() => transitionMutation.mutate(status)}
+                    onClick={() => {
+                      if (window.confirm(`Move order ${order.orderNumber} to "${status.replace(/_/g, ' ')}"?`)) {
+                        transitionMutation.mutate(status);
+                      }
+                    }}
                   >
                     → {status.replace(/_/g, ' ')}
                   </Button>
@@ -438,7 +479,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             </p>
           </CardHeader>
           <CardContent>
-            <FulfillmentStepper steps={steps} />
+            {fulfillmentBlocked ? (
+              <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+                Fulfillment is blocked: {fulfillment?.blocker?.message ?? 'payment is not settled.'} Packing and shipment
+                creation are refused by the server until it is resolved.
+              </p>
+            ) : (
+              <FulfillmentStepper steps={steps} />
+            )}
           </CardContent>
         </Card>
 

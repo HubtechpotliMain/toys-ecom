@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
 import { createDatabase, orderItems, orderStatusHistory, orders, productImages, productVariants, products, users, type DbTransaction } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
@@ -55,87 +55,6 @@ export class OrdersRepository {
       .select({ count: sql<number>`count(*)::int` })
       .from(orders)
       .where(and(...conditions));
-  }
-
-  private buildAdminConditions(query: OrderListQuery) {
-    const conditions = [];
-    if (query.status) conditions.push(eq(orders.status, query.status));
-    if (query.paymentStatus) conditions.push(eq(orders.paymentStatus, query.paymentStatus));
-    if (query.paymentMethod) conditions.push(eq(orders.paymentMethod, query.paymentMethod));
-    if (query.fulfillmentStatus) conditions.push(eq(orders.fulfillmentStatus, query.fulfillmentStatus));
-    if (query.warehouseId) conditions.push(eq(orders.warehouseId, query.warehouseId));
-    if (query.channel) conditions.push(eq(orders.channel, query.channel));
-    if (query.fromDate) conditions.push(gte(orders.createdAt, new Date(query.fromDate)));
-    if (query.toDate) conditions.push(lte(orders.createdAt, new Date(query.toDate)));
-    if (query.search) {
-      const raw = query.search.trim();
-      const q = `%${raw}%`;
-      const prefix = `${raw}%`;
-      // Prefer prefix match on order number for faster index use when searching IDs.
-      conditions.push(
-        or(
-          ilike(orders.orderNumber, prefix),
-          ilike(orders.orderNumber, q),
-          ilike(orders.guestPhone, q),
-          ilike(users.email, q),
-          ilike(users.phone, q),
-          ilike(users.firstName, q),
-          ilike(users.lastName, q),
-        ),
-      );
-    }
-    return conditions;
-  }
-
-  async listAdmin(query: OrderListQuery = {}) {
-    const page = query.page ?? 1;
-    const limit = Math.min(query.limit ?? 20, 100);
-    const offset = (page - 1) * limit;
-    const conditions = this.buildAdminConditions(query);
-    const whereClause = conditions.length ? and(...conditions) : undefined;
-    const orderBy =
-      query.sort === 'oldest'
-        ? asc(orders.createdAt)
-        : query.sort === 'total_asc'
-          ? asc(orders.totalAmount)
-          : query.sort === 'total_desc'
-            ? desc(orders.totalAmount)
-            : desc(orders.createdAt);
-
-    const rows = await this.db
-      .select({
-        id: orders.id,
-        orderNumber: orders.orderNumber,
-        status: orders.status,
-        paymentStatus: orders.paymentStatus,
-        fulfillmentStatus: orders.fulfillmentStatus,
-        paymentMethod: orders.paymentMethod,
-        totalAmount: orders.totalAmount,
-        warehouseId: orders.warehouseId,
-        channel: orders.channel,
-        createdAt: orders.createdAt,
-        guestPhone: orders.guestPhone,
-        userId: orders.userId,
-        customerFirstName: users.firstName,
-        customerLastName: users.lastName,
-        customerEmail: users.email,
-        customerPhone: users.phone,
-        itemCount: sql<number>`(select count(*)::int from order_items where order_items.order_id = ${orders.id})`,
-      })
-      .from(orders)
-      .leftJoin(users, eq(orders.userId, users.id))
-      .where(whereClause)
-      .orderBy(orderBy)
-      .limit(limit)
-      .offset(offset);
-
-    const [countRow] = await this.db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(orders)
-      .leftJoin(users, eq(orders.userId, users.id))
-      .where(whereClause);
-
-    return { rows, total: countRow?.count ?? 0, page, limit };
   }
 
   getDashboardSummary() {
@@ -220,6 +139,20 @@ export class OrdersRepository {
   }
   update(id: string, d: Partial<typeof orders.$inferInsert>, tx?: DbTransaction) {
     return (tx ?? this.db).update(orders).set({ ...d, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
+  }
+  /**
+   * Status-conditional update: applies the patch only while the order is still
+   * in `expectedStatus`. Two admins (or an admin and a webhook) acting on the
+   * same order both validated against the status they read; Postgres
+   * serializes the UPDATEs and re-checks the WHERE, so only the first wins and
+   * the other gets [] instead of overwriting a transition it never saw.
+   */
+  updateIfStatus(id: string, expectedStatus: string, d: Partial<typeof orders.$inferInsert>, tx?: DbTransaction) {
+    return (tx ?? this.db)
+      .update(orders)
+      .set({ ...d, updatedAt: new Date() })
+      .where(and(eq(orders.id, id), eq(orders.status, expectedStatus)))
+      .returning();
   }
   /**
    * Atomically claims payment-capture for an order: sets paymentStatus to
@@ -363,58 +296,5 @@ export class OrdersRepository {
 
   findCustomer(userId: string) {
     return this.db.select().from(users).where(eq(users.id, userId)).limit(1);
-  }
-
-  findByIds(ids: string[]) {
-    if (!ids.length) return Promise.resolve([]);
-    return this.db
-      .select({
-        id: orders.id,
-        orderNumber: orders.orderNumber,
-        status: orders.status,
-        paymentStatus: orders.paymentStatus,
-        fulfillmentStatus: orders.fulfillmentStatus,
-        paymentMethod: orders.paymentMethod,
-        totalAmount: orders.totalAmount,
-        warehouseId: orders.warehouseId,
-        channel: orders.channel,
-        createdAt: orders.createdAt,
-        guestPhone: orders.guestPhone,
-        customerFirstName: users.firstName,
-        customerLastName: users.lastName,
-        customerEmail: users.email,
-        customerPhone: users.phone,
-      })
-      .from(orders)
-      .leftJoin(users, eq(orders.userId, users.id))
-      .where(inArray(orders.id, ids));
-  }
-
-  async listForExport(query: OrderListQuery = {}, max = 2000) {
-    const conditions = this.buildAdminConditions(query);
-    const whereClause = conditions.length ? and(...conditions) : undefined;
-    return this.db
-      .select({
-        id: orders.id,
-        orderNumber: orders.orderNumber,
-        status: orders.status,
-        paymentStatus: orders.paymentStatus,
-        fulfillmentStatus: orders.fulfillmentStatus,
-        paymentMethod: orders.paymentMethod,
-        totalAmount: orders.totalAmount,
-        warehouseId: orders.warehouseId,
-        channel: orders.channel,
-        createdAt: orders.createdAt,
-        guestPhone: orders.guestPhone,
-        customerFirstName: users.firstName,
-        customerLastName: users.lastName,
-        customerEmail: users.email,
-        customerPhone: users.phone,
-      })
-      .from(orders)
-      .leftJoin(users, eq(orders.userId, users.id))
-      .where(whereClause)
-      .orderBy(desc(orders.createdAt))
-      .limit(Math.min(max, 5000));
   }
 }
