@@ -19,6 +19,7 @@ import { NextResponse } from 'next/server';
 import { catalogApi } from '@/lib/api';
 import { absoluteUrl } from '@/lib/format';
 import { API_MAX_PAGE_SIZE } from '@/lib/seo/sitemap';
+import { plainText } from '@/lib/json-ld';
 import type { SearchView } from '@repo/types';
 
 export const revalidate = 3600;
@@ -39,20 +40,60 @@ function resolveImage(url: string | null): string | null {
   return url.startsWith('http') ? url : absoluteUrl(url);
 }
 
-function buildItem(p: SearchView, taxonomy: Record<string, string>): string | null {
+/** Collapses the irregular whitespace that catalog names carry ("Cards   – 55 PCS"). */
+function tidy(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+const DETAIL_CONCURRENCY = 8;
+const MAX_DESCRIPTION = 4900; // Merchant Center limit is 5,000 characters
+
+/**
+ * The list payload has no description, so read it from the detail endpoint.
+ * A failed lookup falls back to the name/brand template for that one product;
+ * it never fails the feed.
+ */
+async function loadDescriptions(slugs: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  let next = 0;
+  async function worker() {
+    while (next < slugs.length) {
+      const slug = slugs[next++]!;
+      try {
+        const res = await catalogApi.getProduct(slug);
+        const g = res.data?.product?.general;
+        const text = plainText(g?.description || g?.shortDescription, MAX_DESCRIPTION);
+        if (text) out.set(slug, text);
+      } catch {
+        /* keep the template fallback */
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: DETAIL_CONCURRENCY }, worker));
+  return out;
+}
+
+function buildItem(
+  p: SearchView,
+  taxonomy: Record<string, string>,
+  descriptions: Map<string, string>,
+): string | null {
   const price = p.pricing?.sellingPrice;
   if (!p.slug || price == null) return null;
 
   const link = absoluteUrl(`/products/${p.slug}`);
   const image = resolveImage(p.thumbnailUrl);
-  const description = `${p.name}${p.brand?.name ? ` by ${p.brand.name}` : ''} — available at Khilona Junction.`;
+  const title = tidy(p.name);
+  const description =
+    descriptions.get(p.slug) ??
+    `${title}${p.brand?.name ? ` by ${p.brand.name}` : ''} — available at Khilona Junction.`;
   const gtin = p.barcode && GTIN_PATTERN.test(p.barcode) ? p.barcode : null;
   const googleCategory = taxonomy[p.category.slug];
 
   return `
     <item>
       <g:id>${escapeXml(p.slug)}</g:id>
-      <title>${escapeXml(p.name)}</title>
+      <title>${escapeXml(title)}</title>
       <description>${escapeXml(description)}</description>
       <link>${escapeXml(link)}</link>
       ${image ? `<g:image_link>${escapeXml(image)}</g:image_link>` : ''}
@@ -65,12 +106,13 @@ function buildItem(p: SearchView, taxonomy: Record<string, string>): string | nu
       ${!gtin && !p.mpn ? '<g:identifier_exists>no</g:identifier_exists>' : ''}
       ${googleCategory ? `<g:google_product_category>${escapeXml(googleCategory)}</g:google_product_category>` : ''}
       <g:product_type>${escapeXml(p.category.name)}</g:product_type>
-      ${p.ageMin != null && p.ageMax != null ? `<g:custom_label_0>${escapeXml(`age ${p.ageMin}-${p.ageMax}`)}</g:custom_label_0>` : ''}
+      ${p.ageMin != null && p.ageMax != null ? `<g:custom_label_0>${escapeXml(p.ageMax >= 900 ? `age ${p.ageMin}+ months` : `age ${p.ageMin}-${p.ageMax} months`)}</g:custom_label_0>` : ''}
     </item>`;
 }
 
 export async function GET() {
   const items: string[] = [];
+  const collected: SearchView[] = [];
   const limit = API_MAX_PAGE_SIZE;
   // 5,000 products. Raise it (and expect a longer render) before the catalog gets there.
   const maxPages = 50;
@@ -91,11 +133,14 @@ export async function GET() {
     }
     const res = await catalogApi.getProducts({ page, limit, sort: 'newest' } as never);
     const products = res.data ?? [];
-    for (const p of products) {
-      const item = buildItem(p, taxonomy);
-      if (item) items.push(item);
-    }
+    collected.push(...products);
     if (products.length < limit) break;
+  }
+
+  const descriptions = await loadDescriptions(collected.map((p) => p.slug).filter(Boolean));
+  for (const p of collected) {
+    const item = buildItem(p, taxonomy, descriptions);
+    if (item) items.push(item);
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

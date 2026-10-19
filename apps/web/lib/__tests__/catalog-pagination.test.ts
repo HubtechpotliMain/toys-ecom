@@ -23,10 +23,16 @@ const getProducts = vi.fn(async ({ page, limit }: { page: number; limit: number 
   return { success: true, data: products.slice((page - 1) * limit, page * limit), meta: { total: TOTAL } };
 });
 
+const getProduct = vi.fn(async (slug: string) => {
+  if (slug === 'toy-1') throw new Error('detail down');
+  return { data: { product: { general: { description: `<p>Real   description of ${slug}.</p>` } } } };
+});
+
 vi.mock('@/lib/api', () => ({
   catalogApi: {
     getProducts: (filters: { page: number; limit: number }) => getProducts(filters),
     getGoogleProductTaxonomy: async () => ({ data: {} }),
+    getProduct: (slug: string) => getProduct(slug),
   },
   cmsApi: {
     getPolicies: async () => ({ data: [{ slug: 'privacy-policy', updatedAt: null }] }),
@@ -104,5 +110,24 @@ describe('Google Merchant feed pagination', () => {
     getProducts.mockResolvedValueOnce({ success: true, data: products.slice(0, 100), meta: { total: TOTAL } });
     getProducts.mockRejectedValueOnce(new Error('API down'));
     await expect(GET()).rejects.toThrow('API down');
+  });
+
+  it('uses the real product description and tidies title whitespace', async () => {
+    const { GET } = await import('../../app/feed/google-merchant.xml/route');
+    getProducts.mockResolvedValueOnce({
+      success: true,
+      data: [{ ...products[0]!, slug: 'toy-0', name: 'Cards   – 55 PCS' }],
+      meta: { total: 1 },
+    });
+    const xml = await (await GET()).text();
+    expect(xml).toContain('<title>Cards – 55 PCS</title>');
+    expect(xml).toContain('<description>Real description of toy-0.</description>');
+  });
+
+  it('falls back to the template for one product when its detail lookup fails', async () => {
+    const { GET } = await import('../../app/feed/google-merchant.xml/route');
+    getProducts.mockResolvedValueOnce({ success: true, data: [products[1]!], meta: { total: 1 } });
+    const xml = await (await GET()).text();
+    expect(xml).toContain('Toy 1 by Generic — available at Khilona Junction.');
   });
 });
