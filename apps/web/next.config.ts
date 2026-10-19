@@ -61,7 +61,7 @@ const nextConfig: NextConfig = {
     // MISS on product images with Cache-Control: max-age=3600. Upstream
     // Cache-Control, when present, still wins if it is longer.
     minimumCacheTTL: 60 * 60 * 24 * 31,
-    qualities: [75, 100],
+    qualities: [75, 90, 100],
     remotePatterns,
   },
   // Metadata (title, canonical, robots) is streamed for ordinary browsers in

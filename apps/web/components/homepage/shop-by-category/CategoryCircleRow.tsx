@@ -33,7 +33,11 @@ export function CategoryCircleRow({ categories }: CategoryCircleRowProps) {
                     src={category.image}
                     alt=""
                     fill
-                    sizes="(max-width: 640px) 72px, (max-width: 1100px) 88px, 100px"
+                    // Sized for ~2.5x the CSS box so 1x screens get a sharp 256px
+                    // rendition and retina/phones get 384-640px, never a 96-128px
+                    // upscale. Quality 90 avoids the visible AVIF/WebP softness at q75.
+                    sizes="(max-width: 640px) 180px, (max-width: 1100px) 220px, 256px"
+                    quality={90}
                     className={styles.image}
                     loading="lazy"
                     unoptimized={!isOptimizableImageHost(category.image)}
