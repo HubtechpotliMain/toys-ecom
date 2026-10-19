@@ -153,6 +153,9 @@ export function parseReturnDays(policy: string | null | undefined): number | nul
 }
 
 /** Accepts a minimal PDP-derived shape (not ProductPagePayload). */
+/** products.age_max uses 999 as "no upper limit"; never publish it as a real age. */
+const OPEN_ENDED_AGE_MONTHS = 900;
+
 export function productJsonLd(product: {
   name: string;
   slug: string;
@@ -252,7 +255,7 @@ export function productJsonLd(product: {
             ...(product.ageMinMonths != null
               ? { suggestedMinAge: { '@type': 'QuantitativeValue', value: Math.round((product.ageMinMonths / 12) * 10) / 10, unitCode: 'ANN' } }
               : {}),
-            ...(product.ageMaxMonths != null
+            ...(product.ageMaxMonths != null && product.ageMaxMonths < OPEN_ENDED_AGE_MONTHS
               ? { suggestedMaxAge: { '@type': 'QuantitativeValue', value: Math.round((product.ageMaxMonths / 12) * 10) / 10, unitCode: 'ANN' } }
               : {}),
           },

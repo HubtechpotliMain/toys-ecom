@@ -491,8 +491,42 @@ function asBox(items: unknown): Array<{ name: string; quantity?: number; imageUr
 
 function asFaqs(items: unknown): Array<{ question: string; answer: string }> {
   if (!Array.isArray(items)) return [];
-  return items.map((x) => {
-    const o = x as { question?: string; answer?: string; q?: string; a?: string };
-    return { question: o.question ?? o.q ?? '', answer: o.answer ?? o.a ?? '' };
-  });
+  return repairFaqs(
+    items.map((x) => {
+      const o = x as { question?: string; answer?: string; q?: string; a?: string };
+      return { question: o.question ?? o.q ?? '', answer: o.answer ?? o.a ?? '' };
+    }),
+  );
+}
+
+const FAQ_QUESTION_PREFIX = /^\s*(?:q(?:uestion)?\s*\d*\s*[:.)-]\s*)/i;
+const FAQ_ANSWER_PREFIX = /^\s*(?:a(?:ns(?:wer)?)?\s*\d*\s*[:.)-]\s*)/i;
+
+/**
+ * Some stored FAQs were saved with the answer as a separate entry that has an
+ * empty `answer` ("Q1. …?" followed by "Answer: …" / a plain statement). Pair
+ * those back up using only the stored text, strip the Q/A labels, and drop any
+ * entry that still has no answer so FAQPage markup and the accordion never show
+ * a question with an empty answer. Nothing is invented.
+ */
+export function repairFaqs(
+  faqs: Array<{ question: string; answer: string }>,
+): Array<{ question: string; answer: string }> {
+  const out: Array<{ question: string; answer: string }> = [];
+  for (let i = 0; i < faqs.length; i += 1) {
+    const cur = faqs[i]!;
+    const question = cur.question.replace(FAQ_QUESTION_PREFIX, '').trim();
+    let answer = cur.answer.trim();
+    if (!answer) {
+      const next = faqs[i + 1];
+      const nextText = next && !next.answer.trim() ? next.question.trim() : '';
+      const nextIsQuestion = FAQ_QUESTION_PREFIX.test(nextText) || nextText.endsWith('?');
+      if (question.endsWith('?') && nextText && !nextIsQuestion) {
+        answer = nextText.replace(FAQ_ANSWER_PREFIX, '').trim();
+        i += 1;
+      }
+    }
+    if (question && answer) out.push({ question, answer });
+  }
+  return out;
 }
