@@ -17,6 +17,9 @@ import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
 import { DRIZZLE } from '../../common/constants';
 import { resolveCheckoutIdempotency } from '../checkout/checkout-attempt';
 
+/** order_status_history.metadata.source values that are staff-only. */
+const INTERNAL_AUDIT_SOURCES = new Set(['manual_override', 'package_edit', 'cod_collection']);
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -229,7 +232,14 @@ export class OrdersService {
       if (addr?.fullName) customerName = addr.fullName;
     }
 
-    const statusHistory = history.map((h) => ({
+    // Internal audit entries (manual overrides, package corrections, COD remittance
+    // references) carry staff reasons and bank references. They are for admins
+    // only: customers get neither those rows nor any metadata or actor ids.
+    const visibleHistory = userId
+      ? history.filter((h) => !INTERNAL_AUDIT_SOURCES.has(String((h.metadata as { source?: string } | null)?.source ?? '')))
+      : history;
+    const statusHistory = visibleHistory.map((h) => ({
+      ...(userId ? {} : { actorId: h.actorId, metadata: h.metadata }),
       id: h.id,
       eventType: h.eventType,
       fromStatus: h.fromStatus,

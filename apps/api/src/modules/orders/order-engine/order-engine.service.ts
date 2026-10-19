@@ -107,7 +107,13 @@ export class OrderEngineService {
     return updated!;
   }
 
-  async appendNote(orderId: string, notes: string, actorId?: string, actorType: 'admin' | 'system' = 'admin') {
+  async appendNote(
+    orderId: string,
+    notes: string,
+    actorId?: string,
+    actorType: 'admin' | 'system' = 'admin',
+    metadata?: Record<string, unknown>,
+  ) {
     const [order] = await this.repo.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     await this.repo.addStatusHistory({
@@ -119,6 +125,7 @@ export class OrderEngineService {
       actorId,
       createdBy: actorId,
       notes,
+      metadata: metadata ?? {},
     });
     return order;
   }

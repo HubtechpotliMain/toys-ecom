@@ -43,6 +43,8 @@ export interface PaymentEvidence {
   verifiedCapture: boolean;
   /** The order was confirmed by the customer's COD confirmation, not by an admin. */
   codConfirmed: boolean;
+  /** A refund has been requested and not yet settled. */
+  refundPending?: boolean;
 }
 
 /** Statuses that make up the operational queue: confirmed but not yet shipped. */
@@ -57,16 +59,21 @@ export const CLOSED_STATUSES = ['cancelled', 'refunded'] as const;
 /** Matches PaymentsService.amountMismatch — the tolerance used before confirming. */
 export const CAPTURE_AMOUNT_TOLERANCE = 0.5;
 
-/** Status targets an admin may set by hand. Everything else has its own guarded workflow. */
-export const ADMIN_MANUAL_TARGETS = [
-  'processing',
-  'packed',
-  'ready_to_ship',
-  'shipped',
-  'out_for_delivery',
-  'delivered',
-  'completed',
-] as const;
+/**
+ * Status targets an admin may set by hand.
+ *
+ * Everything else has its own guarded workflow and must not be reachable from a
+ * generic status call: packed needs the packing checks, ready_to_ship needs a
+ * courier assignment, shipped needs an AWB, cancelled/refunded move money.
+ * Courier assignment is not pickup, a label is not dispatch and a booking is not
+ * delivery — so only the two exception overrides below, plus starting work,
+ * remain.
+ */
+export const ADMIN_MANUAL_TARGETS = ['processing', 'delivered', 'completed'] as const;
+
+/** Hand-set delivery states: allowed only as audited exceptions, with a reason. */
+export const MANUAL_OVERRIDE_TARGETS = ['delivered', 'completed'] as const;
+export const OVERRIDE_REASON_MIN = 10;
 
 export type PaymentState =
   | 'paid'
@@ -75,6 +82,7 @@ export type PaymentState =
   | 'payment_failed'
   | 'verification_required'
   | 'refunded'
+  | 'refund_pending'
   | 'cod_confirmed'
   | 'cod_confirmation_required'
   | 'cod_collected'
@@ -145,6 +153,7 @@ export function derivePaymentState(order: FulfillmentOrderFacts, evidence: Payme
   const payment = lower(order.paymentStatus);
 
   if (payment === 'refunded') return 'refunded';
+  if (evidence.refundPending) return 'refund_pending';
 
   if (isCod(order)) {
     if (payment === 'captured') return 'cod_collected';
@@ -256,6 +265,8 @@ function paymentBlocker(state: PaymentState): { code: string; message: string } 
       };
     case 'refunded':
       return { code: 'PAYMENT_REFUNDED', message: 'The payment was refunded.' };
+    case 'refund_pending':
+      return { code: 'REFUND_PENDING', message: 'A refund is pending for this order.' };
     default:
       return {
         code: 'PAYMENT_UNVERIFIED',
@@ -292,7 +303,13 @@ export function adminTransitionBlocker(
           ? 'Use “Cancel order”, which also refunds a captured payment and restocks inventory.'
           : target === 'refunded' || target === 'partially_refunded'
             ? 'Use the refund workflow, which issues the money back through the gateway.'
-            : 'This status is set by the system only.';
+            : target === 'packed'
+              ? 'Complete packing from the fulfillment steps, which checks items and the measured package.'
+              : target === 'ready_to_ship'
+                ? 'It is set when a courier is assigned to a booked shipment.'
+                : target === 'shipped' || target === 'out_for_delivery'
+                  ? 'It follows the courier’s tracking events, or “Mark shipped” once an AWB exists.'
+                  : 'This status is set by the system only.';
     return { code: 'TRANSITION_NOT_MANUAL', message: `Cannot set "${to}" by hand. ${workflow}` };
   }
   if (!canTransition(lower(order.status), target)) {

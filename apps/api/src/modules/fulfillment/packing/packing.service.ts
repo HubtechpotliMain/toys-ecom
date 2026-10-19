@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   createDatabase,
@@ -6,12 +6,18 @@ import {
   orders,
   packingJobItems,
   packingJobs,
+  shiprocketOrders,
   users,
 } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
 import { OrderEngineService } from '../../orders/order-engine/order-engine.service';
 import { WarehouseAllocationService } from '../allocation/warehouse-allocation.service';
 import { FulfillmentGuardService } from '../../orders/fulfillment/fulfillment-guard.service';
+
+function fmtPackage(p: { weightGrams: number | null; lengthCm: number | null; widthCm: number | null; heightCm: number | null }) {
+  const kg = p.weightGrams == null ? '—' : (p.weightGrams / 1000).toFixed(3) + ' kg';
+  return kg + ', ' + [p.lengthCm, p.widthCm, p.heightCm].map((v) => v ?? '—').join(' x ') + ' cm';
+}
 
 @Injectable()
 export class PackingService {
@@ -161,6 +167,7 @@ export class PackingService {
     orderId: string,
     input: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number },
     adminId?: string,
+    reason?: string,
   ) {
     const [job] = await this.db
       .select()
@@ -173,6 +180,46 @@ export class PackingService {
       throw new NotFoundException(
         'No packing job for this order — start packing before recording the package.',
       );
+    }
+
+    // Once Shiprocket holds a booking (or one is being created), the parcel the
+    // courier was told about is the parcel it will bill and collect. Updating
+    // only our copy would leave the booking and our records disagreeing, and
+    // this codebase has no Shiprocket cancel/amend call to reconcile them — so
+    // refuse, and say what the operator must do instead.
+    const [booking] = await this.db
+      .select({
+        shiprocketShipmentId: shiprocketOrders.shiprocketShipmentId,
+        awbCode: shiprocketOrders.awbCode,
+        status: shiprocketOrders.status,
+      })
+      .from(shiprocketOrders)
+      .where(eq(shiprocketOrders.orderId, orderId))
+      .limit(1);
+    if (booking && (booking.shiprocketShipmentId || booking.status === 'create_pending')) {
+      throw new ConflictException({
+        code: 'PACKAGE_LOCKED_SHIPMENT_BOOKED',
+        message:
+          `A Shiprocket shipment is already booked for this order${booking.awbCode ? ` (AWB ${booking.awbCode})` : ''}, so the package cannot be changed here — ` +
+          'the courier would still bill and collect against the old measurements. ' +
+          'Cancel the booking in the Shiprocket dashboard, have it removed here, then re-measure and book again. ' +
+          'If the parcel really was packed differently, tell the courier at pickup.',
+      });
+    }
+
+    const previous = {
+      weightGrams: job.packageWeightKg == null ? null : Math.round(Number(job.packageWeightKg) * 1000),
+      lengthCm: job.lengthCm == null ? null : Number(job.lengthCm),
+      widthCm: job.breadthCm == null ? null : Number(job.breadthCm),
+      heightCm: job.heightCm == null ? null : Number(job.heightCm),
+    };
+    const isCorrection = Object.values(previous).some((v) => v !== null);
+    const cleanReason = reason?.trim();
+    if (isCorrection && (!cleanReason || cleanReason.length < 3)) {
+      throw new BadRequestException({
+        code: 'CORRECTION_REASON_REQUIRED',
+        message: 'Give a reason for correcting an already-recorded package.',
+      });
     }
 
     await this.db
@@ -189,10 +236,24 @@ export class PackingService {
 
     await this.engine.appendNote(
       orderId,
-      `Package measured: ${(input.weightGrams / 1000).toFixed(3)} kg, ` +
-        `${input.lengthCm} x ${input.widthCm} x ${input.heightCm} cm`,
+      `${isCorrection ? 'Package corrected' : 'Package measured'}: ${(input.weightGrams / 1000).toFixed(3)} kg, ` +
+        `${input.lengthCm} x ${input.widthCm} x ${input.heightCm} cm` +
+        (isCorrection ? ` (was ${fmtPackage(previous)}) — ${cleanReason}` : ''),
       adminId,
       'admin',
+      {
+        source: 'package_edit',
+        correction: isCorrection,
+        previous,
+        next: {
+          weightGrams: input.weightGrams,
+          lengthCm: input.lengthCm,
+          widthCm: input.widthCm,
+          heightCm: input.heightCm,
+        },
+        reason: cleanReason ?? null,
+        units: { weight: 'g', dimensions: 'cm' },
+      },
     );
 
     return this.getPackingJob(orderId);

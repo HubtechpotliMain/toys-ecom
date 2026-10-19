@@ -16,7 +16,7 @@ import { OrderCardList } from '@/components/orders/order-card-list';
 import { OrdersOverviewCards } from '@/components/orders/orders-overview-cards';
 import { BulkActionBar, type BulkKind } from '@/components/orders/order-bulk-actions';
 import { SORTABLE, buildOrderColumns, sortToState } from '@/components/orders/orders-table-columns';
-import { EXTRA_VIEW_LABEL, ORDER_VIEWS, QUEUE_STAGES } from '@/components/orders/order-status-model';
+import { EXTRA_VIEW_LABEL, ORDER_TABS, PILL_CLASS, tabIsActive } from '@/components/orders/order-status-model';
 import { toApiParams, useOrderFilters } from '@/components/orders/use-order-filters';
 import { ordersApi, shippingApi, warehouseApi, type BulkOrderResult, type OrderListItem } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
@@ -73,13 +73,15 @@ const SORT_OPTIONS = [
 
 const VIEW_HELP: Record<string, string> = {
   queue:
-    'Only orders cleared for fulfillment: prepaid orders with a verified gateway capture for the order amount, and COD orders the customer confirmed. Unpaid, failed and cancelled orders never appear here.',
-  all: 'Every order, whatever its state. Use the filters to narrow it.',
+    'Orders cleared for fulfillment and waiting on your team: prepaid orders with a verified gateway capture for the order amount, and COD orders the customer confirmed. Unpaid, failed and cancelled orders never appear here.',
+  all: 'Every order, whatever its state — including cancelled and payment-failed ones. Use the filters to narrow it.',
   payment_issues:
     'Orders whose payment is not settled: awaiting payment, failed, COD not yet confirmed, or marked paid without a matching verified capture. None of these may be fulfilled until resolved.',
-  cancelled: 'Cancelled and refunded orders, with their history on each order page. Returns and refunds have their own screens.',
+  cancelled: 'Cancelled and refunded orders. Open one for its cancellation and refund history.',
   in_transit: 'Settled orders handed to the courier and not yet delivered.',
-  delivered_today: 'Orders delivered since 00:00 IST today.',
+  delivered: 'Delivered and completed orders.',
+  returns_rto: 'Orders in the returns workflow, plus shipments the courier reports as undelivered or returning to origin (NDR / RTO).',
+  delivered_today: 'Orders whose delivery was recorded since 00:00 IST today.',
   cod_to_collect:
     'Confirmed COD orders not yet delivered. The amount is what couriers are expected to collect — it is not money received.',
 };
@@ -227,7 +229,7 @@ function OrdersScreen() {
   );
 
   const tabs = overview.data?.tabs;
-  const isExtraView = !ORDER_VIEWS.some((v) => v.value === filters.view);
+  const isExtraView = !ORDER_TABS.some((t) => t.view === filters.view);
   const setView = (view: string, stage = '') => update({ view, stage });
 
   return (
@@ -264,66 +266,47 @@ function OrdersScreen() {
         onSelect={(t) => setView(t.view, t.stage)}
       />
 
-      <div className="mb-3 flex flex-wrap items-center gap-2" role="tablist" aria-label="Order views">
-        {ORDER_VIEWS.map((v) => {
-          const active = filters.view === v.value;
-          const count = tabs?.[v.value as keyof typeof tabs];
-          return (
-            <button
-              key={v.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setView(v.value)}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                active ? 'border-foreground bg-foreground text-background' : 'border-black/[0.1] bg-card hover:bg-muted',
-              )}
-            >
-              {v.label}
-              <span
-                className={cn(
-                  'min-w-[1.5rem] rounded-full px-1.5 text-xs tabular-nums',
-                  active ? 'bg-background/20' : v.value === 'payment_issues' && count ? 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100' : 'bg-muted',
-                )}
-              >
-                {overview.isLoading ? '…' : overview.isError ? '—' : formatNumber(count ?? 0)}
-              </span>
-            </button>
-          );
-        })}
-        {isExtraView ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-foreground bg-foreground px-3 py-1.5 text-sm font-medium text-background">
-            {EXTRA_VIEW_LABEL[filters.view] ?? filters.view}
-            <button type="button" aria-label="Back to the fulfillment queue" onClick={() => setView('queue')} className="rounded-full p-0.5 hover:bg-background/20">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </span>
-        ) : null}
-      </div>
-
-      {filters.view === 'queue' ? (
-        <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Queue stage">
-          {QUEUE_STAGES.map((s) => {
-            const active = (filters.stage || '') === s.value;
-            const count = s.value ? tabs?.[s.value as keyof typeof tabs] : tabs?.queue;
+      <div className="-mx-1 mb-3 overflow-x-auto px-1 pb-1" data-testid="order-tabs">
+        <div className="flex min-w-max items-center gap-2" role="tablist" aria-label="Order views">
+          {ORDER_TABS.map((t) => {
+            const active = tabIsActive(t, filters.view, filters.stage);
+            const count = tabs?.[t.count];
             return (
               <button
-                key={s.value || 'all'}
+                key={t.key}
                 type="button"
-                aria-pressed={active}
-                onClick={() => update({ stage: s.value })}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setView(t.view, t.stage ?? '')}
                 className={cn(
-                  'rounded-md border px-2.5 py-1 text-xs font-medium',
-                  active ? 'border-primary bg-primary/15 text-foreground' : 'border-transparent text-muted-foreground hover:bg-muted',
+                  'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-black/[0.1] bg-card text-foreground hover:bg-muted',
                 )}
               >
-                {s.label} {count !== undefined ? <span className="tabular-nums">({formatNumber(count)})</span> : null}
+                {t.label}
+                <span
+                  className={cn(
+                    'min-w-[1.6rem] rounded-full border px-1.5 py-0.5 text-center text-xs font-bold tabular-nums',
+                    active ? 'border-white/30 bg-white/20 text-background' : PILL_CLASS[t.tone],
+                  )}
+                >
+                  {overview.isLoading ? '…' : overview.isError ? '—' : formatNumber(count ?? 0)}
+                </span>
               </button>
             );
           })}
+          {isExtraView ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-foreground bg-foreground px-3 py-1.5 text-sm font-semibold text-background">
+              {EXTRA_VIEW_LABEL[filters.view] ?? filters.view}
+              <button type="button" aria-label="Back to Needs action" onClick={() => setView('queue')} className="rounded-full p-0.5 hover:bg-white/20">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       <p className="mb-3 flex items-start gap-1.5 text-xs text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -375,7 +358,7 @@ function OrdersScreen() {
         <ErrorState error={list.error} message={getQueryErrorMessage(list.error)} onRetry={() => void list.refetch()} section="Orders" />
       ) : (
         <>
-          <div className="xl:hidden">
+          <div className="min-[1360px]:hidden">
             <div className="mb-2 flex items-center justify-between text-sm">
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all orders on this page" />
@@ -398,7 +381,7 @@ function OrdersScreen() {
               </div>
             ) : null}
           </div>
-          <div className="hidden xl:block">
+          <div className="hidden min-[1360px]:block">
             <DataTable
               columns={columns}
               data={items}

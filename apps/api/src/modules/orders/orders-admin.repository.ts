@@ -11,6 +11,7 @@ import {
   ts,
   paymentSettledSql,
   verifiedCaptureSql,
+  refundPendingSql,
   viewCondition,
   type OrderView,
   type QueueStage,
@@ -156,10 +157,11 @@ export class OrdersAdminRepository {
       customerLastName: users.lastName,
       customerEmail: users.email,
       customerPhone: users.phone,
-      itemCount: sql<number>`(select count(*)::int from order_items oi where oi.order_id = ${orders.id})`,
-      unitCount: sql<number>`(select coalesce(sum(oi.quantity), 0)::int from order_items oi where oi.order_id = ${orders.id})`,
+      itemCount: sql<number>`(select count(*)::int from order_items oi where oi.order_id = ${sql.raw('"orders"."id"')})`,
+      unitCount: sql<number>`(select coalesce(sum(oi.quantity), 0)::int from order_items oi where oi.order_id = ${sql.raw('"orders"."id"')})`,
       verifiedCapture: verifiedCaptureSql,
       codConfirmed: codConfirmedSql,
+      refundPending: refundPendingSql,
       shiprocketShipmentId: shiprocketOrders.shiprocketShipmentId,
       awbCode: shiprocketOrders.awbCode,
       labelUrl: shiprocketOrders.labelUrl,
@@ -204,11 +206,19 @@ export class OrdersAdminRepository {
         to_process: sql<number>`count(*) filter (where ${viewCondition('queue', 'to_process')})::int`,
         processing: sql<number>`count(*) filter (where ${viewCondition('queue', 'processing')})::int`,
         ready_to_ship: sql<number>`count(*) filter (where ${viewCondition('queue', 'ready_to_ship')})::int`,
+        in_transit: sql<number>`count(*) filter (where ${viewCondition('in_transit')})::int`,
+        delivered: sql<number>`count(*) filter (where ${viewCondition('delivered')})::int`,
+        returns_rto: sql<number>`count(*) filter (where ${viewCondition('returns_rto')})::int`,
       })
       .from(orders)
       .leftJoin(users, eq(orders.userId, users.id))
       .where(base.length ? and(...base) : undefined);
-    return row ?? { queue: 0, all: 0, payment_issues: 0, cancelled: 0, to_process: 0, processing: 0, ready_to_ship: 0 };
+    return (
+      row ?? {
+        queue: 0, all: 0, payment_issues: 0, cancelled: 0, to_process: 0, processing: 0,
+        ready_to_ship: 0, in_transit: 0, delivered: 0, returns_rto: 0,
+      }
+    );
   }
 
   /**
@@ -333,11 +343,15 @@ export class OrdersAdminRepository {
   /** Fresh evidence for one order — read on every guarded write, never cached. */
   async getPaymentEvidence(orderId: string) {
     const [row] = await this.db
-      .select({ verifiedCapture: verifiedCaptureSql, codConfirmed: codConfirmedSql })
+      .select({ verifiedCapture: verifiedCaptureSql, codConfirmed: codConfirmedSql, refundPending: refundPendingSql })
       .from(orders)
       .where(eq(orders.id, orderId))
       .limit(1);
-    return { verifiedCapture: Boolean(row?.verifiedCapture), codConfirmed: Boolean(row?.codConfirmed) };
+    return {
+      verifiedCapture: Boolean(row?.verifiedCapture),
+      codConfirmed: Boolean(row?.codConfirmed),
+      refundPending: Boolean(row?.refundPending),
+    };
   }
 
   /** Gateway transactions and refunds for the detail page. No session ids or secrets. */

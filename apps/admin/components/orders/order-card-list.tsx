@@ -5,8 +5,9 @@ import { Inbox } from 'lucide-react';
 import { Skeleton } from '@repo/ui/skeleton';
 import type { OrderListItem } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
-import { NextActionLabel, OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from './order-badges';
-import { itemsLabel } from './orders-table-columns';
+import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from './order-badges';
+import { CopyOrderId, OrderRowMenu } from './order-row-menu';
+import { NextActionButton, OrderThumb, itemsLabel } from './orders-table-columns';
 
 /**
  * Phone/tablet presentation of the orders list.
@@ -77,31 +78,37 @@ export function OrderCardList({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3">
-                  <Link href={`/orders/${order.id}`} className="min-w-0 truncate font-semibold hover:underline">
-                    {order.orderNumber}
-                  </Link>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatCurrency(order.totalAmount)}</span>
+                  <span className="flex min-w-0 items-center gap-0.5">
+                    <Link href={`/orders/${order.id}`} className="min-w-0 truncate font-semibold hover:underline">
+                      {order.orderNumber}
+                    </Link>
+                    <CopyOrderId orderNumber={order.orderNumber} />
+                  </span>
+                  <span className="shrink-0 text-base font-bold tabular-nums">{formatCurrency(order.totalAmount)}</span>
                 </div>
 
-                <p className="mt-1 truncate text-sm">{order.customerName || '—'}</p>
-                {secondary ? <p className="truncate text-xs text-muted-foreground">{secondary}</p> : null}
+                <div className="mt-1.5 flex items-center gap-3">
+                  <OrderThumb order={order} size={44} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{order.customerName || '—'}</p>
+                    {secondary ? <p className="truncate text-xs text-muted-foreground">{secondary}</p> : null}
+                  </div>
+                </div>
 
                 <div className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-1.5">
                   <OrderStatusBadge status={order.status} />
                   <PaymentStateBadge paymentState={order.paymentState} paymentMethod={order.paymentMethod} />
-                  {order.shipment ? <ShipmentBadge status={order.shipment.status} awbCode={order.shipment.awbCode} /> : null}
+                  <ShipmentBadge orderStatus={order.status} shipment={order.shipment} />
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3">
-                  <div className="min-w-0">
-                    <NextActionLabel action={order.nextAction} />
-                    <p className="truncate text-xs text-muted-foreground">
-                      {formatDateTime(order.createdAt)} · {itemsLabel(order)}
-                    </p>
+                  <p className="min-w-0 truncate text-xs text-muted-foreground">
+                    {formatDateTime(order.createdAt)} · {itemsLabel(order)}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <NextActionButton order={order} />
+                    <OrderRowMenu order={order} />
                   </div>
-                  <Link href={`/orders/${order.id}`} className="shrink-0 text-sm font-medium text-primary hover:underline">
-                    Open
-                  </Link>
                 </div>
               </div>
             </div>

@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/error-state';
 import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from '@/components/orders/order-badges';
 import { OrderMoneyCard, OrderPaymentCard } from '@/components/orders/order-payment-card';
 import { OrderNextStep } from '@/components/orders/order-next-step';
+import { OrderPackageCard, type PackageCardReadiness } from '@/components/orders/order-package-card';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
 import { buildFulfillmentSteps } from '@/components/orders/build-fulfillment-steps';
 import { ShiprocketErrorPanel } from '@/components/orders/shiprocket-error-panel';
@@ -96,7 +97,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   });
 
   const recordPackageMutation = useMutation({
-    mutationFn: (pkg: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number }) =>
+    mutationFn: (pkg: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number; reason?: string }) =>
       fulfillmentApi.recordPackage(id, pkg),
     onSuccess: async () => {
       await invalidate();
@@ -347,7 +348,18 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           <div className="flex flex-wrap items-center gap-2">
             <OrderStatusBadge status={order.status} />
             <PaymentStateBadge paymentState={fulfillment?.paymentState} paymentMethod={order.paymentMethod} />
-            {ship?.['status'] ? <ShipmentBadge status={String(ship['status'])} awbCode={ship['awbCode'] ? String(ship['awbCode']) : null} /> : null}
+            <ShipmentBadge
+              orderStatus={order.status}
+              shipment={
+                ship
+                  ? {
+                      status: ship['status'] ? String(ship['status']) : null,
+                      awbCode: ship['awbCode'] ? String(ship['awbCode']) : null,
+                      hasLabel: Boolean(ship['labelUrl']),
+                    }
+                  : null
+              }
+            />
             <Button size="sm" variant="outline" loading={invoiceLoading} onClick={() => void downloadInvoice()}>
               <FileText className="mr-1.5 h-4 w-4" />
               Invoice
@@ -408,6 +420,23 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             </CardContent>
           </Card>
 
+          <OrderPackageCard
+            readiness={readiness as PackageCardReadiness | undefined}
+            canEdit={can('orders:ship')}
+            saving={recordPackageMutation.isPending}
+            onSave={(pkg) => recordPackageMutation.mutateAsync(pkg)}
+            shipment={
+              ship
+                ? {
+                    courierName: ship['courierName'] ? String(ship['courierName']) : null,
+                    awbCode: ship['awbCode'] ? String(ship['awbCode']) : null,
+                    labelUrl: ship['labelUrl'] ? String(ship['labelUrl']) : null,
+                    trackingUrl: ship['trackingUrl'] ? String(ship['trackingUrl']) : null,
+                  }
+                : null
+            }
+          />
+
           <OrderMoneyCard order={order} />
 
           <OrderPaymentCard
@@ -424,7 +453,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             <CardContent className="space-y-3">
               <input
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                placeholder="Notes (optional)"
+                placeholder="Notes (required for a delivery override)"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -443,12 +472,17 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                     variant="outline"
                     disabled={transitionMutation.isPending}
                     onClick={() => {
-                      if (window.confirm(`Move order ${order.orderNumber} to "${status.replace(/_/g, ' ')}"?`)) {
+                      const isOverride = status === 'delivered' || status === 'completed';
+                      if (isOverride && notes.trim().length < 10) {
+                        toast.error('Marking an order delivered by hand overrides the courier’s tracking. Enter a reason (10+ characters) in the notes box first.');
+                        return;
+                      }
+                      if (window.confirm(`${isOverride ? 'Manual override: m' : 'M'}ove order ${order.orderNumber} to "${status.replace(/_/g, ' ')}"?`)) {
                         transitionMutation.mutate(status);
                       }
                     }}
                   >
-                    → {status.replace(/_/g, ' ')}
+                    → {status.replace(/_/g, ' ')}{status === 'delivered' || status === 'completed' ? ' (override)' : ''}
                   </Button>
                 ))}
                 {order.canCancel ? (

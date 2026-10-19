@@ -2,12 +2,15 @@
 
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { ImageOff } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Button } from '@repo/ui/button';
+import { cn } from '@repo/ui/utils';
 import type { OrderListItem } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { ORDER_COLUMN_WIDTHS } from '@/app/(dashboard)/orders/order-list-layout';
-import { NextActionLabel, OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from './order-badges';
+import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from './order-badges';
+import { CopyOrderId, OrderRowMenu } from './order-row-menu';
+import { presentNextAction } from './order-status-model';
 
 /** Column id → server sort keys (asc, desc). Columns not listed are not sortable. */
 export const SORTABLE: Record<string, [string, string]> = {
@@ -25,9 +28,6 @@ export function sortToState(sort: string): { id: string; desc: boolean }[] {
   return [];
 }
 
-/** Column budget lives with its layout test so the table can never overflow. */
-const ORDER_TABLE_WIDTHS = { ...ORDER_COLUMN_WIDTHS, next: ORDER_COLUMN_WIDTHS.actions };
-
 function customerSecondary(o: OrderListItem) {
   if (o.customerPhone && o.customerPhone !== o.customerName) return o.customerPhone;
   if (o.customerEmail && o.customerEmail !== o.customerName) return o.customerEmail;
@@ -39,6 +39,55 @@ export function itemsLabel(o: Pick<OrderListItem, 'itemCount' | 'unitCount'>) {
   const units = o.unitCount ?? lines;
   const product = `${lines} product${lines === 1 ? '' : 's'}`;
   return units !== lines ? `${product} · ${units} units` : product;
+}
+
+/** Product thumbnail with a "+N" badge when the order has more than one product. */
+export function OrderThumb({ order, size = 40 }: { order: OrderListItem; size?: number }) {
+  const extra = Math.max(0, (order.itemCount ?? 0) - 1);
+  const t = order.thumbnail;
+  return (
+    <div className="flex items-center gap-1.5">
+      <span
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/[0.08] bg-muted"
+        style={{ width: size, height: size }}
+        title={t?.productName}
+      >
+        {t?.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- remote CMS/DAM urls, tiny thumbnail
+          <img src={t.imageUrl} alt={t.productName} loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <ImageOff className="h-4 w-4 text-muted-foreground" aria-label="No image" />
+        )}
+      </span>
+      {extra > 0 ? (
+        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground" title={itemsLabel(order)}>
+          +{extra}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** The single next step as a button-like link: yellow when work is due, outlined otherwise. */
+export function NextActionButton({ order, className }: { order: OrderListItem; className?: string }) {
+  const p = presentNextAction(order.nextAction, { status: order.status, shipmentStatus: order.shipment?.status });
+  return (
+    <Link
+      href={`/orders/${order.id}`}
+      onClick={(e) => e.stopPropagation()}
+      className={cn(
+        'inline-flex h-8 max-w-full items-center justify-center truncate rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        p.exception
+          ? 'bg-red-700 text-white hover:bg-red-800'
+          : p.actionable
+            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+            : 'border border-black/[0.12] bg-card text-foreground hover:bg-muted',
+        className,
+      )}
+    >
+      <span className="truncate">{p.label}</span>
+    </Link>
+  );
 }
 
 export function buildOrderColumns(opts: {
@@ -53,7 +102,7 @@ export function buildOrderColumns(opts: {
     {
       id: 'select',
       enableSorting: false,
-      meta: { width: ORDER_TABLE_WIDTHS.select },
+      meta: { width: ORDER_COLUMN_WIDTHS.select },
       header: () => (
         <input
           type="checkbox"
@@ -79,19 +128,22 @@ export function buildOrderColumns(opts: {
       id: 'orderNumber',
       accessorKey: 'orderNumber',
       header: 'Order',
-      meta: { width: ORDER_TABLE_WIDTHS.orderNumber, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.orderNumber, className: 'max-w-0' },
       cell: ({ row }) => (
         <div className="min-w-0">
-          <Link
-            href={`/orders/${row.original.id}`}
-            className="block truncate font-semibold text-foreground underline-offset-2 hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {row.original.orderNumber}
-          </Link>
+          <div className="flex min-w-0 items-center gap-0.5">
+            <Link
+              href={`/orders/${row.original.id}`}
+              className="truncate text-[13px] font-semibold text-foreground underline-offset-2 hover:underline"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {row.original.orderNumber}
+            </Link>
+            <CopyOrderId orderNumber={row.original.orderNumber} />
+          </div>
           <p className="truncate text-xs text-muted-foreground">
-            {itemsLabel(row.original)}
-            {row.original.channel ? ` · ${row.original.channel}` : ''}
+            {row.original.channel ? `${row.original.channel[0]!.toUpperCase()}${row.original.channel.slice(1)} · ` : ''}
+            {row.original.itemCount} item{row.original.itemCount === 1 ? '' : 's'}
           </p>
         </div>
       ),
@@ -100,7 +152,7 @@ export function buildOrderColumns(opts: {
       id: 'customer',
       header: 'Customer',
       enableSorting: false,
-      meta: { width: ORDER_TABLE_WIDTHS.customer, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.customer, className: 'max-w-0' },
       cell: ({ row }) => {
         const o = row.original;
         const secondary = customerSecondary(o);
@@ -113,26 +165,24 @@ export function buildOrderColumns(opts: {
       },
     },
     {
+      id: 'items',
+      header: 'Items',
+      enableSorting: false,
+      meta: { width: ORDER_COLUMN_WIDTHS.items },
+      cell: ({ row }) => <OrderThumb order={row.original} />,
+    },
+    {
       id: 'status',
       accessorKey: 'status',
       header: 'Order status',
-      meta: { width: ORDER_TABLE_WIDTHS.status, className: 'max-w-0' },
-      cell: ({ row }) => (
-        <div className="min-w-0 space-y-1">
-          <OrderStatusBadge status={row.original.status} />
-          {row.original.shipment ? (
-            <div>
-              <ShipmentBadge status={row.original.shipment.status} awbCode={row.original.shipment.awbCode} />
-            </div>
-          ) : null}
-        </div>
-      ),
+      meta: { width: ORDER_COLUMN_WIDTHS.status, className: 'max-w-0' },
+      cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
     },
     {
       id: 'payment',
       header: 'Payment',
       enableSorting: false,
-      meta: { width: ORDER_TABLE_WIDTHS.payment, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.payment, className: 'max-w-0' },
       cell: ({ row }) => (
         <PaymentStateBadge
           paymentState={row.original.paymentState}
@@ -142,17 +192,24 @@ export function buildOrderColumns(opts: {
       ),
     },
     {
+      id: 'shipment',
+      header: 'Shipment',
+      enableSorting: false,
+      meta: { width: ORDER_COLUMN_WIDTHS.shipment, className: 'max-w-0' },
+      cell: ({ row }) => <ShipmentBadge orderStatus={row.original.status} shipment={row.original.shipment} />,
+    },
+    {
       id: 'totalAmount',
       accessorKey: 'totalAmount',
       header: 'Total',
-      meta: { width: ORDER_TABLE_WIDTHS.total, className: 'text-right tabular-nums font-semibold', headerClassName: 'text-right' },
+      meta: { width: ORDER_COLUMN_WIDTHS.total, className: 'text-right tabular-nums text-[13px] font-bold', headerClassName: 'text-right' },
       cell: ({ row }) => formatCurrency(row.original.totalAmount),
     },
     {
       id: 'createdAt',
       accessorKey: 'createdAt',
-      header: 'Placed',
-      meta: { width: ORDER_TABLE_WIDTHS.createdAt, className: 'max-w-0' },
+      header: 'Placed on',
+      meta: { width: ORDER_COLUMN_WIDTHS.createdAt, className: 'max-w-0' },
       cell: ({ row }) => {
         const d = new Date(row.original.createdAt);
         if (Number.isNaN(d.getTime())) return '—';
@@ -165,18 +222,14 @@ export function buildOrderColumns(opts: {
       },
     },
     {
-      id: 'next',
+      id: 'actions',
       header: 'Next action',
       enableSorting: false,
-      meta: { width: ORDER_TABLE_WIDTHS.next, className: 'max-w-0' },
+      meta: { width: ORDER_COLUMN_WIDTHS.actions, className: 'max-w-0' },
       cell: ({ row }) => (
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <NextActionLabel action={row.original.nextAction} className="min-w-0" />
-          <Button variant="outline" size="sm" asChild className="h-7 shrink-0 px-2">
-            <Link href={`/orders/${row.original.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Open ${row.original.orderNumber}`}>
-              Open
-            </Link>
-          </Button>
+        <div className="flex min-w-0 items-center gap-1">
+          <NextActionButton order={row.original} className="min-w-0 flex-1" />
+          <OrderRowMenu order={row.original} />
         </div>
       ),
     },

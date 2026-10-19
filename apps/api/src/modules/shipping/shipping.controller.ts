@@ -18,6 +18,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -70,6 +71,8 @@ class MeasuredPackageDto {
   @IsNumber() lengthCm!: number;
   @IsNumber() widthCm!: number;
   @IsNumber() heightCm!: number;
+  /** Required by the service when this corrects an already-recorded package. */
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
 }
 
 @ApiTags('shipping')
@@ -232,7 +235,7 @@ export class FulfillmentAdminController {
     @CurrentUser() user: JwtPayload,
   ) {
     const measured = validateMeasuredPackage(dto);
-    await this.packing.recordMeasuredPackage(id, measured, user.sub);
+    await this.packing.recordMeasuredPackage(id, measured, user.sub, dto.reason);
     return this.shipping.getShipmentReadiness(id);
   }
 

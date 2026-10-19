@@ -41,7 +41,7 @@ vi.mock('@/lib/api', async () => {
 import OrdersPage from './page';
 
 const overview = {
-  tabs: { queue: 2, all: 9, payment_issues: 4, cancelled: 3, to_process: 1, processing: 0, ready_to_ship: 1 },
+  tabs: { queue: 2, all: 9, payment_issues: 4, cancelled: 3, to_process: 1, processing: 0, ready_to_ship: 1, in_transit: 3, delivered: 2, returns_rto: 1 },
   cards: {
     toProcess: { count: 1, value: '499' },
     processing: { count: 0 },
@@ -78,6 +78,7 @@ const row = (over: Record<string, unknown>) => ({
   unitCount: 2,
   channel: 'web',
   shipment: null,
+  thumbnail: { imageUrl: 'https://cdn.example/car.jpg', productName: 'Diecast car' },
   createdAt: '2026-10-18T05:00:00.000Z',
   ...over,
 });
@@ -149,7 +150,7 @@ describe('Orders page', () => {
     expect(ordersApi.list).toHaveBeenCalledWith(expect.objectContaining({ view: 'queue', page: 1, limit: 25 }));
     // Tab counts are computed for the filters, not for one view.
     expect(ordersApi.overview.mock.calls[0]![0]).not.toHaveProperty('view');
-    const queueTab = [...document.querySelectorAll('[role="tab"]')].find((t) => /Fulfillment queue/.test(t.textContent ?? ''))!;
+    const queueTab = [...document.querySelectorAll('[role="tab"]')].find((t) => /Needs action/.test(t.textContent ?? ''))!;
     expect(queueTab.getAttribute('aria-selected')).toBe('true');
     expect(queueTab.textContent).toContain('2');
     expect(text()).toContain('Unpaid, failed and cancelled orders never appear here');
@@ -157,11 +158,15 @@ describe('Orders page', () => {
 
   it('shows order status, payment state and next action as separate facts from the API', async () => {
     await mount();
-    expect(text()).toContain('PREPAID · PAID');
-    expect(text()).toContain('COD · CONFIRMED');
-    expect(text()).toContain('Expected to collect ₹198');
+    expect(text()).toContain('Prepaid · Paid');
+    expect(text()).toContain('COD · Confirmed');
+    expect(text()).toContain('Collect ₹198 on delivery');
     expect(text()).toContain('Ready to ship');
-    expect(text()).toContain('Create shipment');
+    expect(text()).toContain('Book shipment');
+    expect(text()).toContain('Begin processing');
+    // Shipment is its own column, derived from the order step and shipment facts.
+    expect(text()).toContain('Not packed');
+    expect(text()).toContain('Ready to book');
     expect(text()).toContain('1 product · 2 units');
   });
 
@@ -198,6 +203,37 @@ describe('Orders page', () => {
     ordersApi.list.mockRejectedValue(new Error('Request failed'));
     await mount();
     expect(text()).toMatch(/try again|retry/i);
+  });
+
+  it('shows every requested tab with its count', async () => {
+    await mount();
+    const tabs = [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent ?? '');
+    expect(tabs).toHaveLength(10);
+    expect(tabs.find((t) => /^All orders/.test(t))).toContain('9');
+    expect(tabs.find((t) => /^In transit/.test(t))).toContain('3');
+    expect(tabs.find((t) => /^Returns/.test(t))).toContain('1');
+  });
+
+  it('opens the filtered view for the new tabs through the URL', async () => {
+    await mount();
+    const tab = [...document.querySelectorAll('[role="tab"]')].find((t) => /^Returns/.test(t.textContent ?? '')) as HTMLButtonElement;
+    await act(async () => tab.click());
+    expect(replace).toHaveBeenLastCalledWith('/orders?view=returns_rto', { scroll: false });
+  });
+
+  it('renders thumbnails, a copyable order id and a row menu', async () => {
+    await mount();
+    expect(container.querySelector('img[alt="Diecast car"]')?.getAttribute('src')).toBe('https://cdn.example/car.jpg');
+    expect(container.querySelector('button[aria-label="Copy order ID ORD-1"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="More actions for ORD-1"]')).not.toBeNull();
+  });
+
+  it('renders seven operational cards', async () => {
+    await mount();
+    const cards = document.querySelectorAll('section[aria-label="Order summary"] button');
+    expect(cards).toHaveLength(7);
+    expect(text()).toContain('Delivered today');
+    expect(text()).toContain('COD to collect');
   });
 
   it('shows every per-order failure of a bulk action', async () => {

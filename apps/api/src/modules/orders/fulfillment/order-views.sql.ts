@@ -1,4 +1,4 @@
-import { and, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { orders } from '@repo/database';
 import {
   CANCELLED_VIEW_STATUSES,
@@ -6,6 +6,7 @@ import {
   CLOSED_STATUSES,
   DELIVERED_STATUSES,
   IN_TRANSIT_STATUSES,
+  POST_DELIVERY_STATUSES,
   QUEUE_STATUSES,
 } from './order-fulfillment-policy';
 
@@ -20,25 +21,61 @@ import {
  * of an already-paginated page or inside a filtered count.
  */
 
+/**
+ * Outer-table references for the fragments below, as explicit qualified
+ * identifiers rather than Drizzle column objects.
+ *
+ * Why: when a query selects from ONE table, Drizzle renders any column that is a
+ * direct chunk of a selected SQL fragment WITHOUT its table name. Inside these
+ * correlated subqueries an unqualified "id" binds to the subquery's own table
+ * (transactions / order_status_history), so the lookup silently matches nothing
+ * and every order reads as unverified. With a join (the list view) the columns
+ * stay qualified, which is how that bug passed a list-only check. Raw qualified
+ * identifiers are not touched by that rewrite, so these fragments behave the
+ * same in a single-table select, a join, an UPDATE or a nested filter.
+ *
+ * Every query using them must select FROM "orders" without an alias.
+ */
+const O = {
+  id: sql.raw('"orders"."id"'),
+  status: sql.raw('"orders"."status"'),
+  paymentStatus: sql.raw('"orders"."payment_status"'),
+  paymentMethod: sql.raw('"orders"."payment_method"'),
+  currency: sql.raw('"orders"."currency"'),
+  totalAmount: sql.raw('"orders"."total_amount"'),
+};
+
 /** A verified capture: captured transaction for this order's amount and currency. */
-export const verifiedCaptureSql = sql<boolean>`(${orders.paymentStatus} = 'captured' and exists (
+export const verifiedCaptureSql = sql<boolean>`(${O.paymentStatus} = 'captured' and exists (
   select 1 from transactions vt
-  where vt.order_id = ${orders.id}
+  where vt.order_id = ${O.id}
     and vt.status = 'captured'
-    and upper(vt.currency) = upper(${orders.currency})
-    and abs(vt.amount - ${orders.totalAmount}) <= ${sql.raw(String(CAPTURE_AMOUNT_TOLERANCE))}
+    and upper(vt.currency) = upper(${O.currency})
+    and abs(vt.amount - ${O.totalAmount}) <= ${sql.raw(String(CAPTURE_AMOUNT_TOLERANCE))}
 ))`;
 
 /** COD confirmed by the customer flow — an admin status change never counts. */
-export const codConfirmedSql = sql<boolean>`(${orders.paymentMethod} = 'cod' and exists (
+export const codConfirmedSql = sql<boolean>`(${O.paymentMethod} = 'cod' and exists (
   select 1 from order_status_history ch
-  where ch.order_id = ${orders.id}
+  where ch.order_id = ${O.id}
     and ch.to_status = 'confirmed'
     and ch.actor_type <> 'admin'
 ))`;
 
+/** A refund requested and not yet settled. */
+export const refundPendingSql = sql<boolean>`exists (
+  select 1 from refunds rp
+  where rp.order_id = ${O.id} and rp.status in ('pending', 'initiated', 'processing')
+)`;
+
+/** Courier reports a failed delivery or a return-to-origin on this order's shipment. */
+export const rtoShipmentSql = sql<boolean>`exists (
+  select 1 from shiprocket_orders rs
+  where rs.order_id = ${O.id} and rs.status in ('ndr', 'rto_initiated', 'rto_in_transit', 'rto_delivered')
+)`;
+
 /** Payment side permits fulfillment (mirrors isPaymentSettled). */
-export const paymentSettledSql = sql<boolean>`(case when ${orders.paymentMethod} = 'cod' then ${codConfirmedSql} else ${verifiedCaptureSql} end)`;
+export const paymentSettledSql = sql<boolean>`(case when ${O.paymentMethod} = 'cod' then ${codConfirmedSql} else ${verifiedCaptureSql} end)`;
 
 export const ORDER_VIEWS = [
   'queue',
@@ -46,6 +83,8 @@ export const ORDER_VIEWS = [
   'payment_issues',
   'cancelled',
   'in_transit',
+  'delivered',
+  'returns_rto',
   'delivered_today',
   'cod_to_collect',
 ] as const;
@@ -107,7 +146,7 @@ export function ts(d: Date) {
 export function deliveredSinceSql(since: Date) {
   return sql<boolean>`exists (
     select 1 from order_status_history dh
-    where dh.order_id = ${orders.id}
+    where dh.order_id = ${O.id}
       and dh.to_status = 'delivered'
       and dh.created_at >= ${ts(since)}
   )`;
@@ -126,6 +165,10 @@ export function viewCondition(view: OrderView, stage?: QueueStage, now: Date = n
       return inArray(orders.status, [...CANCELLED_VIEW_STATUSES]);
     case 'in_transit':
       return and(inArray(orders.status, [...IN_TRANSIT_STATUSES]), paymentSettledSql);
+    case 'delivered':
+      return inArray(orders.status, [...DELIVERED_STATUSES]);
+    case 'returns_rto':
+      return or(inArray(orders.status, [...POST_DELIVERY_STATUSES]), rtoShipmentSql);
     case 'delivered_today':
       return and(inArray(orders.status, [...DELIVERED_STATUSES]), deliveredSinceSql(istDayStart(now)));
     case 'cod_to_collect':

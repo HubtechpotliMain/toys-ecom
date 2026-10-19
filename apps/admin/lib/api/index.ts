@@ -59,6 +59,8 @@ export interface OrderListItem {
   currency?: string;
   shippingCity?: string | null;
   shipment?: OrderShipmentSummary | null;
+  /** First line item's product image, for the row thumbnail. */
+  thumbnail?: { imageUrl: string | null; productName: string } | null;
 }
 
 export interface OrderShipmentSummary {
@@ -70,7 +72,10 @@ export interface OrderShipmentSummary {
 }
 
 export interface OrdersOverview {
-  tabs: Record<'queue' | 'all' | 'payment_issues' | 'cancelled' | 'to_process' | 'processing' | 'ready_to_ship', number>;
+  tabs: Record<
+    'queue' | 'all' | 'payment_issues' | 'cancelled' | 'to_process' | 'processing' | 'ready_to_ship' | 'in_transit' | 'delivered' | 'returns_rto',
+    number
+  >;
   cards: {
     toProcess: { count: number; value: string };
     processing: { count: number };
@@ -164,6 +169,9 @@ export interface OrderDetail extends Omit<OrderListItem, 'shipment'> {
     toStatus: string;
     paymentStatusFrom?: string | null;
     paymentStatusTo?: string | null;
+    actorId?: string | null;
+    /** Present for admins only: reasons, references and before/after values. */
+    metadata?: Record<string, unknown> | null;
     actorType?: string;
     notes: string | null;
     createdAt: string;
@@ -488,7 +496,7 @@ export const fulfillmentApi = {
   /** Records the measured parcel. Works at any packing-job status. */
   recordPackage: (
     orderId: string,
-    data: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number },
+    data: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number; reason?: string },
   ) => apiClient.post(`/fulfillment/orders/${orderId}/package`, data),
 };
 

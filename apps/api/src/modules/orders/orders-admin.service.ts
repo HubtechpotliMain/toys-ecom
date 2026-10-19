@@ -8,6 +8,8 @@ import { OrderEngineService } from './order-engine/order-engine.service';
 import { canTransitionStatus, getAllowedTransitions } from './order-engine/order-lifecycle';
 import {
   ADMIN_MANUAL_TARGETS,
+  MANUAL_OVERRIDE_TARGETS,
+  OVERRIDE_REASON_MIN,
   adminTransitionBlocker,
   codCollectionBlocker,
   allowedAdminTransitions,
@@ -51,9 +53,15 @@ function parseCollectedOn(value: string, orderCreatedAt: Date): Date {
   return day;
 }
 
-function evidenceOf(row: { verifiedCapture: unknown; codConfirmed: unknown }): PaymentEvidence {
-  return { verifiedCapture: Boolean(row.verifiedCapture), codConfirmed: Boolean(row.codConfirmed) };
+function evidenceOf(row: { verifiedCapture: unknown; codConfirmed: unknown; refundPending?: unknown }): PaymentEvidence {
+  return {
+    verifiedCapture: Boolean(row.verifiedCapture),
+    codConfirmed: Boolean(row.codConfirmed),
+    refundPending: Boolean(row.refundPending),
+  };
 }
+
+type Thumb = { imageUrl: string | null; productName: string };
 
 /**
  * Admin Orders screen: views, counts, guarded transitions, bulk actions and
@@ -71,7 +79,7 @@ export class OrdersAdminService {
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
   ) {}
 
-  private present(row: AdminRow) {
+  private present(row: AdminRow, thumb?: Thumb | null) {
     const evidence = evidenceOf(row);
     const assessment = assessFulfillment(row, evidence, row);
     return {
@@ -107,14 +115,22 @@ export class OrdersAdminService {
             created: Boolean(row.shiprocketShipmentId),
           }
         : null,
+      thumbnail: thumb ?? null,
       createdAt: row.createdAt.toISOString(),
     };
   }
 
   async list(query: AdminOrderQuery) {
     const { rows, total, page, limit } = await this.adminRepo.list(query);
+    // One batched lookup for the whole page (no per-row queries): the first
+    // line item's product image, for the row thumbnail.
+    const items = await this.repo.getItemsForOrders(rows.map((r) => r.id));
+    const first = new Map<string, Thumb>();
+    for (const item of items) {
+      if (!first.has(item.orderId)) first.set(item.orderId, { imageUrl: item.imageUrl, productName: item.productName });
+    }
     return {
-      items: rows.map((r) => this.present(r)),
+      items: rows.map((r) => this.present(r, first.get(r.id))),
       pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
       view: query.view ?? 'all',
     };
@@ -193,13 +209,26 @@ export class OrdersAdminService {
     const evidence = await this.adminRepo.getPaymentEvidence(id);
     const blocker = adminTransitionBlocker(order, evidence, status, canTransitionStatus);
     if (blocker) throw new BadRequestException({ message: blocker.message, code: blocker.code });
+    // Delivery should come from the courier's verified events. Setting it by hand
+    // is an exception path: it needs a written reason and leaves an audit trail
+    // that says it was an override.
+    const isOverride = (MANUAL_OVERRIDE_TARGETS as readonly string[]).includes(status);
+    const reason = notes?.trim() ?? '';
+    if (isOverride && reason.length < OVERRIDE_REASON_MIN) {
+      throw new BadRequestException({
+        code: 'OVERRIDE_REASON_REQUIRED',
+        message: `Marking an order "${status}" by hand overrides the courier's tracking. Enter a reason of at least ${OVERRIDE_REASON_MIN} characters.`,
+      });
+    }
     await this.engine.transition({
       orderId: id,
       toStatus: status,
       actorType: 'admin',
       actorId: adminId,
-      notes: notes ?? `Status updated to ${status}`,
-      metadata: { source: 'admin_manual' },
+      notes: isOverride ? `Manual ${status} override: ${reason}` : (reason || `Status updated to ${status}`),
+      metadata: isOverride
+        ? { source: 'manual_override', reason, previousStatus: order.status }
+        : { source: 'admin_manual' },
     });
     return this.detail(id);
   }
@@ -316,7 +345,9 @@ export class OrdersAdminService {
   }
 
   bulkTransition(orderIds: string[], status: string, adminId: string, notes?: string) {
-    if (!(ADMIN_MANUAL_TARGETS as readonly string[]).includes(status)) {
+    // Bulk may only start work. Delivery overrides need a per-order reason and
+    // are never applied in bulk.
+    if (status !== 'processing' || !(ADMIN_MANUAL_TARGETS as readonly string[]).includes(status)) {
       throw new BadRequestException(`"${status}" cannot be applied as a bulk status.`);
     }
     return this.eachOrder(orderIds, (id) => this.transition(id, status, adminId, notes ?? `Bulk status → ${status}`));

@@ -17,6 +17,8 @@ import { addDaysIst, parseShiprocketEtd } from './delivery-eta';
 import { ShiprocketClient } from './shiprocket.client';
 import { ShiprocketPickupLocationService } from './pickup-location.service';
 import { paymentBlockReason, resolveShiprocketCharges } from './shipment-payment';
+import { computeChargeableWeight } from './chargeable-weight';
+import { shouldApplyCourierOrderStatus, shouldApplyShipmentStatus } from './courier-status-order';
 import { extractWebhookToken, isValidWebhookToken, type WebhookHeaders } from './webhook-auth';
 import {
   ShiprocketException,
@@ -264,12 +266,16 @@ export class ShippingService {
     return {
       ready: resolution.ready,
       package: resolution.package,
+      chargeable: resolution.package ? computeChargeableWeight(resolution.package) : null,
       missing: resolution.missing,
       variantsMissingWeight: resolution.variantsMissingWeight,
       variantsMissingDimensions: resolution.variantsMissingDimensions,
       estimatedFromVariants: resolution.estimatedFromVariants,
       shipmentCreated: Boolean(existing?.shiprocketShipmentId),
       awbAssigned: Boolean(existing?.awbCode),
+      awbCode: existing?.awbCode ?? null,
+      // The package is locked once the courier holds a booking (see PackingService).
+      packageLocked: Boolean(existing?.shiprocketShipmentId) || existing?.status === 'create_pending',
     };
   }
 
@@ -935,7 +941,13 @@ export class ShippingService {
     const internalStatus = mapShiprocketStatus(rawStatus);
 
     // ─── Persist tracking history ──────────────────────────────────────────
-    await this.repo.update(sr.id, { status: internalStatus });
+    // Every event is kept in the tracking history below, but only a forward move
+    // may change the shipment's current status (see courier-status-order.ts).
+    if (shouldApplyShipmentStatus(sr.status, internalStatus)) {
+      await this.repo.update(sr.id, { status: internalStatus });
+    } else {
+      this.logger.warn(`Courier event ignored for shipment status: awb=${awb} current=${sr.status} event=${internalStatus}`);
+    }
     await this.repo.addTracking({
       shiprocketOrderId: sr.id,
       status: rawStatus,
@@ -999,6 +1011,17 @@ export class ShippingService {
     if (!sr.shippedAt && ['shipped', 'in_transit', 'picked_up', 'out_for_delivery'].includes(internalStatus)) {
       await this.repo.update(sr.id, { shippedAt: new Date() });
       await this.updateShippedQuantities(sr.orderId);
+    }
+
+    // Late, duplicate or out-of-order events must not move the order backwards or
+    // re-notify the customer. This transition is forced, so the guard lives here.
+    const [currentOrder] = await this.orders.findById(sr.orderId);
+    if (!currentOrder || !shouldApplyCourierOrderStatus(currentOrder.status, orderToStatus)) {
+      this.logger.warn(
+        `Courier event not applied to order ${sr.orderId}: order=${currentOrder?.status ?? 'missing'} event=${internalStatus} would set ${orderToStatus}`,
+      );
+      if (webhookEvent) await this.repo.markWebhookProcessed(webhookEvent.id);
+      return { processed: true, internalStatus, skipped: 'stale_or_inapplicable_event' };
     }
 
     await this.orderEngine.transition({

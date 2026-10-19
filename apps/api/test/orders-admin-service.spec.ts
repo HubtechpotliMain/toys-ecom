@@ -169,6 +169,35 @@ describe('OrdersAdminService.transition', () => {
   });
 });
 
+describe('manual delivery override', () => {
+  const shipped = () => setup([order('a', 'shipped', 'captured')], { a: { verifiedCapture: true, codConfirmed: false } });
+
+  it('requires a written reason', async () => {
+    const { svc, byId } = shipped();
+    await expect(svc.transition('a', 'delivered', 'admin-1')).rejects.toMatchObject({ response: { code: 'OVERRIDE_REASON_REQUIRED' } });
+    await expect(svc.transition('a', 'delivered', 'admin-1', 'short')).rejects.toBeInstanceOf(BadRequestException);
+    expect(byId.get('a')!.status).toBe('shipped');
+  });
+
+  it('applies with a reason and records it as an override in the audit trail', async () => {
+    const { svc, byId, history } = shipped();
+    await svc.transition('a', 'delivered', 'admin-1', 'Courier confirmed handover by phone, tracking stuck');
+    expect(byId.get('a')!.status).toBe('delivered');
+    expect(history.at(-1)).toMatchObject({
+      actorType: 'admin',
+      actorId: 'admin-1',
+      toStatus: 'delivered',
+      metadata: { source: 'manual_override', previousStatus: 'shipped' },
+    });
+    expect(String(history.at(-1)!.notes)).toContain('Manual delivered override');
+  });
+
+  it('cannot jump an unshipped order to delivered', async () => {
+    const { svc } = setup([order('b', 'processing', 'captured')], { b: { verifiedCapture: true, codConfirmed: false } });
+    await expect(svc.transition('b', 'delivered', 'admin-1', 'Courier confirmed by phone call')).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
 describe('OrdersAdminService bulk actions', () => {
   it('validates each order separately and reports every failure', async () => {
     const { svc, byId } = setup(
@@ -181,6 +210,12 @@ describe('OrdersAdminService bulk actions', () => {
     expect(res.results.find((r) => r.id === 'missing')).toMatchObject({ ok: false, error: 'Order not found' });
     expect(byId.get('unpaid')!.status).toBe('confirmed');
     expect(byId.get('cod')!.status).toBe('processing');
+  });
+
+  it('never applies a delivery override in bulk', () => {
+    const { svc } = setup([order('a', 'shipped', 'captured')], {});
+    expect(() => svc.bulkTransition(['a'], 'delivered', 'admin-1')).toThrow(BadRequestException);
+    expect(() => svc.bulkTransition(['a'], 'packed', 'admin-1')).toThrow(BadRequestException);
   });
 
   it('never accepts payment or confirmation statuses as a bulk target', async () => {

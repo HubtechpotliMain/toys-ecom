@@ -21,11 +21,11 @@
  */
 
 /**
- * Widths that must never need a horizontal scrollbar. 1280 is the `xl`
- * breakpoint where the table takes over from OrderCardList, so it is the
- * narrowest width the table is ever asked to render at.
+ * Widths that must never need a horizontal scrollbar. 1366 (the common laptop
+ * width) is the narrowest the table is ever asked to render at — TABLE_MIN_WIDTH
+ * sends anything narrower to OrderCardList.
  */
-export const DESKTOP_WIDTHS = [1920, 1600, 1440, 1366, 1280] as const;
+export const DESKTOP_WIDTHS = [1920, 1600, 1440, 1366] as const;
 
 /** Sidebar + page gutters subtracted from the window to get the table's width. */
 export const ADMIN_CHROME_WIDTH = 264 + 48;
@@ -37,20 +37,32 @@ export const MIN_TEXT_COLUMN_WIDTH = 140;
 export const MIN_ACTIONS_WIDTH = 56;
 
 /**
- * Eight columns since the OMS redesign: order status and payment state are
- * separate columns (they answer different questions), and the trailing
- * `actions` column carries the next-action label plus the Open button.
+ * Ten columns since the premium OMS redesign: select, order, customer, product
+ * thumbnail, order status, payment, shipment, total, date and next action (the
+ * row menu lives inside the last cell). Order, payment and shipment state stay
+ * in separate columns because they answer different questions.
+ *
+ * Ten columns need more room than the old seven, so the table takes over from
+ * the card list at `TABLE_MIN_WIDTH` (1360px) rather than 1280px; below that the
+ * same rows render as cards. The widths below are percentages summing to
+ * exactly 100, which keeps horizontal overflow arithmetically impossible at
+ * every width in DESKTOP_WIDTHS.
  */
 export const ORDER_COLUMN_WIDTHS = {
-  select: '4%',
-  orderNumber: '15%',
-  customer: '18%',
-  status: '12%',
-  payment: '17%',
-  total: '9%',
-  createdAt: '10%',
-  actions: '15%',
+  select: '3%',
+  orderNumber: '13.5%',
+  customer: '14.5%',
+  items: '7%',
+  status: '11%',
+  payment: '12%',
+  shipment: '9.5%',
+  total: '7.5%',
+  createdAt: '7.5%',
+  actions: '14.5%',
 } as const;
+
+/** Window width at which the table replaces the card list (Tailwind arbitrary breakpoint). */
+export const TABLE_MIN_WIDTH = 1360;
 
 const pct = (value: string) => Number.parseFloat(value);
 

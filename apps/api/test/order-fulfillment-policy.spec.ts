@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { PgDialect, QueryBuilder } from 'drizzle-orm/pg-core';
+import { eq } from 'drizzle-orm';
+import { orders, users } from '@repo/database';
 import {
   adminTransitionBlocker,
   allowedAdminTransitions,
@@ -11,8 +13,13 @@ import {
 } from '../src/modules/orders/fulfillment/order-fulfillment-policy';
 import { canTransitionStatus, getAllowedTransitions } from '../src/modules/orders/order-engine/order-lifecycle';
 import {
+  codConfirmedSql,
   istDayStart,
   parseIstDateBound,
+  paymentSettledSql,
+  refundPendingSql,
+  rtoShipmentSql,
+  verifiedCaptureSql,
   viewCondition,
 } from '../src/modules/orders/fulfillment/order-views.sql';
 
@@ -105,6 +112,12 @@ describe('fulfillment eligibility', () => {
     expect(assessFulfillment(prepaid('partially_returned', 'captured'), verified).stage).toBe('returns');
   });
 
+  it('shows a requested refund as pending until it settles', () => {
+    const pending = { ...verified, refundPending: true };
+    expect(derivePaymentState(prepaid('confirmed', 'captured'), pending)).toBe('refund_pending');
+    expect(derivePaymentState(prepaid('refunded', 'refunded'), pending)).toBe('refunded');
+  });
+
   it('reports refunded payment, authorized-not-captured and COD collected distinctly', () => {
     expect(derivePaymentState(prepaid('refunded', 'refunded'), unverified)).toBe('refunded');
     expect(derivePaymentState(prepaid('pending', 'authorized'), unverified)).toBe('payment_authorized');
@@ -129,21 +142,32 @@ describe('admin manual transitions', () => {
 
   it('refuses dispatch of an unpaid prepaid order', () => {
     expect(block(prepaid('confirmed', 'pending'), unverified, 'processing')?.code).toBe('PAYMENT_UNVERIFIED');
-    expect(block(prepaid('ready_to_ship', 'pending'), unverified, 'shipped')?.code).toBe('PAYMENT_UNVERIFIED');
+    expect(block(prepaid('shipped', 'pending'), unverified, 'delivered')?.code).toBe('PAYMENT_UNVERIFIED');
   });
 
   it('refuses to ship a cancelled order (lifecycle)', () => {
-    expect(block(prepaid('cancelled', 'captured'), verified, 'shipped')?.code).toBe('INVALID_TRANSITION');
+    expect(block(prepaid('cancelled', 'captured'), verified, 'delivered')?.code).toBe('INVALID_TRANSITION');
+    expect(block(prepaid('cancelled', 'captured'), verified, 'shipped')?.code).toBe('TRANSITION_NOT_MANUAL');
   });
 
   it('allows the next fulfillment step on a settled order', () => {
     expect(block(prepaid('confirmed', 'captured'), verified, 'processing')).toBeNull();
-    expect(block(cod('ready_to_ship'), codOk, 'shipped')).toBeNull();
+    expect(block(cod('shipped'), codOk, 'delivered')).toBeNull();
+  });
+
+  it('keeps packing, courier and dispatch states behind their own workflows', () => {
+    for (const to of ['packed', 'ready_to_ship', 'shipped', 'out_for_delivery']) {
+      expect(block(prepaid('processing', 'captured'), verified, to)?.code, to).toBe('TRANSITION_NOT_MANUAL');
+    }
+    expect(block(prepaid('processing', 'captured'), verified, 'packed')?.message).toMatch(/packing/i);
+    expect(block(prepaid('confirmed', 'captured'), verified, 'processing')).toBeNull();
   });
 
   it('offers only valid, settled targets', () => {
     const settled = allowedAdminTransitions(prepaid('confirmed', 'captured'), verified, getAllowedTransitions('confirmed'), canTransitionStatus);
     expect(settled).toEqual(['processing']);
+    const shipped = allowedAdminTransitions(prepaid('shipped', 'captured'), verified, getAllowedTransitions('shipped'), canTransitionStatus);
+    expect(shipped).toEqual(['delivered']);
     const unpaid = allowedAdminTransitions(prepaid('pending', 'pending'), unverified, getAllowedTransitions('pending'), canTransitionStatus);
     expect(unpaid).toEqual([]);
   });
@@ -206,6 +230,38 @@ describe('order view SQL', () => {
   it('all has no condition', () => {
     expect(viewCondition('all')).toBeUndefined();
   });
+});
+
+describe('evidence SQL is correlated correctly in every query shape', () => {
+  // Drizzle drops the table qualifier from columns that are direct chunks of a
+  // selected SQL fragment when the query has a single table. Inside a correlated
+  // subquery that turned `order_id = "orders"."id"` into `order_id = "id"`, which
+  // binds to the subquery's own table and matches nothing — every order read as
+  // unverified in the detail page and in the packing/shipment guards, while the
+  // list (which joins) looked right.
+  const single = (field: unknown) =>
+    new QueryBuilder().select({ v: field as never }).from(orders).toSQL().sql;
+  const joined = (field: unknown) =>
+    new QueryBuilder().select({ v: field as never }).from(orders).leftJoin(users, eq(orders.userId, users.id)).toSQL().sql;
+
+  const fragments = {
+    verifiedCaptureSql,
+    codConfirmedSql,
+    refundPendingSql,
+    rtoShipmentSql,
+    paymentSettledSql,
+  };
+
+  for (const [name, fragment] of Object.entries(fragments)) {
+    it(`${name} references the outer order by its qualified id (single table and join)`, () => {
+      for (const sqlText of [single(fragment), joined(fragment)]) {
+        expect(sqlText).toContain('"orders"."id"');
+        // No bare `= "id"` / `= "payment_method"` style correlation left behind.
+        expect(sqlText).not.toMatch(/order_id\s*=\s*"id"/);
+        expect(sqlText).not.toMatch(/\(\s*"payment_(status|method)"\s*=/);
+      }
+    });
+  }
 });
 
 describe('IST day boundaries', () => {
