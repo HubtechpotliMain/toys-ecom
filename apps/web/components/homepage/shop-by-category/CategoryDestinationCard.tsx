@@ -11,11 +11,6 @@ interface CategoryDestinationCardProps {
   category: HomepageCategoryItem;
   variant?: CategoryCardVariant;
   priority?: boolean;
-  /**
-   * Featured tile only: a square photo shown from the desktop breakpoint up,
-   * where the tile is ~1:1. Below that the normal 4:3 image is used.
-   */
-  desktopImage?: string | null;
 }
 
 /** Title Case for display */
@@ -51,46 +46,22 @@ export function CategoryDestinationCard({
   category,
   variant = 'standard',
   priority = false,
-  desktopImage,
 }: CategoryDestinationCardProps) {
   const label = formatCategoryLabel(category.name);
   const countLabel = formatProductCount(category.productCount);
   const featured = variant === 'featured';
-  const split = featured && Boolean(desktopImage) && Boolean(category.image);
 
-  const renderImage = (src: string, className: string | undefined, sizes: string, eager: boolean) => (
+  const media = category.image ? (
     <Image
-      src={src}
+      src={category.image}
       alt={label}
       fill
-      sizes={sizes}
-      className={className}
-      loading={eager ? 'eager' : 'lazy'}
-      priority={eager}
-      unoptimized={!isOptimizableImageHost(src)}
+      sizes={featured ? FEATURED_SIZES : STANDARD_SIZES}
+      className={styles.image}
+      loading={priority ? 'eager' : 'lazy'}
+      priority={priority}
+      unoptimized={!isOptimizableImageHost(category.image)}
     />
-  );
-
-  // With a dedicated desktop photo both images are rendered and CSS shows one
-  // per breakpoint. The hidden one is `display: none`, so lazy loading never
-  // fetches it (only the eager /categories featured image is requested twice).
-  const media = split ? (
-    <>
-      {renderImage(
-        category.image!,
-        `${styles.image} ${styles.hideOnDesktop}`,
-        FEATURED_SIZES,
-        priority,
-      )}
-      {renderImage(
-        desktopImage!,
-        `${styles.image} ${styles.showOnDesktop}`,
-        FEATURED_SIZES,
-        false,
-      )}
-    </>
-  ) : category.image ? (
-    renderImage(category.image, styles.image, featured ? FEATURED_SIZES : STANDARD_SIZES, priority)
   ) : (
     <div className={styles.imagePlaceholder} aria-hidden />
   );

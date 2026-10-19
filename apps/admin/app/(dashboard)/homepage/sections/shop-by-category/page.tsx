@@ -149,11 +149,8 @@ export default function ShopByCategoryAdminPage() {
     },
   });
 
-  const [featuredPickerOpen, setFeaturedPickerOpen] = useState(false);
-
-  const { control, handleSubmit, reset, watch, setValue } = useForm<SettingsForm>({
+  const { control, handleSubmit, reset } = useForm<SettingsForm>({
     defaultValues: {
-      featuredImageUrl: '',
       enabled: true,
       heading: 'Shop by Category',
       subtitle: 'Choose your next destination and discover toys for every imagination.',
@@ -180,15 +177,6 @@ export default function ShopByCategoryAdminPage() {
       })),
     );
   }, [data, reset]);
-
-  const featuredImageUrl = watch('featuredImageUrl') ?? '';
-  const firstCategory = categories.find((c) => c.selected);
-
-  function saveFeaturedImage(url: string) {
-    setValue('featuredImageUrl', url, { shouldDirty: true });
-    // Publish straight away so the picker result is never left unsaved.
-    void handleSubmit((config) => saveMutation.mutate(config))();
-  }
 
   const selectedIds = useMemo(
     () => categories.filter((c) => c.selected).map((c) => c.id),
@@ -314,8 +302,8 @@ export default function ShopByCategoryAdminPage() {
               type="number"
             />
             <p className="text-xs text-muted-foreground">
-              Layout is automatic: the first selected category is the large featured tile, the
-              rest flow into a 2 / 3 / 4 column grid on mobile / tablet / desktop.
+              Layout is automatic: all selected categories appear as circular photos in one row on
+              desktop, and two rows of five on tablet and phone.
             </p>
             <FormInput control={control} name="padding" label="Section padding (Tailwind)" />
             <FormInput
@@ -378,78 +366,7 @@ export default function ShopByCategoryAdminPage() {
             </p>
           </CardContent>
         </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-lg">Featured tile photo (desktop)</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              The first selected category
-              {firstCategory ? (
-                <>
-                  {' '}
-                  (<strong className="text-foreground">{firstCategory.name}</strong>)
-                </>
-              ) : null}{' '}
-              is shown as a large, almost square tile on desktop. Upload a square photo for it
-              here. If you leave this empty, its normal category image is used.
-            </p>
-
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <div className="relative aspect-square w-full max-w-[14rem] shrink-0 overflow-hidden rounded-xl border bg-muted">
-                {featuredImageUrl ? (
-                  <Image
-                    src={featuredImageUrl}
-                    alt=""
-                    fill
-                    className="object-cover"
-                    unoptimized
-                  />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-muted-foreground">
-                    <ImageIcon className="h-10 w-10" />
-                    <span className="text-xs">Using the normal category image</span>
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={saveMutation.isPending}
-                  onClick={() => setFeaturedPickerOpen(true)}
-                >
-                  {featuredImageUrl ? 'Replace photo' : 'Upload / choose photo'}
-                </Button>
-                {featuredImageUrl ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={saveMutation.isPending}
-                    onClick={() => saveFeaturedImage('')}
-                  >
-                    Remove
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-
-            <CategoryImageGuide kind="featured" imageUrl={featuredImageUrl || null} />
-          </CardContent>
-        </Card>
       </form>
-
-      <MediaPicker
-        open={featuredPickerOpen}
-        onOpenChange={setFeaturedPickerOpen}
-        title="Featured tile photo"
-        onSelect={(asset) => {
-          saveFeaturedImage(asset.url);
-          setFeaturedPickerOpen(false);
-        }}
-      />
 
       <MediaPicker
         open={Boolean(pickerCategoryId)}

@@ -85,21 +85,6 @@
   transition: transform 400ms var(--sbc-ease);
 }
 
-/* Featured tile with a dedicated square desktop photo */
-.showOnDesktop {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .showOnDesktop {
-    display: block;
-  }
-
-  .hideOnDesktop {
-    display: none;
-  }
-}
-
 .imagePlaceholder {
   position: absolute;
   inset: 0;

@@ -25,7 +25,6 @@ export function ShopByCategorySection({ data }: ShopByCategorySectionProps) {
           heading={data.heading}
           subtitle={data.subtitle}
           maxCategories={data.maxCategories}
-          featuredImage={data.featuredImageUrl}
         />
       </div>
     </section>

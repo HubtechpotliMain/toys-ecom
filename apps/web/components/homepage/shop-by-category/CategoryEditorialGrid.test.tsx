@@ -64,26 +64,6 @@ describe('CategoryEditorialGrid', () => {
     expect(items[0]?.querySelector('a img')).toBeTruthy();
   });
 
-  it('renders a dedicated desktop photo for the featured tile only', () => {
-    host = document.createElement('div');
-    document.body.appendChild(host);
-    root = createRoot(host);
-    act(() => {
-      root!.render(
-        <CategoryEditorialGrid
-          featuredImage="https://example.com/square.jpg"
-          categories={[
-            make(1, { image: 'https://example.com/a.jpg' }),
-            make(2, { image: 'https://example.com/b.jpg' }),
-          ]}
-        />,
-      );
-    });
-    const items = [...host.querySelectorAll('li')];
-    expect(items[0]?.querySelectorAll('img').length).toBe(2);
-    expect(items[1]?.querySelectorAll('img').length).toBe(1);
-  });
-
   it('shows real counts and hides missing or zero counts', () => {
     const text = mount([make(1, { productCount: 34 }), make(2, { productCount: 0 })]).textContent;
     expect(text).toContain('34 Products');

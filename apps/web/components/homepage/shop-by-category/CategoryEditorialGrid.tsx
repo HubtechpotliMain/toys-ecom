@@ -6,8 +6,6 @@ interface CategoryEditorialGridProps {
   categories: HomepageCategoryItem[];
   /** Eagerly load the featured image (only when the grid is above the fold). */
   priorityFeatured?: boolean;
-  /** Square photo for the featured tile on desktop; other sizes keep the normal image. */
-  featuredImage?: string | null;
 }
 
 /**
@@ -18,7 +16,6 @@ interface CategoryEditorialGridProps {
 export function CategoryEditorialGrid({
   categories,
   priorityFeatured = false,
-  featuredImage,
 }: CategoryEditorialGridProps) {
   return (
     <ul role="list" className={styles.grid}>
@@ -33,7 +30,6 @@ export function CategoryEditorialGrid({
               category={category}
               variant={featured ? 'featured' : 'standard'}
               priority={featured && priorityFeatured}
-              desktopImage={featured ? featuredImage : null}
             />
           </li>
         );

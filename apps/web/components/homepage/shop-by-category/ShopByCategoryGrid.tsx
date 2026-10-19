@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CategoryEditorialGrid } from './CategoryEditorialGrid';
+import { CategoryCircleRow } from './CategoryCircleRow';
 import styles from './shop-by-category.module.css';
 import type { HomepageCategoryItem } from './types';
 
@@ -8,44 +8,38 @@ interface ShopByCategoryGridProps {
   heading: string;
   subtitle?: string | null;
   maxCategories?: number;
-  featuredImage?: string | null;
 }
 
-/** Admin defaults that get the editorial copy instead of the generic wording. */
-const GENERIC_HEADING = 'shop by category';
+/** The untouched admin default subtitle is swapped for the shorter storefront line. */
 const GENERIC_SUBTITLE = 'choose your next destination and discover toys for every imagination.';
-
-const EDITORIAL_HEADING = 'A World of Wonder';
-const EDITORIAL_SUBTITLE = 'From little discoveries to big adventures.';
+const DEFAULT_SUBTITLE = 'Find their next favourite toy.';
 
 /**
- * Shop by Category — editorial header + featured/standard grid.
- * Heading and subtitle stay admin-editable; only the untouched defaults are
- * swapped for the editorial wording.
+ * Shop by Category — compact header + circular category row.
+ * Heading and subtitle stay admin-editable.
  */
 export function ShopByCategoryGrid({
   categories,
   heading,
   subtitle,
   maxCategories = 10,
-  featuredImage,
 }: ShopByCategoryGridProps) {
   const visible = categories.slice(0, maxCategories);
-  const title =
-    !heading || heading.trim().toLowerCase() === GENERIC_HEADING ? EDITORIAL_HEADING : heading;
+  const title = heading?.trim() || 'Shop by Category';
   const copy =
-    !subtitle || subtitle.trim().toLowerCase() === GENERIC_SUBTITLE ? EDITORIAL_SUBTITLE : subtitle;
+    !subtitle || subtitle.trim().toLowerCase() === GENERIC_SUBTITLE ? DEFAULT_SUBTITLE : subtitle;
+  const split = title.lastIndexOf(' ');
 
   return (
     <div>
       <header className={styles.header}>
         <div className={styles.headerText}>
-          <p className={styles.eyebrow}>Find their next favourite</p>
-          <h2 id="shop-by-category-heading" className={styles.heading}>
-            {title.includes(' ') ? (
+          <p className={styles.eyebrow}>Explore our collection</p>
+          <h2 id="shop-by-category-heading" className={`${styles.heading} ${styles.headingCompact}`}>
+            {split > 0 ? (
               <>
-                {title.slice(0, title.lastIndexOf(' '))}{' '}
-                <span className={styles.accent}>{title.slice(title.lastIndexOf(' ') + 1)}</span>
+                {title.slice(0, split)}{' '}
+                <span className={styles.accent}>{title.slice(split + 1)}</span>
               </>
             ) : (
               title
@@ -53,8 +47,27 @@ export function ShopByCategoryGrid({
           </h2>
           <p className={styles.subtitle}>{copy}</p>
         </div>
+
+        <svg
+          className={styles.doodle}
+          viewBox="0 0 120 56"
+          fill="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M4 50 C 30 50, 38 18, 70 24"
+            stroke="#e69500"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray="2 6"
+          />
+          <path d="M70 24 L112 6 L96 40 L86 28 Z" fill="#ffd400" stroke="#e69500" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M86 28 L112 6" stroke="#e69500" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+
         <Link href="/categories" className={styles.viewAll}>
-          Explore all categories
+          View all categories
           <span className={styles.viewAllArrow} aria-hidden>
             →
           </span>
@@ -66,9 +79,7 @@ export function ShopByCategoryGrid({
           No categories available right now.
         </p>
       ) : (
-        /* Never `priority`: the grid sits below the hero and preloading its
-           images competed with the LCP image (see git history). */
-        <CategoryEditorialGrid categories={visible} featuredImage={featuredImage} />
+        <CategoryCircleRow categories={visible} />
       )}
     </div>
   );

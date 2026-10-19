@@ -108,6 +108,37 @@
   }
 }
 
+/* Homepage heading is a notch smaller than the /categories page title */
+.headingCompact {
+  font-size: 28px;
+}
+
+@media (min-width: 640px) {
+  .headingCompact {
+    font-size: 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .headingCompact {
+    font-size: 44px;
+  }
+}
+
+/* Decorative paper plane between the heading and the link (wide screens only) */
+.doodle {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .doodle {
+    display: block;
+    width: 96px;
+    height: auto;
+    margin: 0 auto 8px;
+  }
+}
+
 /* Grid itself lives in category-destination-card.module.css (shared with /categories). */
 
 /* ── Explore all link ── */
