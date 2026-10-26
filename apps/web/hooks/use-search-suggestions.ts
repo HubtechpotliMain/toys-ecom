@@ -53,7 +53,7 @@ export function getSearchItemId(key: string, prefix: string) {
  * dropdown (desktop) — share this so their behaviour cannot drift. The hook
  * owns behaviour only; each surface owns its own markup.
  */
-export function useSearchSuggestions({ active }: { active: boolean }) {
+export function useSearchSuggestions({ active, productLimit = 5 }: { active: boolean; productLimit?: number }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AutocompleteResult | null>(null);
@@ -81,8 +81,8 @@ export function useSearchSuggestions({ active }: { active: boolean }) {
 
   const resultGroups = useMemo(() => {
     if (!hasQuery || !results) return [];
-    return groupSearchResults(results, trimmedQuery);
-  }, [hasQuery, results, trimmedQuery]);
+    return groupSearchResults(results, trimmedQuery, { productLimit });
+  }, [hasQuery, results, trimmedQuery, productLimit]);
 
   const flatItems: SearchNavItem[] = useMemo(() => {
     if (hasQuery && resultGroups.length > 0) return flattenSearchGroups(resultGroups);

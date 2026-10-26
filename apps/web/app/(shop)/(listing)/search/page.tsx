@@ -2,50 +2,27 @@ import Link from 'next/link';
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { catalogApi, discoveryApi, searchApi } from '@/lib/api';
+import { discoveryApi, searchApi } from '@/lib/api';
 import { ProductListing } from '@/components/products/ProductListing';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
-import { ActiveFilters } from '@/components/products/ActiveFilters';
-import { SearchFilterBar } from '@/components/search/SearchFilterBar';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
-import { SearchBar } from '@/components/search/SearchBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SearchTracker } from '@/components/analytics/SearchTracker';
 import { SearchResultsClickTracker } from '@/components/search/SearchResultsClickTracker';
-import {
-  SearchNotices,
-  SearchPagination,
-  SearchRefinements,
-  SearchUnavailable,
-} from '@/components/search/SearchResultsParts';
+import { ActiveFilterChips, SearchNotices, SearchPagination, SearchUnavailable } from '@/components/search/SearchResultsParts';
+import { SearchFilterSidebar } from '@/components/search/SearchFilterSidebar';
+import { SearchMobileControls } from '@/components/search/SearchMobileControls';
+import { SearchResultsHeading, SearchSortSelect } from '@/components/search/SearchToolbarClient';
 import { AGE_BANDS } from '@/lib/navigation';
 import { searchMeta } from '@/lib/seo-engine';
 import type { SearchFilters, SearchResult } from '@/lib/api-types';
-import {
-  buildSearchHref,
-  pageNumber,
-  priceParam,
-  readSearchParams,
-  type SearchParamsState,
-} from '@/lib/search/search-url';
-import { cn } from '@/lib/utils';
+import { SORT_VALUES, activeFilterCount } from '@/lib/search/search-filters';
+import { buildSearchHref, pageNumber, priceParam, readSearchParams, type SearchParamsState } from '@/lib/search/search-url';
 
 const PAGE_SIZE = 24;
 
 interface SearchPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-async function loadBrandFacet() {
-  try {
-    const res = await catalogApi.getBrands();
-    return (res.data ?? [])
-      .filter((b) => b.slug && b.name)
-      .slice(0, 40)
-      .map((b) => ({ slug: b.slug, name: b.name }));
-  } catch {
-    return [];
-  }
 }
 
 // Search result pages are always noindex (seo-engine ALWAYS_NOINDEX) and
@@ -55,155 +32,123 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   return searchMeta(q?.trim());
 }
 
-// Search supports a couple of values category/products don't (relevance,
-// trending) — kept as its own list, but wording matches the shared
-// vocabulary in lib/product-sort.ts for every option the two have in common.
-const SORT_OPTIONS: { value: NonNullable<SearchFilters['sort']>; label: string }[] = [
-  { value: 'relevance', label: 'Most relevant' },
-  { value: 'popularity', label: 'Bestsellers' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'price_asc', label: 'Price: Low to High' },
-  { value: 'price_desc', label: 'Price: High to Low' },
-  { value: 'rating', label: 'Customer Rating' },
-];
-const SORT_VALUES = new Set<string>(SORT_OPTIONS.map((o) => o.value));
-
-function SearchSortBar({ state, brands }: { state: SearchParamsState; brands: Array<{ slug: string; name: string }> }) {
-  const active = state.sort && SORT_VALUES.has(state.sort) ? state.sort : 'relevance';
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label="Sort results" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-          {SORT_OPTIONS.map((opt) => (
-            <li key={opt.value}>
-              <Link
-                href={buildSearchHref(state, { sort: opt.value })}
-                aria-current={active === opt.value ? 'true' : undefined}
-                className={cn(
-                  'inline-flex min-h-9 items-center whitespace-nowrap rounded-full border px-3 text-sm transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500',
-                  active === opt.value ? 'border-primary bg-primary/5 font-medium' : 'hover:bg-muted',
-                )}
-              >
-                {opt.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="flex items-center gap-2">
-        <SearchFilterBar brands={brands} />
-        <ProductViewToggle />
-      </div>
-    </div>
-  );
-}
-
 async function SearchResults({ state }: { state: SearchParamsState }) {
   const query = state.q!.trim();
   const page = pageNumber(state.page);
-  const [brands, outcome] = await Promise.all([
-    loadBrandFacet(),
-    searchApi
-      .search(query, {
-        sort: state.sort && SORT_VALUES.has(state.sort) ? (state.sort as SearchFilters['sort']) : 'relevance',
-        brand: state.brand || undefined,
-        category: state.category || undefined,
-        minPrice: priceParam(state.minPrice),
-        maxPrice: priceParam(state.maxPrice),
-        inStock: state.inStock === '1' ? true : undefined,
-        exact: state.exact === '1' ? true : undefined,
-        limit: PAGE_SIZE,
-        page,
-      })
-      .then((res) => ({ ok: true as const, data: res.data }))
-      .catch(() => ({ ok: false as const, data: null })),
-  ]);
+  const outcome = await searchApi
+    .search(query, {
+      sort: state.sort && SORT_VALUES.has(state.sort) ? (state.sort as SearchFilters['sort']) : 'relevance',
+      brand: state.brand || undefined,
+      category: state.category || undefined,
+      age: state.age || undefined,
+      minPrice: priceParam(state.minPrice),
+      maxPrice: priceParam(state.maxPrice),
+      inStock: state.inStock === '1' ? true : undefined,
+      exact: state.exact === '1' ? true : undefined,
+      limit: PAGE_SIZE,
+      page,
+    })
+    .then((res) => ({ ok: true as const, data: res.data }))
+    .catch(() => ({ ok: false as const, data: null }));
 
   // An engine failure is not "no results": say the search is unavailable.
-  if (!outcome.ok || !outcome.data) return <SearchUnavailable query={query} />;
+  if (!outcome.ok || !outcome.data) {
+    return (
+      <>
+        <SearchResultsHeading focusKey={JSON.stringify(state)} query={query}>
+          Results for <span className="break-words">“{query}”</span>
+        </SearchResultsHeading>
+        <div className="mt-6">
+          <SearchUnavailable query={query} />
+        </div>
+      </>
+    );
+  }
+
   const results: SearchResult = outcome.data;
   const totalPages = Math.max(results.totalPages ?? Math.ceil(results.total / PAGE_SIZE), 1);
   const shownQuery = results.correction?.mode === 'auto' ? results.correction.corrected : query;
   const offset = (page - 1) * PAGE_SIZE;
   const from = results.total ? offset + 1 : 0;
   const to = offset + results.products.length;
+  const categories = results.facets?.categories ?? [];
+  const categoryName = categories.find((c) => c.slug === state.category)?.name ?? null;
+  const filtered = activeFilterCount(state) > 0;
+  const countText =
+    results.total === 0
+      ? 'No results'
+      : results.total === 1
+        ? '1 result'
+        : `${results.total.toLocaleString('en-IN')} results`;
 
   return (
-    <div className="space-y-6">
+    <>
       <SearchTracker term={shownQuery} resultCount={results.total} />
-      <SearchNotices results={results} state={state} />
-      <div className="space-y-3">
-        <SearchSortBar state={state} brands={brands} />
-        <SearchRefinements results={results} state={state} />
-        <ActiveFilters brands={brands} />
+      <header className="space-y-1">
+        <SearchResultsHeading focusKey={JSON.stringify(state)} query={query}>
+          Results for <span className="break-words">“{shownQuery}”</span>
+        </SearchResultsHeading>
+        <p className="text-mp-md text-mp-text-secondary" aria-live="polite">
+          {countText}
+          {results.intent?.labels?.length ? <> · {results.intent.labels.join(' · ')}</> : null}
+        </p>
+      </header>
+
+      <div className="mt-3">
+        <SearchNotices results={results} state={state} />
       </div>
 
-      {results.products.length > 0 ? (
-        <section aria-labelledby="search-products-heading" className="space-y-4">
-          <h2 id="search-products-heading" className="text-sm text-muted-foreground" aria-live="polite">
-            {results.total === 1
-              ? '1 result'
-              : `Showing ${from}–${to} of ${results.total.toLocaleString('en-IN')} results`}
-            {' '}for <span className="font-semibold text-surface-ink">&ldquo;{shownQuery}&rdquo;</span>
-          </h2>
-          <SearchResultsClickTracker
-            query={shownQuery}
-            offset={offset}
-            products={results.products.map((p) => ({ id: p.id, slug: p.slug }))}
-          >
-            <ProductListing products={results.products} />
-          </SearchResultsClickTracker>
-          <SearchPagination page={page} totalPages={totalPages} state={state} />
-        </section>
-      ) : page > 1 && results.total > 0 ? (
-        <EmptyState
-          title="No more results"
-          description={`There are ${results.total} results for “${shownQuery}”.`}
-          actionLabel="Back to the first page"
-          actionHref={buildSearchHref(state, { page: null })}
-        />
-      ) : (
-        <ZeroResultRecovery query={query} state={state} trending={results.trending} hasFilters={!!(state.brand || state.category || state.minPrice || state.maxPrice || state.inStock)} />
-      )}
+      <div className="mt-4 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8">
+        <aside className="hidden lg:block">
+          <SearchFilterSidebar state={state} categories={categories} />
+        </aside>
 
-      {page === 1 && results.brands.length > 0 ? (
-        <section>
-          <h2 className="mb-3 text-base font-semibold">Brands</h2>
-          <div className="flex flex-wrap gap-2">
-            {results.brands.map((brand) => (
-              <Link key={brand.id} href={`/brands/${brand.slug}`} className="rounded-full border px-4 py-2 text-sm hover:bg-muted">
-                {brand.name}
-              </Link>
-            ))}
+        <div className="min-w-0 space-y-4">
+          <SearchMobileControls state={state} categories={categories} />
+
+          <div className="hidden items-center justify-between gap-4 border-b border-mp-border pb-3 lg:flex">
+            <p className="text-mp-md text-mp-text-secondary">
+              {results.total > 0 ? (
+                <>
+                  Showing <span className="font-semibold text-mp-text-primary">{from}–{to}</span> of{' '}
+                  <span className="font-semibold text-mp-text-primary">{results.total.toLocaleString('en-IN')}</span>
+                </>
+              ) : (
+                'No products'
+              )}
+            </p>
+            <div className="flex items-center gap-3">
+              <SearchSortSelect state={state} />
+              <ProductViewToggle />
+            </div>
           </div>
-        </section>
-      ) : null}
-      {page === 1 && (results.collections?.length ?? 0) > 0 ? (
-        <section>
-          <h2 className="mb-3 text-base font-semibold">Collections</h2>
-          <div className="flex flex-wrap gap-2">
-            {results.collections!.map((c) => (
-              <Link key={c.id} href={`/collections/${c.slug}`} className="rounded-full border px-4 py-2 text-sm hover:bg-muted">
-                {c.name}
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
-      {page === 1 && (results.blogs?.length ?? 0) > 0 ? (
-        <section>
-          <h2 className="mb-3 text-base font-semibold">From the blog</h2>
-          <div className="flex flex-wrap gap-2">
-            {results.blogs!.map((b) => (
-              <Link key={b.id} href={`/blog/${b.slug}`} className="rounded-full border px-4 py-2 text-sm hover:bg-muted">
-                {b.title}
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </div>
+
+          <ActiveFilterChips state={state} categoryName={categoryName} />
+
+          {results.products.length > 0 ? (
+            <section aria-label={`Products for ${shownQuery}`} className="space-y-6">
+              <SearchResultsClickTracker
+                query={shownQuery}
+                offset={offset}
+                products={results.products.map((p) => ({ id: p.id, slug: p.slug }))}
+              >
+                <ProductListing products={results.products} columns="with-sidebar" />
+              </SearchResultsClickTracker>
+              <SearchPagination page={page} totalPages={totalPages} state={state} />
+            </section>
+          ) : page > 1 && results.total > 0 ? (
+            <EmptyState
+              title="No more results"
+              description={`There are ${results.total} results for “${shownQuery}”.`}
+              actionLabel="Back to the first page"
+              actionHref={buildSearchHref(state, { page: null })}
+            />
+          ) : (
+            <ZeroResultRecovery query={query} state={state} trending={results.trending} hasFilters={filtered} />
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -218,72 +163,85 @@ async function ZeroResultRecovery({
   trending?: string[];
   hasFilters: boolean;
 }) {
-  const navRes = await discoveryApi.getNav().catch(() => null);
-  const interests = navRes?.data?.interest?.slice(0, 4) ?? [];
+  const navRes = hasFilters ? null : await discoveryApi.getNav().catch(() => null);
+  const interests = navRes?.data?.interest?.slice(0, 6) ?? [];
+  const chip =
+    'inline-flex min-h-10 items-center rounded-full border border-mp-border px-4 text-mp-md hover:bg-mp-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary';
 
   return (
     <div className="space-y-8">
       <EmptyState
-        title={`No results for “${query}”`}
+        title={hasFilters ? 'No products match these filters' : `No results for “${query}”`}
         description={
           hasFilters
-            ? 'Nothing matches with the current filters. Try removing a filter.'
-            : 'Check the spelling, try a shorter or more general word, or browse below.'
+            ? 'Try removing a filter to see more products.'
+            : 'Check the spelling, try a shorter or more general word, or explore below.'
         }
         actionLabel={hasFilters ? 'Clear filters' : 'Browse all categories'}
         actionHref={hasFilters ? buildSearchHref({ q: state.q, sort: state.sort }) : '/categories'}
       />
-      <section>
-        <h2 className="mb-4 text-lg font-semibold">Explore by age</h2>
-        <div className="flex flex-wrap gap-2">
-          {AGE_BANDS.map((age) => (
-            <Link key={age.href} href={age.href} className="rounded-full border px-4 py-2 text-sm hover:bg-muted">
-              {age.emoji} {age.label}
-            </Link>
-          ))}
-        </div>
-      </section>
-      {interests.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-lg font-semibold">Popular interests</h2>
-          <div className="flex flex-wrap gap-2">
-            {interests.map((item) => (
-              <Link
-                key={item.id}
-                href={`/explore/interest/${item.slug}`}
-                className="rounded-full border px-4 py-2 text-sm hover:bg-muted"
-              >
-                {item.emoji} {item.name}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-      {(trending?.length ?? 0) > 0 && (
-        <section>
-          <h2 className="mb-4 text-lg font-semibold">Popular searches</h2>
-          <div className="flex flex-wrap gap-2">
-            {trending!.map((t) => (
-              <Link key={t} href={buildSearchHref({}, { q: t })} className="rounded-full border px-4 py-2 text-sm hover:bg-muted">
-                {t}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      {!hasFilters ? (
+        <>
+          <section>
+            <h2 className="mb-3 text-mp-lg font-semibold">Shop by age</h2>
+            <div className="flex flex-wrap gap-2">
+              {AGE_BANDS.map((age) => (
+                <Link key={age.href} href={age.href} className={chip}>
+                  {age.emoji} {age.label}
+                </Link>
+              ))}
+            </div>
+          </section>
+          {interests.length > 0 ? (
+            <section>
+              <h2 className="mb-3 text-mp-lg font-semibold">Popular interests</h2>
+              <div className="flex flex-wrap gap-2">
+                {interests.map((item) => (
+                  <Link key={item.id} href={`/explore/interest/${item.slug}`} className={chip}>
+                    {item.emoji} {item.name}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+          {(trending?.length ?? 0) > 0 ? (
+            <section>
+              <h2 className="mb-3 text-mp-lg font-semibold">Popular searches</h2>
+              <div className="flex flex-wrap gap-2">
+                {trending!.map((t) => (
+                  <Link key={t} href={buildSearchHref({}, { q: t })} className={chip}>
+                    {t}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
 
-function ResultsSkeleton() {
+function ResultsSkeleton({ query }: { query: string }) {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading results">
-      <div className="flex gap-2">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-9 w-28 animate-pulse rounded-full bg-surface-mist motion-reduce:animate-none" />
-        ))}
+    <div aria-busy="true" aria-label="Loading results">
+      <div className="space-y-2">
+        <p className="font-display text-xl font-bold text-mp-text-primary sm:text-2xl">
+          Results for <span className="break-words">“{query}”</span>
+        </p>
+        <div className="h-4 w-24 animate-pulse rounded bg-mp-surface-muted motion-reduce:animate-none" />
       </div>
-      <ProductGridSkeleton count={8} />
+      <div className="mt-6 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8">
+        <div className="hidden space-y-3 lg:block">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="h-5 animate-pulse rounded bg-mp-surface-muted motion-reduce:animate-none" />
+          ))}
+        </div>
+        <div className="space-y-4">
+          <div className="h-12 animate-pulse rounded bg-mp-surface-muted motion-reduce:animate-none lg:h-10" />
+          <ProductGridSkeleton count={8} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -294,29 +252,20 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   return (
     <ShopContainer>
-      <div className="mb-6 space-y-4">
-        <h1 className="font-display text-2xl font-bold text-surface-ink sm:text-3xl">
-          {query ? (
-            <>
-              Results for <span className="break-words">&ldquo;{query}&rdquo;</span>
-            </>
-          ) : (
-            'Search'
-          )}
-        </h1>
-        <div className="max-w-xl">
-          <SearchBar key={query} defaultValue={query} />
-        </div>
+      <div className="pb-10 pt-4 sm:pt-6">
+        {query ? (
+          // Keyed on the full URL state so every change shows the skeleton
+          // instead of the previous page's results.
+          <Suspense key={JSON.stringify(state)} fallback={<ResultsSkeleton query={query} />}>
+            <SearchResults state={state} />
+          </Suspense>
+        ) : (
+          <div className="space-y-2 py-10 text-center">
+            <h1 className="font-display text-2xl font-bold text-mp-text-primary">Search Khilona Junction</h1>
+            <p className="text-mp-text-secondary">Type a toy, character or age in the search box above.</p>
+          </div>
+        )}
       </div>
-      {query ? (
-        // Keyed on the full URL state so every change shows the skeleton
-        // instead of the previous page's results.
-        <Suspense key={JSON.stringify(state)} fallback={<ResultsSkeleton />}>
-          <SearchResults state={state} />
-        </Suspense>
-      ) : (
-        <p className="text-muted-foreground">Enter a search term to find toys.</p>
-      )}
     </ShopContainer>
   );
 }

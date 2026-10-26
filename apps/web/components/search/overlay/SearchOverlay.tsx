@@ -9,6 +9,7 @@ import { SearchResults } from '@/components/search/overlay/SearchResults';
 import { getSearchItemId, useSearchSuggestions } from '@/hooks/use-search-suggestions';
 import { useSearchOverlay } from '@/stores/search-overlay-store';
 import { SearchLinkReplaceProvider } from '@/lib/search/search-navigation';
+import { useVisualViewportHeight } from '@/hooks/use-visual-viewport-height';
 import { cn } from '@/lib/utils';
 
 /**
@@ -87,8 +88,19 @@ export function SearchOverlay() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const s = useSearchSuggestions({ active: isOpen });
+  // Phones: suggestions lead, so fewer product shortcuts than the desktop panel.
+  const s = useSearchSuggestions({ active: isOpen, productLimit: 4 });
   const listboxId = useId();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const viewportHeight = useVisualViewportHeight(isOpen);
+  const initialQuery = useSearchOverlay((st) => st.initialQuery);
+
+  // Opened from a results page: start from that search, not a blank box.
+  // Declared after useSearchSuggestions so it runs after the hook's reset.
+  useEffect(() => {
+    if (isOpen && initialQuery) s.handleQueryChange(initialQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
   // Escape dismisses (pop the pushed entry); Enter navigates (replace it).
   const handleKeyDown = s.makeKeyDownHandler(closeOverlay, {
     onNavigate: closeForNavigation,
@@ -100,26 +112,33 @@ export function SearchOverlay() {
       <Dialog open={isOpen} onOpenChange={(next) => !next && closeOverlay()}>
         <DialogContent
           aria-modal="true"
+          aria-describedby={undefined}
           onOpenAutoFocus={(e) => e.preventDefault()}
+          // Height follows the visible viewport, so the list ends above the
+          // on-screen keyboard instead of underneath it (iOS keeps 100dvh
+          // at full height while the keyboard is up).
+          style={viewportHeight ? { height: viewportHeight, maxHeight: viewportHeight } : undefined}
           className={cn(
-            'flex max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden border-mp-border bg-mp-surface-base p-0 shadow-md',
-            'max-lg:fixed max-lg:inset-0 max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:w-full max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:rounded-none max-lg:border-0',
-            'lg:top-[10vh] lg:max-w-[900px] lg:translate-y-0',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out',
-            'data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0',
-            'data-[state=open]:slide-in-from-top-3 data-[state=closed]:slide-out-to-top-1',
-            'data-[state=open]:duration-[250ms] data-[state=closed]:duration-150',
-            '!zoom-in-0 !zoom-out-0',
+            // A screen of its own, not a box over the page: no dimmed page
+            // peeking through, no rounded card, no second header.
+            'fixed inset-x-0 top-0 flex h-[100dvh] max-h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden',
+            'rounded-none border-0 bg-mp-surface-base p-0 pt-[env(safe-area-inset-top)] shadow-none',
+            'left-0 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0',
+            'data-[state=open]:duration-150 data-[state=closed]:duration-100 motion-reduce:!animate-none',
+            '!zoom-in-100 !zoom-out-100',
             '[&>button.absolute]:hidden',
           )}
         >
           <DialogTitle className="sr-only">Search Khilona Junction</DialogTitle>
 
           <SearchInput
+            ref={inputRef}
             value={s.query}
             onChange={s.handleQueryChange}
             onKeyDown={handleKeyDown}
             onClear={() => s.handleQueryChange('')}
+            onBack={closeOverlay}
+            onSubmit={() => s.submitFreeText(closeOverlay, { onNavigate: closeForNavigation, replaceHistory: true })}
             listboxId={listboxId}
             activeDescendant={s.activeId}
             expanded
@@ -130,11 +149,19 @@ export function SearchOverlay() {
 
           <div
             id={listboxId}
-            className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6"
+            // The only scroller on screen: the page behind is locked by the
+            // dialog, and overscroll never chains to it.
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 [-webkit-overflow-scrolling:touch]"
             role="listbox"
             aria-label="Search suggestions"
+            // Dragging the list on a phone dismisses the keyboard, the way
+            // native search screens behave, so more suggestions are visible.
+            onTouchMove={() => {
+              if (document.activeElement === inputRef.current) inputRef.current?.blur();
+            }}
           >
             {!s.hasQuery ? (
+              <div className="px-3 pt-2">
               <EmptyState
                 trending={s.trending}
                 recentSearches={s.recentSearches}
@@ -145,6 +172,7 @@ export function SearchOverlay() {
                 onNavigate={closeForNavigation}
                 getItemId={getSearchItemId}
               />
+              </div>
             ) : null}
 
             {s.showResults ? (
@@ -157,6 +185,12 @@ export function SearchOverlay() {
                 }}
                 isLoading={s.isLoading}
                 correctedQuery={s.results?.correctedQuery}
+                typed={s.trimmedQuery}
+                onFill={(text) => {
+                  s.selectQuery(`${text} `);
+                  inputRef.current?.focus();
+                }}
+                layout="mobile"
               />
             ) : null}
 

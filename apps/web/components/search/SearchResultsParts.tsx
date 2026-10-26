@@ -3,10 +3,11 @@ import { ChevronLeft, ChevronRight, Info, SearchX, X } from 'lucide-react';
 import type { SearchResult } from '@/lib/api-types';
 import { buildSearchHref, type SearchParamsState } from '@/lib/search/search-url';
 import { CorrectionLink } from '@/components/search/SearchResultsClickTracker';
+import { ageLabel, priceLabel } from '@/lib/search/search-filters';
 import { cn } from '@/lib/utils';
 
 const chip =
-  'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500';
+  'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary';
 
 /**
  * What the engine did with the query, said plainly: a correction it applied
@@ -78,54 +79,42 @@ export function SearchNotices({ results, state }: { results: SearchResult; state
   );
 }
 
-/** Category chips from the result facets, plus understood-intent chips. */
-export function SearchRefinements({ results, state }: { results: SearchResult; state: SearchParamsState }) {
-  const categories = results.facets?.categories ?? [];
-  const active = state.category;
-  const activeName = categories.find((c) => c.slug === active)?.name ?? active;
-  const intent = results.intent?.labels ?? [];
-  if (!categories.length && !active && !intent.length) return null;
+/**
+ * Applied filters as removable chips, plus "Clear all". Rendered only when
+ * something is applied — never a row of every possible filter.
+ */
+export function ActiveFilterChips({ state, categoryName }: { state: SearchParamsState; categoryName?: string | null }) {
+  const chips: Array<{ key: string; label: string; href: string }> = [];
+  if (state.category) chips.push({ key: 'category', label: categoryName ?? state.category.replace(/-/g, ' '), href: buildSearchHref(state, { category: null }) });
+  const price = priceLabel(state);
+  if (price) chips.push({ key: 'price', label: price, href: buildSearchHref(state, { minPrice: null, maxPrice: null }) });
+  const age = ageLabel(state.age);
+  if (state.age) chips.push({ key: 'age', label: age ?? state.age, href: buildSearchHref(state, { age: null }) });
+  if (state.inStock === '1') chips.push({ key: 'stock', label: 'In stock', href: buildSearchHref(state, { inStock: null }) });
+  if (state.brand) chips.push({ key: 'brand', label: state.brand.replace(/-/g, ' '), href: buildSearchHref(state, { brand: null }) });
+  if (!chips.length) return null;
   return (
-    <div className="space-y-2">
-      {intent.length ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Understood:</span>
-          {intent.map((label) => (
-            <span key={label} className={cn(chip, 'border-mp-border bg-mp-surface-base text-surface-ink')}>
-              {label}
-            </span>
-          ))}
-        </p>
-      ) : null}
-      {categories.length || active ? (
-        // Horizontal scroll on phones instead of wrapping into a tall block.
-        <nav aria-label="Filter by category" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-            {active ? (
-              <li>
-                <Link
-                  href={buildSearchHref(state, { category: null })}
-                  className={cn(chip, 'border-joy-600 bg-joy-600 font-medium text-white hover:bg-joy-700')}
-                  aria-label={`Remove category filter ${activeName}`}
-                >
-                  {activeName}
-                  <X className="h-3.5 w-3.5" aria-hidden />
-                </Link>
-              </li>
-            ) : null}
-            {categories
-              .filter((c) => c.slug !== active)
-              .slice(0, 10)
-              .map((c) => (
-                <li key={c.slug}>
-                  <Link href={buildSearchHref(state, { category: c.slug })} className={cn(chip, 'border-mp-border hover:bg-muted')}>
-                    {c.name}
-                    {c.count > 0 ? <span className="text-xs text-muted-foreground">{c.count}</span> : null}
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        </nav>
+    <div className="flex flex-wrap items-center gap-2" aria-label="Applied filters" role="group">
+      {chips.map((c) => (
+        <Link
+          key={c.key}
+          href={c.href}
+          scroll={false}
+          aria-label={`Remove filter: ${c.label}`}
+          className={cn(chip, 'border-mp-border bg-mp-surface-muted font-medium capitalize text-mp-text-primary hover:border-mp-border-strong')}
+        >
+          {c.label}
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+      ))}
+      {chips.length > 1 ? (
+        <Link
+          href={buildSearchHref({ q: state.q, sort: state.sort })}
+          scroll={false}
+          className="px-1 text-mp-sm font-semibold text-joy-700 hover:underline"
+        >
+          Clear all
+        </Link>
       ) : null}
     </div>
   );
@@ -147,7 +136,7 @@ export function SearchPagination({ page, totalPages, state }: { page: number; to
       {window[0]! > 1 ? <span className="px-1 text-muted-foreground">…</span> : null}
       {window.map((p) =>
         p === page ? (
-          <span key={p} aria-current="page" className={cn(cls, 'border-joy-600 bg-joy-600 text-white')}>
+          <span key={p} aria-current="page" className={cn(cls, 'border-joy-700 bg-joy-700 text-white')}>
             {p}
           </span>
         ) : (
@@ -176,7 +165,7 @@ export function SearchUnavailable({ query }: { query: string }) {
         We couldn&rsquo;t search for &ldquo;{query}&rdquo;. Please try again in a moment, or browse by category.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
-        <Link href={buildSearchHref({ q: query })} className="inline-flex min-h-11 items-center rounded-button bg-joy-600 px-4 text-sm font-semibold text-white hover:bg-joy-700">
+        <Link href={buildSearchHref({ q: query })} className="inline-flex min-h-11 items-center rounded-button bg-joy-700 px-4 text-sm font-semibold text-white hover:bg-joy-800">
           Try again
         </Link>
         <Link href="/categories" className="inline-flex min-h-11 items-center rounded-button border border-mp-border px-4 text-sm font-semibold hover:bg-muted">

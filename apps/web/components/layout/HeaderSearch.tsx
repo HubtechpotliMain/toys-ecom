@@ -17,11 +17,13 @@ interface HeaderSearchProps {
  */
 export function HeaderSearch({ className }: HeaderSearchProps) {
   const open = useSearchOverlay((s) => s.open);
+  // On a results page the box shows that search, like a real field would.
+  const currentQuery = useSearchOverlay((s) => s.currentQuery);
 
   return (
     <button
       type="button"
-      onClick={open}
+      onClick={() => open()}
       className={cn(
         // h-mp-10 (24px) previously made the site's primary conversion/search
         // entry point barely taller than its own icon — h-11 (44px) matches
@@ -33,10 +35,14 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary',
         className,
       )}
-      aria-label="Search toys, brands, characters & more"
+      aria-label={currentQuery ? `Search: ${currentQuery}. Edit search` : 'Search toys, brands, characters & more'}
     >
       <Search className="ml-4 h-[18px] w-[18px] shrink-0 text-mp-text-tertiary" aria-hidden />
-      <span className="truncate px-3 text-mp-lg text-mp-text-tertiary">{SEARCH_INPUT_PLACEHOLDER}</span>
+      {currentQuery ? (
+        <span className="truncate px-3 text-mp-lg text-mp-text-primary">{currentQuery}</span>
+      ) : (
+        <span className="truncate px-3 text-mp-lg text-mp-text-tertiary">{SEARCH_INPUT_PLACEHOLDER}</span>
+      )}
     </button>
   );
 }

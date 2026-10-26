@@ -1,10 +1,8 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
-import { Search, X, Mic } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 import { SEARCH_INPUT_PLACEHOLDER } from '@/lib/search/search-constants';
-import { headerEaseOut, headerMotion } from '@/lib/header-motion';
 import { cn } from '@/lib/utils';
 
 interface SearchInputProps {
@@ -12,79 +10,101 @@ interface SearchInputProps {
   onChange: (value: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onClear: () => void;
+  /** Back arrow — leaves search mode the way the system Back button does. */
+  onBack?: () => void;
+  /** Enter on the phone keyboard's "Search" key when nothing is highlighted. */
+  onSubmit?: () => void;
   /** Combobox wiring: the listbox this input controls and its highlighted option. */
   listboxId?: string;
   activeDescendant?: string | null;
   expanded?: boolean;
 }
 
-export function SearchInput({ value, onChange, onKeyDown, onClear, listboxId, activeDescendant, expanded }: SearchInputProps) {
+/**
+ * Search-mode header for phones: ← back · input · clear.
+ *
+ * `type="text"` with `inputMode="search"`, not `type="search"`: browsers draw
+ * their own ✕ inside search inputs, which sat next to ours — two clear
+ * buttons. The keyboard still shows a "Search" key via `enterKeyHint`.
+ */
+export const SearchInput = forwardRef<HTMLInputElement | null, SearchInputProps>(function SearchInput(
+  { value, onChange, onKeyDown, onClear, onBack, onSubmit, listboxId, activeDescendant, expanded },
+  ref,
+) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const reducedMotion = useReducedMotion();
+  useImperativeHandle(ref, () => inputRef.current as HTMLInputElement, []);
 
   useEffect(() => {
-    const t = requestAnimationFrame(() => inputRef.current?.focus());
+    // One frame after mount so iOS treats it as part of the opening tap and
+    // raises the keyboard.
+    const t = requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(t);
   }, []);
 
   return (
-    <div className="border-b border-mp-border px-mp-9 pb-mp-9 pt-mp-9">
-      <motion.div
-        initial={reducedMotion ? false : { opacity: 0.9 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: headerMotion.swift, ease: headerEaseOut }}
-        className="relative"
+    <div className="flex items-center gap-1 border-b border-mp-border bg-mp-surface-base px-2 py-2">
+      {onBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Close search"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-mp-text-primary hover:bg-mp-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden />
+        </button>
+      ) : null}
+      <form
+        role="search"
+        className="relative min-w-0 flex-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit?.();
+        }}
       >
         <Search
-          className="pointer-events-none absolute left-mp-9 top-1/2 h-4 w-4 -translate-y-1/2 text-mp-text-tertiary"
+          className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-mp-text-tertiary"
           aria-hidden
         />
         <input
           ref={inputRef}
-          type="search"
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder={SEARCH_INPUT_PLACEHOLDER}
-          aria-label="Search products, brands, and collections"
+          aria-label="Search toys, brands and categories"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={expanded ?? false}
           aria-controls={listboxId}
           aria-activedescendant={activeDescendant ?? undefined}
-          enterKeyHint="search"
           autoComplete="off"
           autoCorrect="off"
+          autoCapitalize="none"
           spellCheck={false}
+          maxLength={200}
           className={cn(
-            'h-11 w-full rounded-mp-sm border border-mp-border bg-mp-surface-base pl-mp-11 pr-24',
-            'text-mp-xl text-mp-text-primary placeholder:text-mp-text-tertiary',
-            'transition-[border-color,box-shadow] duration-mp-instant',
-            'focus:border-mp-brand-primary focus:outline-none focus:ring-2 focus:ring-mp-brand-primary',
+            // 16px text: anything smaller makes iOS Safari zoom the page on focus.
+            'h-11 w-full rounded-full border border-mp-border bg-mp-surface-muted pl-10 pr-11 text-base text-mp-text-primary',
+            'placeholder:text-mp-text-tertiary focus:border-mp-brand-primary focus:bg-mp-surface-base focus:outline-none focus:ring-2 focus:ring-mp-brand-primary',
           )}
         />
-        <div className="absolute right-mp-4 top-1/2 flex -translate-y-1/2 items-center gap-mp-2">
-          {value ? (
-            <button
-              type="button"
-              onClick={onClear}
-              aria-label="Clear search"
-              className="flex h-8 w-8 items-center justify-center rounded-mp-xs text-mp-text-tertiary transition-colors hover:bg-mp-surface-muted hover:text-mp-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
+        {value ? (
           <button
             type="button"
-            disabled
-            aria-label="Voice search — coming soon"
-            title="Voice search — coming soon"
-            className="flex h-8 w-8 items-center justify-center rounded-mp-xs text-mp-text-tertiary/50"
+            onClick={() => {
+              onClear();
+              inputRef.current?.focus();
+            }}
+            aria-label="Clear search"
+            className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-mp-text-tertiary hover:bg-mp-surface-muted hover:text-mp-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary"
           >
-            <Mic className="h-4 w-4" aria-hidden />
+            <X className="h-[18px] w-[18px]" aria-hidden />
           </button>
-        </div>
-      </motion.div>
+        ) : null}
+      </form>
     </div>
   );
-}
+});

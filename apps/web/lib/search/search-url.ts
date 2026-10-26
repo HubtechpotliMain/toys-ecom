@@ -3,7 +3,7 @@
  * page — so it can be shared, bookmarked and walked with Back/Forward. Every
  * link on the page is built here, so changing one control keeps the others.
  */
-export const SEARCH_PARAM_KEYS = ['q', 'sort', 'brand', 'category', 'minPrice', 'maxPrice', 'inStock', 'page', 'exact'] as const;
+export const SEARCH_PARAM_KEYS = ['q', 'sort', 'brand', 'category', 'age', 'minPrice', 'maxPrice', 'inStock', 'page', 'exact'] as const;
 export type SearchParamKey = (typeof SEARCH_PARAM_KEYS)[number];
 export type SearchParamsState = Partial<Record<SearchParamKey, string>>;
 

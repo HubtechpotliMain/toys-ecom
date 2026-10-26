@@ -27,7 +27,10 @@ const linkProps: Array<Record<string, unknown>> = [];
 
 const close = vi.fn();
 vi.mock('@/stores/search-overlay-store', () => ({
-  useSearchOverlay: () => ({ isOpen: true, close, open: vi.fn() }),
+  useSearchOverlay: (selector?: (s: Record<string, unknown>) => unknown) => {
+    const state = { isOpen: true, close, open: vi.fn(), initialQuery: '', currentQuery: '', setCurrentQuery: vi.fn() };
+    return selector ? selector(state) : state;
+  },
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, replace: routerReplace }),

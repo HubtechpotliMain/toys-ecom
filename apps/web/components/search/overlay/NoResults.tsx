@@ -37,7 +37,7 @@ export function NoResults({ query, trending, activeId, onSelectQuery, getItemId,
           href={searchHref(query)}
           replace={replace}
           onClick={onNavigate}
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-button bg-joy-600 px-4 text-sm font-semibold text-white hover:bg-joy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-button bg-joy-700 px-4 text-sm font-semibold text-white hover:bg-joy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 focus-visible:ring-offset-2"
         >
           <Search className="h-4 w-4" aria-hidden />
           Search for &ldquo;{query}&rdquo;

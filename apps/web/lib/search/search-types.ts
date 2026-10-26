@@ -12,7 +12,8 @@ export type SearchItemType =
   | 'history'
   | 'passion'
   | 'age'
-  | 'recent-product';
+  | 'recent-product'
+  | 'view-all';
 
 export interface SearchNavItem {
   id: string;
@@ -22,6 +23,12 @@ export interface SearchNavItem {
   subtitle?: string;
   product?: SearchView | CardView;
   badge?: 'new' | 'bestseller';
+  /** "in Remote Control (RC)" — a query suggestion narrowed to one category. */
+  scope?: string;
+  /** Small image for a suggestion row (a matching product's thumbnail). */
+  thumbnailUrl?: string | null;
+  /** Text the ↖ "fill" button puts in the box without searching. */
+  fillText?: string;
   /** What kind of suggestion this was, for search analytics. */
   suggestionType?: 'product' | 'query' | 'category' | 'brand' | 'recent' | 'trending' | 'correction';
 }

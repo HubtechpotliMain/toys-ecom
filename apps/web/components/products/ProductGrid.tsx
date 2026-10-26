@@ -8,7 +8,14 @@ interface ProductGridProps {
   variant?: 'boarding' | 'catalog';
   /** `grid` (default) = 2/3/4-col tiles. `list` = single-column info-dense rows. */
   layout?: 'grid' | 'list';
+  /** `with-sidebar`: the grid shares the row with a filter column (search), so 3 columns until xl. */
+  columns?: 'default' | 'with-sidebar';
 }
+
+const GRID_COLUMNS = {
+  default: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+  'with-sidebar': 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4',
+} as const;
 
 /**
  * Play Stage grid: mobile 2 · tablet 3 · desktop 4
@@ -17,7 +24,7 @@ interface ProductGridProps {
  * same data adapter, same wishlist/cart logic — only the container + card
  * `variant` change.
  */
-export function ProductGrid({ products, variant = 'catalog', layout = 'grid' }: ProductGridProps) {
+export function ProductGrid({ products, variant = 'catalog', layout = 'grid', columns = 'default' }: ProductGridProps) {
   if (!products?.length) {
     return null;
   }
@@ -40,7 +47,7 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid' }: 
   }
 
   return (
-    <div className="grid grid-cols-2 items-stretch gap-1.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+    <div className={`grid ${GRID_COLUMNS[columns]} items-stretch gap-1.5 sm:gap-3 lg:gap-4`}>
       {products.map((product, i) => (
         <ProductCard
           key={product.id}

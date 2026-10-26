@@ -400,6 +400,8 @@ export interface SearchFilters {
   offset?: number;
   /** Category or subcategory slug (the results page's category facet). */
   category?: string;
+  /** Age band slug (`3-5-years`), resolved server-side from the age dimension. */
+  age?: string;
   /** 1-based page number. */
   page?: number;
   /** "Search instead for …": never auto-correct. */

@@ -7,6 +7,7 @@ import { useProductView } from '@/hooks/use-product-view';
 interface ProductListingProps {
   products: SearchView[];
   variant?: 'boarding' | 'catalog';
+  columns?: 'default' | 'with-sidebar';
 }
 
 /**
@@ -16,7 +17,7 @@ interface ProductListingProps {
  * stays a plain server-renderable component for callers that don't need
  * the toggle (homepage rails, recommendations, etc.).
  */
-export function ProductListing({ products, variant = 'catalog' }: ProductListingProps) {
+export function ProductListing({ products, variant = 'catalog', columns }: ProductListingProps) {
   const { view } = useProductView();
-  return <ProductGrid products={products} variant={variant} layout={view} />;
+  return <ProductGrid products={products} variant={variant} layout={view} columns={columns} />;
 }

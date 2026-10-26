@@ -8,6 +8,7 @@ import { SearchResults } from '@/components/search/overlay/SearchResults';
 import { getSearchItemId, useSearchSuggestions } from '@/hooks/use-search-suggestions';
 import { SEARCH_INPUT_PLACEHOLDER } from '@/lib/search/search-constants';
 import { cn } from '@/lib/utils';
+import { useSearchOverlay } from '@/stores/search-overlay-store';
 
 /**
  * Desktop header search — a REAL input with its suggestions anchored directly
@@ -30,7 +31,20 @@ export function HeaderSearchInline({ className }: { className?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
-  const s = useSearchSuggestions({ active: false });
+  const s = useSearchSuggestions({ active: false, productLimit: 5 });
+
+  // On a results page the field shows that search (Flipkart/Amazon) so it can
+  // be refined in place: displayed while closed, adopted as the real query on
+  // focus. Once open, the field shows exactly what the shopper typed.
+  const currentQuery = useSearchOverlay((st) => st.currentQuery);
+  // The results query the shopper explicitly cleared with ✕ — not shown again
+  // until they are on a different search.
+  const [clearedFor, setClearedFor] = useState<string | null>(null);
+  // Mirrors clearedFor for the focus handler, which runs in the same tick as
+  // the ✕ click — before the state update has re-rendered.
+  const clearedRef = useRef<string | null>(null);
+  const shownCurrent = clearedFor === currentQuery ? '' : currentQuery;
+  const displayValue = isOpen ? s.query : s.query || shownCurrent;
 
   const close = useCallback(() => setIsOpen(false), []);
 
@@ -38,9 +52,12 @@ export function HeaderSearchInline({ className }: { className?: string }) {
     // Pull in anything searched since the panel was last shown (another tab,
     // the /search page) so "Recent" is never stale.
     s.refreshRecents();
+    // Focusing a field that shows the current results' query makes it real,
+    // with its suggestions, instead of an empty box.
+    if (!isOpen && !s.query && shownCurrent && clearedRef.current !== currentQuery) s.handleQueryChange(shownCurrent);
     setIsOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.refreshRecents]);
+  }, [s.refreshRecents, s.query, isOpen, shownCurrent, currentQuery]);
 
   const dismissAndBlur = useCallback(() => {
     setIsOpen(false);
@@ -100,7 +117,7 @@ export function HeaderSearchInline({ className }: { className?: string }) {
         <input
           ref={inputRef}
           type="text"
-          value={s.query}
+          value={displayValue}
           onChange={(e) => {
             s.handleQueryChange(e.target.value);
             openPanel();
@@ -127,10 +144,12 @@ export function HeaderSearchInline({ className }: { className?: string }) {
             'focus:border-mp-brand-primary focus:outline-none focus:ring-2 focus:ring-mp-brand-primary',
           )}
         />
-        {s.query ? (
+        {displayValue ? (
           <button
             type="button"
             onClick={() => {
+              clearedRef.current = currentQuery;
+              setClearedFor(currentQuery);
               s.handleQueryChange('');
               inputRef.current?.focus();
             }}
@@ -151,9 +170,12 @@ export function HeaderSearchInline({ className }: { className?: string }) {
           role="listbox"
           aria-label="Search suggestions"
           className={cn(
-            'absolute left-0 right-0 top-[calc(100%+8px)] z-dropdown',
-            'max-h-[min(70vh,640px)] overflow-y-auto overscroll-contain',
-            'rounded-mp-sm border border-mp-border bg-mp-surface-base p-4 shadow-md',
+            // Anchored to the field's left edge; at least wide enough for the
+            // searches | products columns, never wider than the window.
+            'absolute left-0 top-[calc(100%+6px)] z-dropdown w-[min(max(100%,660px),calc(100vw-2rem))]',
+            'max-h-[min(70vh,560px)] overflow-y-auto overscroll-contain',
+            'rounded-mp-sm border border-mp-border bg-mp-surface-base shadow-md',
+            s.hasQuery ? 'p-2' : 'p-4',
           )}
         >
           {!s.hasQuery ? (
@@ -179,6 +201,8 @@ export function HeaderSearchInline({ className }: { className?: string }) {
               }}
               isLoading={s.isLoading}
               correctedQuery={s.results?.correctedQuery}
+              typed={s.trimmedQuery}
+              layout="desktop"
             />
           ) : null}
 
