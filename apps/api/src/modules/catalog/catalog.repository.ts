@@ -737,19 +737,38 @@ export class CatalogRepository {
    * for); `boost` still only affects Meili ranking.
    */
   private textSearchCond(q: string) {
-    const pattern = `%${q}%`;
-    return sql`(
-      ${ilike(products.name, pattern)}
-      or exists (
-        select 1 from ${productSearchMeta} psm
-        where psm.product_id = ${products.id}
-          and (
-            psm.keywords::text ilike ${pattern}
-            or psm.synonyms::text ilike ${pattern}
-            or psm.hidden_keywords::text ilike ${pattern}
-          )
-      )
-    )`;
+    // Every word must match somewhere — name, admin keywords/synonyms, or the
+    // product's category/subcategory name — rather than the whole phrase
+    // having to appear verbatim in the name. Matching the phrase is why
+    // "rc cars" (name "RC Car"), "board games" (a subcategory) and "outdoor"
+    // (a category) were three of the most frequent zero-result searches.
+    // A trailing "s" is dropped so plural and singular find each other.
+    const words = q
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => w.replace(/[%_\\]/g, ''))
+      .filter(Boolean)
+      .slice(0, 6)
+      .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+    if (!words.length) return sql`true`;
+    const perWord = words.map((w) => {
+      const pattern = `%${w}%`;
+      return sql`(
+        ${ilike(products.name, pattern)}
+        or exists (
+          select 1 from ${productSearchMeta} psm
+          where psm.product_id = ${products.id}
+            and (
+              psm.keywords::text ilike ${pattern}
+              or psm.synonyms::text ilike ${pattern}
+              or psm.hidden_keywords::text ilike ${pattern}
+            )
+        )
+        or exists (select 1 from ${categories} c where c.id = ${products.categoryId} and c.name ilike ${pattern})
+        or exists (select 1 from ${subcategories} s where s.id = ${products.subcategoryId} and s.name ilike ${pattern})
+      )`;
+    });
+    return sql`(${sql.join(perWord, sql` and `)})`;
   }
 
   countProducts(filters: {

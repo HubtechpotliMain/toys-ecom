@@ -1,15 +1,29 @@
-export const SEARCH_INDEXES = {
-  products: 'products',
-  categories: 'categories',
-  brands: 'brands',
-  collections: 'collections',
-  blogs: 'blogs',
-} as const;
+/**
+ * Optional prefix for every index uid, so several environments (staging,
+ * production, an offline relevance evaluation) can share one Meilisearch
+ * instance without reading or replacing each other's indexes. Read once at
+ * load; letters, digits, `_` and `-` only.
+ */
+const INDEX_PREFIX = (process.env['MEILISEARCH_INDEX_PREFIX'] ?? '').replace(/[^A-Za-z0-9_-]/g, '');
 
-export type SearchIndexName = (typeof SEARCH_INDEXES)[keyof typeof SEARCH_INDEXES];
+const LOGICAL_INDEXES = ['products', 'categories', 'brands', 'collections', 'blogs'] as const;
+export type LogicalIndex = (typeof LOGICAL_INDEXES)[number];
+export const LOGICAL_INDEX_NAMES: readonly LogicalIndex[] = LOGICAL_INDEXES;
+
+export const SEARCH_INDEXES = Object.fromEntries(
+  LOGICAL_INDEXES.map((name) => [name, `${INDEX_PREFIX}${name}`]),
+) as { readonly [K in LogicalIndex]: string };
+
+export type SearchIndexName = string;
+
+/** Index settings by logical name ("products"), whatever the prefix. */
+export function logicalIndexName(uid: string): LogicalIndex {
+  const bare = INDEX_PREFIX && uid.startsWith(INDEX_PREFIX) ? uid.slice(INDEX_PREFIX.length) : uid;
+  return (LOGICAL_INDEXES as readonly string[]).includes(bare) ? (bare as LogicalIndex) : 'products';
+}
 
 export const INDEX_CONFIG: Record<
-  SearchIndexName,
+  LogicalIndex,
   {
     searchableAttributes: string[];
     filterableAttributes: string[];
@@ -18,29 +32,42 @@ export const INDEX_CONFIG: Record<
     rankingRules?: string[];
     /** Fields returned in hits. Hits are used only for their id, so this stays minimal. */
     displayedAttributes?: string[];
+    /** Words that never get typo tolerance on this index (model codes). */
+    typoDisabledAttributes?: string[];
   }
 > = {
   products: {
+    // Order is relevance: Meili's `attribute` rule ranks a match in an earlier
+    // attribute above one in a later attribute. A product NAMED "puzzle" beats
+    // one whose subcategory is puzzles, which beats one that merely lists
+    // "puzzle" among thirty admin keywords, which beats a description mention.
+    // Subcategory and category names were not searchable at all before, which
+    // is why "board games" (a subcategory) and "outdoor" (a category) were
+    // among the most frequent zero-result queries in production.
     searchableAttributes: [
       'name',
-      'description',
-      'brandName',
+      'subcategoryName',
       'categoryName',
-      'shortDescription',
-      'keywords',
       'synonyms',
+      'keywords',
+      'brandName',
       'hiddenKeywords',
+      'shortDescription',
+      'skus',
+      'description',
     ],
     filterableAttributes: [
       'isActive',
       'categoryId',
+      'categorySlug',
+      'subcategoryId',
+      'subcategorySlug',
       'brandId',
+      'brandSlug',
       'basePrice',
       'compareAtPrice',
       'ageMin',
       'ageMax',
-      'brandSlug',
-      'categorySlug',
       'dimensionSlugs',
       'inStock',
       'isFeatured',
@@ -57,12 +84,11 @@ export const INDEX_CONFIG: Record<
       'reviewCount',
       'boost',
     ],
-    // `boost` was indexed as both filterable and sortable and populated at
-    // index time, but no rankingRules were ever set — so Meili applied its
-    // defaults and boost ranked nothing at all. Relevance tuning was instead
-    // being done in JavaScript after the fact, which is the wrong layer for it.
-    // Appending boost after the defaults keeps textual relevance primary and
-    // uses boost to break ties, which is what a merchandising weight is for.
+    // Textual relevance first (Meili's defaults, in their default order), then
+    // three tie-breakers, weakest last: a product that can ship today, the
+    // admin's merchandising boost, then measured popularity. None of them can
+    // lift a weaker text match above a stronger one — they only order products
+    // the query matched equally well.
     rankingRules: [
       'words',
       'typo',
@@ -70,12 +96,15 @@ export const INDEX_CONFIG: Record<
       'attribute',
       'sort',
       'exactness',
+      'stockRank:desc',
       'boost:desc',
+      'popularityScore:desc',
     ],
     // Product hits are used only for their id — every displayed field is
     // re-read from Postgres — so there is no reason to ship the full indexed
     // document, including the untruncated description, back over the wire.
     displayedAttributes: ['id'],
+    typoDisabledAttributes: ['skus'],
   },
   categories: {
     searchableAttributes: ['name', 'description'],
@@ -128,6 +157,8 @@ export interface SearchFilters {
    *  work on the search page too. Resolved against the indexed `brandSlug`
    *  filterable attribute (already present in INDEX_CONFIG.products). */
   brandSlug?: string;
+  /** `?category=<slug>` — the category facet on the search results page. */
+  categorySlug?: string;
   collectionId?: string;
   minPrice?: number;
   maxPrice?: number;

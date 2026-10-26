@@ -1,40 +1,60 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CornerDownLeft, Package, Search } from 'lucide-react';
+import { CornerDownLeft, Loader2, Package, Search, ShoppingBag, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@repo/ui/dialog';
 import { cn } from '@repo/ui/utils';
 import { flattenNavigation } from '@/lib/navigation';
 import { useAdminAuthStore } from '@/lib/auth-store';
+import { useAdminPermissions } from '@/lib/permissions';
+import { recordSearchesFor, useRecordSearch, type RecordKind } from '@/components/command-palette-search';
 
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-const MAX_RESULTS = 14;
+const MAX_PAGES = 14;
+const KIND_ICON: Record<RecordKind, typeof Package> = { product: Package, order: ShoppingBag, customer: Users };
+const LIST_HREF: Record<RecordKind, string> = { product: '/products', order: '/orders', customer: '/customers' };
 
+type Option = {
+  id: string;
+  href: string;
+  group: string;
+  title: string;
+  subtitle?: string;
+  icon: typeof Package;
+};
+
+/**
+ * Global admin search (Ctrl/Cmd+K): pages the admin can open, plus live
+ * product, order and customer records. Record search runs only for the
+ * resources this admin holds the read permission for, and every endpoint
+ * enforces that permission again on the server.
+ */
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<HTMLUListElement | null>(null);
+  const listboxId = useId();
   const profile = useAdminAuthStore((s) => s.profile);
   const permissions = useMemo(() => profile?.permissions ?? [], [profile]);
   const role = profile?.role;
+  const { can } = useAdminPermissions();
 
-  const navItems = useMemo(
-    () => flattenNavigation(permissions, role),
-    [permissions, role],
-  );
+  const navItems = useMemo(() => flattenNavigation(permissions, role), [permissions, role]);
+  const recordKinds = useMemo(() => recordSearchesFor(can), [can]);
+  const recordGroups = useRecordSearch(query, open, recordKinds);
 
-  const filtered = useMemo(() => {
+  const pages = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return navItems.slice(0, MAX_RESULTS);
+    if (!q) return navItems.slice(0, MAX_PAGES);
     // Title matches rank above group/path matches so "orders" lands on Orders
     // rather than on the first route that merely contains the word.
-    const scored = navItems
+    return navItems
       .map((item) => {
         const title = item.title.toLowerCase();
         if (title === q) return { item, score: 0 };
@@ -45,23 +65,50 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         return null;
       })
       .filter((v): v is { item: (typeof navItems)[number]; score: number } => v !== null)
-      .sort((a, b) => a.score - b.score);
-    return scored.slice(0, MAX_RESULTS).map((s) => s.item);
+      .sort((a, b) => a.score - b.score)
+      .slice(0, MAX_PAGES)
+      .map((s) => s.item);
   }, [navItems, query]);
 
-  const productSearchHref = useMemo(() => {
+  /** Everything selectable, in display order, so arrow keys need no offset maths. */
+  const sections = useMemo(() => {
     const q = query.trim();
-    if (q.length < 2) return null;
-    return `/products?q=${encodeURIComponent(q)}`;
-  }, [query]);
+    const out: Array<{ label: string; status?: string; options: Option[] }> = [];
+    for (const g of recordGroups) {
+      const options: Option[] = g.items.map((r) => ({
+        id: r.key,
+        href: r.href,
+        group: g.label,
+        title: r.title,
+        subtitle: r.subtitle,
+        icon: KIND_ICON[r.kind],
+      }));
+      if (g.status === 'ready' && g.items.length) {
+        options.push({
+          id: `all-${g.kind}`,
+          href: `${LIST_HREF[g.kind]}?q=${encodeURIComponent(q)}`,
+          group: g.label,
+          title: `All ${g.label.toLowerCase()} matching “${q}”`,
+          icon: Search,
+        });
+      }
+      out.push({ label: g.label, status: g.status, options });
+    }
+    out.push({
+      label: 'Pages',
+      options: pages.map((item) => ({
+        id: `page-${item.groupId}-${item.href}`,
+        href: item.href,
+        group: item.group,
+        title: item.title,
+        icon: item.icon,
+      })),
+    });
+    return out;
+  }, [pages, query, recordGroups]);
 
-  /** Flat list of everything selectable, so arrow keys need no offset maths. */
-  const options = useMemo(() => {
-    const list: Array<{ key: string; href: string }> = [];
-    if (productSearchHref) list.push({ key: 'product-search', href: productSearchHref });
-    for (const item of filtered) list.push({ key: `${item.groupId}-${item.href}`, href: item.href });
-    return list;
-  }, [filtered, productSearchHref]);
+  const options = useMemo(() => sections.flatMap((s) => s.options), [sections]);
+  const active = options[Math.min(activeIndex, options.length - 1)];
 
   const go = useCallback(
     (href: string) => {
@@ -76,112 +123,114 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     setActiveIndex(0);
   }, [query, open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!options.length) return;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((i) => (i + 1) % options.length);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((i) => (i - 1 + options.length) % options.length);
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        const target = options[activeIndex];
-        if (target) go(target.href);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, options, activeIndex, go]);
-
   // Keep the highlighted row inside the scroll viewport.
   useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
-    el?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex]);
+    if (!active) return;
+    document.getElementById(`${listboxId}-${active.id}`)?.scrollIntoView({ block: 'nearest' });
+  }, [active, listboxId]);
 
-  const offset = productSearchHref ? 1 : 0;
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (!options.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % options.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((i) => (i - 1 + options.length) % options.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active) go(active.href);
+    }
+    // Escape is handled by the dialog.
+  };
+
+  const loading = recordGroups.some((g) => g.status === 'loading');
+  let index = -1;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <DialogTitle className="sr-only">Command palette</DialogTitle>
+        <DialogTitle className="sr-only">Search the admin</DialogTitle>
         <div className="flex items-center gap-2.5 border-b border-black/[0.06] px-4">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          {loading ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          )}
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a page, or search products…"
-            aria-label="Search pages and products"
+            onKeyDown={onKeyDown}
+            placeholder="Search products, orders, customers, or jump to a page…"
+            aria-label="Search products, orders, customers and pages"
+            role="combobox"
+            aria-expanded
+            aria-controls={listboxId}
+            aria-activedescendant={active ? `${listboxId}-${active.id}` : undefined}
+            aria-autocomplete="list"
+            maxLength={100}
             className="h-14 flex-1 border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
           <kbd className="rounded border border-black/[0.08] bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
             ESC
           </kbd>
         </div>
+        <p className="sr-only" role="status" aria-live="polite">
+          {loading ? 'Searching' : `${options.length} results`}
+        </p>
 
-        <ul ref={listRef} className="kj-scroll max-h-[22rem] overflow-y-auto p-2">
-          {productSearchHref && (
-            <li>
-              <button
-                type="button"
-                data-active={activeIndex === 0}
-                onClick={() => go(productSearchHref)}
-                onMouseEnter={() => setActiveIndex(0)}
-                className={cn(
-                  'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
-                  activeIndex === 0 ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
-                )}
-              >
-                <Package className="h-4 w-4 shrink-0 opacity-70" />
-                <span className="truncate">
-                  Search products for{' '}
-                  <span className="font-semibold">&ldquo;{query.trim()}&rdquo;</span>
-                </span>
-                <CornerDownLeft className="ml-auto h-3.5 w-3.5 shrink-0 opacity-50" />
-              </button>
+        <ul ref={listRef} id={listboxId} role="listbox" aria-label="Results" className="kj-scroll max-h-[24rem] overflow-y-auto p-2">
+          {sections.map((section) => (
+            <li key={section.label} role="presentation" className="mb-1">
+              <div className="flex items-center justify-between px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>{section.label}</span>
+                {section.status === 'loading' ? <span className="normal-case">Searching…</span> : null}
+                {section.status === 'error' ? <span className="normal-case text-destructive">Couldn’t load</span> : null}
+                {section.status === 'forbidden' ? <span className="normal-case">No access</span> : null}
+                {section.status === 'ready' && !section.options.length ? <span className="normal-case">No matches</span> : null}
+              </div>
+              <ul role="group" aria-label={section.label}>
+                {section.options.map((opt) => {
+                  index += 1;
+                  const i = index;
+                  const isActive = active?.id === opt.id;
+                  const Icon = opt.icon;
+                  return (
+                    <li
+                      key={opt.id}
+                      id={`${listboxId}-${opt.id}`}
+                      role="option"
+                      aria-selected={isActive}
+                      onClick={() => go(opt.href)}
+                      onMouseEnter={() => setActiveIndex(i)}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
+                        isActive ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{opt.title}</span>
+                        {opt.subtitle ? (
+                          <span className={cn('block truncate text-xs', isActive ? 'opacity-80' : 'text-muted-foreground')}>
+                            {opt.subtitle}
+                          </span>
+                        ) : null}
+                      </span>
+                      {isActive ? <CornerDownLeft className="ml-auto h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden /> : null}
+                    </li>
+                  );
+                })}
+              </ul>
             </li>
-          )}
-
-          {filtered.map((item, i) => {
-            const index = i + offset;
-            const active = activeIndex === index;
-            const Icon = item.icon;
-            return (
-              <li key={`${item.groupId}-${item.href}`}>
-                <button
-                  type="button"
-                  data-active={active}
-                  onClick={() => go(item.href)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  className={cn(
-                    'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
-                    active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0 opacity-70" />
-                  <span className="truncate font-medium">{item.title}</span>
-                  <span
-                    className={cn(
-                      'ml-auto shrink-0 truncate text-xs',
-                      active ? 'opacity-75' : 'text-muted-foreground',
-                    )}
-                  >
-                    {item.group}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-
-          {!options.length && (
-            <li className="px-3 py-8 text-center text-sm text-muted-foreground">
-              No matching pages.
+          ))}
+          {!options.length && !loading ? (
+            <li role="presentation" className="px-3 py-8 text-center text-sm text-muted-foreground">
+              Nothing matches “{query.trim()}”.
             </li>
-          )}
+          ) : null}
         </ul>
 
         <div className="flex items-center gap-4 border-t border-black/[0.06] bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground">
@@ -191,6 +240,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           </span>
           <span>
             <kbd className="rounded border border-black/[0.08] bg-card px-1 py-0.5">↵</kbd> open
+          </span>
+          <span>
+            <kbd className="rounded border border-black/[0.08] bg-card px-1 py-0.5">Ctrl</kbd>{' '}
+            <kbd className="rounded border border-black/[0.08] bg-card px-1 py-0.5">K</kbd> toggle
           </span>
         </div>
       </DialogContent>

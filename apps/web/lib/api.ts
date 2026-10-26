@@ -36,6 +36,8 @@ import type {
   SavedCartItem,
   UserProfile,
   SearchResult,
+  AutocompleteResult,
+  SearchEventPayload,
   SearchFilters,
   SearchSuggestion,
   DiscoveryNavTree,
@@ -138,13 +140,23 @@ export const searchApi = {
       params: { q, ...filters } as Record<string, string | number | boolean | undefined>,
     }),
 
+  /** Header dropdown. Not logged as a search; abortable. */
+  autocomplete: (q: string, signal?: AbortSignal) =>
+    apiFetch<AutocompleteResult>('/search/autocomplete', { params: { q }, signal }),
+
+  /** Search funnel analytics. Fire-and-forget; survives navigation (keepalive). */
+  event: (payload: SearchEventPayload) =>
+    apiFetch<{ tracked: boolean }>('/search/events', { method: 'POST', body: payload, keepalive: true }).catch(
+      () => null,
+    ),
+
   suggestions: (q: string, limit = 8) =>
     apiFetch<{ suggestions: SearchSuggestion[]; trending: string[] }>('/search/suggestions', {
       params: { q, limit },
     }),
 
   trending: (limit = 10) =>
-    apiFetch<Array<{ query: string; count?: number }>>('/search/trending', { params: { limit } }),
+    apiFetch<{ trending: string[] }>('/search/trending', { params: { limit } }),
 
   trackClick: (query: string) =>
     apiFetch<null>('/search/click', { method: 'POST', body: { query } }),

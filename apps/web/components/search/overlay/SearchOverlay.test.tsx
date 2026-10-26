@@ -63,23 +63,30 @@ vi.mock('@/components/search/overlay/SearchInput', () => ({
 }));
 vi.mock('@/lib/api', () => ({
   searchApi: {
-    search: vi.fn().mockResolvedValue({
+    autocomplete: vi.fn(async () => ({
       data: {
+        query: 'fire',
+        correctedQuery: null,
+        didYouMean: null,
+        queries: [],
+        categories: [],
+        brands: [],
         products: [
           {
             id: 'p1',
-            slug: 'lego-city-fire-truck',
-            name: 'LEGO City Fire Truck',
+            slug: 'city-fire-truck',
+            name: 'City Fire Truck',
             pricing: { sellingPrice: '1299', mrp: '1499' },
             thumbnailUrl: null,
           },
         ],
-        categories: [],
-        brands: [],
-        suggestions: [],
-        trending: [],
+        total: 1,
+        engine: 'meilisearch',
+        degraded: false,
       },
-    }),
+    })),
+    trending: vi.fn(async () => ({ data: { trending: [] } })),
+    event: vi.fn(async () => null),
   },
 }));
 
@@ -133,6 +140,10 @@ describe('SearchOverlay result navigation', () => {
 
   it('replaces rather than pushes when Enter selects a suggestion', async () => {
     const input = container!.querySelector('[data-field="search"]') as HTMLInputElement;
+    // Nothing is highlighted until the shopper arrows down.
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
     await act(async () => {
       input.dispatchEvent(
         Object.assign(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),

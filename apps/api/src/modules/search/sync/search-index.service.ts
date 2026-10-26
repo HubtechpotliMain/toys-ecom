@@ -9,6 +9,9 @@ import { SearchCacheService } from '../engines/search-cache.service';
 import { SearchGatewayService } from '../engines/search-gateway.service';
 import type { SearchEntityType, SearchSyncJobPayload } from './search-sync.types';
 
+const RECONCILE_JOB = 'reconcile-products';
+const RECONCILE_EVERY_MS = 6 * 3600 * 1000;
+
 const ENTITY_INDEX: Record<SearchEntityType, SearchIndexName> = {
   product: SEARCH_INDEXES.products,
   category: SEARCH_INDEXES.categories,
@@ -37,9 +40,20 @@ export class SearchIndexService implements OnModuleInit {
       }
       this.queue.registerWorker<SearchSyncJobPayload>(
         QUEUE_NAMES.SEARCH_SYNC,
-        async (job) => this.processJob(job.data),
+        async (job) => {
+          if (job.name === RECONCILE_JOB) await this.reconcile();
+          else await this.processJob(job.data);
+        },
         2,
       );
+
+      // Safety net for every change that does not emit a sync event (stock
+      // movements from orders, direct SQL fixes) and any event lost while
+      // Meilisearch or Redis was down: a periodic zero-downtime rebuild.
+      void this.queue.addJob(QUEUE_NAMES.SEARCH_SYNC, RECONCILE_JOB, {} as SearchSyncJobPayload, {
+        repeat: { every: RECONCILE_EVERY_MS },
+        jobId: 'search-reconcile-6h',
+      });
 
       try {
         await this.recoverPendingJobs();
@@ -92,6 +106,20 @@ export class SearchIndexService implements OnModuleInit {
     }
   }
 
+  /** Periodic full rebuild; skipped quietly when another process holds the rebuild lock. */
+  async reconcile() {
+    try {
+      const result = await this.indexManager.rebuildProducts();
+      await this.cache.invalidateAllSearch('search_reconcile');
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (/already running/.test(message)) return null;
+      this.logger.warn(`Search reconcile failed (live index untouched): ${message}`);
+      throw err;
+    }
+  }
+
   private async upsertEntity(entityType: SearchEntityType, entityId: string) {
     switch (entityType) {
       case 'product':
@@ -99,9 +127,13 @@ export class SearchIndexService implements OnModuleInit {
         break;
       case 'category':
         await this.indexManager.syncCategory(entityId);
+        // Product documents carry the category name: a rename or
+        // deactivation must reach them too.
+        await this.indexManager.syncProductsOf({ categoryId: entityId });
         break;
       case 'brand':
         await this.indexManager.syncBrand(entityId);
+        await this.indexManager.syncProductsOf({ brandId: entityId });
         break;
       case 'collection':
         await this.indexManager.syncCollection(entityId);

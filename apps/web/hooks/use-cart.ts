@@ -8,6 +8,7 @@ import { clientAuth } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useCartStore, useCartUI } from '@/stores/cart-store';
 import { trackAddToCart } from '@/lib/analytics/events';
+import { reportSearchConversion } from '@/lib/search/search-attribution';
 import type { AddToCartInput, Cart, CartItem } from '@repo/types';
 
 function getAuthContext() {
@@ -103,6 +104,8 @@ export function useCart() {
           quantity: input.quantity,
           brand: line.brandName,
         });
+        // First-party search conversion, only if this product was opened from search.
+        reportSearchConversion('add_to_cart', [line.product.slug]);
       }
     },
     onSettled: () => setLoading(false),

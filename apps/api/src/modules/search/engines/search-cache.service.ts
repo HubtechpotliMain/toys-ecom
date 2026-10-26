@@ -22,7 +22,7 @@ export class SearchCacheService {
     return cached;
   }
 
-  async set(type: string, id: string, value: unknown, ttl = CACHE_TTL.SHORT) {
+  async set(type: string, id: string, value: unknown, ttl: number = CACHE_TTL.SHORT) {
     await this.redis.setJson(this.key(type, id), value, ttl);
   }
 

@@ -20,6 +20,9 @@ export function Topbar() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A page with its own palette (the product wizard) claims Ctrl/Cmd+K
+      // first and marks the event handled; opening both stacked two dialogs.
+      if (e.defaultPrevented) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpen((v) => !v);

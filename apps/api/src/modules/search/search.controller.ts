@@ -8,75 +8,138 @@ import {
   Post,
   Query,
   Header,
+  HttpCode,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AdminOnly, OptionalAuth, Public, RequirePermissions } from '../../common/decorators';
 import { ClientPlatform, CurrentUser, GuestId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
-import { SearchService } from './search.service';
-import { IsBoolean, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
-import { Type } from 'class-transformer';
+import { SearchService, MAX_PAGE_SIZE } from './search.service';
+import { SearchAutocompleteService } from './engines/search-autocomplete.service';
+import { SEARCH_EVENT_TYPES, type SearchEventType } from './engines/search-analytics.service';
+import {
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import type { SearchFilters, SearchSort } from './search.constants';
 import { clampLimit } from '../../common/utils/clamp-limit';
 
+const SORTS: SearchSort[] = ['relevance', 'popularity', 'newest', 'price_asc', 'price_desc', 'rating', 'trending', 'discount'];
+
+/** `?inStock=true|1` → true; anything else → undefined. (`Boolean('false')` is true.) */
+const toFlag = ({ value }: { value: unknown }) =>
+  value === true || value === 'true' || value === '1' ? true : undefined;
+
 class SearchQueryDto {
-  @IsString()
+  // Generous on input (pasted product titles), normalised to 100 chars server-side.
+  @IsString() @MaxLength(200)
   q!: string;
 
-  @IsOptional() @IsString()
+  @IsOptional() @IsUUID()
   categoryId?: string;
 
-  @IsOptional() @IsString()
+  /** Category OR subcategory slug — the results page's category facet. */
+  @IsOptional() @IsString() @Matches(/^[a-z0-9-]{1,100}$/)
+  category?: string;
+
+  @IsOptional() @IsUUID()
   brandId?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional() @IsString() @Matches(/^[a-z0-9-]{1,100}$/)
   brand?: string;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(10_000_000)
   minPrice?: number;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(10_000_000)
   maxPrice?: number;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(240)
   ageMin?: number;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(240)
   ageMax?: number;
 
   /** Age band slug, same `?age=` param the /products page uses. */
   @IsOptional() @IsString() @Matches(/^[a-z0-9-]{1,50}$/)
   age?: string;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(5)
   minRating?: number;
 
-  @IsOptional() @IsBoolean()
-  @Type(() => Boolean)
+  @IsOptional() @Transform(toFlag)
   inStock?: boolean;
 
-  @IsOptional() @IsString()
+  @IsOptional() @IsIn(SORTS)
   sort?: SearchSort;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(MAX_PAGE_SIZE)
   limit?: number;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(2000)
   offset?: number;
+
+  /** 1-based; an alternative to offset for page-numbered UIs. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  page?: number;
+
+  /** "Search instead for <original>" — never auto-correct this query. */
+  @IsOptional() @Transform(toFlag)
+  exact?: boolean;
+}
+
+class AutocompleteQueryDto {
+  @IsString() @MaxLength(200)
+  q!: string;
 }
 
 class SuggestionsQueryDto {
-  @IsString()
+  @IsString() @MaxLength(200)
   q!: string;
 
-  @IsOptional() @Type(() => Number) @IsNumber()
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20)
   limit?: number;
+}
+
+class SearchClickDto {
+  @IsString() @MaxLength(200)
+  query!: string;
+
+  @IsOptional() @IsUUID()
+  productId?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2000)
+  position?: number;
+}
+
+class SearchEventDto extends SearchClickDto {
+  @IsIn(SEARCH_EVENT_TYPES as unknown as string[])
+  type!: SearchEventType;
+
+  @IsOptional() @IsIn(['autocomplete', 'results'])
+  surface?: string;
+
+  @IsOptional() @IsIn(['product', 'query', 'category', 'brand', 'recent', 'trending', 'correction'])
+  suggestionType?: string;
 }
 
 @ApiTags('search')
 @Controller()
 export class SearchController {
-  constructor(private readonly search: SearchService) {}
+  constructor(
+    private readonly search: SearchService,
+    private readonly autocompleteService: SearchAutocompleteService,
+  ) {}
 
   // ─── Public Search APIs ────────────────────────────────────────────────────
 
@@ -84,7 +147,7 @@ export class SearchController {
   @OptionalAuth()
   @Get('search')
   @Header('Cache-Control', 'public, max-age=30, s-maxage=60')
-  @ApiOperation({ summary: 'Full search across products, categories, brands, collections, blogs' })
+  @ApiOperation({ summary: 'Product search with spelling correction, facets and pagination' })
   query(
     @Query() dto: SearchQueryDto,
     @CurrentUser() user?: JwtPayload,
@@ -93,6 +156,7 @@ export class SearchController {
   ) {
     const filters: SearchFilters = {
       categoryId: dto.categoryId,
+      categorySlug: dto.category,
       brandId: dto.brandId,
       brandSlug: dto.brand,
       minPrice: dto.minPrice,
@@ -104,22 +168,40 @@ export class SearchController {
       inStock: dto.inStock,
       sort: dto.sort,
     };
-    return this.search.search(dto.q, filters, dto.limit ?? 20, dto.offset ?? 0, {
+    const limit = dto.limit ?? 20;
+    const offset = dto.page ? (dto.page - 1) * limit : dto.offset ?? 0;
+    return this.search.search(dto.q, filters, limit, offset, {
       userId: user?.sub,
       guestId,
       source: platform ?? 'web',
+      exact: dto.exact === true,
     });
+  }
+
+  /**
+   * Search-as-you-type for the header dropdown. Not logged as a search.
+   * Throttled per client well above human typing speed (a debounced field
+   * fires a few requests a second at most) but below a scraper's.
+   */
+  @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 120 } })
+  @Get('search/autocomplete')
+  @Header('Cache-Control', 'public, max-age=30, s-maxage=60')
+  @ApiOperation({ summary: 'Instant suggestions: products, categories, brands, query completions' })
+  autocomplete(@Query() dto: AutocompleteQueryDto) {
+    return this.autocompleteService.autocomplete(dto.q);
   }
 
   @Public()
   @Get('search/suggestions')
-  @ApiOperation({ summary: 'Instant search suggestions' })
+  @ApiOperation({ summary: 'Instant search suggestions (legacy contract, used by the mobile app)' })
   suggestions(@Query() dto: SuggestionsQueryDto) {
-    return this.search.suggestions(dto.q, dto.limit ?? 8);
+    return this.autocompleteService.legacySuggestions(dto.q, dto.limit ?? 8);
   }
 
   @Public()
   @Get('search/trending')
+  @Header('Cache-Control', 'public, max-age=300, s-maxage=600')
   @ApiOperation({ summary: 'Trending search queries' })
   async trending(@Query('limit') limit = '10') {
     const rows = await this.search.getTrending(clampLimit(limit, 10, 50));
@@ -127,17 +209,31 @@ export class SearchController {
   }
 
   @Public()
+  @OptionalAuth()
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @HttpCode(202)
   @Post('search/click')
   @ApiOperation({ summary: 'Track search result click for analytics' })
-  trackClick(@Body() body: { query: string }) {
-    return this.search.trackClick(body.query);
+  trackClick(@Body() body: SearchClickDto, @CurrentUser() user?: JwtPayload) {
+    return this.search.trackClick(body.query, { productId: body.productId, position: body.position, userId: user?.sub });
+  }
+
+  @Public()
+  @OptionalAuth()
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @HttpCode(202)
+  @Post('search/events')
+  @ApiOperation({ summary: 'Search funnel event: suggestion selected, correction accepted, add to cart, purchase' })
+  trackEvent(@Body() body: SearchEventDto, @CurrentUser() user?: JwtPayload) {
+    return this.search.trackEvent({ ...body, userId: user?.sub });
   }
 
   @Public()
   @Get('search/health')
-  @ApiOperation({ summary: 'Meilisearch health check' })
-  health() {
-    return this.search.getHealth();
+  @ApiOperation({ summary: 'Search engine health (no internal error detail)' })
+  async health() {
+    const h = await this.search.getHealth();
+    return { ok: h.ok, status: h.status, ready: h.ready ?? false, latencyMs: h.latencyMs };
   }
 
   // ─── Admin: Index Management ─────────────────────────────────────────────────
@@ -146,7 +242,7 @@ export class SearchController {
   @AdminOnly()
   @RequirePermissions('search:write')
   @Post('admin/search/reindex')
-  @ApiOperation({ summary: 'Reindex all search indexes' })
+  @ApiOperation({ summary: 'Rebuild all search indexes (products via zero-downtime swap)' })
   reindexAll() {
     return this.search.reindexAll();
   }
@@ -172,6 +268,15 @@ export class SearchController {
   @ApiBearerAuth()
   @AdminOnly()
   @RequirePermissions('search:read')
+  @Get('admin/search/health')
+  @ApiOperation({ summary: 'Engine health with readiness, document count and circuit state' })
+  adminHealth() {
+    return this.search.getHealth();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('search:read')
   @Get('admin/search/jobs')
   @ApiOperation({ summary: 'List recent index jobs' })
   indexJobs() {
@@ -184,9 +289,9 @@ export class SearchController {
   @AdminOnly()
   @RequirePermissions('search:read')
   @Get('admin/search/analytics')
-  @ApiOperation({ summary: 'Search analytics dashboard data' })
-  analytics() {
-    return this.search.getAnalyticsDashboard();
+  @ApiOperation({ summary: 'Search analytics: volume, zero results, CTR, conversion, latency' })
+  analytics(@Query('days') days?: string) {
+    return this.search.getAnalyticsDashboard(days ? Number(days) : 30);
   }
 
   // ─── Admin: Synonyms ─────────────────────────────────────────────────────────

@@ -53,6 +53,14 @@ export default function CustomersPage() {
   // "sharma" fired six calls, each an unindexed ILIKE scan across users.
   const debouncedSearch = useDebouncedValue(search);
 
+  // `/customers?q=…` (from the global search palette) opens pre-filtered.
+  // Read once on mount rather than through useSearchParams, which would need
+  // a Suspense boundary around this whole page.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setSearch(q.slice(0, 100));
+  }, []);
+
   // A new search has to restart at page 1, or the user lands on an empty page.
   useEffect(() => {
     setPage(1);

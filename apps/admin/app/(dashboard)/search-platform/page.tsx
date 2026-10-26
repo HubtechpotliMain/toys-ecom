@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/error-state';
 import { searchPlatformApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
+import { DashboardTab } from '@/components/search-platform/search-dashboard-tab';
 
 type Tab = 'dashboard' | 'indexes' | 'synonyms' | 'stop-words' | 'rules';
 
@@ -23,77 +24,6 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const INDEX_NAMES = ['products', 'categories', 'brands', 'collections', 'blogs'];
-
-function DashboardTab() {
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: queryKeys.searchPlatform.analytics,
-    queryFn: async () => {
-      const res = await searchPlatformApi.getAnalytics();
-      return res.data as {
-        summary: { totalSearches: number; zeroResultRate: number; uniqueQueries: number };
-        topSearches: Array<{ query: string; searches: number; clicks: number; zeroResults: number }>;
-        zeroResultSearches: Array<{ query: string; zeroResults: number }>;
-        trending: string[];
-        recentLogs: Array<{ query: string; resultCount: number; latencyMs: number | null; createdAt: string }>;
-      } | null;
-    },
-  });
-
-  if (isError) return <ErrorState error={error} onRetry={() => refetch()} />;
-  if (isLoading) return <div className="animate-pulse h-64 rounded-lg bg-muted" />;
-
-  return (
-    <div className="grid gap-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle className="text-sm font-medium text-muted-foreground">Total Searches (30d)</CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-bold">{data?.summary?.totalSearches ?? 0}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm font-medium text-muted-foreground">Zero-Result Rate</CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-bold">{data?.summary?.zeroResultRate ?? 0}%</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm font-medium text-muted-foreground">Unique Queries</CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-bold">{data?.summary?.uniqueQueries ?? 0}</p></CardContent>
-        </Card>
-      </div>
-
-      {!!data?.topSearches?.length && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Top Searches</CardTitle></CardHeader>
-          <CardContent>
-            <div className="divide-y">
-              {data.topSearches.map((row) => (
-                <div key={row.query} className="flex items-center justify-between py-2.5">
-                  <span className="text-sm font-medium">{row.query}</span>
-                  <div className="flex gap-4 text-xs text-muted-foreground">
-                    <span>{row.searches} searches</span>
-                    <span>{row.clicks} clicks</span>
-                    {row.zeroResults > 0 && <span className="text-destructive">{row.zeroResults} zero</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {!!data?.zeroResultSearches?.length && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Zero-Result Queries</CardTitle></CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {data.zeroResultSearches.map((z) => (
-                <Badge key={z.query} variant="outline">{z.query} ({z.zeroResults})</Badge>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
-}
 
 function IndexesTab() {
   const qc = useQueryClient();

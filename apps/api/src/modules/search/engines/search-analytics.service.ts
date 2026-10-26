@@ -1,9 +1,59 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SearchRepository } from '../search.repository';
 import { AnalyticsEventPublisher } from '../../analytics/events/analytics-event.publisher';
+import { isJunkQuery, normalizeQuery } from '../text/search-normalize';
+
+/** Search funnel events the storefront reports (POST /search/events). */
+export const SEARCH_EVENT_TYPES = [
+  'click',
+  'suggestion_selected',
+  'correction_accepted',
+  'add_to_cart',
+  'purchase',
+] as const;
+export type SearchEventType = (typeof SEARCH_EVENT_TYPES)[number];
+
+const EVENT_NAME: Record<SearchEventType, string> = {
+  click: 'search.clicked',
+  suggestion_selected: 'search.suggestion_selected',
+  correction_accepted: 'search.correction_accepted',
+  add_to_cart: 'search.add_to_cart',
+  purchase: 'search.purchase',
+};
+
+export interface SearchEvent {
+  type: SearchEventType;
+  query: string;
+  productId?: string;
+  /** 1-based rank of the clicked item in the list it was shown in. */
+  position?: number;
+  /** autocomplete | results */
+  surface?: string;
+  /** suggestion kind for suggestion_selected: product | query | category | brand */
+  suggestionType?: string;
+  userId?: string;
+  sessionId?: string;
+}
+
+/**
+ * Privacy: queries are stored without user identifiers in the daily
+ * aggregate; raw logs carry the user id only when signed in (needed for
+ * per-account search history the platform already exposes) and never
+ * contact details. Queries that look like an order number, phone or email
+ * — shoppers do paste those into the search box — are not stored at all.
+ */
+export function isSensitiveQuery(query: string): boolean {
+  return (
+    /\S+@\S+\.\S+/.test(query) || // email
+    /(?:\+?91[\s-]?)?[6-9]\d{9}\b/.test(query.replace(/\s+/g, '')) || // Indian mobile number
+    /\bORD-\d{6,}/i.test(query) // order number
+  );
+}
 
 @Injectable()
 export class SearchAnalyticsService {
+  private readonly logger = new Logger(SearchAnalyticsService.name);
+
   constructor(
     private readonly repo: SearchRepository,
     private readonly analyticsEvents: AnalyticsEventPublisher,
@@ -18,8 +68,8 @@ export class SearchAnalyticsService {
     sessionId?: string;
     source?: string;
   }) {
-    const normalized = opts.query.trim();
-    if (!normalized) return;
+    const normalized = normalizeQuery(opts.query);
+    if (isJunkQuery(opts.query) || isJunkQuery(normalized) || isSensitiveQuery(normalized)) return;
 
     await Promise.all([
       this.repo.logDailySearch(normalized, opts.resultCount),
@@ -30,7 +80,7 @@ export class SearchAnalyticsService {
         filters: opts.filters ?? {},
         userId: opts.userId ?? null,
         sessionId: opts.sessionId ?? null,
-        source: opts.source ?? 'web',
+        source: (opts.source ?? 'web').slice(0, 30),
       }),
     ]);
 
@@ -48,48 +98,98 @@ export class SearchAnalyticsService {
     });
   }
 
-  trackClick(query: string, opts?: { userId?: string; sessionId?: string; productId?: string }) {
-    const normalized = query.trim();
-    if (normalized) {
+  trackClick(query: string, opts?: { userId?: string; sessionId?: string; productId?: string; position?: number }) {
+    return this.trackEvent({ type: 'click', query, ...opts });
+  }
+
+  /** Never throws — analytics must not fail the request that reports it. */
+  async trackEvent(event: SearchEvent) {
+    const query = normalizeQuery(event.query).toLowerCase();
+    if (isJunkQuery(event.query) || isJunkQuery(query) || isSensitiveQuery(query)) return { tracked: false };
+    try {
       this.analyticsEvents.emit({
-        eventName: 'search.clicked',
-        userId: opts?.userId,
-        sessionId: opts?.sessionId,
+        eventName: EVENT_NAME[event.type],
+        userId: event.userId,
+        sessionId: event.sessionId,
         sourceModule: 'search',
         properties: {
-          query: normalized.slice(0, 255),
-          productId: opts?.productId,
+          query: query.slice(0, 255),
+          ...(event.productId ? { productId: event.productId } : {}),
+          ...(event.position ? { position: event.position } : {}),
+          ...(event.surface ? { surface: event.surface } : {}),
+          ...(event.suggestionType ? { suggestionType: event.suggestionType } : {}),
         },
       });
+      if (event.type === 'click') await this.repo.logClick(query);
+      return { tracked: true };
+    } catch (err) {
+      this.logger.warn(`Search event not recorded: ${err instanceof Error ? err.message : String(err)}`);
+      return { tracked: false };
     }
-    return this.repo.logClick(query);
   }
 
-  getTrending(limit = 10) {
-    return this.repo.getTrendingQueries(limit);
-  }
-
-  async getDashboard() {
-    const [topSearches, zeroResults, recentLogs, trending] = await Promise.all([
-      this.repo.getTopSearches(30, 20),
-      this.repo.getZeroResultSearches(15),
+  /**
+   * Admin search report from real event data only. Rates are null — not 0 —
+   * when there is nothing to divide by, so an empty dashboard never reads as
+   * "0% conversion".
+   */
+  async getDashboard(days = 30) {
+    const window = Math.min(Math.max(Math.trunc(days) || 30, 1), 365);
+    const [totalsRows, topSearches, zeroResults, latency, funnel, recentLogs] = await Promise.all([
+      this.repo.getSearchTotals(window),
+      this.repo.getTopSearches(window, 25),
+      this.repo.getZeroResultSearches(25),
+      this.repo.getLatencyStats(Math.min(window, 30)).catch(() => []),
+      this.repo.getFunnelByQuery(window, 50).catch(() => ({ rows: [] }) as never),
       this.repo.listRecentLogs(10),
-      this.repo.getTrendingQueries(10),
     ]);
-
-    const totalSearches = topSearches.reduce((a, r) => a + Number(r.searches ?? 0), 0);
-    const totalZero = zeroResults.reduce((a, r) => a + Number(r.zeroResults ?? 0), 0);
+    const totals = totalsRows[0] ?? { searches: 0, clicks: 0, zeroResults: 0, uniqueQueries: 0 };
+    const funnelRows = normalizeRows<{ query: string; clicks: number; add_to_cart: number; purchases: number }>(funnel);
+    const addToCart = funnelRows.reduce((a, r) => a + Number(r.add_to_cart ?? 0), 0);
+    const purchases = funnelRows.reduce((a, r) => a + Number(r.purchases ?? 0), 0);
+    const rate = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null);
 
     return {
-      topSearches,
-      zeroResultSearches: zeroResults,
-      recentLogs,
-      trending: trending.map((t) => t.query),
+      windowDays: window,
       summary: {
-        totalSearches,
-        zeroResultRate: totalSearches > 0 ? Math.round((totalZero / totalSearches) * 100) : 0,
-        uniqueQueries: topSearches.length,
+        totalSearches: totals.searches,
+        uniqueQueries: totals.uniqueQueries,
+        zeroResultRate: rate(totals.zeroResults, totals.searches),
+        clickThroughRate: rate(totals.clicks, totals.searches),
+        addToCartRate: rate(addToCart, totals.searches),
+        purchaseRate: rate(purchases, totals.searches),
       },
+      topSearches: topSearches.map((r) => ({
+        query: r.query,
+        searches: Number(r.searches),
+        clicks: Number(r.clicks),
+        zeroResults: Number(r.zeroResults),
+        ctr: rate(Number(r.clicks), Number(r.searches)),
+      })),
+      zeroResultSearches: zeroResults
+        .filter((r) => !isJunkQuery(r.query))
+        .map((r) => ({ query: r.query, zeroResults: Number(r.zeroResults) })),
+      // Queries shoppers click through on but that never convert: relevance
+      // or merchandising problems worth a look.
+      clickedNotPurchased: funnelRows
+        .filter((r) => Number(r.clicks) >= 3 && Number(r.purchases) === 0)
+        .slice(0, 15)
+        .map((r) => ({ query: r.query, clicks: Number(r.clicks), addToCart: Number(r.add_to_cart) })),
+      latency: latency.map((l) => ({
+        source: l.source,
+        searches: Number(l.searches),
+        p50: l.p50 == null ? null : Math.round(Number(l.p50)),
+        p95: l.p95 == null ? null : Math.round(Number(l.p95)),
+      })),
+      recentLogs,
+      trending: [] as string[],
     };
   }
+}
+
+/** drizzle's execute() returns rows directly on some drivers and `{ rows }` on others. */
+function normalizeRows<T>(res: unknown): T[] {
+  if (Array.isArray(res)) return res as T[];
+  const rows = (res as { rows?: T[] } | null)?.rows;
+  return Array.isArray(rows) ? rows : [];
 }

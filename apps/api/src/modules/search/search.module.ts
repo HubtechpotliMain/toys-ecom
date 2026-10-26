@@ -15,6 +15,10 @@ import { RankingEngineService } from './engines/ranking-engine.service';
 import { SynonymEngineService } from './engines/synonym-engine.service';
 import { SearchSyncPublisherService } from './sync/search-sync-publisher.service';
 import { SearchIndexService } from './sync/search-index.service';
+import { ProductDocumentBuilder } from './indexing/product-document.builder';
+import { SearchVocabularyService } from './engines/search-vocabulary.service';
+import { ProductRetrievalService } from './engines/product-retrieval.service';
+import { SearchAutocompleteService } from './engines/search-autocomplete.service';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { CxModule } from '../cx/cx.module';
 
@@ -40,6 +44,10 @@ import { CxModule } from '../cx/cx.module';
     SynonymEngineService,
     SearchSyncPublisherService,
     SearchIndexService,
+    ProductDocumentBuilder,
+    SearchVocabularyService,
+    ProductRetrievalService,
+    SearchAutocompleteService,
   ],
   exports: [
     SearchService,

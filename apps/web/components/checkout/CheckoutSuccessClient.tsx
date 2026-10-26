@@ -9,8 +9,10 @@ import { orderApi } from '@/lib/api';
 import type { OrderDetail } from '@/lib/api-types';
 import { formatPrice, parseMoney } from '@/lib/format';
 import { OrderSuccessCelebration } from './OrderSuccessCelebration';
+import { reportSearchConversion } from '@/lib/search/search-attribution';
 import {
   isConfirmedPurchase,
+  readConfirmedPendingOrder,
   toPurchaseOrder,
   trackConfirmedPendingPurchase,
   trackPurchaseOnce,
@@ -29,11 +31,20 @@ export function CheckoutSuccessClient() {
   //      only if it is captured or a confirmed COD order, so opening this URL
   //      for a pending or failed order never counts as a sale.
   useEffect(() => {
-    if (orderNumber) trackConfirmedPendingPurchase(orderNumber);
+    if (!orderNumber) return;
+    // First-party search conversion for products that were opened from search
+    // (read before the GA path below clears the stash). Deduplicated per product.
+    const confirmed = readConfirmedPendingOrder(orderNumber);
+    if (confirmed) reportSearchConversion('purchase', confirmed.items.map((i) => i.productSlug ?? '').filter(Boolean));
+    trackConfirmedPendingPurchase(orderNumber);
   }, [orderNumber]);
   useEffect(() => {
     if (!orderNumber || !order || order.orderNumber !== orderNumber) return;
-    if (isConfirmedPurchase(order)) trackPurchaseOnce(toPurchaseOrder(order));
+    if (isConfirmedPurchase(order)) {
+      const purchase = toPurchaseOrder(order);
+      reportSearchConversion('purchase', purchase.items.map((i) => i.productSlug ?? '').filter(Boolean));
+      trackPurchaseOnce(purchase);
+    }
   }, [orderNumber, order]);
 
   useEffect(() => {

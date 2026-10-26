@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@repo/ui/dialog';
 import { SearchInput } from '@/components/search/overlay/SearchInput';
 import { EmptyState } from '@/components/search/overlay/EmptyState';
@@ -88,6 +88,7 @@ export function SearchOverlay() {
   }, [open]);
 
   const s = useSearchSuggestions({ active: isOpen });
+  const listboxId = useId();
   // Escape dismisses (pop the pushed entry); Enter navigates (replace it).
   const handleKeyDown = s.makeKeyDownHandler(closeOverlay, {
     onNavigate: closeForNavigation,
@@ -119,12 +120,19 @@ export function SearchOverlay() {
             onChange={s.handleQueryChange}
             onKeyDown={handleKeyDown}
             onClear={() => s.handleQueryChange('')}
+            listboxId={listboxId}
+            activeDescendant={s.activeId}
+            expanded
           />
+          <p className="sr-only" role="status" aria-live="polite">
+            {s.statusMessage}
+          </p>
 
           <div
+            id={listboxId}
             className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6"
             role="listbox"
-            aria-label="Search suggestions and results"
+            aria-label="Search suggestions"
           >
             {!s.hasQuery ? (
               <EmptyState
@@ -143,11 +151,12 @@ export function SearchOverlay() {
               <SearchResults
                 groups={s.resultGroups}
                 activeId={s.activeId}
-                onSelect={() => {
-                  s.commitResultNavigation();
+                onSelect={(item) => {
+                  s.commitResultNavigation(item);
                   closeForNavigation();
                 }}
                 isLoading={s.isLoading}
+                correctedQuery={s.results?.correctedQuery}
               />
             ) : null}
 
@@ -158,6 +167,8 @@ export function SearchOverlay() {
                 activeId={s.activeId}
                 onSelectQuery={s.selectQuery}
                 getItemId={getSearchItemId}
+                failed={s.failed}
+                onNavigate={closeForNavigation}
               />
             ) : null}
           </div>

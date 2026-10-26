@@ -323,6 +323,56 @@ export interface SearchResult {
   total: number;
   latencyMs?: number;
   processingTimeMs?: number;
+  /** What the engine actually matched (intent phrases and filler words removed). */
+  effectiveQuery?: string;
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
+  /** auto = results are for `corrected`; suggest = offered, results are for the original. */
+  correction?: { mode: 'auto' | 'suggest'; original: string; corrected: string; resultCount?: number } | null;
+  /** No exact match; these results match some of the words. */
+  relaxed?: boolean;
+  /** The store does not carry what was searched for; closest things it does carry. */
+  related?: string[];
+  /** Price / age read out of the query ("under 500", "for 5 year old"). */
+  intent?: { labels: string[]; minPrice?: number; maxPrice?: number } | null;
+  engine?: 'meilisearch' | 'database';
+  /** The search engine was unavailable and a simpler fallback answered. */
+  degraded?: boolean;
+  facets?: { categories: SearchCategoryFacet[] };
+}
+
+export interface SearchCategoryFacet {
+  slug: string;
+  name: string;
+  href: string;
+  count: number;
+  kind: 'category' | 'subcategory';
+}
+
+/** GET /search/autocomplete — the header dropdown. */
+export interface AutocompleteResult {
+  query: string;
+  correctedQuery: string | null;
+  didYouMean: string | null;
+  queries: string[];
+  categories: Array<{ name: string; href: string; count: number; kind: 'category' | 'subcategory' }>;
+  brands: Array<{ name: string; slug: string; href: string }>;
+  products: SearchView[];
+  total: number;
+  engine: 'meilisearch' | 'database';
+  degraded: boolean;
+}
+
+export type SearchEventType = 'click' | 'suggestion_selected' | 'correction_accepted' | 'add_to_cart' | 'purchase';
+
+export interface SearchEventPayload {
+  type: SearchEventType;
+  query: string;
+  productId?: string;
+  position?: number;
+  surface?: 'autocomplete' | 'results';
+  suggestionType?: 'product' | 'query' | 'category' | 'brand' | 'recent' | 'trending' | 'correction';
 }
 
 export interface SearchSuggestion {
@@ -348,6 +398,12 @@ export interface SearchFilters {
   sort?: 'relevance' | 'popularity' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'trending' | 'discount';
   limit?: number;
   offset?: number;
+  /** Category or subcategory slug (the results page's category facet). */
+  category?: string;
+  /** 1-based page number. */
+  page?: number;
+  /** "Search instead for …": never auto-correct. */
+  exact?: boolean;
 }
 
 export interface DiscoveryDimensionNavItem {

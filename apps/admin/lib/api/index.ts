@@ -208,7 +208,7 @@ export const plmApi = {
   readinessDashboard: () => apiClient.get('/plm/readiness-dashboard'),
   approvalQueue: (params?: PaginatedParams) => apiClient.get('/plm/approval-queue', params),
   publishingQueue: () => apiClient.get('/plm/publishing-queue'),
-  search: (params?: PaginatedParams) => apiClient.get('/plm/products/search', params),
+  search: (params?: PaginatedParams, opts?: { signal?: AbortSignal }) => apiClient.get('/plm/products/search', params, opts),
   createDraftProduct: (data: unknown) => apiClient.post('/plm/products', data),
   ensureSkeleton: (id: string) => apiClient.post(`/plm/products/${id}/ensure-skeleton`, {}),
   getDraft: (id: string, step: string) => apiClient.get(`/plm/products/${id}/step/${step}`),
@@ -439,7 +439,7 @@ export const aiApi = {
 };
 
 export const ordersApi = {
-  list: (params?: PaginatedParams) => apiClient.get('/orders', params),
+  list: (params?: PaginatedParams, opts?: { signal?: AbortSignal }) => apiClient.get('/orders', params, opts),
   dashboardSummary: () => apiClient.get('/orders/dashboard/summary'),
   overview: (params?: PaginatedParams) => apiClient.get<OrdersOverview>('/orders/overview', params),
   kpis: (range?: string) => apiClient.get('/orders/analytics/kpis', range ? { range } : undefined),
@@ -663,7 +663,7 @@ export const pricingApi = {
 };
 
 export const customersApi = {
-  list: (params?: PaginatedParams) => apiClient.get('/customers', params),
+  list: (params?: PaginatedParams, opts?: { signal?: AbortSignal }) => apiClient.get('/customers', params, opts),
 };
 
 export const inventoryApi = {
@@ -951,6 +951,7 @@ export const seoApi = {
 
 export const searchPlatformApi = {
   getAnalytics: () => apiClient.get('/search/analytics'),
+  getHealth: () => apiClient.get('/search/health'),
   getIndexStatus: () => apiClient.get('/search/index-status'),
   listJobs: () => apiClient.get('/search/jobs'),
   reindexAll: () => apiClient.post('/search/reindex'),

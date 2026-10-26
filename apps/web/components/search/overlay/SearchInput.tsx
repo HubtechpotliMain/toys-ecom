@@ -12,9 +12,13 @@ interface SearchInputProps {
   onChange: (value: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onClear: () => void;
+  /** Combobox wiring: the listbox this input controls and its highlighted option. */
+  listboxId?: string;
+  activeDescendant?: string | null;
+  expanded?: boolean;
 }
 
-export function SearchInput({ value, onChange, onKeyDown, onClear }: SearchInputProps) {
+export function SearchInput({ value, onChange, onKeyDown, onClear, listboxId, activeDescendant, expanded }: SearchInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const reducedMotion = useReducedMotion();
 
@@ -43,6 +47,12 @@ export function SearchInput({ value, onChange, onKeyDown, onClear }: SearchInput
           onKeyDown={onKeyDown}
           placeholder={SEARCH_INPUT_PLACEHOLDER}
           aria-label="Search products, brands, and collections"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={expanded ?? false}
+          aria-controls={listboxId}
+          aria-activedescendant={activeDescendant ?? undefined}
+          enterKeyHint="search"
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}

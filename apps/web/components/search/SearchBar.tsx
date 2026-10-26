@@ -11,15 +11,18 @@ interface SearchBarProps {
   className?: string;
   placeholder?: string;
   autoFocus?: boolean;
+  /** Prefill (the results page shows the current query). */
+  defaultValue?: string;
 }
 
 export function SearchBar({
   className,
   placeholder = 'Search toys...',
   autoFocus = false,
+  defaultValue = '',
 }: SearchBarProps) {
   const router = useRouter();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(defaultValue);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -45,6 +48,8 @@ export function SearchBar({
         placeholder={placeholder}
         className="pl-9 pr-9"
         aria-label="Search products"
+        enterKeyHint="search"
+        maxLength={200}
       />
       {query && (
         <Button

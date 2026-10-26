@@ -10,6 +10,8 @@ export const envSchema = z.object({
   MEILI_HOST: z.string().optional(),
   MEILI_MASTER_KEY: z.string().optional(),
   SEARCH_ENABLED: z.string().optional(),
+  /** Optional index-name prefix (e.g. `staging_`) so environments can share one Meilisearch. */
+  MEILISEARCH_INDEX_PREFIX: z.string().regex(/^[A-Za-z0-9_-]*$/).optional(),
   QUEUE_ENABLED: z.string().optional(),
   /**
    * Which queues this instance runs *workers* for. Producers always exist for

@@ -111,8 +111,10 @@ export function HeaderSearchInline({ className }: { className?: string }) {
           aria-label="Search toys, brands, characters and more"
           aria-expanded={showPanel}
           aria-controls={showPanel ? listboxId : undefined}
+          aria-activedescendant={showPanel && s.activeId ? s.activeId : undefined}
           aria-autocomplete="list"
           role="combobox"
+          enterKeyHint="search"
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
@@ -140,11 +142,14 @@ export function HeaderSearchInline({ className }: { className?: string }) {
         ) : null}
       </form>
 
+      <p className="sr-only" role="status" aria-live="polite">
+        {showPanel ? s.statusMessage : ''}
+      </p>
       {showPanel ? (
         <div
           id={listboxId}
           role="listbox"
-          aria-label="Search suggestions and results"
+          aria-label="Search suggestions"
           className={cn(
             'absolute left-0 right-0 top-[calc(100%+8px)] z-dropdown',
             'max-h-[min(70vh,640px)] overflow-y-auto overscroll-contain',
@@ -168,11 +173,12 @@ export function HeaderSearchInline({ className }: { className?: string }) {
             <SearchResults
               groups={s.resultGroups}
               activeId={s.activeId}
-              onSelect={() => {
-                s.commitResultNavigation();
+              onSelect={(item) => {
+                s.commitResultNavigation(item);
                 close();
               }}
               isLoading={s.isLoading}
+              correctedQuery={s.results?.correctedQuery}
             />
           ) : null}
 
@@ -183,6 +189,8 @@ export function HeaderSearchInline({ className }: { className?: string }) {
               activeId={s.activeId}
               onSelectQuery={s.selectQuery}
               getItemId={getSearchItemId}
+              failed={s.failed}
+              onNavigate={close}
             />
           ) : null}
         </div>

@@ -40,6 +40,9 @@ export class AiSearchService {
     });
 
     return {
+      // Search's own fields first: its `intent` (price/age read from the
+      // words) must not replace the AI's parsed intent below.
+      ...searchResult,
       intent: {
         summary: String(parsed.intent_summary ?? ''),
         searchTerms,
@@ -48,7 +51,6 @@ export class AiSearchService {
         ageMaxYears: parsed.age_max_years ?? null,
       },
       correlationId: result.correlationId,
-      ...searchResult,
     };
   }
 }

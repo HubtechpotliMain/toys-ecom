@@ -1569,6 +1569,18 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     return () => window.removeEventListener('keydown', onKey);
   }, [goToStep, productId, runSaveForStep, step]);
 
+  // Claim Ctrl/Cmd+K in the capture phase — before the topbar's global search
+  // handler, which skips events already marked handled — so this page opens
+  // only its own palette instead of stacking both dialogs. Only the shortcut
+  // is claimed; every other wizard key keeps its original timing.
+  useEffect(() => {
+    const claim = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') e.preventDefault();
+    };
+    window.addEventListener('keydown', claim, true);
+    return () => window.removeEventListener('keydown', claim, true);
+  }, []);
+
   if (productQ.isError) return <ErrorState onRetry={() => productQ.refetch()} />;
 
   if (publishSuccess && productId) {

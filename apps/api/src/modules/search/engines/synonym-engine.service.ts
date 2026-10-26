@@ -1,6 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { SEARCH_INDEXES } from '../search.constants';
 import { SearchRepository } from '../search.repository';
+import { buildMeiliSynonyms, pluralSynonyms } from '../text/curated-synonyms';
 import { SearchGatewayService } from './search-gateway.service';
+
+/**
+ * Function words removed from both documents and queries. Generic shop words
+ * ("toy", "kids") are NOT here — they are dropped from queries only, and only
+ * when another word remains (see stripGenericWords), so "toys" alone still
+ * means something.
+ */
+const BASE_STOP_WORDS = ['a', 'an', 'the', 'of', 'and', 'with', 'for', 'ke', 'liye', 'wala', 'wali', 'wale'];
 
 @Injectable()
 export class SynonymEngineService {
@@ -39,40 +49,37 @@ export class SynonymEngineService {
     await this.syncStopWordsToMeilisearch();
   }
 
-  async syncToMeilisearch() {
-    const rows = await this.repo.listSynonyms(true);
-    const map: Record<string, string[]> = {};
-    for (const row of rows) {
-      const syns = Array.isArray(row.synonyms) ? (row.synonyms as string[]) : [];
-      if (syns.length) map[row.term] = syns;
+  /** Taxonomy plurals + curated synonyms + admin rows, minus the never-reviewed boot seed. */
+  async synonymMap(): Promise<Record<string, string[]>> {
+    const [rows, taxonomyNames] = await Promise.all([
+      this.repo.listSynonyms(true).catch(() => []),
+      this.repo.listTaxonomyNames().catch(() => [] as string[]),
+    ]);
+    const curated = buildMeiliSynonyms(rows.map((r) => ({ term: r.term, synonyms: r.synonyms })));
+    const plurals = pluralSynonyms(taxonomyNames);
+    // Curated/admin entries win; plurals only fill gaps.
+    for (const [term, list] of Object.entries(plurals)) {
+      curated[term] = [...new Set([...(curated[term] ?? []), ...list])];
     }
-    await this.gateway.updateSynonyms(map);
+    return curated;
+  }
+
+  async stopWords(): Promise<string[]> {
+    const rows = await this.repo.listStopWords(true).catch(() => []);
+    return [...new Set([...BASE_STOP_WORDS, ...rows.map((r) => r.word.toLowerCase())])];
+  }
+
+  /** Settings fragment applied with every products-index configure/rebuild. */
+  async productSettingsExtra() {
+    const [synonyms, stopWords] = await Promise.all([this.synonymMap(), this.stopWords()]);
+    return { synonyms, stopWords };
+  }
+
+  async syncToMeilisearch() {
+    await this.gateway.updateSynonyms(await this.synonymMap(), SEARCH_INDEXES.products);
   }
 
   async syncStopWordsToMeilisearch() {
-    const rows = await this.repo.listStopWords(true);
-    await this.gateway.updateStopWords(rows.map((r) => r.word));
-  }
-
-  /** Seed default toy-store synonyms if none exist */
-  async seedDefaults() {
-    const existing = await this.repo.listSynonyms(true);
-    if (existing.length) return { seeded: 0 };
-
-    const defaults: Array<[string, string[]]> = [
-      ['toy', ['toys', 'plaything', 'game']],
-      ['lego', ['blocks', 'building blocks', 'construction toy']],
-      ['doll', ['dolls', 'barbie', 'action figure']],
-      ['puzzle', ['jigsaw', 'brain teaser']],
-      ['gift', ['present', 'birthday gift']],
-      ['kids', ['children', 'child', 'toddlers']],
-      ['remote control', ['rc', 'remote car', 'drone']],
-    ];
-
-    for (const [term, synonyms] of defaults) {
-      await this.repo.upsertSynonym({ term, synonyms, isActive: true });
-    }
-    await this.syncToMeilisearch();
-    return { seeded: defaults.length };
+    await this.gateway.updateStopWords(await this.stopWords(), SEARCH_INDEXES.products);
   }
 }

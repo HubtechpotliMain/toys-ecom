@@ -6,6 +6,7 @@ export const PERF_METRIC_TYPES = [
   'api_latency',
   'db_latency',
   'search_latency',
+  'autocomplete_latency',
   'ai_latency',
   'cache_hit_rate',
   'queue_size',

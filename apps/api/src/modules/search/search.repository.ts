@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  categories,
   createDatabase,
   searchAnalyticsDaily,
   searchIndexJobs,
@@ -8,9 +9,10 @@ import {
   searchStopWords,
   searchSynonyms,
   searchSyncQueue,
+  subcategories,
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 @Injectable()
 export class SearchRepository {
@@ -37,6 +39,18 @@ export class SearchRepository {
 
   deleteSynonym(id: string) {
     return this.db.update(searchSynonyms).set({ isActive: false, updatedAt: new Date() }).where(eq(searchSynonyms.id, id));
+  }
+
+  /** Names of active categories and subcategories (for plural synonyms). */
+  async listTaxonomyNames(): Promise<string[]> {
+    const [cats, subs] = await Promise.all([
+      this.db.select({ name: categories.name }).from(categories).where(eq(categories.isActive, true)),
+      this.db
+        .select({ name: subcategories.name })
+        .from(subcategories)
+        .where(and(eq(subcategories.isActive, true), isNull(subcategories.deletedAt))),
+    ]);
+    return [...cats, ...subs].map((r) => r.name);
   }
 
   // ─── Stop Words ──────────────────────────────────────────────────────────────
@@ -146,12 +160,78 @@ export class SearchRepository {
       });
   }
 
-  getTrendingQueries(limit = 10) {
+  /**
+   * Queries shoppers ran successfully at least `minSuccessful` times in the
+   * window — "successful" meaning the search returned something. Used for
+   * trending chips and autocomplete query suggestions.
+   *
+   * The old version ordered single per-day rows by that day's count, so it
+   * returned the same query once per day and happily surfaced "R", "Dro" and
+   * "{search_term_string}" — keystroke and crawler noise — as "trending".
+   */
+  getTrendingQueries(limit = 10, days = 30, minSuccessful = 3) {
+    const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const successful = sql<number>`sum(${searchAnalyticsDaily.searchCount} - ${searchAnalyticsDaily.zeroResultCount})`;
     return this.db
-      .select({ query: searchAnalyticsDaily.query, count: searchAnalyticsDaily.searchCount })
+      .select({ query: searchAnalyticsDaily.query, count: successful.as('count') })
       .from(searchAnalyticsDaily)
-      .orderBy(sql`${searchAnalyticsDaily.searchCount} desc`)
+      .where(
+        and(
+          sql`${searchAnalyticsDaily.date} >= ${since}`,
+          sql`char_length(${searchAnalyticsDaily.query}) between 3 and 60`,
+          sql`${searchAnalyticsDaily.query} !~ '[{}<>]'`,
+        ),
+      )
+      .groupBy(searchAnalyticsDaily.query)
+      .having(sql`${successful} >= ${minSuccessful}`)
+      .orderBy(sql`${successful} desc`)
       .limit(limit);
+  }
+
+  /** Daily totals for the admin search report. */
+  getSearchTotals(days = 30) {
+    const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    return this.db
+      .select({
+        searches: sql<number>`coalesce(sum(${searchAnalyticsDaily.searchCount}), 0)::int`,
+        clicks: sql<number>`coalesce(sum(${searchAnalyticsDaily.clickCount}), 0)::int`,
+        zeroResults: sql<number>`coalesce(sum(${searchAnalyticsDaily.zeroResultCount}), 0)::int`,
+        uniqueQueries: sql<number>`count(distinct ${searchAnalyticsDaily.query})::int`,
+      })
+      .from(searchAnalyticsDaily)
+      .where(sql`${searchAnalyticsDaily.date} >= ${since}`);
+  }
+
+  /** p50/p95 latency and volume by source over the window, from raw logs. */
+  getLatencyStats(days = 7) {
+    const since = new Date(Date.now() - days * 86_400_000);
+    return this.db
+      .select({
+        source: searchLogs.source,
+        searches: sql<number>`count(*)::int`,
+        p50: sql<number>`percentile_cont(0.5) within group (order by ${searchLogs.latencyMs})`,
+        p95: sql<number>`percentile_cont(0.95) within group (order by ${searchLogs.latencyMs})`,
+      })
+      .from(searchLogs)
+      .where(sql`${searchLogs.createdAt} >= ${since} and ${searchLogs.latencyMs} is not null`)
+      .groupBy(searchLogs.source);
+  }
+
+  /** Search-attributed funnel events (search.clicked / search.add_to_cart / search.purchase) per query. */
+  getFunnelByQuery(days = 30, limit = 50) {
+    const since = new Date(Date.now() - days * 86_400_000);
+    return this.db.execute<{ query: string; clicks: number; add_to_cart: number; purchases: number }>(sql`
+      select lower(metadata->>'query') as query,
+             count(*) filter (where event_name = 'search.clicked')::int as clicks,
+             count(*) filter (where event_name = 'search.add_to_cart')::int as add_to_cart,
+             count(*) filter (where event_name = 'search.purchase')::int as purchases
+        from event_tracking
+       where event_name in ('search.clicked', 'search.add_to_cart', 'search.purchase')
+         and occurred_at >= ${since}
+         and metadata ? 'query'
+       group by 1
+       order by 2 desc
+       limit ${limit}`);
   }
 
   getTopSearches(days = 30, limit = 20) {
@@ -197,6 +277,19 @@ export class SearchRepository {
       .where(inArray(searchSyncQueue.status, ['pending', 'failed']))
       .orderBy(searchSyncQueue.createdAt)
       .limit(limit);
+  }
+
+  /**
+   * A full rebuild reflects every product as of when it started, so per-row
+   * sync jobs queued before then are redundant. Production carried ~12k such
+   * rows from the months Meilisearch was disabled; without this they would
+   * be re-enqueued 200 at a time on every boot, forever.
+   */
+  supersedePendingSyncJobs(before: Date) {
+    return this.db
+      .update(searchSyncQueue)
+      .set({ status: 'completed', processedAt: new Date(), errorMessage: 'superseded by full rebuild', updatedAt: new Date() })
+      .where(and(inArray(searchSyncQueue.status, ['pending', 'failed']), sql`${searchSyncQueue.createdAt} < ${before}`));
   }
 
   markSyncProcessing(id: string) {

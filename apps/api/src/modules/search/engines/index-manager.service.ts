@@ -1,11 +1,27 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { CatalogRepository } from '../../catalog/catalog.repository';
 import { CmsRepository } from '../../cms/cms.repository';
-import { DiscoveryRepository } from '../../discovery/discovery.repository';
-import { PimRepository } from '../../pim/pim.repository';
-import { SEARCH_INDEXES } from '../search.constants';
+import { RedisService } from '../../../redis/redis.module';
+import { LOGICAL_INDEX_NAMES, SEARCH_INDEXES, type LogicalIndex } from '../search.constants';
 import { SearchRepository } from '../search.repository';
+import { ProductDocumentBuilder } from '../indexing/product-document.builder';
 import { SearchGatewayService } from './search-gateway.service';
+import { SynonymEngineService } from './synonym-engine.service';
+
+/** Documents per Meilisearch batch and per Postgres build query. */
+const BATCH_SIZE = 500;
+/** The side index a full rebuild fills before it is swapped live. */
+const REBUILD_INDEX = `${SEARCH_INDEXES.products}__rebuild`;
+/** Rebuild lock — long enough for a 5k-product rebuild, short enough to self-heal after a crash. */
+const REBUILD_LOCK_KEY = 'search:lock:rebuild-products';
+const REBUILD_LOCK_TTL_S = 15 * 60;
+
+export interface ProductRebuildResult {
+  indexed: number;
+  expected: number;
+  swapped: boolean;
+  durationMs: number;
+}
 
 @Injectable()
 export class IndexManagerService {
@@ -15,70 +31,147 @@ export class IndexManagerService {
     private readonly gateway: SearchGatewayService,
     private readonly catalog: CatalogRepository,
     private readonly cms: CmsRepository,
-    private readonly discovery: DiscoveryRepository,
     private readonly repo: SearchRepository,
-    private readonly pimRepo: PimRepository,
-  ) {}
+    private readonly builder: ProductDocumentBuilder,
+    private readonly synonyms: SynonymEngineService,
+    private readonly redis: RedisService,
+  ) {
+    let cached: { n: number; at: number } | null = null;
+    this.gateway.setExpectedDocumentsProvider(async () => {
+      if (cached && Date.now() - cached.at < 5 * 60_000) return cached.n;
+      cached = { n: await this.builder.countVisible(), at: Date.now() };
+      return cached.n;
+    });
+  }
+
+  // ─── Products ──────────────────────────────────────────────────────────────
+
+  /**
+   * Upsert visible products and delete everything else in `ids` (unpublished,
+   * soft-deleted, missing). Used by the live sync worker for every product
+   * write: price, stock, publish state, category or brand changes all arrive
+   * here as an upsert of the product id.
+   */
+  async syncProducts(ids: string[]) {
+    if (!ids.length) return { upserted: 0, removed: 0 };
+    const { documents, hidden } = await this.builder.build(ids);
+    await this.gateway.addDocuments(SEARCH_INDEXES.products, documents);
+    await this.gateway.deleteDocuments(SEARCH_INDEXES.products, hidden);
+    return { upserted: documents.length, removed: hidden.length };
+  }
 
   async syncProduct(productId: string) {
-    const [product] = await this.catalog.findProduct(productId);
-    if (!product || !product.isActive) {
-      await this.gateway.deleteDocument(SEARCH_INDEXES.products, productId);
-      return;
+    return this.syncProducts([productId]);
+  }
+
+  /** Re-sync every product under a category or brand, in build-sized batches. */
+  async syncProductsOf(by: { categoryId?: string; brandId?: string }) {
+    const ids = await this.builder.listIdsFor(by);
+    let upserted = 0;
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      upserted += (await this.syncProducts(ids.slice(i, i + BATCH_SIZE))).upserted;
     }
-
-    const [variants, images, dimensions, brandList, categoryList, searchMeta] = await Promise.all([
-      this.catalog.getVariants(productId),
-      this.catalog.getImages(productId),
-      this.discovery.listDimensionSlugsForProduct(productId),
-      product.brandId ? this.catalog.findBrand(product.brandId) : Promise.resolve([]),
-      this.catalog.findCategory(product.categoryId),
-      this.pimRepo.getSearchMeta(productId),
-    ]);
-
-    const brand = brandList[0];
-    const category = categoryList[0];
-    const compareAt = product.compareAtPrice ? parseFloat(product.compareAtPrice) : null;
-    const basePrice = parseFloat(product.basePrice);
-
-    await this.gateway.addDocuments(SEARCH_INDEXES.products, [{
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      description: product.description,
-      shortDescription: product.shortDescription,
-      basePrice,
-      compareAtPrice: compareAt,
-      hasDiscount: compareAt != null && compareAt > basePrice,
-      isActive: product.isActive,
-      isFeatured: product.isFeatured,
-      inStock: product.isActive,
-      categoryId: product.categoryId,
-      brandId: product.brandId,
-      categoryName: category?.name ?? null,
-      brandName: brand?.name ?? null,
-      ageMin: product.ageMin,
-      ageMax: product.ageMax,
-      brandSlug: brand?.slug ?? null,
-      categorySlug: category?.slug ?? null,
-      dimensionSlugs: dimensions.map((d) => `${d.type}:${d.slug}`),
-      variantCount: variants.length,
-      imageUrl: images[0]?.url ?? null,
-      averageRating: product.averageRating ? parseFloat(product.averageRating) : 0,
-      reviewCount: product.reviewCount ?? 0,
-      popularityScore: product.popularityScore ? parseFloat(product.popularityScore) : 0,
-      trendingScore: product.trendingScore ? parseFloat(product.trendingScore) : 0,
-      publishedAt: product.publishedAt ? new Date(product.publishedAt).getTime() : null,
-      keywords: searchMeta?.keywords ?? [],
-      synonyms: searchMeta?.synonyms ?? [],
-      hiddenKeywords: searchMeta?.hiddenKeywords ?? [],
-      boost: searchMeta?.boost ?? 0,
-    }]);
+    return { upserted };
   }
 
   async deleteProduct(productId: string) {
     await this.gateway.deleteDocument(SEARCH_INDEXES.products, productId);
   }
+
+  /** Product search settings: static config plus curated/admin synonyms and stop words. */
+  async productSettings() {
+    return this.gateway.settingsFor(SEARCH_INDEXES.products, await this.synonyms.productSettingsExtra());
+  }
+
+  /**
+   * Zero-downtime full rebuild of the products index.
+   *
+   * Builds a complete replacement in a side index, checks it holds every
+   * visible product, then swaps it in atomically. The live index keeps
+   * answering throughout and is only replaced by one known to be whole; a
+   * failure at any step leaves it untouched. This replaced a loop that
+   * re-indexed into the live index one product at a time (six queries each)
+   * and could never remove a product that had been deleted while Meili was
+   * unreachable.
+   */
+  async rebuildProducts(): Promise<ProductRebuildResult> {
+    const started = Date.now();
+    const lock = await this.redis.incr(REBUILD_LOCK_KEY, REBUILD_LOCK_TTL_S).catch(() => 1);
+    if (lock !== 1) throw new Error('A products rebuild is already running');
+    try {
+      await this.gateway.deleteIndexIfExists(REBUILD_INDEX);
+      await this.gateway.createIndex(REBUILD_INDEX);
+      await this.gateway.applySettings(REBUILD_INDEX, await this.productSettings());
+
+      const expected = await this.builder.countVisible();
+      let indexed = 0;
+      let cursor: string | null = null;
+      for (;;) {
+        const ids = await this.builder.listVisibleIds(cursor, BATCH_SIZE);
+        if (!ids.length) break;
+        const { documents } = await this.builder.build(ids);
+        await this.gateway.addDocuments(REBUILD_INDEX, documents, { wait: true });
+        indexed += documents.length;
+        cursor = ids[ids.length - 1]!;
+        if (ids.length < BATCH_SIZE) break;
+      }
+
+      // Products published or unpublished during the build can move the count
+      // by a few; anything bigger means the build missed something.
+      const tolerance = Math.max(5, Math.ceil(expected * 0.01));
+      if (Math.abs(indexed - expected) > tolerance) {
+        throw new Error(`Rebuild produced ${indexed} documents, expected ~${expected}; live index left in place`);
+      }
+      if (!(await this.gateway.indexExists(SEARCH_INDEXES.products))) {
+        await this.gateway.createIndex(SEARCH_INDEXES.products);
+      }
+      await this.gateway.swapIndexes(SEARCH_INDEXES.products, REBUILD_INDEX);
+      await this.gateway.deleteIndexIfExists(REBUILD_INDEX);
+      const durationMs = Date.now() - started;
+      this.logger.log(`Products index rebuilt: ${indexed}/${expected} documents in ${durationMs}ms`);
+      return { indexed, expected, swapped: true, durationMs };
+    } finally {
+      await this.redis.del(REBUILD_LOCK_KEY).catch(() => undefined);
+    }
+  }
+
+  /**
+   * First boot against an empty engine: build the index once, in the
+   * background, so search switches from the Postgres fallback to Meilisearch
+   * without anyone having to remember to press "reindex".
+   */
+  async bootstrapIfEmpty(): Promise<boolean> {
+    if (!this.gateway.enabled) return false;
+    if (await this.gateway.isReady(true)) return false;
+    if (this.gateway.circuitOpen) return false;
+    // Do not start a rebuild against an engine that is not even answering;
+    // the periodic reconciliation will build the index once it is back.
+    if (!(await this.gateway.healthCheck()).ok) return false;
+    const [job] = await this.repo.createIndexJob({ indexName: 'products:bootstrap', status: 'running', startedAt: new Date() });
+    try {
+      const result = await this.rebuildProducts();
+      await Promise.allSettled([this.syncCategories(), this.syncBrands(), this.syncCollections(), this.syncBlogs()]);
+      if (job) await this.repo.updateIndexJob(job.id, { status: 'completed', documentsCount: result.indexed, completedAt: new Date() });
+      this.gateway.markNotReady();
+      return true;
+    } catch (err) {
+      if (job) {
+        await this.repo
+          .updateIndexJob(job.id, { status: 'failed', errorMessage: String(err).slice(0, 500), completedAt: new Date() })
+          .catch(() => undefined);
+      }
+      throw err;
+    }
+  }
+
+  /** After a successful full rebuild, per-row jobs queued before it started are redundant. */
+  async supersedeStaleSyncJobs(before: Date) {
+    await this.repo.supersedePendingSyncJobs(before).catch((err) => {
+      this.logger.warn(`Could not supersede stale search sync jobs: ${String(err)}`);
+    });
+  }
+
+  // ─── Taxonomy, collections, blogs ──────────────────────────────────────────
 
   async syncCategory(categoryId: string) {
     const [category] = await this.catalog.findCategory(categoryId);
@@ -214,35 +307,22 @@ export class IndexManagerService {
     return docs.length;
   }
 
+  // ─── Admin-triggered reindex ───────────────────────────────────────────────
+
   async reindexAll() {
     const [job] = await this.repo.createIndexJob({ indexName: 'all', status: 'running', startedAt: new Date() });
     if (!job) throw new Error('Failed to create index job');
-    let total = 0;
 
     try {
-      await this.gateway.configureAllIndexes();
-
-      // Products — paginate through all active products
-      let offset = 0;
-      const batchSize = 200;
-      while (true) {
-        const batch = await this.catalog.listProducts({ limit: batchSize, offset });
-        if (!batch.length) break;
-        for (const p of batch) await this.syncProduct(p.id);
-        total += batch.length;
-        if (batch.length < batchSize) break;
-        offset += batchSize;
-        if (offset >= 10000) break; // safety cap
-      }
-
+      await this.gateway.configureAllIndexes(await this.synonyms.productSettingsExtra());
+      const products = await this.rebuildProducts();
       const [cats, brands, collections, blogs] = await Promise.all([
         this.syncCategories(),
         this.syncBrands(),
         this.syncCollections(),
         this.syncBlogs(),
       ]);
-
-      total += cats + brands + collections + blogs;
+      const total = products.indexed + cats + brands + collections + blogs;
 
       await this.repo.updateIndexJob(job.id, {
         status: 'completed',
@@ -250,54 +330,48 @@ export class IndexManagerService {
         completedAt: new Date(),
       });
 
-      return { indexed: total, categories: cats, brands, collections, blogs };
+      return { indexed: total, products: products.indexed, categories: cats, brands, collections, blogs };
     } catch (err) {
       await this.repo.updateIndexJob(job.id, {
         status: 'failed',
-        errorMessage: String(err),
+        errorMessage: String(err).slice(0, 500),
         completedAt: new Date(),
       });
       throw err;
     }
   }
 
+  /** `indexName` is the logical name ("products"), as the admin UI sends it. */
   async reindexIndex(indexName: string) {
+    if (!(LOGICAL_INDEX_NAMES as readonly string[]).includes(indexName)) {
+      throw new BadRequestException(`Unknown index: ${indexName.slice(0, 40)}`);
+    }
+    const logical = indexName as LogicalIndex;
     const [job] = await this.repo.createIndexJob({ indexName, status: 'running', startedAt: new Date() });
     if (!job) throw new Error('Failed to create index job');
     try {
       let count = 0;
-      switch (indexName) {
-        case SEARCH_INDEXES.products: {
-          let offset = 0;
-          while (true) {
-            const batch = await this.catalog.listProducts({ limit: 200, offset });
-            if (!batch.length) break;
-            for (const p of batch) await this.syncProduct(p.id);
-            count += batch.length;
-            if (batch.length < 200) break;
-            offset += 200;
-          }
+      switch (logical) {
+        case 'products':
+          count = (await this.rebuildProducts()).indexed;
           break;
-        }
-        case SEARCH_INDEXES.categories:
+        case 'categories':
           count = await this.syncCategories();
           break;
-        case SEARCH_INDEXES.brands:
+        case 'brands':
           count = await this.syncBrands();
           break;
-        case SEARCH_INDEXES.collections:
+        case 'collections':
           count = await this.syncCollections();
           break;
-        case SEARCH_INDEXES.blogs:
+        case 'blogs':
           count = await this.syncBlogs();
           break;
-        default:
-          throw new Error(`Unknown index: ${indexName}`);
       }
       await this.repo.updateIndexJob(job.id, { status: 'completed', documentsCount: count, completedAt: new Date() });
       return { indexed: count };
     } catch (err) {
-      await this.repo.updateIndexJob(job.id, { status: 'failed', errorMessage: String(err), completedAt: new Date() });
+      await this.repo.updateIndexJob(job.id, { status: 'failed', errorMessage: String(err).slice(0, 500), completedAt: new Date() });
       throw err;
     }
   }

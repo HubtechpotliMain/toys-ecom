@@ -323,6 +323,16 @@ export function trackPurchaseOnce(order: PurchaseOrder): boolean {
   return true;
 }
 
+/** The stashed order for `orderNumber`, only once the server has confirmed it. Read-only. */
+export function readConfirmedPendingOrder(orderNumber: string): PurchaseOrder | null {
+  try {
+    const pending = readJson<PendingPurchase>(window.sessionStorage, PENDING_PURCHASE_KEY);
+    return pending?.confirmed && pending.order.orderNumber === orderNumber ? pending.order : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Success-page entry point: reports the stashed order if — and only if — the
  * server confirmed it and it is the order this page is for.

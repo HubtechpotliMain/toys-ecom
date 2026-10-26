@@ -1,5 +1,5 @@
 import type { CardView, SearchView } from '@repo/types';
-import type { SearchResult } from '@/lib/api-types';
+import type { AutocompleteResult, SearchResult } from '@/lib/api-types';
 
 /** Unified navigable item for keyboard traversal */
 export type SearchItemType =
@@ -22,6 +22,8 @@ export interface SearchNavItem {
   subtitle?: string;
   product?: SearchView | CardView;
   badge?: 'new' | 'bestseller';
+  /** What kind of suggestion this was, for search analytics. */
+  suggestionType?: 'product' | 'query' | 'category' | 'brand' | 'recent' | 'trending' | 'correction';
 }
 
 export interface SearchResultGroup {
@@ -29,11 +31,12 @@ export interface SearchResultGroup {
   title: string;
   items: SearchNavItem[];
   viewAllHref?: string;
+  viewAllLabel?: string;
 }
 
 export interface SearchContext {
   query: string;
-  results: SearchResult | null;
+  results: AutocompleteResult | null;
   recentSearches: string[];
 }
 
