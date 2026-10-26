@@ -30,12 +30,11 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Monitor, Smartphone, Tablet, Trash2, Upload } from 'lucide-react';
+import { GripVertical, Monitor, Smartphone, Tablet, Trash2 } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
-import { FileUpload } from '@repo/ui/file-upload';
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/forms';
-import { mediaApi } from '@/lib/api';
+import { MediaPickerField, type MediaPickerSelection } from '@/components/cms/media-picker';
 import { cn } from '@/lib/utils';
 
 const POSITION_OPTIONS = BANNER_POSITIONS.map((p) => ({
@@ -423,14 +422,21 @@ export function BannerSlotForm({
   onSubmit,
 }: BannerSlotFormProps) {
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
-  const [uploading, setUploading] = useState<string | null>(null);
 
   const form = useForm<BannerSlotFormValues>({
     resolver: zodResolver(bannerSlotFormSchema),
     defaultValues: toFormValues(defaultSlot),
   });
 
-  const { control, handleSubmit, watch, setValue, reset, getValues } = form;
+  const {
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    getValues,
+    formState: { errors },
+  } = form;
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'items' });
 
   useEffect(() => {
@@ -472,24 +478,18 @@ export function BannerSlotForm({
     replace(next);
   };
 
-  const uploadImage = async (
-    file: File,
+  // Single write path for a chosen/cleared image: the URL and the canonical
+  // media asset id always move together, so a saved banner never points at an
+  // image whose asset reference is stale (or vice versa).
+  const setItemImage = (
     index: number,
     field: 'desktopImageUrl' | 'tabletImageUrl' | 'mobileImageUrl',
     assetField: 'desktopAssetId' | 'tabletAssetId' | 'mobileAssetId',
+    url: string,
+    asset?: MediaPickerSelection,
   ) => {
-    const key = `${index}-${field}`;
-    setUploading(key);
-    try {
-      const res = await mediaApi.upload(file);
-      const asset = res.data as { id?: string; publicUrl?: string } | undefined;
-      if (asset?.publicUrl) {
-        setValue(`items.${index}.${field}`, asset.publicUrl, { shouldDirty: true });
-        if (asset.id) setValue(`items.${index}.${assetField}`, asset.id, { shouldDirty: true });
-      }
-    } finally {
-      setUploading(null);
-    }
+    setValue(`items.${index}.${field}`, url, { shouldDirty: true, shouldValidate: true });
+    setValue(`items.${index}.${assetField}`, asset?.id ?? '', { shouldDirty: true });
   };
 
   const previewWidth =
@@ -764,24 +764,18 @@ export function BannerSlotForm({
                             — recommended {currentSizeGuide.desktop}
                           </span>
                         </p>
-                        {watch(`items.${index}.desktopImageUrl`) ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={watch(`items.${index}.desktopImageUrl`)}
-                            alt=""
-                            className="h-28 w-full rounded-md object-cover"
-                          />
-                        ) : null}
-                        <FileUpload
-                          accept="image/*"
-                          onFiles={async (files) => {
-                            const file = files[0];
-                            if (file) await uploadImage(file, index, 'desktopImageUrl', 'desktopAssetId');
-                          }}
+                        <MediaPickerField
+                          label=""
+                          imagesOnly
+                          value={watch(`items.${index}.desktopImageUrl`)}
+                          onChange={(url, asset) =>
+                            setItemImage(index, 'desktopImageUrl', 'desktopAssetId', url, asset)
+                          }
+                          helpText="Choose from the media library or upload a new image."
                         />
-                        {uploading === `${index}-desktopImageUrl` ? (
-                          <p className="text-xs text-muted-foreground">
-                            <Upload className="mr-1 inline h-3 w-3" /> Uploading…
+                        {errors.items?.[index]?.desktopImageUrl?.message ? (
+                          <p className="text-xs text-destructive" role="alert">
+                            {errors.items[index]?.desktopImageUrl?.message}
                           </p>
                         ) : null}
                       </div>
@@ -793,12 +787,14 @@ export function BannerSlotForm({
                             — recommended {currentSizeGuide.tablet}
                           </span>
                         </p>
-                        <FileUpload
-                          accept="image/*"
-                          onFiles={async (files) => {
-                            const file = files[0];
-                            if (file) await uploadImage(file, index, 'tabletImageUrl', 'tabletAssetId');
-                          }}
+                        <MediaPickerField
+                          label=""
+                          imagesOnly
+                          value={watch(`items.${index}.tabletImageUrl`)}
+                          onChange={(url, asset) =>
+                            setItemImage(index, 'tabletImageUrl', 'tabletAssetId', url, asset)
+                          }
+                          helpText="Optional. Falls back to the desktop image."
                         />
                       </div>
                       <div className="space-y-2">
@@ -808,12 +804,14 @@ export function BannerSlotForm({
                             — recommended {currentSizeGuide.mobile}
                           </span>
                         </p>
-                        <FileUpload
-                          accept="image/*"
-                          onFiles={async (files) => {
-                            const file = files[0];
-                            if (file) await uploadImage(file, index, 'mobileImageUrl', 'mobileAssetId');
-                          }}
+                        <MediaPickerField
+                          label=""
+                          imagesOnly
+                          value={watch(`items.${index}.mobileImageUrl`)}
+                          onChange={(url, asset) =>
+                            setItemImage(index, 'mobileImageUrl', 'mobileAssetId', url, asset)
+                          }
+                          helpText="Optional. Falls back to the tablet or desktop image."
                         />
                       </div>
 

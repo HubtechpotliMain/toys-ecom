@@ -149,7 +149,11 @@ export class MediaRepository {
     if (filter.assetType) conds.push(eq(mediaAssets.assetType, filter.assetType));
     if (filter.isFavorite !== undefined) conds.push(eq(mediaAssets.isFavorite, filter.isFavorite));
     if (filter.q) {
-      conds.push(sql`${mediaAssets.filename} ILIKE ${'%' + filter.q + '%'}`);
+      // Must match listAssets exactly, or `total` under-reports and paged
+      // clients (the media picker) stop before the last matching page.
+      conds.push(
+        sql`(${mediaAssets.filename} ILIKE ${'%' + filter.q + '%'} OR ${mediaAssets.originalFilename} ILIKE ${'%' + filter.q + '%'} OR ${mediaAssets.altText} ILIKE ${'%' + filter.q + '%'} OR ${mediaAssets.caption} ILIKE ${'%' + filter.q + '%'})`,
+      );
     }
     return this.db.select({ total: count() }).from(mediaAssets).where(and(...conds));
   }

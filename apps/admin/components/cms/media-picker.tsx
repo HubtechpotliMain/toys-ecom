@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, ImageIcon, Loader2, Upload } from 'lucide-react';
 import type { MediaAssetItem } from '@repo/types';
 import { Button } from '@repo/ui/button';
@@ -27,7 +27,11 @@ interface MediaPickerProps {
   /** When set, registers DAM usage after selection */
   usage?: { entityType: string; entityId: string; field: string };
   title?: string;
+  /** Restrict the library (and the upload input) to images, e.g. for banners. */
+  imagesOnly?: boolean;
 }
+
+const PAGE_SIZE = 48;
 
 function truncateUrl(url: string, max = 36) {
   if (url.length <= max) return url;
@@ -49,19 +53,39 @@ export function MediaPicker({
   onSelect,
   usage,
   title = 'Select media',
+  imagesOnly = false,
 }: MediaPickerProps) {
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.media.list({ q: search, limit: 48 }),
-    queryFn: async () => {
-      const res = await mediaApi.list({ q: search || undefined, limit: 48 });
-      return res.data;
-    },
-    enabled: open,
-  });
+  // Paged (not first-page-only) so assets beyond the newest 48 stay reachable.
+  // staleTime 0 + refetch-on-mount: the picker must reflect uploads made on
+  // the Media Library page or in another picker instance when it opens.
+  const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: queryKeys.media.list({
+        picker: true,
+        q: search,
+        assetType: imagesOnly ? 'image' : undefined,
+        limit: PAGE_SIZE,
+      }),
+      initialPageParam: 1,
+      queryFn: async ({ pageParam }) => {
+        const res = await mediaApi.list({
+          q: search || undefined,
+          assetType: imagesOnly ? 'image' : undefined,
+          page: pageParam,
+          limit: PAGE_SIZE,
+        });
+        return res.data;
+      },
+      getNextPageParam: (last) =>
+        last && last.page * last.limit < last.total ? last.page + 1 : undefined,
+      enabled: open,
+      staleTime: 0,
+      refetchOnMount: 'always',
+    });
 
   // Kept so a failed upload can be retried with the same file instead of
   // making the operator find it in the file dialog again.
@@ -120,7 +144,7 @@ export function MediaPicker({
           ? 'Upload failed. Try again.'
           : null;
 
-  const items = data?.items ?? [];
+  const items = data?.pages.flatMap((p) => p?.items ?? []) ?? [];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -152,7 +176,7 @@ export function MediaPicker({
               {uploadMutation.isPending ? 'Uploading…' : 'Upload'}
               <Input
                 type="file"
-                accept="image/*,video/*"
+                accept={imagesOnly ? 'image/*' : 'image/*,video/*'}
                 className="hidden"
                 disabled={uploadMutation.isPending}
                 onChange={(e) => {
@@ -279,6 +303,19 @@ export function MediaPicker({
               })}
             </div>
           )}
+          {hasNextPage ? (
+            <div className="mt-4 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+              >
+                {isFetchingNextPage ? 'Loading…' : 'Load more'}
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <div className="shrink-0 border-t px-6 py-3">
@@ -304,18 +341,20 @@ export function MediaPickerField({
   onChange,
   usage,
   helpText,
+  imagesOnly,
 }: {
   label: string;
   value?: string;
   onChange: (url: string, asset?: MediaPickerSelection) => void;
   usage?: MediaPickerProps['usage'];
   helpText?: string;
+  imagesOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="space-y-3">
-      <p className="text-sm font-medium">{label}</p>
+      {label ? <p className="text-sm font-medium">{label}</p> : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         {value ? (
           <div className="relative h-40 w-40 shrink-0 overflow-hidden rounded-lg border bg-muted/30">
@@ -351,6 +390,7 @@ export function MediaPickerField({
         open={open}
         onOpenChange={setOpen}
         usage={usage}
+        imagesOnly={imagesOnly}
         onSelect={(asset) => onChange(asset.url, asset)}
       />
     </div>
