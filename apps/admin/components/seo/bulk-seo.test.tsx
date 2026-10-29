@@ -15,7 +15,8 @@ const product = (n: number, over: Record<string, unknown> = {}) => ({
   id: `p${n}`, name: `Product ${n}`, slug: `product-${n}`, status: 'published', category: 'Diecast Toys',
   categoryId: 'c1', brand: null, metaTitle: '', metaDescription: '', titleState: 'missing',
   descriptionState: 'missing', titleLength: 0, descriptionLength: 0, lastGeneratedAt: null,
-  lastApprovedAt: null, pendingDrafts: 0, updatedAt: '2026-10-01T00:00:00Z', ...over,
+  lastApprovedAt: null, pendingDrafts: 0, generationState: 'never', generationError: null,
+  updatedAt: '2026-10-01T00:00:00Z', ...over,
 });
 
 const aiApi = {
@@ -74,6 +75,7 @@ describe('BulkSeoProducts', () => {
     facets: {
       categories: [{ id: 'c1', name: 'Diecast Toys', count: 34 }],
       brands: [{ id: 'b1', name: 'LEGO', count: 4 }],
+      generating: 0,
       summary: { total: 60, missing: 1, neverGenerated: 40, draftPending: 5 },
     },
   };
@@ -135,6 +137,112 @@ describe('BulkSeoProducts', () => {
 
     await click([...dialog.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Generate for 1')));
     expect(aiApi.seoBulkGenerate).toHaveBeenCalledWith(['p1', 'p2'], 'only_missing');
+  });
+});
+
+describe('AI status badges', () => {
+  const facets = (generating: number, draftPending = 0) => ({
+    categories: [], brands: [], generating,
+    summary: { total: 4, missing: 0, neverGenerated: 1, draftPending },
+  });
+  const page = (items: unknown[], generating = 0) => ({
+    items, total: items.length, page: 1, limit: 25, totalPages: 1, facets: facets(generating),
+  });
+
+  it('shows what is happening to every product, with a spinner while the AI works', async () => {
+    aiApi.seoCatalog.mockResolvedValue({
+      data: page(
+        [
+          product(1, { name: 'Running one', generationState: 'generating' }),
+          product(2, { name: 'Ready one', generationState: 'draft_ready', pendingDrafts: 2 }),
+          product(3, { name: 'Broken one', generationState: 'failed', generationError: 'openai: 401 Incorrect API key' }),
+          product(4, { name: 'Live one', generationState: 'approved', lastApprovedAt: '2026-10-28T00:00:00Z' }),
+          product(5, { name: 'Fresh one', generationState: 'never' }),
+        ],
+        1,
+      ),
+    });
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={() => undefined} />);
+
+    const badge = (state: string) => host.querySelector(`[data-state="${state}"]`);
+    expect(badge('generating')?.textContent).toContain('Generating…');
+    expect(badge('generating')?.querySelector('.animate-spin')).toBeTruthy();
+    expect(badge('draft_ready')?.textContent).toContain('Draft ready');
+    expect(badge('draft_ready')?.textContent).toContain('2');
+    expect(badge('failed')?.textContent).toContain('Failed');
+    expect(host.textContent).toContain('openai: 401 Incorrect API key');
+    expect(badge('approved')?.textContent).toContain('Approved · live');
+    expect(badge('never')?.textContent).toContain('Not generated');
+    // team-wide banner, based on the server's count (so it survives a refresh)
+    expect(host.textContent).toContain('1 product(s) are being written by the AI right now');
+  });
+
+  it('flips "Generating" to "Draft ready" by itself, without a manual refresh', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    aiApi.seoCatalog
+      .mockResolvedValueOnce({ data: page([product(1, { generationState: 'generating' })], 1) }) // facets
+      .mockResolvedValueOnce({ data: page([product(1, { generationState: 'generating' })], 1) }) // list
+      .mockResolvedValue({ data: page([product(1, { generationState: 'draft_ready', pendingDrafts: 2 })], 0) });
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={() => undefined} />);
+    expect(host.querySelector('[data-state="generating"]')).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5200);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    vi.useRealTimers();
+
+    expect(host.querySelector('[data-state="generating"]')).toBeNull();
+    expect(host.querySelector('[data-state="draft_ready"]')?.textContent).toContain('Draft ready');
+  });
+
+  it('clicking "Draft ready" opens the review tab', async () => {
+    aiApi.seoCatalog.mockResolvedValue({ data: page([product(1, { generationState: 'draft_ready', pendingDrafts: 1 })]) });
+    const onOpenReview = vi.fn();
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={onOpenReview} />);
+    await click(host.querySelector('[data-state="draft_ready"]')?.closest('button'));
+    expect(onOpenReview).toHaveBeenCalled();
+  });
+});
+
+describe('BulkSeoProducts failures', () => {
+  it('tells the operator WHY products failed instead of only counting them', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    aiApi.seoCatalog.mockResolvedValue({
+      data: { items: [product(1)], total: 1, page: 1, limit: 25, totalPages: 1 },
+    });
+    aiApi.seoBulkPlan.mockResolvedValue({ data: { mode: 'only_missing', requested: 1, eligible: ['p1'], skipped: [] } });
+    aiApi.seoBulkGenerate.mockResolvedValue({ data: { queued: 1, jobIds: ['job-1'], eligible: ['p1'], skipped: [] } });
+    aiApi.job.mockResolvedValue({
+      data: {
+        status: 'failed', processedItems: 0, failedItems: 1,
+        result: { outputs: [{ key: 'p1', ok: false, error: 'openai: 401 Incorrect API key provided' }] },
+      },
+    });
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={() => undefined} />);
+
+    await click(host.querySelector('input[aria-label="Select all on this page"]'));
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Generate AI SEO')));
+    await click([...host.querySelectorAll('[role=dialog] button')].find((b) => b.textContent?.startsWith('Generate for 1')));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3500);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    vi.useRealTimers();
+
+    expect(host.textContent).toContain('Done: 0 product(s) have new AI drafts, 1 failed');
+    const alert = host.querySelector('[role=alert]');
+    expect(alert?.textContent).toContain('Why products failed');
+    expect(alert?.textContent).toContain('1×');
+    expect(alert?.textContent).toContain('openai: 401 Incorrect API key provided');
   });
 });
 

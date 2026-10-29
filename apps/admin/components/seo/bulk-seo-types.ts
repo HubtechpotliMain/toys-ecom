@@ -1,5 +1,8 @@
 export type FieldState = 'missing' | 'too_short' | 'too_long' | 'ok';
 
+/** What is happening to a product's AI SEO right now (computed on the server). */
+export type GenerationState = 'generating' | 'draft_ready' | 'failed' | 'approved' | 'generated' | 'never';
+
 export interface SeoCatalogItem {
   id: string;
   name: string;
@@ -17,6 +20,8 @@ export interface SeoCatalogItem {
   lastGeneratedAt: string | null;
   lastApprovedAt: string | null;
   pendingDrafts: number;
+  generationState: GenerationState;
+  generationError: string | null;
   updatedAt: string;
 }
 
@@ -29,6 +34,8 @@ export interface SeoCatalogPage {
   facets?: {
     categories: Array<{ id: string; name: string; count: number }>;
     brands: Array<{ id: string; name: string; count: number }>;
+    /** Products in a bulk job that is queued or running, team-wide. */
+    generating: number;
     summary: { total: number; missing: number; neverGenerated: number; draftPending: number };
   };
 }
@@ -97,6 +104,7 @@ export const SEO_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'needs_attention', label: 'Needs attention (missing / too short / too long)' },
   { value: 'ok', label: 'Title and description look fine' },
   { value: 'draft_pending', label: 'AI drafts waiting for review' },
+  { value: 'generating', label: 'Generating right now' },
 ];
 
 export const SORT_OPTIONS: Array<{ value: string; label: string }> = [

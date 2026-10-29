@@ -56,6 +56,8 @@ export function BulkSeoReview() {
     queryKey: queryKeys.seo.bulkDrafts(params),
     queryFn: async () => (await aiApi.seoDrafts(params)).data as SeoDraftPage,
     placeholderData: (prev) => prev,
+    // New drafts from a running job show up on their own.
+    refetchInterval: 15_000,
   });
 
   const items = drafts.data?.items ?? [];

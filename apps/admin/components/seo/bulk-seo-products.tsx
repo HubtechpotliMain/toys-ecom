@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent } from '@repo/ui/card';
@@ -11,6 +12,7 @@ import { aiApi } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
+import { AiStatusBadge } from './ai-status-badge';
 import {
   BULK_BATCH_SIZE,
   DEFAULT_FILTERS,
@@ -20,6 +22,7 @@ import {
   type BulkMode,
   type BulkPlan,
   type FieldState,
+  type GenerationState,
   type SeoCatalogPage,
   type SeoFilters,
 } from './bulk-seo-types';
@@ -74,7 +77,11 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
   const [jobs, setJobs] = useState<JobProgress[]>([]);
   const [starting, setStarting] = useState(false);
+  /** Products we just queued in THIS browser: show 'Generating' instantly, before the server round-trip. */
+  const [localGenerating, setLocalGenerating] = useState<Set<string>>(new Set());
   const finishedRef = useRef(false);
+  /** Why products failed, grouped (read from the finished jobs so the operator is never left guessing). */
+  const [failureReasons, setFailureReasons] = useState<Array<{ reason: string; count: number }>>([]);
 
   // Debounce typing so each keystroke doesn't hit the API.
   useEffect(() => {
@@ -99,16 +106,21 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
     queryFn: async () =>
       (await aiApi.seoCatalog({ facets: 1, limit: 1, productStatus: filters.productStatus })).data as SeoCatalogPage,
     staleTime: 60_000,
+    // Keep the headline counts moving while anything is generating (also after a page refresh).
+    refetchInterval: (q) => ((q.state.data?.facets?.generating ?? 0) > 0 ? 5000 : false),
   });
 
   const list = useQuery({
     queryKey: queryKeys.seo.bulkCatalog(params),
     queryFn: async () => (await aiApi.seoCatalog(params)).data as SeoCatalogPage,
     placeholderData: (prev) => prev,
+    // Poll while any visible product is generating, so badges flip to "Draft ready" on their own.
+    refetchInterval: (q) => (q.state.data?.items.some((p) => p.generationState === 'generating') ? 4000 : false),
   });
 
   const items = list.data?.items ?? [];
-  const total = list.data?.total ?? 0;
+  const stateOf = (p: { id: string; generationState: GenerationState }): GenerationState =>
+    localGenerating.has(p.id) && p.generationState !== 'draft_ready' ? 'generating' : p.generationState;  const total = list.data?.total ?? 0;
   const pageIds = items.map((p) => p.id);
   const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
 
@@ -152,6 +164,7 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
     if (!running.length) {
       if (jobs.length && !finishedRef.current) {
         finishedRef.current = true;
+        setLocalGenerating(new Set());
         const ok = jobs.reduce((n, j) => n + j.processed, 0);
         const bad = jobs.reduce((n, j) => n + j.failed, 0);
         setNotice({
@@ -160,6 +173,28 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
         });
         void qc.invalidateQueries({ queryKey: ['seo', 'bulk-catalog'] });
         void qc.invalidateQueries({ queryKey: ['seo', 'bulk-drafts'] });
+        if (bad > 0) {
+          void (async () => {
+            const tally = new Map<string, number>();
+            for (const j of jobs) {
+              try {
+                const row = (await aiApi.job(j.id)).data as {
+                  result?: { outputs?: Array<{ ok: boolean; error?: string }> };
+                } | null;
+                for (const o of row?.result?.outputs ?? []) {
+                  if (o.ok) continue;
+                  const key = (o.error ?? 'Unknown error').replace(/\s+/g, ' ').slice(0, 400);
+                  tally.set(key, (tally.get(key) ?? 0) + 1);
+                }
+              } catch {
+                /* the summary above still stands */
+              }
+            }
+            setFailureReasons([...tally.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count));
+          })();
+        } else {
+          setFailureReasons([]);
+        }
       }
       return;
     }
@@ -215,6 +250,7 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
     if (!plan?.eligible.length) return;
     setStarting(true);
     finishedRef.current = false;
+    setFailureReasons([]);
     try {
       // The server re-plans, so a stale preview cannot sneak ineligible products in.
       const out = (await aiApi.seoBulkGenerate([...selected], mode)).data as BulkPlan;
@@ -228,6 +264,8 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
           status: 'pending',
         })),
       );
+      setLocalGenerating(new Set(out.eligible ?? []));
+      void qc.invalidateQueries({ queryKey: ['seo', 'bulk-catalog'] });
       setPlan(null);
       setSelected(new Set());
       if (!ids.length) setNotice({ type: 'error', text: 'Nothing was queued: every selected product was skipped.' });
@@ -239,6 +277,7 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
   }
 
   const summary = facets.data?.facets?.summary;
+  const generatingNow = Math.max(facets.data?.facets?.generating ?? 0, localGenerating.size);
   const jobTotal = jobs.reduce((n, j) => n + j.total, 0);
   const jobDone = jobs.reduce((n, j) => n + j.processed + j.failed, 0);
   const running = jobs.some((j) => !TERMINAL.includes(j.status));
@@ -246,12 +285,13 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
   return (
     <div className="grid gap-4">
       {summary && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
           {[
             { label: 'Products', value: summary.total, filter: 'all' },
             { label: 'Never generated', value: summary.neverGenerated, filter: 'never_generated' },
             { label: 'Missing title/description', value: summary.missing, filter: 'missing' },
             { label: 'Drafts to review', value: summary.draftPending, filter: 'draft_pending' },
+            ...(generatingNow > 0 ? [{ label: 'Generating now', value: generatingNow, filter: 'generating' }] : []),
           ].map((s) => (
             <button
               key={s.label}
@@ -318,6 +358,33 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
               Review drafts →
             </button>
           )}
+        </div>
+      )}
+
+      {generatingNow > 0 && (
+        <div role="status" className="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          <span>
+            <strong>{generatingNow}</strong> product(s) are being written by the AI right now. This page updates by itself:
+            rows turn to <em>Draft ready</em> when finished. You can leave and come back.
+          </span>
+        </div>
+      )}
+
+      {failureReasons.length > 0 && (
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <p className="font-medium text-destructive">Why products failed</p>
+          <ul className="mt-2 space-y-2">
+            {failureReasons.map((r) => (
+              <li key={r.reason}>
+                <span className="font-semibold tabular-nums">{r.count}×</span>{" "}
+                <span className="break-words">{r.reason}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Quota or billing errors cannot be fixed by retrying: fix the provider account, then select the same products and run again.
+          </p>
         </div>
       )}
 
@@ -415,12 +482,12 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
                 <th className="px-3 py-2">Meta title</th>
                 <th className="px-3 py-2">Meta description</th>
                 <th className="px-3 py-2">Last AI run</th>
-                <th className="px-3 py-2">Drafts</th>
+                <th className="px-3 py-2">AI status</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {items.map((p) => (
-                <tr key={p.id} className={cn('hover:bg-muted/30', selected.has(p.id) && 'bg-primary/5')}>
+                <tr key={p.id} className={cn('hover:bg-muted/30', selected.has(p.id) && 'bg-primary/5', stateOf(p) === 'generating' && 'bg-blue-50/60')}>
                   <td className="px-3 py-2">
                     <input
                       type="checkbox"
@@ -451,13 +518,12 @@ export function BulkSeoProducts({ onOpenReview }: { onOpenReview: () => void }) 
                     {p.lastApprovedAt && <p className="text-xs text-muted-foreground">approved {formatDate(p.lastApprovedAt)}</p>}
                   </td>
                   <td className="px-3 py-2">
-                    {p.pendingDrafts > 0 ? (
-                      <button type="button" onClick={onOpenReview} className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 hover:bg-blue-200">
-                        {p.pendingDrafts} to review
-                      </button>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
+                    <AiStatusBadge
+                      state={stateOf(p)}
+                      error={p.generationError}
+                      pendingDrafts={p.pendingDrafts}
+                      onReview={onOpenReview}
+                    />
                   </td>
                 </tr>
               ))}
