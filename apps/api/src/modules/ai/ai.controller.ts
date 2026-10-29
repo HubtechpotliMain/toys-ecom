@@ -53,8 +53,8 @@ export class AiController {
 
   @RequirePermissions('ai:content:approve')
   @Patch('content/:id/reject')
-  reject(@Param('id') id: string) {
-    return this.ai.reject(id);
+  reject(@Param('id') id: string, @CurrentUser() admin: JwtPayload) {
+    return this.ai.reject(id, admin.sub);
   }
 }
 

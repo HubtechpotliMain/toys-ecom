@@ -23,6 +23,7 @@ import { AiCostService } from './cost/ai-cost.service';
 import { AiContentService } from './services/ai-content.service';
 import { ProductAiService } from './services/product-ai.service';
 import { ProductCompleteService } from './services/product-complete.service';
+import { SeoCatalogService } from './services/seo-catalog.service';
 import { SeoAiService } from './services/seo-ai.service';
 import { MarketingAiService } from './services/marketing-ai.service';
 import { TranslationAiService } from './services/translation-ai.service';
@@ -64,6 +65,7 @@ import { AiAnalyticsService } from './analytics/ai-analytics.service';
     AiContentService,
     ProductAiService,
     ProductCompleteService,
+    SeoCatalogService,
     SeoAiService,
     MarketingAiService,
     TranslationAiService,

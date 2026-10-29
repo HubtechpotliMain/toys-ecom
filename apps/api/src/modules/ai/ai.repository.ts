@@ -33,11 +33,35 @@ export class AiRepository {
       .limit(limit);
   }
 
-  approveGeneratedContent(id: string, adminUserId: string) {
+  async findGeneratedContent(id: string) {
+    const [row] = await this.db.select().from(aiGeneratedContent).where(eq(aiGeneratedContent.id, id)).limit(1);
+    return row ?? null;
+  }
+
+  /** What is live on the product record right now (used for before/after audit). */
+  async getProductMeta(productId: string) {
+    const [row] = await this.db
+      .select({ metaTitle: products.metaTitle, metaDescription: products.metaDescription })
+      .from(products)
+      .where(and(eq(products.id, productId), isNull(products.deletedAt)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  approveGeneratedContent(id: string, adminUserId: string, editedContent?: string) {
     return this.db
       .update(aiGeneratedContent)
-      .set({ status: 'approved', approvedBy: adminUserId, approvedAt: new Date(), updatedAt: new Date() })
-      .where(eq(aiGeneratedContent.id, id))
+      .set({
+        status: 'approved',
+        approvedBy: adminUserId,
+        approvedAt: new Date(),
+        updatedAt: new Date(),
+        // A reviewer's edit is what was approved; keep it so history shows the real text.
+        ...(editedContent !== undefined ? { content: editedContent } : {}),
+      })
+      // Only an undecided draft can be approved: re-approving a stale or rejected row
+      // must not silently overwrite what is live.
+      .where(and(eq(aiGeneratedContent.id, id), eq(aiGeneratedContent.status, 'draft')))
       .returning();
   }
 
@@ -45,8 +69,25 @@ export class AiRepository {
     return this.db
       .update(aiGeneratedContent)
       .set({ status: 'rejected', updatedAt: new Date() })
-      .where(eq(aiGeneratedContent.id, id))
+      .where(and(eq(aiGeneratedContent.id, id), eq(aiGeneratedContent.status, 'draft')))
       .returning();
+  }
+
+  /** After approving one draft, older undecided drafts for the same field are obsolete. */
+  supersedeOlderDrafts(entityType: string, entityId: string, contentType: string, exceptId: string) {
+    return this.db
+      .update(aiGeneratedContent)
+      .set({ status: 'rejected', updatedAt: new Date() })
+      .where(
+        and(
+          eq(aiGeneratedContent.entityType, entityType),
+          eq(aiGeneratedContent.entityId, entityId),
+          eq(aiGeneratedContent.contentType, contentType),
+          eq(aiGeneratedContent.status, 'draft'),
+          sql`${aiGeneratedContent.id} <> ${exceptId}`,
+        ),
+      )
+      .returning({ id: aiGeneratedContent.id });
   }
 
   createSeoHistory(input: typeof aiSeoHistory.$inferInsert) {

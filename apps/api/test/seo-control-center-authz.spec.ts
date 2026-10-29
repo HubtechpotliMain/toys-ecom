@@ -3,6 +3,8 @@ import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { SeoController } from '../src/modules/seo/seo.controller';
+import { AiServicesController } from '../src/modules/ai/ai-services.controller';
+import { AiController } from '../src/modules/ai/ai.controller';
 import { IS_ADMIN_KEY, PERMISSIONS_KEY } from '../src/common/decorators';
 
 /**
@@ -27,6 +29,29 @@ function guardWith(rbac: { isSuperAdmin: boolean; has: boolean }) {
   };
   return { guard: new PermissionsGuard(new Reflector(), service as never), service };
 }
+
+describe('Bulk AI SEO endpoints declare the right permission', () => {
+  const proto = AiServicesController.prototype as unknown as Record<string, unknown>;
+  const perm = (name: string) => Reflect.getMetadata(PERMISSIONS_KEY, proto[name] as object);
+
+  it('generation and read endpoints need ai:seo:write', () => {
+    for (const h of ['seoCatalogList', 'seoCatalogIds', 'seoDrafts', 'bulkPlan', 'bulkGenerate']) {
+      expect(perm(h), h).toEqual(['ai:seo:write']);
+    }
+  });
+
+  it('approving or rejecting drafts needs ai:content:approve, never just write access', () => {
+    for (const h of ['approveSeoDrafts', 'rejectSeoDrafts', 'approveOneSeoDraft']) {
+      expect(perm(h), h).toEqual(['ai:content:approve']);
+    }
+  });
+
+  it('the legacy approve/reject routes are protected the same way', () => {
+    const legacy = AiController.prototype as unknown as Record<string, unknown>;
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, legacy.approve as object)).toEqual(['ai:content:approve']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, legacy.reject as object)).toEqual(['ai:content:approve']);
+  });
+});
 
 describe('GET admin/seo/control-center authorization', () => {
   it('is declared admin-only and requires seo:read', () => {

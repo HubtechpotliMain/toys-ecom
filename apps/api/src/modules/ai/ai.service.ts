@@ -64,7 +64,7 @@ export class AiService {
     return this.content.approve(id, adminUserId);
   }
 
-  reject(id: string) {
-    return this.content.reject(id);
+  reject(id: string, adminUserId?: string) {
+    return this.content.reject(id, adminUserId);
   }
 }

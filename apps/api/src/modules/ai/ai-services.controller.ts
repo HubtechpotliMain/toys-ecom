@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { AdminOnly, RequirePermissions } from '../../common/decorators';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
@@ -11,6 +11,13 @@ import { MarketingAiService } from './services/marketing-ai.service';
 import { TranslationAiService } from './services/translation-ai.service';
 import { ImageAiService } from './services/image-ai.service';
 import { ProductCompleteService } from './services/product-complete.service';
+import { AiContentService } from './services/ai-content.service';
+import {
+  SEO_SORTS,
+  SEO_STATE_FILTERS,
+  SeoCatalogService,
+  type SeoCatalogFilters,
+} from './services/seo-catalog.service';
 
 class ProductGenerateDto {
   @IsUUID() productId!: string;
@@ -29,6 +36,21 @@ class SeoProductMetaDto {
 class BulkSeoProductMetaDto {
   @IsArray() @IsUUID(undefined, { each: true }) productIds!: string[];
   @IsArray() @IsString({ each: true }) fields!: Array<'meta_title' | 'meta_description'>;
+}
+
+class ReviewDraftsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsUUID(undefined, { each: true }) ids!: string[];
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+
+class ApproveOneDto {
+  /** Reviewer's edited text; omit to approve the AI text as written. */
+  @IsOptional() @IsString() @MaxLength(1000) content?: string;
+}
+
+class BulkPlanDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsUUID(undefined, { each: true }) productIds!: string[];
+  @IsIn(['only_missing', 'all']) mode!: 'only_missing' | 'all';
 }
 
 class SeoPageMetaDto {
@@ -101,7 +123,84 @@ export class AiServicesController {
     private readonly image: ImageAiService,
     private readonly jobs: AiJobService,
     private readonly productComplete: ProductCompleteService,
+    private readonly seoCatalog: SeoCatalogService,
+    private readonly content: AiContentService,
   ) {}
+
+  private catalogFilters(q: Record<string, string | undefined>): SeoCatalogFilters {
+    const pick = <T extends string>(v: string | undefined, allowed: readonly T[]): T | undefined =>
+      allowed.includes(v as T) ? (v as T) : undefined;
+    return {
+      q: q.q?.slice(0, 100),
+      categoryId: q.categoryId,
+      brandId: q.brandId,
+      productStatus: pick(q.productStatus, ['published', 'draft', 'all'] as const),
+      seo: pick(q.seo, SEO_STATE_FILTERS),
+      sort: pick(q.sort, SEO_SORTS),
+      page: q.page ? Number(q.page) : undefined,
+      limit: q.limit ? Number(q.limit) : undefined,
+    };
+  }
+
+  /** Product list with SEO state, last AI run and pending-draft count (Bulk AI SEO screen). */
+  @RequirePermissions('ai:seo:write')
+  @Get('seo/catalog')
+  seoCatalogList(@Query() query: Record<string, string | undefined>) {
+    return this.seoCatalog.listProducts(this.catalogFilters(query), query.facets === '1');
+  }
+
+  /** Every id matching the filters (capped) so "select all N" works across pages. */
+  @RequirePermissions('ai:seo:write')
+  @Get('seo/catalog/ids')
+  seoCatalogIds(@Query() query: Record<string, string | undefined>) {
+    return this.seoCatalog.matchingIds(this.catalogFilters(query));
+  }
+
+  @RequirePermissions('ai:seo:write')
+  @Get('seo/drafts')
+  seoDrafts(@Query() query: Record<string, string | undefined>) {
+    return this.seoCatalog.listDrafts({
+      page: query.page ? Number(query.page) : undefined,
+      limit: query.limit ? Number(query.limit) : undefined,
+      q: query.q?.slice(0, 100),
+    });
+  }
+
+  @RequirePermissions('ai:content:approve')
+  @Post('seo/drafts/approve')
+  approveSeoDrafts(@Body() dto: ReviewDraftsDto, @CurrentUser() admin: JwtPayload) {
+    return this.seoCatalog.reviewDrafts(dto.ids, 'approve', admin.sub);
+  }
+
+  @RequirePermissions('ai:content:approve')
+  @Post('seo/drafts/reject')
+  rejectSeoDrafts(@Body() dto: ReviewDraftsDto, @CurrentUser() admin: JwtPayload) {
+    return this.seoCatalog.reviewDrafts(dto.ids, 'reject', admin.sub, dto.reason);
+  }
+
+  @RequirePermissions('ai:content:approve')
+  @Post('seo/drafts/:id/approve')
+  approveOneSeoDraft(
+    @Param('id') id: string,
+    @Body() dto: ApproveOneDto,
+    @CurrentUser() admin: JwtPayload,
+  ) {
+    return this.content.approve(id, admin.sub, dto.content);
+  }
+
+  /** Dry run: which products would be generated and why others are skipped. */
+  @RequirePermissions('ai:seo:write')
+  @Post('seo/bulk-plan')
+  bulkPlan(@Body() dto: BulkPlanDto) {
+    return this.seoCatalog.planBulk(dto.productIds, dto.mode);
+  }
+
+  /** Queue generation for the eligible products only (re-planned server-side). */
+  @RequirePermissions('ai:seo:write')
+  @Post('seo/bulk-generate')
+  bulkGenerate(@Body() dto: BulkPlanDto, @CurrentUser() admin: JwtPayload) {
+    return this.seoCatalog.startBulk(dto.productIds, dto.mode, admin.sub);
+  }
 
   @RequirePermissions('ai:write')
   @Post('product/content')
