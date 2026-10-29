@@ -23,15 +23,15 @@ export interface AiErrorClass {
   freeTier: boolean;
 }
 
-/** Parses "Please retry in 1h33m49.86s" / "retryDelay: 30s" style hints. */
+/** Parses "Please retry in 1h33m49.86s" (Gemini), "try again in 600ms" (OpenAI), "retryDelay: 30s". */
 export function parseRetryAfterMs(msg: string): number | undefined {
   const m =
-    msg.match(/retry in\s+((?:\d+(?:\.\d+)?[hms]\s*)+)/i) ??
-    msg.match(/retryDelay"?\s*[:=]\s*"?((?:\d+(?:\.\d+)?[hms]\s*)+)/i);
+    msg.match(/(?:retry|try again) in\s+((?:\d+(?:\.\d+)?(?:ms|[hms])\s*)+)/i) ??
+    msg.match(/retryDelay"?\s*[:=]\s*"?((?:\d+(?:\.\d+)?(?:ms|[hms])\s*)+)/i);
   if (!m?.[1]) return undefined;
   let ms = 0;
-  for (const [, n, unit] of m[1].matchAll(/(\d+(?:\.\d+)?)([hms])/gi)) {
-    ms += Number(n) * { h: 3_600_000, m: 60_000, s: 1_000 }[unit!.toLowerCase() as 'h' | 'm' | 's'];
+  for (const [, n, unit] of m[1].matchAll(/(\d+(?:\.\d+)?)(ms|[hms])/gi)) {
+    ms += Number(n) * { h: 3_600_000, m: 60_000, s: 1_000, ms: 1 }[unit!.toLowerCase() as 'h' | 'm' | 's' | 'ms'];
   }
   return ms > 0 ? Math.round(ms) : undefined;
 }
@@ -46,12 +46,18 @@ export function classifyAiError(err: unknown): AiErrorClass {
   const freeTier = /free[_ ]?tier/i.test(msg);
   const base = { retryAfterMs, freeTier };
 
-  if (/insufficient_quota|billing|payment required|credit/i.test(msg) && !/exceeded your current quota/i.test(msg))
-    return { kind: 'billing', retryable: false, permanent: true, ...base };
+  // A temporary rate limit must be recognised BEFORE the billing/quota checks: OpenAI's
+  // rate-limit text for low usage tiers links to "billing" and "add a payment method". Matching
+  // that bare word classified a passing 429 as a permanent billing failure, and the circuit
+  // breaker then kept OpenAI paused for 20+ minutes (production, 2026-10-29).
   if (/exceeded your current quota|quota exceeded|resource_exhausted/i.test(msg)) {
     const daily = /per day|daily|PerDay/i.test(msg);
     return { kind: daily ? 'quota_daily' : 'quota', retryable: false, permanent: true, ...base };
   }
+  if (/rate limit reached|rate_limit_exceeded/i.test(msg) && !/insufficient_quota/i.test(msg))
+    return { kind: 'rate_limit', retryable: true, permanent: false, ...base };
+  if (/insufficient_quota|billing_hard_limit|billing hard limit|payment required|\b402\b/i.test(msg))
+    return { kind: 'billing', retryable: false, permanent: true, ...base };
   if (/api key (not valid|invalid)|invalid api key|incorrect api key|permission[_ ]denied|unauthori[sz]ed|denied access|\b401\b|\b403\b/i.test(msg))
     return { kind: 'auth', retryable: false, permanent: true, ...base };
   if (/not found|no longer available|model_not_found|\b404\b/i.test(msg))

@@ -29,6 +29,36 @@ describe('classifyAiError', () => {
   });
 });
 
+describe('OpenAI errors', () => {
+  // Regression (production 2026-10-29): a passing 429 whose text mentions billing was treated as
+  // a permanent billing failure, and the circuit breaker paused OpenAI for 20+ minutes.
+  const RATE_LIMIT =
+    '429 Rate limit reached for gpt-4o-mini in organization org-abc on tokens per min (TPM): Limit 200000, Used 199500, Requested 3000. Please try again in 600ms. Visit https://platform.openai.com/account/rate-limits to learn more. You can increase your rate limit by adding a payment method to your account at https://platform.openai.com/account/billing.';
+  const NO_CREDIT =
+    '429 You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors. (insufficient_quota)';
+
+  it('treats a rate limit that mentions billing as temporary and retryable', () => {
+    const c = classifyAiError(new Error(RATE_LIMIT));
+    expect(c).toMatchObject({ kind: 'rate_limit', retryable: true, permanent: false });
+    expect(c.retryAfterMs).toBe(600);
+  });
+
+  it('still treats genuinely exhausted credit as permanent', () => {
+    expect(classifyAiError(new Error(NO_CREDIT))).toMatchObject({ permanent: true, retryable: false });
+    expect(classifyAiError(new Error('Billing hard limit has been reached'))).toMatchObject({ kind: 'billing', permanent: true });
+  });
+
+  it('does not mistake ordinary words for billing problems', () => {
+    expect(classifyAiError(new Error('Could not credit the image to the right product')).permanent).toBe(false);
+  });
+
+  it('parses OpenAI-style retry hints', () => {
+    expect(parseRetryAfterMs('Please try again in 600ms.')).toBe(600);
+    expect(parseRetryAfterMs('Please try again in 6.5s.')).toBe(6500);
+    expect(parseRetryAfterMs('try again in 1m30s')).toBe(90_000);
+  });
+});
+
 describe('retry timing', () => {
   it('parses provider retry hints', () => {
     expect(parseRetryAfterMs('Please retry in 30s')).toBe(30_000);
