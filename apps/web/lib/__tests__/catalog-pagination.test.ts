@@ -128,6 +128,9 @@ describe('Google Merchant feed pagination', () => {
     const { GET } = await import('../../app/feed/google-merchant.xml/route');
     getProducts.mockResolvedValueOnce({ success: true, data: [products[1]!], meta: { total: 1 } });
     const xml = await (await GET()).text();
-    expect(xml).toContain('Toy 1 by Generic — available at Khilona Junction.');
+    // "Generic" is a catalogue placeholder, not a brand: never advertised to Google.
+    expect(xml).toContain('Toy 1 — available at Khilona Junction.');
+    expect(xml).not.toContain('Generic');
+    expect(xml).not.toContain('<g:brand>');
   });
 });

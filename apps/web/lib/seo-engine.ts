@@ -32,6 +32,8 @@ const DEFAULT_OG_IMAGE = `${SITE_URL}${BRAND_LOGO_PATHS.ogImage}`;
 
 /** Google truncates titles around this pixel-equivalent character count. */
 export const MAX_TITLE_LENGTH = 60;
+/** Longest title with the brand suffix before the suffix is dropped (matches scripts/seo-validate.mjs). */
+export const MAX_BRANDED_TITLE_LENGTH = 65;
 export const MAX_DESCRIPTION_LENGTH = 160;
 
 /**
@@ -266,9 +268,12 @@ function countClause(count: number | null | undefined): string {
 function normalizeSiteTitle(rawTitle: string): string {
   const trimmed = cleanName(rawTitle);
   if (!trimmed) return SITE_NAME;
-  return trimmed.toLowerCase().includes(SITE_NAME.toLowerCase())
-    ? trimmed
-    : `${trimmed} | ${SITE_NAME}`;
+  if (trimmed.toLowerCase().includes(SITE_NAME.toLowerCase())) return trimmed;
+  const branded = `${trimmed} | ${SITE_NAME}`;
+  // 63 of 124 audited live pages exceeded 65 chars because the brand suffix was
+  // always appended to an already 50-60 char title. Drop the suffix instead of
+  // letting Google truncate (or rewrite) the product-specific part.
+  return branded.length > MAX_BRANDED_TITLE_LENGTH ? trimmed : branded;
 }
 
 /** Trims a description at a word boundary so it never ends mid-word. */

@@ -11,6 +11,7 @@ import type { SearchView } from '@repo/types';
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { COMPANY } from '@/lib/company';
 import { absoluteUrl } from '@/lib/format';
+import { publishableBrandName } from '@/lib/brand';
 
 const SITE_NAME = 'Khilona Junction';
 const SITE_DESCRIPTION =
@@ -186,12 +187,13 @@ export function productJsonLd(product: {
   const images = (product.images ?? []).map((i) => (typeof i === 'string' ? i : i.url)).map(toAbsolute);
   if (!images.length && product.imageUrl) images.push(toAbsolute(product.imageUrl));
 
-  const brandName =
+  const brandName = publishableBrandName(
     'brand' in product && product.brand?.name
       ? product.brand.name
       : 'brandName' in product
         ? (product.brandName ?? null)
-        : null;
+        : null,
+  );
 
   const inStock = 'inStock' in product ? product.inStock !== false : true;
 

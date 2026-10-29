@@ -107,6 +107,18 @@ describe('categoryMeta', () => {
     expect(meta.description).toContain('21 products');
   });
 
+  it('drops the brand suffix instead of exceeding the title length budget', () => {
+    const long = productMeta({
+      name: 'Hatake Kakashi',
+      slug: 'kakashi',
+      metaTitle: 'Hatake Kakashi Naruto Action Figure - Anime Desk Collectible',
+    });
+    expect(titleOf(long)).toBe('Hatake Kakashi Naruto Action Figure - Anime Desk Collectible');
+
+    const short = productMeta({ name: 'Wooden Train', slug: 'wooden-train', metaTitle: 'Wooden Train Set for Kids' });
+    expect(titleOf(short)).toBe('Wooden Train Set for Kids | Khilona Junction');
+  });
+
   it('gives subcategories a path canonical, their own title and a description', () => {
     const meta = categoryMeta({
       name: 'Diecast Toys',

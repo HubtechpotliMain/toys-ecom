@@ -20,6 +20,7 @@ import { catalogApi } from '@/lib/api';
 import { absoluteUrl } from '@/lib/format';
 import { API_MAX_PAGE_SIZE } from '@/lib/seo/sitemap';
 import { plainText } from '@/lib/json-ld';
+import { publishableBrandName } from '@/lib/brand';
 import type { SearchView } from '@repo/types';
 
 export const revalidate = 3600;
@@ -84,9 +85,10 @@ function buildItem(
   const link = absoluteUrl(`/products/${p.slug}`);
   const image = resolveImage(p.thumbnailUrl);
   const title = tidy(p.name);
+  const brand = publishableBrandName(p.brand?.name);
   const description =
     descriptions.get(p.slug) ??
-    `${title}${p.brand?.name ? ` by ${p.brand.name}` : ''} — available at Khilona Junction.`;
+    `${title}${brand ? ` by ${brand}` : ''} — available at Khilona Junction.`;
   const gtin = p.barcode && GTIN_PATTERN.test(p.barcode) ? p.barcode : null;
   const googleCategory = taxonomy[p.category.slug];
 
@@ -100,7 +102,7 @@ function buildItem(
       <g:availability>${p.inStock ? 'in stock' : 'out of stock'}</g:availability>
       <g:price>${Number(price).toFixed(2)} INR</g:price>
       <g:condition>new</g:condition>
-      ${p.brand?.name ? `<g:brand>${escapeXml(p.brand.name)}</g:brand>` : ''}
+      ${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ''}
       ${gtin ? `<g:gtin>${escapeXml(gtin)}</g:gtin>` : ''}
       ${p.mpn ? `<g:mpn>${escapeXml(p.mpn)}</g:mpn>` : ''}
       ${!gtin && !p.mpn ? '<g:identifier_exists>no</g:identifier_exists>' : ''}
