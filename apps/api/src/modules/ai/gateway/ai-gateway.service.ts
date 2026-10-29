@@ -412,6 +412,9 @@ export class AiGatewayService {
     const maxAttempts = this.config.ai.maxRetries + 1;
     let lastError: unknown;
     let failoverAttempts = 0;
+    // Last failure per provider. Without this, the logged error was only the final provider's
+    // (e.g. "gemini is paused") and hid why the first provider (OpenAI) had failed.
+    const failures = new Map<string, string>();
 
     for (const adapter of chain) {
       // Never use stub for SEO / catalog content even if allowStub slipped into chain.
@@ -424,6 +427,7 @@ export class AiGatewayService {
         lastError = new Error(
           `${adapter.code} is paused (${open.kind}) until ${new Date(open.openUntil).toISOString()} — ${open.message}`,
         );
+        failures.set(adapter.code, (lastError as Error).message);
         continue;
       }
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -457,6 +461,7 @@ export class AiGatewayService {
           return { result, failoverAttempts };
         } catch (err) {
           lastError = err;
+          failures.set(adapter.code, err instanceof Error ? err.message : String(err));
           failoverAttempts += 1;
           this.logger.warn(
             `AI provider ${adapter.code} attempt ${attempt}/${maxAttempts} failed: ${err instanceof Error ? err.message : err}`,
@@ -490,6 +495,11 @@ export class AiGatewayService {
       }
     }
 
+    if (failures.size > 1) {
+      // Keep the last provider's text intact (callers classify on it) and prepend the others.
+      const earlier = [...failures.entries()].slice(0, -1).map(([p, m]) => `${p}: ${m.slice(0, 200)}`);
+      throw new Error(`${(lastError as Error)?.message ?? 'AI provider failed'} [earlier provider failures — ${earlier.join(' | ')}]`);
+    }
     throw lastError instanceof Error ? lastError : new Error('AI provider failed');
   }
 
