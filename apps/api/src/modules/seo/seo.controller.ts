@@ -11,11 +11,15 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { SeoService } from './seo.service';
+import { SeoControlCenterService } from './engines/seo-control-center.service';
 
 @ApiTags('seo')
 @Controller()
 export class SeoController {
-  constructor(private readonly seo: SeoService) {}
+  constructor(
+    private readonly seo: SeoService,
+    private readonly controlCenter: SeoControlCenterService,
+  ) {}
 
   // ─── Public Endpoints (called by web app SSR) ────────────────────────────
 
@@ -391,5 +395,14 @@ export class SeoController {
   @ApiOperation({ summary: 'Get SEO dashboard stats' })
   dashboard() {
     return this.seo.getDashboardStats();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/control-center')
+  @ApiOperation({ summary: 'Catalogue-wide SEO findings, AI usage and job health' })
+  controlCenterOverview() {
+    return this.controlCenter.overview();
   }
 }

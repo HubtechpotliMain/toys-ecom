@@ -10,6 +10,7 @@ import { Badge } from '@repo/ui/badge';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { EntityFaqTab } from '@/components/cms/entity-faq-tab';
+import { ControlCenterPanel } from '@/components/seo/control-center-panel';
 import { seoApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
@@ -59,6 +60,7 @@ function DashboardTab() {
 
   return (
     <div className="grid gap-6">
+      <ControlCenterPanel />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle className="text-sm font-medium text-muted-foreground">Pages Needing Attention</CardTitle></CardHeader>

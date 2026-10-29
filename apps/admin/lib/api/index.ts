@@ -944,6 +944,7 @@ export const seoApi = {
 
   // Dashboard
   getDashboard: () => apiClient.get('/seo/dashboard'),
+  getControlCenter: () => apiClient.get('/seo/control-center'),
 
   // AI generation
   generate: (data: unknown) => apiClient.post('/ai/seo/generate', data),

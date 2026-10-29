@@ -8,6 +8,7 @@ import { SlugManagerService } from './engines/slug-manager.service';
 import { SeoAuditService } from './engines/seo-audit.service';
 import { SitemapEngineService } from './engines/sitemap-engine.service';
 import { SeoJobsService } from './engines/seo-jobs.service';
+import { SeoControlCenterService } from './engines/seo-control-center.service';
 import { PerformanceModule } from '../performance/performance.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { PerformanceModule } from '../performance/performance.module';
     SeoAuditService,
     SitemapEngineService,
     SeoJobsService,
+    SeoControlCenterService,
   ],
   exports: [
     SeoService,

@@ -142,6 +142,7 @@ export const queryKeys = {
   seo: {
     config: ['seo', 'config'] as const,
     dashboard: ['seo', 'dashboard'] as const,
+    controlCenter: ['seo', 'control-center'] as const,
     metadata: (path?: string) => ['seo', 'metadata', path] as const,
     metadataList: (page?: number) => ['seo', 'metadata', 'list', page] as const,
     templates: ['seo', 'templates'] as const,
