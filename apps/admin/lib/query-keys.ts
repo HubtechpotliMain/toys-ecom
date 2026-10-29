@@ -143,6 +143,8 @@ export const queryKeys = {
     config: ['seo', 'config'] as const,
     dashboard: ['seo', 'dashboard'] as const,
     controlCenter: ['seo', 'control-center'] as const,
+    bulkCatalog: (params?: Record<string, unknown>) => ['seo', 'bulk-catalog', params] as const,
+    bulkDrafts: (params?: Record<string, unknown>) => ['seo', 'bulk-drafts', params] as const,
     metadata: (path?: string) => ['seo', 'metadata', path] as const,
     metadataList: (page?: number) => ['seo', 'metadata', 'list', page] as const,
     templates: ['seo', 'templates'] as const,

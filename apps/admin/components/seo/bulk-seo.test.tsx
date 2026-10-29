@@ -1,0 +1,194 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * Bulk AI SEO screens: the product inventory (filters, selection, server-side plan with skip
+ * reasons) and the review queue (stale warning, edit-and-approve, reject reason).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+(globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+const product = (n: number, over: Record<string, unknown> = {}) => ({
+  id: `p${n}`, name: `Product ${n}`, slug: `product-${n}`, status: 'published', category: 'Diecast Toys',
+  categoryId: 'c1', brand: null, metaTitle: '', metaDescription: '', titleState: 'missing',
+  descriptionState: 'missing', titleLength: 0, descriptionLength: 0, lastGeneratedAt: null,
+  lastApprovedAt: null, pendingDrafts: 0, updatedAt: '2026-10-01T00:00:00Z', ...over,
+});
+
+const aiApi = {
+  seoCatalog: vi.fn(),
+  seoCatalogIds: vi.fn(),
+  seoBulkPlan: vi.fn(),
+  seoBulkGenerate: vi.fn(),
+  seoDrafts: vi.fn(),
+  approveSeoDrafts: vi.fn(),
+  approveSeoDraft: vi.fn(),
+  rejectSeoDrafts: vi.fn(),
+  job: vi.fn(),
+};
+vi.mock('@/lib/api', () => ({ aiApi }));
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+}));
+
+let root: Root | undefined;
+let host: HTMLDivElement;
+
+async function mount(node: React.ReactElement) {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => {
+    root!.render(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+const click = async (el: Element | null | undefined) => {
+  expect(el).toBeTruthy();
+  await act(async () => {
+    (el as HTMLElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  document.body.replaceChildren();
+});
+
+describe('BulkSeoProducts', () => {
+  const catalog = {
+    items: [product(1), product(2, { titleState: 'ok', descriptionState: 'ok', titleLength: 50, descriptionLength: 120, lastGeneratedAt: '2026-08-11T00:00:00Z' })],
+    total: 60, page: 1, limit: 25, totalPages: 3,
+    facets: {
+      categories: [{ id: 'c1', name: 'Diecast Toys', count: 34 }],
+      brands: [{ id: 'b1', name: 'LEGO', count: 4 }],
+      summary: { total: 60, missing: 1, neverGenerated: 40, draftPending: 5 },
+    },
+  };
+
+  it('lists products with SEO state and sends server-side filters, not product ids', async () => {
+    aiApi.seoCatalog.mockResolvedValue({ data: catalog });
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={() => undefined} />);
+
+    expect(host.textContent).toContain('Product 1');
+    expect(host.textContent).toContain('Never');
+    expect(host.textContent).toContain('60 product(s) match');
+    expect(host.textContent).toContain('Diecast Toys (34)');
+
+    const category = host.querySelector('select[aria-label="Category"]') as HTMLSelectElement;
+    await act(async () => {
+      category.value = 'c1';
+      category.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const lastCall = aiApi.seoCatalog.mock.calls.at(-1)![0] as Record<string, unknown>;
+    expect(lastCall).toMatchObject({ categoryId: 'c1', page: 1, limit: 25 });
+  });
+
+  it('"select all matching" asks the server for every id, not just the visible page', async () => {
+    aiApi.seoCatalog.mockResolvedValue({ data: catalog });
+    aiApi.seoCatalogIds.mockResolvedValue({ data: { ids: Array.from({ length: 60 }, (_, i) => `p${i}`), truncated: false, cap: 1000 } });
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={() => undefined} />);
+
+    await click(host.querySelector('input[aria-label="Select all on this page"]'));
+    expect(host.textContent).toContain('Select all 60 matching products');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Select all 60 matching')));
+    expect(aiApi.seoCatalogIds).toHaveBeenCalled();
+    expect(host.textContent).toContain('60 selected');
+  });
+
+  it('shows the server plan with skip reasons before anything is queued, then queues only after confirm', async () => {
+    aiApi.seoCatalog.mockResolvedValue({ data: catalog });
+    aiApi.seoBulkPlan.mockResolvedValue({
+      data: {
+        mode: 'only_missing', requested: 2, eligible: ['p1'],
+        skipped: [{ id: 'p2', name: 'Product 2', reason: 'already_has_seo', message: 'Already has a meta title and description' }],
+      },
+    });
+    aiApi.seoBulkGenerate.mockResolvedValue({ data: { queued: 1, jobIds: ['job-1'], eligible: ['p1'], skipped: [] } });
+    aiApi.job.mockResolvedValue({ data: { status: 'completed', processedItems: 1, failedItems: 0 } });
+    const { BulkSeoProducts } = await import('./bulk-seo-products');
+    await mount(<BulkSeoProducts onOpenReview={() => undefined} />);
+
+    await click(host.querySelector('input[aria-label="Select all on this page"]'));
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Generate AI SEO')));
+
+    expect(aiApi.seoBulkPlan).toHaveBeenCalledWith(['p1', 'p2'], 'only_missing');
+    expect(aiApi.seoBulkGenerate).not.toHaveBeenCalled(); // nothing queued yet
+    const dialog = host.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('1 of 2 selected product(s)');
+    expect(dialog.textContent).toContain('Already has a meta title and description');
+
+    await click([...dialog.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Generate for 1')));
+    expect(aiApi.seoBulkGenerate).toHaveBeenCalledWith(['p1', 'p2'], 'only_missing');
+  });
+});
+
+describe('BulkSeoReview', () => {
+  const drafts = {
+    items: [
+      { id: 'd1', productId: 'p1', productName: 'Product 1', productSlug: 'product-1', productStatus: 'published',
+        field: 'meta_title', proposed: 'A fresh proposed meta title for the toy', current: 'Old live title', model: 'gpt-6.1-terra',
+        createdAt: '2026-10-28T00:00:00Z', productChangedAfterDraft: true },
+    ],
+    total: 1, page: 1, limit: 25, totalPages: 1,
+  };
+
+  it('shows live vs proposed text and warns when the product changed after generation', async () => {
+    aiApi.seoDrafts.mockResolvedValue({ data: drafts });
+    const { BulkSeoReview } = await import('./bulk-seo-review');
+    await mount(<BulkSeoReview />);
+    expect(host.textContent).toContain('Old live title');
+    expect(host.textContent).toContain('A fresh proposed meta title for the toy');
+    expect(host.textContent).toContain('Product was edited after this draft was generated');
+    expect(host.textContent).toContain('This is where AI drafts are approved');
+  });
+
+  it('edit-and-approve sends the reviewer text to the single-draft endpoint after confirmation', async () => {
+    aiApi.seoDrafts.mockResolvedValue({ data: drafts });
+    aiApi.approveSeoDraft.mockResolvedValue({ data: { id: 'd1', status: 'approved' } });
+    const { BulkSeoReview } = await import('./bulk-seo-review');
+    await mount(<BulkSeoReview />);
+
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Edit'));
+    const ta = host.querySelector('textarea') as HTMLTextAreaElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      setter.call(ta, 'Edited title by reviewer');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Save')));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(aiApi.approveSeoDraft).toHaveBeenCalledWith('d1', 'Edited title by reviewer');
+  });
+
+  it('reject asks for a reason and sends it; declining the prompt rejects nothing', async () => {
+    aiApi.seoDrafts.mockResolvedValue({ data: drafts });
+    aiApi.rejectSeoDrafts.mockResolvedValue({ data: { action: 'reject', requested: 1, succeeded: 1, failed: [] } });
+    const { BulkSeoReview } = await import('./bulk-seo-review');
+    await mount(<BulkSeoReview />);
+
+    const prompt = vi.spyOn(window, 'prompt');
+    prompt.mockReturnValueOnce(null);
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Reject'));
+    expect(aiApi.rejectSeoDrafts).not.toHaveBeenCalled();
+
+    prompt.mockReturnValueOnce('Too generic');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Reject'));
+    expect(aiApi.rejectSeoDrafts).toHaveBeenCalledWith(['d1'], 'Too generic');
+  });
+});

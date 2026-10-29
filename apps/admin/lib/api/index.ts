@@ -429,6 +429,23 @@ export const aiApi = {
     apiClient.post('/ai/services/seo/product-meta', data, AI_REQUEST_OPTS),
   bulkSeoProductMeta: (data: { productIds: string[]; fields: string[] }) =>
     apiClient.post('/ai/services/seo/bulk-product-meta', data, AI_REQUEST_OPTS),
+  /** Product list with SEO state, last AI run and pending drafts (Bulk AI SEO). */
+  seoCatalog: (params?: Record<string, string | number | boolean | undefined>) =>
+    apiClient.get('/ai/services/seo/catalog', params),
+  seoCatalogIds: (params?: Record<string, string | number | boolean | undefined>) =>
+    apiClient.get('/ai/services/seo/catalog/ids', params),
+  seoDrafts: (params?: Record<string, string | number | boolean | undefined>) =>
+    apiClient.get('/ai/services/seo/drafts', params),
+  approveSeoDrafts: (ids: string[]) =>
+    apiClient.post('/ai/services/seo/drafts/approve', { ids }, AI_REQUEST_OPTS),
+  approveSeoDraft: (id: string, content?: string) =>
+    apiClient.post(`/ai/services/seo/drafts/${id}/approve`, content === undefined ? {} : { content }, AI_REQUEST_OPTS),
+  rejectSeoDrafts: (ids: string[], reason?: string) =>
+    apiClient.post('/ai/services/seo/drafts/reject', { ids, ...(reason ? { reason } : {}) }, AI_REQUEST_OPTS),
+  seoBulkPlan: (productIds: string[], mode: 'only_missing' | 'all') =>
+    apiClient.post('/ai/services/seo/bulk-plan', { productIds, mode }, AI_REQUEST_OPTS),
+  seoBulkGenerate: (productIds: string[], mode: 'only_missing' | 'all') =>
+    apiClient.post('/ai/services/seo/bulk-generate', { productIds, mode }, AI_REQUEST_OPTS),
   seoPageMeta: (data: unknown) => apiClient.post('/ai/services/seo/page-meta', data, AI_REQUEST_OPTS),
   marketingCampaign: (data: unknown) => apiClient.post('/ai/services/marketing/campaign', data),
   marketingEmail: (data: unknown) => apiClient.post('/ai/services/marketing/email', data),
