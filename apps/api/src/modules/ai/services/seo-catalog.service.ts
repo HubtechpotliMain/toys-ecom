@@ -263,6 +263,7 @@ export class SeoCatalogService {
     const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     const cond = like ? sql`AND (p.name ILIKE ${like} OR p.slug ILIKE ${like})` : sql``;
 
+    // Newest undecided draft per product and field; older ones are superseded on approval.
     const latest = sql`
       SELECT DISTINCT ON (g.entity_id, g.content_type)
              g.id, g.entity_id, g.content_type, g.content, g.model, g.created_at
@@ -271,36 +272,57 @@ export class SeoCatalogService {
         AND g.content_type IN ('meta_title','meta_description')
       ORDER BY g.entity_id, g.content_type, g.created_at DESC`;
 
+    // One review row per PRODUCT (title and description together), paginated by product.
     const [{ total } = { total: 0 }] = await this.rows<{ total: number }>(sql`
-      SELECT COUNT(*)::int AS total FROM (${latest}) d JOIN products p ON p.id = d.entity_id
-      WHERE p.deleted_at IS NULL ${cond}`);
+      SELECT COUNT(DISTINCT d.entity_id)::int AS total FROM (${latest}) d
+      JOIN products p ON p.id = d.entity_id WHERE p.deleted_at IS NULL ${cond}`);
 
+    const pageRows = await this.rows<Row>(sql`
+      SELECT d.entity_id, MAX(d.created_at) AS newest
+      FROM (${latest}) d JOIN products p ON p.id = d.entity_id
+      WHERE p.deleted_at IS NULL ${cond}
+      GROUP BY d.entity_id ORDER BY newest DESC
+      LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
+    const ids = pageRows.map((r) => String(r.entity_id));
+    if (!ids.length) {
+      return { items: [], total: Number(total), page, limit, totalPages: Math.max(1, Math.ceil(Number(total) / limit)) };
+    }
+
+    const idList = sql.join(ids.map((i) => sql`${i}`), sql`, `);
     const rows = await this.rows<Row>(sql`
       SELECT d.id, d.entity_id, d.content_type, d.content, d.model, d.created_at,
              p.name, p.slug, p.status, p.updated_at AS product_updated_at,
              CASE d.content_type WHEN 'meta_title' THEN p.meta_title ELSE p.meta_description END AS current_value
       FROM (${latest}) d JOIN products p ON p.id = d.entity_id
-      WHERE p.deleted_at IS NULL ${cond}
-      ORDER BY d.created_at DESC
-      LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
+      WHERE d.entity_id IN (${idList})`);
+
+    type DraftField = { id: string; proposed: string; current: string | null; model: string | null; createdAt: unknown };
+    const byProduct = new Map<string, {
+      productId: string; productName: unknown; productSlug: unknown; productStatus: unknown;
+      productChangedAfterDraft: boolean; title?: DraftField; description?: DraftField;
+    }>();
+    for (const r of rows) {
+      const key = String(r.entity_id);
+      const entry = byProduct.get(key) ?? {
+        productId: key, productName: r.name, productSlug: r.slug, productStatus: r.status,
+        productChangedAfterDraft: false,
+      };
+      const field: DraftField = {
+        id: String(r.id), proposed: String(r.content), current: (r.current_value as string | null) ?? null,
+        model: (r.model as string | null) ?? null, createdAt: r.created_at,
+      };
+      if (r.content_type === 'meta_title') entry.title = field;
+      else entry.description = field;
+      // Heuristic: any edit to the product after a draft was written. Reviewers should compare
+      // "Live now"; it does not prove the SEO fields themselves changed.
+      if (new Date(String(r.product_updated_at)).getTime() > new Date(String(r.created_at)).getTime()) {
+        entry.productChangedAfterDraft = true;
+      }
+      byProduct.set(key, entry);
+    }
 
     return {
-      items: rows.map((r) => ({
-        id: r.id,
-        productId: r.entity_id,
-        productName: r.name,
-        productSlug: r.slug,
-        productStatus: r.status,
-        field: r.content_type,
-        proposed: r.content,
-        current: r.current_value ?? null,
-        model: r.model ?? null,
-        createdAt: r.created_at,
-        // Heuristic: any edit to the product after the draft was written. The reviewer should
-        // compare "Live now" before approving; it does not prove the SEO fields themselves changed.
-        productChangedAfterDraft:
-          new Date(String(r.product_updated_at)).getTime() > new Date(String(r.created_at)).getTime(),
-      })),
+      items: ids.map((id) => byProduct.get(id)).filter((x): x is NonNullable<typeof x> => Boolean(x)),
       total: Number(total),
       page,
       limit,

@@ -187,3 +187,37 @@ describe('SeoCatalogService.planBulk', () => {
     expect(out.jobIds).toHaveLength(3);
   });
 });
+
+describe('SeoCatalogService.listDrafts', () => {
+  it('returns ONE item per product with its title and description drafts together', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce([{ total: 2 }]) // distinct products
+      .mockResolvedValueOnce([{ entity_id: 'p1' }, { entity_id: 'p2' }]) // page of products
+      .mockResolvedValueOnce([
+        { id: 'a', entity_id: 'p1', content_type: 'meta_title', content: 'T1', model: 'm', created_at: '2026-10-28T00:00:00Z', name: 'P1', slug: 'p1', status: 'published', product_updated_at: '2026-10-01T00:00:00Z', current_value: 'old t' },
+        { id: 'b', entity_id: 'p1', content_type: 'meta_description', content: 'D1', model: 'm', created_at: '2026-10-28T00:00:00Z', name: 'P1', slug: 'p1', status: 'published', product_updated_at: '2026-10-29T00:00:00Z', current_value: null },
+        { id: 'c', entity_id: 'p2', content_type: 'meta_title', content: 'T2', model: 'm', created_at: '2026-10-27T00:00:00Z', name: 'P2', slug: 'p2', status: 'published', product_updated_at: '2026-10-01T00:00:00Z', current_value: null },
+      ]);
+    const svc = new SeoCatalogService({ db: { execute } } as never, {} as never, {} as never);
+    const out = await svc.listDrafts({});
+    expect(out.total).toBe(2);
+    expect(out.items).toHaveLength(2);
+    expect(out.items[0]).toMatchObject({
+      productId: 'p1',
+      title: { id: 'a', proposed: 'T1', current: 'old t' },
+      description: { id: 'b', proposed: 'D1', current: null },
+      productChangedAfterDraft: true, // one draft is older than the product's last update
+    });
+    expect(out.items[1]).toMatchObject({ productId: 'p2', title: { id: 'c' }, productChangedAfterDraft: false });
+    expect(out.items[1]!.description).toBeUndefined();
+  });
+
+  it('returns an empty page without a second query when nothing is waiting', async () => {
+    const execute = vi.fn().mockResolvedValueOnce([{ total: 0 }]).mockResolvedValueOnce([]);
+    const svc = new SeoCatalogService({ db: { execute } } as never, {} as never, {} as never);
+    const out = await svc.listDrafts({});
+    expect(out.items).toEqual([]);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+});

@@ -139,32 +139,55 @@ describe('BulkSeoProducts', () => {
 });
 
 describe('BulkSeoReview', () => {
+  const field = (id: string, proposed: string, current: string | null) => ({
+    id, proposed, current, model: 'gpt-6.1-terra', createdAt: '2026-10-28T00:00:00Z',
+  });
   const drafts = {
     items: [
-      { id: 'd1', productId: 'p1', productName: 'Product 1', productSlug: 'product-1', productStatus: 'published',
-        field: 'meta_title', proposed: 'A fresh proposed meta title for the toy', current: 'Old live title', model: 'gpt-6.1-terra',
-        createdAt: '2026-10-28T00:00:00Z', productChangedAfterDraft: true },
+      {
+        productId: 'p1', productName: 'Product 1', productSlug: 'product-1', productStatus: 'published',
+        productChangedAfterDraft: true,
+        title: field('dt1', 'A fresh proposed meta title for the toy', 'Old live title'),
+        description: field('dd1', 'A fresh proposed meta description that explains the toy for Indian parents clearly.', null),
+      },
     ],
     total: 1, page: 1, limit: 25, totalPages: 1,
   };
+  const button = (label: string, nth = 0) =>
+    [...host.querySelectorAll('button')].filter((b) => b.textContent === label)[nth];
 
-  it('shows live vs proposed text and warns when the product changed after generation', async () => {
+  it('shows ONE row per product with its title and description side by side, plus a stale warning', async () => {
     aiApi.seoDrafts.mockResolvedValue({ data: drafts });
     const { BulkSeoReview } = await import('./bulk-seo-review');
     await mount(<BulkSeoReview />);
+    expect(host.querySelectorAll('a[href="/products/p1"]')).toHaveLength(1);
+    expect(host.textContent).toContain('1 product(s) waiting for review');
+    expect(host.textContent).toContain('Meta title');
+    expect(host.textContent).toContain('Meta description');
     expect(host.textContent).toContain('Old live title');
     expect(host.textContent).toContain('A fresh proposed meta title for the toy');
     expect(host.textContent).toContain('Product was edited after this draft was generated');
     expect(host.textContent).toContain('This is where AI drafts are approved');
   });
 
-  it('edit-and-approve sends the reviewer text to the single-draft endpoint after confirmation', async () => {
+  it('"Approve selected" sends both drafts of the selected product together, after confirmation', async () => {
     aiApi.seoDrafts.mockResolvedValue({ data: drafts });
-    aiApi.approveSeoDraft.mockResolvedValue({ data: { id: 'd1', status: 'approved' } });
+    aiApi.approveSeoDrafts.mockResolvedValue({ data: { action: 'approve', requested: 2, succeeded: 2, failed: [] } });
+    const { BulkSeoReview } = await import('./bulk-seo-review');
+    await mount(<BulkSeoReview />);
+    await click(host.querySelector('input[aria-label="Select Product 1"]'));
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Approve selected')));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(aiApi.approveSeoDrafts).toHaveBeenCalledWith(['dt1', 'dd1']);
+  });
+
+  it('edit-and-approve sends the reviewer text for that one field', async () => {
+    aiApi.seoDrafts.mockResolvedValue({ data: drafts });
+    aiApi.approveSeoDraft.mockResolvedValue({ data: { id: 'dt1', status: 'approved' } });
     const { BulkSeoReview } = await import('./bulk-seo-review');
     await mount(<BulkSeoReview />);
 
-    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Edit'));
+    await click(button('Edit', 0));
     const ta = host.querySelector('textarea') as HTMLTextAreaElement;
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
@@ -172,8 +195,7 @@ describe('BulkSeoReview', () => {
       ta.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await click([...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Save')));
-    expect(window.confirm).toHaveBeenCalled();
-    expect(aiApi.approveSeoDraft).toHaveBeenCalledWith('d1', 'Edited title by reviewer');
+    expect(aiApi.approveSeoDraft).toHaveBeenCalledWith('dt1', 'Edited title by reviewer');
   });
 
   it('reject asks for a reason and sends it; declining the prompt rejects nothing', async () => {
@@ -184,11 +206,11 @@ describe('BulkSeoReview', () => {
 
     const prompt = vi.spyOn(window, 'prompt');
     prompt.mockReturnValueOnce(null);
-    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Reject'));
+    await click(button('Reject', 0));
     expect(aiApi.rejectSeoDrafts).not.toHaveBeenCalled();
 
     prompt.mockReturnValueOnce('Too generic');
-    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Reject'));
-    expect(aiApi.rejectSeoDrafts).toHaveBeenCalledWith(['d1'], 'Too generic');
+    await click(button('Reject', 0));
+    expect(aiApi.rejectSeoDrafts).toHaveBeenCalledWith(['dt1'], 'Too generic');
   });
 });

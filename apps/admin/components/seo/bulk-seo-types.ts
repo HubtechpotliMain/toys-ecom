@@ -33,18 +33,23 @@ export interface SeoCatalogPage {
   };
 }
 
-export interface SeoDraftItem {
+export interface SeoDraftField {
   id: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
-  productStatus: string;
-  field: 'meta_title' | 'meta_description';
   proposed: string;
   current: string | null;
   model: string | null;
   createdAt: string;
+}
+
+/** One review row per product: its newest title draft and description draft (either may be absent). */
+export interface SeoDraftProduct {
+  productId: string;
+  productName: string;
+  productSlug: string;
+  productStatus: string;
   productChangedAfterDraft: boolean;
+  title?: SeoDraftField;
+  description?: SeoDraftField;
 }
 
 export type BulkMode = 'only_missing' | 'all';
@@ -59,7 +64,7 @@ export interface BulkPlan {
 }
 
 export interface SeoDraftPage {
-  items: SeoDraftItem[];
+  items: SeoDraftProduct[];
   total: number;
   page: number;
   limit: number;
