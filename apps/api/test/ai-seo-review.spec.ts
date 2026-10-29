@@ -221,3 +221,39 @@ describe('SeoCatalogService.listDrafts', () => {
     expect(execute).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('SeoCatalogService.listProducts generation state', () => {
+  const item = (id: string, over: Record<string, unknown> = {}) => ({
+    id, name: id, slug: id, status: 'published', updated_at: '2026-10-01', category: 'C', category_id: 'c', brand: null,
+    meta_title: '', meta_description: '', title_state: 'missing', description_state: 'missing',
+    title_len: 0, description_len: 0, last_generated_at: null, last_approved_at: null, pending_drafts: 0, ...over,
+  });
+
+  it('tells the team what is happening to each product: generating, draft ready, failed, approved, never', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce([{ total: 6 }])
+      .mockResolvedValueOnce([
+        item('running'),
+        item('ready', { pending_drafts: 2, last_generated_at: '2026-10-29T08:00:00Z' }),
+        item('broken'),
+        item('recovered', { last_generated_at: '2026-10-29T09:00:00Z' }), // succeeded AFTER the failure
+        item('live', { last_generated_at: '2026-10-28T00:00:00Z', last_approved_at: '2026-10-28T01:00:00Z' }),
+        item('fresh'),
+      ])
+      .mockResolvedValueOnce([{ id: 'running' }, { id: 'ready' }]) // active jobs: 'ready' already produced its draft
+      .mockResolvedValueOnce([
+        { id: 'broken', error: 'openai: 401 Incorrect API key', completed_at: '2026-10-29T08:30:00Z' },
+        { id: 'recovered', error: 'old failure', completed_at: '2026-10-29T08:30:00Z' },
+      ]);
+    const svc = new SeoCatalogService({ db: { execute } } as never, {} as never, {} as never);
+    const out = (await svc.listProducts({})) as { items: Array<{ id: string; generationState: string; generationError: string | null }> };
+    const by = Object.fromEntries(out.items.map((i) => [i.id, i]));
+    expect(by.running!.generationState).toBe('generating');
+    expect(by.ready!.generationState).toBe('draft_ready'); // draft wins over a still-running job
+    expect(by.broken).toMatchObject({ generationState: 'failed', generationError: 'openai: 401 Incorrect API key' });
+    expect(by.recovered!.generationState).toBe('generated'); // newer success hides the old failure
+    expect(by.live!.generationState).toBe('approved');
+    expect(by.fresh!.generationState).toBe('never');
+  });
+});

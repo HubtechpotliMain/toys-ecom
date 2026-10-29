@@ -14,6 +14,7 @@ export const SEO_STATE_FILTERS = [
   'ok',
   'never_generated',
   'draft_pending',
+  'generating',
   'stale',
 ] as const;
 export type SeoStateFilter = (typeof SEO_STATE_FILTERS)[number];
@@ -49,6 +50,15 @@ const SKIP_MESSAGES: Record<SkipReason, string> = {
   draft_pending: 'An AI draft is already waiting for review (review or reject it first)',
   already_has_seo: 'Already has a meta title and description (choose "Regenerate existing" to replace)',
 };
+
+/**
+ * True while the product sits in a bulk SEO job that is queued or running. Jobs older than 2h are
+ * ignored so an abandoned job cannot leave a product showing "generating" forever.
+ */
+const IN_FLIGHT = (productId: SQL) => sql`EXISTS (
+  SELECT 1 FROM ai_jobs j, jsonb_array_elements(COALESCE(j.payload->'items', '[]'::jsonb)) it
+  WHERE j.job_type = 'bulk_seo_product_meta' AND j.status IN ('pending','processing')
+    AND j.created_at > NOW() - INTERVAL '2 hours' AND it->>'key' = ${productId}::text)`;
 
 /** What to show for one metadata field, decided in SQL so filters and badges agree. */
 function fieldState(col: SQL, min: number, max: number): SQL {
@@ -129,6 +139,9 @@ export class SeoCatalogService {
       case 'draft_pending':
         parts.push(sql`${ai.pending} > 0`);
         break;
+      case 'generating':
+        parts.push(IN_FLIGHT(sql`p.id`));
+        break;
       case 'stale':
         parts.push(
           sql`(${ai.last} IS NULL OR ${ai.last} < NOW() - (${STALE_DAYS} || ' days')::interval)`,
@@ -184,8 +197,49 @@ export class SeoCatalogService {
       ORDER BY ${this.orderBy(f.sort)}
       LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
 
+    // Live generation state for just the products on this page (survives refresh, visible to the whole team).
+    const pageIds = items.map((r) => String(r.id));
+    const generating = new Set<string>();
+    const failed = new Map<string, { error: string; at: string }>();
+    if (pageIds.length) {
+      const idList = sql.join(pageIds.map((i) => sql`${i}`), sql`, `);
+      for (const r of await this.rows<Row>(sql`
+        SELECT DISTINCT it->>'key' AS id FROM ai_jobs j,
+          jsonb_array_elements(COALESCE(j.payload->'items', '[]'::jsonb)) it
+        WHERE j.job_type = 'bulk_seo_product_meta' AND j.status IN ('pending','processing')
+          AND j.created_at > NOW() - INTERVAL '2 hours' AND it->>'key' IN (${idList})`)) {
+        generating.add(String(r.id));
+      }
+      for (const r of await this.rows<Row>(sql`
+        SELECT it->>'key' AS id, LEFT(it->>'error', 300) AS error, j.completed_at
+        FROM ai_jobs j, jsonb_array_elements(COALESCE(j.result->'outputs', '[]'::jsonb)) it
+        WHERE j.job_type = 'bulk_seo_product_meta' AND j.completed_at > NOW() - INTERVAL '24 hours'
+          AND (it->>'ok') = 'false' AND it->>'key' IN (${idList})
+        ORDER BY j.completed_at DESC`)) {
+        if (!failed.has(String(r.id))) failed.set(String(r.id), { error: String(r.error ?? 'Failed'), at: String(r.completed_at) });
+      }
+    }
+
+    /**
+     * generating: queued/running now. draft_ready: a draft waits for review (also covers a product
+     * whose job is still running but already produced its draft). failed: the latest run failed in
+     * the last 24h and nothing newer succeeded. approved: a draft was approved and is live.
+     */
+    const stateOf = (r: Row) => {
+      const id = String(r.id);
+      if (Number(r.pending_drafts ?? 0) > 0) return { state: 'draft_ready', error: null };
+      if (generating.has(id)) return { state: 'generating', error: null };
+      const f = failed.get(id);
+      const last = r.last_generated_at ? new Date(String(r.last_generated_at)).getTime() : 0;
+      if (f && last < new Date(f.at).getTime()) return { state: 'failed', error: f.error };
+      if (r.last_approved_at) return { state: 'approved', error: null };
+      return { state: r.last_generated_at ? 'generated' : 'never', error: null };
+    };
+
     const result: Record<string, unknown> = {
       items: items.map((r) => ({
+        generationState: stateOf(r).state,
+        generationError: stateOf(r).error,
         id: r.id,
         name: r.name,
         slug: r.slug,
@@ -225,6 +279,15 @@ export class SeoCatalogService {
             FROM products p JOIN brands b ON b.id = p.brand_id
             WHERE ${base} GROUP BY b.id, b.name ORDER BY TRIM(b.name)`)
         ).map((r) => ({ id: r.id, name: r.name, count: Number(r.count) })),
+        generating: Number(
+          (
+            await this.rows<Row>(sql`
+              SELECT COUNT(DISTINCT it->>'key')::int AS n FROM ai_jobs j,
+                jsonb_array_elements(COALESCE(j.payload->'items', '[]'::jsonb)) it
+              WHERE j.job_type = 'bulk_seo_product_meta' AND j.status IN ('pending','processing')
+                AND j.created_at > NOW() - INTERVAL '2 hours'`)
+          )[0]?.n ?? 0,
+        ),
         summary: (
           await this.rows<Row>(sql`
             SELECT COUNT(*)::int AS total,
