@@ -95,6 +95,9 @@ export const envSchema = z.object({
   /** Used when fast/smart return 404 / NOT_FOUND / MODEL_NOT_FOUND. */
   GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.5-flash-lite'),
   AI_DEFAULT_PROVIDER: z.enum(['openai', 'gemini', 'claude', 'deepseek', 'openrouter', 'stub']).default('openai'),
+  AI_ENABLED: z.string().optional(),
+  /** none|low|medium|high|xhigh|max — only sent to non-legacy OpenAI models. */
+  OPENAI_REASONING_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('none'),
   AI_ALLOW_STUB: z.string().optional(),
   AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   AI_STRICT_SECURITY: z.string().optional(),

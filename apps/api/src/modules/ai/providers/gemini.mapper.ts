@@ -1,8 +1,10 @@
 import type { AiCompletionInput, AiMessage } from '../gateway/gateway.types';
 
+export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+
 export type GeminiContent = {
   role: 'user' | 'model';
-  parts: Array<{ text: string }>;
+  parts: GeminiPart[];
 };
 
 export type GeminiGenerateParams = {
@@ -64,6 +66,14 @@ export function buildGeminiGenerateParams(
     ? defaultModel
     : raw.replace(/^models\//, '');
   const { systemInstruction, contents } = mapMessagesToGemini(input.messages);
+  if (input.images?.length) {
+    const lastUser = [...contents].reverse().find((c) => c.role === 'user');
+    if (lastUser) {
+      for (const img of input.images) {
+        lastUser.parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+      }
+    }
+  }
   const wantsJson = input.responseFormat === 'json';
   const requested = input.maxTokens ?? 0;
   const maxOutputTokens = wantsJson

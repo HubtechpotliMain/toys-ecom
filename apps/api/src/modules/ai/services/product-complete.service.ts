@@ -242,8 +242,14 @@ ${productWriterPrompt.userTemplate
           adminUserId,
         );
         if (altResult.alt) {
-          await this.repo.updateProductImageAlt(img.id, altResult.alt);
-          written.push(`alt:${img.id}`);
+          // Existing alt text is treated as reviewed: keep it live and leave the
+          // suggestion as a draft. Only fill images that have no alt yet.
+          if (!(img.alt ?? '').trim()) {
+            await this.repo.updateProductImageAlt(img.id, altResult.alt);
+            written.push(`alt:${img.id}`);
+          } else {
+            written.push(`alt_draft:${img.id}`);
+          }
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);

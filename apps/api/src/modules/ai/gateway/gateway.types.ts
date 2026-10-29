@@ -13,8 +13,16 @@ export interface AiMessage {
   content: string;
 }
 
+/** Inline image sent to a vision-capable model with the last user message. */
+export interface AiImagePart {
+  mimeType: string;
+  /** base64 without the data: prefix */
+  data: string;
+}
+
 export interface AiCompletionInput {
   messages: AiMessage[];
+  images?: AiImagePart[];
   model?: string;
   temperature?: number;
   maxTokens?: number;
@@ -44,6 +52,8 @@ export interface AiGatewayRequest {
   variables?: Record<string, string | number | boolean | null | undefined>;
   /** Optional raw messages — bypasses prompt library (discouraged) */
   messages?: AiMessage[];
+  /** Images for vision tasks; sent only to the provider, never logged. */
+  images?: AiImagePart[];
   provider?: AiProviderCode;
   model?: string;
   temperature?: number;
@@ -94,6 +104,7 @@ export interface AiStreamEvent {
 export interface PreparedAiRequest {
   correlationId: string;
   messages: AiMessage[];
+  images?: AiImagePart[];
   variables: Record<string, string>;
   promptSlug?: string;
   promptVersion?: number;

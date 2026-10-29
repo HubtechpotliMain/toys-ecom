@@ -354,9 +354,15 @@ export class AppConfigService {
       this.config.get('GEMINI_SMART_MODEL', { infer: true }) ||
       legacyGeminiModel ||
       'gemini-3.6-flash';
+    // Global kill switch: AI_ENABLED=false|0|off blocks every gateway call.
+    const enabledRaw = String(this.config.get('AI_ENABLED', { infer: true }) ?? '')
+      .trim()
+      .toLowerCase();
     return {
+      enabled: !['false', '0', 'off'].includes(enabledRaw),
       openaiApiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
       openaiModel: this.config.get('OPENAI_MODEL', { infer: true }),
+      openaiReasoningEffort: this.config.get('OPENAI_REASONING_EFFORT', { infer: true }),
       openaiEnabled: Boolean(this.config.get('OPENAI_API_KEY', { infer: true })),
       geminiApiKey,
       /** Alias of smart model for backward compatibility with older call sites. */

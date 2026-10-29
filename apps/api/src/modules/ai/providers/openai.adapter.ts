@@ -8,6 +8,30 @@ import type {
 } from '../gateway/gateway.types';
 import { resolveModelForProvider } from './model-compat';
 
+/** Older chat families accept a custom temperature; newer (gpt-5+/gpt-6.x/o-series) models reject anything but the default. */
+const LEGACY_TEMPERATURE_RE = /^(gpt-3|gpt-4)/i;
+
+/**
+ * Request parameters shared by complete() and stream(). Verified against the
+ * live API for gpt-6.1-terra: `max_tokens` and a non-default `temperature` are
+ * both rejected with 400, so they are only sent where the model accepts them.
+ */
+export function buildOpenAiParams(input: AiCompletionInput, model: string, reasoningEffort = 'none') {
+  const legacy = LEGACY_TEMPERATURE_RE.test(model);
+  return {
+    model,
+    ...(legacy ? { temperature: input.temperature ?? 0.4 } : {}),
+    // Reasoning models spend completion tokens on hidden reasoning: with the default effort,
+    // a 400-token cap was fully consumed and the JSON came back empty (live test). SEO/alt-text
+    // tasks are extraction/rewriting, so 'none' is the right default (69 tokens vs 293 at 'low').
+    ...(legacy ? {} : { reasoning_effort: reasoningEffort as never }),
+    ...(input.maxTokens ? { max_completion_tokens: input.maxTokens } : {}),
+    ...(input.responseFormat === 'json'
+      ? { response_format: { type: 'json_object' as const } }
+      : {}),
+  };
+}
+
 @Injectable()
 export class OpenAiProviderAdapter implements AiProviderAdapter {
   readonly code = 'openai' as const;
@@ -29,17 +53,32 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
     });
   }
 
+  /** Attach images (vision) to the last user message as image_url data URLs. */
+  private toOpenAiMessages(input: AiCompletionInput): OpenAI.Chat.ChatCompletionMessageParam[] {
+    if (!input.images?.length) return input.messages;
+    const lastUserIdx = input.messages.map((m) => m.role).lastIndexOf('user');
+    return input.messages.map((m, i) =>
+      i === lastUserIdx
+        ? {
+            role: 'user' as const,
+            content: [
+              { type: 'text' as const, text: m.content },
+              ...input.images!.map((img) => ({
+                type: 'image_url' as const,
+                image_url: { url: `data:${img.mimeType};base64,${img.data}`, detail: 'low' as const },
+              })),
+            ],
+          }
+        : m,
+    );
+  }
+
   async complete(input: AiCompletionInput): Promise<AiCompletionResult> {
     if (!this.client) throw new Error('OpenAI is not configured');
     const model = this.modelFor(input);
     const res = await this.client.chat.completions.create({
-      model,
-      messages: input.messages,
-      temperature: input.temperature ?? 0.4,
-      max_tokens: input.maxTokens,
-      ...(input.responseFormat === 'json'
-        ? { response_format: { type: 'json_object' as const } }
-        : {}),
+      ...buildOpenAiParams(input, model, this.config.ai.openaiReasoningEffort),
+      messages: this.toOpenAiMessages(input),
     });
 
     const content = res.choices[0]?.message?.content ?? '';
@@ -58,14 +97,9 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
     if (!this.client) throw new Error('OpenAI is not configured');
     const model = this.modelFor(input);
     const res = await this.client.chat.completions.create({
-      model,
-      messages: input.messages,
-      temperature: input.temperature ?? 0.4,
-      max_tokens: input.maxTokens,
+      ...buildOpenAiParams(input, model, this.config.ai.openaiReasoningEffort),
+      messages: this.toOpenAiMessages(input),
       stream: true,
-      ...(input.responseFormat === 'json'
-        ? { response_format: { type: 'json_object' as const } }
-        : {}),
     });
 
     for await (const chunk of res) {
