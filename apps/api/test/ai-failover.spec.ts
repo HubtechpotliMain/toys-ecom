@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { buildProviderOrder } from '../src/modules/ai/providers/failover.utils';
+import {
+  buildProviderOrder,
+  isNonRetryableAiError,
+} from '../src/modules/ai/providers/failover.utils';
+
+describe('isNonRetryableAiError', () => {
+  it('flags quota, billing and credential failures', () => {
+    expect(
+      isNonRetryableAiError(new Error('You exceeded your current quota, please check your plan')),
+    ).toBe(true);
+    expect(isNonRetryableAiError(new Error('Incorrect API key provided'))).toBe(true);
+    expect(isNonRetryableAiError(new Error('PERMISSION_DENIED'))).toBe(true);
+  });
+
+  it('keeps transient overload errors retryable', () => {
+    expect(
+      isNonRetryableAiError(new Error('This model is currently experiencing high demand')),
+    ).toBe(false);
+    expect(isNonRetryableAiError(new Error('The service is currently unavailable.'))).toBe(false);
+  });
+});
 
 describe('AI provider failover', () => {
   it('orders preferred first, then DB priority, then defaults', () => {

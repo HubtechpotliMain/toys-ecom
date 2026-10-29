@@ -18,9 +18,11 @@ import { SeoAiService } from '../services/seo-ai.service';
 import type { CreateAiJobInput, AiJobPayload, AiJobItem } from './ai-job.types';
 import { ProductCompleteService } from '../services/product-complete.service';
 import { ProviderManagerService } from '../providers/provider-manager.service';
+import { classifyAiError } from '../providers/failover.utils';
 
 const ORPHAN_PENDING_MS = 90_000;
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
+const ABANDONED_PENDING_MS = 24 * 60 * 60 * 1000;
 const WATCHDOG_MS = 30_000;
 
 type JobRow = Awaited<ReturnType<AiPlatformRepository['findJobById']>>[0];
@@ -248,9 +250,37 @@ export class AiJobService implements OnModuleInit {
 
   private async recoverOrphanedJobs() {
     const cutoff = new Date(Date.now() - ORPHAN_PENDING_MS);
-    const orphans = await this.repo.findOrphanedPendingJobs('product_complete', cutoff);
+    // Bulk SEO jobs were never recovered, leaving them 'pending' forever after
+    // a restart or a dropped queue message.
+    const orphans = (
+      await Promise.all(
+        ['product_complete', 'bulk_seo_product_meta'].map((type) =>
+          this.repo.findOrphanedPendingJobs(type, cutoff),
+        ),
+      )
+    ).flat();
     for (const job of orphans) {
       try {
+        // A job that never started within a day is stale intent (the 4 prod
+        // jobs from Jul 31 all target one product). Re-running it would spend
+        // quota on out-of-date, duplicated work, so close it visibly instead.
+        const createdMs = job.createdAt ? new Date(job.createdAt).getTime() : Date.now();
+        if (Date.now() - createdMs > ABANDONED_PENDING_MS) {
+          await this.repo.updateJob(job.id, {
+            status: 'cancelled',
+            error: 'Abandoned: never started within 24h; not re-run automatically. Create a new job if still needed.',
+            completedAt: new Date(),
+            metadata: {
+              ...((job.metadata as Record<string, unknown>) ?? {}),
+              stage: 'cancelled' satisfies AiJobStage,
+              abandonedBy: 'startup_recovery',
+            },
+          });
+          this.logger.log(
+            JSON.stringify({ msg: 'ai_job.abandoned', jobId: job.id, jobType: job.jobType }),
+          );
+          continue;
+        }
         await this.redispatch(job.id);
         this.logger.log(
           JSON.stringify({
@@ -664,13 +694,24 @@ export class AiJobService implements OnModuleInit {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Job failed';
       const maxAttempts = existing.maxAttempts ?? 3;
-      const deadLetter = attempts >= maxAttempts;
+      // Quota/billing/auth failures cannot succeed on retry: fail once, visibly,
+      // and do not hand the job back to BullMQ to burn its remaining attempts.
+      const permanent = classifyAiError(err).permanent;
+      const deadLetter = permanent || attempts >= maxAttempts;
+      // BullMQ re-runs the job after we rethrow, but processJob only accepts
+      // 'pending'/'processing' rows — a 'failed' row made every retry a silent
+      // no-op. With a live queue, put the row back to 'pending' so it is claimed.
+      const retryViaQueue = !deadLetter && this.queue.enabled;
       await this.repo.updateJob(data.jobId, {
-        status: deadLetter ? 'dead_letter' : 'failed',
+        status: deadLetter ? 'dead_letter' : retryViaQueue ? 'pending' : 'failed',
+        ...(retryViaQueue ? { startedAt: null } : {}),
         error: message,
         deadLetterReason: deadLetter ? message : null,
         completedAt: deadLetter ? new Date() : null,
-        metadata: { ...baseMeta, stage: 'failed' satisfies AiJobStage },
+        metadata: {
+          ...baseMeta,
+          stage: (retryViaQueue ? 'queued' : 'failed') satisfies AiJobStage,
+        },
       });
       if (!deadLetter) throw err;
     }

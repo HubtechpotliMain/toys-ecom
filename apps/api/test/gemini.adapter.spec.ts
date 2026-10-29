@@ -37,6 +37,30 @@ describe('GeminiProviderAdapter', () => {
     ).rejects.toThrow('Gemini is not configured');
   });
 
+  it('counts thinking tokens as completion tokens', async () => {
+    const adapter = new GeminiProviderAdapter(
+      makeConfig({ geminiApiKey: 'test-key', geminiEnabled: true }),
+    );
+    (adapter as unknown as { client: unknown }).client = {
+      models: {
+        generateContent: async () => ({
+          text: '{"ok":true}',
+          candidates: [{ finishReason: 'STOP' }],
+          usageMetadata: {
+            promptTokenCount: 100,
+            candidatesTokenCount: 20,
+            thoughtsTokenCount: 50,
+            totalTokenCount: 170,
+          },
+        }),
+      },
+    };
+    const res = await adapter.complete({ messages: [{ role: 'user', content: 'Hi' }] });
+    expect(res.promptTokens).toBe(100);
+    expect(res.completionTokens).toBe(70);
+    expect(res.totalTokens).toBe(170);
+  });
+
   it('is configured when a Gemini API key is present', () => {
     const adapter = new GeminiProviderAdapter(
       makeConfig({ geminiApiKey: 'test-key', geminiEnabled: true }),

@@ -12,6 +12,7 @@ import { resolveModelForProvider } from './model-compat';
 type GeminiUsageMetadata = {
   promptTokenCount?: number;
   candidatesTokenCount?: number;
+  thoughtsTokenCount?: number;
   totalTokenCount?: number;
 };
 
@@ -121,7 +122,9 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     }
     const usage = (res as { usageMetadata?: GeminiUsageMetadata }).usageMetadata;
     const promptTokens = usage?.promptTokenCount ?? 0;
-    const completionTokens = usage?.candidatesTokenCount ?? 0;
+    // Thinking tokens are billed as output but reported separately.
+    const completionTokens =
+      (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
     const totalTokens = usage?.totalTokenCount ?? promptTokens + completionTokens;
 
     return {

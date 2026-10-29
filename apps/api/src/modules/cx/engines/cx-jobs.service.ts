@@ -64,21 +64,9 @@ export class CxJobsService implements OnModuleInit {
   async aiScoreBatch(batchSize = 50) {
     try {
       const overview = await this.repo.overviewStats(7);
-      // Lightweight scoring signal from recent engagement volume
-      const base = Math.min(100, overview.events);
-      await this.ai.complete({
-        module: 'cx',
-        feature: 'cross_sell',
-        promptSlug: 'cx.cross_sell',
-        variables: {
-          strategy: 'batch_score',
-          preferredCategories: '[]',
-          preferredBrands: '[]',
-          ageGroups: '[]',
-          searchQuery: `batch=${batchSize};events7d=${overview.events};base=${base}`,
-        },
-        responseFormat: 'json',
-      }).catch(() => null);
+      // The former `cx.cross_sell` gateway call here had no production prompt
+      // version and its output was discarded, so it only logged an error every
+      // run. Nothing consumed the result; it is intentionally not called.
       this.logger.log(`CX AI score batch processed (events7d=${overview.events})`);
     } catch (err) {
       this.logger.warn(`AI score batch failed: ${err}`);

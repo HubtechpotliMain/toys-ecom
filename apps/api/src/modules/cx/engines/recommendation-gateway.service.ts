@@ -162,30 +162,9 @@ export class RecommendationGatewayService {
       seedProductId = opts.cartProductIds[0];
     }
 
-    if ((resolvedStrategy === 'ai_recommendations' || boost.preferAi) && opts.userId) {
-      try {
-        await this.ai.complete({
-          module: 'cx',
-          feature: 'cross_sell',
-          promptSlug: 'cx.cross_sell',
-          variables: {
-            strategy: resolvedStrategy,
-            preferredCategories: JSON.stringify(profile?.preferredCategoryIds ?? []),
-            preferredBrands: JSON.stringify(
-              opts.brandId
-                ? [opts.brandId, ...(profile?.preferredBrandIds as string[] ?? [])]
-                : (profile?.preferredBrandIds ?? []),
-            ),
-            ageGroups: JSON.stringify(profile?.ageGroups ?? []),
-            searchQuery: opts.searchQuery ?? '',
-          },
-          userId: opts.userId,
-          responseFormat: 'json',
-        });
-      } catch {
-        // AI optional
-      }
-    }
+    // A `cx.cross_sell` gateway call used to run here. It had no production
+    // prompt version (failed on every request) and its output was never used,
+    // so it only added latency and error-log noise to the recommendations path.
 
     const block = this.mapStrategy(resolvedStrategy);
     const result = await this.recommendations.getBlock(block, {

@@ -23,11 +23,19 @@ import { AiConcurrencyGate } from './ai-concurrency.gate';
 import { resolveModelForProvider } from '../providers/model-compat';
 import { resolveGeminiTier } from '../config/model-router';
 import { parseAiJson } from './parse-ai-json';
+import { backoffDelayMs, classifyAiError } from '../providers/failover.utils';
+import { AiCircuitBreaker } from './ai-circuit-breaker';
 
 @Injectable()
 export class AiGatewayService {
   private readonly logger = new Logger(AiGatewayService.name);
   private readonly concurrencyGate: AiConcurrencyGate;
+  private readonly breaker = new AiCircuitBreaker();
+
+  /** Providers currently paused after a quota/billing/auth failure. */
+  providerHealth() {
+    return this.breaker.snapshot();
+  }
 
   constructor(
     private readonly config: AppConfigService,
@@ -44,6 +52,9 @@ export class AiGatewayService {
 
   private async completeInternal(request: AiGatewayRequest): Promise<AiGatewayResult> {
     const started = Date.now();
+    if (!this.config.ai.enabled) {
+      throw new BadRequestException('AI features are disabled (AI_ENABLED=false).');
+    }
     let prepared: PreparedAiRequest;
     try {
       prepared = await this.prepareRequest(request);
@@ -358,6 +369,7 @@ export class AiGatewayService {
     return {
       correlationId,
       messages,
+      images: request.images,
       variables,
       promptSlug,
       promptVersion,
@@ -406,6 +418,14 @@ export class AiGatewayService {
       if (adapter.code === 'stub' && (opts?.allowStub === false || prepared.promptSlug?.startsWith('seo.'))) {
         continue;
       }
+      // Quota/billing/auth already failed for this provider: don't call it again.
+      const open = this.breaker.check(adapter.code);
+      if (open) {
+        lastError = new Error(
+          `${adapter.code} is paused (${open.kind}) until ${new Date(open.openUntil).toISOString()} — ${open.message}`,
+        );
+        continue;
+      }
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           const model = resolveModelForProvider(adapter.code, prepared.model, {
@@ -417,6 +437,7 @@ export class AiGatewayService {
           });
           const result = await adapter.complete({
             messages: prepared.messages,
+            images: prepared.images,
             model,
             temperature: prepared.temperature ?? 0.4,
             maxTokens: prepared.maxTokens,
@@ -440,8 +461,30 @@ export class AiGatewayService {
           this.logger.warn(
             `AI provider ${adapter.code} attempt ${attempt}/${maxAttempts} failed: ${err instanceof Error ? err.message : err}`,
           );
+          const cls = classifyAiError(err);
+          if (cls.permanent) {
+            const state = this.breaker.trip(
+              adapter.code,
+              cls.kind,
+              err instanceof Error ? err.message : String(err),
+              cls.retryAfterMs,
+            );
+            this.logger.error(
+              JSON.stringify({
+                msg: 'ai.circuit_open',
+                provider: adapter.code,
+                kind: cls.kind,
+                freeTier: cls.freeTier,
+                openUntil: new Date(state.openUntil).toISOString(),
+              }),
+            );
+            break;
+          }
+          if (!cls.retryable) break;
+          // A long provider-advised wait is not worth blocking this request on.
+          if (cls.retryAfterMs && cls.retryAfterMs > 10_000) break;
           if (attempt < maxAttempts) {
-            await new Promise((r) => setTimeout(r, 200 * attempt));
+            await new Promise((r) => setTimeout(r, cls.retryAfterMs ?? backoffDelayMs(attempt)));
           }
         }
       }
