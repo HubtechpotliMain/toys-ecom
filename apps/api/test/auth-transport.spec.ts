@@ -117,6 +117,7 @@ function buildService(overrides: { sessionTransport: 'cookie' | 'bearer' }) {
     repo as never,
     tokens as never,
     {} as never, // email
+    {} as never, // sms (added by the phone-primary migration; omitting it shifted every later dependency)
     {} as never, // redis
     { registerWorker: vi.fn() } as never, // queue
     {} as never, // loyalty
