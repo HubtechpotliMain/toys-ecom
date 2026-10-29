@@ -107,7 +107,7 @@ function buildItem(
       ${p.mpn ? `<g:mpn>${escapeXml(p.mpn)}</g:mpn>` : ''}
       ${!gtin && !p.mpn ? '<g:identifier_exists>no</g:identifier_exists>' : ''}
       ${googleCategory ? `<g:google_product_category>${escapeXml(googleCategory)}</g:google_product_category>` : ''}
-      <g:product_type>${escapeXml(p.category.name)}</g:product_type>
+      <g:product_type>${escapeXml(tidy(p.category.name))}</g:product_type>
       ${p.ageMin != null && p.ageMax != null ? `<g:custom_label_0>${escapeXml(p.ageMax >= 900 ? `age ${p.ageMin}+ months` : `age ${p.ageMin}-${p.ageMax} months`)}</g:custom_label_0>` : ''}
     </item>`;
 }

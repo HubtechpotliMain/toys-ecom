@@ -133,4 +133,15 @@ describe('Google Merchant feed pagination', () => {
     expect(xml).not.toContain('Generic');
     expect(xml).not.toContain('<g:brand>');
   });
+
+  it('trims stray whitespace from category names in product_type', async () => {
+    const { GET } = await import('../../app/feed/google-merchant.xml/route');
+    getProducts.mockResolvedValueOnce({
+      success: true,
+      data: [{ ...products[1]!, category: { name: 'Baby & Toddler ', slug: 'baby-toddler' } }],
+      meta: { total: 1 },
+    });
+    const xml = await (await GET()).text();
+    expect(xml).toContain('<g:product_type>Baby &amp; Toddler</g:product_type>');
+  });
 });
