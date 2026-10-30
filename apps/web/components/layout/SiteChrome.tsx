@@ -11,7 +11,6 @@ import { SiteChromeProvider } from '@/components/layout/footer/SiteChromeContext
 import { fetchSiteChrome } from '@/lib/site-chrome';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { BottomChromeSpacer } from '@/components/layout/BottomChromeSpacer';
-import { MobileDiscoveryGrid } from '@/components/layout/mobile-discovery/MobileDiscoveryGrid';
 import { catalogApi, cmsApi } from '@/lib/api';
 import { DeliveryPolicyProvider } from '@/components/products/card/DeliveryPolicyContext';
 import { parseFreeDeliveryThreshold } from '@/lib/delivery-policy';
@@ -72,10 +71,8 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
   // The homepage-only chrome is gated client-side instead, where it already
   // was: Header derives isHomepage from usePathname() (and its own comment
   // calls that the authoritative source, because a shared layout can be
-  // preserved across client navigations while x-pathname goes stale), and
-  // MobileDiscoveryGrid returns null off the homepage for the same reason.
-  // Removing the server-side gate loses nothing those two were not already
-  // enforcing.
+  // preserved across client navigations while x-pathname goes stale).
+  // Removing the server-side gate loses nothing it was not already enforcing.
   //
   // Category navigation is now always fetched. It is a 60s-cached call, and
   // paying it on non-homepage routes is far cheaper than making every route in
@@ -95,10 +92,6 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
         <div className="flex min-h-screen flex-col">
           <AnnouncementBarClient initialItems={announcements} />
           <Header categories={categories} />
-          {/* Mobile-only discovery grid. Self-gating: returns null off the
-              homepage via usePathname(), which — unlike a server-rendered gate —
-              also reacts to client-side navigations within this shared layout. */}
-          <MobileDiscoveryGrid />
           <main id="main-content" className="flex-1" tabIndex={-1}>
             {children}
           </main>
