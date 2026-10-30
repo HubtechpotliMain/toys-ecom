@@ -227,10 +227,12 @@ export class ShippingService {
     const variants =
       prefetch?.variants ?? (await this.orders.getVariants(items.map((i) => i.variantId)));
     const packing = await this.packing.getPackingJob(orderId);
+    const adminPackage = await this.repo.getAdminPackage(orderId);
     const existing =
       prefetch?.existing !== undefined ? prefetch.existing : (await this.repo.findByOrder(orderId))[0] ?? null;
 
     return resolveShipmentPackage({
+      adminPackage,
       items: items.map((i) => ({
         variantId: i.variantId,
         quantity: i.quantity,
@@ -354,6 +356,21 @@ export class ShippingService {
     const [existing] = await this.repo.findByOrder(orderId);
     if (existing?.shiprocketShipmentId) {
       return { shiprocketOrder: existing, response: null, reused: true };
+    }
+
+    // One live booking per order across ALL couriers. Without this an order
+    // booked with Amazon could also be booked here, and a customer would get two
+    // parcels (and two charges).
+    const otherCourier = await this.repo.findActiveCourierShipment(orderId);
+    if (otherCourier) {
+      throw new ConflictException(
+        `This order already has an active ${otherCourier.provider} booking (${otherCourier.status}). Cancel it first if you want to ship with Shiprocket instead.`,
+      );
+    }
+    if ((await this.repo.adminPackageCount(orderId)) > 1) {
+      throw new BadRequestException(
+        'This order has several packages entered. Shiprocket ships one package per shipment — reduce it to one package, or split the order.',
+      );
     }
 
     if (!order.warehouseId) {

@@ -80,6 +80,20 @@ export const envSchema = z.object({
   SHIPROCKET_PICKUP_LOCATION: z.string().optional(),
   /** Warehouse/pickup pincode used for rate/serviceability queries. */
   SHIPROCKET_PICKUP_PINCODE: z.string().default('110001'),
+  /**
+   * Amazon Shipping (India) — direct Shipping API v2 via Login-with-Amazon.
+   * All optional: with none set the provider reports "not configured" and the
+   * platform keeps shipping through Shiprocket. See docs/shipping/ENVIRONMENT_VARIABLES.md.
+   */
+  AMAZON_SHIPPING_CLIENT_ID: z.string().optional(),
+  AMAZON_SHIPPING_CLIENT_SECRET: z.string().optional(),
+  AMAZON_SHIPPING_REFRESH_TOKEN: z.string().optional(),
+  /** Defaults to sandbox so production can never be reached by omission. */
+  AMAZON_SHIPPING_ENV: z.enum(['sandbox', 'production']).default('sandbox'),
+  /** Override only if Amazon gives your account a different host. Defaults are UNVERIFIED for India. */
+  AMAZON_SHIPPING_BASE_URL: z.string().url().optional(),
+  AMAZON_SHIPPING_LWA_URL: z.string().url().default('https://api.amazon.com/auth/o2/token'),
+  AMAZON_SHIPPING_BUSINESS_ID: z.string().default('AmazonShipping_IN'),
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().email().default('no-reply@khilonajunction.com'),
   OPENAI_API_KEY: z.string().optional(),

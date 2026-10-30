@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import {
   createDatabase,
+  courierShipments,
+  orderShipmentPackages,
   shiprocketOrders,
   shiprocketTracking,
   shiprocketWebhookEvents,
@@ -14,6 +16,54 @@ export class ShippingRepository {
   constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
   private get db() {
     return this.drizzle.db;
+  }
+
+  /**
+   * The admin-entered final packed parcel (order_shipment_packages), in grams/cm.
+   * Null when none was entered OR when several packages were entered — Shiprocket
+   * ships one package per shipment, so a multi-package order must never be
+   * silently reduced to its first box (see {@link adminPackageCount}).
+   */
+  async getAdminPackage(orderId: string) {
+    const [row] = await this.db
+      .select({ packages: orderShipmentPackages.packages })
+      .from(orderShipmentPackages)
+      .where(eq(orderShipmentPackages.orderId, orderId))
+      .limit(1);
+    const list = (row?.packages ?? []) as Array<{ weightGrams: number; lengthCm: number; widthCm: number; heightCm: number }>;
+    const only = list.length === 1 ? list[0] : undefined;
+    if (!only) return null;
+    const { weightGrams, lengthCm, widthCm, heightCm } = only;
+    return { weightGrams, lengthCm, widthCm, heightCm };
+  }
+
+  async adminPackageCount(orderId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ packages: orderShipmentPackages.packages })
+      .from(orderShipmentPackages)
+      .where(eq(orderShipmentPackages.orderId, orderId))
+      .limit(1);
+    return Array.isArray(row?.packages) ? (row.packages as unknown[]).length : 0;
+  }
+
+  /**
+   * A live booking at a non-legacy courier (Amazon). Cancelled / failed ones do
+   * not count, and neither does the `shiprocket` mirror row the unified booking
+   * flow writes — that is this same Shiprocket booking, not a competing one.
+   */
+  async findActiveCourierShipment(orderId: string) {
+    const [row] = await this.db
+      .select({ id: courierShipments.id, provider: courierShipments.provider, status: courierShipments.status })
+      .from(courierShipments)
+      .where(
+        and(
+          eq(courierShipments.orderId, orderId),
+          ne(courierShipments.provider, 'shiprocket'),
+          sql`${courierShipments.status} NOT IN ('CANCELLED', 'FAILED')`,
+        ),
+      )
+      .limit(1);
+    return row ?? null;
   }
 
   create(d: typeof shiprocketOrders.$inferInsert) {

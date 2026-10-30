@@ -14,6 +14,7 @@ import { OrderActionsCard } from '@/components/orders/order-actions-card';
 import { DetailCard } from '@/components/orders/order-detail-ui';
 import { OrderNextStep } from '@/components/orders/order-next-step';
 import { OrderPackageCard, type PackageCardReadiness } from '@/components/orders/order-package-card';
+import { CourierShippingPanel } from '@/components/orders/courier/CourierShippingPanel';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
 import { buildFulfillmentSteps } from '@/components/orders/build-fulfillment-steps';
 import { ShiprocketErrorPanel } from '@/components/orders/shiprocket-error-panel';
@@ -393,6 +394,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               </>
             )}
           </DetailCard>
+
+          {!fulfillmentBlocked ? (
+            <CourierShippingPanel
+              orderId={id}
+              canEdit={can('shipping:write')}
+              shippable={['packed', 'ready_to_ship', 'processing', 'confirmed'].includes(order.status)}
+            />
+          ) : null}
 
           <OrderTimelineCard events={timeline} />
         </div>

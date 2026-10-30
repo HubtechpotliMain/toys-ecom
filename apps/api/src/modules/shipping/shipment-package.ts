@@ -5,7 +5,7 @@ import { estimatePackage, type PackageLineItem, type PackageVariantDims } from '
  * Where a shipment's package measurements came from. Ordered by authority:
  * a physically measured parcel always beats a computed estimate.
  */
-export type ShipmentPackageSource = 'MEASURED_PACKING' | 'ORDER_OVERRIDE' | 'VARIANT_DEFAULT';
+export type ShipmentPackageSource = 'ADMIN_PACKAGE' | 'MEASURED_PACKING' | 'ORDER_OVERRIDE' | 'VARIANT_DEFAULT';
 
 export interface ShipmentPackage {
   weightGrams: number;
@@ -61,6 +61,12 @@ export interface ResolveShipmentPackageInput {
   packing?: MeasuredPackageRow | null;
   /** Per-order override already persisted on the shipment row. */
   override?: MeasuredPackageRow | null;
+  /**
+   * Final packed parcel an admin entered in the multi-courier shipping panel
+   * (order_shipment_packages), already in grams/cm. When present it wins: it is
+   * the most recent deliberate human statement of what is in the box.
+   */
+  adminPackage?: { weightGrams: number; lengthCm: number; widthCm: number; heightCm: number } | null;
 }
 
 /**
@@ -70,6 +76,7 @@ export interface ResolveShipmentPackageInput {
  * so a carton is never assembled out of a measured weight and unrelated
  * estimated dimensions:
  *
+ *   0. ADMIN_PACKAGE     — an admin entered the final packed parcel in the shipping panel
  *   1. MEASURED_PACKING  — warehouse staff physically weighed and measured it
  *   2. ORDER_OVERRIDE    — package already persisted against this shipment
  *   3. VARIANT_DEFAULT   — computed from the catalog per-variant logistics data
@@ -89,6 +96,15 @@ export function resolveShipmentPackage(input: ResolveShipmentPackageInput): Ship
   };
 
   const candidates: Array<{ source: ShipmentPackageSource; pkg: Partial<ShipmentPackage> }> = [
+    {
+      source: 'ADMIN_PACKAGE',
+      pkg: {
+        weightGrams: positive(input.adminPackage?.weightGrams) ?? undefined,
+        lengthCm: positive(input.adminPackage?.lengthCm) ?? undefined,
+        widthCm: positive(input.adminPackage?.widthCm) ?? undefined,
+        heightCm: positive(input.adminPackage?.heightCm) ?? undefined,
+      },
+    },
     { source: 'MEASURED_PACKING', pkg: fromRow(input.packing) },
     { source: 'ORDER_OVERRIDE', pkg: fromRow(input.override) },
     {

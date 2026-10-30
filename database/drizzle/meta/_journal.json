@@ -638,6 +638,13 @@
       "when": 1789194690000,
       "tag": "0092_cod_fee_and_shipping_threshold_300",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1789194700000,
+      "tag": "0093_multi_courier_shipping",
+      "breakpoints": true
     }
   ]
 }

@@ -314,6 +314,28 @@ export class AppConfigService {
     };
   }
 
+  get amazonShipping() {
+    const env = this.config.get('AMAZON_SHIPPING_ENV', { infer: true });
+    const override = this.config.get('AMAZON_SHIPPING_BASE_URL', { infer: true });
+    return {
+      clientId: this.config.get('AMAZON_SHIPPING_CLIENT_ID', { infer: true }),
+      clientSecret: this.config.get('AMAZON_SHIPPING_CLIENT_SECRET', { infer: true }),
+      refreshToken: this.config.get('AMAZON_SHIPPING_REFRESH_TOKEN', { infer: true }),
+      env,
+      lwaUrl: this.config.get('AMAZON_SHIPPING_LWA_URL', { infer: true }),
+      businessId: this.config.get('AMAZON_SHIPPING_BUSINESS_ID', { infer: true }),
+      // India sellers sit on Amazon's EU SP-API region, but Amazon's Shipping v2
+      // FAQ lists only the EU and NA hosts and names no India host, so this
+      // default is UNVERIFIED. Set AMAZON_SHIPPING_BASE_URL if Amazon says otherwise.
+      baseUrl:
+        override ??
+        (env === 'production'
+          ? 'https://sellingpartnerapi-eu.amazon.com'
+          : 'https://sandbox.sellingpartnerapi-eu.amazon.com'),
+      baseUrlIsDefault: !override,
+    };
+  }
+
   get resend() {
     const fromEmail = this.config.get('RESEND_FROM_EMAIL', { infer: true });
     return {

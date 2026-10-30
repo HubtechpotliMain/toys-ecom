@@ -155,6 +155,7 @@ export const navigation: NavGroup[] = [
       { title: 'Returns', href: '/returns', icon: FileDown, permission: 'orders:return' },
       { title: 'Refunds', href: '/orders/refunds', icon: CircleDollarSign, permission: 'orders:read' },
       { title: 'Shipments', href: '/fulfillment', icon: Truck, permission: 'orders:ship' },
+      { title: 'Shipping hub', href: '/shipping', icon: Truck, permission: 'shipping:write' },
       { title: 'Tracking', href: '/orders/tracking', icon: Search, permission: 'orders:read' },
       { title: 'OMS Analytics', href: '/oms', icon: Activity, permission: 'orders:read' },
     ],
