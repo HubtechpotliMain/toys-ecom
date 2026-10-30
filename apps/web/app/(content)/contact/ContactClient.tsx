@@ -107,9 +107,10 @@ export function ContactClient() {
                   </a>
                 }
               />
-              <InfoRow label="Office" value={COMPANY.addressLine} />
+              <InfoRow label="Business" value={COMPANY.legalEntity} />
+              <InfoRow label="Brand" value={COMPANY.brandName} />
               <InfoRow label="GSTIN" value={COMPANY.gstin} />
-              <InfoRow label="Legal entity" value={COMPANY.legalEntity} />
+              <InfoRow label="Registered office" value={COMPANY.addressLine} />
               <InfoRow label="Hours" value={COMPANY.hours} />
             </dl>
           </div>

@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  BUSINESS_IDENTITY,
+  RETIRED_GSTINS,
+  legalEntityLine,
+  mentionsRetiredEntity,
+} from './business-identity';
 
 export const SITE_CHROME_DESTINATION_TYPES = [
   'policy',
@@ -98,13 +104,13 @@ export const siteChromeSchema = z.object({
     .string()
     .max(300)
     .default('C-52A, LGF, Kalkaji, New Delhi 110019'),
-  contactGstin: z.string().max(20).default('07AAMCT2923C1Z9'),
+  contactGstin: z.string().max(20).default(BUSINESS_IDENTITY.gstin),
   businessHours: z.string().max(120).default('Mon–Sat, 10:00–19:00 IST'),
   copyrightText: z.string().max(200).default('Khilona Junction'),
   legalEntityText: z
     .string()
     .max(200)
-    .default('Khilona Junction is under TECHPOTLI E-COMMERCE PRIVATE LIMITED'),
+    .default(legalEntityLine()),
   madeInText: z.string().max(120).default('Made with ♥ in India'),
   versionText: z.string().max(40).default('Version 1.0'),
 });
@@ -123,7 +129,6 @@ const STALE_CONTACT_ADDRESSES = new Set([
   'Khilona Junction HQ, Bengaluru, Karnataka',
   'Khilona Junction HQ, 4th Floor, Playhouse Hub, Bengaluru, Karnataka 560001',
 ]);
-const STALE_GSTINS = new Set(['29AAAAA0000A1Z5']);
 
 export function normalizeSiteChromeContact(chrome: SiteChromeConfig): SiteChromeConfig {
   return {
@@ -135,10 +140,13 @@ export function normalizeSiteChromeContact(chrome: SiteChromeConfig): SiteChrome
       ? DEFAULT_SITE_CHROME.contactAddress
       : chrome.contactAddress,
     contactGstin:
-      !chrome.contactGstin || STALE_GSTINS.has(chrome.contactGstin)
+      !chrome.contactGstin || RETIRED_GSTINS.has(chrome.contactGstin.trim().toUpperCase())
         ? DEFAULT_SITE_CHROME.contactGstin
         : chrome.contactGstin,
-    legalEntityText: chrome.legalEntityText?.trim()
+    // A copy saved in the CMS before the migration still names the retired
+    // entity; treat it as unset rather than keep showing it.
+    legalEntityText:
+      chrome.legalEntityText?.trim() && !mentionsRetiredEntity(chrome.legalEntityText)
       ? chrome.legalEntityText
       : DEFAULT_SITE_CHROME.legalEntityText,
   };
@@ -240,10 +248,10 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
   contactEmail: 'care@khilonaJunction.in',
   contactPhone: '+91 94303 96688',
   contactAddress: 'C-52A, LGF, Kalkaji, New Delhi 110019',
-  contactGstin: '07AAMCT2923C1Z9',
+  contactGstin: BUSINESS_IDENTITY.gstin,
   businessHours: 'Mon–Sat, 10:00–19:00 IST',
   copyrightText: 'Khilona Junction',
-  legalEntityText: 'Khilona Junction is under TECHPOTLI E-COMMERCE PRIVATE LIMITED',
+  legalEntityText: legalEntityLine(),
   madeInText: 'Made with ♥ in India',
   versionText: 'Version 1.0',
 };

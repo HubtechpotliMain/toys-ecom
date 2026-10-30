@@ -163,6 +163,8 @@ export const creditNotes = pgTable(
     lineItems: jsonb('line_items').notNull().default([]),
     billingDetails: jsonb('billing_details').notNull().default({}),
     gstin: varchar('gstin', { length: 15 }),
+    /** Supplier identity of the invoice this note corrects (see invoices.seller_snapshot). */
+    sellerSnapshot: jsonb('seller_snapshot'),
     status: varchar('status', { length: 20 }).notNull().default('issued'),
     issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by'),

@@ -8,7 +8,7 @@ import {
   stateCodeFromGstin,
 } from '../src/modules/invoices/invoice-model';
 
-const GSTIN = '07AAMCT2923C1Z9';
+const GSTIN = '07EPFPK1839K1ZL';
 
 describe('GSTIN handling', () => {
   it('accepts the configured Khilona Junction GSTIN', () => {

@@ -55,7 +55,7 @@ export function stateCodeFor(state: string | null | undefined): string | null {
   return STATE_CODES[state.trim().toLowerCase()] ?? null;
 }
 
-/** `07AAMCT2923C1Z9` → `07`. The first two digits are the state code. */
+/** `07EPFPK1839K1ZL` → `07`. The first two digits are the state code. */
 export function stateCodeFromGstin(gstin: string | null | undefined): string | null {
   const match = (gstin ?? '').trim().match(/^(\d{2})/);
   return match ? match[1]! : null;

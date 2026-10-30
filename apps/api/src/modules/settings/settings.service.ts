@@ -1,8 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import { BUSINESS_IDENTITY } from '@repo/types';
 import { SettingsRepository } from './settings.repository';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';
 import { AppConfigService } from '../../config/config.service';
+
+/**
+ * Seller identity keys served from the code-defined BusinessIdentity, so a
+ * stale row left in the settings table can never reach a client.
+ */
+function businessIdentitySettings(): Record<string, string> {
+  return {
+    gstin: BUSINESS_IDENTITY.gstin,
+    company_legal_name: BUSINESS_IDENTITY.legalName,
+    company_address: BUSINESS_IDENTITY.registeredAddress,
+    company_state: BUSINESS_IDENTITY.stateName,
+    company_state_code: BUSINESS_IDENTITY.stateCode,
+  };
+}
 
 @Injectable()
 export class SettingsService {
@@ -19,11 +34,11 @@ export class SettingsService {
    */
   async getPublicSettings(): Promise<Record<string, unknown>> {
     const cached = await this.redis.getJson<Record<string, unknown>>('settings:public');
-    if (cached) return { ...cached, mobile: this.config.mobile };
+    if (cached) return { ...cached, ...businessIdentitySettings(), mobile: this.config.mobile };
     const rows = await this.repo.listSettings(true);
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     await this.redis.setJson('settings:public', map, CACHE_TTL.LONG);
-    return { ...map, mobile: this.config.mobile };
+    return { ...map, ...businessIdentitySettings(), mobile: this.config.mobile };
   }
 
   listSettings() { return this.repo.listSettings(); }

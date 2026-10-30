@@ -1,17 +1,21 @@
 /**
- * Canonical legal / contact identity for Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED).
+ * Canonical legal / contact identity for Khilona Junction.
+ * The legal fields come from the shared BusinessIdentity so the storefront,
+ * invoices and emails can never disagree.
  * Prefer importing these over hardcoding address / phone / GST on pages.
  */
 
+import { BUSINESS_IDENTITY, legalEntityLine } from '@repo/types';
+
 export const COMPANY = {
-  brandName: 'Khilona Junction',
-  legalEntity: 'TECHPOTLI E-COMMERCE PRIVATE LIMITED',
-  underLine: 'Khilona Junction is under TECHPOTLI E-COMMERCE PRIVATE LIMITED',
-  addressLine: 'C-52A, LGF, Kalkaji, New Delhi 110019',
+  brandName: BUSINESS_IDENTITY.brandName,
+  legalEntity: BUSINESS_IDENTITY.legalName,
+  underLine: legalEntityLine(),
+  addressLine: BUSINESS_IDENTITY.registeredAddress,
   addressShort: 'C-52A LGF Kalkaji, New Delhi 110019',
   phoneDisplay: '+91 94303 96688',
   phoneTel: '+919430396688',
-  gstin: '07AAMCT2923C1Z9',
+  gstin: BUSINESS_IDENTITY.gstin,
   emailCare: 'care@khilonaJunction.in',
   hours: 'Mon–Sat, 10:00–19:00 IST',
 } as const;

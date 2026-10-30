@@ -6,6 +6,7 @@ export * from './commerce';
 export * from './common';
 export * from './cms';
 export * from './cms-publishing';
+export * from './business-identity';
 export * from './site-chrome';
 export * from './discovery';
 export * from './product-page';

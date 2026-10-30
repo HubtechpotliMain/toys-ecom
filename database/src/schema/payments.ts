@@ -95,6 +95,12 @@ export const invoices = pgTable(
      * date was a derived value rather than a stored fact.
      */
     issuedAt: timestamp('issued_at', { withTimezone: true }),
+    /**
+     * Supplier identity at issuance (name, GSTIN, address). Rendering and any
+     * later credit note read this, never the live business identity, so a change
+     * of legal entity cannot re-label a historical invoice.
+     */
+    sellerSnapshot: jsonb('seller_snapshot'),
     ...timestamps,
   },
   (table) => [index('idx_invoices_order').on(table.orderId)],

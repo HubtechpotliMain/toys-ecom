@@ -24,7 +24,7 @@ export async function generatePolicyMetadata(
     return buildMetadata(
       {
         pageType: 'policy',
-        description: body ? `${title} of Khilona Junction (TECHPOTLI E-COMMERCE PRIVATE LIMITED). ${body.slice(0, 120)}` : null,
+        description: body ? `${title} of Khilona Junction (Matosia Infotech). ${body.slice(0, 120)}` : null,
         canonicalPath: `/policies/${slug}`,
       },
       { title },

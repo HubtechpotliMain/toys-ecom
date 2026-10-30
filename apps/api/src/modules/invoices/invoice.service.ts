@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createReadStream, existsSync } from 'fs';
 import { join } from 'path';
+import { LEGACY_BUSINESS_IDENTITY, snapshotBusinessIdentity, type SellerSnapshot } from '@repo/types';
 import { buildInvoiceModel, isValidGstin, stateCodeFromGstin } from './invoice-model';
 import { renderInvoicePdf } from './invoice-pdf';
 import { MediaStorageService } from '../media/media-storage.service';
@@ -39,6 +40,27 @@ function addressLines(addr: Record<string, string>): string[] {
 function titleCase(value: string): string {
   return value ? value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ') : 'Pending';
 }
+/**
+ * The supplier an already-issued invoice belongs to.
+ *
+ * Reads the snapshot written at issuance. A row without one (issued before
+ * snapshots existed and not backfilled) is reproduced under the identity that
+ * was in force then, keeping the GSTIN the row itself recorded — never the
+ * current business identity.
+ */
+export function sellerForInvoice(invoice: {
+  sellerSnapshot?: unknown;
+  gstin?: string | null;
+}): SellerSnapshot {
+  const snap = invoice.sellerSnapshot as Partial<SellerSnapshot> | null | undefined;
+  if (snap && typeof snap === 'object' && snap.legalName && snap.gstin) return snap as SellerSnapshot;
+  return {
+    ...LEGACY_BUSINESS_IDENTITY,
+    gstin: invoice.gstin ?? LEGACY_BUSINESS_IDENTITY.gstin,
+    version: 'legacy-pre-matosia',
+  };
+}
+
 /** How previous builds recorded a local-disk invoice path. */
 const LEGACY_PATH_PREFIX = '/uploads/invoices/';
 
@@ -87,7 +109,10 @@ export class InvoiceService {
       );
     }
 
-    const { invoiceNumber, pdf, lineItems, gstin } = await this.render(orderId);
+    // Captured once, here, and stored with the invoice: this is what makes the
+    // document immune to any later change of business identity.
+    const seller = snapshotBusinessIdentity();
+    const { invoiceNumber, pdf, lineItems, gstin } = await this.render(orderId, undefined, seller);
     const pdfUrl = await this.persist(invoiceNumber, pdf);
 
     const [invoice] = await this.repo.create({
@@ -95,6 +120,7 @@ export class InvoiceService {
       invoiceNumber,
       pdfUrl,
       gstin,
+      sellerSnapshot: seller,
       billingDetails: order.billingAddress ?? order.shippingAddress,
       lineItems,
       subtotal: order.subtotal,
@@ -143,7 +169,12 @@ export class InvoiceService {
     const legacyPath = join(process.cwd(), invoice.pdfUrl.replace(/^\//, ''));
     // Re-render against the invoice's own recorded issue date, so healing a
     // legacy row never re-dates the document.
-    const { pdf } = await this.render(orderId, (invoice as { issuedAt?: Date | null }).issuedAt ?? undefined);
+    // ...and under the supplier it was issued with, not today's.
+    const { pdf } = await this.render(
+      orderId,
+      (invoice as { issuedAt?: Date | null }).issuedAt ?? undefined,
+      sellerForInvoice(invoice),
+    );
 
     if (this.storage.isConfigured) {
       try {
@@ -205,17 +236,19 @@ export class InvoiceService {
    *
    * Every figure comes from the order snapshot written at purchase time, so a
    * later change to a product price, a GST rate or the company settings cannot
-   * alter a historical invoice. The only exception is seller identity (GSTIN,
-   * address, support contacts), which is read live and is intentionally current.
+   * alter a historical invoice. The supplier identity is passed in by the
+   * caller: the current BusinessIdentity for a new invoice, the stored snapshot
+   * when an existing one is re-rendered. Only the support contact details are
+   * read live.
    */
-  private async render(orderId: string, issuedAtOverride?: Date | string) {
+  private async render(orderId: string, issuedAtOverride: Date | string | undefined, seller: SellerSnapshot) {
     const [order] = await this.orders.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     const items = await this.orders.getItems(orderId);
     const publicSettings = (await this.settings.getPublicSettings()) as Record<string, string>;
 
     const invoiceNumber = `INV-${order.orderNumber}`;
-    const gstin = publicSettings.gstin ?? null;
+    const gstin = seller.gstin;
 
     if (gstin && !isValidGstin(gstin)) {
       // Do not silently transform it — an invoice carrying a malformed GSTIN is
@@ -267,12 +300,12 @@ export class InvoiceService {
       // second time must not change its date.
       issuedAt: issuedAtOverride ?? order.createdAt,
       seller: {
-        brandName: publicSettings.store_name ?? 'Khilona Junction',
+        brandName: seller.brandName,
         tagline: publicSettings.store_tagline ?? 'The Station of Joy',
-        legalName: publicSettings.company_legal_name ?? null,
+        legalName: seller.legalName,
         gstin,
-        address: publicSettings.company_address ?? null,
-        stateName: publicSettings.company_state ?? null,
+        address: seller.registeredAddress,
+        stateName: seller.stateName,
         supportEmail: publicSettings.support_email ?? publicSettings.store_email ?? null,
         supportPhone: publicSettings.support_phone ?? null,
         website: publicSettings.company_website ?? null,

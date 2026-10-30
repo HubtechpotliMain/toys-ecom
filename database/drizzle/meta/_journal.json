@@ -645,6 +645,13 @@
       "when": 1789194700000,
       "tag": "0093_multi_courier_shipping",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1789194710000,
+      "tag": "0094_document_seller_snapshot",
+      "breakpoints": true
     }
   ]
 }

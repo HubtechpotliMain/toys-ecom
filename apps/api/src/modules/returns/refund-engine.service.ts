@@ -11,6 +11,8 @@ import { AppConfigService } from '../../config/config.service';
 import { SettingsService } from '../settings/settings.service';
 import { OrderNotificationService } from '../notifications/order-notification.service';
 import { parseMoney } from '@repo/utils';
+import { snapshotBusinessIdentity } from '@repo/types';
+import { sellerForInvoice } from '../invoices/invoice.service';
 import { AnalyticsEventPublisher } from '../analytics/events/analytics-event.publisher';
 import { DRIZZLE } from '../../common/constants';
 import { MediaStorageService } from '../media/media-storage.service';
@@ -220,7 +222,11 @@ export class RefundEngineService {
     const [order] = await this.orders.findById(input.orderId);
     if (!order) throw new NotFoundException('Order not found');
     const [invoice] = await this.invoices.findByOrder(input.orderId);
-    const publicSettings = (await this.settings.getPublicSettings()) as Record<string, string>;
+    // A credit note corrects a specific invoice, so it is issued by that
+    // invoice's supplier — the identity snapshotted when the invoice was issued —
+    // even if the business identity has changed since. Only an order with no
+    // invoice at all falls back to the current identity.
+    const seller = invoice ? sellerForInvoice(invoice) : snapshotBusinessIdentity();
     const [countRow] = await this.repo.countCreditNotes();
     const creditNoteNumber = `CN-${String((countRow?.count ?? 0) + 1).padStart(6, '0')}`;
 
@@ -236,7 +242,10 @@ export class RefundEngineService {
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
-      doc.fontSize(20).text(publicSettings.store_name ?? 'Khilona Junction', { align: 'center' });
+      doc.fontSize(20).text(seller.legalName, { align: 'center' });
+      doc.fontSize(10).text(`Brand: ${seller.brandName}`, { align: 'center' });
+      doc.text(seller.registeredAddress, { align: 'center' });
+      doc.text(`GSTIN: ${seller.gstin}`, { align: 'center' });
       doc.moveDown();
       doc.fontSize(14).text('CREDIT NOTE', { align: 'center' });
       doc.moveDown();
@@ -252,7 +261,6 @@ export class RefundEngineService {
       doc.text(`Reason: ${input.reason ?? 'Refund'}`);
       doc.text(`Tax: ₹${taxAmount.toFixed(2)}`);
       doc.fontSize(14).text(`Credit Amount: ₹${input.amount.toFixed(2)}`, { underline: true });
-      if (publicSettings.gstin) doc.moveDown().text(`GSTIN: ${publicSettings.gstin}`);
       doc.end();
     });
 
@@ -278,7 +286,8 @@ export class RefundEngineService {
       reason: input.reason ?? 'Refund',
       lineItems: [{ description: 'Order refund credit', amount: input.amount.toFixed(2) }],
       billingDetails: order.billingAddress,
-      gstin: publicSettings.gstin ?? null,
+      gstin: seller.gstin,
+      sellerSnapshot: seller,
       status: 'issued',
       createdBy: input.adminId,
     });
