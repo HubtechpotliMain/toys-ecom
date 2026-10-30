@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { OPEN_CONSENT_EVENT, readConsent, saveConsent } from '@/lib/analytics/consent';
+import { OPEN_CONSENT_EVENT, saveConsent } from '@/lib/analytics/consent';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 
@@ -39,7 +39,9 @@ export function CookieConsentBanner() {
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (!readConsent()) setVisible(true);
+    // No first-visit prompt: a visitor who has not chosen is treated as
+    // essential-only (the bootstrap loads nothing), and can opt in from the
+    // footer's "Cookie settings" link, which fires OPEN_CONSENT_EVENT.
     const open = () => setVisible(true);
     window.addEventListener(OPEN_CONSENT_EVENT, open);
     return () => window.removeEventListener(OPEN_CONSENT_EVENT, open);
