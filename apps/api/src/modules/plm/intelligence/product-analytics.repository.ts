@@ -327,8 +327,9 @@ export class ProductAnalyticsRepository {
       UPDATE products p SET
         trending_score = COALESCE(sub.trending, 0),
         popularity_score = COALESCE(sub.popularity, 0),
-        customer_interest_score = COALESCE(sub.interest, 0),
-        updated_at = NOW()
+        customer_interest_score = COALESCE(sub.interest, 0)
+        -- updated_at is deliberately NOT touched: these are ranking signals, not content edits, and
+        -- bumping it nightly made every product sitemap <lastmod> identical (Google then ignores it).
       FROM (
         SELECT p2.id,
           (COALESCE(SUM(pad.views), 0) * 0.3 + COALESCE(SUM(pad.purchases), 0) * 5 + COALESCE(SUM(pad.wishlist_adds), 0) * 2) AS trending,

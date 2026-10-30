@@ -83,6 +83,19 @@ export function shouldOpenInNewTab(item: BannerItemDto, href: string | null = re
   return item.openInNewTab === true;
 }
 
+/**
+ * Alt text for the banner image. Many banners are a single designed image with
+ * no admin-entered title, which used to leave the literal word "Banner" as alt
+ * on every slide (38 identical alts on the live homepage). Prefer the real
+ * copy, then a descriptive generic that at least names the store.
+ */
+export function resolveBannerAlt(item: BannerItemDto): string {
+  const text = [item.title, item.subtitle, item.badge, item.offerTag].find(
+    (v) => typeof v === 'string' && v.trim().length > 0,
+  );
+  return text ? text.trim() : 'Khilona Junction toy offer banner';
+}
+
 function trackEvent(itemId: string, type: 'impression' | 'click') {
   const path = typeof window !== 'undefined' ? window.location.pathname : '/';
   const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
@@ -111,6 +124,7 @@ export function BannerCard({
 }: BannerCardProps) {
   const tracked = useRef(false);
   const href = resolveHref(item);
+  const bannerAlt = resolveBannerAlt(item);
   const shouldUseNewTab = shouldOpenInNewTab(item, href);
   const linkAriaLabel = item.title || item.subtitle || item.badge || item.offerTag || 'Shop promotional banner';
   // Only darken when there's overlaid text to protect legibility for — many
@@ -159,7 +173,7 @@ export function BannerCard({
         <div className="absolute inset-0">
           <OptimizedImage
             src={desktopSrc}
-            alt={item.title || 'Banner'}
+            alt={bannerAlt}
             fill
             priority={priority}
             sizes="(max-width: 1023px) 100vw, min(80vw, 1440px)"
@@ -177,7 +191,7 @@ export function BannerCard({
           <div className="absolute inset-0 md:hidden">
             <OptimizedImage
               src={mobileSrc}
-              alt={item.title || 'Banner'}
+              alt={bannerAlt}
               fill
               priority={priority}
               sizes="100vw"
@@ -187,7 +201,7 @@ export function BannerCard({
           <div className="absolute inset-0 hidden md:block lg:hidden">
             <OptimizedImage
               src={tabletSrc}
-              alt={item.title || 'Banner'}
+              alt={bannerAlt}
               fill
               loading="lazy"
               sizes="100vw"
@@ -197,7 +211,7 @@ export function BannerCard({
           <div className="absolute inset-0 hidden lg:block">
             <OptimizedImage
               src={desktopSrc}
-              alt={item.title || 'Banner'}
+              alt={bannerAlt}
               fill
               loading="lazy"
               // The hero's actual container (HomeSectionRenderer) caps at

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BannerItemDto } from '@repo/types';
-import { resolveHref, shouldOpenInNewTab } from './BannerCard';
+import { resolveBannerAlt, resolveHref, shouldOpenInNewTab } from './BannerCard';
 
 const makeItem = (overrides: Partial<BannerItemDto> = {}): BannerItemDto => ({
   id: 'banner-1',
@@ -38,6 +38,17 @@ const makeItem = (overrides: Partial<BannerItemDto> = {}): BannerItemDto => ({
   startsAt: null,
   endsAt: null,
   ...overrides,
+});
+
+describe('banner alt text', () => {
+  it('prefers admin copy and never falls back to the bare word "Banner"', () => {
+    expect(resolveBannerAlt(makeItem({ title: ' Diwali Toy Sale ' }))).toBe('Diwali Toy Sale');
+    expect(resolveBannerAlt(makeItem({ title: '', subtitle: 'Up to 40% off' }))).toBe('Up to 40% off');
+    expect(resolveBannerAlt(makeItem({ title: null, badge: 'New' }))).toBe('New');
+    const fallback = resolveBannerAlt(makeItem({ title: '  ', subtitle: null }));
+    expect(fallback).toContain('Khilona Junction');
+    expect(fallback).not.toBe('Banner');
+  });
 });
 
 describe('banner navigation', () => {
