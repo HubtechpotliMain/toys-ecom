@@ -1,43 +1,42 @@
-# Deployment checklist (changes from this session)
+# Deployment checklist and record
 
-**Nothing has been committed, pushed or deployed.** Production is unchanged. Each step below needs the owner's go-ahead.
+Both rounds were approved by the owner ("push to production in both repo and merge with main") and pushed to `main` on `hubtechpotli/Toy-Junction` (Railway) and `HubtechpotliMain/toys-ecom` (Vercel).
 
-## What ships
+## Release record
 
-| Service | Change | Migration? | Config? |
+| Commit | Contents | Storefront (Vercel) | API (Railway) |
 |---|---|---|---|
-| API (Railway) | New-invoice seller guard; storefront render-key throttle exemption (GET only, non-admin); brand slug trim on update; boot-time `seller_snapshot` DDL guarantee | **No new migration file.** `run-migrate.cjs` adds two idempotent `ADD COLUMN IF NOT EXISTS` statements (no-ops where 0094 already ran) | optional `STOREFRONT_RENDER_KEY` (≥32 chars). Inert if unset |
-| Web (Vercel) | Product, brand and explore pages rethrow transient API errors; explore route moved out of `(listing)` (same URLs) with its own gate; skip link restored (keyboard-only); `taxID` in OnlineStore JSON-LD; render-key header on server-side GETs | — | optional `STOREFRONT_RENDER_KEY` (same value as the API). Server-only, not `NEXT_PUBLIC` |
-| Admin | none | — | — |
+| `c0c10b2f` | Round 1: invoice seller guard, not-found rethrow, render key, explore 404, skip link, taxID, brand slug trim, 27 reports | live 01:33 UTC, 31 Oct | live 01:33 UTC |
+| `8b7fce20` | Round 2: rupee font face, category ISR rewrite, no PDP/explore skeleton, content-visibility, consent notice, honest badges, Google categories, **migration 0095**, server-rendered FAQ | live | live 03:55 UTC; 0095 applied (verified through the API) |
+| `e00d7877` | **Migration 0096** (`slug_history` + the two lost redirects), boot guarantee for `slug_history`, redirect resolver never 500s | no storefront change | live 06:27 UTC, after sitting "in_progress" on Railway for 2 h 20 m (Railway's status page showed "Degraded Performance"). Verified: resolver returns `data: null` for unknown paths; both redirects recorded; `/categories/barbie-dolls` → 308 `/categories/fashion-dolls` |
+| `a6b8823c` | Catalogue taxonomy writes and every API boot revalidate the storefront's taxonomy cache tags | no storefront change | live 06:50 UTC. Did not purge the stale filtered Barbie page, which exposed the next defect |
+| `5e95381d` | Revalidation posts to `WEB_APP_URL` (the variable the API config defines) instead of an unset `WEB_URL` → `localhost:3000`; boot logs the result | no storefront change | see below |
 
-## Pre-deploy
+## Owner action now
 
-- [ ] Review the diff (`git diff`) and the new files listed in `implementation-log.md`.
-- [ ] Database backup or snapshot on Railway (standard practice; this release has no data migration).
-- [ ] Generate one secret, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, and set `STOREFRONT_RENDER_KEY` to that value on **both** Railway (API service) and Vercel (web, Production). Set the API first: a key sent by the web but unknown to the API is simply not exempt, and nothing breaks.
-- [ ] CI: the API lint job was red before this session (pre-existing `no-explicit-any` errors noted in project memory). Railway's "Wait for CI" may park the deploy at NEEDS_APPROVAL. Check `railway deployment list` or the dashboard. Do not use `railway up`.
+- [ ] Check the API's boot log on Railway for `Storefront revalidation on boot: N/4 tags accepted`. **If N is 0**, the storefront rejected the request: set one `REVALIDATE_SECRET` value on both the Railway API and Vercel web (Production) and confirm `WEB_APP_URL` on Railway is `https://www.khilonajunction.com`. Until revalidation works, admin edits to categories, brands, policies, pages, blogs, navigation and the announcement bar reach the storefront only when its caches expire (5 min to 1 h), and a renamed or deleted category can keep rendering on filtered URLs.
+- [ ] Optional: set `STOREFRONT_RENDER_KEY` (one ≥32-character secret, same value on Railway API and Vercel web). Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Set the API first.
 
-## Deploy order
+## Post-deploy verification (done 31 Oct unless marked)
 
-1. API (Railway, via push to `main`). Confirm `GET https://api.khilonajunction.com/v1/health` → `version` = the new commit, then `GET /v1/settings/public` → Matosia values.
-2. Web (Vercel, same push). Confirm the deployment is Ready.
+- [x] `/v1/health` version = `8b7fce20`.
+- [x] Unknown product, category and explore URLs → 404 for Googlebot and Chrome; valid ones → 200; `/category-isr/*` → 404.
+- [x] `/categories/musical-toy` → `X-Nextjs-Prerender: 1`, `X-Vercel-Cache: HIT` (was MISS / no-store).
+- [x] `/brands/khilona-junction` → 200 (slug trimmed by 0095).
+- [x] Privacy and Cancellation policies: 0 TECHPOTLI mentions, Matosia Infotech present (version 2). Shipping Policy states ₹49 / ₹300 / ₹10 COD. Refund policy placeholder gone.
+- [x] `/v1/faqs` → 13 unique FAQs, none mentioning ₹999. `/faq` renders 13 `<details>` with FAQPage JSON-LD.
+- [x] `/v1/settings/public` → `support_email` and `store_email` = `care@khilonajunction.com` (visible after the 1-hour Redis cache expired).
+- [x] Skip link hidden by default; `taxID` 07EPFPK1839K1ZL in the OnlineStore JSON-LD.
+- [x] `/categories/barbie-dolls` → 308 to `/categories/fashion-dolls` (after `e00d7877`).
+- [ ] `/categories/barbie-dolls?sort=price-asc` no longer renders the old page (needs storefront revalidation working; see owner action above).
+- [ ] Next real order: invoice shows Matosia Infotech / 07EPFPK1839K1ZL and `seller_snapshot->>'version' = '2026-10-matosia-infotech'`.
+- [ ] Re-run a 6-way concurrent sitemap crawl → 0 "Product Not Found" titles (not run: it would itself load the API from shared IPs; run it once `STOREFRONT_RENDER_KEY` is set).
 
-## Post-deploy verification
+## CI
 
-- [ ] `curl -s -o /dev/null -w "%{http_code}" https://www.khilonajunction.com/explore/occasion/not-real-x` → **404** (with and without a Googlebot UA).
-- [ ] `/explore/occasion/birthday-gifts`, `/products/<any>`, `/categories/musical-toy` → 200 with real titles.
-- [ ] Re-run the 6-way concurrent sitemap crawl (`collect.mjs` in the session scratchpad, or any crawler at similar concurrency) → **0** "Product Not Found" titles.
-- [ ] Tab on any page shows "Skip to main content" top-left; a mouse click does not.
-- [ ] Page source contains `"taxID":"07EPFPK1839K1ZL"` in the OnlineStore JSON-LD.
-- [ ] In admin: edit brand "Khilona Junction" → slug `khilona-junction` → save. Then `/brands/khilona-junction` → 200, and `/brands/khilona-junction%20` → redirect.
-- [ ] Place or receive the next real order. Its invoice shows Matosia Infotech / 07EPFPK1839K1ZL, and the `invoices` row has `seller_snapshot->>'version' = '2026-10-matosia-infotech'`.
-- [ ] Sitemap products-0 = feed items = API total.
+The `CI` workflow's lint job has failed on every `main` commit since before this work: 17 `no-explicit-any` errors and 18 `no-console` warnings in seven API files this work did not touch (`main.ts`, `auth.helpers.ts`, `auth.repository.ts`, `cart.repository.ts`, `plm.service.ts`, `config.service.ts`, `init-observability.ts`). Railway deployed `c0c10b2f` and `8b7fce20` regardless. Fixing that lint debt is a separate task.
 
 ## Rollback
 
-- Web: Vercel "Promote" the previous deployment. No data changes.
-- API: redeploy the previous commit on Railway. The two DDL statements are harmless to keep. Unset `STOREFRONT_RENDER_KEY` to remove the throttle exemption without a deploy.
-
-## Explicitly NOT in this release (needs separate approval)
-
-Policy page wording (Privacy, Cancellation, Shipping); renaming the "Barbie Dolls" category; brand field changes in the catalogue or feed; the consent banner choice; the "Genuine Product" and "Bestseller" badge rules; any change to issued invoices; any production data migration.
+- Web: Vercel "Promote" the previous deployment.
+- API: redeploy the previous commit on Railway. Migration 0095's content corrections stay applied (they are correct content). `database/drizzle/down/0095_down.sql` reverts the email setting and the category rename only; it deliberately does not restore the retired seller name in policies. Migration 0096 only creates a table and adds two redirect rows.

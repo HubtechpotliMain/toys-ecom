@@ -1,4 +1,32 @@
-# Test results (final run, 2026-10-30 ~23:30 IST, working tree with all session changes)
+# Test results
+
+## Round 2 (2026-10-31, on the tree released as `8b7fce20` and `e00d7877`)
+
+| Suite | Result |
+|---|---|
+| API typecheck (`tsc --noEmit`) | **pass** |
+| Web typecheck (after `next typegen`) | **pass** |
+| ESLint on every file changed in round 2 (web and API) | **pass**, 0 errors |
+| API tests (`apps/api: vitest run`) | **125 files passed, 2 skipped; 1,318 tests passed, 12 skipped** (after the last follow-up, `5e95381d`) (skips are the same DB-dependent suites) |
+| Web tests (`apps/web: vitest run`) | **47 files, 331 tests passed** |
+| Database tests | **9 files; 60 passed, 3 skipped** |
+| Web production build (`next build`, live API) | **pass**. `/category-isr/[slug]` and `/[sub]` are ISR (●); `/faq` is static (○). One earlier attempt failed inside `next/font` (font CSS fetch) and passed on retry with no change |
+| Migration 0095 on Postgres (PGlite), seeded with the live policy text | **30/30 checks**: every correction applies, admin-written rows untouched, invoice-backfill settings untouched, a second run changes nothing, and a schema without `slug_history` completes with warnings only |
+| Migration 0096 on Postgres replaying the live state (0095 already run without `slug_history`) | **7/7**: reproduces the lost redirects, then restores the table and both 301s; rerun idempotent; no redirects invented on a fresh DB |
+
+New tests in round 2:
+
+| File | Tests | Proves |
+|---|---|---|
+| `apps/web/lib/__tests__/middleware-category-isr.test.ts` | 12 | query-less category/subcategory URLs rewrite to the ISR route; filter, sort and page params stay dynamic; click IDs and `_rsc` ignored; legacy `?subcategory=` still 308s first; `/category-isr/*` 404; guest cookie still set |
+| `apps/web/components/security/CookieConsentBanner.test.tsx` | 4 | notice appears only after the delay, is not a dialog and sits below z-sticky; never shows once decided; Settings and the footer open the panel; "Essential only" grants nothing |
+| `apps/web/lib/__tests__/faq-page.test.ts` | 4 | every question and answer in the server HTML; category order; FAQPage JSON-LD equals the rendered list; API failure throws (ISR keeps the last good page) |
+| `apps/api/test/honest-badges.spec.ts` | 6 | Genuine Product needs partner brand or licence; BIS needs a number; Bestseller from 30-day orders, cached, no badge on query failure |
+| `apps/api/test/google-product-taxonomy.spec.ts` | 4 | all 15 live categories mapped; only taxonomy-verified paths; the two invalid values gone |
+| `apps/api/test/storefront-revalidate.spec.ts` | 7 | one revalidation per tag with the secret in a header; uses WEB_APP_URL; skipped without a secret; never throws; taxonomy writes and boot revalidate; nothing under test |
+| `apps/api/test/seo-redirect-resilience.spec.ts` | 4 | resolver returns null instead of throwing when the slug-history lookup fails; redirect rows still win; history still resolves; boot creates `slug_history` |
+
+## Round 1 (final run, 2026-10-30 ~23:30 IST, working tree with all session changes)
 
 | Suite | Command | Result |
 |---|---|---|

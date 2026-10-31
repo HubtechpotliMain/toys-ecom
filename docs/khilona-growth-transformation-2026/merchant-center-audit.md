@@ -30,6 +30,10 @@ Merchant Center diagnostics were **not available**: no account access this sessi
 6. **Freshness.** The feed is ISR. A price or stock change can take about 1–2 h to appear (Next data cache). Acceptable for Merchant Center's daily fetch. For flash stock-outs, trigger `/api/revalidate` from the PIM write path (already used for product pages).
 7. **Count reconciliation:** feed 483 = sitemap 483 = API total 483, with 0 duplicate ids.
 
+## Update, 31 Oct
+
+Finding 3 is fixed and live. All 15 live categories now map to a Google product category, and every value is copied verbatim from Google's `taxonomy-with-ids.en-US.txt` (2021-09-21). The two previously mapped values did not exist in the taxonomy ("Toys > Collectible Toys", "Arts & Crafts Supplies"), so even those 47 items carried an invalid category. Mixed categories (Collectible Toys, Toys & Games) map to the nearest correct parent. `apps/api/test/google-product-taxonomy.spec.ts` rejects any path outside the verified list. Barbie Dolls is now Fashion Dolls (→ Dolls). Findings 1, 2, 4 and 5 are unchanged and still need owner data or Merchant Center access.
+
 ## Not verifiable here
 
 Merchant Center item disapprovals, policy warnings, account-level shipping and returns, and whether free listings are enabled. These need MC access.

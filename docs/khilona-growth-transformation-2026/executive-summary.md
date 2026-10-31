@@ -1,54 +1,47 @@
-# Khilona Junction: executive summary (2026-10-30)
+# Khilona Junction: executive summary (updated 2026-10-31)
 
-Production is **unchanged**. Everything fixed in this session is local, tested, and waiting for deployment approval (`deployment-checklist.md`).
+Everything below is **live on production** unless marked. Releases: `c0c10b2f` (round 1), `8b7fce20` (round 2), and the API follow-ups `e00d7877`, `a6b8823c` and `5e95381d` (see `deployment-checklist.md`).
 
-## The ten most important verified problems
+## The ten most important verified problems, and where they stand
 
-1. **One in five product pages briefly turned into "Product Not Found" for search engines.** After a burst of crawling, 97 of 483 live products were served as `noindex` "not found" pages with HTTP 200, cached by the CDN until someone revisited them. The products themselves were fine. *Fixed in code; deploy needed.*
-2. **The TECHPOTLI invoice the owner saw is, on every code path, a document issued before the new build went live** (22:19:56 IST, 30 Oct). Invoices are generated once at order confirmation and stored, and downloads return the stored file. No path in the live build prints TECHPOTLI on a new invoice. The specific invoice still needs the 2-minute check. *Guard and regression tests added.*
-3. **Privacy and Cancellation policy pages still name TECHPOTLI**, contradicting the contact page, footer, JSON-LD and invoices. *Needs approved wording.*
-4. **The brand used by 292 products is broken.** Its slug has a trailing space, so `/brands/khilona-junction` is a 404 and the brand is missing from the sitemap. *Code fix plus a one-click admin re-save.*
-5. **Catalogue claims need a truth pass:** "Khilona Junction" is the brand on 292 items, many named after third-party marques or characters. A "Barbie Dolls" category holds generic dolls. "Genuine Product" shows on every product, and "Bestseller" on 91 products (the same 91 as "featured").
-6. **Analytics now see almost no one.** Since the first-visit prompt was removed, visitors default to essential-only, so GA4, Ads and Meta get near-zero data. Compliant, but blind. *Owner decision.*
-7. **Unknown `/explore/...` URLs returned 200 (soft 404).** *Fixed in code and verified on a production build.*
-8. **Compliance data is empty catalogue-wide:** 0 BIS numbers, 467 products without manufacturer or importer, 470 with country of origin "IN" (unverified).
-9. **The Shipping Policy does not state the ₹49 / ₹300 / ₹10 COD rules.** The rules themselves are correct and consistent in the code, cart, PDP, invoice and API.
-10. **No brand presence in search.** Neither the brand name nor the domain returns any result about the store, and no backlinks or mentions were discoverable.
+1. **One in five product pages turned into a cached "Product Not Found" after a crawl burst** (97 of 483). *Fixed.* Only a real 404 means "not found" now, and category pages are also served from cache.
+2. **The TECHPOTLI invoice the owner saw** was issued before the Matosia build went live. Invoices are stored at confirmation and downloads return the stored file. *Guard and tests live; the specific invoice still needs the 2-minute check in `invoice-identity-root-cause.md`.*
+3. **Privacy and Cancellation policies named TECHPOTLI.** *Fixed* (migration 0095).
+4. **The brand used by 292 products had a slug with a trailing space**, so its page 404'd. *Fixed:* `/brands/khilona-junction` returns 200.
+5. **Catalogue claims.** "Barbie Dolls" category of unbranded dolls: *renamed Fashion Dolls, old URL 308s.* "Genuine Product" on every product and "Bestseller" on every featured product: *fixed; both now need recorded facts.* Brand fields and 33 trademark-named titles: *still need the owner's supplier data.*
+6. **Analytics saw almost nobody** (no consent choice was offered). *Fixed:* a compact, non-blocking notice; trackers still wait for consent.
+7. **Unknown explore URLs returned 200.** *Fixed.*
+8. **Compliance data is empty** (0 BIS numbers; 467 products without manufacturer or importer). *Open: data entry.*
+9. **Charges were not disclosed before checkout**, and the FAQ claimed free shipping above ₹999 (checkout gives it from ₹300). *Fixed:* the Shipping Policy states ₹49 / ₹300 / ₹10 COD, and 13 accurate FAQs are server-rendered.
+10. **No brand presence in search and no backlinks.** *Open:* Search Console verification and the PR plan.
 
-## What was fixed (locally, with tests)
+Found and fixed along the way: the support email `care@khilonaJunction.in` cannot receive mail (that domain has no mail server) and now reads `care@khilonajunction.com`; the refund policy showed "[Insert Contact Number]"; the redirect resolver returned 500 for every path because a table from a skipped migration was missing; and storefront cache revalidation had been posting to `localhost` in production.
 
-- Product, brand and explore pages no longer convert transient API errors into cached "not found" pages. An opt-in `STOREFRONT_RENDER_KEY` stops the API throttling the storefront's own server renders, and never applies to OTP or admin routes.
-- Real 404s for unknown explore pages (route moved under its own gate; URLs unchanged).
-- New invoices cannot be issued under a retired identity. The snapshot column is guaranteed at boot. 12 invoice tests render real PDFs and check the printed seller.
-- Skip link restored, keyboard-only. Verified in the browser.
-- GSTIN added to the organisation structured data, tested against the invoice identity source.
-- Brand slugs are trimmed on save.
+## Performance
 
-## What remains broken or unverified
+A controlled before/after of the two builds, measured side by side:
+- **Product pages:** LCP fell 53–60%, to 0.44 s on 4G and 1.45 s on slow 4G.
+- **Category pages:** LCP fell 38–42%, to 0.80 s and 2.32 s.
+- **Home page:** LCP unchanged; its main-thread blocking time fell by 1.0 s on slow 4G.
+- **Fonts:** down from 155–170 KB to 72 KB on every page.
 
-Policy wording; brand-field and trademark decisions; the consent choice; empty compliance data; 158 products without age data and 1,978 images without alt text; `google_product_category` on only 47 items; Merchant Center shipping and returns settings (no access); a second Railway worker (unverified); field Core Web Vitals (no data source); live checkout (not exercised, to avoid real orders).
+LCP under 1 s is reached on 4G in that measurement, but not on slow 4G, and the live site adds 0.25–0.6 s of CDN round-trip. Details and the next levers are in `core-web-vitals-report.md`. Real-user data still requires Search Console.
 
-## Performance (lab, live, mobile slow-4G, 4× CPU)
+## Owner actions
 
-LCP: home 3.19 s, product 2.62 s, category 3.12 s, explore 2.39 s. CLS 0 everywhere. No performance code was changed, so there is no before/after claim. The hero image is already preloaded and not lazy; the earlier report of a lazy hero no longer applies. Biggest lever: 155–171 KB of fonts on every page.
-
-## Owner decisions needed
-
-1. Approve deployment, and set `STOREFRONT_RENDER_KEY` on Vercel and Railway.
-2. Policy wording (entity name; delivery and COD charges).
-3. Consent mode: A (as now), B (compact non-blocking bar, recommended), or C (not recommended).
-4. Brand and licensing for the 292 "Khilona Junction"-branded items and the 33 trademark-named products; rename "Barbie Dolls".
-5. Badge rules for "Genuine Product" and "Bestseller".
-6. CA guidance on invoice cut-over for orders placed before, but invoiced after, the identity change.
-
-## Five highest-impact next actions
-
-1. Deploy, set the render key, and re-crawl to confirm 0 "not found" product pages.
-2. Verify Search Console and Bing; submit the sitemap; get the first real impressions, coverage and links data.
-3. Publish corrected policy pages (entity name, explicit delivery and COD charges).
-4. Catalogue truth pass on brand fields and trademarks, then compliance and age data for the top 3 categories.
-5. Choose the consent mode so revenue and funnel measurement resume.
+1. **Railway:** confirm the latest API commit is live (`/v1/health`). After it boots, its log shows "Storefront revalidation on boot: N/4 tags accepted". If N is 0, set the same `REVALIDATE_SECRET` on the API and on Vercel, and check that `WEB_APP_URL` is the storefront URL.
+2. **Optional:** set `STOREFRONT_RENDER_KEY` (same value on both services) so crawl bursts can never throttle storefront renders.
+3. **Confirm** the `care@khilonajunction.com` mailbox exists on Hostinger.
+4. **Catalogue:** fix brand fields for private-label versus licensed items, rename the "Magical Flying Barbie Doll" product in the PIM, and add BIS, manufacturer and age data for the top three categories.
+5. **Upload** an owned image for the Amazon-hosted homepage tile.
+6. **Verify** Search Console and Bing, then submit the sitemap.
+7. **Get CA guidance** on the invoice cut-over for orders placed before, but invoiced after, the identity change.
 
 ## Reports
 
-All in `docs/khilona-growth-transformation-2026/`. Start with `invoice-identity-root-cause.md`, `complete-technical-seo-audit.md`, `issue-priority-register.csv` and `deployment-checklist.md`.
+All in `docs/khilona-growth-transformation-2026/`. Start with:
+- `deployment-checklist.md`: release record and owner actions
+- `implementation-log.md`
+- `core-web-vitals-report.md`
+- `issue-priority-register.csv`
+- `invoice-identity-root-cause.md`

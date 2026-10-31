@@ -2,6 +2,28 @@
 
 Evidence: live HTML and network checks, mobile measurements at 412 px (Chrome with Playwright), the built-in browser on desktop, and the product API for all 483 products. No checkout or payment step was exercised on production: that would create a real order. Checkout pricing was verified through the API test suite instead.
 
+## Status after the 31 Oct releases
+
+The owner approved fixing everything below ("fix everything, full freedom"). Live on production unless marked.
+
+| # | Status |
+|---|---|
+| U1 | Fixed (c0c10b2f). Category pages are now also served from cache. |
+| U2 | Fixed: slug trimmed by migration 0095; `/brands/khilona-junction` returns 200; the old path redirects (0096). |
+| U3 | Fixed: "Genuine Product" only for brands marked official partner or products with a licence number. |
+| U4 | Fixed: "Bestseller" = top 20 products with at least 3 units sold in the last 30 days (confirmed, shipped or delivered orders). |
+| U5 | Category renamed **Fashion Dolls** with new copy; `/categories/barbie-dolls` → 308. The product titled "Magical Flying Barbie Doll" still needs renaming in the PIM (renaming it by SQL would bypass the publish lifecycle). |
+| U6 | Open: needs an owned image uploaded in the CMS. |
+| U7 | Fixed: compact one-line notice after 2.5 s (Settings / Essential only / Accept), below the cart and checkout bars; nothing non-essential loads before consent. |
+| U8 | Fixed (c0c10b2f). |
+| U9 | Fixed: the draft wording below is now the live Shipping Charges section. |
+| U10 | Fixed: Privacy and Cancellation policies name Matosia Infotech. |
+| U11 | Fixed: 13 answers from the live policies and checkout rules, server-rendered with FAQPage structured data. The old FAQ said free shipping started at ₹999. |
+| U12 | Partly: rendered images already carry alt text (product name fallback); age data and short descriptions are still data entry. |
+| U13 | No change needed: the PDP already pre-selects an in-stock variant when the default has no stock. |
+
+Also fixed: the Return & Refund Policy's "[Insert Contact Number]" placeholder, and the support email (`care@khilonaJunction.in`, a domain with no mail server) → `care@khilonajunction.com`.
+
 ## What is working
 
 - **No horizontal overflow** at 412 px on home, product, category and explore (`scrollWidth ≤ innerWidth`).
