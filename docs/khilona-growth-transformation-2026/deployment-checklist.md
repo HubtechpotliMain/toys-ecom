@@ -10,7 +10,10 @@ Both rounds were approved by the owner ("push to production in both repo and mer
 | `8b7fce20` | Round 2: rupee font face, category ISR rewrite, no PDP/explore skeleton, content-visibility, consent notice, honest badges, Google categories, **migration 0095**, server-rendered FAQ | live | live 03:55 UTC; 0095 applied (verified through the API) |
 | `e00d7877` | **Migration 0096** (`slug_history` + the two lost redirects), boot guarantee for `slug_history`, redirect resolver never 500s | no storefront change | live 06:27 UTC, after sitting "in_progress" on Railway for 2 h 20 m (Railway's status page showed "Degraded Performance"). Verified: resolver returns `data: null` for unknown paths; both redirects recorded; `/categories/barbie-dolls` → 308 `/categories/fashion-dolls` |
 | `a6b8823c` | Catalogue taxonomy writes and every API boot revalidate the storefront's taxonomy cache tags | no storefront change | live 06:50 UTC. Did not purge the stale filtered Barbie page, which exposed the next defect |
-| `5e95381d` | Revalidation posts to `WEB_APP_URL` (the variable the API config defines) instead of an unset `WEB_URL` → `localhost:3000`; boot logs the result | no storefront change | see below |
+| `5e95381d` | Revalidation posts to `WEB_APP_URL` (the variable the API config defines) instead of an unset `WEB_URL` → `localhost:3000`; boot logs the result | no storefront change | live with `4129484d` |
+| `4129484d` | (Admin panel company details session) **Migration 0097**: `gstin` / `company_legal_name` settings rows → Matosia; one customer-care number +91 99114 75599 in settings, policies, FAQs and CMS pages | live 07:18 UTC (web and admin) | live 08:00 UTC after the owner's manual Redeploy (four deployments had been stuck "in_progress" for an hour). Verified: refund, cancellation and shipping policies and the FAQs show +91 99114 75599 and none of the three old numbers |
+
+After the 08:00 boot, the filtered old category URL still served the pre-rename page, and the storefront's `/api/revalidate` answers 401 without the right secret. So the API's revalidation now reaches the storefront but is not accepted: `REVALIDATE_SECRET` is missing or differs between Railway and Vercel (owner action below).
 
 ## Owner action now
 
