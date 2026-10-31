@@ -112,7 +112,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-family: var(--font-display, 'Manrope', system-ui, sans-serif);
+  font-family: 'KJ Rupee', var(--font-display, 'Manrope'), system-ui, sans-serif;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;

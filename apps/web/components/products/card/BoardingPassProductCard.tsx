@@ -48,6 +48,7 @@ export function BoardingPassProductCard({
   showBadge = true,
   priorityImage,
   priority = false,
+  deferRender = false,
   defaultVariantId,
   onQuickView,
   onQuickAdd,
@@ -163,7 +164,7 @@ export function BoardingPassProductCard({
 
   return (
     <article
-      className={cn(styles.card, isCatalog && styles.cardCatalog, isList && styles.cardList, sizeClass)}
+      className={cn(styles.card, isCatalog && styles.cardCatalog, isList && styles.cardList, sizeClass, deferRender && 'cv-auto-card')}
     >
       <div className={styles.media}>
         {/* Image is not its own link: the title carries the single stretched

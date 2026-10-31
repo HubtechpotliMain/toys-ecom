@@ -16,7 +16,7 @@ export function Footer() {
   const chrome = useSiteChrome();
 
   return (
-    <footer className="mt-auto" style={{ color: FOOTER_COLORS.ink }}>
+    <footer className="cv-auto mt-auto" style={{ color: FOOTER_COLORS.ink }}>
       <FooterTrainMarquee />
 
       <div

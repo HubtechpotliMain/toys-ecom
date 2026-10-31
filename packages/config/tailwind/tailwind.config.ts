@@ -47,8 +47,9 @@ const config: Config = {
     },
     extend: {
       fontFamily: {
-        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
-        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
+        // 'KJ Rupee' covers only U+20B9 with an installed font; see globals.css.
+        sans: ['"KJ Rupee"', 'var(--font-sans)', 'system-ui', 'sans-serif'],
+        display: ['"KJ Rupee"', 'var(--font-display)', 'system-ui', 'sans-serif'],
         // Playfair Display used to sit in this stack as a fallback for
         // Cormorant — a second *downloaded* italic serif standing in for the
         // first. If Cormorant loads it is never used; if it fails, Georgia is

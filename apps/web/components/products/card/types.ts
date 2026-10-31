@@ -51,6 +51,8 @@ export interface ProductCardProps {
   showBadge?: boolean;
   /** Prefer over legacy `priority` */
   priorityImage?: boolean;
+  /** Skip style, layout and paint until near the viewport (content-visibility). For cards far below the fold. */
+  deferRender?: boolean;
   /** @deprecated use priorityImage */
   priority?: boolean;
   defaultVariantId?: string;

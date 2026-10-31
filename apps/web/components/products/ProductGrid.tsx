@@ -54,6 +54,7 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid', co
           product={toProductCardProduct(product)}
           variant={variant}
           priorityImage={i < 4}
+          deferRender={i >= 8}
           showWishlist
           showBadge
           showQuickView={variant === 'catalog'}

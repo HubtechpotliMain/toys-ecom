@@ -39,6 +39,10 @@ const AFTER_MAP: Partial<Record<HomeSectionKey, string[]>> = {
   newsletter: ['footer'],
 };
 
+/** Sections that can be on screen at load; every other one gets `cv-auto`
+ *  (rendering skipped until near the viewport; see globals.css). */
+const ABOVE_THE_FOLD = new Set<HomeSectionKey>(['hero', 'categories']);
+
 interface HomeSectionRendererProps {
   banners: HomepageBannersPayload | null;
   sections: Array<{ key: HomeSectionKey; node: ReactNode }>;
@@ -76,7 +80,7 @@ export function HomeSectionRenderer({ banners, sections }: HomeSectionRendererPr
         const after = AFTER_MAP[key] ?? [];
 
         return (
-          <div key={key} data-home-section={key}>
+          <div key={key} data-home-section={key} className={ABOVE_THE_FOLD.has(key) ? undefined : 'cv-auto'}>
             {renderSlots(byPosition, before)}
             {node}
             {renderSlots(byPosition, after)}

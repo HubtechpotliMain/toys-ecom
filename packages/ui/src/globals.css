@@ -2,6 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * The rupee sign (U+20B9) is not in the "latin" subset of Inter or Manrope,
+ * so one "₹" in a price made the browser download each family's whole
+ * latin-ext file: 84 KB of Inter on every page and 15 KB of Manrope on product
+ * pages, competing with the LCP image on slow connections. This face covers
+ * only that code point and points at fonts already installed on the device
+ * (Roboto on Android, Segoe UI on Windows, Noto/Arial elsewhere), so nothing
+ * is downloaded. It sits first in the sans and display stacks; every other
+ * character falls through to Inter or Manrope as before. A device with none
+ * of these fonts falls through to the web font, exactly as it did before.
+ */
+@font-face {
+  font-family: 'KJ Rupee';
+  src: local('Roboto'), local('Roboto-Regular'), local('Segoe UI'), local('SegoeUI'), local('Noto Sans'),
+    local('NotoSans-Regular'), local('Arial'), local('ArialMT');
+  font-weight: 100 549;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+/*
+ * Below-the-fold sections: the browser skips their style, layout and paint
+ * until they come within about a viewport of the screen. The content stays in
+ * the HTML and the accessibility tree (crawlers and screen readers see all of
+ * it), but the first frame no longer lays out ~2,000 off-screen nodes, which
+ * on a mid-range phone was a single 800 ms task between the HTML arriving and
+ * the LCP image painting. `auto` in contain-intrinsic-size remembers the real
+ * height once rendered, so scrolling back up does not jump.
+ * Plain rule (not @layer) so Tailwind never tree-shakes it.
+ */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+.cv-auto-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
+}
+
+@font-face {
+  font-family: 'KJ Rupee';
+  src: local('Roboto Bold'), local('Roboto-Bold'), local('Segoe UI Bold'), local('SegoeUI-Bold'),
+    local('Noto Sans Bold'), local('NotoSans-Bold'), local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 550 1000;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
+
 @layer base {
   :root {
     /* Brand color scales */
