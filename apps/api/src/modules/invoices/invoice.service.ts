@@ -1,7 +1,13 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import { createReadStream, existsSync } from 'fs';
 import { join } from 'path';
-import { LEGACY_BUSINESS_IDENTITY, snapshotBusinessIdentity, type SellerSnapshot } from '@repo/types';
+import {
+  LEGACY_BUSINESS_IDENTITY,
+  RETIRED_GSTINS,
+  mentionsRetiredEntity,
+  snapshotBusinessIdentity,
+  type SellerSnapshot,
+} from '@repo/types';
 import { buildInvoiceModel, isValidGstin, stateCodeFromGstin } from './invoice-model';
 import { renderInvoicePdf } from './invoice-pdf';
 import { MediaStorageService } from '../media/media-storage.service';
@@ -61,6 +67,22 @@ export function sellerForInvoice(invoice: {
   };
 }
 
+/**
+ * Refuses to issue a new tax document under a retired supplier identity.
+ *
+ * Re-rendering an existing invoice legitimately uses an old identity; issuing a
+ * new one never may. Failing closed means a reverted or mis-edited
+ * BusinessIdentity surfaces as a logged error instead of tax invoices quietly
+ * carrying a GSTIN the business no longer holds.
+ */
+export function assertIssuableSeller(seller: SellerSnapshot): void {
+  if (RETIRED_GSTINS.has(seller.gstin.trim().toUpperCase()) || mentionsRetiredEntity(seller.legalName)) {
+    throw new InternalServerErrorException(
+      `Refusing to issue a tax document under the retired seller identity "${seller.legalName}" (${seller.gstin}).`,
+    );
+  }
+}
+
 /** How previous builds recorded a local-disk invoice path. */
 const LEGACY_PATH_PREFIX = '/uploads/invoices/';
 
@@ -112,6 +134,7 @@ export class InvoiceService {
     // Captured once, here, and stored with the invoice: this is what makes the
     // document immune to any later change of business identity.
     const seller = snapshotBusinessIdentity();
+    assertIssuableSeller(seller);
     const { invoiceNumber, pdf, lineItems, gstin } = await this.render(orderId, undefined, seller);
     const pdfUrl = await this.persist(invoiceNumber, pdf);
 

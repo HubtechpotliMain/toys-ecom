@@ -795,6 +795,14 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   // the DDL is repeated — the threshold update in 0092 is deliberately
   // one-off so it never overwrites a value an admin set later.
   await client.unsafe(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "cod_fee" numeric(12, 2) DEFAULT '0' NOT NULL;`);
+
+  // Every invoice and credit-note read selects seller_snapshot (0094). A skipped
+  // migration would turn every invoice download into a 500, so the column is
+  // guaranteed here too. Only the DDL: the 0094 backfill reads the settings in
+  // force at the time it runs and must never be replayed after they change.
+  // A NULL snapshot is already reproduced under the legacy identity in code.
+  await client.unsafe(`ALTER TABLE "invoices" ADD COLUMN IF NOT EXISTS "seller_snapshot" jsonb;`);
+  await client.unsafe(`ALTER TABLE "credit_notes" ADD COLUMN IF NOT EXISTS "seller_snapshot" jsonb;`);
 }
 
 async function preMigrateSchema(client) {
