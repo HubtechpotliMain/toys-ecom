@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SeoRepository } from './seo.repository';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';
@@ -11,6 +11,8 @@ import { SeoJobsService } from './engines/seo-jobs.service';
 
 @Injectable()
 export class SeoService {
+  private readonly logger = new Logger(SeoService.name);
+
   constructor(
     private readonly repo: SeoRepository,
     private readonly redis: RedisService,
@@ -89,7 +91,18 @@ export class SeoService {
     // No explicit redirect row: fall back to slug history so a renamed
     // product, category or brand still resolves even if its redirect row was
     // removed. Cached for the same window as a real redirect.
-    const historical = await this.resolveFromSlugHistory(fromPath);
+    //
+    // The fallback is best-effort. slug_history was created only by 0031,
+    // which the production journal skipped, so this lookup threw and every
+    // path without a redirect row answered 500 (live, 2026-10-31). A failed
+    // fallback now means "no redirect", the same answer the storefront acts on.
+    let historical: Awaited<ReturnType<SeoService['resolveFromSlugHistory']>> = null;
+    try {
+      historical = await this.resolveFromSlugHistory(fromPath);
+    } catch (err) {
+      this.logger.warn(`Slug-history redirect lookup failed for ${fromPath}: ${(err as Error).message}`);
+      return null;
+    }
     if (historical) await this.redis.setJson(cacheKey, historical, CACHE_TTL.LONG);
     return historical;
   }

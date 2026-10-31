@@ -803,6 +803,23 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   // A NULL snapshot is already reproduced under the legacy identity in code.
   await client.unsafe(`ALTER TABLE "invoices" ADD COLUMN IF NOT EXISTS "seller_snapshot" jsonb;`);
   await client.unsafe(`ALTER TABLE "credit_notes" ADD COLUMN IF NOT EXISTS "seller_snapshot" jsonb;`);
+
+  // Every slug change (products, categories, brands) and the public redirect
+  // resolver read slug_history, which only 0031 created, and 0031 was skipped
+  // by the production journal: renames could not record their old URL and the
+  // resolver answered 500 (live, 2026-10-31). Same DDL as 0031 and 0096.
+  await client.unsafe(`
+    CREATE TABLE IF NOT EXISTS "slug_history" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      "entity_type" varchar(50) NOT NULL,
+      "entity_id" uuid NOT NULL,
+      "slug" varchar(500) NOT NULL,
+      "redirected_to" varchar(500),
+      "created_at" timestamp with time zone NOT NULL DEFAULT now()
+    );
+  `);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_slug_history_entity" ON "slug_history" ("entity_type", "entity_id");`);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_slug_history_slug" ON "slug_history" ("slug");`);
 }
 
 async function preMigrateSchema(client) {

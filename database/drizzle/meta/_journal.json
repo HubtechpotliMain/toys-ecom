@@ -659,6 +659,13 @@
       "when": 1789194720000,
       "tag": "0095_storefront_content_corrections",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1789194730000,
+      "tag": "0096_slug_history_and_lost_redirects",
+      "breakpoints": true
     }
   ]
 }
