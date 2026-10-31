@@ -77,6 +77,17 @@ export async function apiFetch<T>(
     headers.set('X-Brand-Id', brandId);
   }
 
+  // Server renders share a few Vercel egress IPs; without this the API's
+  // per-IP anonymous limit throttles them as one shopper (see the API's
+  // AppThrottlerGuard). Server-only: the variable is not NEXT_PUBLIC, so it is
+  // undefined in any browser bundle. Reads only: the login server action also
+  // runs here, and its OTP sends must stay rate-limited (the API enforces this too).
+  const isRead = !init.method || init.method === 'GET';
+  const renderKey = typeof window === 'undefined' && isRead ? process.env.STOREFRONT_RENDER_KEY : undefined;
+  if (renderKey) {
+    headers.set('X-Storefront-Render-Key', renderKey);
+  }
+
   const response = await fetch(buildUrl(path, params), {
     ...init,
     headers,

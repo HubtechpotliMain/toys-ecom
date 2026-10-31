@@ -10,7 +10,7 @@ import { SectionHeader } from '@repo/ui/patterns/section-header';
 import { catalogApi } from '@/lib/api';
 import { ApiClientError } from '@/lib/api-client';
 import { brandJsonLd } from '@/lib/json-ld';
-import { brandMeta, fallbackMeta } from '@/lib/seo-engine';
+import { brandMeta } from '@/lib/seo-engine';
 import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import { isOptimizableImageHost } from '@/lib/image-utils';
 
@@ -40,7 +40,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       await followLegacyRedirect(`/brands/${slug}`);
       notFound();
     }
-    return fallbackMeta('Brand Not Found');
+    // Transient upstream failure: throw so ISR keeps the last good page instead
+    // of caching a noindex "not found" for a live brand.
+    throw err;
   }
   if (!brand) notFound();
   return brandMeta({
@@ -63,9 +65,8 @@ export default async function BrandDetailPage({ params }: PageProps) {
     const res = await catalogApi.getBrand(slug);
     brand = res.data;
   } catch (err) {
-    if (err instanceof ApiClientError && err.status === 404) {
-      await followLegacyRedirect(`/brands/${slug}`);
-    }
+    if (!(err instanceof ApiClientError && err.status === 404)) throw err;
+    await followLegacyRedirect(`/brands/${slug}`);
     notFound();
   }
   if (!brand) notFound();

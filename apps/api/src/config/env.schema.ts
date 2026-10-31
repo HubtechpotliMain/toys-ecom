@@ -123,6 +123,9 @@ export const envSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   THROTTLE_TTL_MS: z.coerce.number().int().min(1000).max(3_600_000).default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().min(10).max(10_000).default(300),
+  // Shared secret the storefront's server-side renders send so they are not
+  // rate-limited as one anonymous shopper per Vercel egress IP. Unset = off.
+  STOREFRONT_RENDER_KEY: z.string().min(32).optional(),
   HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(30_000),
   // Document 018 — Security platform
   OAUTH_GOOGLE_CLIENT_ID: z.string().optional(),

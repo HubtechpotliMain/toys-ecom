@@ -9,7 +9,7 @@ import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker
 import { MetaViewContent } from '@/components/analytics/MetaViewContent';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, faqJsonLd } from '@/lib/json-ld';
-import { productMeta, fallbackMeta } from '@/lib/seo-engine';
+import { productMeta } from '@/lib/seo-engine';
 import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import type { StorefrontPdpResponse } from '@repo/types';
 import { pdpContentSections, pdpMediaImages } from '@/lib/product-view/adapters';
@@ -64,7 +64,11 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       await followLegacyRedirect(`/products/${slug}`);
       notFound();
     }
-    return fallbackMeta('Product Not Found');
+    // Anything else (a 429 from the API's per-IP limit during a crawl burst, a
+    // 5xx, a network error) is transient. Throwing keeps ISR serving the last
+    // good page; returning "Product Not Found" here used to cache a noindex
+    // page for a live product (97 of 483 products in the 2026-10-30 crawl).
+    throw err;
   }
   if (!data?.product) notFound();
   const product = data.product;
@@ -102,9 +106,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
     const res = await catalogApi.getProduct(slug);
     data = res.data ?? undefined;
   } catch (err) {
-    if (err instanceof ApiClientError && err.status === 404) {
-      await followLegacyRedirect(`/products/${slug}`);
-    }
+    if (!(err instanceof ApiClientError && err.status === 404)) throw err;
+    await followLegacyRedirect(`/products/${slug}`);
     notFound();
   }
 

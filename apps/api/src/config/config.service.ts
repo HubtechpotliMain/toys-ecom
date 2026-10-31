@@ -417,6 +417,10 @@ export class AppConfigService {
     return this.config.get('THROTTLE_LIMIT', { infer: true });
   }
 
+  get storefrontRenderKey(): string | undefined {
+    return this.config.get('STOREFRONT_RENDER_KEY', { infer: true });
+  }
+
   get httpRequestTimeoutMs() {
     return this.config.get('HTTP_REQUEST_TIMEOUT_MS', { infer: true });
   }

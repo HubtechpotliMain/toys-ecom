@@ -46,3 +46,46 @@ describe('AppThrottlerGuard.getTracker', () => {
     expect(await tracker(g, { headers: { authorization: `Bearer ${admin}` }, ip: '203.0.113.1' })).toBe('203.0.113.1');
   });
 });
+
+describe('AppThrottlerGuard storefront render exemption', () => {
+  const KEY = 'k'.repeat(48);
+
+  function skipFor(
+    configuredKey: string | undefined,
+    headers: Record<string, string>,
+    method = 'GET',
+    path = '/v1/products/some-toy',
+  ) {
+    const g = new AppThrottlerGuard(
+      { throttlers: [{ ttl: 60_000, limit: 300 }] } as never,
+      {} as never,
+      {} as never,
+      new JwtService({ secret: SECRET }),
+      { jwtAccessSecret: SECRET, storefrontRenderKey: configuredKey } as never,
+    );
+    const req = { path, method, headers };
+    const context = { switchToHttp: () => ({ getRequest: () => req }), getHandler: () => null, getClass: () => null };
+    return (g as unknown as { shouldSkip: (c: unknown) => Promise<boolean> }).shouldSkip(context);
+  }
+
+  it('exempts a server-side storefront render carrying the configured key', async () => {
+    expect(await skipFor(KEY, { 'x-storefront-render-key': KEY })).toBe(true);
+  });
+
+  it('still limits a request with a wrong or missing key', async () => {
+    expect(await skipFor(KEY, { 'x-storefront-render-key': 'k'.repeat(47) + 'x' })).toBe(false);
+    expect(await skipFor(KEY, { 'x-storefront-render-key': 'short' })).toBe(false);
+    expect(await skipFor(KEY, {})).toBe(false);
+  });
+
+  it('never exempts writes (OTP sends from the login server action) or admin routes', async () => {
+    const h = { 'x-storefront-render-key': KEY };
+    expect(await skipFor(KEY, h, 'POST', '/v1/auth/otp/send')).toBe(false);
+    expect(await skipFor(KEY, h, 'GET', '/v1/admin/auth/invitation')).toBe(false);
+  });
+
+  it('exempts nothing when no key is configured', async () => {
+    expect(await skipFor(undefined, { 'x-storefront-render-key': KEY })).toBe(false);
+    expect(await skipFor(undefined, { 'x-storefront-render-key': '' })).toBe(false);
+  });
+});

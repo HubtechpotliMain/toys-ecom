@@ -3,9 +3,8 @@ import { notFound } from 'next/navigation';
 import { DiscoveryLanding } from '@/components/discovery/DiscoveryLanding';
 import { discoveryApi } from '@/lib/api';
 import { ApiClientError } from '@/lib/api-client';
-import { exploreMeta, fallbackMeta } from '@/lib/seo-engine';
-
-const VALID_TYPES = ['age', 'interest', 'occasion', 'budget', 'trending'] as const;
+import { exploreMeta } from '@/lib/seo-engine';
+import { EXPLORE_TYPES as VALID_TYPES } from '@/lib/seo/route-gates';
 
 interface PageProps {
   params: Promise<{ type: string; slug: string }>;
@@ -31,7 +30,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     landing = res.data;
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 404) notFound();
-    return fallbackMeta('Explore');
+    // Transient upstream failure: throw so ISR keeps the last good page.
+    throw err;
   }
   const dim = landing?.dimension;
   if (!dim) notFound();
@@ -53,11 +53,13 @@ export default async function ExploreDimensionPage({ params }: PageProps) {
   const { type, slug } = await params;
   if (!VALID_TYPES.includes(type as (typeof VALID_TYPES)[number])) notFound();
 
+  let data;
   try {
-    const res = await discoveryApi.getLanding(type, slug);
-    if (!res.data) notFound();
-    return await DiscoveryLanding({ data: res.data });
-  } catch {
-    notFound();
+    data = (await discoveryApi.getLanding(type, slug)).data;
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 404) notFound();
+    throw err;
   }
+  if (!data) notFound();
+  return DiscoveryLanding({ data });
 }

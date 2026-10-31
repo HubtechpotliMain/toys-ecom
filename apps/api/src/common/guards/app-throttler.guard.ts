@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'crypto';
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -54,6 +55,28 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     ) {
       return true;
     }
+    if (this.isStorefrontRender(req)) return true;
     return super.shouldSkip(context);
+  }
+
+  /**
+   * The storefront's server-side renders reach this API from a few shared
+   * Vercel egress IPs, so as anonymous traffic they all drew on a handful of
+   * 300/min buckets. A crawler walking the catalogue exhausted them, product
+   * reads came back 429, and the storefront rendered (and cached) "Product Not
+   * Found" for live products. Catalogue reads that carry the shared secret are
+   * exempt. Writes never are, and neither is anything under /admin: the
+   * storefront's login server action also runs on the server, and OTP sends
+   * must keep their limits. Without STOREFRONT_RENDER_KEY nothing is exempt.
+   */
+  private isStorefrontRender(req: Request): boolean {
+    const expected = this.config.storefrontRenderKey;
+    const given = req.headers?.['x-storefront-render-key'];
+    if (!expected || typeof given !== 'string') return false;
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    if ((req.path || req.url || '').includes('/admin')) return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 }
