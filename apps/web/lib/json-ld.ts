@@ -58,6 +58,8 @@ export function organizationJsonLd() {
     '@id': ORG_ID(),
     name: SITE_NAME,
     legalName: COMPANY.legalEntity,
+    // GSTIN, from the same BusinessIdentity the invoices print.
+    taxID: COMPANY.gstin,
     url: absoluteUrl('/'),
     logo: {
       '@type': 'ImageObject',
