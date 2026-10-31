@@ -16,7 +16,12 @@ export async function revalidateStorefrontTags(
   tags: string[],
   warn: (message: string) => void = (m) => console.warn(m),
 ): Promise<{ skipped: true } | { results: Array<{ tag: string; ok: boolean }> }> {
-  const webUrl = process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? 'http://localhost:3000';
+  // WEB_APP_URL is the storefront URL the API's config schema actually defines
+  // (env.schema.ts, also used for email links). Reading only WEB_URL /
+  // STOREFRONT_URL meant production posted every revalidation to
+  // localhost:3000 and silently failed, CMS changes included.
+  const webUrl =
+    process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? process.env.WEB_APP_URL ?? 'http://localhost:3000';
   const secret = process.env.REVALIDATE_SECRET ?? process.env.JWT_ACCESS_SECRET ?? '';
   if (!secret) return { skipped: true };
 

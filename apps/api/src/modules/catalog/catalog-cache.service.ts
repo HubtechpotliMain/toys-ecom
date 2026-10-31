@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { CACHE_TTL } from '../../common/constants';
 import { revalidateStorefrontTags, STOREFRONT_TAXONOMY_TAGS } from '../../common/storefront-revalidate';
 import { RedisService } from '../../redis/redis.module';
@@ -8,6 +8,7 @@ import { CacheEngineService } from '../performance/engines/cache-engine.service'
 /** Phase 17.2 — catalog read-through cache + unified invalidation */
 @Injectable()
 export class CatalogCacheService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(CatalogCacheService.name);
   private readonly prefix = 'catalog:';
 
   /**
@@ -50,12 +51,20 @@ export class CatalogCacheService implements OnApplicationBootstrap {
    * that gap. Fire-and-forget; skipped under test.
    */
   onApplicationBootstrap() {
-    this.revalidateStorefrontTaxonomy();
+    // Logged once per boot so the deploy log shows whether the storefront
+    // accepted it (a wrong URL or secret otherwise fails silently).
+    void this.revalidateStorefrontTaxonomy()?.then((r) =>
+      this.logger.log(
+        'skipped' in r
+          ? 'Storefront revalidation skipped: no REVALIDATE_SECRET'
+          : `Storefront revalidation on boot: ${r.results.filter((x) => x.ok).length}/${r.results.length} tags accepted`,
+      ),
+    );
   }
 
   private revalidateStorefrontTaxonomy() {
-    if (process.env.NODE_ENV === 'test' || process.env.VITEST) return;
-    void revalidateStorefrontTags(STOREFRONT_TAXONOMY_TAGS);
+    if (process.env.NODE_ENV === 'test' || process.env.VITEST) return undefined;
+    return revalidateStorefrontTags(STOREFRONT_TAXONOMY_TAGS);
   }
 
   async getOrSet<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
@@ -164,7 +173,7 @@ export class CatalogCacheService implements OnApplicationBootstrap {
     this.clearLocal();
     // The storefront's own fetch cache, too: without this a renamed or deleted
     // category or brand kept rendering its old page (see storefront-revalidate.ts).
-    this.revalidateStorefrontTaxonomy();
+    void this.revalidateStorefrontTaxonomy();
     try {
       return await this.cacheEngine.invalidateCatalogTaxonomy(triggeredBy);
     } catch (err) {

@@ -33,6 +33,14 @@ describe('revalidateStorefrontTags', () => {
     expect(String(fetchMock.mock.calls[0]![0])).not.toContain('secret');
   });
 
+  it('uses WEB_APP_URL, the storefront URL the API config actually defines', async () => {
+    delete process.env.WEB_URL;
+    delete process.env.STOREFRONT_URL;
+    process.env.WEB_APP_URL = 'https://www.khilonajunction.example';
+    await revalidateStorefrontTags(['category']);
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://www.khilonajunction.example/api/revalidate?tag=category');
+  });
+
   it('is skipped without a secret', async () => {
     delete process.env.REVALIDATE_SECRET;
     delete process.env.JWT_ACCESS_SECRET;
