@@ -399,7 +399,7 @@ export class ProductViewAssembler {
             boost: searchMeta.boost,
           }
         : null,
-      trust: this.autoTrust(compliance),
+      trust: this.autoTrust(compliance, brand),
       intelligence: health
         ? {
             productId,
@@ -468,14 +468,26 @@ export class ProductViewAssembler {
     };
   }
 
-  private autoTrust(compliance: Awaited<ReturnType<PimRepository['getCompliance']>>) {
-    const badges = [
-      { code: 'genuine', label: 'Genuine Product', icon: 'shield', source: 'auto' as const },
-      { code: 'easy_returns', label: 'Easy Returns', icon: 'refresh', source: 'auto' as const },
-      { code: 'secure_payment', label: 'Secure Payment', icon: 'lock', source: 'auto' as const },
-      { code: 'fast_delivery', label: 'Fast Delivery', icon: 'truck', source: 'auto' as const },
+  /**
+   * Trust badges derived from recorded facts only. "BIS Certified" needs a BIS
+   * number; "Genuine Product" needs the brand to be marked an official partner
+   * or a licence number on the product. It used to be added to every product,
+   * including unbranded items and items named after licensed characters with
+   * no licence on file.
+   */
+  autoTrust(
+    compliance: Awaited<ReturnType<PimRepository['getCompliance']>>,
+    brand: { isOfficialPartner?: boolean | null } | null,
+  ) {
+    const badges: Array<{ code: string; label: string; icon: string; source: 'auto' }> = [
+      { code: 'easy_returns', label: 'Easy Returns', icon: 'refresh', source: 'auto' },
+      { code: 'secure_payment', label: 'Secure Payment', icon: 'lock', source: 'auto' },
+      { code: 'fast_delivery', label: 'Fast Delivery', icon: 'truck', source: 'auto' },
     ];
-    if (compliance?.bisNumber) {
+    if (brand?.isOfficialPartner || compliance?.licenseNumber?.trim()) {
+      badges.unshift({ code: 'genuine', label: 'Genuine Product', icon: 'shield', source: 'auto' });
+    }
+    if (compliance?.bisNumber?.trim()) {
       badges.unshift({ code: 'bis', label: 'BIS Certified', icon: 'badge', source: 'auto' });
     }
     return badges;

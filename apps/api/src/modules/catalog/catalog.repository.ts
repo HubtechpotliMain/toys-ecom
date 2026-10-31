@@ -59,6 +59,10 @@ export const PRODUCT_CARD_COLUMNS = {
   updatedAt: products.updatedAt,
 } as const;
 
+const BEST_SELLER_MIN_UNITS = 3;
+const BEST_SELLER_LIMIT = 20;
+const BEST_SELLER_CACHE_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class CatalogRepository {
   constructor(
@@ -66,6 +70,43 @@ export class CatalogRepository {
     private readonly mediaResolver: MediaResolverService,
   ) {}
   private get db() { return this.drizzle.db; }
+
+  private bestSellerCache: { at: number; ids: Set<string> } | null = null;
+
+  /**
+   * Products that genuinely sell: at least BEST_SELLER_MIN_UNITS units across
+   * confirmed, shipped or delivered orders in the last 30 days, top
+   * BEST_SELLER_LIMIT by units. The listing "Bestseller" badge used to be the
+   * `isFeatured` flag, so every featured product (91 live) claimed to be a
+   * bestseller whatever it sold. Cached per process for 10 minutes; a failed
+   * query means no badge rather than a wrong one.
+   */
+  async bestSellerIds(): Promise<Set<string>> {
+    const now = Date.now();
+    if (this.bestSellerCache && now - this.bestSellerCache.at < BEST_SELLER_CACHE_MS) {
+      return this.bestSellerCache.ids;
+    }
+    let ids = new Set<string>();
+    try {
+      const rows = await this.db.execute(sql`
+        SELECT pv.product_id AS product_id
+        FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id
+        JOIN product_variants pv ON pv.id = oi.variant_id
+        WHERE o.status IN ('confirmed', 'shipped', 'delivered')
+          AND o.created_at >= NOW() - INTERVAL '30 days'
+        GROUP BY pv.product_id
+        HAVING SUM(oi.quantity) >= ${BEST_SELLER_MIN_UNITS}
+        ORDER BY SUM(oi.quantity) DESC
+        LIMIT ${BEST_SELLER_LIMIT}
+      `);
+      ids = new Set((rows as unknown as Array<{ product_id: string }>).map((r) => r.product_id));
+    } catch {
+      ids = new Set();
+    }
+    this.bestSellerCache = { at: now, ids };
+    return ids;
+  }
 
   listCategories(slugs?: string[]) { 
     const conditions = [isNull(categories.deletedAt), eq(categories.isActive, true)];
@@ -855,7 +896,7 @@ export class CatalogRepository {
     const ids = rows.map((r) => r.id);
     const brandIds = [...new Set(rows.map((r) => r.brandId).filter(Boolean))] as string[];
     const categoryIds = [...new Set(rows.map((r) => r.categoryId).filter(Boolean))] as string[];
-    const [mediaByProduct, brandRows, categoryRows, variantRows] = await Promise.all([
+    const [mediaByProduct, brandRows, categoryRows, variantRows, bestSellers] = await Promise.all([
       this.mediaResolver.resolveMedia(ids),
       brandIds.length
         ? this.db
@@ -881,6 +922,7 @@ export class CatalogRepository {
         .from(productVariants)
         .leftJoin(inventory, eq(inventory.variantId, productVariants.id))
         .where(and(inArray(productVariants.productId, ids), isNull(productVariants.deletedAt))),
+      this.bestSellerIds(),
     ]);
     const brandById = new Map(brandRows.map((b) => [b.id, b]));
     const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
@@ -930,7 +972,7 @@ export class CatalogRepository {
           featured: p.isFeatured,
           trending: false,
           newArrival: false,
-          bestSeller: p.isFeatured,
+          bestSeller: bestSellers.has(p.id),
           recommended: false,
         },
         averageRating: p.averageRating != null ? Number(p.averageRating) : null,
