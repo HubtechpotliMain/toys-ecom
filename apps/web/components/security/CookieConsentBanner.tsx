@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { OPEN_CONSENT_EVENT, saveConsent } from '@/lib/analytics/consent';
+import { OPEN_CONSENT_EVENT, readConsent, saveConsent } from '@/lib/analytics/consent';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 
@@ -26,25 +26,44 @@ async function postConsent(type: string, granted: boolean, guestId?: string) {
   }
 }
 
+/** How long after the page settles before the first-visit notice appears. */
+const NOTICE_DELAY_MS = 2500;
+
+type View = 'hidden' | 'notice' | 'panel';
+
 /**
- * Cookie consent banner.
+ * Cookie consent.
  *
  * The choice is enforced by the bootstrap in layout.tsx (lib/analytics/
  * consent-bootstrap.ts): nothing non-essential loads until a purpose is
- * granted here. Re-opened from the footer's "Cookie settings" link so a choice
- * can be changed or withdrawn at any time.
+ * granted here, so an undecided visitor is essential-only.
+ *
+ * First visit: a one-line notice, not a dialog. It never blocks scrolling or
+ * tapping, sits below the cart/checkout bars (z-sticky) so it can never cover
+ * a buy button, and appears only after the page has settled so it does not
+ * compete with the first render. "Settings" opens the full panel, which is
+ * also what the footer's "Cookie settings" link opens to change or withdraw a
+ * choice at any time.
  */
 export function CookieConsentBanner() {
-  const [visible, setVisible] = useState(false);
+  const [view, setView] = useState<View>('hidden');
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    // No first-visit prompt: a visitor who has not chosen is treated as
-    // essential-only (the bootstrap loads nothing), and can opt in from the
-    // footer's "Cookie settings" link, which fires OPEN_CONSENT_EVENT.
-    const open = () => setVisible(true);
+    const open = () => setView('panel');
     window.addEventListener(OPEN_CONSENT_EVENT, open);
-    return () => window.removeEventListener(OPEN_CONSENT_EVENT, open);
+
+    let timer: number | undefined;
+    if (readConsent() === null) {
+      timer = window.setTimeout(() => {
+        // Opening the panel from the footer in the meantime wins.
+        setView((v) => (v === 'hidden' && readConsent() === null ? 'notice' : v));
+      }, NOTICE_DELAY_MS);
+    }
+    return () => {
+      window.removeEventListener(OPEN_CONSENT_EVENT, open);
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
   const persist = (analytics: boolean, marketing: boolean) => {
@@ -58,11 +77,51 @@ export function CookieConsentBanner() {
       await postConsent('cookie_analytics', analytics, guestId ?? undefined);
       await postConsent('cookie_marketing', marketing, guestId ?? undefined);
       const { reloaded } = saveConsent({ analytics, marketing });
-      if (!reloaded) setVisible(false);
+      if (!reloaded) setView('hidden');
     });
   };
 
-  if (!visible) return null;
+  if (view === 'hidden') return null;
+
+  if (view === 'notice') {
+    return (
+      <section
+        aria-label="Cookie notice"
+        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-stone-200 bg-white/95 px-3 py-2 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] backdrop-blur lg:bottom-0"
+      >
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <p className="text-xs text-stone-700 sm:text-sm">
+            We use optional cookies for analytics and ads, only if you allow them.
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setView('panel')}
+              className="min-h-[36px] rounded-md px-2.5 text-xs font-medium text-stone-700 underline-offset-2 hover:underline sm:text-sm"
+            >
+              Settings
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => persist(false, false)}
+              className="min-h-[36px] rounded-md border border-stone-300 bg-white px-3 text-xs font-medium text-stone-800 hover:bg-stone-100 sm:text-sm"
+            >
+              Essential only
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => persist(true, true)}
+              className="min-h-[36px] rounded-md bg-stone-900 px-3 text-xs font-medium text-white hover:bg-stone-800 sm:text-sm"
+            >
+              Accept
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     // z-toast and a bottom offset on phones: the banner used to sit at z-100 /
