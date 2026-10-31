@@ -389,7 +389,10 @@ export class CatalogService {
     if (parsed.slug === undefined && parsed.name) {
       // keep existing slug unless provided
     } else if (parsed.slug !== undefined) {
-      patch.slug = parsed.slug || (parsed.name ? slugify(parsed.name) : undefined);
+      // Trimmed like createBrand: an untrimmed update left the brand on 292
+      // products at "khilona-junction " — its page answered only at
+      // /brands/khilona-junction%20 and the clean URL was a 404.
+      patch.slug = (parsed.slug && parsed.slug.trim()) || (parsed.name ? slugify(parsed.name) : undefined);
     }
     try {
       const [b] = await this.repo.updateBrand(id, patch as never);
