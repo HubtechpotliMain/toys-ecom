@@ -1,12 +1,13 @@
 import { createHash } from 'crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { CACHE_TTL } from '../../common/constants';
+import { revalidateStorefrontTags, STOREFRONT_TAXONOMY_TAGS } from '../../common/storefront-revalidate';
 import { RedisService } from '../../redis/redis.module';
 import { CacheEngineService } from '../performance/engines/cache-engine.service';
 
 /** Phase 17.2 — catalog read-through cache + unified invalidation */
 @Injectable()
-export class CatalogCacheService {
+export class CatalogCacheService implements OnApplicationBootstrap {
   private readonly prefix = 'catalog:';
 
   /**
@@ -40,6 +41,22 @@ export class CatalogCacheService {
     private readonly redis: RedisService,
     private readonly cacheEngine: CacheEngineService,
   ) {}
+
+  /**
+   * Migrations run on boot (run-migrate.cjs) and can rename or delete
+   * categories and brands without going through this service, so nothing told
+   * the storefront: migration 0095 renamed barbie-dolls and its old page kept
+   * rendering on dynamic routes. One taxonomy revalidation per boot closes
+   * that gap. Fire-and-forget; skipped under test.
+   */
+  onApplicationBootstrap() {
+    this.revalidateStorefrontTaxonomy();
+  }
+
+  private revalidateStorefrontTaxonomy() {
+    if (process.env.NODE_ENV === 'test' || process.env.VITEST) return;
+    void revalidateStorefrontTags(STOREFRONT_TAXONOMY_TAGS);
+  }
 
   async getOrSet<T>(key: string, ttlSeconds: number, fetcher: () => Promise<T>): Promise<T> {
     const fullKey = `${this.prefix}${key}`;
@@ -145,6 +162,9 @@ export class CatalogCacheService {
 
   async onTaxonomyWrite(triggeredBy = 'catalog_taxonomy') {
     this.clearLocal();
+    // The storefront's own fetch cache, too: without this a renamed or deleted
+    // category or brand kept rendering its old page (see storefront-revalidate.ts).
+    this.revalidateStorefrontTaxonomy();
     try {
       return await this.cacheEngine.invalidateCatalogTaxonomy(triggeredBy);
     } catch (err) {

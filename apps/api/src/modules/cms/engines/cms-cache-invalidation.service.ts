@@ -3,6 +3,7 @@ import { SeoService } from '../../seo/seo.service';
 import { CmsAnalyticsService } from './cms-analytics.service';
 import { CacheEngineService } from '../../performance/engines/cache-engine.service';
 import { CatalogCacheService } from '../../catalog/catalog-cache.service';
+import { revalidateStorefrontTags } from '../../../common/storefront-revalidate';
 
 @Injectable()
 export class CmsCacheInvalidationService {
@@ -147,27 +148,8 @@ export class CmsCacheInvalidationService {
   }
 
   async revalidateStorefront(tags: string[]) {
-    const webUrl = process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? 'http://localhost:3000';
-    const secret = process.env.REVALIDATE_SECRET ?? process.env.JWT_ACCESS_SECRET ?? '';
-    if (!secret) {
-      this.logger.debug('Skipping ISR revalidate — no REVALIDATE_SECRET');
-      return { skipped: true };
-    }
-
-    const results: Array<{ tag: string; ok: boolean }> = [];
-    for (const tag of tags) {
-      try {
-        // Sent as a header, not a query param — the secret otherwise ends up
-        // verbatim in access logs / CDN logs / error-monitoring breadcrumbs.
-        const url = `${webUrl.replace(/\/$/, '')}/api/revalidate?tag=${encodeURIComponent(tag)}`;
-        const res = await fetch(url, { method: 'POST', headers: { 'x-revalidate-secret': secret } });
-        results.push({ tag, ok: res.ok });
-        if (!res.ok) this.logger.warn(`Revalidate ${tag} → ${res.status}`);
-      } catch (err) {
-        this.logger.warn(`Revalidate ${tag} failed: ${err}`);
-        results.push({ tag, ok: false });
-      }
-    }
-    return { results };
+    const result = await revalidateStorefrontTags(tags, (m) => this.logger.warn(m));
+    if ('skipped' in result) this.logger.debug('Skipping ISR revalidate — no REVALIDATE_SECRET');
+    return result;
   }
 }
