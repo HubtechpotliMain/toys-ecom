@@ -1,5 +1,6 @@
 import { AnnouncementBarClient } from '@/components/layout/AnnouncementBarClient';
 import { Header } from '@/components/layout/Header';
+import { SkipLink } from '@/components/layout/SkipLink';
 import { Footer } from '@/components/layout/Footer';
 import { SearchOverlayHost } from '@/components/search/overlay/SearchOverlayHost';
 import { LazyMiniCartDrawer } from '@/components/cart/LazyMiniCartDrawer';
@@ -86,11 +87,12 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
   return (
     <SiteChromeProvider value={chrome}>
       <DeliveryPolicyProvider freeDeliveryThreshold={freeDeliveryThreshold}>
+        <SkipLink />
         <ScrollProgress />
         <div className="flex min-h-screen flex-col">
           <AnnouncementBarClient initialItems={announcements} />
           <Header categories={categories} />
-          <main id="main-content" className="flex-1" tabIndex={-1}>
+          <main id="main-content" className="flex-1 outline-none" tabIndex={-1}>
             {children}
           </main>
           <Footer />
