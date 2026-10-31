@@ -1,0 +1,21 @@
+primary_keyword,secondary_keywords,target_url,page_type,live_status_2026-10-30,products_on_page_or_category,competing_kj_url,cannibalisation_decision,action,owner_decision_needed
+remote control car for kids,rc car for kids; rechargeable rc car; remote wali car,/categories/remote-control-rc,category,200 index,68,/collections/remote-control-rc-toys,"Consolidate: category is the target; the collection duplicates it","Collection: noindex,follow + prominent link to category now (no URL change); 301 later only with a documented migration",Yes (URL change)
+rc stunt car,360 rotating rc car,/categories/remote-control-rc/remote-control-stunt-car,subcategory,200 index,subset of 68,—,Keep separate (distinct product type),Enrich intro once >=8 products,No
+rc helicopter / flying toy,flying toy for kids,/categories/remote-control-rc/remote-control-flying-toy,subcategory,200 index,subset of 68,—,Keep,—,No
+musical toys for kids,toy piano; xylophone; toy guitar,/categories/musical-toy,category,200 index,43,—,Keep; subcategories own instrument terms,Add buying advice + FAQ block,No
+diecast car model,1:24 diecast; 1:32 diecast; metal car toy,/categories/diecast,category,200 index,34,—,Keep; scale subcategories own scale terms,Add scale-size table; verify trademark licensing,Yes (licensing)
+soft toys,teddy bear; plush toys,/categories/plush-soft-toys,category,200 index,45,/blog/best-teddy-bears-for-babies,Blog = informational support; link both ways,Add contextual link blog → teddy subcategory,No
+action figures,superhero figures; anime figures,/categories/action-figure,category,200 index,92,/blog/best-anime-action-figures-under-1000,Keep,Hold character-name targeting until licensing verified,Yes (licensing)
+educational toys,learning toys; stem toys,/categories/educational-learning,category,200 index,30,/categories/stem-toys (8); /explore/interest/stem,"STEM: category is the target; explore/interest/stem should differ (gift framing) or canonical to category","Short term: cross-link; decide canonical after Search Console shows which ranks",Yes
+building blocks,magnetic blocks; construction toys,/categories/building-construction,category,200 index,12,/explore/interest/building-blocks,Same as STEM,Cross-link; decide after data,Yes
+outdoor toys,kids slide; ride-on; scooter,/categories/outdoor-sports,category,200 index,35,/explore/interest/outdoor,Same as STEM,Cross-link; decide after data,Yes
+baby toys,rattles; bath toys; toddler toys,/categories/baby-toddler,category,200 index,22,/categories/toys-games/toddler-toys,Toddler subcategory under toys-games overlaps baby-toddler,Move toddler products under baby-toddler later (taxonomy change),Yes
+fashion dolls,dolls for girls,/categories/barbie-dolls,category,200 index,5,—,Rename (trademark),Rename to Fashion Dolls + 301 + slug history,Yes
+birthday gifts for kids,birthday gift ideas,/explore/occasion/birthday-gifts,explore landing,200 index,many,/blog/* gift posts,Explore page is the commercial target; blogs support,Add age x budget links; link from gift posts,No
+return gifts for kids,return gifts under 200; under 300,/explore/occasion/return-gifts,explore landing,200 index,many,—,Keep,New guide (see roadmap) links here,No
+toys under 300,toys under 299; cheap toys,/explore/budget/under-299,explore landing,200 index,many,—,Keep,Mention free delivery from 300 INR accurately,No
+toys under 500,toys under 499,/explore/budget/300-499,explore landing,200 index,many,—,Do not add a new 'under 500' page,Copy says 'from 300 to 499; see also under 299',No
+toys for 3 year old,3 year old gift,/explore/age/3-5-years,explore landing,200 index,79 start in band (158 products lack age),—,Keep,Populate age data first,No
+toys for 8 year old,8-12 year gifts,/explore/age/8-12-years,explore landing,200 index,119 start in band,—,Keep,Prioritise intro + internal links,No
+diwali gifts for kids,diwali toys,/blog/best-diwali-gifts-for-kids-educational-toys-action-figures,blog,200 index,—,/blog/diwali-gifts-toys-for-kids,Two Diwali gift posts compete,Merge after Diwali (8 Nov 2026) with 301; do not change during peak,Yes
+khilona junction,khilona junction toys,/,home,200 index,—,—,Brand,Entity consistency + sameAs + PR,No
