@@ -10,5 +10,4 @@ export {
   type ContentPageShellProps,
 } from './ContentPageShell';
 export { ContentPageHero } from './ContentPageHero';
-export { ContentPageCta } from './ContentPageCta';
 export { ContentRelatedLinks } from './ContentRelatedLinks';

@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ContentPageHero } from './ContentPageHero';
-import { ContentPageCta } from './ContentPageCta';
 import { ContentRelatedLinks } from './ContentRelatedLinks';
 import { ContentReveal } from './ContentReveal';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
@@ -72,8 +71,11 @@ export function ContentPageShell({
           </div>
         ) : null}
       </PremiumSurface>
-
-      <ContentPageCta />
+      {/* No call-to-action band here: the site footer opens with the same
+          CMS "Ready for your next adventure?" block on every page, so a
+          second copy in this shell showed it twice, back to back, on every
+          help, company and policy page. FooterCta is its only renderer
+          (enforced by lib/__tests__/site-cta-single-renderer.test.ts). */}
     </div>
   );
 }
