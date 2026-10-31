@@ -1,8 +1,7 @@
-'use client';
+import { Suspense } from 'react';
 
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-
+import { CategoryChipRail } from './CategoryChipRail';
+import { CategoryChipRailClient } from './CategoryChipRailClient';
 import styles from './category-hero.module.css';
 
 export interface CategoryHeroSubcategory {
@@ -32,6 +31,11 @@ interface CategoryHeroProps {
  * those paths — crawlable, shareable, and each with its own title, H1 and
  * canonical. Brand/price/sort refinements the shopper has applied are carried
  * across in the query string so switching subcategory never resets them.
+ *
+ * A server component: the H1 and description must be in the HTML of a cached
+ * category page, which cannot read the query string. Only the chip rail reads
+ * it, behind a Suspense boundary whose fallback is the same links without a
+ * query.
  */
 export function CategoryHero({
   name,
@@ -42,18 +46,9 @@ export function CategoryHero({
   activeSubcategorySlug = null,
   isFeatured = false,
 }: CategoryHeroProps) {
-  const searchParams = useSearchParams();
   const activeSub = activeSubcategorySlug?.toLowerCase() ?? null;
   const countLabel = `${productCount.toLocaleString('en-IN')} ${productCount === 1 ? 'product' : 'products'}`;
-
-  const hrefFor = (slug: string | null) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('subcategory');
-    params.delete('page');
-    const qs = params.toString();
-    const base = slug ? `/categories/${categorySlug}/${slug.toLowerCase()}` : `/categories/${categorySlug}`;
-    return qs ? `${base}?${qs}` : base;
-  };
+  const rail = { categorySlug, subcategories, activeSub };
 
   return (
     <header className={styles.hero}>
@@ -71,28 +66,9 @@ export function CategoryHero({
       </div>
 
       {subcategories.length > 0 ? (
-        <nav className={styles.chipRail} aria-label="Browse subcategories">
-          <Link
-            href={hrefFor(null)}
-            aria-current={activeSub ? undefined : 'page'}
-            className={activeSub ? styles.chip : `${styles.chip} ${styles.chipActive}`}
-          >
-            All
-          </Link>
-          {subcategories.map((sub) => {
-            const active = activeSub === sub.slug.toLowerCase();
-            return (
-              <Link
-                key={sub.id}
-                href={hrefFor(sub.slug)}
-                aria-current={active ? 'page' : undefined}
-                className={active ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-              >
-                {sub.name}
-              </Link>
-            );
-          })}
-        </nav>
+        <Suspense fallback={<CategoryChipRail {...rail} query="" />}>
+          <CategoryChipRailClient {...rail} />
+        </Suspense>
       ) : null}
     </header>
   );

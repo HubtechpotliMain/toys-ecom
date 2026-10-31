@@ -18,6 +18,31 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v
 /** Public catalogue routes whose slugs are canonical in lowercase. */
 const CANONICAL_CASE_PATHS = /^\/(products|categories|brands|collections|blog|explore|policies|pages)\/./;
 
+const CATEGORY_PATH = /^\/categories\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?\/?$/;
+/** Query parameters that never change what a category page renders: ad and
+ *  campaign click IDs, and the App Router's own `_rsc` cache-buster. */
+const NON_RENDERING_PARAM = /^(utm_[a-z_]+|gclid|gbraid|wbraid|fbclid|msclkid|ttclid|srsltid|_rsc)$/i;
+const CACHED_CATEGORY_PREFIX = '/category-isr';
+
+/**
+ * The cached route for an unfiltered category or subcategory URL, or null.
+ *
+ * `/categories/{slug}` reads its query string (sort, filters, page), so Next
+ * renders it on every request. With no query there is nothing to read, so the
+ * request is served by the ISR copy at /category-isr/... instead; see
+ * app/(shop)/category-isr/[slug]/page.tsx. The public URL does not change.
+ */
+export function cachedCategoryPath(url: NextRequest['nextUrl']): string | null {
+  const match = CATEGORY_PATH.exec(url.pathname);
+  if (!match) return null;
+  for (const key of url.searchParams.keys()) {
+    if (!NON_RENDERING_PARAM.test(key)) return null;
+  }
+  return match[2]
+    ? `${CACHED_CATEGORY_PREFIX}/${match[1]}/${match[2]}`
+    : `${CACHED_CATEGORY_PREFIX}/${match[1]}`;
+}
+
 type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshTtlMs: number };
 
 /**
@@ -108,6 +133,12 @@ export async function middleware(request: NextRequest) {
   // an authenticated-but-on-/login submission should do.
   if (request.headers.has('next-action')) {
     return NextResponse.next();
+  }
+
+  // The cached category route is only reachable through the rewrite below, so
+  // it can never be crawled as a duplicate of /categories/{slug}.
+  if (pathname === CACHED_CATEGORY_PREFIX || pathname.startsWith(`${CACHED_CATEGORY_PREFIX}/`)) {
+    return new NextResponse('Not Found', { status: 404 });
   }
 
   // URL normalisation for the crawlable catalogue. Slugs are canonical in
@@ -209,7 +240,15 @@ export async function middleware(request: NextRequest) {
   requestHeaders.set('x-pathname', pathname);
   requestHeaders.set('cookie', request.cookies.toString());
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const cachedCategory = cachedCategoryPath(request.nextUrl);
+  let response: NextResponse;
+  if (cachedCategory) {
+    const target = request.nextUrl.clone();
+    target.pathname = cachedCategory;
+    response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
+  } else {
+    response = NextResponse.next({ request: { headers: requestHeaders } });
+  }
 
   if (newGuestId) {
     response.cookies.set(GUEST_ID_COOKIE, newGuestId, {

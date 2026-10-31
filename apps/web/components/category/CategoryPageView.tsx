@@ -16,7 +16,7 @@ import { categoryJsonLd } from '@/lib/json-ld';
 import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import type { ProductFilter, SearchView } from '@repo/types';
 import type { CategoryDetail, Subcategory } from '@/lib/api-types';
-import { categoryMeta, fallbackMeta } from '@/lib/seo-engine';
+import { categoryMeta } from '@/lib/seo-engine';
 import plpStyles from '@/components/category/category-plp.module.css';
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -101,16 +101,19 @@ async function loadCategoryOr404(
   filters?: ProductFilter & { page?: number; subcategory?: string },
   requestPath?: string,
 ): Promise<CategoryDetail> {
+  let res: Awaited<ReturnType<typeof catalogApi.getCategory>>;
   try {
-    const res = await catalogApi.getCategory(slug, filters);
-    if (!res.data) notFound();
-    return res.data;
+    res = await catalogApi.getCategory(slug, filters);
   } catch (err) {
-    if (err instanceof ApiClientError && err.status === 404 && requestPath) {
-      await followLegacyRedirect(requestPath);
-    }
+    // Only a 404 means the category is gone. A 429, 5xx or network error is
+    // rethrown: on a cached page ISR then keeps the last good render instead
+    // of caching "not found" for a live category.
+    if (!(err instanceof ApiClientError && err.status === 404)) throw err;
+    if (requestPath) await followLegacyRedirect(requestPath);
     notFound();
   }
+  if (!res.data) notFound();
+  return res.data;
 }
 
 function resolveSubcategory(category: CategoryDetail, subSlug: string | undefined): Subcategory | null {
@@ -153,8 +156,10 @@ export async function categoryPageMetadata(args: {
     if (!res.data) notFound();
     category = res.data;
   } catch (err) {
+    // Same rule as the page: never publish "Category Not Found" metadata for a
+    // transient API failure.
     if (err instanceof ApiClientError && err.status === 404) notFound();
-    return fallbackMeta('Category Not Found');
+    throw err;
   }
 
   const subcategory = resolveSubcategory(category, subSlug);
@@ -263,17 +268,15 @@ export async function CategoryPageView(args: { slug: string; subSlug?: string; s
           </p>
         ) : null}
 
-        <Suspense fallback={<div className="h-24" aria-hidden />}>
-          <CategoryHero
-            name={heroName}
-            description={heroDescription}
-            productCount={total}
-            subcategories={category.subcategories}
-            categorySlug={category.slug.toLowerCase()}
-            activeSubcategorySlug={subcategory?.slug ?? null}
-            isFeatured={Boolean(category.isFeatured)}
-          />
-        </Suspense>
+        <CategoryHero
+          name={heroName}
+          description={heroDescription}
+          productCount={total}
+          subcategories={category.subcategories}
+          categorySlug={category.slug.toLowerCase()}
+          activeSubcategorySlug={subcategory?.slug ?? null}
+          isFeatured={Boolean(category.isFeatured)}
+        />
 
         <Suspense fallback={<div className="mb-3 h-11" aria-hidden />}>
           <PlpToolbar facets={facets} />
@@ -282,7 +285,12 @@ export async function CategoryPageView(args: { slug: string; subSlug?: string; s
         {/* Desktop split: sidebar + main */}
         <div className={plpStyles.plpLayout}>
           <aside className={plpStyles.sidebarCol} aria-label="Product filters">
-            <FilterSidebar brands={facets.brands} ages={facets.ages} />
+            {/* Reads the query string: on a cached (ISR) category page that
+                only works in the browser, and without its own boundary the
+                bail-out would take the whole listing client-side with it. */}
+            <Suspense fallback={null}>
+              <FilterSidebar brands={facets.brands} ages={facets.ages} />
+            </Suspense>
           </aside>
 
           <div className={plpStyles.mainCol}>
