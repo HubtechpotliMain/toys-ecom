@@ -2,7 +2,6 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import {
   blogs,
   categories,
-  faqs,
   homepageCategoryItems,
   homepageSections,
   pages,
@@ -134,25 +133,10 @@ export async function seedCms({ db }: SeedContext) {
     })
     .onConflictDoNothing();
 
-  await db
-    .insert(faqs)
-    .values([
-      {
-        question: 'What is your return policy?',
-        answer: 'Returns accepted within 7 days of delivery for unused items.',
-        category: 'orders',
-        sortOrder: 1,
-        isActive: true,
-      },
-      {
-        question: 'Do you offer free shipping?',
-        answer: 'Free shipping on orders above ₹999.',
-        category: 'shipping',
-        sortOrder: 2,
-        isActive: true,
-      },
-    ])
-    .onConflictDoNothing();
+  // FAQs are not seeded here. `faqs` has no unique key, so the old insert
+  // added another copy on every seed run (production had each question four
+  // times) and it hardcoded "free shipping above ₹999" while checkout gives it
+  // from ₹300. Migration 0095 installs the FAQ set, idempotently, everywhere.
 
   await db
     .insert(policies)

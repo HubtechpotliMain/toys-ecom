@@ -16,6 +16,6 @@ export const COMPANY = {
   phoneDisplay: '+91 94303 96688',
   phoneTel: '+919430396688',
   gstin: BUSINESS_IDENTITY.gstin,
-  emailCare: 'care@khilonaJunction.in',
+  emailCare: 'care@khilonajunction.com',
   hours: 'Mon–Sat, 10:00–19:00 IST',
 } as const;

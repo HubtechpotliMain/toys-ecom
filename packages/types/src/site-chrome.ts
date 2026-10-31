@@ -98,7 +98,7 @@ export const siteChromeSchema = z.object({
   brands: z.array(siteChromeBrandSchema).max(24).default([]),
   payments: z.array(siteChromePaymentSchema).max(20).default([]),
   social: z.array(siteChromeSocialSchema).max(12).default([]),
-  contactEmail: z.string().max(120).default('care@khilonaJunction.in'),
+  contactEmail: z.string().max(120).default('care@khilonajunction.com'),
   contactPhone: z.string().max(60).default('+91 94303 96688'),
   contactAddress: z
     .string()
@@ -245,7 +245,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     { label: 'LinkedIn', href: 'https://www.linkedin.com/', icon: 'linkedin', enabled: true },
     { label: 'Twitter', href: 'https://twitter.com/', icon: 'twitter', enabled: true },
   ],
-  contactEmail: 'care@khilonaJunction.in',
+  contactEmail: 'care@khilonajunction.com',
   contactPhone: '+91 94303 96688',
   contactAddress: 'C-52A, LGF, Kalkaji, New Delhi 110019',
   contactGstin: BUSINESS_IDENTITY.gstin,

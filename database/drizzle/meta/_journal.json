@@ -652,6 +652,13 @@
       "when": 1789194710000,
       "tag": "0094_document_seller_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1789194720000,
+      "tag": "0095_storefront_content_corrections",
+      "breakpoints": true
     }
   ]
 }
