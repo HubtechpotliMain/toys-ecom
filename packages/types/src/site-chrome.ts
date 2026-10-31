@@ -99,7 +99,7 @@ export const siteChromeSchema = z.object({
   payments: z.array(siteChromePaymentSchema).max(20).default([]),
   social: z.array(siteChromeSocialSchema).max(12).default([]),
   contactEmail: z.string().max(120).default('care@khilonajunction.com'),
-  contactPhone: z.string().max(60).default('+91 94303 96688'),
+  contactPhone: z.string().max(60).default('+91 99114 75599'),
   contactAddress: z
     .string()
     .max(300)
@@ -119,11 +119,13 @@ export type SiteChromeConfig = z.infer<typeof siteChromeSchema>;
 
 export const SITE_CHROME_SETTING_KEY = 'site.chrome';
 
-/** Placeholder contact values from earlier demos — replace with current company identity. */
+/** Placeholder and retired contact values — replace with current company identity. */
 const STALE_CONTACT_PHONES = new Set([
   '+91 1800-123-5466',
   '1800-123-5466',
   '+9118001235466',
+  // Customer-care line before October 2026.
+  '+91 94303 96688',
 ]);
 const STALE_CONTACT_ADDRESSES = new Set([
   'Khilona Junction HQ, Bengaluru, Karnataka',
@@ -246,7 +248,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     { label: 'Twitter', href: 'https://twitter.com/', icon: 'twitter', enabled: true },
   ],
   contactEmail: 'care@khilonajunction.com',
-  contactPhone: '+91 94303 96688',
+  contactPhone: '+91 99114 75599',
   contactAddress: 'C-52A, LGF, Kalkaji, New Delhi 110019',
   contactGstin: BUSINESS_IDENTITY.gstin,
   businessHours: 'Mon–Sat, 10:00–19:00 IST',

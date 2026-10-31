@@ -94,6 +94,12 @@ describe('storefront chrome cached from before the migration', () => {
     expect(fixed.legalEntityText).toContain('Matosia Infotech');
   });
 
+  it('replaces the retired customer-care number', () => {
+    expect(DEFAULT_SITE_CHROME.contactPhone).toBe('+91 99114 75599');
+    const stale = { ...DEFAULT_SITE_CHROME, contactPhone: '+91 94303 96688' };
+    expect(normalizeSiteChromeContact(stale).contactPhone).toBe('+91 99114 75599');
+  });
+
   it('keeps an admin-customised line that does not name the retired entity', () => {
     const custom = { ...DEFAULT_SITE_CHROME, legalEntityText: 'A brand of Matosia Infotech' };
     expect(normalizeSiteChromeContact(custom).legalEntityText).toBe('A brand of Matosia Infotech');
