@@ -44,7 +44,7 @@ import { SecurityAuditGatewayService } from '../security/engines/security-audit-
 import { FraudEngineService } from '../security/engines/fraud-engine.service';
 import { BotProtectionService } from '../security/engines/bot-protection.service';
 import { DeviceTokensService } from '../notifications/device-tokens.service';
-import { validatePhone, type PhoneValidationResult } from './helpers/phone-normalizer';
+import { toIndianE164, validatePhone, type PhoneValidationResult } from './helpers/phone-normalizer';
 import { maskPhone } from './helpers/phone-normalizer';
 import { MAX_OTP_ATTEMPTS } from '../../common/constants';
 import type { AuthTransport, SessionMeta } from './auth-transport';
@@ -198,7 +198,7 @@ export class AuthService implements OnModuleInit {
       if (existing.length) throw new ConflictException('Email already registered');
     }
     if (normalizedPhone) {
-      const existing = await this.repo.findUserByPhone(normalizedPhone);
+      const existing = await this.usersRepo.findLiveUsersByPhone(normalizedPhone);
       if (existing.length) throw new ConflictException('Phone number already registered');
     }
 
@@ -280,7 +280,7 @@ export class AuthService implements OnModuleInit {
         });
         throw new UnauthorizedException({ code: 'PHONE_INVALID', message: phoneData.error });
       }
-      user = (await this.repo.findUserByPhone(phoneData.normalized))[0];
+      user = (await this.usersRepo.findLiveUsersByPhone(phoneData.normalized))[0];
     } else if (input.email) {
       user = (await this.repo.findUserByEmail(input.email.toLowerCase().trim()))[0];
     }
@@ -775,7 +775,13 @@ export class AuthService implements OnModuleInit {
       if (!phoneResult.valid) throw new BadRequestException(phoneResult.error);
       const phone = phoneResult.normalized;
 
-      const [existingByPhone] = await this.repo.findUserByPhone(phone);
+      // Matches legacy spellings too, so a customer stored as `9876543210`
+      // signs back in to their account instead of getting a second one.
+      const matches = await this.usersRepo.findLiveUsersByPhone(phone);
+      if (matches.length > 1) {
+        this.logger.warn(`OTP login: ${matches.length} accounts hold ${maskPhone(phone)} in legacy spellings; using the oldest`);
+      }
+      const [existingByPhone] = matches;
       if (existingByPhone) {
         user = existingByPhone;
         if (!user.phoneVerifiedAt) {
@@ -879,7 +885,8 @@ export class AuthService implements OnModuleInit {
   async forgotPassword(input: ForgotPasswordInput) {
     let user;
     if (input.phone) {
-      user = (await this.repo.findUserByPhone(input.phone))[0];
+      const phone = toIndianE164(input.phone);
+      if (phone) user = (await this.usersRepo.findLiveUsersByPhone(phone))[0];
     } else if (input.email) {
       user = (await this.repo.findUserByEmail(input.email))[0];
     }

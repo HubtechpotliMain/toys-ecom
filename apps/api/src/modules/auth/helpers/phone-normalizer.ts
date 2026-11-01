@@ -2,6 +2,11 @@
  * Centralized phone number normalization for Indian customers.
  *
  * Canonical E.164: +919876543210
+ *
+ * Every write to `users.phone` goes through here. The unique index on that
+ * column compares raw strings, so before this was enforced on the profile
+ * path one mobile number could own `+919876543210`, `9876543210` and
+ * `09876543210` as three separate accounts.
  */
 
 export type PhoneValidationResult =
@@ -16,19 +21,14 @@ export function validatePhone(input: string): PhoneValidationResult {
     return { valid: false, error: 'Please enter a valid mobile number.' };
   }
 
-  const trimmed = input.trim();
+  let digits = input.trim().replace(/[^\d]/g, '');
 
-  // Remove all non-digit characters except leading +
-  let digits = trimmed.replace(/[^\d]/g, '');
-  let plus = trimmed.includes('+') ? '+' : '';
-
-  // Normalize country code
-  if (digits.startsWith('91') && digits.length === 12) {
+  // Strip the country code (+91 / 91) or the domestic trunk prefix (0). A
+  // 10-digit mobile starts with 6-9, so neither prefix is ever ambiguous.
+  if (digits.length === 12 && digits.startsWith('91')) {
     digits = digits.slice(2);
-  } else if (digits.startsWith('919') && digits.length === 13) {
-    digits = digits.slice(2);
-  } else if (digits.length === 13 && digits.startsWith('91')) {
-    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
   }
 
   if (digits.length !== 10) {
@@ -46,6 +46,24 @@ export function validatePhone(input: string): PhoneValidationResult {
   }
 
   return { valid: true, normalized };
+}
+
+/** `+919876543210` for any accepted spelling of an Indian mobile, else null. */
+export function toIndianE164(input: string | null | undefined): string | null {
+  const result = validatePhone(input ?? '');
+  return result.valid ? result.normalized : null;
+}
+
+/**
+ * The digit strings a stored phone can reduce to (after stripping everything
+ * but digits) and still be this number: `9876543210`, `919876543210`,
+ * `09876543210`. Mirrors the prefixes validatePhone() strips, so a lookup by
+ * these forms finds exactly the rows that validatePhone() would normalise to
+ * `e164` — including legacy rows written before every path normalised.
+ */
+export function storedPhoneDigitForms(e164: string): [string, string, string] {
+  const tenDigits = e164.slice(3);
+  return [tenDigits, `91${tenDigits}`, `0${tenDigits}`];
 }
 
 export function formatPhoneForDisplay(normalizedPhone: string): string {

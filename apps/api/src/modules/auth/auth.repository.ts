@@ -28,10 +28,6 @@ export class AuthRepository {
     return this.db.select().from(users).where(and(eq(users.email, email.toLowerCase()), isNull(users.deletedAt))).limit(1);
   }
 
-  findUserByPhone(phone: string) {
-    return this.db.select().from(users).where(and(eq(users.phone, phone), isNull(users.deletedAt))).limit(1);
-  }
-
   findUserById(id: string) {
     return this.db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).limit(1);
   }
