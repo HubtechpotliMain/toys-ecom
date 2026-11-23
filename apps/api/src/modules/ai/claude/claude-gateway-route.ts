@@ -57,16 +57,40 @@ export class ClaudeGatewayRoute {
 
   async complete(request: AiGatewayRequest, prepared: PreparedAiRequest): Promise<AiCompletionResult> {
     const model = this.model;
-    await this.content.assertWithinBudget(
-      claudeCostUsd(model, {
-        inputTokens: EST_INPUT_TOKENS,
-        outputTokens: EST_OUTPUT_TOKENS,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      }),
-    );
-
-    const message = await this.claude.sdk().messages.create(toClaudeParams(model, prepared));
+    const started = Date.now();
+    let message: Anthropic.Message;
+    try {
+      await this.content.assertWithinBudget(
+        claudeCostUsd(model, {
+          inputTokens: EST_INPUT_TOKENS,
+          outputTokens: EST_OUTPUT_TOKENS,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        }),
+      );
+      message = await this.claude.sdk().messages.create(toClaudeParams(model, prepared));
+    } catch (err) {
+      // Nothing was billed, but the admin must be able to see why Claude did not
+      // answer (bad key, no credit, cap reached) in the AI request log.
+      await this.repo
+        .logCall({
+          correlationId: randomUUID(),
+          module: request.module,
+          feature: request.feature,
+          promptSlug: prepared.promptSlug ?? null,
+          model,
+          status: 'error',
+          latencyMs: Date.now() - started,
+          inputTokens: 0,
+          outputTokens: 0,
+          costUsd: 0,
+          userId: request.userId,
+          error: err instanceof Error ? err.message : String(err),
+          metadata: { gatewayCorrelationId: prepared.correlationId, fellBackToChain: true },
+        })
+        .catch(() => undefined);
+      throw err;
+    }
     const usage = usageFromSdk(message.usage);
     const inputTokens = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
     const text = message.content

@@ -88,6 +88,26 @@ describe('ClaudeGatewayRoute.complete', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('records why Claude did not answer, at zero cost, so the admin can see it', async () => {
+    const create = vi.fn().mockRejectedValue(new Error('401 invalid x-api-key'));
+    const { r, repo } = route({ create });
+    await expect(r.complete(seoRequest, prepared())).rejects.toThrow(/invalid x-api-key/);
+    expect(repo.logCall).toHaveBeenCalledOnce();
+    expect(repo.logCall.mock.calls[0]![0]).toMatchObject({
+      module: 'seo',
+      status: 'error',
+      costUsd: 0,
+      error: '401 invalid x-api-key',
+    });
+  });
+
+  it('still falls back when writing that log row fails', async () => {
+    const create = vi.fn().mockRejectedValue(new Error('overloaded'));
+    const { r, repo } = route({ create });
+    repo.logCall.mockRejectedValue(new Error('db down'));
+    await expect(r.complete(seoRequest, prepared())).rejects.toThrow('overloaded');
+  });
+
   it('records the cost of a billed but unusable reply, then fails', async () => {
     const create = vi.fn().mockResolvedValue(claudeMessage({ stop_reason: 'max_tokens', content: [] }));
     const { r, repo } = route({ create });

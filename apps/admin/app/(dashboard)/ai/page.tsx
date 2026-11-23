@@ -97,6 +97,7 @@ export default function AiPlatformPage() {
         totalTokens: number | null;
         estimatedCost: string | null;
         promptSlug: string | null;
+        error?: string | null;
         createdAt: string;
       }>) ?? [];
     },
@@ -270,7 +271,12 @@ export default function AiPlatformPage() {
                             <td className="py-2 pr-3">{log.module}/{log.feature}</td>
                             <td className="py-2 pr-3">{log.promptSlug ?? '—'}</td>
                             <td className="py-2 pr-3">{log.provider}</td>
-                            <td className="py-2 pr-3"><StatusBadge status={log.status} /></td>
+                            <td className="py-2 pr-3">
+                              <StatusBadge status={log.status} />
+                              {log.error ? (
+                                <p className="mt-1 max-w-xs break-words text-xs text-red-700">{log.error.slice(0, 240)}</p>
+                              ) : null}
+                            </td>
                             <td className="py-2 pr-3">{log.latencyMs != null ? `${log.latencyMs}ms` : '—'}</td>
                             <td className="py-2">{log.totalTokens ?? '—'}</td>
                           </tr>
