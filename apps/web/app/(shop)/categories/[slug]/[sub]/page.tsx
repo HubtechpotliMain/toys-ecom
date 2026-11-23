@@ -1,31 +1,32 @@
 import type { Metadata } from 'next';
-import {
-  CategoryPageView,
-  categoryPageMetadata,
-  type SearchParams,
-} from '@/components/category/CategoryPageView';
+import { CategoryPageView, categoryPageMetadata } from '@/components/category/CategoryPageView';
 
 /**
- * Subcategory listing — `/categories/{category}/{subcategory}`.
+ * Subcategory listing, `/categories/{category}/{subcategory}`, with no filter,
+ * sort or page parameter: the cached page. See ../page.tsx for why the cached
+ * page lives at the public path and filtered views are rewritten elsewhere.
  *
  * A subcategory ("Diecast Toys → Rally Cars") is what a shopper actually
  * searches for, so it is a first-class URL with its own H1, title, canonical
  * and breadcrumb rather than a `?subcategory=` refinement of the parent. The
- * old query form 301s here (see legacySubcategoryTarget).
+ * old query form 308s here in middleware.
  */
 export const revalidate = 300;
+export async function generateStaticParams(): Promise<Array<{ slug: string; sub: string }>> {
+  return [];
+}
+export const dynamicParams = true;
 
-interface SubcategoryPageProps {
+interface Props {
   params: Promise<{ slug: string; sub: string }>;
-  searchParams: Promise<SearchParams>;
 }
 
-export async function generateMetadata({ params, searchParams }: SubcategoryPageProps): Promise<Metadata> {
-  const [{ slug, sub }, sp] = await Promise.all([params, searchParams]);
-  return categoryPageMetadata({ slug, subSlug: sub, searchParams: sp });
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug, sub } = await params;
+  return categoryPageMetadata({ slug, subSlug: sub, searchParams: {} });
 }
 
-export default async function SubcategoryPage({ params, searchParams }: SubcategoryPageProps) {
-  const [{ slug, sub }, sp] = await Promise.all([params, searchParams]);
-  return CategoryPageView({ slug, subSlug: sub, searchParams: sp });
+export default async function SubcategoryPage({ params }: Props) {
+  const { slug, sub } = await params;
+  return CategoryPageView({ slug, subSlug: sub, searchParams: {} });
 }

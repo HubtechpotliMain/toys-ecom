@@ -24,25 +24,36 @@ const CATEGORY_PATH = /^\/categories\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?\/?$/;
 /** Query parameters that never change what a category page renders: ad and
  *  campaign click IDs, and the App Router's own `_rsc` cache-buster. */
 const NON_RENDERING_PARAM = /^(utm_[a-z_]+|gclid|gbraid|wbraid|fbclid|msclkid|ttclid|srsltid|_rsc)$/i;
-const CACHED_CATEGORY_PREFIX = '/category-isr';
+const FILTERED_CATEGORY_PREFIX = '/category-filtered';
 
 /**
- * The cached route for an unfiltered category or subcategory URL, or null.
+ * The on-demand route for a category or subcategory URL that carries a filter,
+ * sort or page parameter, or null when the request has none.
  *
- * `/categories/{slug}` reads its query string (sort, filters, page), so Next
- * renders it on every request. With no query there is nothing to read, so the
- * request is served by the ISR copy at /category-isr/... instead; see
- * app/(shop)/category-isr/[slug]/page.tsx. The public URL does not change.
+ * `/categories/{slug}` itself is an ISR page that never reads the query
+ * string, so it is cached and is what shoppers and crawlers normally get. A
+ * request whose query changes what is rendered is rewritten to
+ * /category-filtered/..., which reads the query and renders on demand; see
+ * app/(shop)/categories/[slug]/page.tsx. The public URL does not change.
+ *
+ * It has to be this way round. Rewriting the query-less request to a cached
+ * copy does not work: Next matches the rewritten request's original path
+ * against the cached route's pattern, so it is never treated as cacheable.
  */
-export function cachedCategoryPath(url: NextRequest['nextUrl']): string | null {
+export function filteredCategoryPath(url: NextRequest['nextUrl']): string | null {
   const match = CATEGORY_PATH.exec(url.pathname);
   if (!match) return null;
+  let rendering = false;
   for (const key of url.searchParams.keys()) {
-    if (!NON_RENDERING_PARAM.test(key)) return null;
+    if (!NON_RENDERING_PARAM.test(key)) {
+      rendering = true;
+      break;
+    }
   }
+  if (!rendering) return null;
   return match[2]
-    ? `${CACHED_CATEGORY_PREFIX}/${match[1]}/${match[2]}`
-    : `${CACHED_CATEGORY_PREFIX}/${match[1]}`;
+    ? `${FILTERED_CATEGORY_PREFIX}/${match[1]}/${match[2]}`
+    : `${FILTERED_CATEGORY_PREFIX}/${match[1]}`;
 }
 
 type RefreshedTokens = { accessToken: string; refreshToken: string; expiresIn: number; refreshTtlMs: number };
@@ -146,9 +157,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // The cached category route is only reachable through the rewrite below, so
-  // it can never be crawled as a duplicate of /categories/{slug}.
-  if (pathname === CACHED_CATEGORY_PREFIX || pathname.startsWith(`${CACHED_CATEGORY_PREFIX}/`)) {
+  // The filtered category route is only reachable through the rewrite below,
+  // so it can never be crawled as a duplicate of /categories/{slug}.
+  if (pathname === FILTERED_CATEGORY_PREFIX || pathname.startsWith(`${FILTERED_CATEGORY_PREFIX}/`)) {
     return new NextResponse('Not Found', { status: 404 });
   }
 
@@ -251,11 +262,11 @@ export async function middleware(request: NextRequest) {
   requestHeaders.set('x-pathname', pathname);
   requestHeaders.set('cookie', request.cookies.toString());
 
-  const cachedCategory = cachedCategoryPath(request.nextUrl);
+  const filteredCategory = filteredCategoryPath(request.nextUrl);
   let response: NextResponse;
-  if (cachedCategory) {
+  if (filteredCategory) {
     const target = request.nextUrl.clone();
-    target.pathname = cachedCategory;
+    target.pathname = filteredCategory;
     response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });

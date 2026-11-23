@@ -6,6 +6,8 @@ import { productJsonLd, websiteJsonLd } from '../json-ld';
 import { buildRelatedLinks } from '../product-view/related-links';
 import { renderIndex } from '../seo/sitemap';
 
+// Loose access into JSON-LD objects whose shape varies by product.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = Record<string, any>;
 
 describe('isDefinitiveApiMiss', () => {
