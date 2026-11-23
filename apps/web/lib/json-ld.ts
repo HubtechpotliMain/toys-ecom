@@ -98,14 +98,9 @@ export function websiteJsonLd() {
     url: absoluteUrl('/'),
     description: SITE_DESCRIPTION,
     inLanguage: 'en-IN',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: absoluteUrl('/search?q={search_term_string}'),
-      },
-      'query-input': 'required name=search_term_string',
-    },
+    // No SearchAction: /search is blocked in robots.txt and noindexed, and
+    // Google retired the sitelinks search box, so the action pointed crawlers
+    // at a URL they may not fetch.
     publisher: { '@id': ORG_ID() },
   };
 }
@@ -185,6 +180,11 @@ export function productJsonLd(product: {
   material?: string | null;
   color?: string | null;
   returnPolicyText?: string | null;
+  /**
+   * Order value (INR) from which delivery is free, as the product page shows
+   * it. Shipping is only described when this product alone reaches it.
+   */
+  freeShippingThreshold?: number | null;
 }) {
   const images = (product.images ?? []).map((i) => (typeof i === 'string' ? i : i.url)).map(toAbsolute);
   if (!images.length && product.imageUrl) images.push(toAbsolute(product.imageUrl));
@@ -211,6 +211,17 @@ export function productJsonLd(product: {
   const price = Number(product.basePrice);
   const returnDays = parseReturnDays(product.returnPolicyText);
 
+  // The MRP the page shows struck through. Only a genuine higher list price.
+  const listPrice = Number(product.compareAtPrice);
+  const hasListPrice = Number.isFinite(price) && Number.isFinite(listPrice) && listPrice > price;
+
+  // Free delivery is a fact only when this product by itself reaches the
+  // free-shipping order value. Below it the fee depends on the whole cart, so
+  // nothing is stated. No delivery time is given: none is promised on the page.
+  const threshold = Number(product.freeShippingThreshold);
+  const shipsFree =
+    product.freeShippingThreshold != null && Number.isFinite(threshold) && threshold >= 0 && Number.isFinite(price) && price >= threshold;
+
   const offer: Record<string, unknown> = {
     '@type': 'Offer',
     url,
@@ -219,6 +230,25 @@ export function productJsonLd(product: {
     availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
     itemCondition: 'https://schema.org/NewCondition',
     seller: { '@id': ORG_ID() },
+    ...(hasListPrice
+      ? {
+          priceSpecification: {
+            '@type': 'UnitPriceSpecification',
+            priceType: 'https://schema.org/StrikethroughPrice',
+            price: listPrice.toFixed(2),
+            priceCurrency: 'INR',
+          },
+        }
+      : {}),
+    ...(shipsFree
+      ? {
+          shippingDetails: {
+            '@type': 'OfferShippingDetails',
+            shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: 'INR' },
+            shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
+          },
+        }
+      : {}),
     // Only stated when the product page itself shows a return window.
     ...(returnDays
       ? {
@@ -228,7 +258,8 @@ export function productJsonLd(product: {
             returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
             merchantReturnDays: returnDays,
             returnMethod: 'https://schema.org/ReturnByMail',
-            returnFees: 'https://schema.org/FreeReturn',
+            // No returnFees: the published return policy does not say who pays
+            // for return shipping, so "FreeReturn" was an unsupported claim.
           },
         }
       : {}),

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import { isDefinitiveApiMiss } from '@/lib/seo/api-miss';
 import { cmsApi } from '@/lib/api';
 import { CmsBlockRenderer } from '@/components/content/CmsBlockRenderer';
 import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
@@ -43,7 +44,8 @@ export async function generateMetadata({ params }: CmsPageRouteProps): Promise<M
     });
     // Duplicates of the /policies/* documents stay reachable but out of the index.
     return isCmsPolicyStub(page) ? { ...meta, robots: { index: false, follow: true } } : meta;
-  } catch {
+  } catch (err) {
+    if (!isDefinitiveApiMiss(err)) throw err;
     return { title: 'Page Not Found' };
   }
 }
@@ -57,7 +59,8 @@ export default async function CmsPageRoute({ params }: CmsPageRouteProps) {
       next: { revalidate: 60, tags: ['cms', `cms-page-${slug}`] },
     });
     page = res.data;
-  } catch {
+  } catch (err) {
+    if (!isDefinitiveApiMiss(err)) throw err;
     notFound();
   }
 

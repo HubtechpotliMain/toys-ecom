@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
+import { isDefinitiveApiMiss } from '@/lib/seo/api-miss';
 import { cmsApi } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -42,7 +43,10 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       authorName: post.authorName ?? null,
       publishedAt: post.publishedAt ?? null,
     });
-  } catch {
+  } catch (err) {
+    // Only a definitive miss is "not found"; a transient failure is rethrown
+    // so ISR keeps the last good page instead of caching a noindex one.
+    if (!isDefinitiveApiMiss(err)) throw err;
     return fallbackMeta('Post Not Found');
   }
 }
@@ -54,7 +58,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   try {
     const res = await cmsApi.getBlog(slug);
     post = res.data;
-  } catch {
+  } catch (err) {
+    if (!isDefinitiveApiMiss(err)) throw err;
     notFound();
   }
 

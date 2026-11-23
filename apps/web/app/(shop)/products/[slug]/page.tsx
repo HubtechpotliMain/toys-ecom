@@ -157,6 +157,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             material: attributeValue(product, ['material', 'materials']),
             color: attributeValue(product, ['color', 'colour']),
             returnPolicyText: product.compliance?.returnPolicy ?? null,
+            freeShippingThreshold: data.offers?.freeShippingThreshold ?? null,
             averageRating: product.reviews?.summary?.averageRating,
             reviewCount: product.reviews?.summary?.reviewCount,
             reviews: product.reviews.items?.map((r) => ({

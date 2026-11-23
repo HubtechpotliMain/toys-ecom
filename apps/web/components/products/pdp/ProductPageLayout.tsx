@@ -12,6 +12,7 @@ import { ProductQuickDetails } from './ProductQuickDetails';
 // Statically imported: it renders in two responsive slots, and a next/dynamic
 // boundary duplicated across them made the server and client trees disagree.
 import { ProductHighlights } from './ProductHighlights';
+import { ProductRelatedLinks } from './ProductRelatedLinks';
 import { LazySection } from '@/components/performance/LazySection';
 import { pdpContentSections, pdpDefaultVariant, pdpTrustBullets } from '@/lib/product-view/adapters';
 
@@ -142,6 +143,11 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
         {pdp.faqs?.length ? <ProductFaqsSection faqs={pdp.faqs} /> : null}
 
         {editorial.map(([show, node]) => (show ? node : null))}
+
+        {/* Crawlable links to related products and listings. The carousels
+            below load in the browser on scroll, so they add no links to the
+            server HTML. */}
+        <ProductRelatedLinks product={product} />
 
         {sections.map(([show, minHeight, node], i) =>
           show ? (

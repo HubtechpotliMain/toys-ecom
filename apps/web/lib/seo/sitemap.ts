@@ -399,9 +399,17 @@ export function renderUrlset(urls: SitemapUrl[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.join('\n')}\n</urlset>`;
 }
 
-export function renderIndex(segments: string[], lastmod = new Date().toISOString()): string {
-  const rows = segments.map(
-    (s) => `  <sitemap>\n    <loc>${escapeXml(`${SITE}/sitemaps/${s}.xml`)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </sitemap>`,
-  );
+/**
+ * `lastmod` is written only when the caller knows when the child files last
+ * changed. It used to default to the render time, which told crawlers every
+ * child sitemap had changed on every request; an absent value is valid and
+ * honest.
+ */
+export function renderIndex(segments: string[], lastmod?: string): string {
+  const rows = segments.map((s) => {
+    const loc = `    <loc>${escapeXml(`${SITE}/sitemaps/${s}.xml`)}</loc>`;
+    const mod = lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : '';
+    return `  <sitemap>\n${loc}${mod}\n  </sitemap>`;
+  });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join('\n')}\n</sitemapindex>`;
 }

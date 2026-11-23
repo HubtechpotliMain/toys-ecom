@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/seo-engine';
 import { notFound } from 'next/navigation';
+import { isDefinitiveApiMiss } from '@/lib/seo/api-miss';
 import { cmsApi } from '@/lib/api';
 import { sanitizeCmsHtml } from '@/lib/sanitize-cms';
 import { ContentPageShell } from '@/components/content/page-kit';
@@ -29,7 +30,8 @@ export async function generatePolicyMetadata(
       },
       { title },
     );
-  } catch {
+  } catch (err) {
+    if (!isDefinitiveApiMiss(err)) throw err;
     return { title: fallbackTitle };
   }
 }
@@ -39,7 +41,8 @@ export async function PolicyContent({ slug, fallbackTitle = 'Policy' }: PolicyCo
   try {
     const res = await cmsApi.getPolicy(slug, { next: { revalidate: 300, tags: ['policies', `cms-policy-${slug}`] } });
     policy = res.data;
-  } catch {
+  } catch (err) {
+    if (!isDefinitiveApiMiss(err)) throw err;
     notFound();
   }
 
