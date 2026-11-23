@@ -1,4 +1,9 @@
 import type { NextConfig } from 'next';
+import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
+
+// Gives `next dev` access to the Cloudflare bindings in wrangler.jsonc. It does
+// nothing in production builds.
+initOpenNextCloudflareForDev();
 // Deployed alongside pnpm-lock.yaml sync (Sept 2026): Vercel skips lockfile-only commits as "not affected".
 
 // See apps/web/next.config.ts for the full rationale — a wildcard hostname

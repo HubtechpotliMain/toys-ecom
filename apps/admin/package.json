@@ -10,13 +10,19 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run lib/__tests__/rbac-navigation.test.ts lib/sanitize-cms-html.test.ts components/cms/cms-rich-text-editor.structure.test.ts components/cms/cms-rich-text-editor.toolbar.test.tsx components/cms/link-dialog.test.ts components/cms/media-picker.upload.test.tsx \"app/(dashboard)/blogs/[id]/publish-flow.test.tsx\" components/orders/order-status-model.test.ts components/orders/record-cod-collection.test.tsx components/command-palette.test.tsx components/orders/order-package-card.test.tsx components/orders/order-progress-model.test.ts components/orders/order-detail-view.test.tsx components/products/wizard/wizard-ai-actions.test.ts components/ai/claude-draft-field.test.tsx \"app/(dashboard)/orders/orders-page.test.tsx\" && tsx --test lib/auth/session-helpers.test.ts lib/auth/session-retry.test.ts lib/__tests__/admin-catalog-list.test.ts \"app/(dashboard)/products/product-list-layout.test.ts\" \"app/(dashboard)/orders/order-list-layout.test.ts\" components/products/wizard/form-hydration.test.ts components/products/wizard/wizard-seo.test.ts components/products/wizard/wizard-gifting.test.ts",
     "test:e2e": "playwright test",
-    "clean": "rimraf .next"
+    "clean": "rimraf .next",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^3.9.1",
+    "@opennextjs/cloudflare": "1.20.18",
     "@repo/types": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "^5.62.8",
@@ -34,7 +40,7 @@
     "@tiptap/starter-kit": "^2.11.5",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.469.0",
-    "next": "^15.5.23",
+    "next": "^15.5.29",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.54.2",
@@ -54,6 +60,7 @@
     "rimraf": "^6.0.1",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "wrangler": "4.166.0"
   }
 }

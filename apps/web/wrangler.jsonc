@@ -1,0 +1,31 @@
+{
+  // Cloudflare Worker for the storefront (www.khilonajunction.com), built with
+  // the OpenNext adapter: `pnpm --filter @repo/web cf:build` then `cf:deploy`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "khilona-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Lets the worker call itself for ISR revalidation.
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "khilona-web" }],
+  // ISR page cache. NOT the product media bucket (toy-ecom-media), which this
+  // worker has no binding to and so cannot write to or delete from.
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "khilona-web-cache" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+      { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }],
+  // next/image optimisation through Cloudflare Images. Only hosts allowed by
+  // images.remotePatterns in next.config.ts are fetched.
+  "images": { "binding": "IMAGES" },
+  // Keep variables set in the Cloudflare dashboard when wrangler deploys.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}
