@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+const APEX_HOST = 'khilonajunction.com';
 const GUEST_ID_COOKIE = 'guest_id';
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
@@ -119,6 +120,15 @@ function applyAuthCookies(response: NextResponse, tokens: RefreshedTokens) {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // The canonical host is www. Vercel redirected the bare domain itself as a
+  // domain setting; on Cloudflare Workers nothing does, so it lives here, as
+  // a permanent 308 that keeps the path and query.
+  const host = (request.headers.get('host') ?? '').toLowerCase();
+  if (host === APEX_HOST) {
+    const target = new URL(request.nextUrl.pathname + request.nextUrl.search, `https://www.${APEX_HOST}`);
+    return NextResponse.redirect(target, 308);
+  }
 
   // Next.js Server Actions POST to the current page URL carrying a `Next-Action`
   // header — that request must reach the action handler untouched. A page-level

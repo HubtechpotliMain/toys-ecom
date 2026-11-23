@@ -58,3 +58,9 @@ packages/db/drizzle/meta/
 # Isolated production build output (NEXT_DIST_DIR), used when a dev server holds .next
 .next-build/
 .next-seo/
+
+# Cloudflare Workers (OpenNext) build output and local state
+.open-next/
+.wrangler/
+.dev.vars
+cloudflare-env.d.ts

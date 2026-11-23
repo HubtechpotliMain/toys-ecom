@@ -1,0 +1,18 @@
+{
+  // Cloudflare Worker for the admin panel, built with the OpenNext adapter:
+  // `pnpm --filter <admin> cf:build` then `cf:deploy`.
+  // The admin renders per request (no ISR), so it needs no cache bucket and
+  // has no binding to any R2 bucket.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "khilona-admin",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "khilona-admin" }],
+  "images": { "binding": "IMAGES" },
+  "observability": { "enabled": true }
+}

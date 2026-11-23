@@ -1,4 +1,9 @@
 import type { NextConfig } from 'next';
+import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
+
+// Gives `next dev` access to the Cloudflare bindings in wrangler.jsonc. It does
+// nothing in production builds.
+initOpenNextCloudflareForDev();
 // Deployed alongside pnpm-lock.yaml sync (Sept 2026): Vercel skips lockfile-only commits as "not affected".
 
 // Next's Image Optimization API fetches and decodes (via sharp/libvips)
@@ -51,7 +56,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_R2_HOSTNAME: r2Hostname ?? '',
   },
   images: {
-    formats: ['image/avif', 'image/webp'],
+    // WebP only: on Cloudflare every distinct (image, width, quality, format)
+    // is a billable Images transformation, and AVIF doubled the count for a
+    // small saving over WebP. Browsers without WebP get the original.
+    formats: ['image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     // R2 objects are keyed by upload timestamp and never rewritten in place,
@@ -61,7 +69,8 @@ const nextConfig: NextConfig = {
     // MISS on product images with Cache-Control: max-age=3600. Upstream
     // Cache-Control, when present, still wins if it is longer.
     minimumCacheTTL: 60 * 60 * 24 * 31,
-    qualities: [75, 90, 100],
+    // 75 is the default; 90 is the only explicit quality used (hero banner).
+    qualities: [75, 90],
     remotePatterns,
   },
   // Metadata (title, canonical, robots) is streamed for ordinary browsers in
