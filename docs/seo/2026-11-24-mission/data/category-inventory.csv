@@ -1,0 +1,16 @@
+slug,name,products,subcategories,description_len,has_meta_title,has_meta_description,has_image
+musical-toy,"Musical Toys",74,4,327,true,true,true
+stem-toys,"STEM Toys",11,1,248,true,true,true
+diecast,"Diecast Toys",61,6,309,true,true,true
+action-figure,"Action Figures",110,0,143,true,true,true
+fashion-dolls,"Fashion Dolls",31,2,179,true,true,true
+role-pretend-play,"Role & Pretend Play ",27,5,400,true,true,true
+building-construction,"Building & Construction ",19,3,469,true,true,true
+plush-soft-toys,"Plush / Soft Toys",48,4,362,true,true,true
+educational-learning,"Educational & Learning",41,3,355,true,true,true
+outdoor-sports,"Outdoor & Sports ",60,6,367,true,true,true
+toys-games,"Toys & Games",34,5,28,true,true,true
+remote-control-rc,"Remote Control (RC) ",132,8,395,true,true,true
+arts-crafts,"Arts & Crafts ",32,3,403,true,true,true
+baby-toddler,"Baby & Toddler ",30,4,397,true,true,true
+collectibles,"Collectible Toys",39,3,457,true,true,true

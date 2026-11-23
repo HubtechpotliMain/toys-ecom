@@ -1,0 +1,497 @@
+[
+ {
+  "path": "/",
+  "status": 200,
+  "ms": 2498,
+  "kb": 590,
+  "title": "Khilona Junction | Premium Toys for Every Age",
+  "titleLen": 45,
+  "desc": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India. Shop by age, brand, and collection.",
+  "descLen": 133,
+  "canonical": "https://www.khilonajunction.com",
+  "robots": [],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [
+   "Khilona Junction — Premium Toys for Every Age"
+  ],
+  "h2": 7,
+  "ld": [
+   "OnlineStore+WebSite"
+  ],
+  "productLinks": 36,
+  "categoryLinks": 15,
+  "imgs": 106,
+  "altMissing": 0,
+  "altEmpty": 12,
+  "lazy": 102,
+  "prio": 2,
+  "extHosts": [
+   "m.media-amazon.com",
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "s-maxage=2, stale-while-revalidate=2592000",
+  "cache": "STALE"
+ },
+ {
+  "path": "/products/racing-gear-car-toy-for-kids-light-and-music",
+  "status": 200,
+  "ms": 3547,
+  "kb": 239,
+  "title": "Racing Gear Car Toy for Kids with Light and Music",
+  "titleLen": 49,
+  "desc": "Explore a racing gear toy car with light and music features, designed to add colourful fun to children&#x27;s vehicle playtime.",
+  "descLen": 127,
+  "canonical": "https://www.khilonajunction.com/products/racing-gear-car-toy-for-kids-light-and-music",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795266017144-racing_gear_car_",
+  "h1": [
+   "Racing Gear Car Toy for Kids – Light and Music"
+  ],
+  "h2": 9,
+  "ld": [
+   "OnlineStore+WebSite",
+   "Product",
+   "FAQPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 0,
+  "categoryLinks": 7,
+  "imgs": 14,
+  "altMissing": 0,
+  "altEmpty": 8,
+  "lazy": 10,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "s-maxage=60, stale-while-revalidate=31535940",
+  "cache": "MISS"
+ },
+ {
+  "path": "/products/harry-potter-3d-keychain-with-owl-wand",
+  "status": 200,
+  "ms": 2767,
+  "kb": 237,
+  "title": "Harry Potter 3D Keychain with Owl &amp; Wand | Khilona Junction",
+  "titleLen": 63,
+  "desc": "Shop this soft silicone Harry Potter keychain with owl, wand and wrist strap. A fun bag charm or gift for kids who love magic.",
+  "descLen": 126,
+  "canonical": "https://www.khilonajunction.com/products/harry-potter-3d-keychain-with-owl-wand",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1792310895529-Wizard_Keychain.",
+  "h1": [
+   "Harry Potter 3D Keychain with Owl &amp; Wand"
+  ],
+  "h2": 9,
+  "ld": [
+   "OnlineStore+WebSite",
+   "Product",
+   "FAQPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 0,
+  "categoryLinks": 8,
+  "imgs": 14,
+  "altMissing": 0,
+  "altEmpty": 8,
+  "lazy": 10,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "s-maxage=60, stale-while-revalidate=31535940",
+  "cache": "MISS"
+ },
+ {
+  "path": "/categories/remote-control-rc",
+  "status": 200,
+  "ms": 1630,
+  "kb": 406,
+  "title": "Remote Control (RC) Toys Online in India | Khilona Junction",
+  "titleLen": 59,
+  "desc": "Buy remote control toys for kids online. Explore our premium collection of RC cars, trucks, bikes, and boats at Khilona Junction. Fast delivery in India.",
+  "descLen": 153,
+  "canonical": "https://www.khilonajunction.com/categories/remote-control-rc",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1792395833702-Glossy_Blue_Raci",
+  "h1": [
+   "Remote Control (RC)"
+  ],
+  "h2": 2,
+  "ld": [
+   "OnlineStore+WebSite",
+   "CollectionPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 40,
+  "categoryLinks": 21,
+  "imgs": 42,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 36,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": null
+ },
+ {
+  "path": "/categories/musical-toy/interactive-musical-toys",
+  "status": 200,
+  "ms": 3083,
+  "kb": 405,
+  "title": "Interactive Musical Toys – Buy Online | Musical Toys | Khilona Junction",
+  "titleLen": 71,
+  "desc": "Shop Interactive Musical Toys in our Musical Toys range at Khilona Junction — 60 products. Quality toys for kids with fast delivery across India.",
+  "descLen": 145,
+  "canonical": "https://www.khilonajunction.com/categories/musical-toy/interactive-musical-toys",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1792397107441-Rainbow_Musical_",
+  "h1": [
+   "Interactive Musical Toys"
+  ],
+  "h2": 2,
+  "ld": [
+   "OnlineStore+WebSite",
+   "CollectionPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 40,
+  "categoryLinks": 17,
+  "imgs": 42,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 36,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": null
+ },
+ {
+  "path": "/brands/khilona-junction",
+  "status": 200,
+  "ms": 1486,
+  "kb": 235,
+  "title": "Khilona Junction – Best Toys for Kids Online | India",
+  "titleLen": 52,
+  "desc": "Shop safe and fun toys for your kids at Khilona Junction. LEGO, Hot Wheels, RC Cars, Educational Toys &amp; more — with Cash on Delivery and Fast Delivery across…",
+  "descLen": 162,
+  "canonical": "https://www.khilonajunction.com/brands/khilona-junction",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [
+   "Khilona Junction Toys"
+  ],
+  "h2": 2,
+  "ld": [
+   "OnlineStore+WebSite",
+   "CollectionPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 20,
+  "categoryLinks": 10,
+  "imgs": 22,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 16,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "s-maxage=2, stale-while-revalidate=2592000",
+  "cache": "STALE"
+ },
+ {
+  "path": "/blog",
+  "status": 200,
+  "ms": 1302,
+  "kb": 197,
+  "title": "Blog | Khilona Junction",
+  "titleLen": 23,
+  "desc": "Tips, guides, and news from the world of toys at Khilona Junction.",
+  "descLen": 66,
+  "canonical": "https://www.khilonajunction.com/blog",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [
+   "Journal from the Junction"
+  ],
+  "h2": 23,
+  "ld": [
+   "OnlineStore+WebSite"
+  ],
+  "productLinks": 0,
+  "categoryLinks": 6,
+  "imgs": 23,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 20,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "s-maxage=2, stale-while-revalidate=2592000",
+  "cache": "STALE"
+ },
+ {
+  "path": "/products",
+  "status": 200,
+  "ms": 663,
+  "kb": 329,
+  "title": "All Toys – Buy Kids Toys Online in India | Khilona Junction",
+  "titleLen": 59,
+  "desc": "Browse every toy at Khilona Junction: educational, diecast, remote control, soft toys, puzzles and outdoor play for all ages, delivered across India.",
+  "descLen": 149,
+  "canonical": "https://www.khilonajunction.com/products",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [
+   "All Products"
+  ],
+  "h2": 1,
+  "ld": [
+   "OnlineStore+WebSite"
+  ],
+  "productLinks": 24,
+  "categoryLinks": 6,
+  "imgs": 26,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 20,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": null
+ },
+ {
+  "path": "/explore",
+  "status": 200,
+  "ms": 937,
+  "kb": 147,
+  "title": "Explore Toys by Age, Interest, Occasion &amp; Budget",
+  "titleLen": 52,
+  "desc": "Find the right toy fast: browse Khilona Junction by age group, interest, occasion or budget, with fast delivery across India.",
+  "descLen": 125,
+  "canonical": "https://www.khilonajunction.com/explore",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [
+   "Explore"
+  ],
+  "h2": 6,
+  "ld": [
+   "OnlineStore+WebSite"
+  ],
+  "productLinks": 0,
+  "categoryLinks": 6,
+  "imgs": 2,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 0,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "s-maxage=2, stale-while-revalidate=2592000",
+  "cache": "STALE"
+ },
+ {
+  "path": "/this-does-not-exist-xyz",
+  "status": 404,
+  "ms": 805,
+  "kb": 32,
+  "title": "Page Not Found | Khilona Junction",
+  "titleLen": 33,
+  "desc": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
+  "descLen": 97,
+  "canonical": "",
+  "robots": [
+   "noindex",
+   "noindex, nofollow"
+  ],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [
+   "404"
+  ],
+  "h2": 1,
+  "ld": [
+   "OnlineStore+WebSite"
+  ],
+  "productLinks": 0,
+  "categoryLinks": 0,
+  "imgs": 0,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 0,
+  "prio": 0,
+  "extHosts": [],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": "HIT"
+ },
+ {
+  "path": "/products/no-such-product-xyz",
+  "status": 404,
+  "ms": 2585,
+  "kb": 51,
+  "title": "Page Not Found | Khilona Junction",
+  "titleLen": 33,
+  "desc": "India&#x27;s premium toy destination. Safe, joyful, expertly curated toys delivered across India.",
+  "descLen": 97,
+  "canonical": "",
+  "robots": [
+   "noindex",
+   "noindex, nofollow"
+  ],
+  "ogImage": "https://www.khilonajunction.com/branding/logo-og.png",
+  "h1": [],
+  "h2": 0,
+  "ld": [],
+  "productLinks": 0,
+  "categoryLinks": 0,
+  "imgs": 0,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 0,
+  "prio": 0,
+  "extHosts": [],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": "MISS"
+ },
+ {
+  "path": "/categories/remote-control-rc?page=2",
+  "status": 200,
+  "ms": 1432,
+  "kb": 427,
+  "title": "Remote Control (RC) Toys Online in India | Khilona Junction – Page 2",
+  "titleLen": 68,
+  "desc": "Buy remote control toys for kids online. Explore our premium collection of RC cars, trucks, bikes, and boats at Khilona Junction. Fast delivery in India.",
+  "descLen": 153,
+  "canonical": "https://www.khilonajunction.com/categories/remote-control-rc?page=2",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1792395833702-Glossy_Blue_Raci",
+  "h1": [
+   "Remote Control (RC)"
+  ],
+  "h2": 2,
+  "ld": [
+   "OnlineStore+WebSite",
+   "CollectionPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 40,
+  "categoryLinks": 21,
+  "imgs": 42,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 36,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": null
+ },
+ {
+  "path": "/categories/remote-control-rc?sort=price_asc",
+  "status": 200,
+  "ms": 1027,
+  "kb": 428,
+  "title": "Remote Control (RC) Toys Online in India | Khilona Junction",
+  "titleLen": 59,
+  "desc": "Buy remote control toys for kids online. Explore our premium collection of RC cars, trucks, bikes, and boats at Khilona Junction. Fast delivery in India.",
+  "descLen": 153,
+  "canonical": "https://www.khilonajunction.com/categories/remote-control-rc",
+  "robots": [
+   "index, follow"
+  ],
+  "ogImage": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1792395833702-Glossy_Blue_Raci",
+  "h1": [
+   "Remote Control (RC)"
+  ],
+  "h2": 2,
+  "ld": [
+   "OnlineStore+WebSite",
+   "CollectionPage",
+   "BreadcrumbList"
+  ],
+  "productLinks": 40,
+  "categoryLinks": 21,
+  "imgs": 42,
+  "altMissing": 0,
+  "altEmpty": 0,
+  "lazy": 36,
+  "prio": 1,
+  "extHosts": [
+   "www.instagram.com",
+   "www.facebook.com",
+   "www.youtube.com",
+   "in.pinterest.com",
+   "x.com"
+  ],
+  "cc": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "cache": null
+ }
+]
