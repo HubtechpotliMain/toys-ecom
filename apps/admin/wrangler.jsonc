@@ -14,5 +14,7 @@
   },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "khilona-admin" }],
   "images": { "binding": "IMAGES" },
+  // Keep variables set in the Cloudflare dashboard when wrangler deploys.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

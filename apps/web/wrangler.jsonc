@@ -25,5 +25,7 @@
   // next/image optimisation through Cloudflare Images. Only hosts allowed by
   // images.remotePatterns in next.config.ts are fetched.
   "images": { "binding": "IMAGES" },
+  // Keep variables set in the Cloudflare dashboard when wrangler deploys.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }
