@@ -1,4 +1,5 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { ClaudeClientService } from '../claude/claude-client.service';
 import { AiRepository } from '../ai.repository';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { normalizeSeoMetaFields } from '../gateway/parse-ai-json';
@@ -46,14 +47,20 @@ export class SeoAiService {
     private readonly gateway: AiGatewayService,
     private readonly content: AiContentService,
     private readonly providers: ProviderManagerService,
+    @Optional() private readonly claude?: ClaudeClientService,
   ) {}
+
+  /** Claude answers SEO requests through the gateway when it is enabled. */
+  private hasLiveProvider(): boolean {
+    return this.providers.hasLiveProvider() || Boolean(this.claude?.enabled);
+  }
 
   async generateProductMeta(
     productId: string,
     fields: SeoMetaField[],
     adminUserId: string,
   ) {
-    if (!this.providers.hasLiveProvider()) {
+    if (!this.hasLiveProvider()) {
       throw new BadRequestException(
         'No live AI provider configured. Set OPENAI_API_KEY or GEMINI_API_KEY on Railway (AI_ALLOW_STUB must not replace real SEO).',
       );
@@ -294,7 +301,7 @@ Example: {"meta_title":"...","meta_description":"...","focus_keyword":"...","can
     },
     adminUserId: string,
   ) {
-    if (!this.providers.hasLiveProvider()) {
+    if (!this.hasLiveProvider()) {
       throw new BadRequestException(
         'No live AI provider configured. Set OPENAI_API_KEY or GEMINI_API_KEY on Railway.',
       );

@@ -34,6 +34,12 @@ import { AiSearchService } from './customer/ai-search.service';
 import { ShoppingAssistantService } from './customer/shopping-assistant.service';
 import { SupportAssistantService } from './customer/support-assistant.service';
 import { AiAnalyticsService } from './analytics/ai-analytics.service';
+import { ClaudeClientService } from './claude/claude-client.service';
+import { ClaudeRepository } from './claude/claude.repository';
+import { ClaudeContentService } from './claude/claude-content.service';
+import { ClaudeReviewService } from './claude/claude-review.service';
+import { ClaudeContentController } from './claude/claude-content.controller';
+import { ClaudeGatewayRoute } from './claude/claude-gateway-route';
 
 @Module({
   imports: [
@@ -48,6 +54,7 @@ import { AiAnalyticsService } from './analytics/ai-analytics.service';
     AiServicesController,
     CustomerAiController,
     AiAnalyticsController,
+    ClaudeContentController,
   ],
   providers: [
     AiService,
@@ -76,6 +83,11 @@ import { AiAnalyticsService } from './analytics/ai-analytics.service';
     ShoppingAssistantService,
     SupportAssistantService,
     AiAnalyticsService,
+    ClaudeClientService,
+    ClaudeRepository,
+    ClaudeContentService,
+    ClaudeReviewService,
+    ClaudeGatewayRoute,
   ],
   exports: [
     AiGatewayService,

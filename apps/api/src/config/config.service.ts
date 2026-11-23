@@ -380,8 +380,20 @@ export class AppConfigService {
     const enabledRaw = String(this.config.get('AI_ENABLED', { infer: true }) ?? '')
       .trim()
       .toLowerCase();
+    const flag = (key: 'AI_PRODUCT_COMPLETE_LIVE_WRITES' | 'AI_CLAUDE_ENABLED') => {
+      const raw = String(this.config.get(key, { infer: true }) ?? '').trim().toLowerCase();
+      return raw === 'true' || raw === '1';
+    };
+    const anthropicApiKey = this.config.get('ANTHROPIC_API_KEY', { infer: true });
     return {
       enabled: !['false', '0', 'off'].includes(enabledRaw),
+      productCompleteLiveWrites: flag('AI_PRODUCT_COMPLETE_LIVE_WRITES'),
+      anthropicApiKey,
+      claudeEnabled: flag('AI_CLAUDE_ENABLED') && Boolean(anthropicApiKey),
+      claudeContentModel: this.config.get('CLAUDE_CONTENT_MODEL', { infer: true }),
+      claudeVisionModel: this.config.get('CLAUDE_VISION_MODEL', { infer: true }),
+      claudeJudgeModel: this.config.get('CLAUDE_JUDGE_MODEL', { infer: true }),
+      claudeBudgetUsd: this.config.get('AI_CLAUDE_BUDGET_USD', { infer: true }),
       openaiApiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
       openaiModel: this.config.get('OPENAI_MODEL', { infer: true }),
       openaiReasoningEffort: this.config.get('OPENAI_REASONING_EFFORT', { infer: true }),

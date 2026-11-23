@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { RateLimitEngineService } from '../../modules/performance/engines/rate-limit-engine.service';
+import { isProbePath } from './probe-paths';
 
 /**
  * Global guard — applies DB `rate_limit_rules` via RateLimitEngine.matchAndCheck.
@@ -21,9 +22,7 @@ export class DbRateLimitGuard implements CanActivate {
     const res = context.switchToHttp().getResponse<Response>();
 
     const path = req.path || req.url?.split('?')[0] || '/';
-    if (path.includes('/health') || path.includes('/ops/health') || path.includes('/ops/metrics')) {
-      return true;
-    }
+    if (isProbePath(path)) return true;
     const method = req.method || 'GET';
     // req.ip, not the raw X-Forwarded-For header: with `app.set('trust
     // proxy', 1)` in main.ts, Express resolves req.ip from the one hop we

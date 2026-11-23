@@ -6,6 +6,30 @@ import { AuditService } from '../../audit/audit.service';
 /** Hard limits (storage-safe). The 30-65 / 70-165 guidance is shown to reviewers as warnings only. */
 const META_LIMITS = { meta_title: 255, meta_description: 1000 } as const;
 
+/** Content-pack drafts stored as JSON lists, written to one PIM content section each. */
+const JSON_SECTIONS = { key_features: 'key_features', faqs: 'faqs' } as const;
+
+function parseSectionItems(contentType: keyof typeof JSON_SECTIONS, content: string): unknown[] {
+  let items: unknown;
+  try {
+    items = JSON.parse(content);
+  } catch {
+    throw new BadRequestException(`${contentType} must be a JSON list`);
+  }
+  if (!Array.isArray(items) || !items.length) throw new BadRequestException(`${contentType} must be a non-empty list`);
+  const keys = contentType === 'faqs' ? ['question', 'answer'] : ['title', 'description'];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') throw new BadRequestException(`Every ${contentType} item must be an object`);
+    for (const k of keys) {
+      const v = (item as Record<string, unknown>)[k];
+      if (typeof v !== 'string' || (k !== 'description' && !v.trim())) {
+        throw new BadRequestException(`Every ${contentType} item needs a text "${k}"`);
+      }
+    }
+  }
+  return items.map((item) => Object.fromEntries(keys.map((k) => [k, String((item as Record<string, unknown>)[k]).trim()])));
+}
+
 @Injectable()
 export class AiContentService {
   constructor(
@@ -47,6 +71,9 @@ export class AiContentService {
 
     const before = isMeta ? await this.repo.getProductMeta(draft.entityId) : null;
     if (isMeta && !before) throw new NotFoundException('Product not found or deleted');
+    // What the field held before this approval, kept in the audit log so any
+    // approved AI text can be put back by hand.
+    const previous = draft.entityType === 'product' && !isMeta ? await this.previousValue(draft.entityId, draft.contentType) : undefined;
 
     if (draft.entityType === 'product') {
       if (isMeta) {
@@ -68,7 +95,17 @@ export class AiContentService {
         await this.repo.updateProductContent(draft.entityId, { description: content });
       } else if (draft.contentType === 'product_tags') {
         await this.repo.replaceProductTags(draft.entityId, content);
+      } else if (draft.contentType === 'focus_keyword') {
+        await this.pim.upsertSeo(draft.entityId, { focusKeyword: content, generatedByAi: true });
+      } else if (draft.contentType === 'key_features' || draft.contentType === 'faqs') {
+        const items = parseSectionItems(draft.contentType, content);
+        await this.pim.upsertContent(draft.entityId, {
+          section: JSON_SECTIONS[draft.contentType],
+          items,
+          generatedByAi: true,
+        });
       }
+      // 'missing_facts' is a note for the reviewer; approving it only acknowledges it.
       // 'translation' is applied by TranslationAiService; nothing to write here.
     } else if (draft.entityType === 'product_image' && draft.contentType === 'alt_text') {
       await this.repo.updateProductImageAlt(draft.entityId, content);
@@ -92,7 +129,9 @@ export class AiContentService {
         module: 'ai',
         oldValues: isMeta
           ? { [draft.contentType]: before?.[draft.contentType === 'meta_title' ? 'metaTitle' : 'metaDescription'] ?? null }
-          : null,
+          : previous !== undefined
+            ? { [draft.contentType]: previous }
+            : null,
         newValues: {
           [draft.contentType]: content,
           draftId: id,
@@ -103,6 +142,23 @@ export class AiContentService {
     );
 
     return row ?? draft;
+  }
+
+  private async previousValue(productId: string, contentType: string): Promise<unknown> {
+    if (contentType === 'name' || contentType === 'short_description' || contentType === 'description') {
+      const [p] = await this.repo.findProducts([productId]);
+      if (!p) throw new NotFoundException('Product not found or deleted');
+      return contentType === 'name' ? p.name : contentType === 'short_description' ? p.shortDescription : p.description;
+    }
+    if (contentType === 'focus_keyword') {
+      const seo = await this.pim.seo(productId);
+      return (seo as { focusKeyword?: string | null } | null)?.focusKeyword ?? null;
+    }
+    if (contentType === 'key_features' || contentType === 'faqs') {
+      const rows = await this.pim.content(productId);
+      return rows.find((r) => r.section === contentType && r.locale === 'en')?.items ?? null;
+    }
+    return undefined;
   }
 
   async reject(id: string, adminUserId?: string, reason?: string) {

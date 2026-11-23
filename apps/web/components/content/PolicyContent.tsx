@@ -20,7 +20,7 @@ export async function generatePolicyMetadata(
     const policy = res.data;
     if (!policy) return { title: fallbackTitle };
     const title = policy.title ?? fallbackTitle;
-    const body = ((policy as { content?: string | null }).content ?? '').replace(/<[^>]+>/g, ' ').replace(/s+/g, ' ').trim();
+    const body = ((policy as { content?: string | null }).content ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     return buildMetadata(
       {
         pageType: 'policy',

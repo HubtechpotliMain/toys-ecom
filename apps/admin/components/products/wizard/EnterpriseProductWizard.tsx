@@ -18,6 +18,7 @@ import { normalizeStringArray } from '@/lib/normalize-string-array';
 import { queryKeys } from '@/lib/query-keys';import { getQueryClient } from '@/lib/query-client';
 import type { DynamicFormSchema, ProductIntelligence, ProductPreviewResponse, ProductTemplate } from '@repo/types';
 import {
+  REVIEWABLE_AI_ACTIONS,
   WIZARD_STEPS,
   nextStepId,
   prevStepId,
@@ -1316,16 +1317,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     }
     setError(null);
 
-    if (actionId === 'generate_complete' || (actionId !== 'alt_text' && actionId !== 'seo' && actionId !== 'improve_seo')) {
-      try {
-        await productCompleteAi.startProductComplete();
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') {
-          setSuccess('AI generation cancelled');
-        } else {
-          setError(msg(e, 'AI action failed. Retry'));
-        }
-      }
+    if (!REVIEWABLE_AI_ACTIONS.has(actionId)) {
+      // The full content job publishes unreviewed text and replaces specifications;
+      // it is switched off (see AI_ACTIONS_BY_STEP in wizard-config.ts).
+      setError('AI content generation is switched off here because it publishes without review. Use Generate SEO, or the AI drafts review queue.');
       return;
     }
 
@@ -2817,15 +2812,6 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
                       <CardTitle className="text-lg">Content</CardTitle>
                       <p className="text-sm text-muted-foreground">One decision: why should customers buy it?</p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!productId || aiBusy || !aiProviderReady}
-                      onClick={() => void onAiAction('generate_complete')}
-                    >
-                      {aiBusy ? productCompleteAi.stageLabel : 'Generate All Content'}
-                    </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">

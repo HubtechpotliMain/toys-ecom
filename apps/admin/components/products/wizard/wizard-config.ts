@@ -87,23 +87,27 @@ export const WIZARD_STEP_ETA_MIN: Record<WizardStepId, number> = {
 
 export const WIZARD_NAV_GROUP = 'Product';
 
-/** AI assistant actions available per step */
+/**
+ * AI assistant actions available per step.
+ *
+ * Content, specification, attribute and title actions were removed on
+ * 23 Nov 2026 (codebase audit). Every one of them ran the same
+ * "generate complete" job, which wrote straight to the live product with no
+ * review, replaced the whole specification table and could invent safety or
+ * warranty text. The server refuses that job unless
+ * AI_PRODUCT_COMPLETE_LIVE_WRITES=true. SEO and alt text fill the form for
+ * review before save, so they stay.
+ */
 export const AI_ACTIONS_BY_STEP: Partial<Record<WizardStepId, Array<{ id: string; label: string }>>> = {
   media: [{ id: 'alt_text', label: 'Generate Alt Text' }],
-  content: [
-    { id: 'generate_complete', label: 'Generate All Content' },
-    { id: 'description', label: 'Generate Description' },
-    { id: 'highlights', label: 'Generate Highlights' },
-    { id: 'faqs', label: 'Generate FAQ' },
-  ],
-  specifications: [{ id: 'specs', label: 'Suggest Specs' }],
   seo: [
     { id: 'seo', label: 'Generate All SEO' },
     { id: 'improve_seo', label: 'Improve SEO' },
   ],
-  attributes: [{ id: 'suggest_attributes', label: 'Suggest Attributes' }],
-  basic: [{ id: 'improve_title', label: 'Improve Title' }],
 };
+
+/** Wizard AI actions that only fill the form or media for review (never a live write of content). */
+export const REVIEWABLE_AI_ACTIONS = new Set(['alt_text', 'seo', 'improve_seo']);
 
 export function stepsForMode(hasProductId: boolean): WizardStepId[] {
   if (hasProductId) return WIZARD_STEPS.filter((s) => s !== 'template');

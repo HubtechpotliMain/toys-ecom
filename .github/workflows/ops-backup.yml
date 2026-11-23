@@ -1,16 +1,28 @@
 name: Ops Backup
 
+# Daily logical backup of the production database.
+#
+# Until 23 Nov 2026 this workflow was green while backing up nothing: the dump
+# step was skipped whenever the DATABASE_URL secret was missing, which it was.
+# It now fails loudly instead, so a red run means there is no fresh backup.
+#
+# Repository secrets:
+#   DATABASE_URL          required. Read-only role is enough (pg_dump only reads).
+#   BACKUP_AGE_RECIPIENT  recommended. An age public key (age1...). When set the
+#                         dump is encrypted before it leaves the runner; keep the
+#                         matching private key offline.
+#   BACKUP_R2_BUCKET, BACKUP_R2_ENDPOINT, BACKUP_R2_ACCESS_KEY_ID,
+#   BACKUP_R2_SECRET_ACCESS_KEY
+#                         optional. When all are set the (encrypted) dump is also
+#                         copied to Cloudflare R2, which outlives the 14-day
+#                         artifact retention.
+#   OPS_API_URL           optional. Records the backup in the admin ops panel.
+
 on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
-      backup_type:
-        description: Backup type
-        required: true
-        default: database
-        type: choice
-        options: [database, media, config, full]
       environment:
         description: Environment label
         required: true
@@ -18,68 +30,116 @@ on:
         type: choice
         options: [staging, production]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-backup
+  cancel-in-progress: false
+
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       OPS_API_URL: ${{ secrets.OPS_API_URL }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      BACKUP_TYPE: ${{ github.event.inputs.backup_type || 'database' }}
+      AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+      R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+      R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
       BACKUP_ENV: ${{ github.event.inputs.environment || 'production' }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - name: Require the database secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL secret is not set, so no backup can be taken."
+            exit 1
+          fi
+          if [ -z "$AGE_RECIPIENT" ]; then
+            echo "::warning::BACKUP_AGE_RECIPIENT is not set; the dump will be stored unencrypted."
+          fi
 
       - name: Start backup record
         if: env.OPS_API_URL != ''
-        run: |
-          curl -sS -X POST "${OPS_API_URL}/ops/ci/backup" \
-            -H 'Content-Type: application/json' \
-            -d "{\"backupType\":\"${BACKUP_TYPE}\",\"environment\":\"${BACKUP_ENV}\",\"schedule\":\"daily\"}" \
-            | tee backup-start.json
-          echo "BACKUP_ID=$(node -pe 'JSON.parse(require(\"fs\").readFileSync(\"backup-start.json\",\"utf8\")).id||\"\"')" >> "$GITHUB_ENV"
         continue-on-error: true
+        run: |
+          curl -sS -f -X POST "${OPS_API_URL}/ops/ci/backup" \
+            -H 'Content-Type: application/json' \
+            -d "{\"backupType\":\"database\",\"environment\":\"${BACKUP_ENV}\",\"schedule\":\"daily\"}" \
+            | tee backup-start.json
+          echo "BACKUP_ID=$(node -pe 'JSON.parse(require("fs").readFileSync("backup-start.json","utf8")).id||""')" >> "$GITHUB_ENV"
+
+      - name: Install the newest PostgreSQL client
+        # pg_dump refuses to dump a server newer than itself, and the Ubuntu
+        # package lags. The PGDG repository's client can dump any older server.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client age
+          pg_dump --version
 
       - name: Database dump
-        if: env.DATABASE_URL != ''
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
           mkdir -p artifacts/backups
-          OUT="artifacts/backups/db-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
-          pg_dump "$DATABASE_URL" | gzip -c > "$OUT"
-          echo "BACKUP_FILE=$OUT" >> "$GITHUB_ENV"
-          echo "BACKUP_SIZE=$(wc -c < "$OUT")" >> "$GITHUB_ENV"
-          echo "BACKUP_SHA=$(sha256sum "$OUT" | awk '{print $1}')" >> "$GITHUB_ENV"
+          OUT="artifacts/backups/db-${BACKUP_ENV}-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          # Custom format is compressed and restorable table by table with pg_restore.
+          pg_dump --format=custom --compress=9 --no-owner --no-privileges --file="$OUT" "$DATABASE_URL"
+          echo "DUMP_FILE=$OUT" >> "$GITHUB_ENV"
 
-      - name: Verify gzip integrity
-        if: env.BACKUP_FILE != ''
-        run: gzip -t "$BACKUP_FILE" && echo "gzip ok"
+      - name: Verify the dump is restorable
+        run: |
+          pg_restore --list "$DUMP_FILE" > toc.txt
+          TABLES=$(grep -c ' TABLE DATA ' toc.txt || true)
+          echo "Dump contains data for $TABLES tables"
+          # Production has 300+ tables; far fewer means the dump is not a real backup.
+          if [ "$TABLES" -lt 100 ]; then
+            echo "::error::Dump has data for only $TABLES tables"
+            exit 1
+          fi
+          echo "BACKUP_TABLES=$TABLES" >> "$GITHUB_ENV"
+
+      - name: Encrypt
+        if: env.AGE_RECIPIENT != ''
+        run: |
+          age --encrypt --recipient "$AGE_RECIPIENT" --output "$DUMP_FILE.age" "$DUMP_FILE"
+          rm -f "$DUMP_FILE"
+          echo "DUMP_FILE=$DUMP_FILE.age" >> "$GITHUB_ENV"
+
+      - name: Checksum
+        run: |
+          echo "BACKUP_SIZE=$(wc -c < "$DUMP_FILE")" >> "$GITHUB_ENV"
+          echo "BACKUP_SHA=$(sha256sum "$DUMP_FILE" | awk '{print $1}')" >> "$GITHUB_ENV"
 
       - name: Upload artifact
-        if: env.BACKUP_FILE != ''
         uses: actions/upload-artifact@v4
         with:
           name: db-backup-${{ github.run_id }}
           path: artifacts/backups
           retention-days: 14
+          if-no-files-found: error
+
+      - name: Copy to R2
+        if: env.R2_BUCKET != '' && env.R2_ENDPOINT != '' && env.AWS_ACCESS_KEY_ID != ''
+        run: |
+          aws s3 cp "$DUMP_FILE" "s3://${R2_BUCKET}/db-backups/$(basename "$DUMP_FILE")" \
+            --endpoint-url "$R2_ENDPOINT"
 
       - name: Complete backup record
         if: always() && env.BACKUP_ID != '' && env.OPS_API_URL != ''
+        continue-on-error: true
         run: |
           if [ "${{ job.status }}" = "success" ]; then STATUS=success; VERIFIED=true; else STATUS=failed; VERIFIED=false; fi
-          curl -sS -X POST "${OPS_API_URL}/ops/ci/backup" \
+          curl -sS -f -X POST "${OPS_API_URL}/ops/ci/backup" \
             -H 'Content-Type: application/json' \
             -d "{\"backupId\":\"${BACKUP_ID}\",\"backupType\":\"database\",\"environment\":\"${BACKUP_ENV}\",\"status\":\"${STATUS}\",\"sizeBytes\":${BACKUP_SIZE:-0},\"checksum\":\"${BACKUP_SHA:-}\",\"verified\":${VERIFIED},\"storageUri\":\"artifact://db-backup-${{ github.run_id }}\"}"
 
       - name: Alert on failure
         if: failure() && env.OPS_API_URL != ''
+        continue-on-error: true
         run: |
           curl -sS -X POST "${OPS_API_URL}/ops/ci/alert" \
             -H 'Content-Type: application/json' \

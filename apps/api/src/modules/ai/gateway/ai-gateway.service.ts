@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'crypto';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, Logger, Optional } from '@nestjs/common';
 import { AppConfigService } from '../../../config/config.service';
 import { RedisService } from '../../../redis/redis.module';
 import { AiPlatformRepository } from '../ai-platform.repository';
@@ -25,6 +25,7 @@ import { resolveGeminiTier } from '../config/model-router';
 import { parseAiJson } from './parse-ai-json';
 import { backoffDelayMs, classifyAiError } from '../providers/failover.utils';
 import { AiCircuitBreaker } from './ai-circuit-breaker';
+import { ClaudeGatewayRoute } from '../claude/claude-gateway-route';
 
 @Injectable()
 export class AiGatewayService {
@@ -42,8 +43,35 @@ export class AiGatewayService {
     private readonly providers: ProviderManagerService,
     private readonly repo: AiPlatformRepository,
     private readonly redis: RedisService,
+    @Optional() private readonly claudeRoute?: ClaudeGatewayRoute,
   ) {
     this.concurrencyGate = new AiConcurrencyGate(this.config.ai.maxConcurrent);
+  }
+
+  /**
+   * Admin SEO requests go to Claude when it is enabled. If Claude refuses,
+   * errors, or the spend cap is reached, the request continues down the normal
+   * OpenAI/Gemini chain so the admin is never left without an answer.
+   */
+  private async tryClaude(
+    request: AiGatewayRequest,
+    prepared: PreparedAiRequest,
+  ): Promise<AiCompletionResult | null> {
+    if (!this.claudeRoute?.handles(request, prepared)) return null;
+    try {
+      return await this.claudeRoute.complete(request, prepared);
+    } catch (err) {
+      this.logger.warn(
+        JSON.stringify({
+          msg: 'ai.claude_route_fallback',
+          module: request.module,
+          feature: request.feature,
+          status: err instanceof HttpException ? err.getStatus() : undefined,
+          error: err instanceof Error ? err.message.slice(0, 300) : String(err),
+        }),
+      );
+      return null;
+    }
   }
 
   async complete(request: AiGatewayRequest): Promise<AiGatewayResult> {
@@ -72,6 +100,11 @@ export class AiGatewayService {
         if (cached) {
           return this.finalizeCached(request, prepared, cached, started);
         }
+      }
+
+      const viaClaude = await this.tryClaude(request, prepared);
+      if (viaClaude) {
+        return this.finalizeSuccess(request, prepared, viaClaude, started, 0);
       }
 
       const disallowStub =

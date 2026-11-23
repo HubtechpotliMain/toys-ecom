@@ -959,7 +959,13 @@ export class CatalogService {
    * the caller and never enters this cache entry.
    */
   private async buildPublicPdp(slugOrId: string): Promise<PublicPdpPayload> {
-    const view = await this.productView.assembleBySlugOrId(slugOrId, { includeCost: false });
+    // publicOnly: a draft or deactivated product is a 404 here, as it already is
+    // in the listing. Before 23 Nov 2026 any product, unreviewed drafts included,
+    // was readable by slug or id.
+    const view = await this.productView.assembleBySlugOrId(slugOrId, {
+      includeCost: false,
+      publicOnly: true,
+    });
     const productId = view.id;
     const pdp: PDPView = toPDPView(view);
 

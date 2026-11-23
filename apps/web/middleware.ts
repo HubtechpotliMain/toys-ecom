@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { safeRedirectPath } from './lib/safe-redirect';
 
 const GUEST_ID_COOKIE = 'guest_id';
 const ACCESS_COOKIE = 'access_token';
@@ -199,7 +200,7 @@ export async function middleware(request: NextRequest) {
 
   // If already logged in, redirect away from auth pages
   if ((pathname === '/login' || pathname === '/register') && hasToken) {
-    const redirectUrl = request.nextUrl.searchParams.get('redirect') || '/account';
+    const redirectUrl = safeRedirectPath(request.nextUrl.searchParams.get('redirect'));
     return NextResponse.redirect(new URL(redirectUrl, request.url));
   }
 

@@ -5,6 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModuleOptions, ThrottlerStorage } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AppConfigService } from '../../config/config.service';
+import { isProbePath } from './probe-paths';
 
 /**
  * Global rate limiter.
@@ -48,13 +49,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   protected override async shouldSkip(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request>();
     const path = req.path || req.url?.split('?')[0] || '';
-    if (
-      path.includes('/health') ||
-      path.includes('/ops/health') ||
-      path.includes('/ops/metrics')
-    ) {
-      return true;
-    }
+    if (isProbePath(path)) return true;
     if (this.isStorefrontRender(req)) return true;
     return super.shouldSkip(context);
   }

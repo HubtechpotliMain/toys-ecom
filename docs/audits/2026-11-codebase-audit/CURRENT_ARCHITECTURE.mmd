@@ -1,0 +1,74 @@
+%% Khilona Junction — current architecture as found in code, 22 Nov 2026.
+%% Dashed edges = fire-and-forget / best-effort. Red notes = defects found by this audit.
+flowchart LR
+  subgraph Clients
+    Shopper["Shopper browser / Googlebot"]
+    Staff[Admin staff browser]
+    MobileApp[apps/mobile Expo app]
+  end
+
+  subgraph Vercel["Vercel (region sin1)"]
+    Web["apps/web — Next.js 15 App Router<br/>ISR: home 60s, PDP 60s, category 300s<br/>middleware.ts, /api/proxy, /api/revalidate<br/>sitemap index + Merchant feed"]
+    Admin["apps/admin — Next.js admin<br/>EnterpriseProductWizard (3,632 lines)<br/>/ai, /bulk-ai-seo, /seo control center"]
+  end
+
+  subgraph Railway["Railway (Singapore)"]
+    API["apps/api — NestJS 10<br/>42 modules, global prefix /v1<br/>AppThrottlerGuard + DbRateLimitGuard"]
+    Worker["Worker service<br/>(same dist/main.js, QUEUE_ROLE)"]
+    PG[("PostgreSQL<br/>324 Drizzle tables<br/>run-migrate.cjs on every boot")]
+    Redis[("Redis<br/>BullMQ queues + catalog cache")]
+    Meili[("Meilisearch<br/>(rebuilt Oct 2026;<br/>Postgres fallback)")]
+  end
+
+  subgraph External
+    R2[("Cloudflare R2<br/>pub-*.r2.dev images")]
+    OpenAI["OpenAI Chat Completions<br/>OPENAI_MODEL default gpt-4o-mini"]
+    Gemini["Google Gemini<br/>3.5-flash / 3.6-flash / 3.5-flash-lite"]
+    ClaudeSlot["Anthropic Claude<br/>UnconfiguredProvider placeholder<br/>(provider-manager.service.ts:35)"]
+    Cashfree["Cashfree payments + webhooks"]
+    Shiprocket["Shiprocket / Amazon shipping"]
+    Resend["Resend email / SMS / push"]
+    GTM["GTM + GA4 + Meta pixel<br/>(after consent)"]
+    Sentry["Sentry<br/>(when SENTRY_DSN set)"]
+  end
+
+  Shopper --> Web
+  Staff --> Admin
+  MobileApp --> API
+  Web -- "server fetch + X-Storefront-Render-Key" --> API
+  Web -- "browser calls via /api/proxy" --> API
+  Admin --> API
+  API --> PG
+  API --> Redis
+  Worker --> PG
+  Worker --> Redis
+  API -.-> Meili
+  Worker -.-> Meili
+  API --> R2
+  Web --> R2
+
+  subgraph AIGateway["apps/api/src/modules/ai"]
+    Facades["Facades: SeoAiService, ProductCompleteService,<br/>ProductAiService, ImageAiService, Marketing, Translation,<br/>customer AI (gift finder, assistant, NL search)"]
+    Gateway["AiGatewayService<br/>prompt resolve (DB) → cache → failover<br/>→ parseAiJson → ai_request_logs"]
+    PM["ProviderManagerService<br/>buildProviderOrder + circuit breaker"]
+    Jobs["AiJobService<br/>BullMQ 'ai' / in-process fallback<br/>ai_jobs table"]
+  end
+  API --- Facades
+  Facades --> Gateway --> PM
+  Facades --> Jobs --> Gateway
+  PM --> OpenAI
+  PM --> Gemini
+  PM -. "not implemented" .-> ClaudeSlot
+
+  API --> Cashfree
+  Cashfree -- webhook --> API
+  API --> Shiprocket
+  API --> Resend
+  Web -.-> GTM
+  API -.-> Sentry
+  Web -.-> Sentry
+
+  API -. "revalidateStorefrontTags<br/>(taxonomy + CMS only — never products)" .-> Web
+
+  classDef defect fill:#fde2e2,stroke:#c0392b,color:#000;
+  class ClaudeSlot defect;

@@ -17,6 +17,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { useQueryClient } from '@tanstack/react-query';
 import { sendOtpAction, verifyLoginOtpAction } from '@/app/actions/auth';
 import { clientAuth } from '@/lib/auth-client';
+import { safeRedirectPath } from '@/lib/safe-redirect';
 import { OtpField } from '@/components/auth/OtpField';
 
 const phoneSchema = z.object({
@@ -29,8 +30,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const rawRedirect = searchParams.get('redirect') ?? '/account';
-  const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/account';
+  const redirect = safeRedirectPath(searchParams.get('redirect'));
 
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');

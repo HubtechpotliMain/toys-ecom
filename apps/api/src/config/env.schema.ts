@@ -110,6 +110,22 @@ export const envSchema = z.object({
   GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.5-flash-lite'),
   AI_DEFAULT_PROVIDER: z.enum(['openai', 'gemini', 'claude', 'deepseek', 'openrouter', 'stub']).default('openai'),
   AI_ENABLED: z.string().optional(),
+  /**
+   * The wizard's "Generate All Content / Description / Highlights / FAQ / Specs /
+   * Attributes / Title" job writes straight to the live product with no review
+   * and replaces the whole specification table. Off unless set to true.
+   */
+  AI_PRODUCT_COMPLETE_LIVE_WRITES: z.string().optional(),
+  /** Anthropic API key. Claude is used only when this is set AND AI_CLAUDE_ENABLED=true. */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  AI_CLAUDE_ENABLED: z.string().optional(),
+  /** Writes product content packs (titles, descriptions, FAQs). */
+  CLAUDE_CONTENT_MODEL: z.string().default('claude-opus-5-5'),
+  /** Image description / alt text, and the fact-check pass. */
+  CLAUDE_VISION_MODEL: z.string().default('claude-sonnet-5-5'),
+  CLAUDE_JUDGE_MODEL: z.string().default('claude-sonnet-5-5'),
+  /** Hard cap on recorded Claude spend in USD; requests are refused once it is reached. */
+  AI_CLAUDE_BUDGET_USD: z.coerce.number().min(0).max(10000).default(90),
   /** none|low|medium|high|xhigh|max — only sent to non-legacy OpenAI models. */
   OPENAI_REASONING_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('none'),
   AI_ALLOW_STUB: z.string().optional(),

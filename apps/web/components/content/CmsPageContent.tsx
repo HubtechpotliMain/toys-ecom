@@ -36,7 +36,7 @@ export function cmsExcerpt(page: { content?: string | null; blocks?: Array<{ pro
     .map((b) => [b.props?.subtitle, b.props?.text, b.props?.html, b.props?.body].filter((v) => typeof v === 'string').join(' '))
     .join(' ');
   const raw = `${fromBlocks} ${page.content ?? ''}`;
-  return raw.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/s+/g, ' ').trim().slice(0, 300);
+  return raw.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
 export async function generateCmsMetadata(slug: string, fallbackTitle: string): Promise<Metadata> {

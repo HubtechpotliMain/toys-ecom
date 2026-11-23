@@ -48,7 +48,15 @@ export class ProductViewAssembler {
     return this.drizzle.db;
   }
 
-  async assembleBySlugOrId(slugOrId: string, opts?: { includeCost?: boolean }): Promise<ProductView> {
+  /**
+   * `publicOnly` is for storefront reads: an inactive (draft, unpublished or
+   * hidden) product is reported as not found, the same rule the public listing
+   * applies. Admin reads leave it off so the wizard and preview still load drafts.
+   */
+  async assembleBySlugOrId(
+    slugOrId: string,
+    opts?: { includeCost?: boolean; publicOnly?: boolean },
+  ): Promise<ProductView> {
     // One round-trip, not two. This used to query by slug and then, on a miss,
     // query again by id — so every id-based lookup (admin preview, related
     // products) paid a guaranteed wasted round-trip before it started.
@@ -67,6 +75,7 @@ export class ProductViewAssembler {
             ? or(eq(products.slug, slugOrId), eq(products.id, slugOrId))
             : sql`lower(${products.slug}) = lower(${slugOrId})`,
           isNull(products.deletedAt),
+          opts?.publicOnly ? eq(products.isActive, true) : undefined,
         ),
       )
       .limit(1);

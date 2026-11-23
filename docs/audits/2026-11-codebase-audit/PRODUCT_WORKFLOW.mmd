@@ -1,0 +1,37 @@
+%% Khilona Junction — product upload and SEO generation data flow.
+%% What the code does today (22 Nov 2026). Red nodes = defects found by this audit.
+%% The proposed event-driven pipeline is drawn in AUTOMATION_ROADMAP.md.
+flowchart TD
+  A1["Admin: EnterpriseProductWizard.createProduct"] --> A2["POST /v1/admin/plm/products<br/>PlmController.createDraftProduct"]
+  A2 --> A3["PlmService.createDraftProduct<br/>sanitizeWizardProductData<br/>assertSubcategoryBelongsToCategory<br/>slugify / reuseOwnDraftBySlug"]
+  A3 --> A4[("PlmRepository.createDraftProductAtomic [TX]<br/>products + default variant (slug-DEFAULT)<br/>+ inventory + product_drafts")]
+  A4 -.-> A5["CatalogService.notifyProductCreated<br/>cache invalidate + search upsert (fire-and-forget)"]
+
+  A1 --> B1["Wizard step saves (6+ separate HTTP calls)<br/>PATCH admin/plm/products/:id/step/:step<br/>PUT admin/pim/products/:id/{seo,content,specifications,media,...}"]
+  B1 --> B2["PimService.* → PimRepository<br/>replaceMedia / replaceSpecifications = DELETE then INSERT, no TX"]
+  B2 --> B3["PimDualWriteService<br/>product_seo → products.meta_*<br/>product_content → products.pdp_content"]
+  B2 -.-> B4["ProductLifecycleEvents.emit<br/>catalog cache clear + search sync<br/>(no storefront revalidation)"]
+
+  B1 --> M1["Media: POST admin/media/upload or presign→commit"]
+  M1 --> M2[("R2 uploads/…")]
+  M1 -.-> M3["media-process queue → sharp<br/>phash, webp/avif 1280, thumbnails<br/>(errors swallowed, no retry)"]
+
+  B1 --> AI0{"Staff clicks an AI button?<br/>(the only trigger — nothing automatic)"}
+  AI0 -- "Generate All SEO" --> AI1["POST admin/ai/services/seo/product-meta<br/>SeoAiService.generateProductMeta"]
+  AI1 --> AI2[("ai_generated_content DRAFT")]
+  AI2 --> AI3["Human approve → AiContentService.approve → PimService.upsertSeo"]
+  AI0 -- "Generate content / FAQ / specs / title<br/>(all run the same job)" --> AI4["POST admin/ai/services/product/generate-complete?mode=sync<br/>ProductCompleteService.generateComplete"]
+  AI4 --> AI5["AiGatewayService → OpenAI or Gemini<br/>parseAiJson (no schema validation)"]
+  AI5 --> AI6[("WRITES LIVE, no review:<br/>product_content sections, specifications (replace),<br/>product_seo incl. nulls, search meta, empty alt text")]
+  AI0 -- "Alt text" --> AI7["ImageAiService.generateProductAlt (vision)<br/>wizard then overwrites ALL alts via setImages"]
+
+  B1 --> P1["submitForApproval (quality ≥ 60%) → approve"]
+  P1 --> P2["ProductPublishingService.validatePublish<br/>ProductQualityService.evaluate + ProductValidationService.validate<br/>thresholds 90 completeness / 85 score"]
+  P2 --> P3["publishNow (sequential, no TX)<br/>status=published, isActive=true, version snapshot"]
+
+  P3 --> S1["GET /v1/products/:slugOrId (CDN s-maxage 300)<br/>CatalogService.getProduct → cache 60s → buildPublicPdp<br/>⚠ no is_active / status filter"]
+  S1 --> S2["apps/web /products/[slug]<br/>fetch revalidate 300 + ISR 60<br/>JSON-LD Product, Breadcrumb, FAQPage"]
+  S2 --> S3["Shopper / Googlebot"]
+
+  classDef risk fill:#fde2e2,stroke:#c0392b,color:#000;
+  class AI6,B2,S1,AI7 risk;

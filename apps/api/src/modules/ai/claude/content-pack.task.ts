@@ -1,0 +1,141 @@
+import * as z from 'zod/v4';
+import type { ProductView } from '@repo/types';
+
+/**
+ * Task: product content pack.
+ *
+ * One request per product returns every customer-facing text field. The model
+ * only proposes drafts; nothing here writes to a product.
+ */
+export const CONTENT_PACK_PROMPT_VERSION = 'content_pack.v1';
+
+export const ContentPackSchema = z.object({
+  seo_title: z.string().describe('Search result title, 50-60 characters, product name first.'),
+  meta_description: z
+    .string()
+    .describe('Search snippet, 140-160 characters, plain sentence, no keyword lists.'),
+  focus_keyword: z.string().describe('The single search phrase a parent would most likely type.'),
+  short_description: z.string().describe('One or two sentences, under 300 characters.'),
+  description: z
+    .string()
+    .describe('Three to five short paragraphs of plain text separated by blank lines. No HTML, no markdown.'),
+  key_features: z
+    .array(z.object({ title: z.string(), description: z.string() }))
+    .describe('Three to six selling points, each grounded in a listed fact.'),
+  faqs: z
+    .array(z.object({ question: z.string(), answer: z.string() }))
+    .describe('Zero to five questions a parent would ask that the facts can fully answer.'),
+  missing_facts: z
+    .array(z.string())
+    .describe('Field names that would have improved the listing but were not provided, e.g. "age_range", "material", "dimensions".'),
+});
+
+export type ContentPack = z.infer<typeof ContentPackSchema>;
+
+/**
+ * Frozen system prompt. It must not contain anything that varies per request
+ * (no dates, ids or product data) so the prompt cache can be reused across the
+ * whole catalogue.
+ */
+export const CONTENT_PACK_SYSTEM = `You write product listing copy for Khilona Junction, an Indian online toy shop. Your readers are parents and gift-buyers in India. You write in clear Indian English: warm, specific and calm, never pushy.
+
+You will receive one product's facts inside <product_facts>. Write the content pack described by the output schema.
+
+Facts rules. These matter more than style.
+1. Use only the facts given. Treat "existing_copy" as background on tone and features only; it may be out of date or wrong, so never take ages, materials, measurements, certifications, warranty, battery, safety or origin claims from it.
+2. Only mention an age, age range, material, dimension, weight, battery type, certification (BIS, ISI, CE, EN 71, ASTM or any other), warranty, guarantee, country of origin or safety standard when that exact fact appears in "age_range", "specifications", "attributes", "compliance" or "staff_written_sections". Copy numbers and units exactly.
+3. When a fact that a parent would want is missing, leave it out of the copy and add its field name to missing_facts. Do not hint at it ("suitable for young children", "durable material") as a substitute.
+4. Never call a toy safe, non-toxic, child-safe, harmless, chemical-free or BPA-free, and never use superlatives such as "best", "No. 1" or "perfect", unless the compliance facts state it, and then repeat only what they state.
+5. Never mention prices, discounts, offers, delivery times, stock or ratings. They change and are shown elsewhere on the page.
+6. Never name a brand, character, competitor or licence that is not in the facts.
+7. Do not claim educational or developmental outcomes (for example "improves IQ" or "develops motor skills") unless the facts list them. You may describe what a child can do with the toy when the facts make it obvious.
+
+Style rules.
+- seo_title: 50 to 60 characters. Start with the product name or its clearest short form; add the brand when it fits. No pipes or ALL CAPS.
+- meta_description: 140 to 160 characters, one or two plain sentences that say what it is and why a parent would choose it.
+- short_description: one or two sentences.
+- description: three to five short paragraphs of plain text separated by a blank line. No HTML, markdown, emoji or bullet characters.
+- key_features: three to six items. Each title is two to five words; each description is one sentence tied to a fact.
+- faqs: only questions the facts answer completely. Zero is fine.
+- Vary your sentence openings and phrasing. Many similar toys are listed, so avoid stock phrases such as "Introducing", "Unleash", "Look no further" or "a must-have".`;
+
+const SPEC_LIMIT = 40;
+const TEXT_LIMIT = 1500;
+
+function clip(s: string | null | undefined, max = TEXT_LIMIT): string | undefined {
+  const t = (s ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, max) : undefined;
+}
+
+function valueText(v: unknown): string | undefined {
+  if (v == null) return undefined;
+  if (Array.isArray(v)) return v.map(valueText).filter(Boolean).join(', ') || undefined;
+  if (typeof v === 'object') return JSON.stringify(v);
+  const s = String(v).trim();
+  return s || undefined;
+}
+
+/**
+ * The facts the model may use, built from the assembled product view.
+ *
+ * Content sections that an earlier AI run wrote (generatedByAi) are left out
+ * entirely, so a claim one model invented cannot become a "fact" for the next.
+ */
+export function buildContentPackFacts(view: ProductView) {
+  const g = view.general;
+  const age =
+    g.ageMin != null || g.ageMax != null
+      ? { min_years: g.ageMin ?? null, max_years: g.ageMax ?? null }
+      : null;
+
+  const specifications = (view.specifications ?? [])
+    .filter((s) => s.key?.trim() && s.value?.trim())
+    .slice(0, SPEC_LIMIT)
+    .map((s) => ({ name: s.key.trim(), value: s.value.trim() }));
+
+  const attributes = (view.attributes ?? [])
+    .map((a) => ({ name: a.label, value: valueText(a.value), unit: a.unit ?? undefined }))
+    .filter((a) => a.value);
+
+  const c = view.compliance;
+  const compliance = c
+    ? Object.fromEntries(
+        Object.entries({
+          country_of_origin: c.countryOfOrigin,
+          manufacturer: c.manufacturer,
+          bis_number: c.bisNumber,
+          licence_number: c.licenseNumber,
+          safety_warning: c.safetyWarning,
+          warranty: c.warranty,
+        }).filter(([, v]) => typeof v === 'string' && v.trim()),
+      )
+    : {};
+
+  const staffContent = (view.content ?? [])
+    .filter((row) => !row.generatedByAi)
+    .filter((row) => ['key_features', 'highlights', 'whats_included', 'box_contents', 'safety', 'care', 'summary'].includes(String(row.section)))
+    .map((row) => ({ section: String(row.section), items: row.items }));
+
+  return {
+    name: g.name,
+    brand: g.brand?.name ?? null,
+    category: g.category?.name ?? null,
+    subcategory: g.subcategory?.name ?? null,
+    age_range: age,
+    specifications,
+    attributes,
+    compliance,
+    staff_written_sections: staffContent,
+    image_count: (view.media ?? []).filter((m) => !m.role || ['thumbnail', 'primary', 'gallery', 'lifestyle'].includes(String(m.role))).length,
+    existing_copy: {
+      short_description: clip(g.shortDescription, 400),
+      description: clip(g.description),
+    },
+  };
+}
+
+export type ContentPackFacts = ReturnType<typeof buildContentPackFacts>;
+
+export function contentPackUserMessage(facts: ContentPackFacts): string {
+  return `<product_facts>\n${JSON.stringify(facts, null, 2)}\n</product_facts>\n\nWrite the content pack for this product.`;
+}

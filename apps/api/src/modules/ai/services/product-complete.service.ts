@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { AppConfigService } from '../../../config/config.service';
 import { productWriterPrompt } from '../prompts/templates/pim-prompts';
 import { AiRepository } from '../ai.repository';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
@@ -54,6 +61,7 @@ export class ProductCompleteService {
     private readonly content: AiContentService,
     private readonly imageAi: ImageAiService,
     private readonly providers: ProviderManagerService,
+    private readonly config: AppConfigService,
   ) {}
 
   async generateComplete(
@@ -61,6 +69,17 @@ export class ProductCompleteService {
     adminUserId: string,
     opts?: { onStage?: (stage: 'generating_content' | 'generating_seo' | 'generating_faqs' | 'saving') => Promise<void> },
   ) {
+    // Switched off on 23 Nov 2026 (codebase audit). This job writes straight to
+    // the live product with no review: it replaces every specification row,
+    // nulls SEO fields the model left out, and its prompt asks for safety,
+    // warranty and specification text with no rule against inventing it.
+    // Reviewed drafts (the SEO review queue and the Claude content pack) are the
+    // supported path; AI_PRODUCT_COMPLETE_LIVE_WRITES=true restores the old job.
+    if (!this.config.ai.productCompleteLiveWrites) {
+      throw new ForbiddenException(
+        'AI "Generate All Content" is switched off because it publishes unreviewed text and specifications. Use Generate SEO, or the AI content drafts for review.',
+      );
+    }
     const onStage = opts?.onStage ?? (async () => undefined);
     if (!this.providers.hasLiveProvider()) {
       throw new BadRequestException(
