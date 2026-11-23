@@ -1,11 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AccountDashboard, CustomerPreferences } from '@repo/types';
+import { isUniqueViolation } from '@repo/database';
 import { UsersRepository } from './users.repository';
+import { toIndianE164 } from '../auth/helpers/phone-normalizer';
 import { OrdersRepository } from '../orders/orders.repository';
 import { WishlistRepository } from '../wishlist/wishlist.repository';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ReturnsRepository } from '../returns/returns.repository';
 import { SupportService } from '../support/support.service';
+
+const PHONE_IN_USE = { code: 'PHONE_IN_USE', message: 'This mobile number is already linked to another account.' };
 
 @Injectable()
 export class UsersService {
@@ -55,8 +59,53 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, data: { firstName?: string; lastName?: string; phone?: string; avatarUrl?: string }) {
-    const [updated] = await this.repo.updateProfile(userId, data);
+    let updated;
+    try {
+      [updated] = await this.repo.updateProfile(userId, await this.withNormalisedPhone(userId, data));
+    } catch (err) {
+      // Another request took the same number between the check and the write.
+      if (isUniqueViolation(err)) throw new ConflictException(PHONE_IN_USE);
+      throw err;
+    }
     return { id: updated!.id, firstName: updated!.firstName, lastName: updated!.lastName, phone: updated!.phone, avatarUrl: updated!.avatarUrl };
+  }
+
+  /**
+   * The phone half of PATCH /users/me. The web and app forms send whatever was
+   * typed, and this path used to store it verbatim — it is where every
+   * `9876543210`, `09876543210` and `+91 98765 43210` in `users.phone` came
+   * from. Stores E.164 or nothing, and refuses a number another live account
+   * already holds in any spelling.
+   */
+  private async withNormalisedPhone(userId: string, data: { firstName?: string; lastName?: string; phone?: string; avatarUrl?: string }) {
+    if (data.phone === undefined) return data;
+    const { phone, ...rest } = data;
+    const [current] = await this.repo.findById(userId);
+    if (!current) throw new NotFoundException('User not found');
+
+    if (!phone.trim()) {
+      // The web form submits '' for an account with no phone; that used to be
+      // stored as '', which the unique index lets exactly one account hold.
+      if (!current.phone) return rest;
+      if (!current.email) {
+        throw new BadRequestException({ code: 'PHONE_REQUIRED', message: 'Your mobile number is how you sign in, so it cannot be removed.' });
+      }
+      return { ...rest, phone: null, phoneVerifiedAt: null };
+    }
+
+    const e164 = toIndianE164(phone);
+    if (!e164) {
+      throw new BadRequestException({ code: 'PHONE_INVALID', message: 'Please enter a valid 10-digit Indian mobile number.' });
+    }
+    // Same number, perhaps stored in a legacy spelling. Leave the stored value
+    // alone: rewriting it could collide with a duplicate account that holds
+    // the E.164 spelling, and those are the owner's to resolve.
+    if (toIndianE164(current.phone) === e164) return rest;
+
+    const holders = await this.repo.findLiveUsersByPhone(e164);
+    if (holders.some((u) => u.id !== userId)) throw new ConflictException(PHONE_IN_USE);
+    // A number typed into a profile has not been verified by OTP.
+    return { ...rest, phone: e164, phoneVerifiedAt: null };
   }
 
   computeAccountCompletion(user: { firstName: string | null; lastName: string | null; phone: string | null; avatarUrl: string | null }, hasAddress: boolean) {

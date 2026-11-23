@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { addresses, createDatabase, customerPreferences, roles, users, userNotifications } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
+import { storedPhoneDigitForms } from '../auth/helpers/phone-normalizer';
 
 @Injectable()
 export class UsersRepository {
@@ -10,6 +11,36 @@ export class UsersRepository {
 
   findById(id: string) {
     return this.db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).limit(1);
+  }
+
+  /**
+   * Live accounts whose stored phone is this number in any spelling.
+   *
+   * The exact E.164 match uses the unique index and is what every account
+   * written since normalisation looks like, so it answers almost every call.
+   * Only when it misses does this scan for legacy spellings (`9876543210`,
+   * `09876543210`, `+91 98765 43210`), oldest account first — otherwise an OTP
+   * login as `+919876543210` would create a second account for a customer
+   * already stored as `9876543210`.
+   */
+  async findLiveUsersByPhone(e164: string) {
+    const exact = await this.db
+      .select()
+      .from(users)
+      .where(and(eq(users.phone, e164), isNull(users.deletedAt)))
+      .limit(1);
+    if (exact.length) return exact;
+    return this.db
+      .select()
+      .from(users)
+      .where(
+        and(
+          isNull(users.deletedAt),
+          isNotNull(users.phone),
+          inArray(sql`regexp_replace(${users.phone}, '[^0-9]', '', 'g')`, storedPhoneDigitForms(e164)),
+        ),
+      )
+      .orderBy(asc(users.createdAt));
   }
 
   findRole(id: string) {
