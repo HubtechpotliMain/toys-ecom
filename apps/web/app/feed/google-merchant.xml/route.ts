@@ -21,6 +21,7 @@ import { absoluteUrl } from '@/lib/format';
 import { API_MAX_PAGE_SIZE } from '@/lib/seo/sitemap';
 import { plainText } from '@/lib/json-ld';
 import { publishableBrandName } from '@/lib/brand';
+import { feedPrices } from '@/lib/seo/merchant-feed';
 import type { SearchView } from '@repo/types';
 
 export const revalidate = 3600;
@@ -49,22 +50,38 @@ function tidy(value: string): string {
 const DETAIL_CONCURRENCY = 8;
 const MAX_DESCRIPTION = 4900; // Merchant Center limit is 5,000 characters
 
+const MAX_ADDITIONAL_IMAGES = 10; // Merchant Center accepts up to 10
+
+interface FeedDetail {
+  description?: string;
+  /** Gallery images after the first, as the product page shows them. */
+  additionalImages: string[];
+}
+
 /**
- * The list payload has no description, so read it from the detail endpoint.
- * A failed lookup falls back to the name/brand template for that one product;
- * it never fails the feed.
+ * The list payload has no description and only one image, so both are read
+ * from the detail endpoint. A failed lookup falls back to the name/brand
+ * template for that one product; it never fails the feed.
  */
-async function loadDescriptions(slugs: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+async function loadDetails(slugs: string[]): Promise<Map<string, FeedDetail>> {
+  const out = new Map<string, FeedDetail>();
   let next = 0;
   async function worker() {
     while (next < slugs.length) {
       const slug = slugs[next++]!;
       try {
         const res = await catalogApi.getProduct(slug);
-        const g = res.data?.product?.general;
+        const product = res.data?.product;
+        const g = product?.general;
         const text = plainText(g?.description || g?.shortDescription, MAX_DESCRIPTION);
-        if (text) out.set(slug, text);
+        const images = (product?.media ?? [])
+          .filter((m) => m.role !== 'video' && m.url)
+          .map((m) => resolveImage(m.url ?? null))
+          .filter((u): u is string => Boolean(u));
+        out.set(slug, {
+          ...(text ? { description: text } : {}),
+          additionalImages: [...new Set(images)].slice(1, 1 + MAX_ADDITIONAL_IMAGES),
+        });
       } catch {
         /* keep the template fallback */
       }
@@ -77,20 +94,21 @@ async function loadDescriptions(slugs: string[]): Promise<Map<string, string>> {
 function buildItem(
   p: SearchView,
   taxonomy: Record<string, string>,
-  descriptions: Map<string, string>,
+  details: Map<string, FeedDetail>,
 ): string | null {
-  const price = p.pricing?.sellingPrice;
-  if (!p.slug || price == null) return null;
+  const prices = feedPrices(p.pricing);
+  if (!p.slug || !prices) return null;
 
   const link = absoluteUrl(`/products/${p.slug}`);
   const image = resolveImage(p.thumbnailUrl);
   const title = tidy(p.name);
   const brand = publishableBrandName(p.brand?.name);
   const description =
-    descriptions.get(p.slug) ??
+    details.get(p.slug)?.description ??
     `${title}${brand ? ` by ${brand}` : ''} — available at Khilona Junction.`;
   const gtin = p.barcode && GTIN_PATTERN.test(p.barcode) ? p.barcode : null;
   const googleCategory = taxonomy[p.category.slug];
+  const additionalImages = (details.get(p.slug)?.additionalImages ?? []).filter((u) => u !== image);
 
   return `
     <item>
@@ -99,8 +117,10 @@ function buildItem(
       <description>${escapeXml(description)}</description>
       <link>${escapeXml(link)}</link>
       ${image ? `<g:image_link>${escapeXml(image)}</g:image_link>` : ''}
+      ${additionalImages.map((u) => `<g:additional_image_link>${escapeXml(u)}</g:additional_image_link>`).join('')}
       <g:availability>${p.inStock ? 'in stock' : 'out of stock'}</g:availability>
-      <g:price>${Number(price).toFixed(2)} INR</g:price>
+      <g:price>${prices.price}</g:price>
+      ${prices.salePrice ? `<g:sale_price>${prices.salePrice}</g:sale_price>` : ''}
       <g:condition>new</g:condition>
       ${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ''}
       ${gtin ? `<g:gtin>${escapeXml(gtin)}</g:gtin>` : ''}
@@ -139,9 +159,9 @@ export async function GET() {
     if (products.length < limit) break;
   }
 
-  const descriptions = await loadDescriptions(collected.map((p) => p.slug).filter(Boolean));
+  const details = await loadDetails(collected.map((p) => p.slug).filter(Boolean));
   for (const p of collected) {
-    const item = buildItem(p, taxonomy, descriptions);
+    const item = buildItem(p, taxonomy, details);
     if (item) items.push(item);
   }
 

@@ -5,7 +5,7 @@ import { DRIZZLE } from '../../../common/constants';
 import { AppConfigService } from '../../../config/config.service';
 
 export type FindingSeverity = 'critical' | 'warning' | 'info';
-export type FindingCategory = 'metadata' | 'content' | 'images' | 'ai' | 'jobs';
+export type FindingCategory = 'metadata' | 'content' | 'images' | 'facts' | 'categories' | 'ai' | 'jobs';
 
 export interface FindingSample {
   id?: string;
@@ -64,7 +64,34 @@ export interface SeoCheckInputs {
     topErrors: Array<{ error: string; count: number }>;
   };
   jobs: { stuckPending: number; failed: number; pending: number };
+  /**
+   * Catalogue facts that search and Merchant Center read. Optional, and every
+   * member is null when its query could not run, so a missing table or column
+   * never hides the findings above.
+   */
+  facts?: CatalogueFactInputs;
 }
+
+export interface CatalogueFactInputs {
+  /** Published products with neither age_min nor age_max. */
+  noAge: number | null;
+  /** Published products with no brand or a placeholder brand such as "Generic". */
+  placeholderBrand: number | null;
+  /** Published products where no variant carries a barcode (GTIN) or MPN. */
+  noIdentifier: number | null;
+  /** Published products with fewer than three gallery images. */
+  fewImages: number | null;
+  /** Gallery images (product_media -> media_assets) and how many have no alt text. */
+  galleryImages: number | null;
+  galleryImagesEmptyAlt: number | null;
+  /** Active categories, and how many have no description / no meta description. */
+  categories: number | null;
+  categoriesNoDescription: number | null;
+  categoriesNoMetaDescription: number | null;
+}
+
+/** Brand names that are placeholders, not brands. Mirrors apps/web/lib/brand.ts. */
+export const PLACEHOLDER_BRAND_NAMES = ['generic', 'unbranded', 'no brand', 'nobrand', 'none', 'n/a'];
 
 const TITLE = { min: 30, max: 65 };
 const DESC = { min: 70, max: 165 };
@@ -152,6 +179,62 @@ export function buildSeoFindings(i: SeoCheckInputs): SeoFinding[] {
       action: 'Describe each image individually.', link: '/products', samples: s('dupAlt'),
     }));
 
+  // ── Catalogue facts (search listings and Merchant Center read these) ──
+  const facts = i.facts;
+  if (facts?.galleryImagesEmptyAlt)
+    out.push(finding({
+      id: 'gallery-alt-missing', severity: 'warning', category: 'images',
+      title: 'Gallery images without alt text', count: facts.galleryImagesEmptyAlt,
+      evidence: `${facts.galleryImagesEmptyAlt} of ${facts.galleryImages ?? '?'} gallery images on published products have no alt text; the storefront falls back to the product name`,
+      action: 'Run image-aware alt-text generation and approve the drafts. Alt text must describe what the image shows.',
+      link: '/products', samples: s('galleryEmptyAlt'),
+    }));
+  if (facts?.noAge)
+    out.push(finding({
+      id: 'product-age-missing', severity: 'warning', category: 'facts',
+      title: 'Published products without an age range', count: facts.noAge,
+      evidence: `${pct(facts.noAge)} have no age range, so they are missing from age pages and carry no audience in structured data`,
+      action: 'Enter the age printed on the packaging. Do not guess it.', link: '/products', samples: s('noAge'),
+    }));
+  if (facts?.placeholderBrand)
+    out.push(finding({
+      id: 'product-brand-placeholder', severity: 'warning', category: 'facts',
+      title: 'Published products with no real brand', count: facts.placeholderBrand,
+      evidence: `${pct(facts.placeholderBrand)} have no brand or a placeholder such as "Generic"; no brand is sent to Google for them`,
+      action: 'Set the manufacturer brand where the packaging shows one.', link: '/products', samples: s('placeholderBrand'),
+    }));
+  if (facts?.noIdentifier)
+    out.push(finding({
+      id: 'product-identifier-missing', severity: 'info', category: 'facts',
+      title: 'Published products without a GTIN or MPN', count: facts.noIdentifier,
+      evidence: `${pct(facts.noIdentifier)} have no barcode (GTIN) or MPN on any variant; the Merchant feed declares identifier_exists = no for them`,
+      action: 'Scan the barcode from the box into the variant. Never invent an identifier.',
+      link: '/products', samples: s('noIdentifier'),
+    }));
+  if (facts?.fewImages)
+    out.push(finding({
+      id: 'product-few-images', severity: 'info', category: 'images',
+      title: 'Published products with fewer than three images', count: facts.fewImages,
+      evidence: pct(facts.fewImages), action: 'Add more real photographs of the product.',
+      link: '/products', samples: s('fewImages'),
+    }));
+  if (facts?.categoriesNoDescription)
+    out.push(finding({
+      id: 'category-description-missing', severity: 'warning', category: 'categories',
+      title: 'Active categories without a description', count: facts.categoriesNoDescription,
+      evidence: `${facts.categoriesNoDescription} of ${facts.categories ?? '?'} active categories have no description, so their pages carry no introduction`,
+      action: 'Write a short, specific introduction for each category.', link: '/categories',
+      samples: s('categoriesNoDescription'),
+    }));
+  if (facts?.categoriesNoMetaDescription)
+    out.push(finding({
+      id: 'category-meta-description-missing', severity: 'info', category: 'categories',
+      title: 'Active categories without a meta description', count: facts.categoriesNoMetaDescription,
+      evidence: `${facts.categoriesNoMetaDescription} of ${facts.categories ?? '?'} active categories use the generated fallback description`,
+      action: 'Write a meta description that says what the category holds.', link: '/categories',
+      samples: s('categoriesNoMetaDescription'),
+    }));
+
   // ── AI health ──
   if (!i.ai.enabled)
     out.push(finding({
@@ -221,6 +304,102 @@ export class SeoControlCenterService {
       slug: r.slug ? String(r.slug) : undefined,
       detail: detail ? detail(r) : undefined,
     }));
+  }
+
+  /**
+   * Catalogue-fact counts. Each query is independent and guarded: a table or
+   * column missing in production (schema drift has happened here before)
+   * yields null for that one figure instead of failing the whole dashboard.
+   */
+  private async catalogueFacts(): Promise<{ facts: CatalogueFactInputs; factSamples: Record<string, FindingSample[]> }> {
+    const live = sql`p.status = 'published' AND p.deleted_at IS NULL`;
+    const placeholders = sql.join(PLACEHOLDER_BRAND_NAMES.map((b) => sql`${b}`), sql`, `);
+    const guard = async <T>(run: () => Promise<T>): Promise<T | null> => {
+      try {
+        return await run();
+      } catch {
+        return null;
+      }
+    };
+    const count = (q: ReturnType<typeof sql>) =>
+      guard(async () => Number((await this.rows<Row>(q))[0]?.n ?? 0));
+    const sample = (q: ReturnType<typeof sql>) =>
+      guard(async () => this.samples(await this.rows<Row>(q))).then((r) => r ?? []);
+
+    const noAgeWhere = sql`${live} AND p.age_min IS NULL AND p.age_max IS NULL`;
+    const brandWhere = sql`${live} AND (p.brand_id IS NULL OR EXISTS (
+      SELECT 1 FROM brands b WHERE b.id = p.brand_id AND LOWER(TRIM(b.name)) IN (${placeholders})))`;
+    const identifierWhere = sql`${live} AND NOT EXISTS (
+      SELECT 1 FROM product_variants v WHERE v.product_id = p.id
+        AND (COALESCE(TRIM(v.barcode),'') <> '' OR COALESCE(TRIM(v.mpn),'') <> ''))`;
+    const fewImagesWhere = sql`${live} AND (
+      SELECT COUNT(*) FROM product_media pm WHERE pm.product_id = p.id AND pm.role <> 'video') < 3`;
+
+    const [noAge, placeholderBrand, noIdentifier, fewImages, gallery, cats] = await Promise.all([
+      count(sql`SELECT COUNT(*)::int AS n FROM products p WHERE ${noAgeWhere}`),
+      count(sql`SELECT COUNT(*)::int AS n FROM products p WHERE ${brandWhere}`),
+      count(sql`SELECT COUNT(*)::int AS n FROM products p WHERE ${identifierWhere}`),
+      count(sql`SELECT COUNT(*)::int AS n FROM products p WHERE ${fewImagesWhere}`),
+      guard(async () => (await this.rows<Row>(sql`
+        SELECT COUNT(*)::int AS total,
+               COUNT(*) FILTER (WHERE COALESCE(TRIM(ma.alt_text),'') = '')::int AS empty_alt
+        FROM product_media pm
+        JOIN products p ON p.id = pm.product_id
+        JOIN media_assets ma ON ma.id = pm.asset_id
+        WHERE ${live} AND pm.role <> 'video'`))[0] ?? null),
+      guard(async () => (await this.rows<Row>(sql`
+        SELECT COUNT(*)::int AS total,
+               COUNT(*) FILTER (WHERE COALESCE(TRIM(description),'') = '')::int AS no_desc,
+               COUNT(*) FILTER (WHERE COALESCE(TRIM(meta_description),'') = '')::int AS no_meta
+        FROM categories WHERE is_active = true AND deleted_at IS NULL`))[0] ?? null),
+    ]);
+
+    const productSample = (where: ReturnType<typeof sql>) =>
+      sample(sql`SELECT p.id, p.name, p.slug FROM products p WHERE ${where} ORDER BY p.updated_at DESC LIMIT 5`);
+    const none: FindingSample[] = [];
+    const [sNoAge, sBrand, sIdentifier, sFewImages, sGalleryAlt, sCatDesc, sCatMeta] = await Promise.all([
+      noAge ? productSample(noAgeWhere) : none,
+      placeholderBrand ? productSample(brandWhere) : none,
+      noIdentifier ? productSample(identifierWhere) : none,
+      fewImages ? productSample(fewImagesWhere) : none,
+      gallery?.empty_alt
+        ? sample(sql`
+            SELECT DISTINCT p.id, p.name, p.slug FROM product_media pm
+            JOIN products p ON p.id = pm.product_id
+            JOIN media_assets ma ON ma.id = pm.asset_id
+            WHERE ${live} AND pm.role <> 'video' AND COALESCE(TRIM(ma.alt_text),'') = '' LIMIT 5`)
+        : none,
+      cats?.no_desc
+        ? sample(sql`SELECT id, name, slug FROM categories WHERE is_active = true AND deleted_at IS NULL AND COALESCE(TRIM(description),'') = '' ORDER BY name LIMIT 5`)
+        : none,
+      cats?.no_meta
+        ? sample(sql`SELECT id, name, slug FROM categories WHERE is_active = true AND deleted_at IS NULL AND COALESCE(TRIM(meta_description),'') = '' ORDER BY name LIMIT 5`)
+        : none,
+    ]);
+
+    const num = (v: unknown) => (v == null ? null : Number(v));
+    return {
+      facts: {
+        noAge,
+        placeholderBrand,
+        noIdentifier,
+        fewImages,
+        galleryImages: num(gallery?.total),
+        galleryImagesEmptyAlt: num(gallery?.empty_alt),
+        categories: num(cats?.total),
+        categoriesNoDescription: num(cats?.no_desc),
+        categoriesNoMetaDescription: num(cats?.no_meta),
+      },
+      factSamples: {
+        noAge: sNoAge,
+        placeholderBrand: sBrand,
+        noIdentifier: sIdentifier,
+        fewImages: sFewImages,
+        galleryEmptyAlt: sGalleryAlt,
+        categoriesNoDescription: sCatDesc,
+        categoriesNoMetaDescription: sCatMeta,
+      },
+    };
   }
 
   async overview() {
@@ -309,10 +488,15 @@ export class SeoControlCenterService {
       FROM ai_jobs GROUP BY status`);
 
     const ai = this.config.ai;
-    const liveProviders = [ai.openaiEnabled ? 'openai' : null, ai.geminiEnabled ? 'gemini' : null].filter(
+    const liveProviders = [
+      ai.openaiEnabled ? 'openai' : null,
+      ai.geminiEnabled ? 'gemini' : null,
+      ai.claudeEnabled ? 'claude' : null,
+    ].filter(
       (p): p is string => Boolean(p),
     );
     const n = (v: unknown) => Number(v ?? 0);
+    const { facts, factSamples } = await this.catalogueFacts();
 
     const inputs: SeoCheckInputs = {
       publishedProducts: n(counts?.published),
@@ -340,7 +524,9 @@ export class SeoControlCenterService {
         duplicateDescriptions: this.samples(dupDescSamples, (r) => `${r.n}× "${r.value}"`),
         emptyAlt: this.samples(emptyAlt),
         dupAlt: this.samples(dupAlt.slice(0, 5)),
+        ...factSamples,
       },
+      facts,
       ai: {
         enabled: ai.enabled,
         liveProviders,
@@ -371,6 +557,7 @@ export class SeoControlCenterService {
         providers: {
           openai: { configured: ai.openaiEnabled, model: ai.openaiModel },
           gemini: { configured: ai.geminiEnabled, fastModel: ai.geminiFastModel, smartModel: ai.geminiSmartModel },
+          claude: { configured: ai.claudeEnabled, contentModel: ai.claudeContentModel, budgetUsd: ai.claudeBudgetUsd },
         },
         last30Days: {
           success: inputs.ai.success30d,
@@ -385,6 +572,7 @@ export class SeoControlCenterService {
         },
       },
       jobs: inputs.jobs,
+      catalogueFacts: facts,
       // Sources that are not connected are reported, never silently omitted or faked.
       sources: {
         searchConsole: { status: 'not_connected', note: 'No Search Console credentials configured; no query or click data is shown.' },

@@ -20,7 +20,7 @@ describe('ProductLifecycleEvents', () => {
     events.emit('seo.updated', 'p1');
     await flush();
 
-    expect(catalogCache.onProductWrite).toHaveBeenCalledWith('pim:seo.updated');
+    expect(catalogCache.onProductWrite).toHaveBeenCalledWith('pim:seo.updated', 'p1');
     expect(searchSync.publishProductUpsert).toHaveBeenCalledWith('p1', 'pim:seo.updated');
     expect(searchSync.publishProductDelete).not.toHaveBeenCalled();
   });
@@ -33,7 +33,7 @@ describe('ProductLifecycleEvents', () => {
     events.emit('product.unpublished', 'p2');
     await flush();
 
-    expect(catalogCache.onProductWrite).toHaveBeenCalledWith('pim:product.unpublished');
+    expect(catalogCache.onProductWrite).toHaveBeenCalledWith('pim:product.unpublished', 'p2');
     expect(searchSync.publishProductDelete).toHaveBeenCalledWith('p2', 'pim:product.unpublished');
   });
 

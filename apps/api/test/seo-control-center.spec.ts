@@ -39,3 +39,38 @@ describe('buildSeoFindings', () => {
     expect(ids).toEqual(expect.arrayContaining(['ai-quota-errors', 'jobs-stuck-pending']));
   });
 });
+
+describe('buildSeoFindings: catalogue facts', () => {
+  const facts = {
+    noAge: 0, placeholderBrand: 0, noIdentifier: 0, fewImages: 0,
+    galleryImages: 400, galleryImagesEmptyAlt: 0,
+    categories: 15, categoriesNoDescription: 0, categoriesNoMetaDescription: 0,
+  };
+
+  it('stays silent when every fact is present', () => {
+    expect(buildSeoFindings({ ...clean, facts })).toEqual([]);
+  });
+
+  it('reports each gap with the measured counts', () => {
+    const f = buildSeoFindings({
+      ...clean,
+      facts: { ...facts, noAge: 19, placeholderBrand: 36, noIdentifier: 100, galleryImagesEmptyAlt: 400, categoriesNoDescription: 2 },
+    });
+    const byId = Object.fromEntries(f.map((x) => [x.id, x]));
+    expect(byId['product-age-missing']).toMatchObject({ severity: 'warning', category: 'facts', count: 19 });
+    expect(byId['product-brand-placeholder']!.count).toBe(36);
+    // Missing identifiers are a fact to collect, never something to generate.
+    expect(byId['product-identifier-missing']).toMatchObject({ severity: 'info', count: 100 });
+    expect(byId['product-identifier-missing']!.action).toMatch(/never invent/i);
+    expect(byId['gallery-alt-missing']!.evidence).toContain('400 of 400');
+    expect(byId['category-description-missing']!.evidence).toContain('2 of 15');
+  });
+
+  it('skips a figure whose query could not run instead of reporting zero or failing', () => {
+    const f = buildSeoFindings({
+      ...clean,
+      facts: { ...facts, noAge: null, galleryImages: null, galleryImagesEmptyAlt: null, categories: null, categoriesNoDescription: null },
+    });
+    expect(f).toEqual([]);
+  });
+});

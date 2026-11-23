@@ -66,7 +66,7 @@ export class ProductLifecycleEvents {
     // pre-save values — "saved, then gone after refresh". Same blunt-but-
     // existing eviction CatalogService.updateProduct uses.
     if (this.catalogCache) {
-      await this.catalogCache.onProductWrite(`pim:${type}`);
+      await this.catalogCache.onProductWrite(`pim:${type}`, productId);
     }
 
     // Search index (async queue — never awaits Meili)
@@ -78,9 +78,8 @@ export class ProductLifecycleEvents {
       }
     }
 
-    // Storefront ISR: the PDP fetch is tagged `product:{slug}` with a 300s
-    // revalidate window; there is no API→storefront tag revalidation for
-    // products today (only CMS pages/navigation have it), so live pages
-    // refresh within that window.
+    // Storefront: onProductWrite above also schedules a debounced
+    // `product:{slug}` revalidation, so the edit reaches the live page without
+    // waiting out the storefront's 300 s fetch cache.
   }
 }

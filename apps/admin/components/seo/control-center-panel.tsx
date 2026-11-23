@@ -34,6 +34,8 @@ interface Overview {
     providers: {
       openai: { configured: boolean; model: string };
       gemini: { configured: boolean; fastModel: string; smartModel: string };
+      /** Absent on API versions before the Claude content service. */
+      claude?: { configured: boolean; contentModel?: string; budgetUsd?: number };
     };
     last30Days: {
       success: number;
@@ -72,7 +74,7 @@ function FindingRow({ f }: { f: Finding }) {
           {f.samples.map((s, i) => (
             <li key={`${s.id ?? s.slug ?? s.name}-${i}`}>
               {s.id ? (
-                <Link className="text-primary underline-offset-2 hover:underline" href={`/products/${s.id}`}>
+                <Link className="text-primary underline-offset-2 hover:underline" href={`/${f.category === 'categories' ? 'categories' : 'products'}/${s.id}`}>
                   {s.name}
                 </Link>
               ) : (
@@ -139,6 +141,14 @@ export function ControlCenterPanel() {
             <p>
               OpenAI: {ai.providers.openai.configured ? `configured (${ai.providers.openai.model})` : 'not configured'}
             </p>
+            {ai.providers.claude ? (
+              <p>
+                Claude:{' '}
+                {ai.providers.claude.configured
+                  ? `configured (${ai.providers.claude.contentModel ?? 'default model'}, spend cap $${ai.providers.claude.budgetUsd ?? '?'})`
+                  : 'not configured: set ANTHROPIC_API_KEY and AI_CLAUDE_ENABLED on the API and worker'}
+              </p>
+            ) : null}
             <p>
               Requests: {ai.last30Days.success} ok / {ai.last30Days.errors} failed ·{' '}
               {ai.last30Days.totalTokens.toLocaleString()} tokens · ≈ ${ai.last30Days.estimatedCostUsd} (estimate from a

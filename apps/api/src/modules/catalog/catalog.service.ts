@@ -1178,7 +1178,7 @@ export class CatalogService {
    * stale until the product happened to be edited again.
    */
   notifyProductUpdated(id: string, source = 'discovery') {
-    this.softSideEffect(`${source}.cache`, this.catalogCache.onProductWrite(source));
+    this.softSideEffect(`${source}.cache`, this.catalogCache.onProductWrite(source, id));
     this.softSideEffect(`${source}.search`, this.searchSync.publishProductUpsert(id, source));
   }
 
@@ -1219,7 +1219,7 @@ export class CatalogService {
     this.recordSlugChange('product', id, before.slug, p.slug, '/products');
     const sqlMs = Date.now() - started;
     // Return after DB commit. Awaited Redis SCAN previously hung product updates â†’ proxy 502.
-    this.softSideEffect('update_product.cache', this.catalogCache.onProductWrite('update_product'));
+    this.softSideEffect('update_product.cache', this.catalogCache.onProductWrite('update_product', id));
     this.softSideEffect('update_product.search', this.searchSync.publishProductUpsert(id));
     this.logger.log(
       JSON.stringify({ msg: 'update_product', productId: id, sqlMs, status: 'ok' }),
@@ -1228,7 +1228,7 @@ export class CatalogService {
   }
   async deleteProduct(id: string) {
     await this.repo.softDeleteProduct(id);
-    this.softSideEffect('delete_product.cache', this.catalogCache.onProductWrite('delete_product'));
+    this.softSideEffect('delete_product.cache', this.catalogCache.onProductWrite('delete_product', id));
     this.softSideEffect('delete_product.search', this.searchSync.publishProductDelete(id));
     return { message: 'Deleted' };
   }
@@ -1404,7 +1404,7 @@ export class CatalogService {
       } as never);
       if (row) created.push(row);
     }
-    this.softSideEffect('product_images.cache', this.catalogCache.onProductWrite('product_images'));
+    this.softSideEffect('product_images.cache', this.catalogCache.onProductWrite('product_images', productId));
     this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     return created;
   }
@@ -1414,7 +1414,7 @@ export class CatalogService {
     if (!images.some((img) => img.id === imageId)) throw new NotFoundException('Image not found');
     const [deleted] = await this.repo.deleteImage(imageId);
     if (!deleted) throw new NotFoundException('Image not found');
-    this.softSideEffect('product_images.cache', this.catalogCache.onProductWrite('product_images'));
+    this.softSideEffect('product_images.cache', this.catalogCache.onProductWrite('product_images', productId));
     this.softSideEffect('product.variant.search', this.searchSync.publishProductUpsert(productId));
     return { message: 'Deleted' };
   }

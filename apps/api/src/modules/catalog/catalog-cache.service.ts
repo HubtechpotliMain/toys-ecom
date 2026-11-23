@@ -1,6 +1,9 @@
 import { createHash } from 'crypto';
-import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import { CACHE_TTL } from '../../common/constants';
+import { Inject, Injectable, Logger, Optional, type OnApplicationBootstrap } from '@nestjs/common';
+import { inArray } from 'drizzle-orm';
+import { products, type createDatabase } from '@repo/database';
+import { CACHE_TTL, DRIZZLE } from '../../common/constants';
+import { StorefrontProductRevalidator } from '../../common/storefront-product-revalidator';
 import { revalidateStorefrontTags, STOREFRONT_TAXONOMY_TAGS } from '../../common/storefront-revalidate';
 import { RedisService } from '../../redis/redis.module';
 import { CacheEngineService } from '../performance/engines/cache-engine.service';
@@ -38,10 +41,31 @@ export class CatalogCacheService implements OnApplicationBootstrap {
   private static readonly LOCAL_MAX_ENTRIES = 500;
   private static readonly LOCAL_MAX_TTL_SECONDS = 30;
 
+  /**
+   * Batches "this product changed" signals and tells the storefront to refetch
+   * those products. Disabled under test and when no database handle is wired.
+   */
+  private readonly storefrontProducts: StorefrontProductRevalidator | null;
+
   constructor(
     private readonly redis: RedisService,
     private readonly cacheEngine: CacheEngineService,
-  ) {}
+    @Optional() @Inject(DRIZZLE) drizzle?: ReturnType<typeof createDatabase>,
+  ) {
+    this.storefrontProducts =
+      drizzle && process.env.NODE_ENV !== 'test' && !process.env.VITEST
+        ? new StorefrontProductRevalidator({
+            warn: (m) => this.logger.warn(m),
+            resolveSlugs: async (ids) => {
+              const rows = await drizzle.db
+                .select({ slug: products.slug })
+                .from(products)
+                .where(inArray(products.id, ids));
+              return rows.map((r) => r.slug);
+            },
+          })
+        : null;
+  }
 
   /**
    * Migrations run on boot (run-migrate.cjs) and can rename or delete
@@ -156,8 +180,13 @@ export class CatalogCacheService implements OnApplicationBootstrap {
     return createHash('sha256').update(JSON.stringify(input)).digest('hex').slice(0, 24);
   }
 
-  async onProductWrite(triggeredBy = 'catalog_product') {
+  /**
+   * @param productId when the caller knows which product changed, the
+   *   storefront is told to refetch that product (debounced, fire-and-forget).
+   */
+  async onProductWrite(triggeredBy = 'catalog_product', productId?: string) {
     this.clearLocal();
+    if (productId) this.storefrontProducts?.schedule(productId);
     try {
       return await this.cacheEngine.invalidateCatalogProducts(triggeredBy);
     } catch (err) {

@@ -156,3 +156,29 @@ describe('buildRelatedLinks', () => {
     expect(buildRelatedLinks(view)).toEqual({ browse: [], products: [] });
   });
 });
+
+describe('feedPrices', () => {
+  it('sends MRP as price and the selling price as sale_price when the MRP is higher', async () => {
+    const { feedPrices } = await import('../seo/merchant-feed');
+    expect(feedPrices({ sellingPrice: '493.00', mrp: '549.00' })).toEqual({ price: '549.00 INR', salePrice: '493.00 INR' });
+    expect(feedPrices({ sellingPrice: '493', mrp: null, compareAtPrice: '549' })).toEqual({
+      price: '549.00 INR',
+      salePrice: '493.00 INR',
+    });
+  });
+
+  it('sends only the selling price when there is no genuine higher MRP', async () => {
+    const { feedPrices } = await import('../seo/merchant-feed');
+    expect(feedPrices({ sellingPrice: '493.00', mrp: '493.00' })).toEqual({ price: '493.00 INR', salePrice: null });
+    expect(feedPrices({ sellingPrice: '493.00', mrp: '100.00' })).toEqual({ price: '493.00 INR', salePrice: null });
+    expect(feedPrices({ sellingPrice: 250 })).toEqual({ price: '250.00 INR', salePrice: null });
+  });
+
+  it('skips a product with no usable price', async () => {
+    const { feedPrices } = await import('../seo/merchant-feed');
+    expect(feedPrices(null)).toBeNull();
+    expect(feedPrices({ sellingPrice: null })).toBeNull();
+    expect(feedPrices({ sellingPrice: '0' })).toBeNull();
+    expect(feedPrices({ sellingPrice: 'abc' })).toBeNull();
+  });
+});
