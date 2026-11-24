@@ -6,7 +6,10 @@ import { SitemapEngineService } from './sitemap-engine.service';
 import { CacheEngineService } from '../../performance/engines/cache-engine.service';
 import { SeoHealthService } from '../health/seo-health.service';
 
+import { GoogleSeoService } from '../google/google-seo.service';
+
 export const SEO_HEALTH_JOB = 'seo:daily-health';
+export const SEO_GOOGLE_JOB = 'seo:google-weekly';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SeoJobPayload = {
@@ -29,6 +32,7 @@ export class SeoJobsService implements OnModuleInit {
     private readonly sitemap: SitemapEngineService,
     private readonly cacheEngine: CacheEngineService,
     private readonly health: SeoHealthService,
+    private readonly google: GoogleSeoService,
   ) {}
 
   async onModuleInit() {
@@ -62,6 +66,11 @@ export class SeoJobsService implements OnModuleInit {
 
           if (job.name === SEO_HEALTH_JOB) {
             await this.health.run();
+            return;
+          }
+
+          if (job.name === SEO_GOOGLE_JOB) {
+            await this.google.sync();
           }
         },
         2,
@@ -82,6 +91,11 @@ export class SeoJobsService implements OnModuleInit {
         {},
         { repeat: { every: DAY_MS }, jobId: 'seo-daily-health', attempts: 2, backoff: { type: 'exponential', delay: 60_000 } },
       );
+
+      // Weekly Search Console / GA4 / PageSpeed pull, only once a source has credentials.
+      if (this.google.anyConfigured) {
+        void this.queue.addJob(QUEUE_NAMES.SEO, SEO_GOOGLE_JOB, {}, { repeat: { every: 7 * DAY_MS }, jobId: 'seo-google-weekly', attempts: 2 });
+      }
 
       this.logger.log('SEO background worker registered');
     });

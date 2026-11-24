@@ -86,7 +86,7 @@ describe('ProductListingLoadMore', () => {
   it('renders the server batch and a crawlable next link that keeps the filters', () => {
     mount();
     expect(ids()).toEqual(['p1', 'p2', 'p3', 'p4']);
-    expect(link()!.getAttribute('href')).toBe('?sort=price_asc&brand=hot-wheels&page=2');
+    expect(link()!.getAttribute('href')).toBe('/categories/cars?sort=price_asc&brand=hot-wheels&page=2');
     expect(container.textContent).toContain('Showing 1–4 of 10 products');
   });
 
@@ -149,8 +149,8 @@ describe('ProductListingLoadMore', () => {
 
   it('entering at page 2 links back to page 1 and numbers the range correctly', () => {
     mount({ initialProducts: mk(5, 8), page: 2, searchParams: { page: '2' }, filters: {} });
-    expect(container.querySelector('a[rel="prev"]')!.getAttribute('href')).toBe('?');
-    expect(link()!.getAttribute('href')).toBe('?page=3');
+    expect(container.querySelector('a[rel="prev"]')!.getAttribute('href')).toBe('/categories/cars');
+    expect(link()!.getAttribute('href')).toBe('/categories/cars?page=3');
     expect(container.textContent).toContain('Showing 5–8 of 10 products');
   });
 

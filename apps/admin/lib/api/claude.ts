@@ -74,3 +74,81 @@ export const claudeApi = {
     apiClient.post(`/ai/claude/drafts/${draftId}/approve`, content === undefined ? {} : { content }),
   reject: (draftId: string, reason?: string) => apiClient.post(`/ai/claude/drafts/${draftId}/reject`, { reason }),
 };
+
+/** Admin client for /admin/ai/claude/alt-text/* (image alt-text drafts). Returns the payload, not the envelope. */
+
+export interface AltReviewItem {
+  draftId: string;
+  assetId: string;
+  imageUrl: string;
+  currentAlt: string | null;
+  productId: string;
+  productName: string;
+  alt: string;
+  role: string;
+  confidence: 'high' | 'medium' | 'low';
+  matchesProduct: boolean;
+  issue: string | null;
+  flags: string[];
+  clean: boolean;
+}
+
+export interface AltBacklog {
+  images: number;
+  products: number;
+  draftsWaiting: number;
+}
+
+export interface AltPlan {
+  model: string;
+  products: number;
+  images: number;
+  requests: number;
+  estimatedUsd: number;
+  perImageUsd: number;
+  fitsBudget: boolean;
+  budget: ClaudeBudget;
+}
+
+export interface AltBatchRow {
+  id: string;
+  status: string;
+  total_items: number;
+  processed_items: number;
+  failed_items: number;
+  created_at: string;
+  completed_at: string | null;
+}
+
+const ALT = '/ai/claude/alt-text';
+
+export const altTextApi = {
+  plan: async (scope: { limit?: number }) => (await apiClient.post<AltPlan>(`${ALT}/plan`, scope, LONG)).data as AltPlan,
+  sample: async (data: { limit?: number; writeDrafts: boolean }) =>
+    (await apiClient.post(`${ALT}/sample`, data, LONG)).data as {
+      products: number;
+      images: number;
+      flagged: number;
+      draftsWritten: number;
+      costUsd: number;
+      perImageUsd: number;
+    },
+  submitBatch: async (scope: { limit?: number }) =>
+    (await apiClient.post(`${ALT}/batches`, scope, LONG)).data as { jobId: string; images: number; products: number; reservedUsd: number },
+  batches: async () => ((await apiClient.get<AltBatchRow[]>(`${ALT}/batches`)).data ?? []) as AltBatchRow[],
+  collect: async () => (await apiClient.post(`${ALT}/collect`, {}, LONG)).data as { checked: number; collected: number },
+  review: async (params: { limit?: number; offset?: number; flagged?: boolean }) =>
+    (await apiClient.get<{ backlog: AltBacklog; items: AltReviewItem[] }>(`${ALT}/review`, params)).data as {
+      backlog: AltBacklog;
+      items: AltReviewItem[];
+    },
+  approve: async (draftId: string, content?: string) =>
+    (await apiClient.post(`${ALT}/drafts/${draftId}/approve`, content === undefined ? {} : { content })).data,
+  approveClean: async (draftIds: string[]) =>
+    (await apiClient.post(`${ALT}/drafts/approve-clean`, { draftIds })).data as {
+      approved: number;
+      skipped: Array<{ draftId: string; reason: string }>;
+    },
+  reject: async (draftId: string) => (await apiClient.post(`${ALT}/drafts/${draftId}/reject`, {})).data,
+  rollback: async (draftId: string) => (await apiClient.post(`${ALT}/drafts/${draftId}/rollback`, {})).data,
+};

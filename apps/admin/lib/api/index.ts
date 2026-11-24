@@ -963,6 +963,8 @@ export const seoApi = {
   getDashboard: () => apiClient.get('/seo/dashboard'),
   getControlCenter: () => apiClient.get('/seo/control-center'),
   getHealth: () => apiClient.get('/seo/health'),
+  getGoogle: () => apiClient.get('/seo/google'),
+  syncGoogle: () => apiClient.post('/seo/google/sync', {}),
   runHealth: () => apiClient.post('/seo/health/run', {}),
   getProductQuality: (params?: Record<string, unknown>) => apiClient.get('/seo/product-quality', params as PaginatedParams),
 

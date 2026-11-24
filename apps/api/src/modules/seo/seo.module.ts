@@ -12,6 +12,7 @@ import { SeoControlCenterService } from './engines/seo-control-center.service';
 import { PerformanceModule } from '../performance/performance.module';
 import { SeoHealthService } from './health/seo-health.service';
 import { ProductSeoScoreService } from './quality/product-seo-score.service';
+import { GoogleSeoService } from './google/google-seo.service';
 import { AlertNotifyService } from '../analytics/engines/alert-notify.service';
 
 @Module({
@@ -29,6 +30,7 @@ import { AlertNotifyService } from '../analytics/engines/alert-notify.service';
     SeoControlCenterService,
     SeoHealthService,
     ProductSeoScoreService,
+    GoogleSeoService,
     // Stateless fan-out to the alert channels; it only needs the database.
     AlertNotifyService,
   ],

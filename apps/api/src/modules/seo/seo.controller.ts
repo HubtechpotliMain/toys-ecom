@@ -16,6 +16,7 @@ import { SeoHealthService } from './health/seo-health.service';
 import { ProductSeoScoreService } from './quality/product-seo-score.service';
 import { SCORE_CHECKS, type ScoreBand } from './quality/product-seo-score';
 import { SeoJobsService } from './engines/seo-jobs.service';
+import { GoogleSeoService } from './google/google-seo.service';
 
 @ApiTags('seo')
 @Controller()
@@ -26,6 +27,7 @@ export class SeoController {
     private readonly health: SeoHealthService,
     private readonly seoJobs: SeoJobsService,
     private readonly productScores: ProductSeoScoreService,
+    private readonly google: GoogleSeoService,
   ) {}
 
   // ─── Public Endpoints (called by web app SSR) ────────────────────────────
@@ -433,6 +435,24 @@ export class SeoController {
       missing: SCORE_CHECKS.some((c) => c.key === missing) ? missing : undefined,
       q: typeof q === 'string' ? q.slice(0, 80) : undefined,
     });
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/google')
+  @ApiOperation({ summary: 'Google connection status and the latest stored Search Console / GA4 / PageSpeed snapshot' })
+  async googleOverview() {
+    return { status: this.google.status(), latest: await this.google.latest() };
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:audit')
+  @Post('admin/seo/google/sync')
+  @ApiOperation({ summary: 'Pull Search Console, GA4 and PageSpeed data now' })
+  googleSync() {
+    return this.google.sync();
   }
 
   @ApiBearerAuth()

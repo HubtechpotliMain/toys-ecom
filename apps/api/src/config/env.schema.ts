@@ -146,6 +146,15 @@ export const envSchema = z.object({
   // Shared secret the storefront's server-side renders send so they are not
   // rate-limited as one anonymous shopper per Vercel egress IP. Unset = off.
   STOREFRONT_RENDER_KEY: z.string().min(32).optional(),
+
+  // Google SEO data (read-only). Each is optional; an unset source reports "not configured".
+  /** Service-account key file: the raw JSON, or base64 of it. */
+  GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  /** Search Console property, e.g. sc-domain:example.com or https://www.example.com/ */
+  GSC_SITE_URL: z.string().optional(),
+  /** GA4 property id (digits only). */
+  GA4_PROPERTY_ID: z.string().optional(),
+  PAGESPEED_API_KEY: z.string().optional(),
   HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(30_000),
   // Document 018 — Security platform
   OAUTH_GOOGLE_CLIENT_ID: z.string().optional(),
