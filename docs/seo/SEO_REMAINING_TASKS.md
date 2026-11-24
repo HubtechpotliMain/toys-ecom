@@ -1,5 +1,7 @@
 # SEO Remaining Tasks
 
+> **Deployed 24 Nov 2026.** Phase 2 (`503fa960`) was approved and pushed to `main` on both repositories at 03:25 UTC. The storefront and admin went live within minutes; the API went live at 04:46 UTC after the Railway deployment stalled for about 80 minutes and was restarted from the dashboard. Verified live afterwards: API health reports `503fa960`; the view beacon answers 204; the new admin routes exist and require sign-in (401 without); variant markup, buying guides, policy caching and pagination links are correct. Items below marked "Implemented but not deployed" are now deployed; the ones that need an admin sign-in (the four new admin screens, the first real run of the quality and alt-text queries, the daily health run) are deployed but not yet verified.
+
 **Updated:** 24 Nov 2026, phase 2 · **Branch:** `claude/seo-mission-nov24`, three commits ahead of the deployed `main` (`5a7a0f82`). Those three commits are **not pushed and not deployed**.
 
 Statuses used: Completed and verified · Implemented but not deployed · Implemented but not verified · Waiting for credentials · Waiting for business information · Waiting for approval · Blocked · Not started.
