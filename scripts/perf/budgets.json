@@ -1,0 +1,10 @@
+{
+  "$comment": "Budgets for scripts/perf/measure.mjs --assert. Medians of cold loads under the script's throttling (mobile = 4x CPU, 1.6 Mbps, 150 ms RTT). Image and request budgets catch the 24 Nov 2026 regressions (28.7 MB homepage, originals in cards); LCP/TBT follow Core Web Vitals 'good' where the lab profile allows.",
+  "mobile": {
+    "default": { "lcp": 4000, "cls": 0.1, "tbt": 3000, "imgKB": 2500, "jsKB": 600, "apiPeakConcurrency": 4, "brokenImages": 0 },
+    "/products/*": { "imgKB": 1200 }
+  },
+  "desktop": {
+    "default": { "lcp": 2500, "cls": 0.1, "tbt": 600, "imgKB": 4000, "jsKB": 650, "apiPeakConcurrency": 4, "brokenImages": 0 }
+  }
+}

@@ -1,0 +1,412 @@
+{
+  "base": "https://www.khilonajunction.com",
+  "at": "2026-11-24T13:55:21.958Z",
+  "runs": 3,
+  "results": [
+    {
+      "path": "/",
+      "profile": "desktop",
+      "runs": 3,
+      "ttfb": 1438,
+      "fcp": 2272,
+      "lcp": 19684,
+      "cls": 0,
+      "tbt": 413,
+      "totalKB": 29817,
+      "jsKB": 511,
+      "imgKB": 28725,
+      "requests": 164,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 3268,
+      "htmlKB": 433,
+      "brokenImages": 0,
+      "lcpEl": "img.object-cover.object-center",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795084925668-Where_Every_Toy_Brings_a_Smile__1_.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 15189,
+          "lcp": 19684,
+          "cls": 0,
+          "tbt": 234
+        },
+        {
+          "ttfb": 577,
+          "lcp": 3056,
+          "cls": 0,
+          "tbt": 541
+        },
+        {
+          "ttfb": 1438,
+          "lcp": 25628,
+          "cls": 0,
+          "tbt": 413
+        }
+      ]
+    },
+    {
+      "path": "/categories/diecast",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 1840,
+      "fcp": 3068,
+      "lcp": 4688,
+      "cls": 0.007,
+      "tbt": 12469,
+      "totalKB": 7849,
+      "jsKB": 507,
+      "imgKB": 6971,
+      "requests": 97,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 2308,
+      "htmlKB": 322,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795253402883-Bugatti_miniature_car_.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1255,
+          "lcp": 4688,
+          "cls": 0.007,
+          "tbt": 13959
+        },
+        {
+          "ttfb": 1840,
+          "lcp": 4640,
+          "cls": 0.007,
+          "tbt": 12469
+        },
+        {
+          "ttfb": 2264,
+          "lcp": 7472,
+          "cls": 0.007,
+          "tbt": 11924
+        }
+      ]
+    },
+    {
+      "path": "/categories/diecast",
+      "profile": "desktop",
+      "runs": 3,
+      "ttfb": 2797,
+      "fcp": 4236,
+      "lcp": 4644,
+      "cls": 0.005,
+      "tbt": 3438,
+      "totalKB": 11208,
+      "jsKB": 529,
+      "imgKB": 10057,
+      "requests": 120,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 2339,
+      "htmlKB": 322,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795253402883-Bugatti_miniature_car_.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 2797,
+          "lcp": 4644,
+          "cls": 0.005,
+          "tbt": 3438
+        },
+        {
+          "ttfb": 547,
+          "lcp": 1836,
+          "cls": 0.005,
+          "tbt": 2975
+        },
+        {
+          "ttfb": 17957,
+          "lcp": 31440,
+          "cls": 0.005,
+          "tbt": 7339
+        }
+      ]
+    },
+    {
+      "path": "/products/racing-gear-car-toy-for-kids-light-and-music",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 1738,
+      "fcp": 3388,
+      "lcp": 6896,
+      "cls": 0,
+      "tbt": 2549,
+      "totalKB": 1219,
+      "jsKB": 397,
+      "imgKB": 656,
+      "requests": 72,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 1008,
+      "htmlKB": 222,
+      "brokenImages": 0,
+      "lcpEl": "img.object-contain.transition-transform",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795266017144-racing_gear_car_toy_for_kids_.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1742,
+          "lcp": 6884,
+          "cls": 0,
+          "tbt": 2675
+        },
+        {
+          "ttfb": 1316,
+          "lcp": 7076,
+          "cls": 0,
+          "tbt": 2166
+        },
+        {
+          "ttfb": 1738,
+          "lcp": 6896,
+          "cls": 0,
+          "tbt": 2549
+        }
+      ]
+    },
+    {
+      "path": "/products/racing-gear-car-toy-for-kids-light-and-music",
+      "profile": "desktop",
+      "runs": 3,
+      "ttfb": 1194,
+      "fcp": 3344,
+      "lcp": 6716,
+      "cls": 0,
+      "tbt": 255,
+      "totalKB": 2041,
+      "jsKB": 489,
+      "imgKB": 1226,
+      "requests": 96,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 1008,
+      "htmlKB": 222,
+      "brokenImages": 0,
+      "lcpEl": "img.object-contain.transition-transform",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795266017144-racing_gear_car_toy_for_kids_.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1086,
+          "lcp": 6716,
+          "cls": 0,
+          "tbt": 287
+        },
+        {
+          "ttfb": 2966,
+          "lcp": 8320,
+          "cls": 0,
+          "tbt": 172
+        },
+        {
+          "ttfb": 1194,
+          "lcp": 5496,
+          "cls": 0,
+          "tbt": 255
+        }
+      ]
+    },
+    {
+      "path": "/search?q=car",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 1503,
+      "fcp": 4220,
+      "lcp": 14436,
+      "cls": 0,
+      "tbt": 6727,
+      "totalKB": 5737,
+      "jsKB": 503,
+      "imgKB": 4923,
+      "requests": 92,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 1631,
+      "htmlKB": 310,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1794638579681-__BMW_alloy_pull_back_car__.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1992,
+          "lcp": 14436,
+          "cls": 0,
+          "tbt": 6727
+        },
+        {
+          "ttfb": 1503,
+          "lcp": 14504,
+          "cls": 0,
+          "tbt": 6261
+        },
+        {
+          "ttfb": 1084,
+          "lcp": 13416,
+          "cls": 0,
+          "tbt": 7400
+        }
+      ]
+    },
+    {
+      "path": "/search?q=car",
+      "profile": "desktop",
+      "runs": 3,
+      "ttfb": 732,
+      "fcp": 2556,
+      "lcp": 5520,
+      "cls": 0,
+      "tbt": 1342,
+      "totalKB": 6956,
+      "jsKB": 516,
+      "imgKB": 6036,
+      "requests": 107,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 1643,
+      "htmlKB": 311,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1793256257645-rc_football_car.webp",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 885,
+          "lcp": 5520,
+          "cls": 0,
+          "tbt": 2227
+        },
+        {
+          "ttfb": 702,
+          "lcp": 5840,
+          "cls": 0,
+          "tbt": 1174
+        },
+        {
+          "ttfb": 732,
+          "lcp": 5000,
+          "cls": 0,
+          "tbt": 1342
+        }
+      ]
+    },
+    {
+      "path": "/brands",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 2221,
+      "fcp": 3544,
+      "lcp": 9604,
+      "cls": 0,
+      "tbt": 2376,
+      "totalKB": 786,
+      "jsKB": 447,
+      "imgKB": 50,
+      "requests": 84,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 783,
+      "htmlKB": 169,
+      "brokenImages": 0,
+      "lcpEl": "p.text-xs.text-stone-700",
+      "lcpUrl": "",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 2221,
+          "lcp": 9604,
+          "cls": 0.005,
+          "tbt": 2355
+        },
+        {
+          "ttfb": 2545,
+          "lcp": 10296,
+          "cls": 0,
+          "tbt": 2376
+        },
+        {
+          "ttfb": 771,
+          "lcp": 9480,
+          "cls": 0,
+          "tbt": 2617
+        }
+      ]
+    },
+    {
+      "path": "/brands",
+      "profile": "desktop",
+      "runs": 3,
+      "ttfb": 686,
+      "fcp": 1392,
+      "lcp": 4724,
+      "cls": 0,
+      "tbt": 112,
+      "totalKB": 1222,
+      "jsKB": 484,
+      "imgKB": 225,
+      "requests": 110,
+      "apiCalls": 0,
+      "apiPeakConcurrency": 0,
+      "apiBeforeLcp": 0,
+      "domNodes": 776,
+      "htmlKB": 169,
+      "brokenImages": 0,
+      "lcpEl": "p.text-xs.text-stone-700",
+      "lcpUrl": "",
+      "status": 200,
+      "apiUrls": [],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 706,
+          "lcp": 4724,
+          "cls": 0,
+          "tbt": 112
+        },
+        {
+          "ttfb": 686,
+          "lcp": 4952,
+          "cls": 0,
+          "tbt": 82
+        },
+        {
+          "ttfb": 497,
+          "lcp": 4448,
+          "cls": 0,
+          "tbt": 207
+        }
+      ]
+    }
+  ]
+}

@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import type { BannerItemDto } from '@repo/types';
-import { OptimizedImage } from '@/components/performance/OptimizedImage';
+import { mediaUrl } from '@/lib/media-url';
+import { renditionSources } from '@/lib/rendition-sources';
+import { StoredImage } from '@/components/performance/StoredImage';
 import { cn } from '@/lib/utils';
+import { createImpressionTracker } from '@/lib/banner-impressions';
 
 const ANIMATION_VARIANTS: Record<string, object> = {
   none: {},
@@ -96,16 +99,23 @@ export function resolveBannerAlt(item: BannerItemDto): string {
   return text ? text.trim() : 'Khilona Junction toy offer banner';
 }
 
-function trackEvent(itemId: string, type: 'impression' | 'click') {
+function postEvent(itemId: string, type: 'impression' | 'click') {
   const path = typeof window !== 'undefined' ? window.location.pathname : '/';
   const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
-  void fetch(`${base}/banners/items/${itemId}/${type}`, {
+  return fetch(`${base}/banners/items/${itemId}/${type}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path }),
     keepalive: true,
-  }).catch(() => undefined);
+  });
 }
+
+function trackEvent(itemId: string, type: 'impression' | 'click') {
+  void postEvent(itemId, type).catch(() => undefined);
+}
+
+/** One per page load: counts a banner when it is actually seen (see lib/banner-impressions.ts). */
+const observeImpression = createImpressionTracker((id) => postEvent(id, 'impression'));
 
 interface BannerCardProps {
   item: BannerItemDto;
@@ -122,7 +132,7 @@ export function BannerCard({
   aspectClassName = 'aspect-[21/9] md:aspect-[21/9]',
   compact = false,
 }: BannerCardProps) {
-  const tracked = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const href = resolveHref(item);
   const bannerAlt = resolveBannerAlt(item);
   const shouldUseNewTab = shouldOpenInNewTab(item, href);
@@ -138,11 +148,7 @@ export function BannerCard({
     ? ANIMATION_VARIANTS.none
     : (ANIMATION_VARIANTS[item.animation ?? 'fade'] ?? ANIMATION_VARIANTS.fade);
 
-  useEffect(() => {
-    if (tracked.current) return;
-    tracked.current = true;
-    trackEvent(item.id, 'impression');
-  }, [item.id]);
+  useEffect(() => observeImpression(cardRef.current, item.id), [item.id]);
 
   const desktopSrc = item.desktopImageUrl;
   const tabletSrc = item.tabletImageUrl || desktopSrc;
@@ -151,8 +157,27 @@ export function BannerCard({
   // three <img> elements then downloads three renditions of the same picture.
   const sameSourceEverywhere = mobileSrc === tabletSrc && tabletSrc === desktopSrc;
 
+  // Stored renditions for each crop (webp <=1280px instead of ~2000px
+  // originals). If any rendition fails to load, fall back to the originals.
+  const [renditionsFailed, setRenditionsFailed] = useState(false);
+  const variantsFor = (url: string | null | undefined) =>
+    renditionsFailed || !url
+      ? undefined
+      : url === item.mobileImageUrl
+        ? item.mobileImageUrlVariants
+        : url === item.tabletImageUrl
+          ? item.tabletImageUrlVariants
+          : url === item.desktopImageUrl
+            ? item.desktopImageUrlVariants
+            : undefined;
+  const pictureSrc = (url: string | null | undefined) => {
+    const sources = url ? renditionSources(url, variantsFor(url), 'detail') : null;
+    return sources?.srcSet ?? sources?.src ?? mediaUrl(url ?? '');
+  };
+
   const content = (
     <motion.div
+      ref={cardRef}
       className={cn('relative w-full overflow-hidden', aspectClassName, className)}
       {...(anim as object)}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
@@ -171,57 +196,37 @@ export function BannerCard({
       {sameSourceEverywhere ? (
         // The common case: one image, one `sizes` covering every breakpoint.
         <div className="absolute inset-0">
-          <OptimizedImage
+          <StoredImage
             src={desktopSrc}
+            variants={variantsFor(desktopSrc)}
             alt={bannerAlt}
-            fill
             priority={priority}
             sizes="(max-width: 1023px) 100vw, min(80vw, 1440px)"
             className="object-cover object-center"
           />
         </div>
       ) : (
-        <>
-          {/* Genuinely art-directed crops. Only the mobile variant is
-              preloaded — mobile is the dominant traffic here, and preloading
-              all three is what made every device pay for all three. The other
-              two are lazy, so a hidden (non-intersecting) variant is deferred
-              rather than fetched, and the one that is actually displayed loads
-              immediately because it is in the viewport. */}
-          <div className="absolute inset-0 md:hidden">
-            <OptimizedImage
-              src={mobileSrc}
-              alt={bannerAlt}
-              fill
-              priority={priority}
-              sizes="100vw"
-              className="object-cover object-center"
-            />
-          </div>
-          <div className="absolute inset-0 hidden md:block lg:hidden">
-            <OptimizedImage
-              src={tabletSrc}
-              alt={bannerAlt}
-              fill
-              loading="lazy"
-              sizes="100vw"
-              className="object-cover object-center"
-            />
-          </div>
-          <div className="absolute inset-0 hidden lg:block">
-            <OptimizedImage
-              src={desktopSrc}
-              alt={bannerAlt}
-              fill
-              loading="lazy"
-              // The hero's actual container (HomeSectionRenderer) caps at
-              // lg:w-4/5 max-w-[1440px], not full viewport width — 100vw here
-              // over-requested a larger source than what's ever rendered.
-              sizes="min(80vw, 1440px)"
-              className="object-cover object-center"
-            />
-          </div>
-        </>
+        // Genuinely art-directed crops. One <picture>: the browser evaluates
+        // the media queries and downloads exactly one crop. Three separate
+        // <img> elements (hidden with CSS) made every desktop visit download
+        // the eager mobile crop as well, because display:none does not stop an
+        // eager image. md = 768px and lg = 1024px, matching the Tailwind
+        // breakpoints the layout uses.
+        <picture>
+          <source media="(min-width: 1024px)" srcSet={pictureSrc(desktopSrc)} sizes="min(80vw, 1440px)" />
+          <source media="(min-width: 768px)" srcSet={pictureSrc(tabletSrc)} sizes="100vw" />
+          <img
+            src={mediaUrl(mobileSrc)}
+            srcSet={pictureSrc(mobileSrc)}
+            sizes="100vw"
+            onError={renditionsFailed ? undefined : () => setRenditionsFailed(true)}
+            alt={bannerAlt}
+            className="absolute inset-0 h-full w-full object-cover object-center"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
+          />
+        </picture>
       )}
 
       {(item.overlayColor || overlayOpacity > 0) && (

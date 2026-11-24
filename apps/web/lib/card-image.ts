@@ -1,4 +1,5 @@
 import type { CardThumbnail } from '@repo/types';
+import { mediaUrl } from './media-url';
 
 /**
  * Widths of the renditions the API stores for every uploaded image
@@ -36,9 +37,9 @@ export function cardImageSources(
   originalUrl: string | null | undefined,
   thumbnail: CardThumbnail | null | undefined,
 ): CardImageSources | null {
-  const small = usable(thumbnail?.small) ? thumbnail!.small! : null;
-  const medium = usable(thumbnail?.medium) ? thumbnail!.medium! : null;
-  const original = usable(originalUrl) ? originalUrl : null;
+  const small = usable(thumbnail?.small) ? mediaUrl(thumbnail!.small!) : null;
+  const medium = usable(thumbnail?.medium) ? mediaUrl(thumbnail!.medium!) : null;
+  const original = usable(originalUrl) ? mediaUrl(originalUrl) : null;
 
   const chain = [medium, small, original].filter(usable);
   // The same URL can appear twice (an image narrower than 320px keeps one

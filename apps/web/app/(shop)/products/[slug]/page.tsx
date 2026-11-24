@@ -14,6 +14,9 @@ import { productMeta } from '@/lib/seo-engine';
 import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import type { StorefrontPdpResponse } from '@repo/types';
 import { pdpContentSections, pdpMediaImages } from '@/lib/product-view/adapters';
+import { preload } from 'react-dom';
+import { renditionSources } from '@/lib/rendition-sources';
+import { GALLERY_SLIDE_SIZES } from '@/components/products/pdp/gallery-sizes';
 
 export const revalidate = 60;
 
@@ -117,6 +120,19 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const sections = pdpContentSections(product);
   const images = pdpMediaImages(product);
   const thumb = images[0]?.url ?? null;
+
+  // The first gallery slide is the LCP element. Hint it from <head> so its
+  // download starts before the browser has parsed the ~200 KB of HTML above
+  // it, using the same renditions and sizes the gallery renders (a mismatch
+  // would download the picture twice).
+  const hero = images[0] ? renditionSources(images[0].url, images[0].variants, 'detail', images[0].width) : null;
+  if (hero) {
+    preload(hero.src, {
+      as: 'image',
+      fetchPriority: 'high',
+      ...(hero.srcSet ? { imageSrcSet: hero.srcSet, imageSizes: GALLERY_SLIDE_SIZES } : {}),
+    });
+  }
   const category = product.general.category;
   const subcategory = product.general.subcategory ?? null;
   const categoryPath = category?.slug ? `/categories/${category.slug.toLowerCase()}` : null;

@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 import type { AgeGroupDto } from '@repo/types';
-import { isOptimizableImageHost } from '@/lib/image-utils';
+import { StoredImage } from '@/components/performance/StoredImage';
 
 interface Props {
   ageGroups: AgeGroupDto[];
@@ -47,14 +46,13 @@ export function ShopByAgeSection({ ageGroups, title = 'Shop by Age', subtitle = 
                 >
                   <div className="relative aspect-square w-full max-w-[7rem] overflow-hidden rounded-full border-2 border-transparent bg-muted transition-all group-hover:border-joy-300">
                     {ag.imageUrl ? (
-                      <Image
+                      <StoredImage
                         src={ag.imageUrl}
+                        variants={ag.imageUrlVariants}
                         alt={`Toys for ${ag.name}`}
-                        fill
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                         sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 12vw"
                         loading="lazy"
-                        unoptimized={!isOptimizableImageHost(ag.imageUrl)}
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center">

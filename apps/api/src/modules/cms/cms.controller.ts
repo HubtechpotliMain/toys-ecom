@@ -6,6 +6,7 @@ import type { JwtPayload } from '../../common/decorators/current-user.decorator'
 import { CmsService } from './cms.service';
 import { BannerSlotsService } from './banner-slots.service';
 import { ContentSectionsService } from './content-sections.service';
+import { MediaVariantsLookupService } from './media-variants-lookup.service';
 
 @ApiTags('cms')
 @Controller()
@@ -14,6 +15,7 @@ export class CmsController {
     private readonly cms: CmsService,
     private readonly bannerSlots: BannerSlotsService,
     private readonly contentSections: ContentSectionsService,
+    private readonly mediaVariants: MediaVariantsLookupService,
   ) {}
 
   // ─── Public (legacy + experience) ──────────────────────────────────────────
@@ -21,27 +23,29 @@ export class CmsController {
   // Identical for every visitor and rebuilt from ~35 queries, yet this
   // controller had no Cache-Control anywhere. The listing routes in
   // CatalogController already set s-maxage; these are no less shareable.
-  @Public() @Get('homepage') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepage() { return this.cms.getHomepageData(); }
-  @Public() @Get('homepage/categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepageCategories() { return this.cms.getShopByCategory(); }
+  @Public() @Get('homepage') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') async homepage() { return this.mediaVariants.withVariants(await this.cms.getHomepageData()); }
+  @Public() @Get('homepage/categories') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') async homepageCategories() { return this.mediaVariants.withVariants(await this.cms.getShopByCategory()); }
   @Public() @Get('homepage/header-category-navigation') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') headerCategoryNavigation() { return this.cms.getHeaderCategoryNavigation(); }
   @Public() @Get('homepage/trusted-brands') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepageTrustedBrands() { return this.cms.getTrustedBrands(); }
-  @Public() @Get('homepage/choose-your-adventure') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') homepageAdventure() { return this.cms.getChooseYourAdventure(); }
+  @Public() @Get('homepage/choose-your-adventure') @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=120') async homepageAdventure() { return this.mediaVariants.withVariants(await this.cms.getChooseYourAdventure()); }
   @Public() @Get('homepage/announcement-bar') publicAnnouncementBar() { return this.cms.listPublicAnnouncementItems(); }
 
   @Public()
   @OptionalAuth()
   @Get('homepage/banners')
   @ApiOperation({ summary: 'Active homepage banner slots grouped by position' })
-  homepageBanners(
+  async homepageBanners(
     @CurrentUser() user: JwtPayload | undefined,
     @Headers('cf-ipcountry') country?: string,
     @Query('device') device?: 'desktop' | 'tablet' | 'mobile',
   ) {
-    return this.bannerSlots.getHomepageBanners({
-      isLoggedIn: Boolean(user?.sub),
-      country: country && country !== 'XX' ? country : null,
-      device,
-    });
+    return this.mediaVariants.withVariants(
+      await this.bannerSlots.getHomepageBanners({
+        isLoggedIn: Boolean(user?.sub),
+        country: country && country !== 'XX' ? country : null,
+        device,
+      }),
+    );
   }
 
   @Public()
@@ -713,8 +717,8 @@ export class CmsController {
   @Public()
   @Get('content/age-groups')
   @ApiOperation({ summary: 'Active age groups for Shop by Age' })
-  publicAgeGroups() {
-    return this.contentSections.getPublicAgeGroups();
+  async publicAgeGroups() {
+    return this.mediaVariants.withVariants(await this.contentSections.getPublicAgeGroups());
   }
 
   @Public()

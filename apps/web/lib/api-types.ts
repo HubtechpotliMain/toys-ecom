@@ -201,6 +201,8 @@ export interface HomepageCategoryItem {
   name: string;
   slug: string;
   image: string | null;
+  /** Stored renditions of `image`, when the API found them. */
+  imageVariants?: import('@repo/types').ImageVariantMap;
   productCount: number;
   sortOrder: number;
 }

@@ -1,5 +1,6 @@
 import Image, { type ImageProps } from 'next/image';
 import { IMAGE_BLUR_DATA_URL, isOptimizableImageHost, pickBlurHash } from '@/lib/image-utils';
+import { mediaUrl } from '@/lib/media-url';
 
 type OptimizedImageProps = ImageProps & {
   blurHash?: string | null;
@@ -15,10 +16,12 @@ export function OptimizedImage({
   placeholder,
   blurDataURL,
   alt = '',
-  src,
+  src: rawSrc,
   className,
   ...props
 }: OptimizedImageProps) {
+  // r2.dev -> custom media domain when NEXT_PUBLIC_MEDIA_ORIGIN is set (see lib/media-url.ts).
+  const src = typeof rawSrc === 'string' ? mediaUrl(rawSrc) : rawSrc;
   if (!src || (typeof src === 'string' && !src.trim())) {
     return (
       <div

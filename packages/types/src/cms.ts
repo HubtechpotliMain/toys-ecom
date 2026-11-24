@@ -238,6 +238,10 @@ export interface BannerItemDto {
   discountLabel: string | null;
   desktopImageUrl: string;
   tabletImageUrl: string | null;
+  /** Stored renditions of each image, when the API found them (additive). */
+  desktopImageUrlVariants?: import('./media-variants').ImageVariantMap;
+  tabletImageUrlVariants?: import('./media-variants').ImageVariantMap;
+  mobileImageUrlVariants?: import('./media-variants').ImageVariantMap;
   mobileImageUrl: string | null;
   desktopAssetId: string | null;
   tabletAssetId: string | null;
@@ -511,6 +515,8 @@ export interface AdventureCampaignCard {
   id: string;
   desktopImageUrl: string | null;
   mobileImageUrl: string | null;
+  desktopImageUrlVariants?: import('./media-variants').ImageVariantMap;
+  mobileImageUrlVariants?: import('./media-variants').ImageVariantMap;
   title: string;
   subtitle: string | null;
   badge: string | null;
@@ -825,6 +831,9 @@ export interface AgeGroupDto {
   slug: string;
   imageUrl: string | null;
   mobileImageUrl: string | null;
+  /** Stored renditions of imageUrl / mobileImageUrl, when the API found them. */
+  imageUrlVariants?: import('./media-variants').ImageVariantMap;
+  mobileImageUrlVariants?: import('./media-variants').ImageVariantMap;
   description: string | null;
   sortOrder: number;
   isActive: boolean;

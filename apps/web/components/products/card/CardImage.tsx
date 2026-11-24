@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import type { CardThumbnail } from '@repo/types';
 import { cardImageSources } from '@/lib/card-image';
+import { RenditionImage } from '@/components/performance/RenditionImage';
 
 interface CardImageProps {
   /** The original upload. Always the last thing tried. */
@@ -19,23 +20,9 @@ interface CardImageProps {
   onUnavailable?: () => void;
 }
 
-const FILL: React.CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  width: '100%',
-  height: '100%',
-};
-
 /**
- * Product card image, served from renditions stored at upload time.
- *
- * It is a plain `<img>` with `srcset`, not `next/image`: the files already
- * exist at the right sizes, so nothing needs to be resized on request, and the
- * storefront has no dependency on an image-transformation allowance.
- *
- * If a rendition fails to load, the next source in the chain is tried, ending
- * with the original upload. Only when that fails too does the card fall back
- * to its placeholder.
+ * Product card image, served from renditions stored at upload time
+ * (see RenditionImage for the fallback chain and why this is not next/image).
  */
 export function CardImage({
   src,
@@ -48,53 +35,15 @@ export function CardImage({
   onUnavailable,
 }: CardImageProps) {
   const sources = useMemo(() => cardImageSources(src, thumbnail), [src, thumbnail]);
-  const chain = sources?.chain ?? [];
-  const [step, setStep] = useState(0);
-  const ref = useRef<HTMLImageElement>(null);
-
-  // A different product reuses this component in a virtualised list.
-  useEffect(() => setStep(0), [src, thumbnail?.small, thumbnail?.medium]);
-
-  const advance = useCallback(() => {
-    setStep((current) => {
-      const next = current + 1;
-      if (next >= chain.length) onUnavailable?.();
-      return next;
-    });
-  }, [chain.length, onUnavailable]);
-
-  // An image can finish loading, or fail, before React attaches its handlers
-  // (server-rendered markup, a cached file). Catch both cases after mount and
-  // after every source change.
-  useEffect(() => {
-    const img = ref.current;
-    if (!img || !img.complete) return;
-    if (img.naturalWidth > 0) onLoad?.();
-    else if (img.currentSrc || img.src) advance();
-  }, [step, advance, onLoad]);
-
-  if (!sources || step >= chain.length) return null;
-
-  // Only the first attempt offers the browser a choice of renditions. After a
-  // failure the exact next URL is requested, so a broken rendition cannot be
-  // picked again.
-  const first = step === 0;
-
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- stored renditions are served directly; see the comment above.
-    <img
-      ref={ref}
-      src={first ? sources.src : chain[step]}
-      srcSet={first ? sources.srcSet : undefined}
-      sizes={first && sources.srcSet ? sizes : undefined}
+    <RenditionImage
+      sources={sources}
       alt={alt}
+      sizes={sizes}
       className={className}
-      style={FILL}
-      loading={priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : 'auto'}
-      decoding="async"
+      priority={priority}
       onLoad={onLoad}
-      onError={advance}
+      onUnavailable={onUnavailable}
     />
   );
 }

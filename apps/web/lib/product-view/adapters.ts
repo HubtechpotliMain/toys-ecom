@@ -2,9 +2,31 @@
  * Phase 2 — projection → UI prop adapters.
  * Prefer CardView / SearchView pass-through; thin picks only when needed.
  */
-import type { CardView, PDPView, ProductViewVariant, SearchView } from '@repo/types';
+import type { CardThumbnail, CardView, PDPView, ProductViewVariant, SearchView } from '@repo/types';
 import { contentSectionsToPdpContent } from '@repo/types';
 import type { ProductCardProduct } from '@/components/products/card/types';
+
+/**
+ * The stored 320px / 640px card renditions, when the payload carries them.
+ * Dropping this field makes every card load the original upload (often
+ * 2000-4000px, ~400 KB) for a ~185px tile — measured live on 24 Nov 2026 at
+ * 4.9 MB of images for one mobile search page.
+ */
+export function coerceCardThumbnail(raw: unknown): CardThumbnail | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = raw as Record<string, unknown>;
+  const small = typeof t.small === 'string' && t.small.trim() ? t.small : undefined;
+  const medium = typeof t.medium === 'string' && t.medium.trim() ? t.medium : undefined;
+  if (!small && !medium) return null;
+  return {
+    ...(small ? { small } : {}),
+    ...(medium ? { medium } : {}),
+    // Cards never paint the blurhash (the frame background does), and it is
+    // ~250 bytes of base64 per card serialised into both the HTML and the RSC
+    // payload: ~24 KB on the homepage. Dropped here; the PDP keeps its own.
+    blurHash: null,
+  };
+}
 
 /**
  * Normalize CardView or legacy flat product payloads (basePrice / compareAtPrice)
@@ -57,6 +79,7 @@ export function coerceCardView(raw: unknown): CardView | null {
       (typeof p.thumbnailUrl === 'string' ? p.thumbnailUrl : null) ??
       (typeof p.imageUrl === 'string' ? p.imageUrl : null) ??
       null,
+    thumbnail: coerceCardThumbnail(p.thumbnail),
     pricing: {
       sellingPrice,
       mrp,
@@ -92,6 +115,7 @@ export function searchViewToCardView(v: SearchView): CardView {
     name: v.name,
     brand: v.brand,
     thumbnailUrl: v.thumbnailUrl,
+    thumbnail: coerceCardThumbnail(v.thumbnail),
     pricing: v.pricing,
     inStock: v.inStock,
     flags: v.flags,
@@ -168,9 +192,11 @@ export function pdpMediaImages(product: PDPView) {
       alt: productImageAlt(product.general.name, i, m.url!, (m as { alt?: string | null }).alt),
       sortOrder: m.sortOrder ?? i,
       blurHash: null as string | null,
-      width: null as number | null,
-      height: null as number | null,
+      width: typeof m.width === 'number' && m.width > 0 ? m.width : null,
+      height: typeof m.height === 'number' && m.height > 0 ? m.height : null,
       variantId: m.variantId ?? null,
+      // Renditions stored at upload: the gallery serves these instead of the original.
+      variants: m.variants ?? null,
     }));
 }
 

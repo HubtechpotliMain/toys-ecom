@@ -60,6 +60,8 @@ export interface ProductImageDetail extends ProductImage {
   variantId: string | null;
   /** Underlying media asset — stable identity across product-level and variant rows. */
   assetId?: string | null;
+  /** Stored renditions (thumbnail/small/medium/large/webp/avif); absent for legacy images. */
+  variants?: import('./media-variants').ImageVariantMap | null;
 }
 
 export interface BrandRef {

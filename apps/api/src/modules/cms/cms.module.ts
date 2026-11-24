@@ -26,6 +26,7 @@ import { LocalizationEngineService } from './engines/localization-engine.service
 import { PreviewTokenService } from './engines/preview-token.service';
 import { CmsAnalyticsService } from './engines/cms-analytics.service';
 import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.service';
+import { MediaVariantsLookupService } from './media-variants-lookup.service';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { CmsCacheInvalidationService } from './engines/cms-cache-invalidation.se
     PreviewTokenService,
     CmsAnalyticsService,
     CmsCacheInvalidationService,
+    MediaVariantsLookupService,
   ],
   exports: [
     CmsRepository,

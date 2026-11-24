@@ -1,10 +1,9 @@
-import Image from 'next/image';
 import Link from 'next/link';
 
 import { formatCategoryLabel } from './CategoryDestinationCard';
 import styles from './category-circle-row.module.css';
 import type { HomepageCategoryItem } from './types';
-import { isOptimizableImageHost } from '@/lib/image-utils';
+import { StoredImage } from '@/components/performance/StoredImage';
 
 interface CategoryCircleRowProps {
   categories: HomepageCategoryItem[];
@@ -29,10 +28,10 @@ export function CategoryCircleRow({ categories }: CategoryCircleRowProps) {
             <Link href={`/categories/${category.slug}`} className={styles.link}>
               <span className={styles.circle}>
                 {category.image ? (
-                  <Image
+                  <StoredImage
                     src={category.image}
+                    variants={category.imageVariants}
                     alt=""
-                    fill
                     // Sized for ~2.5x the CSS box so 1x screens get a sharp 256px
                     // rendition and retina/phones get 384-640px, never a 96-128px
                     // upscale. Quality 90 avoids the visible AVIF/WebP softness at q75.
@@ -40,7 +39,6 @@ export function CategoryCircleRow({ categories }: CategoryCircleRowProps) {
                     quality={90}
                     className={styles.image}
                     loading="lazy"
-                    unoptimized={!isOptimizableImageHost(category.image)}
                   />
                 ) : null}
               </span>

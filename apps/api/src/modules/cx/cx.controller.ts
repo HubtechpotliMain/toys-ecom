@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -20,6 +21,7 @@ import {
 import { CurrentUser, GuestId, BrandId } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import { CxService } from './cx.service';
+import { parseBatchItems, runBatch } from './recommendations-batch';
 import type { Response } from 'express';
 import {
   IsArray,
@@ -139,6 +141,36 @@ export class CxController {
   }
 
   // ─── Recommendations ───────────────────────────────────────────────────────
+
+  /**
+   * Several strategies in one request (see recommendations-batch.ts): one
+   * HTTP round trip, one throttle check and one guest lookup instead of five.
+   */
+  @Public()
+  @OptionalAuth()
+  @Get('cx/recommendations/batch')
+  @ApiOperation({ summary: 'Several recommendation strategies in one request' })
+  async recommendationsBatch(
+    @Query('items') items?: string,
+    @Query('productId') productId?: string,
+    @CurrentUser() user?: JwtPayload,
+    @GuestId() guestId?: string,
+    @BrandId() brandId?: string,
+  ) {
+    const parsed = parseBatchItems(items);
+    if (parsed.length === 0) throw new BadRequestException('items must list strategy:limit pairs');
+    return {
+      results: await runBatch(parsed, (item) =>
+        this.cx.getRecommendations(item.strategy, {
+          productId,
+          userId: user?.sub,
+          guestId,
+          brandId,
+          limit: item.limit,
+        }),
+      ),
+    };
+  }
 
   @Public()
   @OptionalAuth()

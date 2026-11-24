@@ -8,7 +8,7 @@ import { calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
-import { useCart } from '@/hooks/use-cart';
+import { useAddToCart } from '@/hooks/use-cart';
 import { OptimizedImage } from '@/components/performance/OptimizedImage';
 import { CardImage } from './CardImage';
 import { IMAGE_SIZE_PRESETS } from '@/lib/image-utils';
@@ -55,7 +55,8 @@ export function BoardingPassProductCard({
   onQuickAdd,
 }: ProductCardProps) {
   const router = useRouter();
-  const { addItem, isAdding } = useCart();
+  // Add-only hook: a page renders dozens of cards (see useAddToCart).
+  const { addItem, isAdding } = useAddToCart();
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { toggle: toggleCompare, hasItem } = useCompare();
 

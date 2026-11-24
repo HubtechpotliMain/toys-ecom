@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import type { AdventureCampaignCard } from '@repo/types';
 import { cn } from '@/lib/utils';
 import { adventureImageSrc } from '@/components/home/adventure/adventure-utils';
 import styles from '@/components/home/adventure/adventure.module.css';
-import { isOptimizableImageHost } from '@/lib/image-utils';
+import { StoredImage } from '@/components/performance/StoredImage';
 
 export interface AdventurePosterCardProps {
   campaign: AdventureCampaignCard;
@@ -30,6 +29,12 @@ export function AdventurePosterCard({
   sizes = '(max-width: 1023px) 80vw, 18vw',
 }: AdventurePosterCardProps) {
   const src = adventureImageSrc(campaign, preferImage);
+  const srcVariants =
+    src && src === campaign.mobileImageUrl
+      ? campaign.mobileImageUrlVariants
+      : src && src === campaign.desktopImageUrl
+        ? campaign.desktopImageUrlVariants
+        : undefined;
   const rawCta = campaign.ctaLabel?.trim() ?? '';
   const showCta = rawCta.length > 0;
   const label = showCta
@@ -44,15 +49,14 @@ export function AdventurePosterCard({
     >
       <span className={styles.media} aria-hidden={!src}>
         {src ? (
-          <Image
+          <StoredImage
             src={src}
+            variants={srcVariants}
             alt=""
-            fill
             priority={priority}
             sizes={sizes}
             className={styles.image}
             style={{ borderRadius: 0 }}
-            unoptimized={!isOptimizableImageHost(src)}
           />
         ) : (
           <span className={styles.fallback} />

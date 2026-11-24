@@ -7,6 +7,10 @@ import { Dialog, DialogContent } from '@repo/ui/dialog';
 import type { ProductImageDetail, ProductVideo } from '@repo/types';
 import { cn } from '@/lib/utils';
 import { isOptimizableImageHost } from '@/lib/image-utils';
+import { renditionSources } from '@/lib/rendition-sources';
+import { RenditionImage } from '@/components/performance/RenditionImage';
+import { GALLERY_SLIDE_SIZES } from './gallery-sizes';
+import type { CardImageSources } from '@/lib/card-image';
 import { resolveActiveIndex, swipeDirection, wrapIndex } from './gallery-navigation';
 
 interface ProductGalleryProps {
@@ -23,7 +27,15 @@ interface ProductGalleryProps {
 }
 
 type Slide =
-  | { kind: 'image'; id: string; url: string; alt: string }
+  | {
+      kind: 'image';
+      id: string;
+      url: string;
+      alt: string;
+      /** Stored renditions for the slide (webp/1280 max) and the 80px rail. */
+      detail: CardImageSources | null;
+      thumb: CardImageSources | null;
+    }
   | { kind: 'video'; id: string; url: string; thumbnailUrl: string | null; alt: string };
 
 /**
@@ -61,6 +73,8 @@ export function ProductGallery({
         id: img.id,
         url: img.url,
         alt: img.alt ?? name,
+        detail: renditionSources(img.url, img.variants, 'detail', img.width),
+        thumb: renditionSources(img.url, img.variants, 'thumb', img.width),
       })),
       ...videos.map((v) => ({
         kind: 'video' as const,
@@ -219,14 +233,16 @@ export function ProductGallery({
             <span className="flex h-full items-center justify-center">
               <Play className="h-4 w-4 text-surface-ink-muted" />
             </span>
+          ) : slide.kind === 'image' ? (
+            <RenditionImage sources={slide.thumb} alt="" sizes="80px" className="object-cover" />
           ) : (
             <Image
-              src={slide.kind === 'video' ? slide.thumbnailUrl! : slide.url}
+              src={slide.thumbnailUrl!}
               alt=""
               fill
               className="object-cover"
               sizes="80px"
-              unoptimized={!isOptimizableImageHost(slide.kind === 'video' ? slide.thumbnailUrl! : slide.url)}
+              unoptimized={!isOptimizableImageHost(slide.thumbnailUrl!)}
             />
           )}
           {slide.kind === 'video' && slide.thumbnailUrl ? (
@@ -299,28 +315,22 @@ export function ProductGallery({
                       <p className="text-xs text-surface-ink-muted">This image could not be loaded</p>
                     </div>
                   ) : (
-                    <Image
-                      src={slide.url}
+                    <RenditionImage
+                      sources={slide.detail}
                       alt={slide.alt}
-                      fill
-                      onError={() => markFailed(slide.id)}
+                      onUnavailable={() => markFailed(slide.id)}
                       // First slide is the LCP candidate; its immediate
                       // neighbours are preloaded so a swipe never waits on a
-                      // network round trip. The rest stay lazy.
-                      //
-                      // `priority` and `loading` are mutually exclusive in
-                      // next/image — passing both throws, and slide 0 stops
-                      // being "near" as soon as the shopper moves two slides
-                      // along, which is exactly when it used to blow up.
-                      {...(i === 0
-                        ? { priority: true }
-                        : { loading: near ? ('eager' as const) : ('lazy' as const) })}
+                      // network round trip. The rest stay lazy. Slides load
+                      // the stored renditions (<=1280px webp), never the
+                      // multi-megapixel original unless every rendition fails.
+                      priority={i === 0}
+                      loading={near ? 'eager' : 'lazy'}
                       className={cn(
                         'object-contain transition-transform duration-300 ease-out md:p-3',
                         zooming && i === activeIndex && 'md:scale-150',
                       )}
-                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 55vw, 640px"
-                      unoptimized={!isOptimizableImageHost(slide.url)}
+                      sizes={GALLERY_SLIDE_SIZES}
                     />
                   )}
                 </div>
@@ -404,13 +414,12 @@ export function ProductGallery({
             onTouchEnd={handleTouchEnd}
           >
             {current?.kind === 'image' ? (
-              <Image
-                src={current.url}
+              <RenditionImage
+                sources={current.detail}
                 alt={current.alt}
-                fill
                 className="object-contain"
-                sizes="100vw"
-                unoptimized={!isOptimizableImageHost(current.url)}
+                sizes="(max-width: 1024px) 100vw, 1024px"
+                priority
               />
             ) : current?.thumbnailUrl ? (
               <Image

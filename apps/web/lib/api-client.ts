@@ -4,6 +4,17 @@ const API_URL = typeof window !== 'undefined'
   ? '/api/proxy' 
   : (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1');
 
+/** Ceiling for a server-side API read (ISR renders, dynamic pages). */
+export const SERVER_READ_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ApiClientError('API did not respond in time', 504, 'UPSTREAM_TIMEOUT')), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
 export class ApiClientError extends Error {
   constructor(
     message: string,
@@ -88,7 +99,7 @@ export async function apiFetch<T>(
     headers.set('X-Storefront-Render-Key', renderKey);
   }
 
-  const response = await fetch(buildUrl(path, params), {
+  const request = fetch(buildUrl(path, params), {
     ...init,
     headers,
     credentials: 'include',
@@ -98,6 +109,15 @@ export async function apiFetch<T>(
     cache: init.cache ?? (next?.revalidate !== undefined ? undefined : (init.method === 'GET' ? 'no-store' : undefined)),
     ...(next ? { next } : {}),
   } as RequestInit);
+
+  // Server-side reads get a ceiling: with none, a stalled API held a dynamic
+  // page (search, filtered category) open indefinitely. A race rather than an
+  // AbortSignal, because a fetch carrying a signal is excluded from Next's
+  // per-render request de-duplication, which would multiply API calls.
+  const response =
+    typeof window === 'undefined' && isRead && !init.signal
+      ? await withTimeout(request, SERVER_READ_TIMEOUT_MS)
+      : await request;
 
   let json: ApiResponse<T>;
   try {

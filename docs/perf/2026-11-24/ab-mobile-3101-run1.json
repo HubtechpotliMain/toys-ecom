@@ -1,0 +1,94 @@
+{
+  "base": "http://localhost:3101",
+  "at": "2026-11-24T14:41:03.211Z",
+  "runs": 1,
+  "results": [
+    {
+      "path": "/categories/diecast",
+      "profile": "mobile",
+      "runs": 1,
+      "ttfb": 95,
+      "fcp": 1012,
+      "lcp": 5268,
+      "cls": 0.007,
+      "tbt": 14617,
+      "totalKB": 7810,
+      "jsKB": 465,
+      "imgKB": 6971,
+      "requests": 92,
+      "apiCalls": 2,
+      "apiPeakConcurrency": 2,
+      "apiBeforeLcp": 0,
+      "domNodes": 2314,
+      "htmlKB": 320,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795253402883-Bugatti_miniature_car_.webp",
+      "status": 200,
+      "apiUrls": [
+        "9318ms 200 /api/proxy/cart",
+        "9342ms 200 /api/proxy/wishlist"
+      ],
+      "failedRequests": [
+        "404 https://api.khilonajunction.com/v1/performance/vitals",
+        "net::ERR_FAILED https://api.khilonajunction.com/v1/performance/vitals",
+        "404 https://api.khilonajunction.com/v1/performance/vitals",
+        "net::ERR_FAILED https://api.khilonajunction.com/v1/performance/vitals",
+        "net::ERR_FAILED https://api.khilonajunction.com/v1/performance/vitals",
+        "404 https://api.khilonajunction.com/v1/performance/vitals"
+      ],
+      "samples": [
+        {
+          "ttfb": 95,
+          "lcp": 5268,
+          "cls": 0.007,
+          "tbt": 14617
+        }
+      ]
+    },
+    {
+      "path": "/products/racing-gear-car-toy-for-kids-light-and-music",
+      "profile": "mobile",
+      "runs": 1,
+      "ttfb": 96,
+      "fcp": 1580,
+      "lcp": 4772,
+      "cls": 0,
+      "tbt": 3227,
+      "totalKB": 1350,
+      "jsKB": 453,
+      "imgKB": 656,
+      "requests": 76,
+      "apiCalls": 3,
+      "apiPeakConcurrency": 3,
+      "apiBeforeLcp": 0,
+      "domNodes": 1028,
+      "htmlKB": 220,
+      "brokenImages": 0,
+      "lcpEl": "img.object-contain.transition-transform",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795266017144-racing_gear_car_toy_for_kids_.webp",
+      "status": 200,
+      "apiUrls": [
+        "6533ms 200 /api/proxy/cart",
+        "6588ms 200 /api/proxy/wishlist",
+        "6611ms 204 /api/proxy/products/racing-gear-car-toy-for-kids-light-and-music/view"
+      ],
+      "failedRequests": [
+        "404 https://api.khilonajunction.com/v1/performance/vitals",
+        "net::ERR_FAILED https://api.khilonajunction.com/v1/performance/vitals",
+        "404 https://api.khilonajunction.com/v1/performance/vitals",
+        "404 https://api.khilonajunction.com/v1/performance/vitals",
+        "net::ERR_FAILED https://api.khilonajunction.com/v1/performance/vitals",
+        "net::ERR_FAILED https://api.khilonajunction.com/v1/performance/vitals"
+      ],
+      "samples": [
+        {
+          "ttfb": 96,
+          "lcp": 4772,
+          "cls": 0,
+          "tbt": 3227
+        }
+      ]
+    }
+  ]
+}

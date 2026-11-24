@@ -7,6 +7,7 @@ import { CookieConsentBanner } from '@/components/security/CookieConsentBanner';
 import { Providers } from './providers';
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo';
 import { getSiteUrl } from '@/lib/format';
+import { MEDIA_PRECONNECT_ORIGIN } from '@/lib/media-url';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { homepageGraphJsonLd } from '@/lib/json-ld';
 import { StarSprite } from '@/components/products/card/StarSprite';
@@ -94,6 +95,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href={BRAND_LOGO_PATHS.avif} as="image" type="image/avif" />
+        {/* Product images come from one other origin; open that connection early. */}
+        <link rel="preconnect" href={MEDIA_PRECONNECT_ORIGIN} />
         <link rel="icon" href="/branding/favicon-v2.ico" />
         <link rel="icon" type="image/png" sizes="192x192" href="/branding/icon-192x192-v2.png" />
         <link rel="icon" type="image/png" sizes="32x32" href="/branding/icon-32x32-v2.png" />

@@ -1,9 +1,8 @@
-import Image from 'next/image';
 import Link from 'next/link';
 
 import styles from './category-destination-card.module.css';
 import type { HomepageCategoryItem } from './types';
-import { isOptimizableImageHost } from '@/lib/image-utils';
+import { StoredImage } from '@/components/performance/StoredImage';
 
 export type CategoryCardVariant = 'featured' | 'standard';
 
@@ -52,15 +51,14 @@ export function CategoryDestinationCard({
   const featured = variant === 'featured';
 
   const media = category.image ? (
-    <Image
+    <StoredImage
       src={category.image}
+      variants={category.imageVariants}
       alt={label}
-      fill
       sizes={featured ? FEATURED_SIZES : STANDARD_SIZES}
       className={styles.image}
       loading={priority ? 'eager' : 'lazy'}
       priority={priority}
-      unoptimized={!isOptimizableImageHost(category.image)}
     />
   ) : (
     <div className={styles.imagePlaceholder} aria-hidden />

@@ -23,42 +23,22 @@ interface UndoEntry {
   timeoutId: ReturnType<typeof setTimeout>;
 }
 
-export function useCart() {
+/**
+ * Add-to-cart only, for surfaces that show many products at once.
+ *
+ * Every product card used to call useCart(), which creates the cart query plus
+ * eight mutation observers and subscribes to the whole cart store: ~12 React
+ * Query observers per card, ~576 on a 48-card homepage, all created during
+ * hydration and all re-rendered on every cart change (profiled live,
+ * 24 Nov 2026). This is the same add mutation useCart() uses (one
+ * implementation), with store selectors and nothing else.
+ */
+export function useAddToCart() {
   const queryClient = useQueryClient();
-  const { cart, setCart, setLoading, optimisticUpdate } = useCartStore();
-  const { openCart } = useCartUI();
-  const undoRef = useRef<UndoEntry | null>(null);
-  const [undoItem, setUndoItem] = useState<CartItem | null>(null);
-
-  const query = useQuery({
-    queryKey: queryKeys.cart,
-    queryFn: async () => {
-      const { token, guestId } = getAuthContext();
-      const res = await cartApi.getCart(token, guestId);
-      setCart(res.data);
-      return res.data;
-    },
-  });
-
-  const clearUndo = useCallback(() => {
-    if (undoRef.current) {
-      clearTimeout(undoRef.current.timeoutId);
-      undoRef.current = null;
-    }
-    setUndoItem(null);
-  }, []);
-
-  const scheduleUndo = useCallback((item: CartItem, restoredCart: Cart) => {
-    clearUndo();
-    setUndoItem(item);
-    const timeoutId = setTimeout(() => {
-      undoRef.current = null;
-      setUndoItem(null);
-    }, 5000);
-    undoRef.current = { item, timeoutId };
-    setCart(restoredCart);
-    queryClient.setQueryData(queryKeys.cart, restoredCart);
-  }, [clearUndo, queryClient, setCart]);
+  const setCart = useCartStore((s) => s.setCart);
+  const setLoading = useCartStore((s) => s.setLoading);
+  const optimisticUpdate = useCartStore((s) => s.optimisticUpdate);
+  const openCart = useCartUI((s) => s.openCart);
 
   const addMutation = useMutation({
     mutationFn: async (input: AddToCartInput) => {
@@ -68,7 +48,7 @@ export function useCart() {
     },
     onMutate: async (input) => {
       setLoading(true);
-      const previous = cart ?? query.data ?? null;
+      const previous = useCartStore.getState().cart ?? queryClient.getQueryData<Cart>(queryKeys.cart) ?? null;
       if (previous) {
         optimisticUpdate((items) => {
           const existing = items.find((i) => i.product.variantId === input.variantId);
@@ -110,6 +90,52 @@ export function useCart() {
     },
     onSettled: () => setLoading(false),
   });
+
+  return {
+    addItem: addMutation.mutate,
+    isAdding: addMutation.isPending,
+    addMutation,
+  };
+}
+
+export function useCart() {
+  const queryClient = useQueryClient();
+  const { cart, setCart, setLoading, optimisticUpdate } = useCartStore();
+  const { openCart } = useCartUI();
+  const undoRef = useRef<UndoEntry | null>(null);
+  const [undoItem, setUndoItem] = useState<CartItem | null>(null);
+
+  const query = useQuery({
+    queryKey: queryKeys.cart,
+    queryFn: async () => {
+      const { token, guestId } = getAuthContext();
+      const res = await cartApi.getCart(token, guestId);
+      setCart(res.data);
+      return res.data;
+    },
+  });
+
+  const clearUndo = useCallback(() => {
+    if (undoRef.current) {
+      clearTimeout(undoRef.current.timeoutId);
+      undoRef.current = null;
+    }
+    setUndoItem(null);
+  }, []);
+
+  const scheduleUndo = useCallback((item: CartItem, restoredCart: Cart) => {
+    clearUndo();
+    setUndoItem(item);
+    const timeoutId = setTimeout(() => {
+      undoRef.current = null;
+      setUndoItem(null);
+    }, 5000);
+    undoRef.current = { item, timeoutId };
+    setCart(restoredCart);
+    queryClient.setQueryData(queryKeys.cart, restoredCart);
+  }, [clearUndo, queryClient, setCart]);
+
+  const { addMutation } = useAddToCart();
 
   const updateMutation = useMutation({
     mutationFn: async ({ itemId, quantity }: { itemId: string; quantity: number }) => {

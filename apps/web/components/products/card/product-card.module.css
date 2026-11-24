@@ -170,22 +170,35 @@
   width: 100%;
   height: 100%;
   filter: none;
+  /* Clips the wide shimmer layer below. */
+  overflow: hidden;
 }
 
-/* Shimmer skeleton — shown while image loads */
+/*
+ * Shimmer skeleton — shown while image loads.
+ *
+ * It used to animate `background-position`, which the browser can only do on
+ * the main thread: every card repainted on every frame, and the animation
+ * kept running after the image loaded (only its opacity went to 0). On a
+ * mid-range phone that was ~1.5 s of paint per category page (trace, 24 Nov
+ * 2026). Now a 3x-wide layer slides with `transform` (compositor only) and
+ * the animation stops once the image has loaded.
+ */
 .imageFrame::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: -100%;
+  width: 300%;
   border-radius: 4px;
   background: linear-gradient(
     90deg,
-    var(--pc-stage) 25%,
+    var(--pc-stage) 33.3%,
     var(--pc-stage-deep) 50%,
-    var(--pc-stage) 75%
+    var(--pc-stage) 66.6%
   );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  animation: card-shimmer 1.4s ease-in-out infinite;
   opacity: 1;
   transition: opacity 300ms ease;
   z-index: 0;
@@ -194,7 +207,19 @@
 /* Hide shimmer once image is loaded (driven by data-loaded attribute) */
 .imageFrame[data-loaded='true']::before {
   opacity: 0;
+  animation: none;
   pointer-events: none;
+}
+
+@keyframes card-shimmer {
+  from { transform: translateX(-33.3%); }
+  to   { transform: translateX(33.3%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imageFrame::before {
+    animation: none;
+  }
 }
 
 @keyframes shimmer {
