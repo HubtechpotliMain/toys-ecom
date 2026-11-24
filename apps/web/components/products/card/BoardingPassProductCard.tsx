@@ -10,6 +10,7 @@ import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
 import { useCart } from '@/hooks/use-cart';
 import { OptimizedImage } from '@/components/performance/OptimizedImage';
+import { CardImage } from './CardImage';
 import { IMAGE_SIZE_PRESETS } from '@/lib/image-utils';
 import { ProductBadge } from './ProductBadge';
 import { ProductRating } from './ProductRating';
@@ -69,6 +70,11 @@ export function BoardingPassProductCard({
       imageFrameRef.current.setAttribute('data-loaded', 'true');
     }
   }, []);
+
+  // Every source for this image failed, the original included: show the
+  // neutral placeholder instead of the browser's broken-image icon.
+  const [imageUnavailable, setImageUnavailable] = useState(false);
+  const handleImageUnavailable = useCallback(() => setImageUnavailable(true), []);
 
   const href = `/products/${product.slug}`;
   const variantId = defaultVariantId ?? `listing-${product.id}`;
@@ -171,17 +177,19 @@ export function BoardingPassProductCard({
             anchor (see .titleLink::after) so the whole card is clickable while
             keeping just one focusable link per card for accessibility. */}
         <span className={styles.imageWrap}>
-          {product.thumbnailUrl ? (
+          {product.thumbnailUrl && !imageUnavailable ? (
             <span className={styles.imageFrame} ref={imageFrameRef}>
-              {/* Primary image */}
-              <OptimizedImage
+              {/* Primary image: the 320/640px renditions stored at upload,
+                  falling back to the original if one is missing. */}
+              <CardImage
                 src={product.thumbnailUrl}
+                thumbnail={product.thumbnail}
                 alt={product.name}
-                fill
                 sizes={IMAGE_SIZE_PRESETS.productCard}
                 className={styles.image}
                 priority={eager}
                 onLoad={handleImageLoad}
+                onUnavailable={handleImageUnavailable}
               />
               {/* Hover/second image — fades in on desktop hover if available */}
               {hoverImageUrl ? (

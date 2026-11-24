@@ -1,7 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { clearAuthToken, refreshAdminAccessToken } from './api-client';
+import { clearAuthToken } from './api-client';
+import { announceSignedOut, refreshSession } from './auth/session-refresh';
 import { getQueryClient } from './query-client';
 import { unsavedWorkRegistry } from './unsaved-work';
 import { currentAdminReturnPath } from './auth/safe-redirect';
@@ -145,30 +146,20 @@ export const sessionManager = {
   async extendSession(): Promise<boolean> {
     if (expiredLatched || state.status === 'expired') return false;
     setState({ extendPhase: 'refreshing' });
-    try {
-      const token = await refreshAdminAccessToken();
-      if (!token) {
-        setState({ extendPhase: 'failed' });
-        this.forceExpired({ reason: 'extend_failed' });
-        return false;
-      }
+    const result = await refreshSession();
+    if (result.status === 'ok') {
       writeDismissedExp(null);
-      setState({
-        status: 'healthy',
-        extendPhase: 'extended',
-        secondsLeft: null,
-      });
+      setState({ status: 'healthy', extendPhase: 'extended', secondsLeft: null });
       setTimeout(() => {
-        if (state.extendPhase === 'extended') {
-          setState({ extendPhase: 'idle' });
-        }
+        if (state.extendPhase === 'extended') setState({ extendPhase: 'idle' });
       }, 2_000);
       return true;
-    } catch {
-      setState({ extendPhase: 'failed' });
-      this.forceExpired({ reason: 'extend_error' });
-      return false;
     }
+    setState({ extendPhase: 'failed' });
+    // Only the server refusing the session ends it. If the server simply could
+    // not be reached, the admin stays signed in and can try again.
+    if (result.status === 'rejected') this.forceExpired({ reason: 'extend_rejected' });
+    return false;
   },
 
   /**
@@ -186,6 +177,7 @@ export const sessionManager = {
       clearAuthToken();
       clearQueryCache();
     }
+    announceSignedOut();
     expiredLatched = false;
     writeDismissedExp(null);
     setState({

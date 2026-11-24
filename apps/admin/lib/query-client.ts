@@ -2,15 +2,21 @@
 
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { getRetryDelay, MAX_AUTO_RETRIES } from './api/retry';
-import { isAuthFailure } from './api-client';
+import { isAuthFailure, isSessionExpired } from './api-client';
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (isAuthFailure(error)) return false;
   return failureCount < MAX_AUTO_RETRIES;
 }
 
+/**
+ * Only SESSION_EXPIRED ends the session, and only the central client raises it
+ * — after the server itself refused to renew. A bare 401 from anywhere else is
+ * an error to show, not a reason to sign the admin out: treating every 401 as
+ * fatal is what turned one failed upload into a forced sign-out.
+ */
 function handleAuthQueryError(error: unknown): void {
-  if (!isAuthFailure(error)) return;
+  if (!isSessionExpired(error)) return;
   if (typeof window === 'undefined') return;
   void import('./session-manager').then(({ sessionManager }) => {
     if (!sessionManager.isExpired()) {

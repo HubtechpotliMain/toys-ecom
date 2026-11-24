@@ -7,6 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { AuthCookieService } from '../../modules/auth/auth-cookie.service';
+import { SKIP_CSRF_KEY } from '../decorators';
 
 @Injectable()
 export class CsrfGuard implements CanActivate {
@@ -16,6 +17,12 @@ export class CsrfGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const method = request.method.toUpperCase();
     if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return true;
+
+    const skip = this.reflector.getAllAndOverride<boolean>(SKIP_CSRF_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (skip) return true;
 
     const hasRefreshCookie =
       Boolean(request.cookies?.[AuthCookieService.REFRESH_COOKIE]) ||

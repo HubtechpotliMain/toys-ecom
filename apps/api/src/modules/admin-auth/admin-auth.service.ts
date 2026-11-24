@@ -426,10 +426,42 @@ export class AdminAuthService {
       userAgent: meta.userAgent,
     });
 
+    if (outcome.status !== 'rotated' && outcome.status !== 'replayed') {
+      // One structured line per rejected refresh, so "why was I signed out"
+      // can be answered from the logs. Never the token, never the cookie.
+      this.logger.warn(
+        JSON.stringify({
+          event: 'admin_refresh_rejected',
+          outcome: outcome.status,
+          reason:
+            outcome.status === 'expired'
+              ? outcome.reason
+              : outcome.status === 'revoked' && outcome.reuseDetected
+                ? 'token_reuse'
+                : outcome.status,
+          sessionId: outcome.status === 'revoked' ? outcome.sessionId : undefined,
+          requestId: meta.requestId,
+        }),
+      );
+    }
+
     if (outcome.status === 'unknown' || outcome.status === 'expired') {
       throw new UnauthorizedException('Admin session expired — sign in again.');
     }
     if (outcome.status === 'revoked') {
+      if (outcome.reuseDetected && outcome.sessionId) {
+        this.audit.recordSafe(
+          { ...this.actor(meta), adminUserId: outcome.adminUserId, sessionId: outcome.sessionId },
+          {
+            action: AUDIT_ACTIONS.ADMIN_SESSION_REPLAY_DETECTED,
+            entityType: 'admin_session',
+            entityId: outcome.sessionId,
+            module: AUDIT_MODULES.AUTH,
+            outcome: AUDIT_OUTCOME.DENIED,
+            reason: SESSION_REVOKE_REASONS.TOKEN_REPLAY,
+          },
+        );
+      }
       throw new UnauthorizedException('Admin session is no longer valid — sign in again.');
     }
 

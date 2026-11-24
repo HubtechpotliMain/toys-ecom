@@ -3,6 +3,7 @@ import { apiClient, clearAuthToken, setAuthToken } from './api-client';
 import { useAdminAuthStore } from './auth-store';
 import { getQueryClient } from './query-client';
 import { sessionManager } from './session-manager';
+import { announceSignedOut } from './auth/session-refresh';
 
 /**
  * Admin authentication is a TWO-STEP flow.
@@ -137,6 +138,7 @@ export async function logoutAdmin(): Promise<void> {
     wipeReactQueryCache();
     clearAuthToken();
     sessionManager.reset();
+    announceSignedOut();
   }
 }
 

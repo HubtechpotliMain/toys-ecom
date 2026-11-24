@@ -380,6 +380,17 @@ export const adminSessions = pgTable(
     tokenHash: varchar('token_hash', { length: 255 }).notNull().unique(),
     prevTokenHash: varchar('prev_token_hash', { length: 255 }),
     rotatedAt: timestamp('rotated_at', { withTimezone: true }),
+    /**
+     * Successor credential that has been ISSUED but not yet SEEN.
+     *
+     * A refresh mints the next token here and leaves `token_hash` valid. The
+     * successor is promoted to `token_hash` the first time the browser presents
+     * it. If the refresh response never reaches the browser (API restart, a
+     * dropped connection, a closed tab), the browser still holds a credential
+     * that works, instead of one the server has already retired.
+     */
+    nextTokenHash: varchar('next_token_hash', { length: 255 }),
+    nextIssuedAt: timestamp('next_issued_at', { withTimezone: true }),
     ipAddress: varchar('ip_address', { length: 45 }),
     userAgent: text('user_agent'),
     /** Coarse, non-fingerprinting labels parsed from the UA for the sessions list. */
@@ -399,6 +410,7 @@ export const adminSessions = pgTable(
   (table) => [
     index('idx_admin_sessions_user').on(table.adminUserId),
     index('idx_admin_sessions_prev_token').on(table.prevTokenHash),
+    index('idx_admin_sessions_next_token').on(table.nextTokenHash),
   ],
 );
 

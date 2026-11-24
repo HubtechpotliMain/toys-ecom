@@ -13,6 +13,7 @@ import { AppConfigService } from '../../config/config.service';
 import { IS_ADMIN_KEY, IS_PUBLIC_KEY } from '../decorators';
 import type { JwtPayload } from '../decorators/current-user.decorator';
 import { AdminAuthRepository } from '../../modules/admin-auth/admin-auth.repository';
+import { AdminSessionService } from '../../modules/admin-auth/admin-session.service';
 import { AuthCookieService } from '../../modules/auth/auth-cookie.service';
 
 /** Session context attached to the request for downstream guards and handlers. */
@@ -52,6 +53,7 @@ export class AdminAuthGuard implements CanActivate {
     private readonly config: AppConfigService,
     private readonly reflector: Reflector,
     private readonly adminRepo: AdminAuthRepository,
+    private readonly sessions: AdminSessionService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -92,10 +94,27 @@ export class AdminAuthGuard implements CanActivate {
 
       // Session and account state in one query — this runs on every admin
       // request, so it must not cost two round trips.
-      const [context] = await this.adminRepo.findActiveSessionWithAdmin(hashToken(sessionToken));
-      if (!context || context.adminUserId !== payload.sub || context.deletedAt) {
+      const presentedHash = hashToken(sessionToken);
+      const [found] = await this.adminRepo.findSessionWithAdminByAnyHash(presentedHash);
+      if (!found || found.session.adminUserId !== payload.sub || found.deletedAt) {
         throw new UnauthorizedException('Admin session expired or revoked');
       }
+
+      // The cookie may be the current credential, a successor being presented
+      // for the first time (which promotes it), or the one just retired inside
+      // its grace window. `AdminSessionService` owns that decision so request
+      // authentication and refresh can never disagree.
+      const outcome = await this.sessions.authenticateRow(found.session, presentedHash);
+      if (outcome.status !== 'ok') {
+        throw new UnauthorizedException('Admin session expired or revoked');
+      }
+      const context = {
+        sessionId: outcome.session.id,
+        stepUpVerifiedAt: outcome.session.stepUpVerifiedAt,
+        mfaVerifiedAt: outcome.session.mfaVerifiedAt,
+        adminStatus: found.adminStatus,
+        securityVersion: found.securityVersion,
+      };
 
       // Bind the token to the session it was issued for, so an access token
       // captured from one device cannot be replayed alongside another device's

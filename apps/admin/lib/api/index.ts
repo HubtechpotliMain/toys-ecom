@@ -5,14 +5,14 @@ import type {
   OrderStatus,
   PaymentStatus,
 } from '@repo/types';
-import { getAdminApiBase, getAdminMediaUploadBase } from '../api-base';
+import { getAdminApiBase } from '../api-base';
 import { ApiError, apiClient } from '../api-client';
-import { getAdminAccessToken } from '../auth-store';
+import { uploadMediaWithProgress } from '../media-upload';
+import { downloadWithAuth } from './transfer';
 // Media upload posts straight to Railway instead of going through apiClient,
 // so it does not inherit apiClient's request logging. Wire it up explicitly —
 // this is the flow that failed in production with nothing in the console
 // beyond the browser's own red line.
-import { createRequestId, logApiRequest } from './logger';
 import {
   ADMIN_CATALOG_LIST_LIMIT,
   clampAdminListLimit,
@@ -477,24 +477,9 @@ export const ordersApi = {
     apiClient.post<BulkOrderResult>('/orders/bulk/cancel', data),
   export: (data: { orderIds?: string[]; filters?: Record<string, string | undefined> }) =>
     apiClient.post<{ csv: string; count: number; truncated?: boolean }>('/orders/export', data),
-  /**
-   * Streams the order invoice PDF. Not routed through apiClient — that helper
-   * always expects a JSON `{ success, data }` envelope, and this response body
-   * is a raw PDF — so it builds the request by hand with the same bearer-token
-   * auth apiClient uses.
-   */
-  downloadInvoice: async (id: string): Promise<Blob> => {
-    const base = getAdminApiBase();
-    const token = getAdminAccessToken();
-    const headers: HeadersInit = {};
-    if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-    const res = await fetch(`${base}/admin/orders/${id}/invoice`, {
-      headers,
-      credentials: 'include',
-    });
-    if (!res.ok) throw new ApiError('Invoice download failed', 'INVOICE_DOWNLOAD_FAILED', res.status);
-    return res.blob();
-  },
+  /** The order invoice PDF, through the same authenticated transport as everything else. */
+  downloadInvoice: async (id: string): Promise<Blob> =>
+    (await downloadWithAuth(`/admin/orders/${id}/invoice`)).blob(),
 };
 
 export const fulfillmentApi = {
@@ -1099,33 +1084,17 @@ export const adminsApi = {
 
 export const auditLogsApi = {
   list: (params?: PaginatedParams) => apiClient.get('/audit-logs', params),
-  exportCsv: (params?: PaginatedParams) => {
-    const base = getAdminApiBase();
-    const qs = new URLSearchParams(params as Record<string, string>).toString();
-    return `${base}/admin/audit-logs/export${qs ? `?${qs}` : ''}`;
-  },
+  /**
+   * The export as a file. This was a plain link, and a link cannot carry the
+   * access token, so the API answered 401 to every click.
+   */
+  exportCsv: async (params?: PaginatedParams): Promise<Blob> =>
+    (
+      await downloadWithAuth('/admin/audit-logs/export', {
+        params: params as Record<string, string | number | boolean | undefined>,
+      })
+    ).blob(),
 };
-
-function guessImageMime(filename: string): string | null {
-  const ext = filename.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case 'jpg':
-    case 'jpeg':
-      return 'image/jpeg';
-    case 'png':
-      return 'image/png';
-    case 'webp':
-      return 'image/webp';
-    case 'gif':
-      return 'image/gif';
-    case 'avif':
-      return 'image/avif';
-    case 'svg':
-      return 'image/svg+xml';
-    default:
-      return null;
-  }
-}
 
 export const mediaApi = {
   list: (params?: Record<string, string | number | boolean | undefined>) =>
@@ -1143,92 +1112,18 @@ export const mediaApi = {
     sha256?: string;
   }) => apiClient.post('/media/commit', input),
   /**
-   * Multipart upload straight to Railway (not via Vercel proxy).
-   * Avoids HTTP 413 from serverless ~4.5MB body limits; still avoids browser→R2 CORS.
+   * Multipart upload. Resolves with the API envelope (`{ success, data }`)
+   * that callers of this method have always received.
    */
-  upload: async (file: File, opts?: { folderId?: string; sha256?: string }) => {
-    const API_BASE = getAdminMediaUploadBase();
-    const form = new FormData();
-    // Some browsers leave file.type empty; hint MIME so multer/API validation succeed.
-    const typed =
-      file.type && file.type !== 'application/octet-stream'
-        ? file
-        : new File([file], file.name, {
-            type: guessImageMime(file.name) ?? 'image/jpeg',
-            lastModified: file.lastModified,
-          });
-    form.append('file', typed);
-    if (opts?.folderId) form.append('folderId', opts.folderId);
-    if (opts?.sha256) form.append('sha256', opts.sha256);
-    const requestId = createRequestId();
-    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const uploadUrl = `${API_BASE}/admin/media/upload`;
-    const elapsed = () =>
-      Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
-
-    const token = getAdminAccessToken();
-    const headers: HeadersInit = {
-      'X-Requested-With': 'XMLHttpRequest',
-      'X-Request-Id': requestId,
-    };
-    if (token) (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-    if (typeof document !== 'undefined') {
-      const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
-      if (csrf) {
-        (headers as Record<string, string>)['X-CSRF-Token'] = decodeURIComponent(csrf);
-      }
-    }
-    let res: Response;
-    try {
-      res = await fetch(uploadUrl, {
-        method: 'POST',
-        headers,
-        // Include cookies so admin_refresh_token (domain=.khilonajunction.com) reaches Railway.
-        // CORS allows admin.khilonajunction.com with credentials:true.
-        credentials: 'include',
-        body: form,
-      });
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : 'Network error';
-      logApiRequest({
-        url: uploadUrl,
-        method: 'POST',
-        durationMs: elapsed(),
-        requestId,
-        error: detail,
-        level: 'error',
-      });
-      throw new ApiError(
-        `Cannot reach API at ${API_BASE} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
-        'NETWORK_ERROR',
-        0,
-      );
-    }
-    const json = await res.json().catch(() => null);
-    logApiRequest({
-      url: uploadUrl,
-      method: 'POST',
-      status: res.status,
-      durationMs: elapsed(),
-      requestId,
-      // Only the server's own safe message — never the token or the file bytes.
-      error: !res.ok || !json?.success ? (json?.error?.message ?? `HTTP ${res.status}`) : undefined,
-    });
-    if (!res.ok || !json?.success) {
-      const fallback =
-        res.status === 413
-          ? 'File is too large for upload. Use a PNG/WebP under ~40MB (recommended 1000×1000).'
-          : res.status === 404
-            ? `Upload failed (404) at ${API_BASE}/admin/media/upload. Set NEXT_PUBLIC_API_URL to a real API URL (e.g. https://api.khilonajunction.com/v1), not a placeholder.`
-            : `Upload failed (${res.status}) at ${API_BASE}`;
-      throw new ApiError(
-        json?.error?.message ?? fallback,
-        json?.error?.code ?? (res.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'UPLOAD_FAILED'),
-        res.status,
-        json?.error?.details,
-      );
-    }
-    return json;
+  upload: async (
+    file: File,
+    opts?: { folderId?: string; sha256?: string },
+    // Loosely typed on purpose: call sites predate a typed envelope and read
+    // it in several shapes.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ): Promise<any> => {
+    const data = await uploadMediaWithProgress(file, undefined, opts);
+    return { success: true, data };
   },
   update: (id: string, patch: Record<string, unknown>) => apiClient.patch(`/media/${id}`, patch),
   rename: (id: string, filename: string) => apiClient.patch(`/media/${id}`, { filename }),

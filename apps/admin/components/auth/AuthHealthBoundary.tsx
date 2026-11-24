@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { getAdminAccessToken } from '@/lib/auth-store';
-import { getJwtExpiryMs, isJwtExpired } from '@/lib/auth/jwt-expiry';
-import { refreshAdminAccessToken } from '@/lib/api-client';
+import { getJwtExpiryMs } from '@/lib/auth/jwt-expiry';
+import {
+  MIN_TOKEN_VALIDITY_MS,
+  acquireAccessToken,
+  connectSessionChannel,
+  refreshSession,
+  type RefreshResult,
+} from '@/lib/auth/session-refresh';
 import { sessionManager, useSessionManager } from '@/lib/session-manager';
 import { SessionExpiredScreen } from './SessionExpiredScreen';
 import { SessionExpiringBanner } from './SessionExpiringBanner';
@@ -19,10 +25,13 @@ import { SessionExpiringBanner } from './SessionExpiringBanner';
  * every fourteen minutes. Warning is now reserved for a refresh that actually
  * FAILS, which is the only case where the admin really is about to lose access.
  */
-const REFRESH_LEAD_MS = 3 * 60_000;
+const REFRESH_LEAD_MS = 2 * 60_000;
 
 /** Never schedule a timer tighter than this; avoids a refresh storm on skew. */
 const MIN_REFRESH_DELAY_MS = 5_000;
+
+/** How soon to try again after a refresh that could not reach the server. */
+const UNAVAILABLE_RETRY_MS = 15_000;
 
 function SessionToast() {
   const { toastMessage } = useSessionManager();
@@ -51,6 +60,28 @@ export function AuthHealthBoundary({ children }: { children: React.ReactNode }) 
   };
 
   /**
+   * What to do with the result of a renewal.
+   *
+   * Only `rejected` — the server itself said the session is over — reaches
+   * the expired screen. `unavailable` means the server could not be reached:
+   * the session is intact, so it is retried quietly. A laptop waking before
+   * its network, a Wi-Fi blip and an API restart all land here, and none of
+   * them is a reason to make anyone sign in again.
+   */
+  const settle = useCallback((result: RefreshResult, reason: string, rearm: () => void) => {
+    if (result.status === 'rejected') {
+      sessionManager.forceExpired({ reason });
+      return;
+    }
+    if (result.status === 'unavailable') {
+      clearTimer();
+      refreshTimerRef.current = setTimeout(rearm, UNAVAILABLE_RETRY_MS);
+      return;
+    }
+    rearm();
+  }, []);
+
+  /**
    * Keep the access token fresh ahead of time.
    *
    * Recursion is via the scheduled callback rather than a `useEffect`
@@ -61,61 +92,55 @@ export function AuthHealthBoundary({ children }: { children: React.ReactNode }) 
     clearTimer();
     if (sessionManager.isExpired()) return;
 
-    const token = getAdminAccessToken();
-    if (!token) return;
-
-    const expMs = getJwtExpiryMs(token);
-    if (expMs == null) return;
-
-    const delay = Math.max(expMs - REFRESH_LEAD_MS - Date.now(), MIN_REFRESH_DELAY_MS);
+    const expMs = getJwtExpiryMs(getAdminAccessToken());
+    // No token in memory (a reload, a new tab): restore it from the session
+    // cookie now rather than waiting for the first request to need it.
+    const delay =
+      expMs == null ? 0 : Math.max(expMs - REFRESH_LEAD_MS - Date.now(), MIN_REFRESH_DELAY_MS);
 
     refreshTimerRef.current = setTimeout(() => {
-      void refreshAdminAccessToken().then((refreshed) => {
-        if (refreshed) {
-          scheduleRefresh();
-          return;
-        }
-        // The device session is genuinely gone: revoked, or past its 180-day
-        // ceiling. This is the only path to the expired screen.
-        sessionManager.forceExpired({ reason: 'refresh_failed' });
-      });
+      // Another tab may already have renewed and shared its token.
+      const current = getJwtExpiryMs(getAdminAccessToken());
+      if (current != null && current - Date.now() > REFRESH_LEAD_MS + MIN_REFRESH_DELAY_MS) {
+        scheduleRefresh();
+        return;
+      }
+      void refreshSession().then((result) => settle(result, 'refresh_rejected', scheduleRefresh));
     }, delay);
-  }, []);
+  }, [settle]);
 
   /**
-   * On focus or tab visibility, catch up on time the timer slept through —
-   * a laptop that was closed for two hours wakes with a stale token.
+   * On focus, tab visibility or the network returning, catch up on time the
+   * timer slept through — a laptop that was closed for two hours wakes with a
+   * stale token.
    */
   const healthProbe = useCallback(() => {
     if (sessionManager.isExpired()) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-
-    const token = getAdminAccessToken();
-    if (!token || isJwtExpired(token)) {
-      void refreshAdminAccessToken().then((refreshed) => {
-        if (refreshed) {
-          scheduleRefresh();
-          return;
-        }
-        sessionManager.forceExpired({ reason: 'focus_probe_failed' });
-      });
-      return;
-    }
-    scheduleRefresh();
-  }, [scheduleRefresh]);
+    void acquireAccessToken(MIN_TOKEN_VALIDITY_MS).then((result) =>
+      settle(result, 'focus_probe_rejected', scheduleRefresh),
+    );
+  }, [scheduleRefresh, settle]);
 
   useEffect(() => {
+    // Signing out in one tab signs this one out too, instead of leaving it
+    // showing one admin's data while the cookie belongs to nobody (or to the
+    // next person to sign in).
+    connectSessionChannel(() => sessionManager.forceExpired({ reason: 'signed_out_elsewhere', toast: false }));
     scheduleRefresh();
     const onVis = () => {
       if (document.visibilityState === 'visible') healthProbe();
     };
     const onFocus = () => healthProbe();
+    const onOnline = () => healthProbe();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onOnline);
     return () => {
       clearTimer();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onOnline);
     };
   }, [healthProbe, scheduleRefresh]);
 

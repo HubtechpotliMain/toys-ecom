@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
-const ACCESS_TOKEN_STORAGE_KEY = 'admin_access_token';
+/** Access tokens were once persisted under this key. They are now memory-only. */
+const LEGACY_TOKEN_STORAGE_KEY = 'admin_access_token';
 const ADMIN_PROFILE_STORAGE_KEY = 'admin_profile_cache';
 
 export interface CachedAdminProfile {
@@ -59,23 +60,28 @@ export const useAdminAuthStore = create<AdminAuthState>((set) => ({
   },
 }));
 
+/**
+ * The access token, from memory only.
+ *
+ * It is never read from (or written to) localStorage: a token there is exposed
+ * to every script on the page and outlives the tab. After a reload or in a new
+ * tab this returns null until the session is restored from the HttpOnly cookie
+ * (see `acquireAccessToken`).
+ */
 export function getAdminAccessToken(): string | null {
-  const mem = useAdminAuthStore.getState().accessToken;
-  if (mem) return mem;
-  if (typeof window !== 'undefined') {
-    return window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  }
-  return null;
+  return useAdminAuthStore.getState().accessToken;
 }
 
-/** Hydrate token + cached permissions before first paint of sidebar. */
+/** Hydrate cached permissions before first paint of the sidebar. The token is not persisted. */
 export function hydrateAdminAuthStore(): void {
   if (typeof window === 'undefined') return;
-  const token = window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  try {
+    // Remove a token an earlier build left behind.
+    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+  } catch {
+    // Storage unavailable: nothing to remove.
+  }
   const profile = readCachedProfile();
-  useAdminAuthStore.setState({
-    accessToken: token,
-    profile,
-    profileHydrated: true,
-  });
+  // Keep a token this tab already holds (set by sign-in before hydration ran).
+  useAdminAuthStore.setState({ profile, profileHydrated: true });
 }

@@ -1,6 +1,5 @@
-import { getAdminApiBase } from '../api-base';
-import { ApiError, apiClient } from '../api-client';
-import { getAdminAccessToken } from '../auth-store';
+import { apiClient } from '../api-client';
+import { downloadWithAuth } from './transfer';
 
 /** Shapes returned by /admin/courier/*. Mirrors apps/api/src/modules/shipping/courier. */
 
@@ -298,18 +297,11 @@ export interface ReconciliationRow {
   flags: Array<{ kind: string; detail: string }>;
 }
 
-async function fetchBinaryRaw(path: string, init: { method: 'GET' | 'POST'; body?: string; json?: boolean }): Promise<Response> {
-  const token = getAdminAccessToken();
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  if (init.json) headers['Content-Type'] = 'application/json';
-  const res = await fetch(`${getAdminApiBase()}${path}`, { method: init.method, body: init.body, headers, credentials: 'include' });
-  if (!res.ok) {
-    // Errors are still the JSON envelope; surface the API's own message.
-    const j = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string; meta?: Record<string, unknown> } } | null;
-    throw new ApiError(j?.error?.message ?? 'Label request failed', j?.error?.code ?? 'LABEL_REQUEST_FAILED', res.status, undefined, j?.error?.meta);
-  }
-  return res;
+function fetchBinaryRaw(path: string, init: { method: 'GET' | 'POST'; body?: string; json?: boolean }): Promise<Response> {
+  return downloadWithAuth(path, {
+    method: init.method,
+    body: init.body !== undefined ? JSON.parse(init.body) : undefined,
+  });
 }
 
 async function fetchBinary(path: string, init: { method: 'GET' }): Promise<{ blob: Blob; format: 'PDF' | 'PNG' | 'ZPL'; filename: string; source: string }> {

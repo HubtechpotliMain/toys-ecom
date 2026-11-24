@@ -815,6 +815,14 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   await client.unsafe(`ALTER TABLE "invoices" ADD COLUMN IF NOT EXISTS "seller_snapshot" jsonb;`);
   await client.unsafe(`ALTER TABLE "credit_notes" ADD COLUMN IF NOT EXISTS "seller_snapshot" jsonb;`);
 
+  // The admin request guard reads next_token_hash on EVERY authenticated admin
+  // call (0098). If the journal watermark skipped that migration, every admin
+  // request would fail and nobody could sign in to fix it, so the two columns
+  // and their index are guaranteed here as well. Purely additive DDL.
+  await client.unsafe(`ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "next_token_hash" varchar(255);`);
+  await client.unsafe(`ALTER TABLE "admin_sessions" ADD COLUMN IF NOT EXISTS "next_issued_at" timestamp with time zone;`);
+  await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_admin_sessions_next_token" ON "admin_sessions" USING btree ("next_token_hash");`);
+
   // Every slug change (products, categories, brands) and the public redirect
   // resolver read slug_history, which only 0031 created, and 0031 was skipped
   // by the production journal: renames could not record their old URL and the

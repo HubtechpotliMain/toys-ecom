@@ -1,24 +1,29 @@
 import type { ApiResponse } from '@repo/types';
 import { getAdminApiBase } from './api-base';
+import { ApiError, SESSION_EXPIRED } from './api/api-error';
 import { createRequestId, logApiRequest } from './api/logger';
-import { getAdminAccessToken, hydrateAdminAuthStore, useAdminAuthStore } from './auth-store';
-import { currentAdminReturnPath } from './auth/safe-redirect';
+import { hydrateAdminAuthStore } from './auth-store';
+import { mutatingRequestHeaders } from './auth/access-token';
+import { runAuthorized } from './auth/authorized-request';
+import { refreshSession } from './auth/session-refresh';
+
+export {
+  ApiError,
+  isAuthFailure,
+  isPermissionDenied,
+  isSessionExpired,
+  isStepUpRequired,
+} from './api/api-error';
+export {
+  ADMIN_PRESENCE_COOKIE,
+  ADMIN_PRESENCE_MAX_AGE_SEC,
+  clearAuthToken,
+  setAuthToken,
+} from './auth/access-token';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_GET_RETRIES = 2;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
-
-/**
- * Matches the API's `ADMIN_SESSION_TTL_MS` (180 days).
- *
- * This is only a UX hint that lets middleware avoid a pointless round-trip; it
- * is never authentication. The real session lives in the HttpOnly
- * `admin_refresh_token` cookie and is re-validated server-side on every
- * request, so a forged or stale presence cookie grants exactly nothing.
- */
-export const ADMIN_PRESENCE_MAX_AGE_SEC = 180 * 24 * 3600;
-export const ADMIN_PRESENCE_COOKIE = 'admin_presence';
-const LEGACY_SESSION_COOKIE = 'admin_session';
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -29,52 +34,6 @@ function isRetryableMethod(method: string) {
 }
 
 const ADMIN_PREFIX = '/admin';
-
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public code: string,
-    public status: number,
-    public details?: { field: string; message: string }[],
-    public meta?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-export function isAuthFailure(error: unknown): boolean {
-  if (!(error instanceof ApiError)) return false;
-  if (error.status === 401) return true;
-  if (error.code === 'SESSION_EXPIRED') return true;
-  return false;
-}
-
-/**
- * The caller is authenticated but their role does not carry the permission.
- *
- * Deliberately distinct from `isAuthFailure`: a 403 must never bounce the user
- * to the login screen. They are signed in correctly; sending them back to a
- * login form they will pass and then fail again is the 403 loop this guards
- * against. Step-up 403s are excluded — those are re-authentication prompts, not
- * authorization failures.
- */
-export function isPermissionDenied(error: unknown): boolean {
-  if (!(error instanceof ApiError)) return false;
-  if (error.status !== 403) return false;
-  return !isStepUpRequired(error);
-}
-
-/**
- * A sensitive operation was refused because the caller has not re-authenticated
- * recently. Distinct from an ordinary 403: the UI should open the step-up
- * dialog and let the user retry, not tell them they lack permission.
- */
-export function isStepUpRequired(error: unknown): boolean {
-  if (!(error instanceof ApiError)) return false;
-  if (error.status !== 403) return false;
-  return error.code === 'STEP_UP_REQUIRED' || /confirm your password/i.test(error.message);
-}
 
 /**
  * Field-level detail the API attached to a validation/conflict response,
@@ -128,29 +87,6 @@ export function getQueryErrorMessage(error: unknown): string {
   return 'Something went wrong.';
 }
 
-function clearLegacySessionCookie(): void {
-  if (typeof document === 'undefined') return;
-  document.cookie = `${LEGACY_SESSION_COOKIE}=; path=/; max-age=0`;
-}
-
-export function setAuthToken(token: string): void {
-  useAdminAuthStore.getState().setAccessToken(token);
-  if (typeof window !== 'undefined') window.localStorage.setItem('admin_access_token', token);
-  if (typeof document !== 'undefined') {
-    clearLegacySessionCookie();
-    document.cookie = `${ADMIN_PRESENCE_COOKIE}=1; path=/; max-age=${ADMIN_PRESENCE_MAX_AGE_SEC}; SameSite=Lax`;
-  }
-}
-
-export function clearAuthToken(): void {
-  useAdminAuthStore.getState().clear();
-  if (typeof window !== 'undefined') window.localStorage.removeItem('admin_access_token');
-  if (typeof document !== 'undefined') {
-    document.cookie = `${ADMIN_PRESENCE_COOKIE}=; path=/; max-age=0`;
-    clearLegacySessionCookie();
-  }
-}
-
 export function hydrateAuthFromStorage(): void {
   if (typeof window === 'undefined') return;
   hydrateAdminAuthStore();
@@ -181,15 +117,30 @@ function normalizeAdminPath(path: string): string {
   return path.startsWith('/') ? path : `/${path}`;
 }
 
-function isAuthBootstrapPath(normalizedPath: string): boolean {
-  return (
-    normalizedPath === '/auth/login' ||
-    normalizedPath === '/auth/refresh' ||
-    normalizedPath === '/auth/logout' ||
-    normalizedPath === '/auth/logout-cookie' ||
-    normalizedPath.startsWith('/auth/login?') ||
-    normalizedPath.startsWith('/auth/refresh?')
-  );
+/**
+ * Calls made by someone who is not signed in yet (or is signing out). They are
+ * sent as-is: never preceded by a token refresh and never retried after a 401,
+ * because a 401 here means "wrong password", not "session expired".
+ */
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/logout-cookie',
+  '/auth/bootstrap',
+  '/auth/mfa/verify',
+  '/auth/mfa/recovery',
+  '/auth/mfa/setup',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/invitation',
+];
+
+export function isPublicAuthPath(normalizedPath: string): boolean {
+  const path = normalizedPath.split('?')[0]!;
+  // `/auth/mfa/recovery-codes/...` is an authenticated settings call, not the
+  // sign-in recovery step, so prefixes only match on a path-segment boundary.
+  return PUBLIC_AUTH_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
 function classifyNetworkFailure(detail: string): { code: string; message: string } {
@@ -249,88 +200,14 @@ function apiErrorDetails(json: ApiResponse<unknown> | null | undefined) {
 }
 
 /**
- * Headers every mutating admin request needs to pass the server's CSRF guard.
+ * Renew the access token, or `null` if that was not possible.
  *
- * The guard rejects any state-changing request that carries the admin session
- * cookie without an `X-CSRF-Token` matching the readable `csrf_token` cookie.
- * This lives in one place because the refresh call previously built its headers
- * by hand and omitted the token — harmless while admin access tokens lasted
- * eight hours and refresh was rarely exercised, but fatal now that they last
- * fifteen minutes: every silent refresh would have been rejected and the admin
- * signed out mid-task, which is precisely the behaviour the long-lived session
- * design exists to eliminate.
+ * Kept for callers that only need a yes/no. Anything deciding whether to sign
+ * the admin out must use `refreshSession`, which says WHY it failed.
  */
-function mutatingRequestHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' };
-  if (typeof document !== 'undefined') {
-    const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
-    if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf);
-  }
-  return headers;
-}
-
-let refreshPromise: Promise<string | null> | null = null;
-
-/** Refresh must not outlive a normal request — see REFRESH_TIMEOUT_MS. */
-const REFRESH_TIMEOUT_MS = 15_000;
-
-async function doRefreshAdminToken(): Promise<string | null> {
-  // This call used a bare fetch() with no timeout. Because every 401 awaits the
-  // shared `refreshPromise` mutex below, and that mutex is only cleared in
-  // .finally(), a single stalled /auth/refresh (connection accepted, response
-  // never sent) left the promise permanently unsettled: every subsequent
-  // request in the app then awaited a promise that could never resolve, and
-  // the only escape was a hard reload. It now aborts on a deadline like every
-  // other admin request, so a stalled refresh fails fast and surfaces the
-  // session-expired screen instead of hanging the UI.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
-  try {
-    const url = new URL(`${getAdminApiBase()}${ADMIN_PREFIX}/auth/refresh`, window.location.origin);
-    const res = await fetch(url.toString(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...mutatingRequestHeaders() },
-      credentials: 'include',
-      body: JSON.stringify({}),
-      signal: controller.signal,
-    });
-    const json = await parseJsonResponse<{ tokens: { accessToken: string } }>(res);
-    if (!res.ok || !json?.success) return null;
-    const token = json.data?.tokens?.accessToken;
-    if (!token) return null;
-    setAuthToken(token);
-    return token;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Shared refresh mutex — concurrent 401s share one refresh call. */
-export function refreshAdminAccessToken(): Promise<string | null> {
-  if (typeof window === 'undefined') return Promise.resolve(null);
-  if (!refreshPromise) {
-    refreshPromise = doRefreshAdminToken().finally(() => {
-      refreshPromise = null;
-    });
-  }
-  return refreshPromise;
-}
-
-/** @internal test helper */
-export function _resetRefreshMutexForTests(): void {
-  refreshPromise = null;
-}
-
-function notifySessionExpired(): void {
-  if (typeof window === 'undefined') return;
-  void import('./session-manager').then(({ sessionManager }) => {
-    sessionManager.forceExpired({
-      reason: 'unauthorized',
-      returnTo: currentAdminReturnPath(),
-    });
-  });
+export async function refreshAdminAccessToken(): Promise<string | null> {
+  const result = await refreshSession();
+  return result.status === 'ok' ? result.token : null;
 }
 
 function linkAbortSignals(primary: AbortController, external?: AbortSignal | null): void {
@@ -375,8 +252,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   const requestId = createRequestId();
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-  const apiBase = getAdminApiBase();
-  const url = new URL(`${apiBase}${ADMIN_PREFIX}${normalizedPath}`, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+  const url = new URL(`${getAdminApiBase()}${ADMIN_PREFIX}${normalizedPath}`, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
@@ -385,151 +261,95 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     });
   }
 
-  const token = getAdminAccessToken();
   const method = (rest.method ?? 'GET').toUpperCase();
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-    'X-Request-Id': requestId,
-    ...customHeaders,
-  };
-
-  if (token) {
-    (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-  }
-
-  // The server's CSRF guard requires a matching csrf cookie/header pair on any
-  // mutating call that carries the admin session cookie.
-  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
-    Object.assign(headers, mutatingRequestHeaders());
-  }
-
-  const fetchInit: RequestInit = {
-    ...rest,
-    method,
-    headers,
-    credentials: 'include',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  };
-
-  let response: Response | undefined;
-  let lastError: unknown;
+  const isMutation = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
   const maxAttempts = isRetryableMethod(method) ? MAX_GET_RETRIES + 1 : 1;
+  const elapsedMs = () =>
+    Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    try {
-      response = await fetchWithTimeout(url.toString(), fetchInit, timeoutMs, signal);
-      if (
-        isRetryableMethod(method) &&
-        RETRYABLE_STATUSES.has(response.status) &&
-        attempt < maxAttempts - 1
-      ) {
-        await sleep(500 * (attempt + 1));
-        continue;
-      }
-      break;
-    } catch (err) {
-      lastError = err;
-      if (isRetryableMethod(method) && attempt < maxAttempts - 1) {
-        await sleep(500 * (attempt + 1));
-        continue;
-      }
-      const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
-      const detail = err instanceof Error ? err.message : 'Network error';
-      logApiRequest({
-        url: url.toString(),
-        method,
-        durationMs,
-        requestId,
-        error: detail,
-        level: 'error',
-      });
-      if (err instanceof ApiError) throw err;
-      const classified = classifyNetworkFailure(detail);
-      throw new ApiError(classified.message, classified.code, 0);
-    }
-  }
+  /** One authenticated send, including the transport-level retries for GETs. */
+  const send = async (token: string | null): Promise<Response> => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Request-Id': requestId,
+      ...(customHeaders as Record<string, string> | undefined),
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    // Read the CSRF cookie at send time, not once per call: a refresh between
+    // the first attempt and the retry may have re-issued it.
+    if (isMutation) Object.assign(headers, mutatingRequestHeaders());
 
-  if (!response) {
-    throw lastError instanceof Error ? lastError : new ApiError('Request failed', 'NETWORK_ERROR', 0);
-  }
+    const fetchInit: RequestInit = {
+      ...rest,
+      method,
+      headers,
+      credentials: 'include',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    };
 
-  const json = await parseJsonResponse<T>(response);
-
-  // If access token expired but refresh cookie exists, auto-refresh once and retry.
-  if (response.status === 401) {
-    if (isAuthBootstrapPath(normalizedPath)) {
-      // login/refresh failures must not trip sessionManager
-    } else {
-      const refreshed = await refreshAdminAccessToken();
-      if (refreshed) {
-        const retryHeaders: HeadersInit = { ...headers, Authorization: `Bearer ${refreshed}` } as never;
-        let retryRes: Response;
-        try {
-          retryRes = await fetchWithTimeout(
-            url.toString(),
-            {
-              ...fetchInit,
-              headers: retryHeaders,
-            },
-            timeoutMs,
-            signal,
-          );
-        } catch (err) {
-          const detail = err instanceof Error ? err.message : 'Network error';
-          if (err instanceof ApiError) throw err;
-          throw new ApiError(
-            `Cannot reach API at ${apiBase} (${detail}). Check NEXT_PUBLIC_API_URL / Railway API health.`,
-            'NETWORK_ERROR',
-            0,
-          );
+    let lastError: unknown;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetchWithTimeout(url.toString(), fetchInit, timeoutMs, signal);
+        if (
+          isRetryableMethod(method) &&
+          RETRYABLE_STATUSES.has(res.status) &&
+          attempt < maxAttempts - 1
+        ) {
+          await sleep(500 * (attempt + 1));
+          continue;
         }
-        const retryJson = await parseJsonResponse<T>(retryRes);
-        const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+        return res;
+      } catch (err) {
+        lastError = err;
+        if (isRetryableMethod(method) && attempt < maxAttempts - 1) {
+          await sleep(500 * (attempt + 1));
+          continue;
+        }
+        const detail = err instanceof Error ? err.message : 'Network error';
         logApiRequest({
           url: url.toString(),
           method,
-          status: retryRes.status,
-          durationMs,
+          durationMs: elapsedMs(),
           requestId,
-          error:
-            !retryRes.ok || !retryJson?.success
-              ? apiErrorMessage(retryJson, `HTTP ${retryRes.status}`)
-              : undefined,
+          error: detail,
+          level: 'error',
         });
-        if (retryRes.status === 401) {
-          notifySessionExpired();
-          throw new ApiError(
-            apiErrorMessage(retryJson, 'Session expired'),
-            'SESSION_EXPIRED',
-            401,
-            apiErrorDetails(retryJson),
-            (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
-          );
-        }
-        if (!retryRes.ok || !retryJson?.success) {
-          throw new ApiError(
-            apiErrorMessage(retryJson, `Request failed (${retryRes.status})`),
-            retryJson?.error?.code ?? 'UNKNOWN_ERROR',
-            retryRes.status,
-            apiErrorDetails(retryJson),
-            (retryJson?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
-          );
-        }
-        return retryJson;
+        if (err instanceof ApiError) throw err;
+        const classified = classifyNetworkFailure(detail);
+        throw new ApiError(classified.message, classified.code, 0);
       }
+    }
+    throw lastError instanceof Error ? lastError : new ApiError('Request failed', 'NETWORK_ERROR', 0);
+  };
 
-      notifySessionExpired();
-      throw new ApiError(
-        apiErrorMessage(json, 'Session expired'),
-        'SESSION_EXPIRED',
-        401,
-        apiErrorDetails(json),
-        (json?.error as { meta?: Record<string, unknown> } | undefined)?.meta,
-      );
+  const isPublic = isPublicAuthPath(normalizedPath);
+  let response = await runAuthorized(send, (res) => res.status, { isPublic });
+  let json = await parseJsonResponse<T>(response);
+
+  // The CSRF cookie is shared with the storefront on the same parent domain
+  // and can be replaced or dropped underneath an open admin tab. A refresh
+  // re-issues it, so recover once instead of failing the admin's save.
+  if (
+    response.status === 403 &&
+    isMutation &&
+    !isPublic &&
+    /csrf/i.test(apiErrorMessage(json, ''))
+  ) {
+    const renewed = await refreshSession();
+    if (renewed.status === 'ok') {
+      response = await send(renewed.token);
+      json = await parseJsonResponse<T>(response);
     }
   }
 
-  const durationMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
+  // A 401 that survives `runAuthorized` on a signed-in route cannot happen (it
+  // throws SESSION_EXPIRED); on a public route it is a failed sign-in attempt.
+  if (response.status === 401 && !isPublic) {
+    throw new ApiError(apiErrorMessage(json, 'Session expired'), SESSION_EXPIRED, 401);
+  }
+
+  const durationMs = elapsedMs();
   const failed = !response.ok || !json?.success;
   logApiRequest({
     url: url.toString(),
@@ -553,7 +373,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     );
   }
 
-  return json;
+  return json as ApiResponse<T>;
 }
 
 export const apiClient = {

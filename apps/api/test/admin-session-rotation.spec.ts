@@ -4,7 +4,10 @@ import {
   AdminSessionService,
   SESSION_REVOKE_REASONS,
 } from '../src/modules/admin-auth/admin-session.service';
-import { ADMIN_ROTATION_GRACE_MS, ADMIN_SESSION_TTL_MS } from '../src/common/constants';
+import { getAdminSessionPolicy } from '../src/modules/admin-auth/admin-session.policy';
+
+const POLICY = getAdminSessionPolicy({});
+const GRACE_MS = POLICY.rotationGraceMs;
 
 /**
  * In-memory stand-in for `AdminAuthRepository`, faithful to the two properties
@@ -21,6 +24,8 @@ interface Row {
   tokenHash: string;
   prevTokenHash: string | null;
   rotatedAt: Date | null;
+  nextTokenHash: string | null;
+  nextIssuedAt: Date | null;
   revokedAt: Date | null;
   revokeReason: string | null;
   expiresAt: Date;
@@ -47,6 +52,8 @@ class FakeRepo {
       tokenHash: data.tokenHash!,
       prevTokenHash: null,
       rotatedAt: null,
+      nextTokenHash: null,
+      nextIssuedAt: null,
       revokedAt: null,
       revokeReason: null,
       expiresAt: data.expiresAt!,
@@ -104,6 +111,55 @@ class FakeRepo {
     row.lastActivityAt = new Date();
     if (meta.ipAddress) row.ipAddress = meta.ipAddress;
     if (meta.userAgent) row.userAgent = meta.userAgent;
+    return row;
+  }
+
+  async findSessionByAnyHash(hash: string) {
+    return this.rows
+      .filter((r) => r.tokenHash === hash || r.nextTokenHash === hash || r.prevTokenHash === hash)
+      .slice(0, 1);
+  }
+
+  /** Lets a test lose the race on purpose: runs once, just before the next write. */
+  beforeNextWrite: (() => void) | null = null;
+
+  async issuePendingToken(
+    sessionId: string,
+    expectedCurrentHash: string,
+    expectedPendingHash: string | null,
+    pendingHash: string,
+    meta: { ipAddress?: string; userAgent?: string },
+  ) {
+    const hook = this.beforeNextWrite;
+    this.beforeNextWrite = null;
+    hook?.();
+    const row = this.rows.find(
+      (r) =>
+        r.id === sessionId &&
+        r.tokenHash === expectedCurrentHash &&
+        r.nextTokenHash === expectedPendingHash &&
+        !r.revokedAt,
+    );
+    if (!row) return null;
+    row.nextTokenHash = pendingHash;
+    row.nextIssuedAt = new Date();
+    row.lastActivityAt = new Date();
+    if (meta.ipAddress) row.ipAddress = meta.ipAddress;
+    if (meta.userAgent) row.userAgent = meta.userAgent;
+    return row;
+  }
+
+  async promotePendingToken(sessionId: string, pendingHash: string) {
+    const row = this.rows.find(
+      (r) => r.id === sessionId && r.nextTokenHash === pendingHash && !r.revokedAt,
+    );
+    if (!row) return null;
+    row.prevTokenHash = row.tokenHash;
+    row.tokenHash = pendingHash;
+    row.nextTokenHash = null;
+    row.nextIssuedAt = null;
+    row.rotatedAt = new Date();
+    row.lastActivityAt = new Date();
     return row;
   }
 
@@ -175,12 +231,19 @@ describe('AdminSessionService', () => {
       expect(JSON.stringify(repo.rows[0])).not.toContain(issued.sessionToken);
     });
 
-    it('sets the absolute expiry 180 days out', async () => {
+    it('fixes the absolute expiry at sign-in and hands the cookie the idle window', async () => {
       const before = Date.now();
       const issued = await service.create('admin-1', {});
-      const ttl = issued.expiresAt.getTime() - before;
-      expect(ttl).toBeGreaterThan(ADMIN_SESSION_TTL_MS - 5_000);
-      expect(ttl).toBeLessThanOrEqual(ADMIN_SESSION_TTL_MS + 5_000);
+
+      const absolute = repo.rows[0]!.expiresAt.getTime() - before;
+      expect(absolute).toBeGreaterThan(POLICY.absoluteTtlMs - 5_000);
+      expect(absolute).toBeLessThanOrEqual(POLICY.absoluteTtlMs + 5_000);
+
+      // The cookie outlives neither bound: unused, the session ends at idle.
+      const cookie = issued.expiresAt.getTime() - before;
+      expect(cookie).toBeGreaterThan(POLICY.idleTtlMs - 5_000);
+      expect(cookie).toBeLessThanOrEqual(POLICY.idleTtlMs + 5_000);
+      expect(issued.ttlMs).toBeLessThanOrEqual(POLICY.idleTtlMs);
     });
 
     it('records the device label without fingerprinting', async () => {
@@ -253,7 +316,15 @@ describe('AdminSessionService', () => {
   });
 
   describe('rotation', () => {
-    it('issues a new credential and retires the old one', async () => {
+    /** Refresh, then use the new cookie once — what a browser does. */
+    async function refreshAndUse(token: string): Promise<string> {
+      const result = await service.rotate(token, {});
+      if (result.status !== 'rotated') throw new Error(`expected rotation, got ${result.status}`);
+      expect(await service.findActive(result.sessionToken)).not.toBeNull();
+      return result.sessionToken;
+    }
+
+    it('issues a new credential on every refresh', async () => {
       const issued = await service.create('admin-1', { userAgent: CHROME_WINDOWS });
       const result = await service.rotate(issued.sessionToken, {});
 
@@ -261,68 +332,168 @@ describe('AdminSessionService', () => {
       if (result.status !== 'rotated') throw new Error('unreachable');
       expect(result.sessionToken).not.toBe(issued.sessionToken);
       expect(result.sessionId).toBe(issued.sessionId);
-
-      // The retired credential no longer authenticates a request.
-      expect(await service.findActive(issued.sessionToken)).toBeNull();
-      expect(await service.findActive(result.sessionToken)).not.toBeNull();
+      // Only a hash of the successor is stored.
+      expect(repo.rows[0]!.nextTokenHash).toBe(hashToken(result.sessionToken));
+      expect(JSON.stringify(repo.rows[0])).not.toContain(result.sessionToken);
     });
 
-    it('never extends the absolute 180-day expiry, however often it rotates', async () => {
+    it('retires the old credential once the browser uses the new one', async () => {
+      const issued = await service.create('admin-1', {});
+      const next = await refreshAndUse(issued.sessionToken);
+
+      expect(repo.rows[0]!.tokenHash).toBe(hashToken(next));
+      expect(repo.rows[0]!.prevTokenHash).toBe(hashToken(issued.sessionToken));
+      expect(repo.rows[0]!.nextTokenHash).toBeNull();
+
+      // Past the grace window the retired credential authenticates nothing.
+      repo.rows[0]!.rotatedAt = new Date(Date.now() - GRACE_MS - 1000);
+      expect(await service.findActive(issued.sessionToken)).toBeNull();
+    });
+
+    it('keeps the browser signed in when the refresh response is lost', async () => {
+      // The regression this design exists for. The server issues a successor,
+      // but the response never reaches the browser: an API restart mid-deploy,
+      // a dropped connection, a tab closed while the request was in flight.
+      const issued = await service.create('admin-1', {});
+      const lost = await service.rotate(issued.sessionToken, {});
+      expect(lost.status).toBe('rotated');
+
+      // The browser still holds the ORIGINAL cookie, and it still works...
+      expect(await service.findActive(issued.sessionToken)).not.toBeNull();
+
+      // ...including long after any grace window has passed.
+      repo.rows[0]!.nextIssuedAt = new Date(Date.now() - 6 * 60 * 60 * 1000);
+      expect(await service.findActive(issued.sessionToken)).not.toBeNull();
+
+      // Its next refresh simply issues a fresh successor. Nothing is revoked.
+      const retry = await service.rotate(issued.sessionToken, {});
+      expect(retry.status).toBe('rotated');
+      expect(repo.rows[0]!.revokedAt).toBeNull();
+
+      // The successor from the lost response was never delivered and is dead.
+      if (lost.status !== 'rotated') throw new Error('unreachable');
+      expect(await service.findActive(lost.sessionToken)).toBeNull();
+    });
+
+    it('never extends the absolute expiry, however often it rotates', async () => {
       const issued = await service.create('admin-1', {});
       const originalExpiry = repo.rows[0]!.expiresAt.getTime();
 
       let token = issued.sessionToken;
-      for (let i = 0; i < 5; i++) {
-        const result = await service.rotate(token, {});
-        if (result.status !== 'rotated') throw new Error(`expected rotation, got ${result.status}`);
-        token = result.sessionToken;
-      }
+      for (let i = 0; i < 5; i++) token = await refreshAndUse(token);
 
-      // 180 days is a real ceiling, not an indefinitely sliding window.
       expect(repo.rows[0]!.expiresAt.getTime()).toBe(originalExpiry);
       expect(repo.rows[0]!.rotatedAt).not.toBeNull();
     });
 
-    it('accepts a sibling request replaying the just-rotated token', async () => {
-      // The realistic case: an access token expires and one page load fires
-      // several API calls that all refresh with the same cookie.
+    it('slides the idle window forward on each refresh, inside the ceiling', async () => {
+      const issued = await service.create('admin-1', {});
+      repo.rows[0]!.lastActivityAt = new Date(Date.now() - 10 * 86_400_000);
+
+      const result = await service.rotate(issued.sessionToken, {});
+      if (result.status !== 'rotated') throw new Error('unreachable');
+
+      expect(Date.now() - repo.rows[0]!.lastActivityAt.getTime()).toBeLessThan(5_000);
+      // The cookie is handed the idle window from now, never past the ceiling.
+      const cookieMs = result.expiresAt.getTime() - Date.now();
+      expect(cookieMs).toBeGreaterThan(POLICY.idleTtlMs - 5_000);
+      expect(result.expiresAt.getTime()).toBeLessThanOrEqual(repo.rows[0]!.expiresAt.getTime());
+    });
+
+    it('gives sibling tabs an access token without minting a second successor', async () => {
+      // Several tabs, or several requests of one page load, refresh together.
       const issued = await service.create('admin-1', {});
       const winner = await service.rotate(issued.sessionToken, {});
       expect(winner.status).toBe('rotated');
+      const pending = repo.rows[0]!.nextTokenHash;
 
-      const sibling = await service.rotate(issued.sessionToken, {});
-      expect(sibling.status).toBe('replayed');
-      // Crucially, the session survives — this is the "randomly signed out" bug.
-      expect(repo.rows[0]!.revokedAt).toBeNull();
-    });
-
-    it('treats every sibling in a burst as a replay, not as theft', async () => {
-      const issued = await service.create('admin-1', {});
-      await service.rotate(issued.sessionToken, {});
-
-      const outcomes = await Promise.all([
+      const siblings = await Promise.all([
         service.rotate(issued.sessionToken, {}),
         service.rotate(issued.sessionToken, {}),
         service.rotate(issued.sessionToken, {}),
       ]);
 
-      expect(outcomes.every((o) => o.status === 'replayed')).toBe(true);
+      expect(siblings.every((o) => o.status === 'replayed')).toBe(true);
+      // The winner's successor was not overwritten, so its cookie stays valid.
+      expect(repo.rows[0]!.nextTokenHash).toBe(pending);
       expect(repo.rows[0]!.revokedAt).toBeNull();
     });
 
-    it('revokes the session when the old token reappears after the grace window', async () => {
+    it('lets exactly one of many simultaneous refreshes issue the successor', async () => {
       const issued = await service.create('admin-1', {});
-      const rotated = await service.rotate(issued.sessionToken, {});
-      expect(rotated.status).toBe('rotated');
+      const outcomes = await Promise.all(
+        Array.from({ length: 8 }, () => service.rotate(issued.sessionToken, {})),
+      );
 
-      // Age the rotation past the grace window: the old credential should no
-      // longer exist anywhere legitimate, so its reappearance is theft.
-      repo.rows[0]!.rotatedAt = new Date(Date.now() - ADMIN_ROTATION_GRACE_MS - 1000);
+      expect(outcomes.filter((o) => o.status === 'rotated')).toHaveLength(1);
+      expect(outcomes.filter((o) => o.status === 'replayed')).toHaveLength(7);
+      expect(repo.rows[0]!.revokedAt).toBeNull();
+    });
+
+    it('treats losing the write race as a sibling, not as theft', async () => {
+      const issued = await service.create('admin-1', {});
+      // Another tab writes its successor between this refresh's read and write.
+      repo.beforeNextWrite = () => {
+        repo.rows[0]!.nextTokenHash = 'a-sibling-tabs-successor';
+        repo.rows[0]!.nextIssuedAt = new Date();
+      };
+
+      const result = await service.rotate(issued.sessionToken, {});
+      expect(result.status).toBe('replayed');
+      expect(repo.rows[0]!.nextTokenHash).toBe('a-sibling-tabs-successor');
+      expect(repo.rows[0]!.revokedAt).toBeNull();
+    });
+
+    it('accepts a request that was in flight when the cookie rotated', async () => {
+      const issued = await service.create('admin-1', {});
+      await refreshAndUse(issued.sessionToken);
+
+      // Sent with the old cookie a moment before the new one arrived.
+      expect(await service.findActive(issued.sessionToken)).not.toBeNull();
+      const sibling = await service.rotate(issued.sessionToken, {});
+      expect(sibling.status).toBe('replayed');
+      expect(repo.rows[0]!.revokedAt).toBeNull();
+    });
+
+    it('revokes the session when a retired token is reused after the grace window', async () => {
+      // Two parties hold credentials for one session: the successor is in use,
+      // and the token it replaced comes back later.
+      const issued = await service.create('admin-1', {});
+      const next = await refreshAndUse(issued.sessionToken);
+      repo.rows[0]!.rotatedAt = new Date(Date.now() - GRACE_MS - 1000);
 
       const replay = await service.rotate(issued.sessionToken, {});
       expect(replay.status).toBe('revoked');
-      expect(repo.rows[0]!.revokedAt).not.toBeNull();
+      if (replay.status !== 'revoked') throw new Error('unreachable');
+      expect(replay.reuseDetected).toBe(true);
       expect(repo.rows[0]!.revokeReason).toBe(SESSION_REVOKE_REASONS.TOKEN_REPLAY);
+
+      // The thief's newer credential dies with the session.
+      expect(await service.findActive(next)).toBeNull();
+    });
+
+    it('detects reuse on an ordinary request, not only on refresh', async () => {
+      const issued = await service.create('admin-1', {});
+      await refreshAndUse(issued.sessionToken);
+      repo.rows[0]!.rotatedAt = new Date(Date.now() - GRACE_MS - 1000);
+
+      const outcome = await service.authenticate(issued.sessionToken);
+      expect(outcome).toEqual({ status: 'rejected', reason: 'reuse_detected' });
+      expect(repo.rows[0]!.revokedAt).not.toBeNull();
+    });
+
+    it('revokes only the reused session, never the admin other devices', async () => {
+      const laptop = await service.create('admin-1', { userAgent: CHROME_WINDOWS });
+      const phone = await service.create('admin-1', { userAgent: SAFARI_IOS });
+      const colleague = await service.create('admin-2', { userAgent: EDGE_WINDOWS });
+
+      await refreshAndUse(laptop.sessionToken);
+      repo.rows[0]!.rotatedAt = new Date(Date.now() - GRACE_MS - 1000);
+      await service.rotate(laptop.sessionToken, {});
+
+      expect(repo.rows.find((r) => r.id === laptop.sessionId)!.revokedAt).not.toBeNull();
+      expect(await service.findActive(phone.sessionToken)).not.toBeNull();
+      expect(await service.findActive(colleague.sessionToken)).not.toBeNull();
     });
 
     it('rejects a revoked session without resurrecting it', async () => {
@@ -331,6 +502,8 @@ describe('AdminSessionService', () => {
 
       const result = await service.rotate(issued.sessionToken, {});
       expect(result.status).toBe('revoked');
+      if (result.status !== 'revoked') throw new Error('unreachable');
+      expect(result.reuseDetected).toBe(false);
     });
 
     it('reports an expired session as expired, never as an attack', async () => {
@@ -339,25 +512,52 @@ describe('AdminSessionService', () => {
 
       const result = await service.rotate(issued.sessionToken, {});
       // An ordinary end-of-life must not revoke anything or raise an alarm.
-      expect(result.status).toBe('expired');
+      expect(result).toEqual({ status: 'expired', reason: 'absolute' });
+      expect(repo.rows[0]!.revokedAt).toBeNull();
+    });
+
+    it('requires sign-in again once the absolute lifetime has passed', async () => {
+      const issued = await service.create('admin-1', {});
+      // In daily use, but signed in longer ago than the ceiling allows.
+      repo.rows[0]!.createdAt = new Date(Date.now() - POLICY.absoluteTtlMs - 1000);
+      repo.rows[0]!.expiresAt = new Date(Date.now() + 86_400_000);
+
+      expect(await service.rotate(issued.sessionToken, {})).toEqual({
+        status: 'expired',
+        reason: 'absolute',
+      });
+      expect(await service.findActive(issued.sessionToken)).toBeNull();
+    });
+
+    it('ends a session left unused past the idle window', async () => {
+      const issued = await service.create('admin-1', {});
+      repo.rows[0]!.lastActivityAt = new Date(Date.now() - POLICY.idleTtlMs - 1000);
+
+      expect(await service.rotate(issued.sessionToken, {})).toEqual({
+        status: 'expired',
+        reason: 'idle',
+      });
+      expect(await service.findActive(issued.sessionToken)).toBeNull();
       expect(repo.rows[0]!.revokedAt).toBeNull();
     });
 
     it('rejects a token that belongs to no session', async () => {
-      const result = await service.rotate('totally-made-up-token', {});
-      expect(result.status).toBe('unknown');
+      expect(await service.rotate('totally-made-up-token', {})).toEqual({ status: 'unknown' });
+      expect(await service.authenticate('totally-made-up-token')).toEqual({
+        status: 'rejected',
+        reason: 'unknown',
+      });
     });
 
-    it('survives a genuine write race between two rotations', async () => {
+    it('survives three hours of refreshing every twelve minutes', async () => {
       const issued = await service.create('admin-1', {});
-      const [a, b] = await Promise.all([
-        service.rotate(issued.sessionToken, {}),
-        service.rotate(issued.sessionToken, {}),
-      ]);
-
-      const statuses = [a.status, b.status].sort();
-      // Exactly one wins the compare-and-set; the other is a benign replay.
-      expect(statuses).toEqual(['replayed', 'rotated']);
+      let token = issued.sessionToken;
+      for (let i = 0; i < 15; i++) {
+        token = await refreshAndUse(token);
+        // Age the rotation as twelve minutes of real work would.
+        repo.rows[0]!.rotatedAt = new Date(Date.now() - 12 * 60_000);
+      }
+      expect(await service.findActive(token)).not.toBeNull();
       expect(repo.rows[0]!.revokedAt).toBeNull();
     });
   });

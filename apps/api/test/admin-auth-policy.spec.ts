@@ -5,8 +5,6 @@ import {
   ADMIN_MAX_2FA_ATTEMPTS,
   ADMIN_PASSWORD_RESET_TTL_MS,
   ADMIN_RECOVERY_CODE_COUNT,
-  ADMIN_ROTATION_GRACE_MS,
-  ADMIN_SESSION_TTL_MS,
   ADMIN_STEP_UP_TTL_MS,
   MAX_LOGIN_ATTEMPTS,
 } from '../src/common/constants';
@@ -24,10 +22,83 @@ import {
   REDACTED,
 } from '../src/modules/audit/audit-redaction';
 import { AdminSessionService } from '../src/modules/admin-auth/admin-session.service';
+import {
+  getAdminSessionPolicy,
+  sessionEndOfLife,
+} from '../src/modules/admin-auth/admin-session.policy';
+
+const DAY = 24 * 60 * 60 * 1000;
 
 describe('admin session policy', () => {
-  it('gives a device session an absolute lifetime of 180 days', () => {
-    expect(ADMIN_SESSION_TTL_MS).toBe(180 * 24 * 60 * 60 * 1000);
+  it('defaults to a 90-day absolute lifetime and a 30-day idle window', () => {
+    const policy = getAdminSessionPolicy({});
+    expect(policy.absoluteTtlMs).toBe(90 * DAY);
+    expect(policy.idleTtlMs).toBe(30 * DAY);
+  });
+
+  it('reads the lifetimes from the environment', () => {
+    const policy = getAdminSessionPolicy({
+      ADMIN_SESSION_ABSOLUTE_DAYS: '45',
+      ADMIN_SESSION_IDLE_DAYS: '7',
+      ADMIN_SESSION_ROTATION_GRACE_SECONDS: '30',
+    });
+    expect(policy.absoluteTtlMs).toBe(45 * DAY);
+    expect(policy.idleTtlMs).toBe(7 * DAY);
+    expect(policy.rotationGraceMs).toBe(30_000);
+  });
+
+  it('never lets a typo configure a permanent or zero-length session', () => {
+    for (const bad of ['0', '-5', '100000', 'forever', 'NaN', '']) {
+      const policy = getAdminSessionPolicy({
+        ADMIN_SESSION_ABSOLUTE_DAYS: bad,
+        ADMIN_SESSION_IDLE_DAYS: bad,
+        ADMIN_SESSION_ROTATION_GRACE_SECONDS: bad,
+      });
+      expect(policy.absoluteTtlMs).toBe(90 * DAY);
+      expect(policy.idleTtlMs).toBe(30 * DAY);
+      expect(policy.rotationGraceMs).toBe(60_000);
+    }
+  });
+
+  it('caps the idle window at the absolute lifetime', () => {
+    const policy = getAdminSessionPolicy({
+      ADMIN_SESSION_ABSOLUTE_DAYS: '10',
+      ADMIN_SESSION_IDLE_DAYS: '30',
+    });
+    expect(policy.idleTtlMs).toBe(10 * DAY);
+  });
+
+  it('ends a session at whichever bound comes first', () => {
+    const policy = getAdminSessionPolicy({});
+    const now = Date.now();
+    const fresh = {
+      createdAt: new Date(now - DAY),
+      lastActivityAt: new Date(now - 60_000),
+      expiresAt: new Date(now + 89 * DAY),
+    };
+    expect(sessionEndOfLife(fresh, policy, now)).toBeNull();
+
+    // Used yesterday, but signed in 91 days ago: the absolute ceiling wins.
+    expect(
+      sessionEndOfLife({ ...fresh, createdAt: new Date(now - 91 * DAY) }, policy, now),
+    ).toBe('absolute');
+
+    // Well inside the ceiling, but untouched for 31 days.
+    expect(
+      sessionEndOfLife({ ...fresh, lastActivityAt: new Date(now - 31 * DAY) }, policy, now),
+    ).toBe('idle');
+  });
+
+  it('applies a shortened ceiling to sessions issued under a longer one', () => {
+    const policy = getAdminSessionPolicy({});
+    const now = Date.now();
+    // Issued under the old 180-day policy, 100 days ago, still in daily use.
+    const legacy = {
+      createdAt: new Date(now - 100 * DAY),
+      lastActivityAt: new Date(now - 60_000),
+      expiresAt: new Date(now + 80 * DAY),
+    };
+    expect(sessionEndOfLife(legacy, policy, now)).toBe('absolute');
   });
 
   it('keeps the access token short-lived so stale privileges expire in minutes', () => {
@@ -36,14 +107,17 @@ describe('admin session policy', () => {
 
   it('makes the access token far shorter than the session it belongs to', () => {
     // The whole design rests on this inequality: long session, short token.
-    expect(15 * 60 * 1000).toBeLessThan(ADMIN_SESSION_TTL_MS / 1000);
+    expect(15 * 60 * 1000).toBeLessThan(getAdminSessionPolicy({}).idleTtlMs / 1000);
   });
 
   it('keeps the rotation grace window narrow', () => {
     // Wide enough for the sibling requests of one page load, far too narrow to
-    // be a useful window for replaying a stolen token.
-    expect(ADMIN_ROTATION_GRACE_MS).toBe(60_000);
-    expect(ADMIN_ROTATION_GRACE_MS).toBeLessThan(5 * 60_000);
+    // be a useful window for replaying a stolen token. It cannot be configured
+    // past five minutes.
+    expect(getAdminSessionPolicy({}).rotationGraceMs).toBe(60_000);
+    expect(
+      getAdminSessionPolicy({ ADMIN_SESSION_ROTATION_GRACE_SECONDS: '3600' }).rotationGraceMs,
+    ).toBe(60_000);
   });
 
   it('expires step-up re-authentication after five minutes', () => {

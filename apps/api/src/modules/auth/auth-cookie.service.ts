@@ -48,14 +48,29 @@ export class AuthCookieService {
     return csrf;
   }
 
+  /**
+   * A cookie is only deleted by a Set-Cookie whose Domain and Path match the
+   * one that created it. These cookies are written with COOKIE_DOMAIN, so
+   * clearing them without it left the originals in the browser: sign-out
+   * removed nothing. The host-only form is cleared too, for cookies written
+   * before COOKIE_DOMAIN was configured.
+   */
+  private clear(res: Response, name: string) {
+    const domain = this.config.cookieDomain;
+    res.clearCookie(name, { path: '/' });
+    if (domain) res.clearCookie(name, { path: '/', domain });
+  }
+
   clearCustomerCookies(res: Response) {
-    res.clearCookie(REFRESH_COOKIE, { path: '/' });
-    res.clearCookie(CSRF_COOKIE, { path: '/' });
+    this.clear(res, REFRESH_COOKIE);
+    this.clear(res, CSRF_COOKIE);
   }
 
   clearAdminCookies(res: Response) {
-    res.clearCookie(ADMIN_REFRESH_COOKIE, { path: '/' });
-    res.clearCookie(CSRF_COOKIE, { path: '/' });
+    this.clear(res, ADMIN_REFRESH_COOKIE);
+    // The CSRF cookie is shared with a customer session on the same parent
+    // domain and carries no authority, so admin sign-out leaves it in place
+    // rather than breaking a storefront session open in the same browser.
   }
 
   static readonly REFRESH_COOKIE = REFRESH_COOKIE;

@@ -14,7 +14,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { IsEmail, IsOptional, IsString, Length, MaxLength, MinLength } from 'class-validator';
-import { AdminOnly, NoPermissionRequired, Public } from '../../common/decorators';
+import { AdminOnly, NoPermissionRequired, Public, SkipCsrf } from '../../common/decorators';
 import { ClientIp, CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/decorators/current-user.decorator';
 import type { AdminRequest } from '../../common/guards/admin-auth.guard';
@@ -275,6 +275,7 @@ export class AdminAuthController {
 
   @Public()
   @NoPermissionRequired()
+  @SkipCsrf()
   @Post('refresh')
   async refresh(
     @ClientIp() ip: string,

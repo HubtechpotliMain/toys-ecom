@@ -65,14 +65,12 @@ export const REFRESH_ROTATION_GRACE_MS = 60_000;
 // ─── Admin authentication policy ────────────────────────────────────────────
 
 /**
- * Absolute lifetime of an admin DEVICE session, measured from creation and
- * never extended by a rotation.
+ * Admin DEVICE session lifetimes (absolute ceiling, idle window, rotation
+ * grace) are configurable and live in
+ * `modules/admin-auth/admin-session.policy.ts`. They are enforced on the
+ * session row by the server; the cookie expiry is only a hint to the browser.
  *
- * This is deliberately long. The failure mode it replaces — an 8-hour ceiling
- * that logged administrators out mid-shift, every shift — pushed people toward
- * weaker passwords and shared logins, which is a worse security outcome than a
- * long-lived *revocable* session. The safety of a 180-day session rests on
- * three things, all enforced elsewhere in this module:
+ * A long session is safe because of three things enforced elsewhere:
  *
  *   1. The access token stays short (`ADMIN_ACCESS_TOKEN_EXPIRES_IN`), so a
  *      leaked bearer token is useless within minutes.
@@ -82,7 +80,6 @@ export const REFRESH_ROTATION_GRACE_MS = 60_000;
  *      `security_version` invalidates tokens the moment a role changes, so a
  *      long session never means long-lived *privilege*.
  */
-export const ADMIN_SESSION_TTL_MS = 180 * 86400000;
 
 /**
  * Admin access-token lifetime. Was 8 hours, which meant a demoted or disabled
@@ -92,9 +89,6 @@ export const ADMIN_SESSION_TTL_MS = 180 * 86400000;
  */
 export const ADMIN_ACCESS_TOKEN_EXPIRES_IN = '15m';
 export const ADMIN_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-
-/** Replay window for a rotated admin session token — see REFRESH_ROTATION_GRACE_MS. */
-export const ADMIN_ROTATION_GRACE_MS = 60_000;
 
 /** How long a step-up re-authentication remains valid for sensitive operations. */
 export const ADMIN_STEP_UP_TTL_MS = 5 * 60 * 1000;

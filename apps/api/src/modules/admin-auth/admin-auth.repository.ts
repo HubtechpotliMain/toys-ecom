@@ -224,6 +224,120 @@ export class AdminAuthRepository {
     return rows[0] ?? null;
   }
 
+  // ─── Confirmed rotation (current → pending → previous) ─────────────────────
+
+  /**
+   * Look a session up by ANY credential that may legitimately still be in a
+   * browser: the current one, the issued-but-unseen successor, or the one just
+   * retired. The caller decides what each match means; see
+   * `AdminSessionService.authenticate` and `rotate`.
+   */
+  findSessionByAnyHash(hash: string) {
+    return this.db
+      .select()
+      .from(adminSessions)
+      .where(
+        or(
+          eq(adminSessions.tokenHash, hash),
+          eq(adminSessions.nextTokenHash, hash),
+          eq(adminSessions.prevTokenHash, hash),
+        ),
+      )
+      .limit(1);
+  }
+
+  /**
+   * The same lookup joined to the account state the request guard needs, so
+   * authenticating a request still costs ONE query.
+   */
+  findSessionWithAdminByAnyHash(hash: string) {
+    return this.db
+      .select({
+        session: adminSessions,
+        adminStatus: adminUsers.status,
+        securityVersion: adminUsers.securityVersion,
+        deletedAt: adminUsers.deletedAt,
+      })
+      .from(adminSessions)
+      .innerJoin(adminUsers, eq(adminSessions.adminUserId, adminUsers.id))
+      .where(
+        or(
+          eq(adminSessions.tokenHash, hash),
+          eq(adminSessions.nextTokenHash, hash),
+          eq(adminSessions.prevTokenHash, hash),
+        ),
+      )
+      .limit(1);
+  }
+
+  /**
+   * Park a successor credential WITHOUT retiring the current one.
+   *
+   * Compare-and-set on both the current hash and the pending hash the caller
+   * read, so two refreshes racing on the same row cannot each believe they
+   * issued the successor.
+   */
+  async issuePendingToken(
+    sessionId: string,
+    expectedCurrentHash: string,
+    expectedPendingHash: string | null,
+    pendingHash: string,
+    meta: { ipAddress?: string; userAgent?: string },
+  ) {
+    const rows = await this.db
+      .update(adminSessions)
+      .set({
+        nextTokenHash: pendingHash,
+        nextIssuedAt: new Date(),
+        lastActivityAt: new Date(),
+        ...(meta.ipAddress ? { ipAddress: meta.ipAddress } : {}),
+        ...(meta.userAgent ? { userAgent: meta.userAgent } : {}),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(adminSessions.id, sessionId),
+          eq(adminSessions.tokenHash, expectedCurrentHash),
+          expectedPendingHash === null
+            ? isNull(adminSessions.nextTokenHash)
+            : eq(adminSessions.nextTokenHash, expectedPendingHash),
+          isNull(adminSessions.revokedAt),
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  /**
+   * The browser presented the successor, proving it received it: make it the
+   * current credential and demote the old one to `prev_token_hash`.
+   *
+   * Postgres evaluates every SET expression against the row as it was before
+   * the update, so `prev_token_hash` receives the outgoing `token_hash`.
+   */
+  async promotePendingToken(sessionId: string, pendingHash: string) {
+    const rows = await this.db
+      .update(adminSessions)
+      .set({
+        prevTokenHash: sql`${adminSessions.tokenHash}`,
+        tokenHash: pendingHash,
+        nextTokenHash: null,
+        nextIssuedAt: null,
+        rotatedAt: new Date(),
+        lastActivityAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(adminSessions.id, sessionId),
+          eq(adminSessions.nextTokenHash, pendingHash),
+          isNull(adminSessions.revokedAt),
+        ),
+      )
+      .returning();
+    return rows[0] ?? null;
+  }
+
   touchSession(sessionId: string) {
     return this.db
       .update(adminSessions)

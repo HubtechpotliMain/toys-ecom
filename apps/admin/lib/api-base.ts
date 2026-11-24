@@ -75,6 +75,55 @@ export function getAdminApiBase(): string {
   return ADMIN_API_PROXY_PREFIX;
 }
 
+/** The API under the storefront's own domain (DNS: CNAME to Railway). */
+export const SAME_SITE_API_UPSTREAM = 'https://api.khilonajunction.com/v1';
+const SESSION_COOKIE_SITE = 'khilonajunction.com';
+
+function isOnSite(hostname: string, site: string): boolean {
+  return hostname === site || hostname.endsWith(`.${site}`);
+}
+
+/**
+ * Where multipart uploads are sent, in order of preference.
+ *
+ * The admin session cookie is scoped to `.khilonajunction.com`, and the API
+ * refuses any admin request that arrives without it. A browser on
+ * `admin.khilonajunction.com` therefore only authenticates against an API host
+ * on the SAME site. Sending uploads to the bare Railway hostname
+ * (`*.up.railway.app`) can never work: it is a different site, the browser
+ * withholds the cookie, and the API answers 401.
+ *
+ *   1. The same-site API host, straight to Railway with no proxy in between,
+ *      so large files are not limited by the admin host's request-body cap.
+ *   2. The same-origin `/api/backend` proxy, which always carries the cookie.
+ *      `uploadWithAuth` falls back to it if host 1 is refused for a missing
+ *      session cookie.
+ */
+export function getAdminUploadBases(): string[] {
+  if (typeof window === 'undefined') return [getConfiguredApiUpstream()];
+
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') return [getAdminMediaUploadBase()];
+
+  const bases: string[] = [];
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  const configuredHost = isValidApiUpstream(configured) ? new URL(configured!).hostname : null;
+
+  if (isOnSite(host, SESSION_COOKIE_SITE)) {
+    // Use the configured API only when the cookie can actually reach it.
+    bases.push(
+      configuredHost && isOnSite(configuredHost, SESSION_COOKIE_SITE)
+        ? normalizeUpstream(configured!)
+        : SAME_SITE_API_UPSTREAM,
+    );
+  } else if (configuredHost) {
+    // Preview or staging deployments on another domain: best effort.
+    bases.push(normalizeUpstream(configured!));
+  }
+  bases.push(ADMIN_API_PROXY_PREFIX);
+  return bases;
+}
+
 /**
  * Multipart uploads must bypass the Vercel `/api/backend` proxy —
  * serverless request bodies cap around ~4.5MB and return HTTP 413.

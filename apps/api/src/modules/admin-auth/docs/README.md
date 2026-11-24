@@ -31,18 +31,25 @@ sign-in rather than by being locked out.
 | Layer | Lifetime | Where |
 |---|---|---|
 | Access token (JWT) | **15 minutes** | `Authorization: Bearer` |
-| Device session | **180 days absolute** | `admin_sessions` row |
+| Device session | **90 days absolute, 30 days idle** (configurable) | `admin_sessions` row |
 | Session credential | rotates on every refresh | `admin_refresh_token` HttpOnly cookie |
 
 * One row per browser/device. Signing in on a laptop never authenticates a
   phone; revoking one device leaves the others alone.
 * `expires_at` is fixed at creation and **never** extended by a rotation, so
-  180 days is a real ceiling rather than a sliding window.
+  the absolute lifetime is a real ceiling rather than a sliding window. The
+  idle window does slide: each refresh moves `last_activity_at` forward.
+  Both are set by `ADMIN_SESSION_ABSOLUTE_DAYS` / `ADMIN_SESSION_IDLE_DAYS`
+  (see `admin-session.policy.ts`).
 * `AdminAuthGuard` re-reads the session row on every request, so revocation is
   immediate and server-enforced — deleting a cookie is not a sign-out.
-* Rotation demotes the old hash to `prev_token_hash`. Replaying it within
-  `ADMIN_ROTATION_GRACE_MS` (60s) is a benign concurrent refresh; replaying it
-  later revokes the session as theft.
+* Rotation is confirmed. A refresh parks the successor in `next_token_hash`
+  and leaves the current token valid; the successor is promoted, and the old
+  hash demoted to `prev_token_hash`, the first time the browser presents it.
+  A refresh response that never arrives therefore cannot sign anyone out.
+* Once promoted, the retired token is tolerated for
+  `ADMIN_SESSION_ROTATION_GRACE_SECONDS` (60s, requests already in flight).
+  Presenting it later revokes that one session as token reuse.
 
 ## Long session ≠ long privilege
 

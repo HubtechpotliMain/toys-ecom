@@ -9,7 +9,10 @@ import { SearchInput } from '@/components/search-input';
 import { ErrorState } from '@/components/error-state';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
+import { toast } from 'sonner';
 import { auditLogsApi } from '@/lib/api';
+import { saveBlob } from '@/lib/api/transfer';
+import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDateTime } from '@/lib/utils';
 
@@ -42,6 +45,19 @@ export default function AuditLogsPage() {
   const [search, setSearch] = useState('');
   const [module, setModule] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const blob = await auditLogsApi.exportCsv({ q: search || undefined, module: module || undefined });
+      saveBlob(blob, `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (err) {
+      toast.error(getQueryErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.auditLogs.list({ q: search, module }),
@@ -66,8 +82,8 @@ export default function AuditLogsPage() {
           <SearchInput value={search} onChange={setSearch} placeholder="Search logs..." />
         </div>
         <Input className="max-w-[180px]" placeholder="Module filter" value={module} onChange={(e) => setModule(e.target.value)} />
-        <Button variant="outline" asChild>
-          <a href={auditLogsApi.exportCsv({ q: search, module })} target="_blank" rel="noreferrer">Export CSV</a>
+        <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
+          {exporting ? 'Exporting…' : 'Export CSV'}
         </Button>
       </div>
       {isError ? (

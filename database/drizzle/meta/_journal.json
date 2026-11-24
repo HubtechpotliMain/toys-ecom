@@ -673,6 +673,13 @@
       "when": 1789194740000,
       "tag": "0097_seller_settings_and_support_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1789194750000,
+      "tag": "0098_admin_session_pending_token",
+      "breakpoints": true
     }
   ]
 }

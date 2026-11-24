@@ -38,3 +38,15 @@ export const NO_PERMISSION_REQUIRED_KEY = 'noPermissionRequired';
 export const NoPermissionRequired = () => SetMetadata(NO_PERMISSION_REQUIRED_KEY, true);
 
 export const GUEST_ID_HEADER = 'x-guest-id';
+
+/**
+ * Exempts one route from the double-submit CSRF check.
+ *
+ * Reserved for the session refresh: it is the route that RE-ISSUES the CSRF
+ * cookie, so requiring that cookie to call it means a browser that has lost
+ * the cookie can never get it back and is signed out for no reason. Refresh
+ * changes nothing an attacker can use: the response is unreadable cross-origin
+ * and the SameSite=Lax session cookie is not sent on a cross-site POST.
+ */
+export const SKIP_CSRF_KEY = 'skipCsrf';
+export const SkipCsrf = () => SetMetadata(SKIP_CSRF_KEY, true);
