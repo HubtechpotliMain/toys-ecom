@@ -22,7 +22,7 @@ Two existing storefront tests asserted the old relative pagination links (`?`, `
 | ESLint on every file added or changed | Clean |
 | API `nest build` | Succeeds |
 | Storefront `next build` (production) | **Succeeds.** `/policies/[slug]` now builds as a cached route; `/categories/[slug]`, `/products/[slug]`, `/sitemaps/[name]` remain cached; `/category-filtered/*` remains on-demand |
-| Admin `next build` (production) | Compiled successfully; the lint-and-types stage was still running when this report was written. **Confirm before deploying** (`pnpm --filter @toy-ecom/admin build`) |
+| Admin `next build` (production) | **Succeeds** (166 pages, including the new `/ai/alt-text`) |
 | Repository-wide lint (`CI` workflow) | **Fails**, on 17 errors in files this work did not touch. It has failed on every `main` push since 31 Oct |
 
 ## 3. API wiring
