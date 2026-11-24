@@ -56,6 +56,18 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_R2_HOSTNAME: r2Hostname ?? '',
   },
   images: {
+    // Serve images straight from storage instead of through /_next/image.
+    //
+    // On Cloudflare every distinct (image, width, quality) is one Images
+    // transformation. On 24 Nov 2026 the optimiser began answering
+    // 403 "Blocked" for every size it had not already cached, while sizes cached
+    // earlier kept working and the originals on R2 answered 200: product photos
+    // showed "This image could not be loaded" across the storefront. The
+    // originals are already compressed (AVIF/WebP, tens of KB), so serving them
+    // directly costs little and cannot fail this way. Set
+    // NEXT_IMAGE_OPTIMIZATION=on at build time to turn the optimiser back on
+    // once the Images allowance is confirmed.
+    unoptimized: process.env.NEXT_IMAGE_OPTIMIZATION !== 'on',
     // WebP only: on Cloudflare every distinct (image, width, quality, format)
     // is a billable Images transformation, and AVIF doubled the count for a
     // small saving over WebP. Browsers without WebP get the original.
