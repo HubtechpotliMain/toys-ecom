@@ -20,7 +20,9 @@ import {
   CONTENT_PACK_SYSTEM,
   ContentPackSchema,
   buildContentPackFacts,
-  contentPackUserMessage,
+  contentPackPhotoUrls,
+  contentPackUserContent,
+  CONTENT_PACK_MAX_PHOTOS,
   type ContentPack,
   type ContentPackFacts,
 } from './content-pack.task';
@@ -30,7 +32,8 @@ import { validateCopy, type ClaimIssue } from './claims.validator';
 /** Adaptive thinking is on for these models; tokens it uses count toward max_tokens. */
 const MAX_TOKENS = 16_000;
 /** Planning figures per product for the spend reservation (measured by the eval; update then). */
-const EST_INPUT_TOKENS = 2_500;
+/** Text facts and prompt, plus up to four photos at roughly 1,600 tokens each. */
+const EST_INPUT_TOKENS = 2_500 + CONTENT_PACK_MAX_PHOTOS * 1_600;
 const EST_OUTPUT_TOKENS = 6_000;
 const MAX_BATCH_PRODUCTS = 1_000;
 const FACTS_CONCURRENCY = 6;
@@ -92,8 +95,13 @@ export class ClaudeContentService {
 
   private async factsFor(productId: string): Promise<ContentPackFacts> {
     const view = await this.assembler.assemble(productId, { includeCost: false });
-    return buildContentPackFacts(view);
+    const facts = buildContentPackFacts(view);
+    this.photos.set(facts, contentPackPhotoUrls(view));
+    return facts;
   }
+
+  /** Photo URLs for a facts object, kept beside it so they are never serialised into the prompt text. */
+  private readonly photos = new WeakMap<object, string[]>();
 
   private requestParams(model: string, facts: ContentPackFacts): Anthropic.MessageCreateParamsNonStreaming {
     return {
@@ -101,7 +109,7 @@ export class ClaudeContentService {
       max_tokens: MAX_TOKENS,
       // No temperature/top_p: current Claude models reject sampling parameters.
       system: [{ type: 'text', text: CONTENT_PACK_SYSTEM, cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content: contentPackUserMessage(facts) }],
+      messages: [{ role: 'user', content: contentPackUserContent(facts, this.photos.get(facts) ?? []) }],
       output_config: {
         effort: 'high',
         format: { type: 'json_schema', schema: contentPackJsonSchema() },

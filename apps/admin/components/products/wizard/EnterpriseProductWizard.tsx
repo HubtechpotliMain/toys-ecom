@@ -14,6 +14,8 @@ import { BrandCreateDialog } from '@/components/products/brand-create-dialog';
 import { generateSeoForProducts, SEO_FULL_PACK } from '@/lib/ai-seo-job';
 import { aiApi, brandsApi, categoriesApi, collectionsApi, inventoryApi, mediaApi, pimApi, plmApi, pricingApi, productsApi, warehouseApi, ADMIN_CATALOG_LIST_LIMIT } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
+import { claudeApi } from '@/lib/api/claude';
+import { claudePackToForm, claudeSuccessMessage, type ClaudeContentResult } from './wizard-claude-content';
 import { normalizeStringArray } from '@/lib/normalize-string-array';
 import { queryKeys } from '@/lib/query-keys';import { getQueryClient } from '@/lib/query-client';
 import type { DynamicFormSchema, ProductIntelligence, ProductPreviewResponse, ProductTemplate } from '@repo/types';
@@ -1402,6 +1404,42 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         markDirty();
         setSuccess('Full SEO pack generated — review before save');
         setStep('seo');
+      } else if (actionId === 'claude_content') {
+        // Claude reads the SAVED product, so anything typed on this step has
+        // to be stored first or it would write from stale facts.
+        const saved = await runSaveForStep();
+        if (!saved) {
+          setError('Save this step first, then run Claude again.');
+          return;
+        }
+        const res = await claudeApi.generateOne({ productId, writeDrafts: false });
+        const result = res.data as ClaudeContentResult | undefined;
+        if (!result?.pack) {
+          setError('Claude returned no content. Retry');
+          return;
+        }
+        const form = claudePackToForm(result.pack);
+        setSeoBefore({ metaTitle, metaDescription, focusKeyword, canonicalUrl, ogTitle, ogDescription, robots, twitterCard });
+        if (form.shortDescription) setShortDesc(form.shortDescription);
+        if (form.description) setDescription(form.description);
+        if (form.metaTitle) {
+          setMetaTitle(form.metaTitle);
+          setOgTitle(form.metaTitle);
+        }
+        if (form.metaDescription) {
+          setMetaDescription(form.metaDescription);
+          setOgDescription(form.metaDescription);
+        }
+        if (form.focusKeyword) setFocusKeyword(form.focusKeyword);
+        if (!canonicalUrl && slug) setCanonicalUrl(`/products/${slug}`);
+        setContentDraft((prev) => ({
+          ...prev,
+          ...(form.keyFeatures ? { key_features: form.keyFeatures } : {}),
+          ...(form.faqs ? { faqs: form.faqs } : {}),
+        }));
+        setAiFieldFlags((prev) => ({ ...prev, metaTitle: 'ai', metaDescription: 'ai', focusKeyword: 'ai', ogTitle: 'ai', ogDescription: 'ai' }));
+        markDirty();
+        setSuccess(claudeSuccessMessage(result));
       }
     } catch (e) {
       setError(msg(e, 'AI action failed. Retry'));

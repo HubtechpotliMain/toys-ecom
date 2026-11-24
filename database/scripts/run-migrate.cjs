@@ -833,10 +833,10 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_slug_history_slug" ON "slug_history" ("slug");`);
 
   // The rest of 0031, which the production journal skipped as well. Without it
-  // (live, 2026-11-24): the redirect resolver answered 500 for every path,
-  // because the query selects redirects.hit_count / last_hit_at / notes, and
-  // the admin SEO dashboard, audit and keyword tools failed on the missing
-  // seo_scores, seo_audit_log, seo_keywords and seo_internal_links tables.
+  // (live, 2026-11-24) the admin SEO dashboard answered 500 and the audit and
+  // keyword tools could not work: seo_scores, seo_audit_log, seo_keywords and
+  // seo_internal_links did not exist. (The redirects columns 0031 also adds
+  // were already backfilled by 0090; the public resolver was not affected.)
   // 0031 is additive and idempotent (CREATE ... IF NOT EXISTS, ADD COLUMN IF
   // NOT EXISTS) and holds no data statements, so replaying it is safe.
   const seoEngine = join(migrationsFolder, SEO_ENGINE_MIGRATION);

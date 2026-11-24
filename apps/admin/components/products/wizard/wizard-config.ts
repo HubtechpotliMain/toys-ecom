@@ -97,17 +97,31 @@ export const WIZARD_NAV_GROUP = 'Product';
  * warranty text. The server refuses that job unless
  * AI_PRODUCT_COMPLETE_LIVE_WRITES=true. SEO and alt text fill the form for
  * review before save, so they stay.
+ *
+ * "Write content with Claude" (24 Nov 2026) brings content back the safe way:
+ * it reads the saved product facts and photos, writes description, short
+ * description, key features, FAQs and SEO INTO THE FORM, and saves nothing.
+ * Staff read it, edit it and save it themselves. It never touches the
+ * specification table, attributes, compliance or price.
  */
+const CLAUDE_CONTENT = { id: 'claude_content', label: 'Write content with Claude' };
+
 export const AI_ACTIONS_BY_STEP: Partial<Record<WizardStepId, Array<{ id: string; label: string }>>> = {
-  media: [{ id: 'alt_text', label: 'Generate Alt Text' }],
+  basic: [CLAUDE_CONTENT],
+  media: [{ id: 'alt_text', label: 'Generate Alt Text' }, CLAUDE_CONTENT],
+  attributes: [CLAUDE_CONTENT],
+  content: [CLAUDE_CONTENT],
+  specifications: [CLAUDE_CONTENT],
+  compliance: [CLAUDE_CONTENT],
   seo: [
+    CLAUDE_CONTENT,
     { id: 'seo', label: 'Generate All SEO' },
     { id: 'improve_seo', label: 'Improve SEO' },
   ],
 };
 
 /** Wizard AI actions that only fill the form or media for review (never a live write of content). */
-export const REVIEWABLE_AI_ACTIONS = new Set(['alt_text', 'seo', 'improve_seo']);
+export const REVIEWABLE_AI_ACTIONS = new Set(['alt_text', 'seo', 'improve_seo', 'claude_content']);
 
 export function stepsForMode(hasProductId: boolean): WizardStepId[] {
   if (hasProductId) return WIZARD_STEPS.filter((s) => s !== 'template');

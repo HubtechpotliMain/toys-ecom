@@ -17,8 +17,8 @@ function view(overrides: Record<string, unknown> = {}) {
       brand: { name: 'Matosia Play' },
       category: { name: 'Baby Toys' },
       subcategory: null,
-      ageMin: 1,
-      ageMax: 3,
+      ageMin: 12,
+      ageMax: 36,
       shortDescription: 'Old copy says it is BIS certified and 100% safe.',
       description: null,
     },
@@ -77,7 +77,7 @@ describe('content pack facts', () => {
     const json = JSON.stringify(facts.staff_written_sections);
     expect(json).not.toContain('ASTM');
     expect(json).toContain('7 rings');
-    expect(facts.age_range).toEqual({ min_years: 1, max_years: 3 });
+    expect(facts.age_range).toEqual({ label: '12 months to 3 years', min_months: 12, max_months: 36, min_years: 1, max_years: 3 });
   });
 });
 
@@ -213,5 +213,63 @@ describe('ClaudeContentService', () => {
     expect(new Set(drafts.map((d) => d.productId))).toEqual(new Set(['p2']));
     expect((out as { result: { failures: unknown[] } }).result.failures).toEqual([{ productId: 'p1', reason: 'expired' }]);
     expect(repo.finishBatchJob).toHaveBeenCalledOnce();
+  });
+});
+
+describe('content pack facts: ages, variants and photos', () => {
+  it('reports ages in the units a parent reads, from months as stored', async () => {
+    const { ageFact } = await import('../src/modules/ai/claude/content-pack.task');
+    expect(ageFact(36, 60)).toEqual({ label: '3 to 5 years', min_months: 36, max_months: 60, min_years: 3, max_years: 5 });
+    expect(ageFact(60, 999)).toMatchObject({ label: '5 years and up', max_months: null, max_years: null });
+    expect(ageFact(6, 18)).toMatchObject({ label: '6 months to 18 months', min_years: 0.5, max_years: 1.5 });
+    expect(ageFact(null, 96)).toMatchObject({ label: 'up to 8 years' });
+    expect(ageFact(null, null)).toBeNull();
+    // The label a model would quote can never read "36 to 60 years".
+    expect(ageFact(36, 60)!.label).not.toMatch(/36|60/);
+  });
+
+  it('accepts the real age in copy and still rejects a wrong one', () => {
+    const facts = buildContentPackFacts(view({ general: { ...view().general, ageMin: 36, ageMax: 60 } }));
+    expect(validateCopy('Made for children aged 3 to 5 years.', facts)).toEqual([]);
+    expect(validateCopy('Made for children aged 8 years and above.', facts).map((i) => i.kind)).toContain('age');
+  });
+
+  it('lists the colours on sale and the packed size only when recorded', () => {
+    const facts = buildContentPackFacts(
+      view({
+        variants: [
+          { status: 'active', isDefault: true, attributes: {}, weightGrams: 300, dimensions: { lengthCm: '20', widthCm: '10', heightCm: '8' } },
+          { status: 'active', attributes: { color: 'Red' }, weightGrams: null },
+          { status: 'active', attributes: { color: 'Blue' }, weightGrams: null },
+          { status: 'inactive', attributes: { color: 'Green' }, weightGrams: null },
+        ],
+      }),
+    );
+    expect(facts.variants).toEqual({ options: { color: ['Red', 'Blue'] }, packed_weight: '300 g', packed_size: '20 x 10 x 8 cm' });
+    expect(buildContentPackFacts(view({ variants: [{ status: 'active', attributes: {}, weightGrams: null }] })).variants).toBeNull();
+  });
+
+  it('shows the model at most four of the product own photos, main image first, never videos', async () => {
+    const { contentPackPhotoUrls, contentPackUserContent } = await import('../src/modules/ai/claude/content-pack.task');
+    const v = view({
+      media: [
+        { role: 'gallery', sortOrder: 2, url: 'https://cdn.example.com/b.webp' },
+        { role: 'video', sortOrder: 0, url: 'https://cdn.example.com/clip.mp4' },
+        { role: 'thumbnail', sortOrder: 5, url: 'https://cdn.example.com/main.webp' },
+        { role: 'gallery', sortOrder: 1, url: 'https://cdn.example.com/a.webp' },
+        { role: 'gallery', sortOrder: 3, url: 'http://insecure.example.com/x.jpg' },
+        { role: 'gallery', sortOrder: 4, url: 'https://cdn.example.com/c.webp' },
+        { role: 'gallery', sortOrder: 6, url: 'https://cdn.example.com/d.webp' },
+        { role: 'gallery', sortOrder: 7 },
+      ],
+    });
+    const urls = contentPackPhotoUrls(v);
+    expect(urls).toEqual(['https://cdn.example.com/main.webp', 'https://cdn.example.com/a.webp', 'https://cdn.example.com/b.webp', 'https://cdn.example.com/c.webp']);
+    const facts = buildContentPackFacts(v);
+    // Photo addresses travel as image blocks, never inside the facts text.
+    expect(JSON.stringify(facts)).not.toContain('cdn.example.com');
+    const content = contentPackUserContent(facts, urls);
+    expect(Array.isArray(content) && content.filter((b) => b.type === 'image')).toHaveLength(4);
+    expect(typeof contentPackUserContent(facts, [])).toBe('string');
   });
 });
