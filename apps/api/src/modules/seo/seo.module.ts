@@ -10,6 +10,9 @@ import { SitemapEngineService } from './engines/sitemap-engine.service';
 import { SeoJobsService } from './engines/seo-jobs.service';
 import { SeoControlCenterService } from './engines/seo-control-center.service';
 import { PerformanceModule } from '../performance/performance.module';
+import { SeoHealthService } from './health/seo-health.service';
+import { ProductSeoScoreService } from './quality/product-seo-score.service';
+import { AlertNotifyService } from '../analytics/engines/alert-notify.service';
 
 @Module({
   imports: [forwardRef(() => PerformanceModule)],
@@ -24,6 +27,10 @@ import { PerformanceModule } from '../performance/performance.module';
     SitemapEngineService,
     SeoJobsService,
     SeoControlCenterService,
+    SeoHealthService,
+    ProductSeoScoreService,
+    // Stateless fan-out to the alert channels; it only needs the database.
+    AlertNotifyService,
   ],
   exports: [
     SeoService,

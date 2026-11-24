@@ -19,6 +19,7 @@ export interface ListingBatch {
 export function buildPageHref(
   searchParams: Record<string, string | string[] | undefined>,
   page: number,
+  pathname = '',
 ): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(searchParams)) {
@@ -28,7 +29,9 @@ export function buildPageHref(
   }
   if (page > 1) params.set('page', String(page));
   const qs = params.toString();
-  return qs ? `?${qs}` : '?';
+  // With no query left, link to the listing's own path: a bare `?` is a
+  // second spelling of the canonical URL.
+  return qs ? `${pathname}?${qs}` : pathname || '?';
 }
 
 /**

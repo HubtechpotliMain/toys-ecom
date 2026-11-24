@@ -109,7 +109,7 @@ function LoadMoreInner({
     <>
       {page > 1 ? (
         <div className={styles.prev}>
-          <a href={buildPageHref(searchParams, page - 1)} rel="prev" className={styles.button}>
+          <a href={buildPageHref(searchParams, page - 1, pathname)} rel="prev" className={styles.button}>
             View previous products
           </a>
         </div>
@@ -148,7 +148,7 @@ function LoadMoreInner({
           {hasMore ? (
             <>
               <a
-                href={buildPageHref(searchParams, nextPage)}
+                href={buildPageHref(searchParams, nextPage, pathname)}
                 rel="next"
                 className={styles.button}
                 aria-disabled={loading}

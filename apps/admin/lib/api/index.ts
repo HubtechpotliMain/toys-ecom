@@ -962,6 +962,9 @@ export const seoApi = {
   // Dashboard
   getDashboard: () => apiClient.get('/seo/dashboard'),
   getControlCenter: () => apiClient.get('/seo/control-center'),
+  getHealth: () => apiClient.get('/seo/health'),
+  runHealth: () => apiClient.post('/seo/health/run', {}),
+  getProductQuality: (params?: Record<string, unknown>) => apiClient.get('/seo/product-quality', params as PaginatedParams),
 
   // AI generation
   generate: (data: unknown) => apiClient.post('/ai/seo/generate', data),

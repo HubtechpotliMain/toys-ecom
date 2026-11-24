@@ -12,6 +12,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
 import { SeoService } from './seo.service';
 import { SeoControlCenterService } from './engines/seo-control-center.service';
+import { SeoHealthService } from './health/seo-health.service';
+import { ProductSeoScoreService } from './quality/product-seo-score.service';
+import { SCORE_CHECKS, type ScoreBand } from './quality/product-seo-score';
+import { SeoJobsService } from './engines/seo-jobs.service';
 
 @ApiTags('seo')
 @Controller()
@@ -19,6 +23,9 @@ export class SeoController {
   constructor(
     private readonly seo: SeoService,
     private readonly controlCenter: SeoControlCenterService,
+    private readonly health: SeoHealthService,
+    private readonly seoJobs: SeoJobsService,
+    private readonly productScores: ProductSeoScoreService,
   ) {}
 
   // ─── Public Endpoints (called by web app SSR) ────────────────────────────
@@ -404,5 +411,46 @@ export class SeoController {
   @ApiOperation({ summary: 'Catalogue-wide SEO findings, AI usage and job health' })
   controlCenterOverview() {
     return this.controlCenter.overview();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/product-quality')
+  @ApiOperation({ summary: 'Product SEO quality scores with the failed checks per product' })
+  productQuality(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('band') band?: string,
+    @Query('missing') missing?: string,
+    @Query('q') q?: string,
+  ) {
+    const bands: ScoreBand[] = ['excellent', 'good', 'needs_work', 'poor'];
+    return this.productScores.list({
+      page: Number(page) || 1,
+      limit: Number(limit) || 25,
+      band: bands.find((b) => b === band),
+      missing: SCORE_CHECKS.some((c) => c.key === missing) ? missing : undefined,
+      q: typeof q === 'string' ? q.slice(0, 80) : undefined,
+    });
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/health')
+  @ApiOperation({ summary: 'Latest daily SEO health snapshot and the score history' })
+  async healthOverview(@Query('days') days?: string) {
+    const [latest, history] = await Promise.all([this.health.latest(), this.health.history(Number(days) || 30)]);
+    return { latest, history };
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:audit')
+  @Post('admin/seo/health/run')
+  @ApiOperation({ summary: 'Start an SEO health run now' })
+  runHealth() {
+    return this.seoJobs.enqueueHealthRun();
   }
 }

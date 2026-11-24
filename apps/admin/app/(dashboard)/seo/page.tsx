@@ -11,16 +11,20 @@ import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/error-state';
 import { EntityFaqTab } from '@/components/cms/entity-faq-tab';
 import { ControlCenterPanel } from '@/components/seo/control-center-panel';
+import { HealthPanel } from '@/components/seo/health-panel';
+import { ProductQualityPanel } from '@/components/seo/product-quality-panel';
 import { seoApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
 
 // ─── Tab types ───────────────────────────────────────────────────────────────
 
-type Tab = 'dashboard' | 'metadata' | 'templates' | 'redirects' | 'faqs' | 'audit' | 'schema' | 'keywords';
+type Tab = 'dashboard' | 'health' | 'quality' | 'metadata' | 'templates' | 'redirects' | 'faqs' | 'audit' | 'schema' | 'keywords';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'health', label: 'Daily health' },
+  { id: 'quality', label: 'Product quality' },
   { id: 'metadata', label: 'Metadata' },
   { id: 'templates', label: 'Templates' },
   { id: 'redirects', label: 'Redirects' },
@@ -851,6 +855,8 @@ export default function SeoPage() {
       </div>
 
       {activeTab === 'dashboard' && <DashboardTab />}
+      {activeTab === 'health' && <HealthPanel />}
+      {activeTab === 'quality' && <ProductQualityPanel />}
       {activeTab === 'metadata' && <MetadataTab />}
       {activeTab === 'templates' && <TemplatesTab />}
       {activeTab === 'redirects' && <RedirectsTab />}

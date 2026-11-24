@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PDPView, ProductViewVariant } from '@repo/types';
 import { extractOptions, resolveVariant } from './VariantSelector';
+import { VARIANT_PARAM } from '@/lib/seo/product-group';
 
 export interface VariantSelection {
   /** Option axis → chosen value, e.g. `{ color: 'Black' }`. Empty for SKU-only products. */
@@ -56,6 +57,18 @@ export function useVariantSelection(product: PDPView): VariantSelection {
     defaultVariant && options.length > 0 ? { ...defaultVariant.attributes } : {},
   );
   const [directVariantId, setDirectVariantId] = useState<string>(() => defaultVariant?.id ?? '');
+
+  // `?variant=<sku>` preselects a variant. This is the URL the ProductGroup
+  // structured data gives each variant. Read after mount, from the browser,
+  // so the page itself never depends on the query string and stays cached.
+  useEffect(() => {
+    const sku = new URLSearchParams(window.location.search).get(VARIANT_PARAM);
+    if (!sku) return;
+    const match = variants.find((v) => v.sku.toLowerCase() === sku.toLowerCase() && v.status === 'active');
+    if (!match) return;
+    setDirectVariantId(match.id);
+    if (Object.keys(match.attributes ?? {}).length > 0) setSelections({ ...match.attributes });
+  }, [variants]);
 
   const selectedVariant = hasOptions
     ? resolveVariant(variants, selections)

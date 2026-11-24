@@ -95,6 +95,16 @@ export const catalogApi = {
       next: { revalidate: 300, tags: ['product', `product:${slug}`] },
     }),
 
+  /**
+   * Counts one product page view. Called from the browser only: the page is
+   * served from cache, so the server render must not be what counts a view.
+   * Fire-and-forget; survives navigation (keepalive).
+   */
+  recordView: (slug: string) =>
+    apiFetch<void>(`/products/${encodeURIComponent(slug)}/view`, { method: 'POST', keepalive: true }).catch(
+      () => null,
+    ),
+
   getCategories: () =>
     apiFetch<Category[]>('/categories', {
       next: { revalidate: 300, tags: ['taxonomy', 'categories'] },

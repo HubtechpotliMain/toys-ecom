@@ -1,6 +1,15 @@
 import type { Metadata } from 'next';
 import { generatePolicyMetadata, PolicyContent } from '@/components/content/PolicyContent';
 
+// Cached per slug and refreshed every five minutes, or at once when the CMS
+// revalidates the `policies` tag. Transient API errors are rethrown by
+// PolicyContent, so a blip is never stored as a missing policy.
+export const revalidate = 300;
+export const dynamicParams = true;
+export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
+  return [];
+}
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }

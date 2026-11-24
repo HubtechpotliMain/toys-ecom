@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { seoApi } from '@/lib/api';
+import { cmsApi, seoApi } from '@/lib/api';
+import { categoryHasGuides, guidesForCategory, type CategoryGuide } from '@/lib/seo/category-guides';
 import type { Category, Subcategory } from '@/lib/api-types';
 import type { SearchView } from '@repo/types';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -46,6 +47,18 @@ export async function CategorySeoFooter({
     faqs = [];
   }
 
+  // Buying guides: only on the category itself, and only posts the CMS lists
+  // as published. Best-effort, like the FAQ fetch.
+  let guides: CategoryGuide[] = [];
+  if (!subcategory && categoryHasGuides(category.slug)) {
+    try {
+      const res = await cmsApi.getBlogs();
+      guides = guidesForCategory(category.slug, res.data ?? []);
+    } catch {
+      guides = [];
+    }
+  }
+
   const siblingCategories = allCategories
     .filter((c) => c.slug.toLowerCase() !== category.slug.toLowerCase())
     .slice(0, 8);
@@ -62,7 +75,7 @@ export async function CategorySeoFooter({
   }
   const brands = [...brandMap.values()].slice(0, 8);
 
-  const hasAnything = faqs.length > 0 || siblingCategories.length > 0 || siblingSubcategories.length > 0 || brands.length > 0;
+  const hasAnything = guides.length > 0 || faqs.length > 0 || siblingCategories.length > 0 || siblingSubcategories.length > 0 || brands.length > 0;
   if (!hasAnything) return null;
 
   const linkClass =
@@ -73,6 +86,23 @@ export async function CategorySeoFooter({
       <h2 id="category-seo-footer" className="sr-only">
         More ways to shop {name}
       </h2>
+
+      {guides.length > 0 ? (
+        <div>
+          <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-surface-ink-muted">
+            Buying guides for {name}
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {guides.map((g) => (
+              <li key={g.slug}>
+                <Link href={g.href} className="text-sm font-medium text-surface-ink underline-offset-4 hover:underline">
+                  {g.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {siblingSubcategories.length > 0 ? (
         <div>

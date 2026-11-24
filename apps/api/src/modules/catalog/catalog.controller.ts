@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Public, RequirePermissions } from '../../common/decorators';
@@ -11,6 +11,7 @@ import {
   ProductsQueryDto,
 } from '../../common/dto/pagination.dto';
 import { clampLimit } from '../../common/utils/clamp-limit';
+import { isLikelyBot } from '../../common/utils/is-likely-bot';
 import { GOOGLE_PRODUCT_CATEGORY_MAP } from './google-product-taxonomy';
 
 /** Admin collection pickers (product wizard) request up to this many rows. */
@@ -86,6 +87,23 @@ export class CatalogController {
     );
     res.setHeader('Vary', 'Authorization, X-Guest-Id');
     return result;
+  }
+
+  /**
+   * Page-view beacon from the storefront browser. Product pages are served
+   * from cache, so the page render itself can no longer be the thing that
+   * counts a view. Known crawlers are ignored. Always 204: a counter must
+   * never surface an error to a shopper.
+   */
+  @Public() @Post('products/:slugOrId/view') @HttpCode(204)
+  async recordProductView(
+    @Param('slugOrId') slugOrId: string,
+    @Headers('user-agent') userAgent?: string,
+    @CurrentUser() user?: JwtPayload,
+    @GuestId() guestId?: string,
+  ): Promise<void> {
+    if (isLikelyBot(userAgent)) return;
+    await this.catalog.recordProductView(slugOrId, user?.sub, guestId).catch(() => undefined);
   }
 
   @ApiBearerAuth() @AdminOnly() @RequirePermissions('catalog:read')

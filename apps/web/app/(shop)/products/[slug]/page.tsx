@@ -9,6 +9,7 @@ import { RecentlyViewedTracker } from '@/components/search/RecentlyViewedTracker
 import { MetaViewContent } from '@/components/analytics/MetaViewContent';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { productJsonLd, faqJsonLd } from '@/lib/json-ld';
+import { productGroupJsonLd } from '@/lib/seo/product-group';
 import { productMeta } from '@/lib/seo-engine';
 import { followLegacyRedirect } from '@/lib/seo/legacy-redirect';
 import type { StorefrontPdpResponse } from '@repo/types';
@@ -138,7 +139,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     <div className="pb-8">
       <ShopContainer>
         <JsonLd
-          data={productJsonLd({
+          data={productGroupJsonLd(productJsonLd({
             name: product.general.name,
             slug: product.slug,
             description: product.general.description ?? null,
@@ -167,7 +168,20 @@ export default async function ProductPage({ params }: ProductPageProps) {
               createdAt: (r as { createdAt?: string | null }).createdAt ?? null,
             })),
             inStock: product.variants.some((v) => v.inventory?.inStock),
-          })}
+          }),
+          product.variants.map((v) => ({
+            sku: v.sku,
+            barcode: v.barcode,
+            mpn: v.mpn ?? null,
+            status: v.status,
+            attributes: v.attributes ?? {},
+            sellingPrice: v.pricing.sellingPrice,
+            mrp: v.pricing.mrp ?? v.pricing.compareAtPrice,
+            inStock: Boolean(v.inventory?.inStock),
+            imageUrl: images.find((i) => i.variantId === v.id)?.url ?? null,
+          })),
+          { freeShippingThreshold: data.offers?.freeShippingThreshold ?? null },
+          )}
         />
         {faqs?.length ? <JsonLd data={faqJsonLd(faqs)} /> : null}
         {/* Breadcrumbs hidden on mobile — MobileInnerHeader's back arrow serves navigation.

@@ -1109,6 +1109,42 @@ export class CatalogService {
     // read-modify-write upsert, on every product view — a row-level write lock
     // on the hottest read path, producing a dead tuple per view and bloating
     // all eleven products indexes.
+    //
+    // An anonymous read is NOT a view. The storefront renders product pages,
+    // the Merchant feed and sitemaps from its server with no identity, so
+    // counting those made every page regeneration and every feed refresh (one
+    // call per product) look like shopper interest. A browser reports a real
+    // page view through recordProductView(); apps that read this endpoint
+    // with a user or guest id are still counted here.
+    if (userId || guestId) this.trackView(payload, userId, guestId);
+
+    return {
+      product: payload.product,
+      offers: payload.offers,
+      // Fetched without the exclusion (the product id was not known yet, since
+      // both halves resolve in parallel), so drop the current product here.
+      recentlyViewed: recentlyViewedRows.filter((r) => r.id !== payload.productId).slice(0, 8),
+    };
+  }
+
+
+  /**
+   * A shopper actually looked at this product page (browser beacon).
+   * Resolves through the same cached payload as the page itself, so it costs
+   * no extra query on a warm cache.
+   */
+  async recordProductView(slugOrId: string, userId?: string, guestId?: string): Promise<void> {
+    const payload = await this.catalogCache.getOrSet(`pdp:${slugOrId}`, CACHE_TTL.SHORT, () =>
+      this.buildPublicPdp(slugOrId),
+    );
+    this.trackView(payload, userId, guestId);
+  }
+
+  private trackView(
+    payload: { productId: string; brandId?: string | null; categoryId?: string | null; slug: string; name: string },
+    userId?: string,
+    guestId?: string,
+  ): void {
     this.viewTracking.recordView(payload.productId, userId, guestId);
     this.analytics.recordView(payload.productId);
     this.cxEvents?.emit({
@@ -1124,16 +1160,7 @@ export class CatalogService {
         label: payload.name,
       },
     });
-
-    return {
-      product: payload.product,
-      offers: payload.offers,
-      // Fetched without the exclusion (the product id was not known yet, since
-      // both halves resolve in parallel), so drop the current product here.
-      recentlyViewed: recentlyViewedRows.filter((r) => r.id !== payload.productId).slice(0, 8),
-    };
   }
-
 
   async slugExists(slug: string) {
     const [p] = await this.repo.findProductBySlug(slug);
