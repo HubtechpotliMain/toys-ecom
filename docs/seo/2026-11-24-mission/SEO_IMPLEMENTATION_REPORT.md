@@ -1,5 +1,7 @@
 # SEO Implementation Report
 
+> **Update, 24 Nov 2026 (later the same day).** The four commits described here were approved, merged to `main` on both repositories and deployed at 02:20 UTC (`5a7a0f82`). Post-deploy checks on the live site passed. Phase 2 work is on the same branch, not yet deployed. Phase 2 is recorded in `../SEO_IMPLEMENTATION_REPORT.md`.
+
 **Date:** 24 Nov 2026 · **Branch:** `claude/seo-mission-nov24` · **Base:** `e4756bfd` (the deployed commit) · **State:** committed locally. **Not pushed. Not deployed. No production data changed.**
 
 Every change is code. No product, price, stock, order, customer or CMS record was written. No migration was added. No URL changed.

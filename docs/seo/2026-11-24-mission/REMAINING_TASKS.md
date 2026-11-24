@@ -1,5 +1,7 @@
 # Remaining Tasks and Resume Checklist
 
+> **Update, 24 Nov 2026 (later the same day).** The four commits described here were approved, merged to `main` on both repositories and deployed at 02:20 UTC (`5a7a0f82`). Post-deploy checks on the live site passed. Phase 2 work is on the same branch, not yet deployed. **This list is superseded by `../SEO_REMAINING_TASKS.md`**, which gives every item a status. Q-1 (deploy) is done.
+
 **Date:** 24 Nov 2026 · **Branch:** `claude/seo-mission-nov24` in `.claude/worktrees/seo-mission-nov24` (local commits, not pushed).
 
 ## A. Approval queue: decisions only you can make

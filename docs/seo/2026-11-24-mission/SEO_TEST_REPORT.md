@@ -1,5 +1,7 @@
 # SEO Test Report
 
+> **Update, 24 Nov 2026 (later the same day).** The four commits described here were approved, merged to `main` on both repositories and deployed at 02:20 UTC (`5a7a0f82`). Post-deploy checks on the live site passed. Phase 2 work is on the same branch, not yet deployed. The Cloudflare caching check listed under "Not tested" is now verified live. Phase 2 tests: `../SEO_TEST_REPORT.md`.
+
 **Date:** 24 Nov 2026 · **Branch:** `claude/seo-mission-nov24` at commit `ad99c150` (code) · All runs were in the isolated worktree on Windows, Node 22.
 
 ## 1. Automated suites

@@ -1,5 +1,7 @@
 # Overnight Execution Summary
 
+> **Update, 24 Nov 2026 (later the same day).** The four commits described here were approved, merged to `main` on both repositories and deployed at 02:20 UTC (`5a7a0f82`). Post-deploy checks on the live site passed. Phase 2 work is on the same branch, not yet deployed. Current state: `../SEO_IMPLEMENTATION_REPORT.md` and `../SEO_REMAINING_TASKS.md`.
+
 **Date:** 24 Nov 2026 · **Branch:** `claude/seo-mission-nov24` (worktree `.claude/worktrees/seo-mission-nov24`), cut from the deployed commit `e4756bfd`.
 
 ## The short version

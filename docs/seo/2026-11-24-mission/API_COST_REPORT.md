@@ -1,5 +1,7 @@
 # API Cost Report
 
+> **Update, 24 Nov 2026 (later the same day).** The four commits described here were approved, merged to `main` on both repositories and deployed at 02:20 UTC (`5a7a0f82`). Post-deploy checks on the live site passed. Phase 2 work is on the same branch, not yet deployed. Spend is still $0. Alt text on Claude vision is now built (row D below said it was not buildable). Current figures: `../CLAUDE_API_USAGE_AND_COST.md`.
+
 **Date:** 24 Nov 2026
 
 ## 1. Spend in this session
