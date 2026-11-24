@@ -40,6 +40,10 @@ import { ClaudeContentService } from './claude/claude-content.service';
 import { ClaudeReviewService } from './claude/claude-review.service';
 import { ClaudeContentController } from './claude/claude-content.controller';
 import { ClaudeGatewayRoute } from './claude/claude-gateway-route';
+import { ClaudeAltTextService } from './claude/claude-alt-text.service';
+import { ClaudeAltTextReviewService } from './claude/claude-alt-text-review.service';
+import { ClaudeAltTextController } from './claude/claude-alt-text.controller';
+import { ClaudeAutomationService } from './claude/claude-automation.service';
 
 @Module({
   imports: [
@@ -55,6 +59,7 @@ import { ClaudeGatewayRoute } from './claude/claude-gateway-route';
     CustomerAiController,
     AiAnalyticsController,
     ClaudeContentController,
+    ClaudeAltTextController,
   ],
   providers: [
     AiService,
@@ -88,8 +93,12 @@ import { ClaudeGatewayRoute } from './claude/claude-gateway-route';
     ClaudeContentService,
     ClaudeReviewService,
     ClaudeGatewayRoute,
+    ClaudeAltTextService,
+    ClaudeAltTextReviewService,
+    ClaudeAutomationService,
   ],
   exports: [
+    ClaudeAutomationService,
     AiGatewayService,
     ProviderManagerService,
     AiService,

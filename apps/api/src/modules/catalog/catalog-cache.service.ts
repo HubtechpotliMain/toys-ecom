@@ -6,6 +6,8 @@ import { CACHE_TTL, DRIZZLE } from '../../common/constants';
 import { StorefrontProductRevalidator } from '../../common/storefront-product-revalidator';
 import { revalidateStorefrontTags, STOREFRONT_TAXONOMY_TAGS } from '../../common/storefront-revalidate';
 import { RedisService } from '../../redis/redis.module';
+import { QueueService } from '../../queue/queue.module';
+import { scheduleClaudeAutoDraft } from '../../common/claude-auto-draft';
 import { CacheEngineService } from '../performance/engines/cache-engine.service';
 
 /** Phase 17.2 — catalog read-through cache + unified invalidation */
@@ -51,6 +53,7 @@ export class CatalogCacheService implements OnApplicationBootstrap {
     private readonly redis: RedisService,
     private readonly cacheEngine: CacheEngineService,
     @Optional() @Inject(DRIZZLE) drizzle?: ReturnType<typeof createDatabase>,
+    @Optional() private readonly queue?: QueueService,
   ) {
     this.storefrontProducts =
       drizzle && process.env.NODE_ENV !== 'test' && !process.env.VITEST
@@ -187,6 +190,9 @@ export class CatalogCacheService implements OnApplicationBootstrap {
   async onProductWrite(triggeredBy = 'catalog_product', productId?: string) {
     this.clearLocal();
     if (productId) this.storefrontProducts?.schedule(productId);
+    // A new or edited product may qualify for an automatic content draft.
+    // Enqueue-only, off unless AI_CLAUDE_AUTO_DRAFT=true; the worker decides.
+    scheduleClaudeAutoDraft(this.queue, productId);
     try {
       return await this.cacheEngine.invalidateCatalogProducts(triggeredBy);
     } catch (err) {

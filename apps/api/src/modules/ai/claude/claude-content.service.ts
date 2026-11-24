@@ -116,7 +116,7 @@ export class ClaudeContentService {
    */
   async generateOne(
     productId: string,
-    opts: { model?: string; writeDrafts: boolean; userId?: string },
+    opts: { model?: string; writeDrafts: boolean; userId?: string; trigger?: 'manual' | 'auto' },
   ): Promise<ContentPackRunResult> {
     const model = opts.model ?? this.claude.models.content;
     await this.assertWithinBudget(this.estimatePerProductUsd(model, { batch: false }));
@@ -164,6 +164,7 @@ export class ClaudeContentService {
         cacheReadTokens: usage.cacheReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         batch: false,
+        trigger: opts.trigger ?? 'manual',
       },
     });
 

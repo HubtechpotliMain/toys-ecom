@@ -1193,7 +1193,7 @@ export class CatalogService {
    * transaction and calls this after commit). Same two effects as createProduct.
    */
   notifyProductCreated(id: string) {
-    this.softSideEffect('create_product.cache', this.catalogCache.onProductWrite('create_product'));
+    this.softSideEffect('create_product.cache', this.catalogCache.onProductWrite('create_product', id));
     this.softSideEffect('create_product.search', this.searchSync.publishProductUpsert(id));
   }
 

@@ -44,7 +44,12 @@ export class ClaudeRepository {
         total: sql<string>`coalesce(sum((${aiJobs.metadata}->>'reservedUsd')::numeric), 0)`,
       })
       .from(aiJobs)
-      .where(and(eq(aiJobs.jobType, CLAUDE_BATCH_JOB_TYPE), eq(aiJobs.status, 'submitted')));
+      .where(
+        and(
+          inArray(aiJobs.jobType, [CLAUDE_BATCH_JOB_TYPE, 'claude_alt_text_batch']),
+          inArray(aiJobs.status, ['submitted', 'collecting']),
+        ),
+      );
     return Number(row?.total ?? 0);
   }
 

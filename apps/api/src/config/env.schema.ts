@@ -126,6 +126,10 @@ export const envSchema = z.object({
   CLAUDE_JUDGE_MODEL: z.string().default('claude-sonnet-5-5'),
   /** Hard cap on recorded Claude spend in USD; requests are refused once it is reached. */
   AI_CLAUDE_BUDGET_USD: z.coerce.number().min(0).max(10000).default(90),
+  /** Draft content automatically for a new product with a thin description. Off unless set to true. Drafts only. */
+  AI_CLAUDE_AUTO_DRAFT: z.string().optional(),
+  /** Most products auto-drafted per day, whatever the budget. */
+  AI_CLAUDE_AUTO_DRAFT_DAILY_LIMIT: z.coerce.number().int().min(0).max(500).default(25),
   /** none|low|medium|high|xhigh|max — only sent to non-legacy OpenAI models. */
   OPENAI_REASONING_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('none'),
   AI_ALLOW_STUB: z.string().optional(),
