@@ -4,6 +4,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { createDatabase, dashboardSnapshots } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
 import { AppConfigService } from '../../../config/config.service';
+import { resolveStorefrontUrl } from '../../../common/storefront-url';
 import { AlertNotifyService } from '../../analytics/engines/alert-notify.service';
 import { SeoControlCenterService } from '../engines/seo-control-center.service';
 import {
@@ -64,9 +65,7 @@ export class SeoHealthService {
 
   /** The public storefront origin, or null when it is not configured for this environment. */
   private siteUrl(): string | null {
-    const raw = process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? process.env.WEB_APP_URL ?? '';
-    if (!/^https?:\/\//i.test(raw)) return null;
-    return raw.replace(/\/+$/, '');
+    return resolveStorefrontUrl();
   }
 
   /** Runs once even if the schedule and an admin click overlap. */

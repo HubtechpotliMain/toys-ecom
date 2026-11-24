@@ -48,6 +48,17 @@ const CRITICAL_CMS_MIGRATIONS = [
   '0070_cms_page_published_snapshot.sql',
 ];
 
+const SEO_ENGINE_MIGRATION = '0031_seo_engine.sql';
+
+/**
+ * Makes replayed DDL tolerate a table that does not exist: a missing table
+ * must skip its ALTER, never fail the boot (a failed boot migration refuses
+ * to start the API in production).
+ */
+function tolerantDdl(sqlText) {
+  return sqlText.replace(/ALTER TABLE (?!IF EXISTS)"/g, 'ALTER TABLE IF EXISTS "');
+}
+
 function resolveMigrationsFolder() {
   const candidates = [
     resolve(__dirname, '../drizzle'),
@@ -820,6 +831,18 @@ async function ensureCriticalSchema(client, migrationsFolder) {
   `);
   await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_slug_history_entity" ON "slug_history" ("entity_type", "entity_id");`);
   await client.unsafe(`CREATE INDEX IF NOT EXISTS "idx_slug_history_slug" ON "slug_history" ("slug");`);
+
+  // The rest of 0031, which the production journal skipped as well. Without it
+  // (live, 2026-11-24): the redirect resolver answered 500 for every path,
+  // because the query selects redirects.hit_count / last_hit_at / notes, and
+  // the admin SEO dashboard, audit and keyword tools failed on the missing
+  // seo_scores, seo_audit_log, seo_keywords and seo_internal_links tables.
+  // 0031 is additive and idempotent (CREATE ... IF NOT EXISTS, ADD COLUMN IF
+  // NOT EXISTS) and holds no data statements, so replaying it is safe.
+  const seoEngine = join(migrationsFolder, SEO_ENGINE_MIGRATION);
+  if (existsSync(seoEngine)) {
+    await client.unsafe(tolerantDdl(readFileSync(seoEngine, 'utf8')));
+  }
 }
 
 async function preMigrateSchema(client) {

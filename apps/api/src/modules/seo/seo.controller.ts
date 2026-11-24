@@ -17,6 +17,7 @@ import { ProductSeoScoreService } from './quality/product-seo-score.service';
 import { SCORE_CHECKS, type ScoreBand } from './quality/product-seo-score';
 import { SeoJobsService } from './engines/seo-jobs.service';
 import { GoogleSeoService } from './google/google-seo.service';
+import { SeoEntitySearchService } from './entities/seo-entity-search.service';
 
 @ApiTags('seo')
 @Controller()
@@ -28,6 +29,7 @@ export class SeoController {
     private readonly seoJobs: SeoJobsService,
     private readonly productScores: ProductSeoScoreService,
     private readonly google: GoogleSeoService,
+    private readonly entities: SeoEntitySearchService,
   ) {}
 
   // ─── Public Endpoints (called by web app SSR) ────────────────────────────
@@ -72,6 +74,36 @@ export class SeoController {
   @ApiOperation({ summary: 'Get WebSite schema markup' })
   websiteSchema() {
     return this.seo.buildWebsiteSchema();
+  }
+
+  // The admin client prefixes every call with /admin. These two previews only
+  // existed at the public path, so the admin "Schema Preview" tab answered
+  // "Cannot GET /v1/admin/seo/schemas/organization".
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/schemas/organization')
+  @ApiOperation({ summary: 'Organization schema markup (admin preview)' })
+  adminOrgSchema() {
+    return this.seo.buildOrganizationSchema();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/schemas/website')
+  @ApiOperation({ summary: 'WebSite schema markup (admin preview)' })
+  adminWebsiteSchema() {
+    return this.seo.buildWebsiteSchema();
+  }
+
+  @ApiBearerAuth()
+  @AdminOnly()
+  @RequirePermissions('seo:read')
+  @Get('admin/seo/entities')
+  @ApiOperation({ summary: 'Find a product, category, brand, collection, blog post or page by name' })
+  searchEntities(@Query('type') type: string, @Query('q') q?: string, @Query('limit') limit?: string) {
+    return this.entities.search(type, q, Number(limit) || 12);
   }
 
   // ─── Admin Metadata ──────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import { ControlCenterPanel } from '@/components/seo/control-center-panel';
 import { HealthPanel } from '@/components/seo/health-panel';
 import { ProductQualityPanel } from '@/components/seo/product-quality-panel';
 import { GooglePanel } from '@/components/seo/google-panel';
+import { EntityPicker, type SeoEntity } from '@/components/seo/entity-picker';
 import { seoApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
@@ -515,9 +516,18 @@ function RedirectsTab() {
 
 function AuditTab() {
   const [entityType, setEntityType] = useState('product');
-  const [entityId, setEntityId] = useState('');
+  const [entity, setEntity] = useState<SeoEntity | null>(null);
+  const entityId = entity?.id ?? '';
   const [metaTitle, setAuditTitle] = useState('');
   const [metaDescription, setAuditDesc] = useState('');
+
+  // Picking a page fills in what is stored for it, so the audit checks the
+  // real title and description instead of whatever was typed last.
+  const pickEntity = (next: SeoEntity | null) => {
+    setEntity(next);
+    setAuditTitle(next?.metaTitle ?? '');
+    setAuditDesc(next?.metaDescription ?? '');
+  };
 
   const audit = useMutation({
     mutationFn: () =>
@@ -541,22 +551,13 @@ function AuditTab() {
       <Card>
         <CardHeader><CardTitle className="text-base">Run SEO Audit</CardTitle></CardHeader>
         <CardContent className="grid gap-4">
-          <div className="grid gap-1.5">
-            <label className="text-sm font-medium">Entity Type</label>
-            <select
-              value={entityType}
-              onChange={(e) => setEntityType(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              {['product', 'category', 'brand', 'collection', 'blog', 'page'].map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-sm font-medium">Entity ID</label>
-            <Input value={entityId} onChange={(e) => setEntityId(e.target.value)} placeholder="UUID…" />
-          </div>
+          <EntityPicker
+            types={['product', 'category', 'brand', 'collection', 'blog', 'page']}
+            type={entityType}
+            onTypeChange={setEntityType}
+            value={entity}
+            onChange={pickEntity}
+          />
           <div className="grid gap-1.5">
             <label className="text-sm font-medium">Meta Title (to audit)</label>
             <Input value={metaTitle} onChange={(e) => setAuditTitle(e.target.value)} placeholder="Current meta title…" />
@@ -568,6 +569,8 @@ function AuditTab() {
           <Button onClick={() => audit.mutate()} disabled={audit.isPending || !entityId}>
             {audit.isPending ? 'Auditing…' : 'Run Audit'}
           </Button>
+          {!entityId ? <p className="text-xs text-muted-foreground">Choose a page above to audit it.</p> : null}
+          {audit.isError ? <p className="text-sm text-red-700">The audit could not run. Please try again.</p> : null}
         </CardContent>
       </Card>
 
@@ -735,14 +738,16 @@ function SchemaTab() {
 
 function KeywordsTab() {
   const [entityType, setEntityType] = useState('product');
-  const [entityId, setEntityId] = useState('');
+  const [entity, setEntity] = useState<SeoEntity | null>(null);
+  const entityId = entity?.id ?? '';
   const [keyword, setKeyword] = useState('');
   const [isPrimary, setIsPrimary] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  // Keywords load as soon as a page is chosen; there is no separate "Load" step.
+  const loaded = Boolean(entity);
 
   const qc = useQueryClient();
 
-  const { data: keywords, refetch } = useQuery({
+  const { data: keywords } = useQuery({
     queryKey: [...queryKeys.seo.keywords, entityType, entityId],
     queryFn: async () => {
       if (!entityId) return [];
@@ -769,24 +774,15 @@ function KeywordsTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
-        <CardHeader><CardTitle className="text-base">Entity Lookup</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Keywords for a page</CardTitle></CardHeader>
         <CardContent className="grid gap-4">
-          <div className="grid gap-1.5">
-            <label className="text-sm font-medium">Entity Type</label>
-            <select
-              value={entityType}
-              onChange={(e) => setEntityType(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              {['product', 'category', 'brand', 'collection', 'blog'].map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex gap-2">
-            <Input value={entityId} onChange={(e) => setEntityId(e.target.value)} placeholder="Entity UUID…" className="flex-1" />
-            <Button variant="outline" onClick={() => { setLoaded(true); void refetch(); }}>Load</Button>
-          </div>
+          <EntityPicker
+            types={['product', 'category', 'brand', 'collection', 'blog']}
+            type={entityType}
+            onTypeChange={setEntityType}
+            value={entity}
+            onChange={setEntity}
+          />
           <div className="flex gap-2">
             <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Add keyword…" className="flex-1" />
             <Button onClick={() => add.mutate()} disabled={add.isPending || !keyword || !entityId}>Add</Button>
@@ -802,7 +798,7 @@ function KeywordsTab() {
         <CardHeader><CardTitle className="text-base">Keywords</CardTitle></CardHeader>
         <CardContent>
           {!loaded ? (
-            <p className="text-sm text-muted-foreground">Load an entity to see keywords.</p>
+            <p className="text-sm text-muted-foreground">Choose a page to see its keywords.</p>
           ) : !keywords?.length ? (
             <p className="text-sm text-muted-foreground">No keywords yet.</p>
           ) : (

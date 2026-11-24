@@ -963,6 +963,7 @@ export const seoApi = {
   getDashboard: () => apiClient.get('/seo/dashboard'),
   getControlCenter: () => apiClient.get('/seo/control-center'),
   getHealth: () => apiClient.get('/seo/health'),
+  searchEntities: (type: string, q?: string) => apiClient.get('/seo/entities', { type, ...(q ? { q } : {}), limit: 12 }),
   getGoogle: () => apiClient.get('/seo/google'),
   syncGoogle: () => apiClient.post('/seo/google/sync', {}),
   runHealth: () => apiClient.post('/seo/health/run', {}),

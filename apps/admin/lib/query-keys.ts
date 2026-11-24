@@ -144,6 +144,7 @@ export const queryKeys = {
     dashboard: ['seo', 'dashboard'] as const,
     controlCenter: ['seo', 'control-center'] as const,
     health: ['seo', 'health'] as const,
+    entities: (type: string, q: string) => ['seo', 'entities', type, q] as const,
     google: ['seo', 'google'] as const,
     productQuality: (params?: Record<string, unknown>) => ['seo', 'product-quality', params] as const,
     bulkCatalog: (params?: Record<string, unknown>) => ['seo', 'bulk-catalog', params] as const,

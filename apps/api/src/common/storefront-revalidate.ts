@@ -1,3 +1,5 @@
+import { resolveStorefrontUrl } from './storefront-url';
+
 /**
  * Asks the storefront (apps/web `POST /api/revalidate`) to drop every Next.js
  * cache entry carrying the given tags.
@@ -20,8 +22,9 @@ export async function revalidateStorefrontTags(
   // (env.schema.ts, also used for email links). Reading only WEB_URL /
   // STOREFRONT_URL meant production posted every revalidation to
   // localhost:3000 and silently failed, CMS changes included.
-  const webUrl =
-    process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? process.env.WEB_APP_URL ?? 'http://localhost:3000';
+  // In production a service with none of these set now targets the canonical
+  // site instead of localhost (see storefront-url.ts).
+  const webUrl = resolveStorefrontUrl() ?? 'http://localhost:3000';
   const secret = process.env.REVALIDATE_SECRET ?? process.env.JWT_ACCESS_SECRET ?? '';
   if (!secret) return { skipped: true };
 

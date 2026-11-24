@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 import { createDatabase, dashboardSnapshots } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
+import { resolveStorefrontUrl } from '../../../common/storefront-url';
 import {
   GOOGLE_SCOPES,
   buildJwtAssertion,
@@ -75,7 +76,7 @@ export class GoogleSeoService {
       site: process.env.GSC_SITE_URL?.trim() || null,
       propertyId: process.env.GA4_PROPERTY_ID?.trim() || null,
       pageSpeedKey: process.env.PAGESPEED_API_KEY?.trim() || null,
-      web: (process.env.WEB_URL ?? process.env.STOREFRONT_URL ?? process.env.WEB_APP_URL ?? '').replace(/\/+$/, ''),
+      web: resolveStorefrontUrl() ?? '',
     };
   }
 

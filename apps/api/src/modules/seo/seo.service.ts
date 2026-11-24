@@ -315,9 +315,20 @@ export class SeoService {
   // ─── Analytics / Dashboard ──────────────────────────────────────────────────
 
   async getDashboardStats() {
+    // Each half is read on its own. Both tables come from migration 0031,
+    // which production skipped: one missing table used to answer 500 and blank
+    // the whole SEO dashboard, control-center findings included.
+    const safe = async <T>(label: string, run: () => PromiseLike<T[]>): Promise<T[]> => {
+      try {
+        return await run();
+      } catch (err) {
+        this.logger.warn(`SEO dashboard: ${label} unavailable: ${(err as Error).message}`);
+        return [];
+      }
+    };
     const [lowScores, recentAudits] = await Promise.all([
-      this.repo.listLowScores(50, 10),
-      this.repo.listAudits(undefined, 1, 5),
+      safe('low scores', () => this.repo.listLowScores(50, 10)),
+      safe('recent audits', () => this.repo.listAudits(undefined, 1, 5)),
     ]);
     return { lowScores, recentAudits };
   }
