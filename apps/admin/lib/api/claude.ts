@@ -110,6 +110,22 @@ export interface AltPlan {
   budget: ClaudeBudget;
 }
 
+export interface AltCounts {
+  waiting: number;
+  clean: number;
+  flagged: number;
+  approved: number;
+  rejected: number;
+}
+
+export interface AltApprovedItem {
+  draftId: string;
+  assetId: string;
+  imageUrl: string;
+  alt: string;
+  approvedAt: string | null;
+}
+
 export interface AltBatchRow {
   id: string;
   status: string;
@@ -118,6 +134,7 @@ export interface AltBatchRow {
   failed_items: number;
   created_at: string;
   completed_at: string | null;
+  result?: { draftsWritten?: number; flagged?: number; costUsd?: number; failures?: unknown[] } | null;
 }
 
 const ALT = '/ai/claude/alt-text';
@@ -138,10 +155,19 @@ export const altTextApi = {
   batches: async () => ((await apiClient.get<AltBatchRow[]>(`${ALT}/batches`)).data ?? []) as AltBatchRow[],
   collect: async () => (await apiClient.post(`${ALT}/collect`, {}, LONG)).data as { checked: number; collected: number },
   review: async (params: { limit?: number; offset?: number; flagged?: boolean }) =>
-    (await apiClient.get<{ backlog: AltBacklog; items: AltReviewItem[] }>(`${ALT}/review`, params)).data as {
+    (await apiClient.get<{ backlog: AltBacklog; counts: AltCounts; items: AltReviewItem[] }>(`${ALT}/review`, params)).data as {
       backlog: AltBacklog;
+      counts: AltCounts;
       items: AltReviewItem[];
     },
+  approveAllClean: async () =>
+    (await apiClient.post(`${ALT}/drafts/approve-all-clean`, {}, LONG)).data as {
+      approved: number;
+      failed: Array<{ draftId: string; reason: string }>;
+      remainingClean: number;
+      counts: AltCounts;
+    },
+  approved: async () => ((await apiClient.get<AltApprovedItem[]>(`${ALT}/approved`, { limit: 30 })).data ?? []) as AltApprovedItem[],
   approve: async (draftId: string, content?: string) =>
     (await apiClient.post(`${ALT}/drafts/${draftId}/approve`, content === undefined ? {} : { content })).data,
   approveClean: async (draftIds: string[]) =>

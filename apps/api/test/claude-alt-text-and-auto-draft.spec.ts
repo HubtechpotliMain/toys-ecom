@@ -154,3 +154,20 @@ describe('scheduleClaudeAutoDraft', () => {
     await Promise.resolve();
   });
 });
+
+describe('target search phrases from the Keywords tab', () => {
+  it('keeps short clean phrases, primary first, without duplicates or symbols', async () => {
+    const { splitTargetPhrases } = await import('../src/modules/ai/claude/claude.repository');
+    const out = splitTargetPhrases([
+      { keyword: 'Action figure', is_primary: true },
+      { keyword: 'action figure', is_primary: false },
+      { keyword: 'action toys <script>', is_primary: false },
+      { keyword: 'ab', is_primary: false },
+      { keyword: 'anime figures for kids', is_primary: 't' },
+      { keyword: 'third primary', is_primary: true },
+    ]);
+    expect(out.primary).toEqual(['Action figure', 'anime figures for kids']);
+    expect(out.others).toEqual(['action toys script', 'third primary']);
+    expect(splitTargetPhrases([])).toEqual({ primary: [], others: [] });
+  });
+});

@@ -130,6 +130,19 @@ export class ClaudeAltTextController {
     return this.reviewer.approveClean(dto.draftIds, admin.sub);
   }
 
+  /** Approves every waiting draft that passed all checks, 200 at a time. Call again while remainingClean > 0. */
+  @RequirePermissions('ai:content:approve')
+  @Post('drafts/approve-all-clean')
+  approveAllClean(@CurrentUser() admin: JwtPayload) {
+    return this.reviewer.approveAllClean(admin.sub);
+  }
+
+  @RequirePermissions('ai:read')
+  @Get('approved')
+  approved(@Query('limit') limit?: string) {
+    return this.reviewer.recentlyApproved(Number(limit) || 30);
+  }
+
   @RequirePermissions('ai:content:approve')
   @Post('drafts/:id/reject')
   reject(@Param('id', new ParseUUIDPipe()) id: string) {

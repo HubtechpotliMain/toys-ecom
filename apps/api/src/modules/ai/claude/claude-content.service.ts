@@ -95,7 +95,8 @@ export class ClaudeContentService {
 
   private async factsFor(productId: string): Promise<ContentPackFacts> {
     const view = await this.assembler.assemble(productId, { includeCost: false });
-    const facts = buildContentPackFacts(view);
+    const phrases = await this.repo.targetPhrases(productId, view.general.category?.id);
+    const facts = buildContentPackFacts(view, phrases);
     this.photos.set(facts, contentPackPhotoUrls(view));
     return facts;
   }

@@ -28,6 +28,24 @@ export class ClaudeRepository {
     return rows.map((r) => r.id);
   }
 
+  /**
+   * Search phrases staff saved in SEO Engine → Keywords for this product and
+   * its category. Primary phrases first. Empty when none, or when the table is
+   * missing (it comes from migration 0031, which production once skipped).
+   */
+  async targetPhrases(productId: string, categoryId?: string | null): Promise<{ primary: string[]; others: string[] }> {
+    try {
+      const rows = (await this.db.execute(sql`
+        SELECT keyword, is_primary, entity_type FROM seo_keywords
+        WHERE (entity_type = 'product' AND entity_id = ${productId}::uuid)
+           ${categoryId ? sql`OR (entity_type = 'category' AND entity_id = ${categoryId}::uuid)` : sql``}
+        ORDER BY (entity_type = 'product') DESC, is_primary DESC, created_at LIMIT 40`)) as unknown as Array<Record<string, unknown>>;
+      return splitTargetPhrases(Array.isArray(rows) ? rows : []);
+    } catch {
+      return { primary: [], others: [] };
+    }
+  }
+
   /** USD recorded for every Claude call so far (sync calls and collected batches). */
   async recordedSpendUsd(): Promise<number> {
     const [row] = await this.db
@@ -247,4 +265,21 @@ export class ClaudeRepository {
       .offset(offset);
     return rows;
   }
+}
+
+/** Cleans and caps staff keywords before they reach a prompt: short plain phrases only, no duplicates. */
+export function splitTargetPhrases(rows: Array<Record<string, unknown>>): { primary: string[]; others: string[] } {
+  const seen = new Set<string>();
+  const primary: string[] = [];
+  const others: string[] = [];
+  for (const r of rows) {
+    const phrase = String(r.keyword ?? '').replace(/[^\p{L}\p{N}\s&'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const key = phrase.toLowerCase();
+    if (phrase.length < 3 || seen.has(key)) continue;
+    seen.add(key);
+    const isPrimary = r.is_primary === true || r.is_primary === 't' || r.is_primary === 'true';
+    if (isPrimary && primary.length < 2) primary.push(phrase);
+    else if (others.length < 6) others.push(phrase);
+  }
+  return { primary, others };
 }

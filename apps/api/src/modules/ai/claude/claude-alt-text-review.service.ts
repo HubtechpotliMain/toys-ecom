@@ -8,6 +8,18 @@ import { isCleanAlt, parseAltDraft, type AltDraftPayload } from './alt-text.task
 
 const DRAFT_ENTITY = ALT_DRAFT_ENTITY;
 const DRAFT_TYPE = ALT_DRAFT_TYPE;
+
+/** An alt-text draft still waiting for a decision (alias `d`). */
+const WAITING = sql`d.entity_type = ${DRAFT_ENTITY} AND d.content_type = ${DRAFT_TYPE} AND d.status = 'draft'`;
+/**
+ * The same rule as isCleanAlt(), in SQL: no flags, the photo shows the
+ * product, high confidence. The content column holds the JSON this service
+ * wrote; the LIKE guard keeps a malformed row from breaking the cast.
+ */
+const CLEAN = sql`(d.content LIKE '{%'
+  AND (d.content::jsonb->>'confidence') = 'high'
+  AND (d.content::jsonb->>'matchesProduct') = 'true'
+  AND jsonb_array_length(COALESCE(d.content::jsonb->'flags', '[]'::jsonb)) = 0)`;
 type Row = Record<string, unknown>;
 
 /**
@@ -40,11 +52,11 @@ export class ClaudeAltTextReviewService {
       SELECT d.id, d.entity_id AS asset_id, d.content, d.model, d.created_at, ma.public_url, ma.alt_text
       FROM ai_generated_content d
       JOIN media_assets ma ON ma.id = d.entity_id
-      WHERE d.entity_type = ${DRAFT_ENTITY} AND d.content_type = ${DRAFT_TYPE} AND d.status = 'draft'
+      WHERE ${WAITING} ${opts.onlyFlagged ? sql`AND NOT (${CLEAN})` : sql``}
       ORDER BY d.created_at, d.id
-      LIMIT ${opts.onlyFlagged ? 500 : limit} OFFSET ${opts.onlyFlagged ? 0 : offset}`);
+      LIMIT ${limit} OFFSET ${offset}`);
     const productIds = new Set<string>();
-    let items = rows
+    const items = rows
       .map((r) => {
         const payload = parseAltDraft(String(r.content ?? ''));
         if (!payload) return null;
@@ -52,15 +64,71 @@ export class ClaudeAltTextReviewService {
         return { draftId: String(r.id), assetId: String(r.asset_id), imageUrl: String(r.public_url ?? ''), currentAlt: (r.alt_text as string | null) ?? null, model: String(r.model ?? ''), createdAt: r.created_at, clean: isCleanAlt(payload), ...payload };
       })
       .filter((i): i is NonNullable<typeof i> => i !== null);
-    if (opts.onlyFlagged) items = items.filter((i) => !i.clean).slice(offset, offset + limit);
 
     const names = new Map<string, string>();
     if (productIds.size) {
       const list = sql.join([...productIds].map((id) => sql`${id}::uuid`), sql`, `);
       for (const r of await this.rows(sql`SELECT id, name FROM products WHERE id IN (${list})`)) names.set(String(r.id), String(r.name ?? ''));
     }
-    const backlog = await this.generator.backlog();
-    return { backlog, items: items.map((i) => ({ ...i, productName: names.get(i.productId) ?? '' })) };
+    const [backlog, counts] = await Promise.all([this.generator.backlog(), this.counts()]);
+    return { backlog, counts, limit, offset, items: items.map((i) => ({ ...i, productName: names.get(i.productId) ?? '' })) };
+  }
+
+  /** Where the whole queue stands, not just the page being looked at. */
+  async counts(): Promise<{ waiting: number; clean: number; flagged: number; approved: number; rejected: number }> {
+    const [row] = await this.rows(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE d.status = 'draft')::int AS waiting,
+        COUNT(*) FILTER (WHERE d.status = 'draft' AND ${CLEAN})::int AS clean,
+        COUNT(*) FILTER (WHERE d.status = 'approved')::int AS approved,
+        COUNT(*) FILTER (WHERE d.status = 'rejected')::int AS rejected
+      FROM ai_generated_content d
+      WHERE d.entity_type = ${DRAFT_ENTITY} AND d.content_type = ${DRAFT_TYPE}`);
+    const waiting = Number(row?.waiting ?? 0);
+    const clean = Number(row?.clean ?? 0);
+    return { waiting, clean, flagged: waiting - clean, approved: Number(row?.approved ?? 0), rejected: Number(row?.rejected ?? 0) };
+  }
+
+  /**
+   * Approves waiting drafts that passed every check, oldest first, up to
+   * `max` per call so one request stays short. The admin calls it again until
+   * `remainingClean` is 0. Flagged drafts are never touched here.
+   */
+  async approveAllClean(userId?: string, max = 200) {
+    const take = clamp(max, 200, 500);
+    const rows = await this.rows(sql`
+      SELECT d.id FROM ai_generated_content d
+      WHERE ${WAITING} AND ${CLEAN}
+      ORDER BY d.created_at, d.id LIMIT ${take}`);
+    let approved = 0;
+    const failed: Array<{ draftId: string; reason: string }> = [];
+    for (const r of rows) {
+      const draftId = String(r.id);
+      try {
+        await this.approve(draftId, { userId });
+        approved += 1;
+      } catch (err) {
+        failed.push({ draftId, reason: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    const counts = await this.counts();
+    // Anything that failed stays waiting; stop the caller looping on it forever.
+    return { approved, failed, remainingClean: Math.max(0, counts.clean - failed.length), counts };
+  }
+
+  /** The latest approvals, so a wrong one can be found and undone. */
+  async recentlyApproved(limit = 30) {
+    const rows = await this.rows(sql`
+      SELECT d.id, d.entity_id AS asset_id, d.content, d.approved_at, ma.public_url
+      FROM ai_generated_content d JOIN media_assets ma ON ma.id = d.entity_id
+      WHERE d.entity_type = ${DRAFT_ENTITY} AND d.content_type = ${DRAFT_TYPE} AND d.status = 'approved'
+      ORDER BY d.approved_at DESC NULLS LAST LIMIT ${clamp(limit, 30, 100)}`);
+    return rows
+      .map((r) => {
+        const payload = parseAltDraft(String(r.content ?? ''));
+        return payload ? { draftId: String(r.id), assetId: String(r.asset_id), imageUrl: String(r.public_url ?? ''), alt: payload.alt, approvedAt: r.approved_at } : null;
+      })
+      .filter((i): i is NonNullable<typeof i> => i !== null);
   }
 
   /**

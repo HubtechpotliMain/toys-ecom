@@ -146,6 +146,7 @@ function makeService(opts: { spent?: number; reserved?: number; cap?: number; ba
     recordedSpendUsd: vi.fn(async () => opts.spent ?? 0),
     reservedSpendUsd: vi.fn(async () => opts.reserved ?? 0),
     logCall: vi.fn(async () => undefined),
+    targetPhrases: vi.fn(async () => ({ primary: [], others: [] })),
     insertDrafts: vi.fn(async (d: unknown[]) => d.map((_, i) => ({ id: `d${i}` }))),
     createBatchJob: vi.fn(async () => ({ id: 'job1' })),
     findBatchJob: vi.fn(async () => ({
