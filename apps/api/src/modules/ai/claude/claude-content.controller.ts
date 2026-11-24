@@ -42,6 +42,12 @@ class GenerateOneDto {
   @IsOptional()
   @IsBoolean()
   writeDrafts?: boolean;
+
+  /** Facts staff typed from the box or the supplier for this run. Treated as product facts. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  staffNotes?: string;
 }
 
 class ApproveDraftDto {
@@ -101,6 +107,7 @@ export class ClaudeContentController {
       model: dto.model,
       writeDrafts: dto.writeDrafts === true,
       userId: admin.sub,
+      staffNotes: dto.staffNotes,
     });
   }
 

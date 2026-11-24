@@ -13,7 +13,21 @@ export interface ClaudeContentPack {
   description: string;
   key_features: Array<{ title: string; description: string }>;
   faqs: Array<{ question: string; answer: string }>;
+  why_parents_love?: string[];
+  learning_benefits?: string[];
+  skills?: string[];
+  safety?: string[];
+  care?: string[];
+  box_contents?: string[];
+  specifications?: Array<{ name: string; value: string; basis: string }>;
   missing_facts: string[];
+}
+
+export interface SpecRowLike {
+  key: string;
+  value: string;
+  sortOrder: number;
+  group?: string;
 }
 
 export interface ClaudeContentResult {
@@ -34,6 +48,8 @@ export interface ClaudeFormValues {
   keyFeatures: string;
   /** One "question|answer" per line, the format the Content step edits. */
   faqs: string;
+  /** The other Content step sections, one item per line. Only sections Claude could fill are present. */
+  sections: Record<string, string>;
 }
 
 const oneLine = (s: string) => s.replace(/\s*\n+\s*/g, ' ').replace(/\|/g, '/').trim();
@@ -53,7 +69,46 @@ export function claudePackToForm(pack: ClaudeContentPack): ClaudeFormValues {
       .filter((f) => f.question?.trim() && f.answer?.trim())
       .map((f) => `${oneLine(f.question)}|${oneLine(f.answer)}`)
       .join('\n'),
+    sections: Object.fromEntries(
+      (
+        [
+          ['why_parents_love', pack.why_parents_love],
+          ['learning_benefits', pack.learning_benefits],
+          ['skills', pack.skills],
+          ['safety', pack.safety],
+          ['care', pack.care],
+          ['box_contents', pack.box_contents],
+        ] as Array<[string, string[] | undefined]>
+      )
+        .map(([section, items]) => [section, (items ?? []).map(oneLine).filter(Boolean).join('\n')] as const)
+        .filter(([, text]) => text),
+    ),
   };
+}
+
+const specKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * Adds Claude's suggested specification rows to the table. A row staff already
+ * entered is never changed or duplicated: suggestions only fill gaps.
+ */
+export function mergeSuggestedSpecs(
+  existing: SpecRowLike[],
+  suggested: ClaudeContentPack['specifications'],
+): { rows: SpecRowLike[]; added: number } {
+  const filled = existing.filter((r) => (r.key ?? '').trim());
+  const have = new Set(filled.map((r) => specKey(r.key)));
+  const rows = [...filled];
+  let added = 0;
+  for (const s of suggested ?? []) {
+    const name = oneLine(s.name ?? '');
+    const value = oneLine(s.value ?? '');
+    if (!name || !value || have.has(specKey(name))) continue;
+    have.add(specKey(name));
+    rows.push({ key: name, value, sortOrder: rows.length, group: '' });
+    added += 1;
+  }
+  return { rows: rows.map((r, i) => ({ ...r, sortOrder: i })), added };
 }
 
 const FIELD_LABEL: Record<string, string> = {
@@ -92,8 +147,12 @@ export function claudeReviewNotes(result: ClaudeContentResult): { warnings: stri
 
 export function claudeSuccessMessage(result: ClaudeContentResult): string {
   const { warnings, missingFacts } = claudeReviewNotes(result);
-  const parts = ['Content written into the form: description, short description, key features, FAQs and SEO. Read it, edit it, then save.'];
+  const sectionCount = Object.keys(claudePackToForm(result.pack).sections).length;
+  const specCount = (result.pack.specifications ?? []).filter((s) => s.name?.trim() && s.value?.trim()).length;
+  const parts = [
+    `Content written into the form: description, short description, key features, FAQs, SEO${sectionCount ? `, ${sectionCount} more content section${sectionCount === 1 ? '' : 's'}` : ''}${specCount ? ` and ${specCount} suggested specification row${specCount === 1 ? '' : 's'}` : ''}. Nothing is saved yet: go through Basic, Content, Specifications and SEO, read and edit, and press Continue or Save on each.`,
+  ];
   if (warnings.length) parts.push(`Check ${warnings.length} flagged statement${warnings.length === 1 ? '' : 's'}: ${warnings.slice(0, 3).join(' · ')}${warnings.length > 3 ? ' …' : ''}`);
-  if (missingFacts.length) parts.push(`Add these facts for a stronger listing: ${missingFacts.slice(0, 6).join(', ')}.`);
+  if (missingFacts.length) parts.push(`Type these into "Facts from the box" and run again for a fuller listing: ${missingFacts.slice(0, 8).join(', ')}.`);
   return parts.join(' ');
 }

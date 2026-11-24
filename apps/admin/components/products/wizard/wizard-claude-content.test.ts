@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AI_ACTIONS_BY_STEP, REVIEWABLE_AI_ACTIONS } from './wizard-config';
-import { claudePackToForm, claudeReviewNotes, claudeSuccessMessage, type ClaudeContentResult } from './wizard-claude-content';
+import { claudePackToForm, claudeReviewNotes, claudeSuccessMessage, mergeSuggestedSpecs, type ClaudeContentResult } from './wizard-claude-content';
 
 const result: ClaudeContentResult = {
   model: 'claude-opus-5-5',
@@ -47,7 +47,7 @@ describe('Claude content in the product wizard', () => {
     expect(notes.warnings).toEqual(['description: States an age ("3 years") but the product has no age range.']);
     expect(notes.missingFacts).toEqual(['age range', 'battery details', 'something new']);
     const message = claudeSuccessMessage(result);
-    expect(message).toContain('Read it, edit it, then save');
+    expect(message).toContain('Nothing is saved yet');
     expect(message).toContain('Check 1 flagged statement');
     expect(message).toContain('age range, battery details');
   });
@@ -55,6 +55,55 @@ describe('Claude content in the product wizard', () => {
   it('says nothing about flags or gaps when there are none', () => {
     const clean = claudeSuccessMessage({ ...result, issues: {}, pack: { ...result.pack, missing_facts: [] } });
     expect(clean).not.toContain('Check');
-    expect(clean).not.toContain('Add these facts');
+    expect(clean).not.toContain('Facts from the box');
+  });
+});
+
+describe('Claude content: every section and suggested specifications', () => {
+  const pack = {
+    ...result.pack,
+    why_parents_love: ['Opens doors and bonnet', ' '],
+    learning_benefits: ['Encourages pretend play'],
+    skills: ['Pretend play', 'Hand-eye coordination'],
+    safety: [],
+    care: ['Wipe with a dry cloth', 'Switch off\nafter use'],
+    box_contents: ['1 car'],
+    specifications: [
+      { name: 'Scale', value: '1:32', basis: 'product_name' },
+      { name: 'Colour options', value: 'Blue, Black, White', basis: 'variants' },
+      { name: 'material', value: 'Die-cast metal', basis: 'staff_notes' },
+      { name: 'Empty', value: ' ', basis: 'photo' },
+    ],
+  };
+
+  it('fills each Content section Claude could write and leaves the others alone', () => {
+    const { sections } = claudePackToForm(pack);
+    expect(sections).toEqual({
+      why_parents_love: 'Opens doors and bonnet',
+      learning_benefits: 'Encourages pretend play',
+      skills: 'Pretend play\nHand-eye coordination',
+      care: 'Wipe with a dry cloth\nSwitch off after use',
+      box_contents: '1 car',
+    });
+    // No safety facts were given, so the safety section is not touched.
+    expect(sections).not.toHaveProperty('safety');
+  });
+
+  it('adds suggested specification rows without changing or duplicating what staff entered', () => {
+    const existing = [
+      { key: 'Material', value: 'Zinc alloy', sortOrder: 0, group: '' },
+      { key: '', value: '', sortOrder: 1 },
+    ];
+    const { rows, added } = mergeSuggestedSpecs(existing, pack.specifications);
+    expect(added).toBe(2);
+    expect(rows.map((r) => `${r.key}=${r.value}`)).toEqual(['Material=Zinc alloy', 'Scale=1:32', 'Colour options=Blue, Black, White']);
+    expect(rows.map((r) => r.sortOrder)).toEqual([0, 1, 2]);
+    expect(mergeSuggestedSpecs(existing, undefined).added).toBe(0);
+  });
+
+  it('says how many sections and specification rows were written and that nothing is saved', () => {
+    const message = claudeSuccessMessage({ ...result, pack });
+    expect(message).toContain('5 more content sections');
+    expect(message).toContain('3 suggested specification rows');
   });
 });

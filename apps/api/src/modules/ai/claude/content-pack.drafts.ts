@@ -43,6 +43,10 @@ function plain(s: string): string {
   return s.replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+function lines(list: string[] | undefined, max: number): string[] {
+  return (list ?? []).map((s) => plain(s).replace(/\s*\n+\s*/g, ' ')).filter(Boolean).slice(0, max);
+}
+
 function tidy(p: ContentPack): ContentPack {
   return {
     seo_title: plain(p.seo_title),
@@ -58,6 +62,16 @@ function tidy(p: ContentPack): ContentPack {
       .map((f) => ({ question: plain(f.question), answer: plain(f.answer) }))
       .filter((f) => f.question && f.answer)
       .slice(0, 8),
+    why_parents_love: lines(p.why_parents_love, 6),
+    learning_benefits: lines(p.learning_benefits, 5),
+    skills: lines(p.skills, 6),
+    safety: lines(p.safety, 6),
+    care: lines(p.care, 5),
+    box_contents: lines(p.box_contents, 12),
+    specifications: (p.specifications ?? [])
+      .map((s) => ({ name: plain(s.name).slice(0, 80), value: plain(s.value).slice(0, 300), basis: s.basis }))
+      .filter((s) => s.name && s.value)
+      .slice(0, 20),
     missing_facts: p.missing_facts.map(plain).filter(Boolean).slice(0, 20),
   };
 }

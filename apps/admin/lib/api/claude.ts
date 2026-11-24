@@ -62,7 +62,7 @@ const LONG = { timeoutMs: 300_000 } as const;
 
 export const claudeApi = {
   budget: () => apiClient.get<ClaudeBudget>('/ai/claude/budget'),
-  generateOne: (data: { productId: string; model?: string; writeDrafts: boolean }) =>
+  generateOne: (data: { productId: string; model?: string; writeDrafts: boolean; staffNotes?: string }) =>
     apiClient.post('/ai/claude/content-pack', data, LONG),
   planAll: (model?: string) => apiClient.post<ClaudeBatchPlan>('/ai/claude/batches/plan-all', { model }, LONG),
   submitAll: (model?: string) => apiClient.post('/ai/claude/batches/all', { model }, LONG),

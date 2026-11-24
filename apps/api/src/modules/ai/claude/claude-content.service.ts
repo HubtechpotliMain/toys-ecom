@@ -93,10 +93,10 @@ export class ClaudeContentService {
     }
   }
 
-  private async factsFor(productId: string): Promise<ContentPackFacts> {
+  private async factsFor(productId: string, staffNotes?: string | null): Promise<ContentPackFacts> {
     const view = await this.assembler.assemble(productId, { includeCost: false });
     const phrases = await this.repo.targetPhrases(productId, view.general.category?.id);
-    const facts = buildContentPackFacts(view, phrases);
+    const facts = buildContentPackFacts(view, phrases, staffNotes);
     this.photos.set(facts, contentPackPhotoUrls(view));
     return facts;
   }
@@ -125,11 +125,11 @@ export class ClaudeContentService {
    */
   async generateOne(
     productId: string,
-    opts: { model?: string; writeDrafts: boolean; userId?: string; trigger?: 'manual' | 'auto' },
+    opts: { model?: string; writeDrafts: boolean; userId?: string; trigger?: 'manual' | 'auto'; staffNotes?: string | null },
   ): Promise<ContentPackRunResult> {
     const model = opts.model ?? this.claude.models.content;
     await this.assertWithinBudget(this.estimatePerProductUsd(model, { batch: false }));
-    const facts = await this.factsFor(productId);
+    const facts = await this.factsFor(productId, opts.staffNotes);
     const correlationId = randomUUID();
     const started = Date.now();
 
@@ -351,6 +351,12 @@ export function validatePack(pack: ContentPack, facts: ContentPackFacts): Record
     description: pack.description,
     key_features: pack.key_features.map((f) => `${f.title}. ${f.description}`).join('\n'),
     faqs: pack.faqs.map((f) => `${f.question} ${f.answer}`).join('\n'),
+    why_parents_love: (pack.why_parents_love ?? []).join('\n'),
+    learning_benefits: (pack.learning_benefits ?? []).join('\n'),
+    safety: (pack.safety ?? []).join('\n'),
+    care: (pack.care ?? []).join('\n'),
+    box_contents: (pack.box_contents ?? []).join('\n'),
+    specifications: (pack.specifications ?? []).map((s) => `${s.name}: ${s.value}`).join('\n'),
   };
   const out: Record<string, ClaimIssue[]> = {};
   for (const [field, text] of Object.entries(fields)) {

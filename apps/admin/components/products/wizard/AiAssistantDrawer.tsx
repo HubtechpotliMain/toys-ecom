@@ -22,6 +22,8 @@ export function AiAssistantDrawer({
   jobError,
   autoOpen,
   onAutoOpenHandled,
+  notes,
+  onNotesChange,
 }: {
   step: WizardStepId;
   onAction: (actionId: string) => void | Promise<void>;
@@ -34,6 +36,9 @@ export function AiAssistantDrawer({
   jobError?: string | null;
   autoOpen?: boolean;
   onAutoOpenHandled?: () => void;
+  /** Facts staff type for Claude. Shown when the step offers "Write content with Claude". */
+  notes?: string;
+  onNotesChange?: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -61,7 +66,7 @@ export function AiAssistantDrawer({
   return (
     <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
       {open ? (
-        <Card className="w-72 shadow-lg">
+        <Card className="max-h-[80vh] w-80 overflow-y-auto shadow-lg">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">✨ AI</CardTitle>
           </CardHeader>
@@ -90,6 +95,25 @@ export function AiAssistantDrawer({
                     Retry
                   </Button>
                 ) : null}
+              </div>
+            ) : null}
+            {onNotesChange && actions.some((a) => a.id === 'claude_content') ? (
+              <div className="space-y-1">
+                <label htmlFor="claude-staff-notes" className="text-xs font-medium">
+                  Facts from the box or supplier
+                </label>
+                <textarea
+                  id="claude-staff-notes"
+                  value={notes ?? ''}
+                  onChange={(e) => onNotesChange(e.target.value.slice(0, 2000))}
+                  rows={5}
+                  disabled={busy}
+                  placeholder={'One fact per line, for example:\nMaterial: die-cast metal and ABS plastic\nSize: 15 x 6 x 4 cm\nBattery: 3 x LR44, included\nIn the box: 1 car, 1 display base'}
+                  className="w-full rounded-md border px-2 py-1.5 text-xs"
+                />
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  Claude treats these as true and uses them for the description, specifications and safety notes. Type only what the box or supplier says.
+                </p>
               </div>
             ) : null}
             {actions.length === 0 ? (

@@ -15,7 +15,7 @@ import { generateSeoForProducts, SEO_FULL_PACK } from '@/lib/ai-seo-job';
 import { aiApi, brandsApi, categoriesApi, collectionsApi, inventoryApi, mediaApi, pimApi, plmApi, pricingApi, productsApi, warehouseApi, ADMIN_CATALOG_LIST_LIMIT } from '@/lib/api';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { claudeApi } from '@/lib/api/claude';
-import { claudePackToForm, claudeSuccessMessage, type ClaudeContentResult } from './wizard-claude-content';
+import { claudePackToForm, claudeSuccessMessage, mergeSuggestedSpecs, type ClaudeContentResult } from './wizard-claude-content';
 import { normalizeStringArray } from '@/lib/normalize-string-array';
 import { queryKeys } from '@/lib/query-keys';import { getQueryClient } from '@/lib/query-client';
 import type { DynamicFormSchema, ProductIntelligence, ProductPreviewResponse, ProductTemplate } from '@repo/types';
@@ -269,6 +269,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
 
   // Specs / media / variants
   const [specRows, setSpecRows] = useState<SpecRow[]>([]);
+  /** Facts staff type for Claude in the AI panel; sent with the request, never saved on their own. */
+  const [claudeNotes, setClaudeNotes] = useState('');
   const [mediaRows, setMediaRows] = useState<MediaRow[]>([]);
   const [mediaLoading, setMediaLoading] = useState(false);
   const [focusVariantMediaId, setFocusVariantMediaId] = useState<string | null>(null);
@@ -1412,7 +1414,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           setError('Save this step first, then run Claude again.');
           return;
         }
-        const res = await claudeApi.generateOne({ productId, writeDrafts: false });
+        const res = await claudeApi.generateOne({ productId, writeDrafts: false, staffNotes: claudeNotes.trim() || undefined });
         const result = res.data as ClaudeContentResult | undefined;
         if (!result?.pack) {
           setError('Claude returned no content. Retry');
@@ -1436,7 +1438,11 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
           ...prev,
           ...(form.keyFeatures ? { key_features: form.keyFeatures } : {}),
           ...(form.faqs ? { faqs: form.faqs } : {}),
+          ...form.sections,
         }));
+        // Suggested specification rows only fill gaps; rows staff entered are kept as they are.
+        const merged = mergeSuggestedSpecs(specRows, result.pack.specifications);
+        if (merged.added > 0) setSpecRows(merged.rows as SpecRow[]);
         setAiFieldFlags((prev) => ({ ...prev, metaTitle: 'ai', metaDescription: 'ai', focusKeyword: 'ai', ogTitle: 'ai', ogDescription: 'ai' }));
         markDirty();
         setSuccess(claudeSuccessMessage(result));
@@ -3564,6 +3570,8 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       <AiAssistantDrawer
         step={step}
         onAction={onAiAction}
+        notes={claudeNotes}
+        onNotesChange={setClaudeNotes}
         onCancel={async () => {
           await productCompleteAi.cancel();
           setSuccess('AI generation cancelled');

@@ -4,7 +4,7 @@ import { claudeCostUsd } from '../src/modules/ai/claude/claude-pricing';
 import { validateCopy } from '../src/modules/ai/claude/claims.validator';
 import { ContentPackRejected, contentPackToDrafts, parseContentPack } from '../src/modules/ai/claude/content-pack.drafts';
 import { buildContentPackFacts, type ContentPack } from '../src/modules/ai/claude/content-pack.task';
-import { ClaudeContentService } from '../src/modules/ai/claude/claude-content.service';
+import { ClaudeContentService, validatePack } from '../src/modules/ai/claude/claude-content.service';
 
 /** A product as the assembler returns it, trimmed to what the facts builder reads. */
 function view(overrides: Record<string, unknown> = {}) {
@@ -45,6 +45,13 @@ const pack: ContentPack = {
   description: 'Seven beech wood rings stack on a base.\n\nMade in India.',
   key_features: [{ title: 'Beech wood', description: 'Seven rings made from beech wood.' }],
   faqs: [{ question: 'What age is it for?', answer: 'Children aged 1 to 3 years.' }],
+  why_parents_love: ['Seven rings to stack and sort'],
+  learning_benefits: ['Gives practice in stacking and sorting by size'],
+  skills: ['Stacking', 'Sorting'],
+  safety: [],
+  care: ['Wipe with a dry cloth'],
+  box_contents: ['7 rings', '1 base'],
+  specifications: [{ name: 'Pieces', value: '7 pieces', basis: 'existing_specifications' }],
   missing_facts: ['dimensions'],
 };
 
@@ -272,5 +279,40 @@ describe('content pack facts: ages, variants and photos', () => {
     const content = contentPackUserContent(facts, urls);
     expect(Array.isArray(content) && content.filter((b) => b.type === 'image')).toHaveLength(4);
     expect(typeof contentPackUserContent(facts, [])).toBe('string');
+  });
+});
+
+describe('content pack v3: staff notes, sections and specifications', () => {
+  it('treats staff notes as facts the copy may quote, and still rejects what nobody stated', () => {
+    const facts = buildContentPackFacts(view(), undefined, ' Size: 15 x 6 x 4 cm\nBattery: 3 x LR44, included <b>x</b> ');
+    expect(facts.staff_notes).toBe('Size: 15 x 6 x 4 cm Battery: 3 x LR44, included x');
+    expect(validateCopy('The car measures 15 x 6 x 4 cm.', facts).map((i) => i.kind)).not.toContain('measurement');
+    expect(buildContentPackFacts(view()).staff_notes).toBeNull();
+    // Without the note, the same sentence is flagged.
+    expect(validateCopy('The car measures 15 x 6 x 4 cm.', buildContentPackFacts(view())).length).toBeGreaterThan(0);
+  });
+
+  it('caps staff notes so a pasted page cannot flood the prompt', () => {
+    expect(buildContentPackFacts(view(), undefined, 'a'.repeat(5000)).staff_notes).toHaveLength(2000);
+  });
+
+  it('cleans the new sections and specification rows from a model reply', () => {
+    const parsed = parseContentPack(
+      message({
+        ...pack,
+        care: ['Wipe with a <b>dry</b> cloth', '  '],
+        specifications: [
+          { name: ' Scale ', value: '1:32', basis: 'product_name' },
+          { name: 'Empty', value: '', basis: 'photo' },
+        ],
+      }),
+    );
+    expect(parsed.care).toEqual(['Wipe with a dry cloth']);
+    expect(parsed.specifications).toEqual([{ name: 'Scale', value: '1:32', basis: 'product_name' }]);
+  });
+
+  it('fact-checks the new sections too', () => {
+    const issues = validatePack({ ...pack, why_parents_love: ['BIS certified and 100% safe'], specifications: [{ name: 'Material', value: 'ABS plastic', basis: 'photo' }] }, buildContentPackFacts(view()));
+    expect(Object.keys(issues)).toEqual(expect.arrayContaining(['why_parents_love', 'specifications']));
   });
 });
