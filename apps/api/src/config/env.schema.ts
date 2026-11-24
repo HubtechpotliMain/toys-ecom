@@ -120,7 +120,7 @@ export const envSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_CLAUDE_ENABLED: z.string().optional(),
   /** Writes product content packs (titles, descriptions, FAQs). */
-  CLAUDE_CONTENT_MODEL: z.string().default('claude-opus-5-5'),
+  CLAUDE_CONTENT_MODEL: z.string().default('claude-sonnet-5-5'),
   /** Image description / alt text, and the fact-check pass. */
   CLAUDE_VISION_MODEL: z.string().default('claude-sonnet-5-5'),
   CLAUDE_JUDGE_MODEL: z.string().default('claude-sonnet-5-5'),
