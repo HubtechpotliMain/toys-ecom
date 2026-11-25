@@ -46,3 +46,17 @@ export function formatSavings(amount: number) {
 export function variantInStock(v: ProductViewVariant | undefined | null) {
   return Boolean(v?.inventory?.inStock);
 }
+
+/**
+ * A full-bleed white band on phones — how the key product-page blocks are
+ * separated on the cream page, the way shoppers know it from the big Indian
+ * shopping apps. It cancels the container's 16px gutter so the band touches
+ * both screen edges, then puts the gutter back inside. From md up it is a
+ * no-op and each section keeps its original desktop look.
+ *
+ * Only the blocks a shopper acts on get one (photo + buy box, delivery and
+ * services, about this toy, details, reviews, questions). Editorial lists stay
+ * plain on the cream so the page does not become a stack of identical boxes.
+ */
+export const PDP_BAND =
+  '-mx-4 border-y border-surface-ink/8 bg-white px-4 py-5 md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0';

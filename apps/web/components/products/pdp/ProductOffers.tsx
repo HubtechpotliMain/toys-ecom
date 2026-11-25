@@ -13,17 +13,24 @@ function CouponRow({ code, description }: { code: string; description: string })
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    // The clipboard API is missing or blocked in some in-app browsers; the code
+    // is printed right beside the button, so failing quietly loses nothing.
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* code stays visible to copy by hand */
+    }
   };
 
   return (
     // A coupon should look like a coupon: dashed ticket edge, the code in a
     // bold chip, one obvious Copy action.
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-spark-600/60 bg-spark-500/10 px-3 py-2.5">
+    // The pale yellow is brand tint on a small highlight, never text colour.
+    <li className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-surface-ink/30 bg-spark-50 py-2 pl-3 pr-2">
       <div className="flex min-w-0 items-start gap-2.5 text-sm">
-        <Tag className="mt-0.5 h-4 w-4 shrink-0 text-spark-700" aria-hidden />
+        <Tag className="mt-0.5 h-4 w-4 shrink-0 text-surface-ink" aria-hidden />
         <span className="min-w-0 space-y-0.5">
           <strong className="block font-mono text-sm font-bold tracking-wide text-surface-ink">{code}</strong>
           <span className="block text-xs leading-snug text-surface-ink-muted">{description}</span>
@@ -32,7 +39,7 @@ function CouponRow({ code, description }: { code: string; description: string })
       <button
         type="button"
         onClick={copy}
-        className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-surface-ink/15 bg-white px-3 text-xs font-bold text-surface-ink shadow-sm transition-colors hover:border-surface-ink"
+        className="flex h-11 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-bold text-surface-ink transition-colors hover:bg-white"
         aria-label={`Copy code ${code}`}
       >
         {copied ? (
@@ -54,13 +61,13 @@ export function ProductOffers({ offers }: ProductOffersProps) {
   if (!coupons.length && !freeShippingThreshold) return null;
 
   return (
-    <section className="rounded-2xl border border-surface-ink/8 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-4">
-      <h2 className="mb-3 text-sm font-bold text-surface-ink">Offers for you</h2>
+    <section className="py-4">
+      <h2 className="mb-2.5 text-sm font-semibold text-surface-ink">Offers</h2>
       <ul className="space-y-2">
         {freeShippingThreshold != null && (
-          <li className="flex items-center gap-2.5 rounded-xl bg-forest-500/10 px-3 py-2.5 text-sm">
-            <Truck className="h-4 w-4 shrink-0 text-forest-600" aria-hidden />
-            <span className="font-medium text-forest-600">
+          <li className="flex items-center gap-2.5 text-sm">
+            <Truck className="h-4 w-4 shrink-0 text-surface-ink-muted" aria-hidden />
+            <span className="text-surface-ink">
               {/* "or more", not "above": an order of exactly the threshold qualifies. */}
               Free delivery on orders of {formatPrice(freeShippingThreshold)} or more
             </span>

@@ -1,29 +1,29 @@
 import type { ComponentType } from 'react';
-import { ShieldCheck, RotateCcw, Lock, Truck } from 'lucide-react';
+import { Banknote, Lock, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
 import type { ProductTrustBullet } from '@repo/types';
-import { cn } from '@/lib/utils';
 
-const ICONS: Record<string, ComponentType<{ className?: string }>> = {
+const ICONS: Record<string, ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
   'shield-check': ShieldCheck,
+  shield: ShieldCheck,
+  // The API sends `refresh` for returns; it used to fall through to the shield.
+  refresh: RotateCcw,
   'rotate-ccw': RotateCcw,
   lock: Lock,
   truck: Truck,
+  cod: Banknote,
 };
 
-// One tint per tile so the row reads as friendly promises, not a grey list.
-const TONES = [
-  'bg-forest-500/10 text-forest-600',
-  'bg-trust-500/10 text-trust-600',
-  'bg-joy-50 text-joy-700',
-  'bg-spark-500/20 text-surface-ink',
-];
-
-// Literal class names — Tailwind cannot see an interpolated `grid-cols-${n}`.
-const COLS: Record<number, string> = {
-  1: 'grid-cols-1',
-  2: 'grid-cols-2',
-  3: 'grid-cols-3',
-  4: 'grid-cols-4',
+/**
+ * Cash on delivery is a site-wide policy, not a per-product fact: checkout
+ * offers it on every order (CheckoutPaymentMethods, with a small handling fee
+ * shown there before the order is placed). Indian parents look for it before
+ * anything else, so it is listed here even though the product's own trust data
+ * does not carry it.
+ */
+const COD_PROMISE: ProductTrustBullet = {
+  icon: 'cod',
+  title: 'Cash on delivery',
+  description: 'Pay in cash when the parcel arrives. Any handling fee is shown at checkout.',
 };
 
 interface ProductTrustStripProps {
@@ -31,33 +31,29 @@ interface ProductTrustStripProps {
 }
 
 /**
- * Trust promises as small icon tiles.
+ * The shop's promises, as a plain two-column list.
  *
- * Icon on top, label underneath and allowed to wrap, so nothing is ever
- * truncated ("Genuine Pro…" was worse than no badge at all). Every tile comes
- * from the product's own trust data — nothing here is invented.
+ * Quiet grey line icons and ink labels: these are reassurance, not offers, and
+ * four differently tinted icon tiles made them louder than the price. Labels
+ * wrap rather than truncate — "Genuine Pro…" was worse than no badge at all.
+ * Everything except COD comes from the product's own trust data.
  */
 export function ProductTrustStrip({ items }: ProductTrustStripProps) {
-  if (!items.length) return null;
-  const cols = COLS[items.length] ?? 'grid-cols-3';
+  const hasCod = items.some((i) => /cash on delivery|\bcod\b/i.test(i.title));
+  const promises = hasCod ? items : [...items, COD_PROMISE];
+  if (!promises.length) return null;
 
   return (
-    <div className={cn('grid gap-2 lg:py-4', cols)}>
-      {items.map((item, i) => {
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-3 py-4" aria-label="Our promises">
+      {promises.map((item) => {
         const Icon = ICONS[item.icon] ?? ShieldCheck;
         return (
-          <div
-            key={item.title}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-surface-ink/8 bg-white px-1.5 py-3 text-center"
-            title={item.description}
-          >
-            <span className={cn('grid h-9 w-9 place-items-center rounded-full', TONES[i % TONES.length])}>
-              <Icon className="h-[18px] w-[18px]" aria-hidden />
-            </span>
-            <p className="text-xs font-semibold leading-tight text-surface-ink">{item.title}</p>
-          </div>
+          <li key={item.title} className="flex items-start gap-2 text-sm" title={item.description || undefined}>
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-surface-ink-muted" aria-hidden />
+            <span className="font-medium leading-snug text-surface-ink">{item.title}</span>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

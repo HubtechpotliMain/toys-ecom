@@ -18,7 +18,7 @@ export function ProductWhatsInBox({ items }: ProductWhatsInBoxProps) {
   if (!items.length) return null;
   return (
     <section className="space-y-4">
-      <h2 className="font-display text-xl font-bold text-surface-ink">What&apos;s in the box</h2>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">What&apos;s in the box</h2>
       <ul className="divide-y divide-surface-ink/8 border-t border-surface-ink/8 sm:max-w-xl">
         {items.map((item) => (
           <li key={item.name} className="flex items-center gap-3 py-3">

@@ -16,11 +16,14 @@ export function ProductDevelopmentBenefits({ items }: ProductDevelopmentBenefits
   if (!items?.length) return null;
   return (
     <section className="space-y-4">
-      <h2 className="font-display text-xl font-bold text-surface-ink">Grows with play</h2>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">Grows with play</h2>
       <div className="grid max-w-4xl gap-x-10 gap-y-6 sm:grid-cols-2">
         {items.map((item) => (
           <div key={item.title} className="border-l-2 border-spark-500 py-0.5 pl-4">
-            <p className="text-xs font-bold uppercase tracking-[0.06em] text-surface-ink">{item.title}</p>
+            {/* Sentence case. The titles used to be forced to uppercase with
+                letter-spacing, which on a phone turned every benefit into a
+                shouting two-line label. */}
+            <p className="text-sm font-semibold text-surface-ink">{item.title}</p>
             <p className="mt-1.5 text-sm leading-relaxed text-surface-ink-muted">{item.description}</p>
           </div>
         ))}

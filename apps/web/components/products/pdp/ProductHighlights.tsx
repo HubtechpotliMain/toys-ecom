@@ -14,32 +14,25 @@ interface ProductHighlightsProps {
  * exactly the same information and lets the product photography stay the
  * loudest thing in the column.
  *
- * On phones the whole list sits in ONE white card (never a card per item), so
- * it matches the other blocks on the cream page; desktop stays a bare list.
+ * On phones it shares the "About this toy" white band with the quick facts
+ * (ProductPageLayout); the marker is a plain green check, not a filled yellow
+ * disc — yellow is kept for the Buy button.
  */
 export function ProductHighlights({ items }: ProductHighlightsProps) {
   if (!items?.length) return null;
 
   return (
-    <section
-      aria-labelledby="product-highlights"
-      className="rounded-2xl border border-surface-ink/8 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-    >
+    <section aria-labelledby="product-highlights">
       <h2
         id="product-highlights"
-        className="mb-3 text-sm font-bold text-surface-ink lg:mb-4 lg:text-xs lg:font-semibold lg:uppercase lg:tracking-[0.1em] lg:text-surface-ink-muted"
+        className="mb-3 text-base font-semibold text-surface-ink lg:mb-4 lg:text-xs lg:uppercase lg:tracking-[0.1em] lg:text-surface-ink-muted"
       >
-        Product highlights
+        Highlights
       </h2>
       <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
         {items.map((item) => (
           <li key={item.title} className="flex gap-2.5">
-            <span
-              className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-spark-500 text-surface-ink"
-              aria-hidden
-            >
-              <Check className="h-3 w-3" strokeWidth={3} />
-            </span>
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-forest-600" strokeWidth={2.5} aria-hidden />
             <span className="min-w-0">
               <span className="text-sm font-medium leading-snug text-surface-ink">{item.title}</span>
               {item.description ? (

@@ -8,7 +8,7 @@ export function ProductPerfectFor({ items }: ProductPerfectForProps) {
   if (!items.length) return null;
   return (
     <section className="space-y-3">
-      <h2 className="font-display text-xl font-bold text-surface-ink">Perfect for</h2>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">Perfect for</h2>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => (
           <span

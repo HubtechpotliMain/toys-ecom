@@ -122,7 +122,7 @@ export function ProductFrequentlyBoughtTogether({ product }: ProductFrequentlyBo
 
   return (
     <section className="space-y-5">
-      <h2 className="font-display text-xl font-bold text-surface-ink">Frequently Bought Together</h2>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">Frequently Bought Together</h2>
 
       <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap sm:gap-3">
         {items.map((item, i) => {

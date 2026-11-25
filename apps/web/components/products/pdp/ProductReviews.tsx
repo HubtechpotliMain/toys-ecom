@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { ReviewCard } from '@repo/ui/patterns/review-card';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
@@ -11,6 +12,8 @@ import { useProductReviews, useReviewVote } from '@/hooks/use-reviews';
 import { ReviewRatingSummary } from '@/components/reviews/ReviewRatingSummary';
 import { WriteReviewForm } from '@/components/reviews/WriteReviewForm';
 import { isOptimizableImageHost } from '@/lib/image-utils';
+import { cn } from '@/lib/utils';
+import { PDP_BAND } from './utils';
 
 interface ProductReviewsProps {
   product: PDPView;
@@ -47,8 +50,8 @@ export function ProductReviews({ product }: ProductReviewsProps) {
   const hasReviews = (product.reviews?.summary?.reviewCount ?? 0) > 0;
 
   return (
-    <section id="reviews" className="scroll-mt-24 space-y-6">
-      <h2 className="font-display text-xl font-bold text-surface-ink">Customer reviews</h2>
+    <section id="reviews" className={cn(PDP_BAND, 'scroll-mt-24 space-y-4 md:space-y-6')}>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">Customer reviews</h2>
 
       <ReviewRatingSummary summary={product.reviews?.summary ?? { averageRating: 0, reviewCount: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }} />
 
@@ -98,11 +101,12 @@ export function ProductReviews({ product }: ProductReviewsProps) {
         // A large dashed box announcing an absence is worse than a quiet line:
         // it draws the eye to the one thing the page has nothing to show.
         <p className="text-sm text-surface-ink-muted">
-          No reviews yet — be the first to share how this toy played out at home.
+          No reviews yet. Bought this toy? Tell other parents how it went.
         </p>
       )}
 
-      <div className="space-y-4">
+      {/* An empty list still rendered a 16px gap. */}
+      <div className="space-y-4 empty:hidden">
         {reviews.map((r) => (
           <div key={r.id} className="space-y-2">
             {r.title && <p className="text-sm font-medium">{r.title}</p>}
@@ -152,7 +156,18 @@ export function ProductReviews({ product }: ProductReviewsProps) {
         </Button>
       )}
 
-      <WriteReviewForm productId={product.id} onSuccess={() => refetch()} />
+      {isAuthenticated ? (
+        <WriteReviewForm productId={product.id} onSuccess={() => refetch()} />
+      ) : (
+        // A link back to this product after sign-in; this used to be plain
+        // text that told the shopper to sign in without a way to do it.
+        <Link
+          href={`/login?redirect=${encodeURIComponent(`/products/${product.slug}#reviews`)}`}
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-trust-600 underline underline-offset-2"
+        >
+          Sign in to write a review
+        </Link>
+      )}
     </section>
   );
 }

@@ -18,7 +18,7 @@ export function ProductRelatedLinks({ product }: ProductRelatedLinksProps) {
 
   return (
     <nav aria-label="Related toys and categories" className="space-y-4">
-      <h2 className="font-display text-xl font-bold text-surface-ink">More toys to explore</h2>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">More toys to explore</h2>
       {browse.length ? (
         <ul className="flex flex-wrap gap-2">
           {browse.map((link) => (

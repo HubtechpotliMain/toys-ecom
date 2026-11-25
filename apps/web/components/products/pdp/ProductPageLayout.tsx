@@ -15,6 +15,8 @@ import { ProductHighlights } from './ProductHighlights';
 import { ProductRelatedLinks } from './ProductRelatedLinks';
 import { LazySection } from '@/components/performance/LazySection';
 import { pdpContentSections, pdpDefaultVariant, pdpTrustBullets } from '@/lib/product-view/adapters';
+import { cn } from '@/lib/utils';
+import { PDP_BAND } from './utils';
 
 const ProductPerfectFor = dynamic(() => import('./ProductPerfectFor').then((m) => m.ProductPerfectFor));
 const ProductDevelopmentBenefits = dynamic(() =>
@@ -47,15 +49,16 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   const pdp = pdpContentSections(product);
   const defaultVariant = pdpDefaultVariant(product);
 
-  // Phones: each block is its own white card on the cream page, with a small
-  // gap between — the way shoppers are used to scanning a product page in an
-  // app. Desktop keeps the quiet hairline-divided column (lg: overrides here
-  // and inside each block).
+  // Delivery and services: ONE block, hairline-divided inside — a full-bleed
+  // white band on phones, a bordered panel beside the buy box on tablets, the
+  // original divided column from lg. Delivery comes first: "when will it
+  // arrive?" is the question an Indian parent asks right after the price, and
+  // the answer used to sit below the trust badges and the coupons.
   const sidebar = (
-    <div className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-surface-ink/8 lg:border-t lg:border-surface-ink/8">
-      <ProductTrustStrip items={pdpTrustBullets(product)} />
-      <ProductOffers offers={offers} />
+    <div className="-mx-4 divide-y divide-surface-ink/8 border-y border-surface-ink/8 bg-white px-4 md:mx-0 md:rounded-2xl md:border md:px-5 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:px-0">
       <ProductShippingPincode weightGrams={defaultVariant?.weightGrams ?? null} />
+      <ProductOffers offers={offers} />
+      <ProductTrustStrip items={pdpTrustBullets(product)} />
       <ProductReturnPolicy returnPolicy={product.compliance?.returnPolicy} />
     </div>
   );
@@ -63,10 +66,13 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   // Real, data-backed facts that fill the desktop media column beneath the
   // gallery. Both pieces already render nothing when the product carries no
   // such data, so a sparse product simply shows less — never filler.
+  const hasHighlights = Boolean(pdp?.highlights?.length);
   const underGallery = (
-    <div className="space-y-3 lg:space-y-8">
+    // empty:hidden — a product with too few facts and no highlights renders
+    // neither child, and an empty white band would read as a broken block.
+    <div className={cn(PDP_BAND, 'space-y-6 empty:hidden lg:space-y-8')}>
       <ProductQuickDetails product={product} />
-      {pdp?.highlights ? <ProductHighlights items={pdp.highlights} /> : null}
+      {hasHighlights ? <ProductHighlights items={pdp.highlights!} /> : null}
     </div>
   );
 
@@ -85,11 +91,7 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   const editorial: Array<[boolean, React.ReactNode]> = [
     [
       Boolean(pdp?.parentHighlights?.length),
-      <ProductWhyParentsLove
-        key="parents"
-        highlights={pdp!.parentHighlights!}
-        reviewCount={product.reviews?.summary?.reviewCount ?? 0}
-      />,
+      <ProductWhyParentsLove key="parents" highlights={pdp!.parentHighlights!} />,
     ],
     [
       Boolean(pdp?.developmentBenefits?.length),
@@ -107,7 +109,8 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
     [true, '10rem', <ProductQA key="qa" productId={product.id} />],
     [
       true,
-      '10rem',
+      // Below lg the guide is one inline row (≈4.5rem), not a 10rem block.
+      '4.5rem',
       <ProductToyAssistant
         key="assistant"
         productId={product.id}
@@ -134,7 +137,7 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
           mx-auto px-4` inside ShopContainer's container, so every section below
           the fold sat 16px narrower on each side than the hero above it — a
           misalignment visible on any wide screen. */}
-      <div className="mt-10 space-y-10 md:mt-16 md:space-y-16">
+      <div className="mt-3 space-y-8 md:mt-16 md:space-y-16">
         {/* Product details and the FAQ render eagerly, outside LazySection.
             LazySection paints a skeleton until it intersects, which means its
             children never reach the server-rendered HTML — and these two carry
