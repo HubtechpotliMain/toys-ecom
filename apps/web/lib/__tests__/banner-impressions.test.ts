@@ -51,7 +51,7 @@ describe('createImpressionTracker', () => {
   it('never has more than two sends in flight', async () => {
     vi.stubGlobal('IntersectionObserver', FakeIO);
     const resolvers: Array<() => void> = [];
-    const send = vi.fn(() => new Promise<void>((r) => resolvers.push(r)));
+    const send = vi.fn((_id: string) => new Promise<void>((r) => resolvers.push(r)));
     const observe = createImpressionTracker(send, (fn) => fn());
     const els = ['a', 'b', 'c', 'd', 'e'].map((id) => {
       const el = document.createElement('div');

@@ -1,4 +1,5 @@
 import type { ApiResponse } from '@repo/types';
+import { rewriteMediaHosts } from './media-url';
 
 const API_URL = typeof window !== 'undefined' 
   ? '/api/proxy' 
@@ -121,7 +122,8 @@ export async function apiFetch<T>(
 
   let json: ApiResponse<T>;
   try {
-    json = (await response.json()) as ApiResponse<T>;
+    // Media URLs follow NEXT_PUBLIC_MEDIA_ORIGIN (see lib/media-url.ts).
+    json = JSON.parse(rewriteMediaHosts(await response.text())) as ApiResponse<T>;
   } catch {
     throw new ApiClientError('Invalid API response', response.status);
   }

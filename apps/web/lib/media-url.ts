@@ -41,3 +41,18 @@ export const MEDIA_PRECONNECT_ORIGIN =
   (process.env.NEXT_PUBLIC_R2_HOSTNAME
     ? `https://${process.env.NEXT_PUBLIC_R2_HOSTNAME}`
     : 'https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev');
+
+const R2_DEV_GLOBAL = /https:\/\/pub-[a-z0-9]+\.r2\.dev\//gi;
+
+/**
+ * Rewrite every r2.dev media host in a raw API response body, before it is
+ * parsed. The storefront's one API client calls this, so every image a page
+ * renders (cards, cart, wishlist, orders, blog, CMS blocks, brand logos)
+ * follows NEXT_PUBLIC_MEDIA_ORIGIN without each component having to opt in.
+ * Only the scheme+host prefix changes; object keys are untouched, and both
+ * hosts serve the same bucket. A no-op when the variable is unset.
+ */
+export function rewriteMediaHosts(body: string): string {
+  if (!MEDIA_ORIGIN || !body.includes('.r2.dev/')) return body;
+  return body.replace(R2_DEV_GLOBAL, `${MEDIA_ORIGIN}/`);
+}
