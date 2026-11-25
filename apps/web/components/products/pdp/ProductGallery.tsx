@@ -17,7 +17,6 @@ interface ProductGalleryProps {
   name: string;
   images: ProductImageDetail[];
   videos?: ProductVideo[];
-  discount?: number | null;
   /**
    * Media id the hero should jump to. Supplied by the variant selector: when
    * the shopper picks a colour the hero moves to that colour's primary photo.
@@ -63,7 +62,6 @@ export function ProductGallery({
   name,
   images,
   videos = [],
-  discount,
   focusMediaId = null,
 }: ProductGalleryProps) {
   const slides = useMemo<Slide[]>(
@@ -150,6 +148,15 @@ export function ProductGallery({
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
+    // A second finger means a pinch-zoom, never a swipe: drop the gesture so
+    // zooming in on the box does not also flip to the next photo.
+    if (e.touches.length > 1) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      axis.current = null;
+      setDrag(0);
+      return;
+    }
     const dx = (e.touches[0]?.clientX ?? 0) - touchStartX.current;
     const dy = (e.touches[0]?.clientY ?? 0) - touchStartY.current;
     // Lock the gesture axis once so a vertical page scroll never drags slides.
@@ -257,9 +264,13 @@ export function ProductGallery({
 
   return (
     <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start">
-      <div className="flex-1 space-y-3">
+      <div className="flex-1 md:space-y-3">
+        {/* touch-pan-y alone (`touch-action: pan-y`) also switched off
+            pinch-zoom on the photo — the one gesture a parent uses to read the
+            small print on a toy box. pinch-zoom is added back alongside it;
+            horizontal swipes still belong to the carousel. */}
         <div
-          className="group relative aspect-square touch-pan-y overflow-hidden bg-white md:rounded-xl md:border md:border-surface-ink/8"
+          className="group relative aspect-square touch-pan-y touch-pinch-zoom overflow-hidden bg-white md:rounded-xl md:border md:border-surface-ink/8"
           onMouseEnter={() => setZooming(true)}
           onMouseLeave={() => setZooming(false)}
           onTouchStart={handleTouchStart}
@@ -338,12 +349,6 @@ export function ProductGallery({
             })}
           </div>
 
-          {discount != null && discount > 0 && (
-            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-forest-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm">
-              {discount}% Off
-            </span>
-          )}
-
           <button
             type="button"
             aria-label="View fullscreen"
@@ -372,16 +377,17 @@ export function ProductGallery({
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
-              <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-surface-ink/70 px-2 py-0.5 text-[11px] font-medium text-white md:hidden">
-                {activeIndex + 1}/{count}
-              </span>
             </>
           )}
         </div>
 
-        {/* Mobile pagination dots */}
+        {/* Mobile pagination dots — the only position indicator on phones. A
+            "1/4" pill on the photo used to repeat exactly what the dots say,
+            over the product. Each dot sits in a 24px-tall button so it can be
+            tapped; the visible mark stays small. The active dot is ink, not
+            yellow: on white, yellow is too faint to read as "you are here". */}
         {hasMany && (
-          <div className="flex justify-center gap-1.5 py-1 md:hidden" role="tablist" aria-label="Product images">
+          <div className="flex justify-center md:hidden" role="tablist" aria-label="Product images">
             {slides.map((slide, i) => (
               <button
                 key={slide.id}
@@ -390,11 +396,16 @@ export function ProductGallery({
                 aria-selected={activeIndex === i}
                 aria-label={`Show image ${i + 1} of ${count}`}
                 onClick={() => setActiveId(slide.id)}
-                className={cn(
-                  'h-1.5 shrink-0 rounded-full transition-all duration-200',
-                  activeIndex === i ? 'w-5 bg-spark-500' : 'w-1.5 bg-surface-ink/25',
-                )}
-              />
+                className="grid h-6 min-w-5 shrink-0 place-items-center px-1"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'block h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
+                    activeIndex === i ? 'w-4 bg-surface-ink' : 'w-1.5 bg-surface-ink/25',
+                  )}
+                />
+              </button>
             ))}
           </div>
         )}
@@ -408,7 +419,7 @@ export function ProductGallery({
       <Dialog open={fullscreen} onOpenChange={setFullscreen}>
         <DialogContent className="max-w-5xl bg-surface-cloud p-0">
           <div
-            className="relative aspect-square w-full touch-pan-y"
+            className="relative aspect-square w-full touch-pan-y touch-pinch-zoom"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

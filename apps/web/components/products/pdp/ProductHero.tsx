@@ -1,11 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { PDPView } from '@repo/types';
 import { ProductGallery } from './ProductGallery';
 import { ProductBuyBox } from './ProductBuyBox';
 import { ProductStickyBar } from './ProductStickyBar';
-import { getDisplayPrice } from './utils';
 import { useVariantSelection } from './useVariantSelection';
 import { pdpMediaImages, pdpMediaVideos } from '@/lib/product-view/adapters';
 import { variantPrimaryImageId } from '@/lib/product-view/variant-media';
@@ -28,8 +27,11 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
   // from it in the same render, so the swatch and the photos can never
   // disagree — not even for a frame.
   const selection = useVariantSelection(product);
-  const { selectedVariant, selectedVariantId } = selection;
-  const { discount } = getDisplayPrice(product, selectedVariant);
+  const { selectedVariantId } = selection;
+  // Lifted for the same reason: the sticky bar used to add a hard-coded
+  // quantity of 1, so a parent who picked 3 in the buy box and then tapped the
+  // bar's Buy Now got one. Both surfaces now read the same number.
+  const [quantity, setQuantity] = useState(1);
 
   // THE COMPLETE PRODUCT GALLERY. Never filtered by variant.
   //
@@ -57,22 +59,29 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
       {/* Explicit row placement at lg: gallery and the facts block share the
           left column (rows 1 and 2) while the buy column spans both. Below lg
           the same three children simply stack in source order. */}
-      {/* Phones: the photo and the buy box read as ONE white sheet (full
-          bleed, rounded at the bottom) sitting on the cream page, and every
-          block after it is its own card. Desktop layout is unchanged. */}
+      {/* Phones: the photo and the buy box are ONE full-bleed white sheet on
+          the cream page, closed off by a hairline rather than a drop shadow;
+          the blocks after it sit on the cream, 12px apart. From md the buy box
+          is its own bordered panel; from lg the two-column layout is as before.
+          The photo carries no discount badge any more — the price row right
+          under it says the same thing, and the badge covered the box art. */}
       <div className="grid items-start gap-0 md:gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
         <div className="-mx-4 bg-white md:mx-0 md:bg-transparent lg:col-span-7 lg:col-start-1 lg:row-start-1">
           <ProductGallery
             name={product.general.name}
             images={images}
             videos={videos}
-            discount={discount}
             focusMediaId={focusMediaId}
           />
         </div>
         <div className="space-y-3 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:space-y-6">
-          <div className="-mx-4 rounded-b-3xl bg-white px-4 pb-5 pt-3 shadow-[0_10px_20px_-16px_rgba(17,24,39,0.35)] md:mx-0 md:rounded-2xl md:border md:border-surface-ink/8 md:p-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-            <ProductBuyBox product={product} selection={selection} />
+          <div className="-mx-4 border-b border-surface-ink/8 bg-white px-4 pb-5 pt-1 md:mx-0 md:rounded-2xl md:border md:p-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
+            <ProductBuyBox
+              product={product}
+              selection={selection}
+              quantity={quantity}
+              onQuantityChange={setQuantity}
+            />
           </div>
           {sidebar}
         </div>
@@ -80,7 +89,7 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
           <div className="mt-3 md:mt-0 lg:col-span-7 lg:col-start-1 lg:row-start-2">{underGallery}</div>
         ) : null}
       </div>
-      <ProductStickyBar product={product} selectedVariantId={selectedVariantId} />
+      <ProductStickyBar product={product} selectedVariantId={selectedVariantId} quantity={quantity} />
     </>
   );
 }
