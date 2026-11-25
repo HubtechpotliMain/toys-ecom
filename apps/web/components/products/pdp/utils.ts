@@ -60,3 +60,17 @@ export function variantInStock(v: ProductViewVariant | undefined | null) {
  */
 export const PDP_BAND =
   '-mx-4 border-y border-surface-ink/8 bg-white px-4 py-5 md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0';
+
+/**
+ * "Short point – explanation" or "Short point: explanation" → [point, rest].
+ * Written product lists use both shapes; the point is set in semibold so a
+ * parent can scan the list. Only a separator in the first 60 characters
+ * counts — beyond that it is part of a sentence, not a lead-in — and a line
+ * without one comes back whole with `rest` null.
+ */
+export function splitLead(text: string): [string, string | null] {
+  const m = /\s[–-]\s|:\s/.exec(text);
+  if (!m || m.index === 0 || m.index > 60) return [text, null];
+  const rest = text.slice(m.index + m[0].length).trim();
+  return rest ? [text.slice(0, m.index).trim(), rest] : [text, null];
+}

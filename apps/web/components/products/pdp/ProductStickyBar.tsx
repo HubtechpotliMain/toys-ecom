@@ -153,7 +153,7 @@ export function ProductStickyBar({ product, selectedVariantId, quantity }: Produ
               <Button
                 asChild
                 variant="outline"
-                className="h-12 min-w-0 flex-1 rounded-lg border-2 border-forest-600 bg-white px-2 text-sm font-bold text-forest-600"
+                className="h-12 min-w-0 flex-1 rounded-lg border-2 border-forest-600 bg-white px-2 text-sm font-bold text-forest-600 hover:bg-forest-500/10 hover:text-forest-600"
               >
                 <Link href="/cart">
                   <span className="truncate">Go to cart</span>
