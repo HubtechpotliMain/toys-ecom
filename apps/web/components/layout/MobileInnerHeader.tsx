@@ -1,6 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
@@ -21,6 +22,26 @@ import { HeaderShoppingBag } from '@/components/commerce/HeaderShoppingBag';
  */
 export function MobileInnerHeader() {
   const router = useRouter();
+  const pathname = usePathname();
+  // The header lives in the shared layout, so it survives client navigations:
+  // the path it first mounted on tells us whether the shopper has moved
+  // inside the shop since landing.
+  const [landingPath] = useState(pathname);
+
+  // A parent who opens a product from a WhatsApp link or a Google result has
+  // no in-shop history: router.back() took them straight out of the shop. In
+  // that case Back goes to the home page instead.
+  const goBack = () => {
+    const movedInApp = pathname !== landingPath;
+    let cameFromShop = false;
+    try {
+      cameFromShop = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
+    } catch {
+      cameFromShop = false;
+    }
+    if (movedInApp || cameFromShop) router.back();
+    else router.push('/');
+  };
 
   return (
     <header
@@ -30,8 +51,8 @@ export function MobileInnerHeader() {
       <div className="flex h-14 items-center gap-2 px-3">
         <button
           type="button"
-          onClick={() => router.back()}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-surface-ink transition-colors hover:bg-surface-mist active:bg-surface-mist/80"
+          onClick={goBack}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-surface-ink transition-colors hover:bg-surface-mist active:bg-surface-mist/80"
           aria-label="Go back"
         >
           <ArrowLeft className="h-5 w-5" />
