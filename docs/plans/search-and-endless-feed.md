@@ -1,0 +1,390 @@
+# Search that understands India + product scroll that never stops
+
+Plan for branch `feat/search-and-endless-feed` (worktree `.claude/worktrees/search-feed`, cut from deployed `origin/main` 2eb932af). Status: **waiting for owner approval. No product code has been written.**
+
+Team: lead (PM + tech lead, the only writer) and six read-only specialists in `.claude/agents/kj-team/`. Every step in section 6 goes through the team loop: brief, research, scorecard, build, verify, fresh-context review, record.
+
+Evidence labels used below: **measured** (run on this code or on production), **read** (traced in code, file:line), **assumption** (not yet checked; the check is named).
+
+---
+
+## 1. What we found (Phase 0)
+
+### 1.1 Search failures, reproduced on the real code (measured locally, 25 Nov)
+
+| Query | What the pipeline does today | Root cause |
+|---|---|---|
+| `गाड़ी` | normalised to `ग ड` | `normalizeQuery` replaces combining marks with spaces (`text/search-normalize.ts:31`); `tokenize` trims them (`:43`) |
+| `गुड़िया`, `पिचकारी`, `remote वाली गाड़ी` | `ग ड य`, `प चक र`, `remote व ल ग ड` | same; the shredded text is also what gets cached and logged, so Hindi demand is invisible in analytics |
+| `tedy ber` | corrector offers `teddy ber` at confidence 0.7 | `ber` is under `MIN_WORD_LENGTH = 4` so it is never corrected; the offer is dropped because `teddy ber` still finds 0 (`search.service.ts:145-150`) |
+| `ladko ke liye bandook` | engine text `ladko bandook` | `ladko` unknown; relaxed pass uses `'last'`, which drops `bandook` and keeps `ladko` (`search.service.ts:163-168`) |
+| `bday return gift` | passed through unchanged | no `bday` vocabulary; `'last'` never drops the first word |
+| `pichkari` | passed through unchanged | missing vocabulary; one-word queries skip the relaxed pass |
+| `gift for 5 saal ki ladki` | age 60-71 months, text `gift ladki` | `ladki` unknown; works only because the noun happens to come first |
+| `remote wali gadi`, `puzle`, `gudiya` | filler stripped; `puzzle` at 0.9; synonym | working: must not regress |
+
+Three of the zero-result queries share one cause: the relaxed pass runs on the **uncorrected** text and drops the **last** word.
+
+Other facts that change the plan:
+- Hindi script breaks in about twelve places, not one: junk-query test, identifier test, intent regexes (ASCII digits and keywords only, so `५ साल` is not an age), spell corrector lengths, cache keys, analytics, the fallback, and the dropdown's bolding, which slices by code unit and splits a consonant from its vowel sign (`SuggestionRows.tsx:20-25`). (read)
+- Curated Hinglish terms (`gudiya`, `bandook`) are Meilisearch synonyms only. On the Postgres fallback they match nothing. (read)
+- There is **no gender or audience field** on products and no pack-size field. Price and age are hard filters. (read)
+- No request flag makes `GET /v1/search` skip logging, so production must not be used for testing. The existing eval harness stubs analytics and uses a `kjeval_` index prefix.
+- Test baseline: the four existing search spec files pass, 80 of 80 (measured, 25 Nov, after building workspace packages).
+
+### 1.2 Scroll and discovery
+
+- Listings stop after 2 automatic batches (`use-load-more-products.ts:11`). `/search` uses numbered pages. Home ends at testimonials. (read)
+- There are three listing implementations, and brand and collection pages have no paging at all. (read)
+- The product card is not memoised and the grid re-adapts every product on every render, so each appended batch re-renders every card on screen. Removing the cap without fixing this will hurt slow phones. (read)
+- The Back-restore snapshot stores every loaded product with no size cap, and its key includes the query string. (read)
+- Cards never render the age badge (`card/types.ts:71` is unused), show no delivery line (the adapter drops `dispatchEta` and `freeDelivery`), show a rating with any number of reviews, and have no 2-line title clamp. (read)
+- Home "Birthday", "Return Gifts" and "Festivals" tiles lead to 404s; nav "Birthday Gifts" is an empty collection; nav "Return Gifts" shows the whole catalogue. (measured on production by the customer researcher)
+- The search placeholder advertises LEGO and Hot Wheels, which the store does not stock (`lib/search/search-constants.ts:39`). (read)
+- The storefront sends `Permissions-Policy: microphone=()` (`apps/web/next.config.ts:124`), which blocks voice search until changed. (read)
+
+### 1.3 Speed baseline (mobile 390x844, 4G throttle, 4x CPU; desktop 1440x900)
+
+Measured on production, 25-26 Nov, **one cold run each**, headless Chrome. Mobile used a slow-4G profile (150 ms RTT, 1.6 Mbps down, 750 kbps up), which is harsher than typical 4G, and the laptop was CPU-saturated by other sessions, so read every timing as an **upper bound**. Each step re-measures before and after on a quiet machine.
+
+| Page (mobile unless noted) | LCP | CLS | Main-thread blocking | Weight | Notes |
+|---|---|---|---|---|---|
+| Home | **13.5 s** (budget 2.5) | 0 at load, **0.43** after scrolling (budget 0.05) | TBT 5.9 s | 122 requests, 3.4 MB (2.5 MB images) | LCP is the hero image; scroll shift comes from `cv-auto` sections |
+| `/categories/remote-control-rc` | **4.6 s** | 0.008 at load, **1.06** when a batch lands with the footer on screen | TBT 2.3 s | 100 requests, 2.7 MB | one batch = 40 products, about 4 s until cards appear |
+| Same page, 120 products loaded | n/a | n/a | wishlist tap **1.2 s**, filter tap **0.56 s** (budget 0.2) | 30+ product-page prefetches of about 21 KB each | not yet taken at the 300 products the budget names |
+| `/search?q=pichkari` | 5.0 s (text) | 0 | TBT 2.5 s | 90 requests, 1.1 MB | recovery chips start below the fold |
+| `/search?q=rc car` | not valid (connection stall) | 0 | TBT 2.6 s | 95 requests | 24 products, then a plain "Next" link |
+| Search overlay, `tedy` | n/a | n/a | slowest key event 128 ms | 1 request | suggestions 0.8 s after the last key; no dropped keystrokes; only "teddy" and the echoed typo, no products |
+| Home (desktop) | not valid | 0 at load, **0.18** after scrolling | not valid | 132 requests, 3.3 MB | dropdown: `tedy` in 0.75 s, no dropped keys |
+
+First-load JS today (gzipped, from the build manifest at 2eb932af): `/` 316 KB, `/categories/[slug]` 295 KB, `/search` 292 KB, shared 102 KB. The "+15 KB" budget is counted against these.
+
+**What this means for the plan:**
+- **The site is outside the LCP, scroll-CLS and INP budgets before we change anything.** Listings and search are the surfaces this project touches, so B1 must bring their scroll CLS and INP inside budget. Home LCP is a hero-image problem outside this project's features: decision D9.
+- The performance engineer will veto any step that appends cards before two layout shifts are fixed: `cv-auto` sections without a reserved size, and the footer jumping when a batch lands. Both are now the first part of B1.
+- Every visible card prefetches its product page. That is the suspected cause of the 1.2 s taps and it wastes data on slow phones. B1 switches to prefetch on intent (touch start / hover) only.
+- Not measured: the "Load more" wall screenshot, desktop category and search pages. Other things seen: an inline-script error on every page (`__name is not defined`), and the search overlay prefetching four links that 404 (`/explore/interest/stem-learning`, `/explore/interest/cars-vehicles`, `/brands/hasbro`, `/brands/hot-wheels`), fixed in A8.
+
+Baseline screenshots: `docs/plans/screens/baseline/` (18 files).
+
+### 1.4 Pattern references (seen on 25 Nov, logged out, 390 px; patterns only, nothing copied)
+
+- Only Amazon tells the shopper what it understood ("search instead for…") and admits a zero result. Flipkart, FirstCry and Myntra silently show unrelated products.
+- Roman Hinglish is weak everywhere: `gadi` suggested wall clocks, mattresses and detergent. A toy-only catalogue lets us map `gadi` / `गाड़ी` to cars confidently and say so.
+- None of Flipkart, Amazon or FirstCry has a mic on mobile web.
+- FirstCry's dropdown fits toys best: thumbnail, age-scoped completions, a separate fill-in arrow.
+- Myntra's home runs an endless 2-column feed; tiles take exactly one card slot.
+- Published guidance (Baymard, NN/g, Smashing): restore loaded items and position on Back, rewrite the URL per batch, show viewed/total, announce new items, and keep the footer reachable. Baymard prefers "Load more" for footer reach; the owner has chosen continuous loading, so section 6 B1 handles footer reach another way.
+
+---
+
+## 2. Who we are building for
+
+| Persona | What they type | What worries them | Where we fail them today |
+|---|---|---|---|
+| 1. Metro working mum, birthday gift, phone at night | `birthday gift for 4 year old girl`, `kitchen set`, `tedy bear`, `unicorn gift under 1000` | arrival before the party, age fit, small parts, returns | Birthday tile 404; no age or delivery line on cards; scroll stops |
+| 2. Tier-2 father, Hinglish or voice | `remote wali gadi`, `गाड़ी`, `ladko ke liye bandook`, `500 rs gift`, `bat ball` | COD, delivery to his pincode, staying in budget | Hindi script returns nothing; `500 rs gift` returns 0 (price needs "under/tak"); no mic |
+| 3. Bua / mausi, knows only age and budget | `gift for 5 saal ki ladki`, `2 saal ke bacche ke liye khilona`, `bhatije ke liye gift 1000 tak` | age fit, choking hazard, will the child like it | relation words not understood; gift finder not offered on zero results |
+| 4. Return-gift buyer, about 15 children | `bday return gift`, `return gift under 100`, `return gifts pack of 12` | per-piece price, 15 units in stock, one delivery date | Return Gifts tile 404; `bday return gift` returns 0; only 1 product under ₹100, 32 under ₹200 |
+| 5. Repeat buyer (**assumption**: a 31 Oct note recorded 16 buyers, 0 repeat) | `demon slayer kanao`, `diecast cars` | seeing the same toys again | home is fixed rails; nothing new below testimonials |
+
+A sixth group shows in live trending: anime and collector shoppers (teens and adults). They are served by exact-name search, which already works and is on the no-regression list.
+
+Research notes: Bain's How India Shops Online reports three in five new shoppers since 2020 come from tier-3 or smaller cities. The "about 21% of queries are Hinglish" figure in the brief could not be confirmed from the arXiv abstract; we treat the share as an **assumption** and measure it ourselves (step M1, then query 2b of the baseline SQL once Hindi text is no longer shredded).
+
+---
+
+## 3. Funnel baseline
+
+No baseline can be computed from this machine: there is no local database and Docker is not installed. **Owner action:** run `docs/plans/search-and-endless-feed-baseline.sql` on production (read-only transaction, 9 queries) and send back the results.
+
+| Funnel step | Tracked today? | Join key | Baseline |
+|---|---|---|---|
+| Session start, home view, PLP view, scroll depth, load-more, Back-restore | No first-party event | none | not measurable until M1 |
+| Search performed | Yes, but every page/sort/filter render counts as a search, and the daily table is incremented twice | none on web | SQL 0-3 |
+| Result click with position | Yes (`search.clicked`) | query + product, no visitor | SQL 4 |
+| Reformulation, time to first click | No | needs a session key | not computable (SQL 5 shows the gap) |
+| Product page view, add to cart, order | Yes | `guest_id` / `user_id` | SQL 7 |
+| Search to cart / order | Aggregate only (same tab, 30 min) | query + product | SQL 6 |
+| Checkout start | GA4 only, consenting visitors | none first-party | not measurable until M1 |
+| Home rail impression / click | Partly (server-side at fetch, cache miss only) | `guest_id`, block | SQL 8 |
+
+Consequence: the north star (orders per 100 sessions that use search or the home feed) has **no denominator today**. Step M1 adds it. Traffic is small, so order-level results will be early signals for weeks; volume metrics (zero-result rate, CTR@5, products seen) will be readable sooner.
+
+Dark-pattern check (read): the deals countdown is already removed and "Only N left" shows real stock. Two unbacked claims remain and are fixed in C1: "Trending near you" with no location data (`PersonalizedHomeRails.tsx:54`) and a featured flag rendered as "Bestseller" (`card/types.ts:77`).
+
+---
+
+## 4. Metrics, guardrails and rollout
+
+**North star:** orders per 100 sessions that use search or the home feed.
+
+| Area | Metric | Target |
+|---|---|---|
+| Search | zero-result rate | at least halved against the M1 baseline |
+| Search | CTR@5, time to first click | up |
+| Search | reformulation rate | down |
+| Search | search to add-to-cart, search to order | up (early signal only) |
+| Scroll / feed | products seen per session, feed to product-page CTR, add-to-cart per 100 feed impressions | up |
+| Scroll / feed | Back-restore success | ≥ 95% |
+| Offline | golden eval: zero-result rate, success@5, MRR, auto-correction precision | improve or hold at every step, zero regressions on the working list |
+
+**Guardrails (automatic stop rules):** performance budgets in section 7; JS error rate and API 5xx rate not above baseline by more than 20% relative; search/feed API P95 inside budget; bounce on home and listings not up by more than 10% relative; checkout-start rate and AOV not down by more than 10% relative. Any breach for two consecutive days: flag back to the previous stage.
+
+**Flags** (API env vars, validated in `apps/api/src/config/env.schema.ts`; value `off`, `on` or a percentage `0-100`; default **on** outside production, **off** in production):
+
+| Flag | Controls | Where it is evaluated |
+|---|---|---|
+| `SEARCH_HINGLISH_V2` | A2, A3a, A4, A5a | API. The storefront server computes the bucket from the guest id and passes an explicit variant parameter, so cached responses never mix variants |
+| `SEARCH_LLM_REWRITE` | A5c | API; **off** everywhere until the owner says otherwise |
+| `SEARCH_HYBRID` | A6 | API; **off**; needs the Meilisearch upgrade |
+| `PLP_CONTINUOUS_SCROLL` | B1, A10/B2 | Web, read at runtime from `GET /v1/settings/public` |
+| `HOME_FEED_ENABLED` | B3 | Web (same) and API (the endpoint returns 404 when off) |
+
+Why runtime flags through the API: storefront variables on Cloudflare are build variables and a dashboard change alone does not rebuild. `settings/public` is already fetched with a 60 s revalidate, so a stop-rule flip reaches shoppers in about a minute.
+
+**Bucketing:** `fnv1a(guestId + ":" + flagName) mod 100`. Stable per shopper, independent per flag, no PII. A visitor without a guest id is treated as bucket 99 (last to get a feature).
+
+**Staged rollout per flag:** 10%, then 50%, then 100%, at least 7 days per stage, compared against the pre-launch baseline. The final report will mark each result as statistically solid or an early signal.
+
+---
+
+## 5. Order of work and why
+
+Ordered by (customer + purchase impact) ÷ effort. A1 is first by rule. M1 is second because without it nothing after can be shown to work.
+
+| # | Step | Effort | Why here |
+|---|---|---|---|
+| 1 | **A1** Golden query set + offline evaluator | M | The gate for every search change |
+| 2 | **M1** Measurement foundations (first half of A11) | M | Baseline must exist before behaviour changes; ships alone, changes nothing a shopper sees |
+| 3 | **A2** Hindi-script safe pipeline | M | Every Hindi-script query goes from nothing to results |
+| 4 | **A5a** Recall cascade core | S | About 15 lines fix three of the six measured failures |
+| 5 | **A4** Hinglish intent + vocabulary | M | Relations, occasions, budgets, age phrases: the words personas 2-4 actually type |
+| 6 | **B1** One `InfiniteProductGrid` + listings load continuously (B4 folded in) | L | The owner's "products stop" complaint; touches every listing visitor |
+| 7 | **A5b** Zero-result recovery + dead gift tiles fixed | S | No dead ends; three home tiles stop 404ing |
+| 8 | **A3a** Phonetic, short-word and phrase correction | M | `tedy ber` class; needs A1 to guard precision |
+| 9 | **C1** The card decides the purchase | M | Age, delivery line, honest rating and badges on every surface, before the feed multiplies card views |
+| 10 | **A10 / B2** Search results: continuous loading, removable intent chips, interpretation line | M | Reuses B1 |
+| 11 | **A8** Autocomplete upgrade | M | Fix the listbox defect first, then richer rows |
+| 12 | **B3** Home "Aapke liye" feed (API commit, then UI commit) | L | Largest build; needs B1, C1 and M1 |
+| 13 | **A9** Voice search | M | Needs A2; needs the microphone policy decision |
+| 14 | **A11b** Analytics loop | M | Dashboard metrics and the weekly zero-result list |
+| 15 | **A3b** Learn from shoppers' rewrites | M | Needs M1 data and a storage decision |
+| 16 | **A7** Ranking that learns | L | Needs weeks of M1 data to be honest |
+| 17 | **A6** Hybrid search experiment | L | Needs the Meilisearch upgrade decision |
+| 18 | **X1** Quick add-to-cart experiment | S | Behind its own flag, after C1; owner decision |
+
+---
+
+## 6. Steps: change brief + impact scorecard
+
+Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** performance. Any 🔴 would mean redesign before coding; none remain. Each 🟡 carries its mitigation.
+
+### A1. Golden query set + offline evaluator
+- **Problem:** search changes are judged by hand; the existing 133-query set is synthetic and has no saved baseline or diff.
+- **Hypothesis:** with a per-query diff against a saved baseline, no later step can regress a working query unnoticed.
+- **Options:** (a) extend the existing `scripts/search/relevance-eval.ts` (chosen: it already stubs analytics, enforces the `kjeval_` prefix and a read-only DB session); (b) a new harness against a hand-made fixture catalogue (rejected: would not reflect the real catalogue).
+- **Build:** `apps/api/test/search/golden-queries.json` (about 100 queries: the seed list, the 20 persona queries, the working list); expectation types `mustReturnCategory`, `mustContainTerm`, `mustCorrectTo`, `zeroWithRelated`, `mustNotContain`, `honestZero`; add MRR, auto-correction precision, `--compare` with exit 1 on any pass-to-fail; script `pnpm --filter @toy-ecom/api search:eval`; baseline saved to `apps/api/test/search/golden-baseline.json`.
+- **Risk:** the eval needs a Meilisearch and a catalogue, and Docker is not installed here. See decision D1.
+- **Scorecard:** C 🟢 guards real queries · P 🟢 indirect · U 🟢 none · F 🟢 offline only.
+- **Acceptance:** baseline saved before any change; working-list queries pinned; pure-text expectations also run in Vitest without services.
+- **Files:** `apps/api/scripts/search/relevance-eval.ts`, `relevance-queries.ts`, `apps/api/test/search/*`, `apps/api/package.json`.
+
+### M1. Measurement foundations
+- **Problem:** no session id anywhere; web searches carry no visitor key; every page render counts as a search; the daily table double-counts.
+- **Who:** every later decision. Without it, endless scroll on search would itself inflate "searches" and falsify before/after rates.
+- **Hypothesis:** one session id plus list attribution carried from list to product page to cart to order makes the north star and every search and feed metric computable.
+- **Options:** (a) extend first-party events through the existing `POST /v1/analytics/events/batch` (chosen: works without marketing consent, already built, unused by web); (b) rely on GA4 (rejected: consent-gated, near-empty since 30 Oct).
+- **Build:** per-tab `sessionId` (sessionStorage, 30 min idle); the search server render forwards guest and session ids and gets back a `searchId`; a search is counted only at offset 0, later pages become `search.page_loaded`; one writer for `search_analytics_daily`; new events `session.started`, `list.impression` (≥50% visible for ≥1 s, batched, flushed on idle and `pagehide`), `list.click`, `checkout.started`, `nav.back_restore`, `search.recovery_click`; `product.viewed` and `cart.item_added` gain `surface`, `listId`, `position`. No query text, URL, phone or email in any payload.
+- **Risk:** consent. Decision D6. If a table change turns out to be needed I stop and ask (no migration without approval).
+- **Scorecard:** C 🟢 invisible · P 🟢 makes purchase impact provable · U 🟢 none · F 🟡 one small batched beacon per page; mitigation: `sendBeacon`, at most one flush per 5 s, measured under 1 KB gz of JS.
+- **Acceptance:** SQL for north star, CTR@5, reformulation and scroll depth written and run on local test data; searches no longer double-counted; Vitest for batching and the offset-0 rule.
+- **Files:** `apps/web/lib/analytics/*`, `components/search/SearchResultsClickTracker.tsx`, `app/(shop)/(listing)/search/page.tsx`, `apps/api/src/modules/search/search.controller.ts`, `search.service.ts`, `engines/search-analytics.service.ts`, `modules/analytics/*`.
+
+### A2. Hindi-script safe text pipeline
+- **Problem:** any Devanagari query is destroyed before the engine sees it.
+- **Hypothesis:** keeping marks and mapping Hindi words onto catalogue words turns every Hindi-script toy query into results, and voice (A9) becomes possible.
+- **Options:** (a) reviewed Hindi-to-English toy dictionary (about 150 entries) plus a small rule-based transliteration table feeding the existing one-way terms (chosen); (b) index Hindi product names (rejected: no Hindi catalogue content exists); (c) a translation API per query (rejected: paid call in the shopper's path).
+- **Build:** NFC + `\p{M}` kept in `normalizeQuery` and `tokenize`; grapheme-safe length and slicing; Devanagari digits folded to ASCII; `text/hindi-lexicon.ts` and `text/devanagari-translit.ts`; fillers (`खिलौना`, `के लिए`, `वाली`); the response carries `understood: { from: "गाड़ी", as: "car" }` so the page can say "Showing results for **car** (गाड़ी)"; analytics stores the original text; dropdown bolding by grapheme (`Intl.Segmenter`).
+- **Risk:** a wrong dictionary entry sends shoppers to the wrong toys. Mitigation: every entry checked against the eval index; the interpretation line always shows what we understood with a way back.
+- **Scorecard:** C 🟢 persona 2 unblocked · P 🟢 zero results become results · U 🟢 shopper sees what was understood · F 🟢 two in-memory lookups, no network.
+- **Acceptance:** tests for `गाड़ी`, `खिलौना`, `गुड़िया`, `पिचकारी`, `remote वाली गाड़ी`, `५ साल`; the nine Hindi-script golden queries pass; works on the Postgres fallback because the rewrite happens before retrieval.
+- **Files:** `text/search-normalize.ts`, `text/query-plan.ts`, `text/search-intent.ts`, two new text files, `search-response.ts`, `apps/api/test/search-text.spec.ts`, `apps/web/components/search/overlay/SuggestionRows.tsx`, `SearchResultsParts.tsx`.
+
+### A5a. Recall cascade core
+- **Problem:** the relaxed pass drops the wrong word and ignores the correction.
+- **Hypothesis:** dropping the least informative word, on the corrected text, fixes `tedy ber`, `ladko ke liye bandook` and `bday return gift` without touching queries that already work.
+- **Options:** (a) Meilisearch `matchingStrategy: 'frequency'` (chosen; the gateway type and meilisearch-js 0.45 already accept it); (b) our own rule that drops tokens unknown to the catalogue vocabulary (used for the Postgres fallback, where `matchingStrategy` is not read at all).
+- **Build:** order becomes exact, confident correction, prefix last word, `frequency` on the corrected text, intent-only (age/budget filters with empty text), related categories. Relaxed results stay labelled.
+- **Risk / assumption:** that `frequency` drops zero-document terms first: verified on the eval index before merge. Two spec lines pin `'last'` and are updated on purpose.
+- **Scorecard:** C 🟢 · P 🟢 fewer dead ends · U 🟢 partial matches stay labelled · F 🟡 one extra engine call only on would-be-zero queries; mitigation: capped at 2 extra calls, P95 checked against 300 ms.
+- **Acceptance:** cascade-order unit test; golden eval up, zero regressions; fallback path test.
+- **Files:** `search.service.ts`, `engines/product-retrieval.service.ts`, `apps/api/test/search-engine.spec.ts`, `search-relevance.spec.ts`.
+
+### A4. Hinglish intent + vocabulary
+- **Problem:** `ladki`, `bhanji`, `bday`, `return gift`, `sasta`, `500 rs`, `dedh saal`, `newborn` are plain unknown words today.
+- **Hypothesis:** reading these as intent, not text, moves relaxed matches to clean ones and returns results for occasion and budget queries.
+- **Options for audience words:** (a) strip from the text match and keep as gift intent, no ranking change (chosen for now: **no product carries an audience tag**, so a boost would have nothing to act on); (b) infer audience from category (rejected: stereotyping); (c) add an audience dimension and tag products (owner decision D4; may need a migration).
+- **Build:** reviewed lists in the style of `curated-synonyms.ts`: audience and relation words (gift intent), occasions (`bday`, `janamdin`, rakhi, diwali, holi, christmas, children's day), "return gift" (default cap ₹300 from config, boost pack/set/combo words, use `occasion:` dimension slugs where products are tagged), budget words (`sasta`, `kam daam` sort price ascending; bare `500 rs`; `1,000` with a comma), age phrases (`dedh saal`, newborn, infant, toddler, teen); one-way terms also rewritten at query time so they work on the fallback. Every entry is checked against the catalogue; none may point at words that return nothing.
+- **Risk:** `5 year old girl` currently swallows `girl` silently: fixed here. Only 1 product is under ₹100, so `return gift under 100` gets an honest near-empty answer plus "under ₹200" and "under ₹300" chips.
+- **Scorecard:** C 🟢 personas 2-4 · P 🟢 · U 🟢 intent shown as chips · F 🟢 regex and set lookups.
+- **Acceptance:** intent parser tests per phrase; golden Hinglish block passes; no regression in the working list.
+- **Files:** `text/search-intent.ts`, `text/curated-synonyms.ts`, new `text/hinglish-intent.ts`, `text/query-plan.ts`, `search.constants.ts`, tests.
+
+### B1. One `InfiniteProductGrid`, and listings that keep loading
+- **Problem:** loading stops after 2 batches; three separate listing implementations; un-memoised card; unbounded snapshot.
+- **Who:** every visitor to a category, `/products`, brand, collection or age page.
+- **Hypothesis:** continuous loading raises products seen per session and listing-to-product-page clicks, with no speed loss if cards are memoised and long grids use `content-visibility`.
+- **Options:** (a) remove the cap in place (rejected: every card re-renders per batch, snapshot grows without bound); (b) one shared grid + `useInfiniteProducts` hook with the existing safeguards kept (chosen); (c) a "Load more" hybrid as Baymard prefers (not chosen: the owner asked for no wall; footer reach is handled below).
+- **Build, part 1 (foundation, own commit, before the cap comes off):** reserve the size of `cv-auto` sections and stop the footer jumping when a batch lands (measured CLS 1.06); card links prefetch on intent only, not on visibility (30+ prefetches measured during one scroll); measure tap latency again at 120 and 300 products.
+- **Build, part 2:** adapt each product once when its batch arrives; `React.memo` card with stable keys; `startTransition` for appends; prefetch about 1.5 screens early, never on Save-Data or 2g; error state with inline retry and exponential backoff; `?page=N` via `history.replaceState` as batches enter view; real `a rel="next"` links kept for crawlers and no-JS; snapshot capped at 300 minimal card records, quota-safe, key without `page`; `content-visibility: auto` + `contain-intrinsic-size` on rows past 120 cards, row virtualisation only if INP is still over 200 ms at 300 products; "Showing 1-96 of 312"; "Back to top" pill after 2 screens; `aria-live` "24 more toys loaded"; a "Skip product list" link so keyboard and screen-reader users reach the footer at once. Brand, collection and age pages become thin wrappers.
+- **Batch size:** stays equal to the server page size (40 on category pages, 24 on `/products`) so `?page=N` stays truthful and **no SEO behaviour changes**. Decision D3.
+- **Risks:** footer unreachable until the true end (catalogue is finite; plus the skip link and back-to-top); closing the search overlay calls `history.back()`, which the hook may read as a Back navigation (QA to confirm, fix if real).
+- **Scorecard:** C 🟢 · P 🟢 more products seen · U 🟡 footer reach, mitigated above · F 🟡 today's listing already misses INP (1.2 s taps at 120 products) and scroll CLS; part 1 must bring both inside budget before part 2 ships, proven by the 300-product test. If part 1 cannot get there, the cap stays and I come back to you.
+- **Acceptance:** Vitest for unlimited loading, de-dupe, error + backoff, Back-restore, URL sync; Playwright scrolls 10 batches with no tap and Back returns to the same card; INP ≤ 200 ms at 300 products on the throttled phone; CLS ≤ 0.05; extra JS measured.
+- **Files:** new `components/products/infinite/*` (hook, snapshot store, memo card row, grid, status footer; each under 500 lines), `hooks/use-load-more-products.ts`, `ProductListingLoadMore.tsx`, `ProductGrid.tsx`, `lib/plp-pagination.ts`, `components/discovery/DiscoveryProductSection.tsx`, brand and collection pages, tests.
+
+### A5b. Zero-result recovery, and the dead gift tiles
+- **Problem:** a zero result offers chips but no "did you mean", no counts, no gift finder; three home tiles 404.
+- **Hypothesis:** every zero or error state that leads somewhere buyable recovers part of otherwise lost sessions (measured by `search.recovery_click`).
+- **Options:** (a) extend the existing `ZeroResultRecovery` (chosen); (b) silently show popular products (rejected: the dishonest pattern seen on three large stores).
+- **Build:** "Kuch nahi mila" state with: did-you-mean, closest categories with counts, Shop by Age, Shop by Budget, trending, links to `/explore/gift-finder` and `/explore/assistant`. Tiles and nav entries for Birthday, Return Gifts and Festivals point at working destinations. Decision D7.
+- **Scorecard:** C 🟢 · P 🟢 · U 🟢 icon + text, 44 px targets · F 🟢 server-rendered, no new JS.
+- **Acceptance:** Playwright: zero-result page shows all recovery blocks; no home tile returns 404; `honestZero` golden queries still return zero.
+- **Files:** `app/(shop)/(listing)/search/page.tsx`, `components/search/SearchResultsParts.tsx`, `components/home/ShopByOccasion.tsx`, `lib/mega-menu-stations.ts`, `lib/mobile-station-nav.ts`.
+
+### A3a. Phonetic, short-word and phrase correction
+- **Problem:** sound-based misspellings of short words (`ber`, `tedy`, `remot`) fall between our corrector (4+ letters) and Meilisearch typo tolerance (5+).
+- **Hypothesis:** a Hinglish phonetic key plus phrase context corrects them with high precision.
+- **Options:** (a) phonetic key index over catalogue vocabulary with frequency, edit distance 1 for 3-4 letter tokens only when the key matches a frequent word, bigram context (chosen); (b) lower Meilisearch typo thresholds (rejected: `lego` matched `legs` last time).
+- **Build:** key rules (collapse doubles; aa→a, ee/ii→i, oo/uu→u; ph→f, w→v, z→j, ck→k; drop final h after a consonant; y↔i at word end); bigram table from product names so `tedy ber` becomes `teddy bear`; existing confidence model kept; identifiers, model numbers and brand names never corrected.
+- **Scorecard:** C 🟢 · P 🟢 · U 🟢 "Showing results for" kept · F 🟢 in-memory, built with the vocabulary.
+- **Acceptance:** `tedy ber` → `teddy bear`; brand and identifier tests; auto-correction precision on the eval not below baseline.
+- **Files:** `text/spell-corrector.ts`, new `text/phonetic-key.ts`, `engines/search-vocabulary.service.ts`, tests.
+
+### C1. The card decides the purchase
+- **Problem:** cards lack age and delivery, show ratings with any review count, and two labels are not backed by data.
+- **Hypothesis:** age and delivery on the card remove the two top gift-buyer doubts before the click, lifting list-to-product-page CTR and add-to-cart.
+- **Options:** (a) fix the adapter and render existing fields (chosen); (b) a new card (rejected: the current card was redesigned recently).
+- **Build:** age badge ("3-5 yrs"), dispatch/delivery line passed through the adapter, rating only above a minimum review count, 2-line title clamp, equal heights, mobile title not below 12 px, "Bestseller" only when backed by sales data, "Trending near you" reworded, `sizes` corrected for 5-column rails, skeletons matching per layout (search 3-column, list view). Only `mp-*` tokens. Visual QA loop with a fresh screenshot-only critique.
+- **Scorecard:** C 🟢 · P 🟢 · U 🟢 · F 🟡 slightly taller cards; mitigation: fixed line heights so CLS stays 0, checked at 360 px.
+- **Acceptance:** before/after screenshots at 390 and 1440 in `docs/plans/screens/`; jsdom tests for each field rule; CLS ≤ 0.05.
+- **Files:** `components/products/card/*`, `lib/product-view/adapters.ts`, `lib/image-utils.ts`, `components/cx/PersonalizedHomeRails.tsx`.
+
+### A10 / B2. Search results page
+- **Build:** the B1 grid on `/search` (page stays `noindex`, real `?page=N` links kept); removable intent chips ("Age 5 years ✕", "Under ₹500 ✕"); sticky filter/sort bar on mobile; interpretation line for typo, Hinglish and Hindi; click tracker reads the growing list; client batches never log a new search (M1).
+- **Options:** (a) client batches through the existing search API with the same `searchId` (chosen); (b) keep numbered pages (rejected: the owner's brief).
+- **Scorecard:** C 🟢 · P 🟢 · U 🟢 · F 🟡 full-skeleton flash on every filter change today; mitigation: keep previous results visible during the transition.
+- **Acceptance:** Playwright: `गाड़ी` returns cars with the interpretation line; chips remove and re-run; axe passes.
+- **Files:** `app/(shop)/(listing)/search/page.tsx`, `components/search/*`, `lib/search/search-url.ts`.
+
+### A8. Autocomplete upgrade
+- **Build:** first fix the empty-state items that sit in a listbox without option roles, and the tap targets under 44 px. Then: bold only the predicted part, one "in Category" row, product rows with thumbnail, price, MRP and % off, a "Search for '…'" row, deletable recents and trending when empty, prefetch of the highlighted product page, desktop and mobile sharing one input and one panel body, and a placeholder that names toys we actually stock. At most 8 rows at 390 px.
+- **Options:** (a) extend the shared hook and merge the duplicated markup (chosen); (b) rebuild the overlay (rejected).
+- **Scorecard:** C 🟢 · P 🟢 dropdown goes straight to a product · U 🟢 · F 🟡 prefetch cost; mitigation: only the highlighted row, never on Save-Data or 2g; server P95 ≤ 150 ms; never fires on 1 character.
+- **Acceptance:** typing `tedy` shows teddy suggestions; 20 characters typed fast with no dropped keystroke; combobox ARIA kept; axe passes.
+- **Files:** `hooks/use-search-suggestions.ts`, `components/layout/HeaderSearchInline.tsx`, `components/search/overlay/*`, `lib/search/*`, `engines/search-autocomplete.service.ts`.
+
+### B3. Home "Aapke liye" feed
+- **Problem:** home ends at testimonials; a browsing shopper has nowhere to go.
+- **Hypothesis:** an endless, relevant grid after the existing sections raises products seen per session and home-to-product-page clicks without touching home LCP.
+- **Options for the API:** (a) `GET /v1/feed/home?cursor=&limit=24` that builds one ranked id list per segment and serves slices (chosen: stable order, one hydrate query per page); (b) page through existing recommendation blocks (rejected: 24-item cap, no paging, one impression row written per product per fetch).
+- **Build (API commit):** opaque validated cursor (version, seed, position); blend weights in config (affinity about 40%, trending 25%, new 15%, deals 10%, exploration 10%); diversity (at most 2 in a row from one subcategory, 3 per 12 from one category), in-stock first; products already in the rails above are demoted server-side, so no ids travel in the URL; card fields only; in-process cache in front of Redis; all params clamped. **Build (UI commit):** client-only, starts loading one screen early, the B1 grid at 2 / 4-5 columns, discovery tiles every 12-16 products in exactly one card slot (Shop by Age, budget, seasonal occasion, recently viewed, category), warm end card "Aapne sab dekh liya!", then the footer; impressions, clicks with position and add-to-cart tagged `home_feed`.
+- **Risks:** Redis was measured at about 240 ms from the API in September, so a Redis-only cache would break the 120 ms budget: hence the in-process layer. Personalisation consent defaults to on and the banner never sets it: decision D6. "Just for you" is only claimed when the affinity slice is actually personal; otherwise the heading is "Popular toys".
+- **Scorecard:** C 🟢 · P 🟡 could distract from the sections above; mitigation: placed last, trust and age/budget tiles inside it, guardrail on checkout start · U 🟡 footer reach; mitigation: skip link, back-to-top, finite catalogue · F 🟡 mitigated by client-only mount, exact-shape skeletons, `EXPLAIN ANALYZE` on every new query.
+- **Acceptance:** cursor stability, de-dupe and diversity unit tests; feed P95 ≤ 120 ms; home LCP and CLS unchanged with the flag on; Playwright loads 5 batches and reaches the footer.
+- **Files:** new `apps/api/src/modules/cx/feed/*`, `cx.controller.ts`, `cx.module.ts`, `packages/types`, new `apps/web/components/home/feed/*`, `app/(shop)/page.tsx`, `lib/api.ts`.
+
+### A9. Voice search
+- **Build:** mic button in both inputs, hidden unless `SpeechRecognition` exists; `hi-IN` first, `en-IN` option; dynamically imported listening sheet with live transcript ("Boliye, kya dhoondh rahe hain?"); transcript goes through the normal pipeline; we never record or upload audio ourselves.
+- **Options:** (a) the browser's Web Speech API (chosen: free, no audio handled by us); (b) a paid speech API (rejected: cost, and audio would pass through our servers).
+- **Needs owner approval (D5):** `Permissions-Policy` must change from `microphone=()` to `microphone=(self)`, and in Chrome the browser itself sends audio to Google for recognition, which the sheet will say in one line.
+- **Scorecard:** C 🟢 persona 2 · P 🟢 · U 🟢 · F 🟢 sheet loaded on demand, 0 KB until tapped.
+- **Acceptance:** button hidden when unsupported (Playwright); a Hindi transcript returns results (A2); focus and screen-reader announcements correct.
+- **Files:** new `components/search/voice/*`, `HeaderSearchInline.tsx`, `overlay/SearchInput.tsx`, `next.config.ts`.
+
+### A11b, A3b, A7, A6, X1 (later steps; each gets its full brief and scorecard in the decision log before work starts)
+- **A11b Analytics loop:** zero-result rate, reformulation, CTR@5, search-to-cart/order, P50/P95 in the existing admin search dashboard; weekly "top zero-result queries" BullMQ job.
+- **A3b Learned rewrites:** query A (zero or no click) then B within 60 s with a click or add-to-cart becomes a candidate; shown in the admin synonyms screen; auto-apply only after 5 distinct sessions agree, never to a zero-result target. **Needs storage: I will ask before any migration.**
+- **A7 Ranking that learns:** time-decayed search-to-purchase signal into `popularityScore` at index time; per-query click boosts with Bayesian smoothing for queries with 20+ searches; soft boost from recently viewed categories and age band (no PII). Needs weeks of M1 data; needs a reindex.
+- **A6 Hybrid search:** upgrade plan to Meilisearch 1.13+, multilingual embedder options and cost per 1k products and per 1k queries, eval at `semanticRatio` 0.2 / 0.35 / 0.5; recommend shipping only if success@5 improves by 5 points without hurting exact matches. **Ask before upgrading.**
+- **A5c LLM rewrite:** zero-result queries only, 800 ms timeout, existing `modules/ai` client, Redis cache, logged for approval. Built behind `SEARCH_LLM_REWRITE=off`. **Ask before enabling.**
+- **X1 Quick add:** on cards for products without variants only, behind its own flag, measured on add-to-cart and returns. **Owner decision.**
+
+---
+
+## 7. Performance budgets (kj-performance-engineer has veto)
+
+| Metric (mobile, 4G throttle, 4x CPU) | Budget |
+|---|---|
+| LCP, home and listing | ≤ 2.5 s |
+| CLS | ≤ 0.05 |
+| INP after scrolling 300 products | ≤ 200 ms |
+| Extra JS for all these features | ≤ 15 KB gzipped |
+| Search API P95 / Autocomplete P95 / Feed API P95 | ≤ 300 ms / ≤ 150 ms / ≤ 120 ms |
+
+**Honest starting point:** the baseline in section 1.3 is already outside the LCP, scroll-CLS and INP budgets. For the surfaces this project changes (listings, search, the new feed, the dropdown) the budgets above are the bar. For home LCP, which these features do not touch, the rule is "no worse than baseline" unless the owner widens the scope (D9).
+
+Every step records a throttled-phone measurement before and after in the decision log. Method: Playwright with Chrome and CDP throttling (local Lighthouse is broken on this machine), A/B on the same connection, interleaved.
+
+---
+
+## 8. Test plan
+
+- **API (Vitest):** normalise/tokenise with Devanagari; transliteration and dictionary; phonetic corrector (including never correcting brands or identifiers); Hinglish intent; cascade order; feed cursor stability, de-dupe, diversity; input validation and clamping on every new parameter.
+- **Golden eval:** before/after table per step and in the final report.
+- **Web (Vitest + jsdom):** unlimited loading, de-dupe, error + backoff, Back-restore, URL `page` sync, snapshot cap and quota error, event batching.
+- **Playwright (mobile + desktop):** `tedy` suggestions; `गाड़ी` returns cars; zero-result recovery; a listing scrolls 10 batches with no tap; Back returns to the same product; home feed loads 5 batches; footer reachable; voice button hidden when unsupported; axe spec; visual snapshots updated on purpose.
+- **Build gates:** `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Known unrelated failures are listed, not hidden: `auth-transport.spec.ts` (2 tests), and the local web build fails at `/feed/google-merchant.xml` without a running API.
+- **Final adversarial review:** a fresh agent reviews the whole diff against this file.
+
+---
+
+## 9. Production steps (for the owner; nothing here is done by me)
+
+1. Deploy the API first, then the storefront (the storefront tolerates the old API).
+2. Set flags on the API service and worker; leave every flag `off`. Confirm `/v1/health` shows the new commit.
+3. Search settings re-apply happens at API boot (`configureAllIndexes`). A full reindex through the existing zero-downtime `rebuildProducts` is needed only when the index document changes (A7), not for A2-A5.
+4. Turn on in this order, each at 10%, then 50%, then 100%: `SEARCH_HINGLISH_V2`, `PLP_CONTINUOUS_SCROLL`, `HOME_FEED_ENABLED`. `SEARCH_LLM_REWRITE` and `SEARCH_HYBRID` stay off.
+5. Exact variable names and values will be written here as each step lands.
+
+---
+
+## 10. Decisions needed from the owner
+
+| # | Decision | Recommendation |
+|---|---|---|
+| D1 | Where the golden eval runs. Docker is not installed here. (a) Local Meilisearch binary seeded from the public catalogue API: no production contact, but no keywords or hidden keywords, so recall is under-reported. (b) The October method: read-only production DB session plus a `kjeval_` index on the production Meilisearch: faithful, touches production infrastructure. (c) You install Docker Desktop. | (a) for day-to-day work, plus one approved (b) run before and after for the true numbers |
+| D2 | Run the baseline SQL on production and send the results | Yes, before M1 ships |
+| D3 | Listing batch size: keep the current server page sizes (40 on categories) or move to 24 everywhere | Keep: moving changes what each `?page=N` contains, which is an SEO change |
+| D4 | Audience words (`ladki`, `beta`…): strip them and treat as gift intent now; add real audience tags to products later | Strip now; tagging is a catalogue decision and may need a migration |
+| D5 | Voice: allow `microphone=(self)` in the storefront's Permissions-Policy; accept that Chrome sends audio to Google | Yes, with one line of disclosure in the listening sheet |
+| D6 | Consent: first-party session events without marketing consent; personalised feed slice only with consent | Session id only without consent; personal slice only with consent, otherwise popular toys |
+| D7 | Where Birthday, Return Gifts and Festivals tiles should lead | Rule-based collections if you want landing pages; otherwise intent searches |
+| D9 | Home LCP measured at 13.5 s on a throttled phone (hero image; upper bound). Fix it inside this project, or keep this project to "no worse" and handle it in the separate performance work | Keep it separate; this project fixes listing and search CLS and INP, which it directly touches |
+| D8 | Later, each asked again at its step: Meilisearch upgrade (A6), LLM rewrite (A5c), storage for learned rewrites (A3b), quick add (X1) | Decide at the step |
+
+---
+
+## 11. Risks
+
+- **Small traffic.** Order-level effects will not be statistically solid for weeks. We report volume metrics first and say which results are early signals.
+- **Two unverified facts about production search:** the Meilisearch version (notes from October say 1.9, the brief says 1.11; `frequency` needs 1.9+, so both work) and whether any CDN caches `/v1/search` (which would hide searches from analytics). Both are checked in A1/M1.
+- **Hinglish share is an assumption** until M1 and A2 let us measure it.
+- **Return-gift stock is thin** (1 product under ₹100). Search can be honest about it but cannot fix assortment.
+- **Shared worktree hazards.** The main checkout is 29 commits behind and has about 99 unrelated uncommitted changes, so all work happens in this worktree.
+
+---
+
+## 12. Decision log
+
+| Date | Decision | Why | Evidence |
+|---|---|---|---|
+| 25 Nov | Branch cut from deployed `origin/main` in its own worktree, not in the main checkout | Main checkout is stale and dirty | `git rev-list` 0/29, 99 changed paths |
+| 25 Nov | Search failures reproduced on local code, not on live `/v1/search` | Every live search writes production analytics; no skip flag exists | `search.service.ts:96,105`; local run of the text pipeline |
+| 25 Nov | Team created as six read-only agents; web-research tools added for the researcher, analyst and designer | Competitor and published-research evidence needs read-only web access | `.claude/agents/kj-team/` |
+| 25 Nov | M1 added as step 2 | The north star has no denominator today; endless scroll on search would inflate search counts | kj-conversion-analyst report |
+| 25 Nov | Audience boost deferred; strip-only for now | No product carries an audience field | `product-document.builder.ts:28-66` |
+| 25 Nov | Batch size kept equal to server page size | Avoids an SEO change | `CategoryPageView.tsx:24`, `products/page.tsx:16` |
+| 26 Nov | B1 split in two: layout-shift and prefetch fixes first, cap removal second | Baseline misses scroll CLS (0.43 home, 1.06 listing) and INP (1.2 s taps); performance engineer's veto condition | kj-performance-engineer baseline, `docs/plans/screens/baseline/` |
+| 25 Nov | Feed excludes rail products by server-side demotion, not an `exclude` URL parameter | Keeps responses cacheable and ids out of URLs | design review |
