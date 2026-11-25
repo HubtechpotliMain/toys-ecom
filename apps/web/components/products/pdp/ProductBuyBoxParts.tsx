@@ -50,7 +50,7 @@ export function ProductTitle({ name }: { name: string }) {
           !expanded && 'line-clamp-3 md:line-clamp-none',
         )}
       >
-        {name}
+        <TitleText name={name} />
       </h1>
       {(clamped || expanded) && (
         <button
@@ -63,6 +63,28 @@ export function ProductTitle({ name }: { name: string }) {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * 139 product names use " | " as a separator ("Classroom Corner Playset for
+ * Girls | Teacher Doll & School Desk"). In the semibold title face the bar is
+ * a cap-height stroke, indistinguishable from a capital I — it read as "Girls
+ * I Teacher". The character is kept (the H1 text and what crawlers read are
+ * unchanged); it is only drawn light and thin so it reads as a divider.
+ */
+function TitleText({ name }: { name: string }) {
+  const parts = name.split(' | ');
+  if (parts.length === 1) return <>{name}</>;
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 ? <span className="font-light text-surface-ink/40"> | </span> : null}
+          {part}
+        </span>
+      ))}
+    </>
   );
 }
 

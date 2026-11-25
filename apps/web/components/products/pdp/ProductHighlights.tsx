@@ -30,19 +30,22 @@ export function ProductHighlights({ items }: ProductHighlightsProps) {
         Highlights
       </h2>
       <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-        {items.map((item) => (
-          <li key={item.title} className="flex gap-2.5">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-forest-600" strokeWidth={2.5} aria-hidden />
-            <span className="min-w-0">
-              <span className="text-sm font-medium leading-snug text-surface-ink">{item.title}</span>
-              {item.description ? (
-                <span className="block text-sm leading-relaxed text-surface-ink-muted">
-                  {item.description}
-                </span>
-              ) : null}
-            </span>
-          </li>
-        ))}
+        {items.map((item) => {
+          // Most highlights arrive as one string, "Short point – explanation",
+          // with no separate description. Split it the same way, so the short
+          // point scans in semibold and the explanation reads quieter.
+          const [lead, ...rest] = item.description ? [item.title] : item.title.split(' – ');
+          const detail = item.description ?? (rest.length ? rest.join(' – ') : null);
+          return (
+            <li key={item.title} className="flex gap-2.5 text-sm leading-relaxed">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-forest-600" strokeWidth={2.5} aria-hidden />
+              <span className="min-w-0">
+                <span className="font-semibold text-surface-ink">{lead}</span>
+                {detail ? <span className="text-surface-ink-muted"> – {detail}</span> : null}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

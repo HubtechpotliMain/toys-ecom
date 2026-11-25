@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ShoppingCart } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@repo/ui/button';
 import type { PDPView } from '@repo/types';
 import { useCart } from '@/hooks/use-cart';
@@ -153,7 +153,7 @@ export function ProductStickyBar({ product, selectedVariantId, quantity }: Produ
               <Button
                 asChild
                 variant="outline"
-                className="h-12 min-w-0 flex-1 rounded-lg border-2 border-forest-600 bg-white px-2 font-bold text-forest-600"
+                className="h-12 min-w-0 flex-1 rounded-lg border-2 border-forest-600 bg-white px-2 text-sm font-bold text-forest-600"
               >
                 <Link href="/cart">
                   <span className="truncate">Go to cart</span>
@@ -161,18 +161,19 @@ export function ProductStickyBar({ product, selectedVariantId, quantity }: Produ
                 </Link>
               </Button>
             ) : (
+              // No cart icon here: beside the price on a 360px phone the icon
+              // pushed the label to "Add to …". The words are the affordance.
               <Button
                 variant="outline"
-                className="h-12 min-w-0 flex-1 rounded-lg border-2 border-surface-ink bg-white px-2 font-bold text-surface-ink"
+                className="h-12 min-w-0 flex-1 rounded-lg border-2 border-surface-ink bg-white px-2 text-sm font-bold text-surface-ink"
                 onClick={handleAdd}
                 disabled={isAdding}
               >
-                <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden />
                 <span className="truncate">{isAdding ? 'Adding…' : 'Add to Cart'}</span>
               </Button>
             )}
             <Button
-              className="h-12 min-w-0 flex-1 rounded-lg border-transparent bg-spark-500 px-2 font-bold text-surface-ink hover:bg-spark-400"
+              className="h-12 min-w-0 flex-1 rounded-lg border-transparent bg-spark-500 px-2 text-sm font-bold text-surface-ink hover:bg-spark-400"
               onClick={handleBuyNow}
             >
               <span className="truncate">Buy Now</span>

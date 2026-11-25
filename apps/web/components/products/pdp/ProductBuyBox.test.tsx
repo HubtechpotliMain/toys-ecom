@@ -139,6 +139,15 @@ describe('ProductBuyBox', () => {
     expect(text()).toContain('Age 3–5 Years');
   });
 
+  it('keeps a " | " title byte-for-byte in the H1 while drawing the bar as a light divider', () => {
+    const v = variant();
+    const name = 'Classroom Corner Playset for Girls | Teacher Doll & School Desk';
+    render(<ProductBuyBox product={product(v, name)} selection={selection(v)} quantity={1} onQuantityChange={vi.fn()} />);
+    const h1 = container!.querySelector('h1')!;
+    expect(h1.textContent).toBe(name);
+    expect(h1.querySelector('.font-light')?.textContent).toBe(' | ');
+  });
+
   it('states a real low-stock count without invented urgency', () => {
     const v = variant({ quantity: 2, lowStock: true });
     render(<ProductBuyBox product={product(v)} selection={selection(v)} quantity={1} onQuantityChange={vi.fn()} />);
