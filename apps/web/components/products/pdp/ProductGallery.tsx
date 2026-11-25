@@ -383,8 +383,8 @@ export function ProductGallery({
 
         {/* Mobile pagination dots — the only position indicator on phones. A
             "1/4" pill on the photo used to repeat exactly what the dots say,
-            over the product. Each dot sits in a 24px-tall button so it can be
-            tapped; the visible mark stays small. The active dot is ink, not
+            over the product. Each dot sits in a 24×24px button (the WCAG 2.5.8
+            minimum) so it can be tapped; the visible mark stays small. The active dot is ink, not
             yellow: on white, yellow is too faint to read as "you are here". */}
         {hasMany && (
           <div className="flex justify-center md:hidden" role="tablist" aria-label="Product images">
@@ -396,7 +396,7 @@ export function ProductGallery({
                 aria-selected={activeIndex === i}
                 aria-label={`Show image ${i + 1} of ${count}`}
                 onClick={() => setActiveId(slide.id)}
-                className="grid h-6 min-w-5 shrink-0 place-items-center px-1"
+                className="grid h-6 min-w-6 shrink-0 place-items-center"
               >
                 <span
                   aria-hidden

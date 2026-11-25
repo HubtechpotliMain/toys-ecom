@@ -35,7 +35,11 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary',
         className,
       )}
-      aria-label={currentQuery ? `Search: ${currentQuery}. Edit search` : 'Search toys, brands, characters & more'}
+      // With no query the visible label is the accessible name. A different
+      // aria-label ("Search toys, brands…" under a visible "Search toys,
+      // LEGO…") failed WCAG 2.5.3: a voice-control user saying what they see
+      // could not activate the button.
+      aria-label={currentQuery ? `Search: ${currentQuery}. Edit search` : undefined}
     >
       <Search className="ml-4 h-[18px] w-[18px] shrink-0 text-mp-text-tertiary" aria-hidden />
       {/* The empty-state label uses secondary, not tertiary: it is a real label
