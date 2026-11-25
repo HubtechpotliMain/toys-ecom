@@ -1,0 +1,55 @@
+{
+  "base": "https://www.khilonajunction.com",
+  "at": "2026-11-24T15:33:58.478Z",
+  "runs": 2,
+  "results": [
+    {
+      "path": "/",
+      "profile": "mobile",
+      "runs": 2,
+      "ttfb": 1095,
+      "fcp": 2572,
+      "lcp": 10812,
+      "cls": 0,
+      "tbt": 3167,
+      "totalKB": 1337,
+      "jsKB": 491,
+      "imgKB": 417,
+      "requests": 125,
+      "apiCalls": 6,
+      "apiPeakConcurrency": 2,
+      "apiBeforeLcp": 6,
+      "domNodes": 3267,
+      "htmlKB": 459,
+      "brokenImages": 0,
+      "lcpEl": "img.absolute.inset-0",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795084986866-Where_Every_Toy_Brings_a_Smile__2_.webp",
+      "status": 200,
+      "apiUrls": [
+        "7234ms 200 /api/proxy/cart",
+        "7276ms 200 /api/proxy/wishlist",
+        "8784ms 200 /api/proxy/cx/homepage",
+        "9458ms 404 /api/proxy/cx/recommendations/batch?items=trending%3A8%2Cnew_arrivals%3A8",
+        "9726ms 200 /api/proxy/cx/recommendations?strategy=trending&limit=8",
+        "9732ms 200 /api/proxy/cx/recommendations?strategy=new_arrivals&limit=8"
+      ],
+      "failedRequests": [
+        "404 https://www.khilonajunction.com/api/proxy/cx/recommendations/batch?items=trending%3A8%2Cnew_arrivals%3A8"
+      ],
+      "samples": [
+        {
+          "ttfb": 1095,
+          "lcp": 6300,
+          "cls": 0,
+          "tbt": 3056
+        },
+        {
+          "ttfb": 528,
+          "lcp": 10812,
+          "cls": 0,
+          "tbt": 3167
+        }
+      ]
+    }
+  ]
+}

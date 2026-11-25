@@ -1,0 +1,152 @@
+{
+  "base": "https://www.khilonajunction.com",
+  "at": "2026-11-24T15:32:58.518Z",
+  "runs": 3,
+  "results": [
+    {
+      "path": "/categories/diecast",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 1301,
+      "fcp": 2708,
+      "lcp": 5592,
+      "cls": 0.007,
+      "tbt": 3166,
+      "totalKB": 1806,
+      "jsKB": 452,
+      "imgKB": 947,
+      "requests": 101,
+      "apiCalls": 2,
+      "apiPeakConcurrency": 2,
+      "apiBeforeLcp": 0,
+      "domNodes": 2336,
+      "htmlKB": 337,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/variants/cfa7640e-448f-4e83-be87-4b409348c689/medium-9b543ecae20e.jpeg",
+      "status": 200,
+      "apiUrls": [
+        "8831ms 200 /api/proxy/cart",
+        "8870ms 200 /api/proxy/wishlist"
+      ],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 2582,
+          "lcp": 7512,
+          "cls": 0.007,
+          "tbt": 2185
+        },
+        {
+          "ttfb": 1301,
+          "lcp": 3848,
+          "cls": 0.007,
+          "tbt": 3166
+        },
+        {
+          "ttfb": 865,
+          "lcp": 5592,
+          "cls": 0.007,
+          "tbt": 3373
+        }
+      ]
+    },
+    {
+      "path": "/products/racing-gear-car-toy-for-kids-light-and-music",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 1590,
+      "fcp": 2844,
+      "lcp": 4220,
+      "cls": 0,
+      "tbt": 2706,
+      "totalKB": 1011,
+      "jsKB": 497,
+      "imgKB": 269,
+      "requests": 79,
+      "apiCalls": 3,
+      "apiPeakConcurrency": 3,
+      "apiBeforeLcp": 0,
+      "domNodes": 1008,
+      "htmlKB": 228,
+      "brokenImages": 0,
+      "lcpEl": "img.object-contain.transition-transform",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/variants/22f5b56f-0306-46e7-9e59-781b08836045/webp-c9c5d1e966d6.webp",
+      "status": 200,
+      "apiUrls": [
+        "7843ms 200 /api/proxy/cart",
+        "7890ms 200 /api/proxy/wishlist",
+        "7906ms 204 /api/proxy/products/racing-gear-car-toy-for-kids-light-and-music/view"
+      ],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1590,
+          "lcp": 4220,
+          "cls": 0,
+          "tbt": 2848
+        },
+        {
+          "ttfb": 1769,
+          "lcp": 6792,
+          "cls": 0,
+          "tbt": 2706
+        },
+        {
+          "ttfb": 1030,
+          "lcp": 3660,
+          "cls": 0,
+          "tbt": 2286
+        }
+      ]
+    },
+    {
+      "path": "/brands",
+      "profile": "mobile",
+      "runs": 3,
+      "ttfb": 1679,
+      "fcp": 3472,
+      "lcp": 8468,
+      "cls": 0,
+      "tbt": 1427,
+      "totalKB": 853,
+      "jsKB": 475,
+      "imgKB": 50,
+      "requests": 85,
+      "apiCalls": 2,
+      "apiPeakConcurrency": 2,
+      "apiBeforeLcp": 2,
+      "domNodes": 791,
+      "htmlKB": 169,
+      "brokenImages": 0,
+      "lcpEl": "p.text-xs.text-stone-700",
+      "lcpUrl": "",
+      "status": 200,
+      "apiUrls": [
+        "5865ms 200 /api/proxy/cart",
+        "5904ms 200 /api/proxy/wishlist"
+      ],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1679,
+          "lcp": 8468,
+          "cls": 0,
+          "tbt": 1285
+        },
+        {
+          "ttfb": 893,
+          "lcp": 8260,
+          "cls": 0,
+          "tbt": 1699
+        },
+        {
+          "ttfb": 2252,
+          "lcp": 8652,
+          "cls": 0,
+          "tbt": 1427
+        }
+      ]
+    }
+  ]
+}

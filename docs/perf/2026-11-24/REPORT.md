@@ -185,3 +185,24 @@ product page the five recommendation rails become one request: expected 10 → 6
   `node scripts/perf/measure.mjs --assert / /categories/diecast`.
 - Rollback: Workers dashboard → khilona-web → Deployments → roll back; Railway → API → previous deployment →
   Redeploy. No schema or data change, so rollback is instant and lossless.
+
+## 10. Live after deploy (25 Nov 2026)
+
+`daa9f538` is on `main` in both repositories. The storefront and admin went live on Workers on 24 Nov at
+15:18Z. The Railway API deploy stalled until the owner redeployed it. It is now live:
+`/content/age-groups` returns `imageUrlVariants` for 7 of 7 groups, `/homepage/categories` returns
+`imageVariants` for 11 tiles, and `/cx/recommendations/batch` returns 200.
+
+Live mobile measurements taken after the storefront deploy, before the API was live
+(`after-live-*.json`, same script and throttling as the baseline):
+
+| Page | Before (live, 24 Nov) | After (live) |
+|---|---|---|
+| `/categories/diecast` | images 7.0 MB, TBT 12.5 s | images 0.95 MB, TBT 3.2 s |
+| `/products/…` | LCP 6.9 s, images 656 KB | LCP 4.2 s, images 269 KB |
+| `/` (homepage) | never finished loading in 90 s; up to 31 API requests in flight | loads; at most 2 API requests in flight |
+
+Media domain: `media.khilonajunction.com` is connected to `toy-ecom-media`. Files are byte-identical to
+`r2.dev` (8 of 8 sampled), `cf-cache-status: HIT`, `Cache-Control: public, max-age=31536000, immutable`,
+404 for missing keys. `NEXT_PUBLIC_MEDIA_ORIGIN=https://media.khilonajunction.com` must be a Workers *build*
+variable on `khilona-web`; it takes effect on the next build.

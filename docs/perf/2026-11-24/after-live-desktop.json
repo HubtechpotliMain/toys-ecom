@@ -1,0 +1,97 @@
+{
+  "base": "https://www.khilonajunction.com",
+  "at": "2026-11-24T15:37:03.978Z",
+  "runs": 2,
+  "results": [
+    {
+      "path": "/",
+      "profile": "desktop",
+      "runs": 2,
+      "ttfb": 2202,
+      "fcp": 16952,
+      "lcp": 20792,
+      "cls": 0,
+      "tbt": 39,
+      "totalKB": 22841,
+      "jsKB": 410,
+      "imgKB": 22230,
+      "requests": 106,
+      "apiCalls": 6,
+      "apiPeakConcurrency": 2,
+      "apiBeforeLcp": 0,
+      "domNodes": 2677,
+      "htmlKB": 459,
+      "brokenImages": 1,
+      "lcpEl": "img.absolute.inset-0",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/uploads/1795084925668-Where_Every_Toy_Brings_a_Smile__1_.webp",
+      "status": 200,
+      "apiUrls": [
+        "75104ms 200 /api/proxy/cart",
+        "75109ms 200 /api/proxy/wishlist",
+        "77425ms 200 /api/proxy/cx/homepage",
+        "78312ms 404 /api/proxy/cx/recommendations/batch?items=trending%3A8%2Cnew_arrivals%3A8",
+        "78828ms 200 /api/proxy/cx/recommendations?strategy=trending&limit=8",
+        "78828ms 200 /api/proxy/cx/recommendations?strategy=new_arrivals&limit=8"
+      ],
+      "failedRequests": [
+        "404 https://www.khilonajunction.com/api/proxy/cx/recommendations/batch?items=trending%3A8%2Cnew_arrivals%3A8"
+      ],
+      "samples": [
+        {
+          "ttfb": 1676,
+          "lcp": 20792,
+          "cls": 0,
+          "tbt": 39
+        },
+        {
+          "ttfb": 2202,
+          "lcp": 5828,
+          "cls": 0,
+          "tbt": 11
+        }
+      ]
+    },
+    {
+      "path": "/categories/diecast",
+      "profile": "desktop",
+      "runs": 2,
+      "ttfb": 5297,
+      "fcp": 8316,
+      "lcp": 10524,
+      "cls": 0.005,
+      "tbt": 87,
+      "totalKB": 2137,
+      "jsKB": 353,
+      "imgKB": 1623,
+      "requests": 82,
+      "apiCalls": 2,
+      "apiPeakConcurrency": 2,
+      "apiBeforeLcp": 0,
+      "domNodes": 2320,
+      "htmlKB": 337,
+      "brokenImages": 0,
+      "lcpEl": "img.product-card_image__p3NkX",
+      "lcpUrl": "https://pub-464047ea22fc4a1fa55c05f30301a867.r2.dev/variants/cfa7640e-448f-4e83-be87-4b409348c689/medium-9b543ecae20e.jpeg",
+      "status": 200,
+      "apiUrls": [
+        "18813ms 200 /api/proxy/cart",
+        "18817ms 200 /api/proxy/wishlist"
+      ],
+      "failedRequests": [],
+      "samples": [
+        {
+          "ttfb": 1975,
+          "lcp": 4796,
+          "cls": 0.005,
+          "tbt": 18
+        },
+        {
+          "ttfb": 5297,
+          "lcp": 10524,
+          "cls": 0.005,
+          "tbt": 87
+        }
+      ]
+    }
+  ]
+}
