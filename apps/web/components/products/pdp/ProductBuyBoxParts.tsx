@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -76,13 +76,16 @@ export function ProductTitle({ name }: { name: string }) {
 function TitleText({ name }: { name: string }) {
   const parts = name.split(' | ');
   if (parts.length === 1) return <>{name}</>;
+  // Parts stay plain text nodes; only the tiny separator is an element. When
+  // each part was its own <span>, the web-font swap re-wrapped the second part
+  // and Lighthouse counted that whole box as a layout shift (CLS 0.02).
   return (
     <>
       {parts.map((part, i) => (
-        <span key={i}>
+        <Fragment key={i}>
           {i > 0 ? <span className="font-light text-surface-ink/40"> | </span> : null}
           {part}
-        </span>
+        </Fragment>
       ))}
     </>
   );
