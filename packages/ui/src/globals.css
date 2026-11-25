@@ -86,7 +86,10 @@
     --surface-snow: 0 0% 100%;
     --surface-mist: 40 25% 94%; /* #F5F1E8 */
     --surface-ink: 220 39% 11%; /* #111827 */
-    --surface-ink-muted: 220 9% 46%; /* #6B7280 */
+    /* #646A78. Was 46% (#6B7280): 4.48:1 on the cream page, so every grey
+       label on cream — breadcrumbs, MRP, tabs, policy text — failed AA by a
+       hair. 43% is 5.0:1 on cream and 4.8:1 on mist; visually the same grey. */
+    --surface-ink-muted: 220 9% 43%;
 
     /* Rich-text (CMS body) link colour. Deliberately not --primary: primary is
        the spark orange used for buttons, and an orange inline link is not

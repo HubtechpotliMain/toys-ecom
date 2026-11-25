@@ -41,7 +41,9 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
       {currentQuery ? (
         <span className="truncate px-3 text-mp-lg text-mp-text-primary">{currentQuery}</span>
       ) : (
-        <span className="truncate px-3 text-mp-lg text-mp-text-tertiary">{SEARCH_INPUT_PLACEHOLDER}</span>
+        {/* Secondary, not tertiary: this is a real label on a button, not an
+            input placeholder, and tertiary (muted at 75%) was 3:1 on white. */}
+        <span className="truncate px-3 text-mp-lg text-mp-text-secondary">{SEARCH_INPUT_PLACEHOLDER}</span>
       )}
     </button>
   );
