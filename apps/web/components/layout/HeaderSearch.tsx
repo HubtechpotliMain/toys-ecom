@@ -38,11 +38,12 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
       aria-label={currentQuery ? `Search: ${currentQuery}. Edit search` : 'Search toys, brands, characters & more'}
     >
       <Search className="ml-4 h-[18px] w-[18px] shrink-0 text-mp-text-tertiary" aria-hidden />
+      {/* The empty-state label uses secondary, not tertiary: it is a real label
+          on a button, not an input placeholder, and tertiary (muted at 75%)
+          was 3:1 on white. */}
       {currentQuery ? (
         <span className="truncate px-3 text-mp-lg text-mp-text-primary">{currentQuery}</span>
       ) : (
-        {/* Secondary, not tertiary: this is a real label on a button, not an
-            input placeholder, and tertiary (muted at 75%) was 3:1 on white. */}
         <span className="truncate px-3 text-mp-lg text-mp-text-secondary">{SEARCH_INPUT_PLACEHOLDER}</span>
       )}
     </button>
