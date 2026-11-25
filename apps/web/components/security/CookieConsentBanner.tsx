@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
 import { OPEN_CONSENT_EVENT, readConsent, saveConsent } from '@/lib/analytics/consent';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
@@ -26,6 +28,19 @@ async function postConsent(type: string, granted: boolean, guestId?: string) {
   }
 }
 
+/**
+ * Where the notice sits above the fixed bottom chrome.
+ *
+ * Most routes: on top of the bottom nav (3.5rem). Product pages below md have
+ * no nav — the purchase bar (≈4.25rem, z-sticky) sits at the very bottom —
+ * so the notice moves up to clear it. It used to share the nav's offset on
+ * product pages and slide UNDER the purchase bar: the text was cut off and
+ * its buttons could not be tapped, so the notice could never be dismissed.
+ */
+const OFFSET_DEFAULT = 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0';
+const OFFSET_PRODUCT =
+  'bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0';
+
 /** How long after the page settles before the first-visit notice appears. */
 const NOTICE_DELAY_MS = 2500;
 
@@ -48,6 +63,8 @@ type View = 'hidden' | 'notice' | 'panel';
 export function CookieConsentBanner() {
   const [view, setView] = useState<View>('hidden');
   const [pending, startTransition] = useTransition();
+  const pathname = usePathname();
+  const offset = pathname?.startsWith('/products/') ? OFFSET_PRODUCT : OFFSET_DEFAULT;
 
   useEffect(() => {
     const open = () => setView('panel');
@@ -87,7 +104,10 @@ export function CookieConsentBanner() {
     return (
       <section
         aria-label="Cookie notice"
-        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-stone-200 bg-white/95 px-3 py-2 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] backdrop-blur lg:bottom-0"
+        className={cn(
+          'fixed inset-x-0 z-40 border-t border-stone-200 bg-white/95 px-3 py-2 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] backdrop-blur',
+          offset,
+        )}
       >
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <p className="text-xs text-stone-700 sm:text-sm">
@@ -130,7 +150,10 @@ export function CookieConsentBanner() {
     <div
       role="dialog"
       aria-label="Cookie consent"
-      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-toast border-t border-stone-200 bg-stone-50/95 p-4 shadow-lg backdrop-blur sm:p-5 lg:bottom-0"
+      className={cn(
+        'fixed inset-x-0 z-toast border-t border-stone-200 bg-stone-50/95 p-4 shadow-lg backdrop-blur sm:p-5',
+        offset,
+      )}
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-2xl">

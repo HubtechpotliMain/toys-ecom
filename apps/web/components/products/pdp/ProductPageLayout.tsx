@@ -47,8 +47,12 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   const pdp = pdpContentSections(product);
   const defaultVariant = pdpDefaultVariant(product);
 
+  // Phones: each block is its own white card on the cream page, with a small
+  // gap between — the way shoppers are used to scanning a product page in an
+  // app. Desktop keeps the quiet hairline-divided column (lg: overrides here
+  // and inside each block).
   const sidebar = (
-    <div className="divide-y divide-surface-ink/8 border-t border-surface-ink/8">
+    <div className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-surface-ink/8 lg:border-t lg:border-surface-ink/8">
       <ProductTrustStrip items={pdpTrustBullets(product)} />
       <ProductOffers offers={offers} />
       <ProductShippingPincode weightGrams={defaultVariant?.weightGrams ?? null} />
@@ -60,7 +64,7 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
   // gallery. Both pieces already render nothing when the product carries no
   // such data, so a sparse product simply shows less — never filler.
   const underGallery = (
-    <div className="space-y-8">
+    <div className="space-y-3 lg:space-y-8">
       <ProductQuickDetails product={product} />
       {pdp?.highlights ? <ProductHighlights items={pdp.highlights} /> : null}
     </div>
@@ -130,7 +134,7 @@ export function ProductPageLayout({ data }: ProductPageLayoutProps) {
           mx-auto px-4` inside ShopContainer's container, so every section below
           the fold sat 16px narrower on each side than the hero above it — a
           misalignment visible on any wide screen. */}
-      <div className="mt-12 space-y-12 md:mt-16 md:space-y-16">
+      <div className="mt-10 space-y-10 md:mt-16 md:space-y-16">
         {/* Product details and the FAQ render eagerly, outside LazySection.
             LazySection paints a skeleton until it intersects, which means its
             children never reach the server-rendered HTML — and these two carry

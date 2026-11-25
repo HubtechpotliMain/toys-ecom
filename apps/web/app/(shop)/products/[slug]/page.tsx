@@ -1,4 +1,3 @@
-import { ShopContainer } from '@/components/layout/ShopContainer';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { catalogApi } from '@/lib/api';
@@ -153,7 +152,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <div className="pb-8">
-      <ShopContainer>
+      {/* Same box as ShopContainer, minus its top padding below md: the gallery
+          is full-bleed on phones and should start right under the header, the
+          way every big Indian shopping app does it — a 32px cream band above
+          the photo just pushed the product further down the first screen. */}
+      <div className="container mx-auto px-4 pb-8 pt-0 md:py-12">
         <JsonLd
           data={productGroupJsonLd(productJsonLd({
             name: product.general.name,
@@ -239,7 +242,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           }}
         />
         <ProductPageLayout data={data} />
-      </ShopContainer>
+      </div>
     </div>
   );
 }

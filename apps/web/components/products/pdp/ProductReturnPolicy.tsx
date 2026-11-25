@@ -38,9 +38,9 @@ export function ProductReturnPolicy({ returnPolicy }: ProductReturnPolicyProps) 
   const shown = expanded ? bullets : bullets.slice(0, VISIBLE);
 
   return (
-    <section className="space-y-2 py-4 text-sm">
-      <h2 className="flex items-center gap-1.5 font-semibold text-surface-ink">
-        <RotateCcw className="h-4 w-4 shrink-0 text-spark-600" aria-hidden /> Returns &amp; replacement
+    <section className="space-y-2 rounded-2xl border border-surface-ink/8 bg-white p-4 text-sm lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-4">
+      <h2 className="flex items-center gap-1.5 font-bold text-surface-ink">
+        <RotateCcw className="h-4 w-4 shrink-0 text-spark-700" aria-hidden /> Returns &amp; replacement
       </h2>
       <ul className="space-y-1 text-surface-ink-muted">
         {shown.map((line) => (

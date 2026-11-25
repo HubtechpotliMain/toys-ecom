@@ -77,10 +77,20 @@ export function MobileBottomNav() {
   // is "I am in my account", and two tabs competing for the same page was
   // worse wayfinding than one consistent one.
   const isAccount = pathname.startsWith('/account');
+  // Product pages on phones get the purchase bar instead (ProductStickyBar).
+  // Nav + purchase bar + cookie notice stacked to a quarter of the screen, and
+  // every big shopping app drops the tab bar on the product page for the same
+  // reason: there, the one action that matters is buying. The header's back
+  // arrow, search and cart stay available. From md up there is no purchase
+  // bar, so the nav comes back.
+  const isProductPage = pathname.startsWith('/products/');
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 flex h-14 w-full items-stretch border-t border-border/60 bg-surface-snow pb-[env(safe-area-inset-bottom)] shadow-mp-header lg:hidden"
+      className={cn(
+        'fixed bottom-0 left-0 right-0 z-50 h-14 w-full items-stretch border-t border-border/60 bg-surface-snow pb-[env(safe-area-inset-bottom)] shadow-mp-header lg:hidden',
+        isProductPage ? 'hidden md:flex' : 'flex',
+      )}
       style={{ boxSizing: 'border-box' }}
       aria-label="Main"
     >

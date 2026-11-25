@@ -33,9 +33,9 @@ export function ProductShippingPincode({ weightGrams }: ProductShippingPincodePr
   };
 
   return (
-    <section className="py-4">
-      <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-surface-ink">
-        <TrainFront className="h-4 w-4 text-spark-600" /> Delivery to your location
+    <section className="rounded-2xl border border-surface-ink/8 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-4">
+      <h2 className="mb-2.5 flex items-center gap-1.5 text-sm font-bold text-surface-ink">
+        <TrainFront className="h-4 w-4 text-spark-700" aria-hidden /> Check delivery to your area
       </h2>
       <div className="flex gap-2">
         <Input
@@ -45,14 +45,14 @@ export function ProductShippingPincode({ weightGrams }: ProductShippingPincodePr
           value={pincode}
           onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
           aria-label="Delivery pincode"
-          className="h-11 rounded-sm"
+          className="h-11 rounded-xl"
           onKeyDown={(e) => e.key === 'Enter' && check()}
         />
         <button
           type="button"
           onClick={check}
           disabled={loading}
-          className="h-11 shrink-0 rounded-sm border border-surface-ink/20 px-4 text-sm font-semibold text-surface-ink transition-colors hover:border-surface-ink disabled:opacity-50"
+          className="h-11 shrink-0 rounded-xl bg-surface-ink px-5 text-sm font-bold text-white transition-colors hover:bg-surface-ink/90 disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Check'}
         </button>

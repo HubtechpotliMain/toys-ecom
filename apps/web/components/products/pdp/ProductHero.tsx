@@ -57,8 +57,11 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
       {/* Explicit row placement at lg: gallery and the facts block share the
           left column (rows 1 and 2) while the buy column spans both. Below lg
           the same three children simply stack in source order. */}
-      <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
-        <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1">
+      {/* Phones: the photo and the buy box read as ONE white sheet (full
+          bleed, rounded at the bottom) sitting on the cream page, and every
+          block after it is its own card. Desktop layout is unchanged. */}
+      <div className="grid items-start gap-0 md:gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
+        <div className="-mx-4 bg-white md:mx-0 md:bg-transparent lg:col-span-7 lg:col-start-1 lg:row-start-1">
           <ProductGallery
             name={product.general.name}
             images={images}
@@ -67,12 +70,14 @@ export function ProductHero({ product, sidebar, underGallery }: ProductHeroProps
             focusMediaId={focusMediaId}
           />
         </div>
-        <div className="space-y-6 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
-          <ProductBuyBox product={product} selection={selection} />
+        <div className="space-y-3 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:space-y-6">
+          <div className="-mx-4 rounded-b-3xl bg-white px-4 pb-5 pt-3 shadow-[0_10px_20px_-16px_rgba(17,24,39,0.35)] md:mx-0 md:rounded-2xl md:border md:border-surface-ink/8 md:p-5 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+            <ProductBuyBox product={product} selection={selection} />
+          </div>
           {sidebar}
         </div>
         {underGallery ? (
-          <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2">{underGallery}</div>
+          <div className="mt-3 md:mt-0 lg:col-span-7 lg:col-start-1 lg:row-start-2">{underGallery}</div>
         ) : null}
       </div>
       <ProductStickyBar product={product} selectedVariantId={selectedVariantId} />

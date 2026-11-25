@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import type { PdpContent } from '@repo/types';
 
 interface ProductHighlightsProps {
@@ -12,15 +13,21 @@ interface ProductHighlightsProps {
  * nothing here to group. A two-column list with a restrained marker carries
  * exactly the same information and lets the product photography stay the
  * loudest thing in the column.
+ *
+ * On phones the whole list sits in ONE white card (never a card per item), so
+ * it matches the other blocks on the cream page; desktop stays a bare list.
  */
 export function ProductHighlights({ items }: ProductHighlightsProps) {
   if (!items?.length) return null;
 
   return (
-    <section aria-labelledby="product-highlights">
+    <section
+      aria-labelledby="product-highlights"
+      className="rounded-2xl border border-surface-ink/8 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+    >
       <h2
         id="product-highlights"
-        className="mb-4 text-xs font-semibold uppercase tracking-[0.1em] text-surface-ink-muted"
+        className="mb-3 text-sm font-bold text-surface-ink lg:mb-4 lg:text-xs lg:font-semibold lg:uppercase lg:tracking-[0.1em] lg:text-surface-ink-muted"
       >
         Product highlights
       </h2>
@@ -28,9 +35,11 @@ export function ProductHighlights({ items }: ProductHighlightsProps) {
         {items.map((item) => (
           <li key={item.title} className="flex gap-2.5">
             <span
-              className="mt-[0.55rem] h-1.5 w-1.5 shrink-0 rounded-full bg-spark-500"
+              className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-spark-500 text-surface-ink"
               aria-hidden
-            />
+            >
+              <Check className="h-3 w-3" strokeWidth={3} />
+            </span>
             <span className="min-w-0">
               <span className="text-sm font-medium leading-snug text-surface-ink">{item.title}</span>
               {item.description ? (

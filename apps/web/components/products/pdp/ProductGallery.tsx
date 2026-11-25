@@ -259,7 +259,7 @@ export function ProductGallery({
     <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start">
       <div className="flex-1 space-y-3">
         <div
-          className="group relative -mx-4 aspect-square touch-pan-y overflow-hidden bg-white md:mx-0 md:rounded-xl md:border md:border-surface-ink/8"
+          className="group relative aspect-square touch-pan-y overflow-hidden bg-white md:rounded-xl md:border md:border-surface-ink/8"
           onMouseEnter={() => setZooming(true)}
           onMouseLeave={() => setZooming(false)}
           onTouchStart={handleTouchStart}
@@ -339,7 +339,7 @@ export function ProductGallery({
           </div>
 
           {discount != null && discount > 0 && (
-            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-spark-500 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-surface-ink">
+            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-forest-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm">
               {discount}% Off
             </span>
           )}

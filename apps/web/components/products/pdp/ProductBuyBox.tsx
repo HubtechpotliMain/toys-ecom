@@ -4,15 +4,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Heart, Minus, Plus, Share2, ShoppingCart, Bell, Scale } from 'lucide-react';
+import {
+  Award,
+  Baby,
+  Bell,
+  Flame,
+  Heart,
+  Minus,
+  Plus,
+  Scale,
+  Share2,
+  ShoppingCart,
+  Sparkles,
+  Star,
+  Zap,
+} from 'lucide-react';
 import { Button } from '@repo/ui/button';
-import { RatingStars } from '@repo/ui/rating-stars';
 import { cartBump, wishlistHeart } from '@repo/ui/motion';
 import type { PDPView } from '@repo/types';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
 import { formatPrice } from '@/lib/format';
+import { formatAgeRangeMonths } from '@/lib/format-age';
 import { cn } from '@/lib/utils';
 import { getDisplayPrice, variantInStock } from './utils';
 import { ProductPricing } from './ProductPricing';
@@ -143,88 +157,141 @@ export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
   const needsOptionSelection = hasOptions && !selectedVariant;
   const inStock = variantInStock(selectedVariant);
 
+  // Small, data-backed badges under the title. Each one only renders when the
+  // product actually carries the fact, so a sparse product shows fewer chips
+  // rather than invented ones.
+  const ageLabel = formatAgeRangeMonths(product.general.ageMin, product.general.ageMax, {
+    style: 'pdp',
+  });
+  const flags = product.general.flags;
+
   return (
     <div ref={buyBoxRef} id="product-buy-box" className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-2">
-          {product.general.brand && (
+      <div className="space-y-2">
+        {/* Brand and the three actions share one row, so the title below gets
+            the full width. Squeezed next to three icons it wrapped to four
+            lines on a 375px phone. */}
+        <div className="flex items-center justify-between gap-3">
+          {product.general.brand ? (
             <Link
               href={`/brands/${product.general.brand.slug}`}
-              className="text-xs font-semibold uppercase tracking-[0.08em] text-surface-ink-muted hover:text-surface-ink"
+              className="block min-w-0 truncate text-xs font-bold uppercase tracking-[0.08em] text-trust-600 hover:underline"
             >
               {product.general.brand.name}
             </Link>
+          ) : (
+            <span />
           )}
-          <h1 className="text-heading-md font-semibold text-surface-ink sm:text-heading-lg">
-            {resolvedProductDisplayTitle}
-          </h1>
+
+          <div className="-mr-1 flex shrink-0 items-center gap-1.5">
+            <motion.button
+              type="button"
+              whileTap={wishlistHeart.tap}
+              transition={wishlistHeart.transition}
+              className={cn(
+                'grid h-10 w-10 place-items-center rounded-full border bg-white shadow-sm transition-colors',
+                wishlisted
+                  ? 'border-joy-600/30 text-joy-600'
+                  : 'border-surface-ink/10 text-surface-ink-muted hover:text-surface-ink',
+              )}
+              aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+              aria-pressed={wishlisted}
+              onClick={handleWishlist}
+            >
+              <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-joy-600 text-joy-600')} />
+            </motion.button>
+            <button
+              type="button"
+              className={cn(
+                'grid h-10 w-10 place-items-center rounded-full border bg-white shadow-sm transition-colors hover:text-surface-ink',
+                compared
+                  ? 'border-surface-ink/40 text-surface-ink'
+                  : 'border-surface-ink/10 text-surface-ink-muted',
+              )}
+              aria-label={compared ? 'Remove from compare' : 'Add to compare'}
+              aria-pressed={compared}
+              onClick={handleCompare}
+            >
+              <Scale className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              className="grid h-10 w-10 place-items-center rounded-full border border-surface-ink/10 bg-white text-surface-ink-muted shadow-sm transition-colors hover:text-surface-ink"
+              aria-label="Share product"
+              onClick={handleShare}
+            >
+              <Share2 className="h-[18px] w-[18px]" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 pt-1">
-          <motion.button
-            type="button"
-            whileTap={wishlistHeart.tap}
-            transition={wishlistHeart.transition}
-            className="grid h-11 w-11 place-items-center text-surface-ink-muted transition-colors hover:text-surface-ink"
-            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            aria-pressed={wishlisted}
-            onClick={handleWishlist}
-          >
-            <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-joy-600 text-joy-600')} />
-          </motion.button>
-          <button
-            type="button"
-            className={cn(
-              'grid h-11 w-11 place-items-center transition-colors hover:text-surface-ink',
-              compared ? 'text-surface-ink' : 'text-surface-ink-muted',
+        <h1 className="text-[1.3125rem] font-bold leading-snug text-surface-ink sm:text-heading-lg sm:font-semibold">
+          {resolvedProductDisplayTitle}
+        </h1>
+
+        {(reviewCount > 0 || ageLabel || flags?.bestSeller || flags?.trending || flags?.newArrival) && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            {reviewCount > 0 && (
+              // Clickable: a rating is the shopper's shortcut to the reviews.
+              // Smooth-scrolls rather than jumping, and never rewrites history.
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+                className="inline-flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2"
+              >
+                <span className="inline-flex items-center gap-0.5 rounded-md bg-forest-600 px-1.5 py-0.5 text-xs font-bold text-white">
+                  {avgRating.toFixed(1)}
+                  <Star className="h-3 w-3 fill-current" aria-hidden />
+                </span>
+                <span className="text-xs font-medium text-surface-ink-muted underline-offset-2 hover:underline">
+                  {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+                </span>
+              </button>
             )}
-            aria-label={compared ? 'Remove from compare' : 'Add to compare'}
-            aria-pressed={compared}
-            onClick={handleCompare}
-          >
-            <Scale className="h-[18px] w-[18px]" />
-          </button>
-          <button
-            type="button"
-            className="grid h-11 w-11 place-items-center text-surface-ink-muted transition-colors hover:text-surface-ink"
-            aria-label="Share product"
-            onClick={handleShare}
-          >
-            <Share2 className="h-[18px] w-[18px]" />
-          </button>
-        </div>
+            {flags?.bestSeller && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-spark-500 px-2.5 py-1 text-[0.6875rem] font-bold text-surface-ink">
+                <Award className="h-3.5 w-3.5" aria-hidden /> Bestseller
+              </span>
+            )}
+            {flags?.trending && !flags?.bestSeller && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-joy-50 px-2.5 py-1 text-[0.6875rem] font-bold text-joy-700">
+                <Flame className="h-3.5 w-3.5" aria-hidden /> Trending
+              </span>
+            )}
+            {flags?.newArrival && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-forest-500/10 px-2.5 py-1 text-[0.6875rem] font-bold text-forest-600">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden /> New arrival
+              </span>
+            )}
+            {ageLabel && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-trust-500/10 px-2.5 py-1 text-[0.6875rem] font-bold text-trust-700">
+                <Baby className="h-3.5 w-3.5" aria-hidden /> {ageLabel}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Price immediately after name — first thing a buyer looks for after
-          knowing what the product is. Reviews are secondary social proof. */}
+          knowing what the product is. */}
       <ProductPricing price={price} compareAt={compareAt} discount={discount} />
 
-      {reviewCount > 0 && (
-        // Clickable: a rating is the shopper's shortcut to the reviews, and a
-        // rating you cannot act on is decoration. Smooth-scrolls rather than
-        // jumping, and never rewrites history.
-        <button
-          type="button"
-          onClick={() =>
-            document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          className="flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2"
-        >
-          <RatingStars rating={avgRating} size="sm" />
-          <span className="text-sm text-surface-ink-muted underline-offset-2 hover:underline">
-            {avgRating.toFixed(1)} · {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
-          </span>
-        </button>
-      )}
-
-            <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
+      <p aria-live="polite" className="flex items-center gap-1.5 text-sm font-semibold">
         {needsOptionSelection ? (
           <span className="text-surface-ink-muted">Select options to check availability</span>
         ) : inStock ? (
           selectedVariant?.inventory.lowStock ? (
-            <span className="text-joy-700">Only {selectedVariant.inventory.quantity} left</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-joy-50 px-2.5 py-1 text-joy-700">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-joy-600" aria-hidden />
+              Hurry, only {selectedVariant.inventory.quantity} left
+            </span>
           ) : (
-            <span className="text-forest-600">✓ In Stock</span>
+            <span className="inline-flex items-center gap-1.5 text-forest-600">
+              <span className="h-2 w-2 rounded-full bg-forest-600" aria-hidden />
+              In stock, ready to ship
+            </span>
           )
         ) : (
           <span className="text-ember-600">Out of Stock</span>
@@ -248,7 +315,7 @@ export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
                 disabled={!variant.inventory.inStock}
                 onClick={() => selectVariant(variant)}
                 className={cn(
-                  'min-h-11 rounded-sm border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                  'min-h-11 rounded-lg border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   selectedVariantId === variant.id
                     ? 'border-surface-ink bg-surface-ink text-white'
                     : 'border-surface-ink/15 bg-white text-surface-ink hover:border-surface-ink/40',
@@ -262,81 +329,96 @@ export function ProductBuyBox({ product, selection }: ProductBuyBoxProps) {
         </div>
       ) : null}
 
-      {inStock ? (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 shrink-0 items-center rounded-sm border border-surface-ink/15">
-              <button
-                type="button"
-                className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
-                onClick={() => {
-                  resetAddError();
-                  setQuantity((q) => Math.max(1, q - 1));
-                }}
-                disabled={quantity <= 1}
-                aria-label="Decrease quantity"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="w-9 text-center text-sm font-semibold tabular-nums text-surface-ink">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                className="grid h-full w-10 place-items-center text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
-                onClick={() => {
-                  resetAddError();
-                  setQuantity((q) => Math.min(maxQuantity, q + 1));
-                }}
-                disabled={quantity >= maxQuantity}
-                aria-label="Increase quantity"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+      {/* The sticky mobile bar watches this block: it only slides in once these
+          buttons have scrolled off screen, so the shopper never sees two pairs
+          of Add to Cart / Buy Now at the same time. */}
+      <div id="pdp-primary-cta" className="space-y-3">
+        {inStock ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium text-surface-ink">Qty</span>
+              <div className="flex h-10 shrink-0 items-center rounded-full border border-surface-ink/15 bg-white">
+                <button
+                  type="button"
+                  className="grid h-full w-10 place-items-center rounded-l-full text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
+                  onClick={() => {
+                    resetAddError();
+                    setQuantity((q) => Math.max(1, q - 1));
+                  }}
+                  disabled={quantity <= 1}
+                  aria-label="Decrease quantity"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="w-8 text-center text-sm font-bold tabular-nums text-surface-ink">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  className="grid h-full w-10 place-items-center rounded-r-full text-surface-ink transition-colors hover:bg-surface-mist disabled:opacity-30"
+                  onClick={() => {
+                    resetAddError();
+                    setQuantity((q) => Math.min(maxQuantity, q + 1));
+                  }}
+                  disabled={quantity >= maxQuantity}
+                  aria-label="Increase quantity"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {quantity > 1 ? (
+                <span className="text-sm text-surface-ink-muted">
+                  Total <strong className="font-semibold text-surface-ink">{formatPrice((Number(price) * quantity).toFixed(2))}</strong>
+                </span>
+              ) : null}
             </div>
-            <span className="text-sm text-surface-ink-muted">
-              {formatPrice((Number(price) * quantity).toFixed(2))} total
-            </span>
+            {addError ? (
+              <p className="text-sm font-medium text-destructive" role="alert">
+                {addError}
+              </p>
+            ) : null}
           </div>
-          {addError ? (
-            <p className="text-sm font-medium text-destructive" role="alert">
-              {addError}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
 
-      {needsOptionSelection ? (
-        <Button size="lg" className="h-12 w-full rounded-sm bg-spark-500 font-semibold text-surface-ink hover:bg-spark-600" disabled>
-          Select Options
-        </Button>
-      ) : inStock ? (
-        <div className="flex flex-col gap-2.5 sm:flex-row">
+        {needsOptionSelection ? (
           <Button
             size="lg"
-            className="h-12 flex-1 rounded-sm border-none bg-spark-500 font-semibold text-surface-ink hover:bg-spark-600"
-            onClick={handleBuyNow}
+            className="h-12 w-full rounded-xl bg-spark-500 font-semibold text-surface-ink hover:bg-spark-600"
+            disabled
           >
-            Buy Now
+            Select Options
           </Button>
-          <motion.div animate={isAdding ? cartBump : undefined} className="flex-1">
+        ) : inStock ? (
+          // Same order as the sticky bar (cart left, buy right) so the two
+          // never swap places under the shopper's thumb.
+          <div className="flex gap-2.5">
+            <motion.div animate={isAdding ? cartBump : undefined} className="min-w-0 flex-1">
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-12 w-full rounded-xl border-2 border-surface-ink bg-white px-3 font-bold text-surface-ink hover:bg-surface-mist"
+                onClick={handleAddToCart}
+                disabled={isAdding}
+              >
+                <ShoppingCart className="h-4 w-4 shrink-0" />
+                <span className="truncate">{isAdding ? 'Adding…' : 'Add to Cart'}</span>
+              </Button>
+            </motion.div>
             <Button
               size="lg"
-              variant="outline"
-              className="h-12 w-full rounded-sm border-surface-ink/20 font-semibold text-surface-ink hover:border-surface-ink hover:bg-transparent"
-              onClick={handleAddToCart}
-              disabled={isAdding}
+              className="h-12 min-w-0 flex-1 rounded-xl border-none bg-spark-500 px-3 font-bold text-surface-ink shadow-[0_8px_18px_-8px_rgba(184,148,0,0.9)] hover:bg-spark-400"
+              onClick={handleBuyNow}
             >
-              <ShoppingCart className="mr-2 h-4 w-4" />
-              {isAdding ? 'Adding…' : 'Add to Cart'}
+              <Zap className="h-4 w-4 shrink-0 fill-current" />
+              <span className="truncate">Buy Now</span>
             </Button>
-          </motion.div>
-        </div>
-      ) : (
-        <Button size="lg" variant="outline" className="h-12 w-full rounded-sm" disabled>
-          <Bell className="mr-2 h-4 w-4" /> Notify Me — Coming Soon
-        </Button>
-      )}
+          </div>
+        ) : (
+          <Button size="lg" variant="outline" className="h-12 w-full rounded-xl" disabled>
+            <Bell className="mr-2 h-4 w-4" /> Notify Me — Coming Soon
+          </Button>
+        )}
+      </div>
 
       {product.general.shortDescription && (
         <ShortDescription text={product.general.shortDescription} />
