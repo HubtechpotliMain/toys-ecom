@@ -7,7 +7,9 @@ import { createRoot, type Root } from 'react-dom/client';
 Element.prototype.scrollIntoView = () => {};
 
 const routerPush = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPush, replace: vi.fn() }) }));
+const routerPrefetch = vi.fn();
+const router = { push: routerPush, replace: vi.fn(), prefetch: routerPrefetch };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 type Pending = { q: string; signal?: AbortSignal; resolve: (v: unknown) => void };
 const pending: Pending[] = [];
@@ -114,7 +116,14 @@ describe('useSearchSuggestions', () => {
     const items = hook.flatItems;
     const productIndex = items.findIndex((i) => i.type === 'product');
     const handler = () => hook.makeKeyDownHandler(() => {});
-    for (let i = 0; i <= productIndex; i++) act(() => handler()(key('ArrowDown')));
+    routerPrefetch.mockClear();
+    for (let i = 0; i < productIndex; i++) act(() => handler()(key('ArrowDown')));
+    // Arrowing through searches fetches nothing ahead.
+    expect(routerPrefetch).not.toHaveBeenCalled();
+    act(() => handler()(key('ArrowDown')));
+    // The highlighted product page is fetched ahead, once.
+    expect(routerPrefetch).toHaveBeenCalledTimes(1);
+    expect(routerPrefetch).toHaveBeenCalledWith('/products/puzzle-board');
     act(() => handler()(key('Enter')));
     expect(routerPush).toHaveBeenCalledWith('/products/puzzle-board');
     expect(event).toHaveBeenCalledWith(

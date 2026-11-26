@@ -77,6 +77,46 @@ describe('groupSearchResults', () => {
     expect(groups[0]).toMatchObject({ id: 'did-you-mean' });
     expect(groups[0]!.items[0]).toMatchObject({ suggestionType: 'correction', href: searchHref('teddy bear') });
   });
+
+  describe('on a phone (compact)', () => {
+    const busy: AutocompleteResult = {
+      ...base,
+      queries: ['gaadi toy', 'gaadi remote', 'gaadi wali', 'gaadi set', 'gaadi bada'],
+      brands: [
+        { name: 'Centy', slug: 'centy', href: '/brands/centy' },
+        { name: 'Ekta', slug: 'ekta', href: '/brands/ekta' },
+      ],
+      products: [product('1', 'Remote Control (RC)'), product('2', 'Diecast Toys'), product('3', 'Outdoor & Sports'), product('4', 'Diecast Toys')],
+    };
+    const rows = (r: AutocompleteResult, typed = 'gaadi') => flattenSearchGroups(groupSearchResults(r, typed, { productLimit: 3, compact: true }));
+
+    it('never shows more than eight rows, however much the API sends', () => {
+      expect(rows(busy)).toHaveLength(8);
+      expect(rows(base).length).toBeLessThanOrEqual(8);
+      // The desktop panel is not cut.
+      expect(flattenSearchGroups(groupSearchResults(busy, 'gaadi')).length).toBeGreaterThan(8);
+    });
+
+    it('keeps what matters, in reading order: typed, one "in Category", searches, a brand, products, see all', () => {
+      const list = rows(busy);
+      expect(list[0]).toMatchObject({ id: 'query-typed', label: 'gaadi' });
+      expect(list.filter((i) => i.scope)).toHaveLength(1);
+      expect(list.filter((i) => i.type === 'brand')).toHaveLength(1);
+      expect(list.filter((i) => i.type === 'product')).toHaveLength(3);
+      expect(list.at(-1)).toMatchObject({ type: 'view-all' });
+    });
+
+    it('gives a completion the place a brand would have taken when there is no brand', () => {
+      const list = rows({ ...busy, brands: [] });
+      expect(list.filter((i) => i.type === 'suggestion')).toHaveLength(4);
+      expect(list).toHaveLength(8);
+    });
+
+    it('leaves out the themed shortcuts, which belong to the wide panel', () => {
+      expect(rows({ ...busy, brands: [] }, 'collectors').some((i) => i.type === 'platform')).toBe(false);
+      expect(flattenSearchGroups(groupSearchResults({ ...busy, brands: [] }, 'collectors')).some((i) => i.type === 'platform')).toBe(true);
+    });
+  });
 });
 
 describe('search filters', () => {

@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchLinkReplace } from '@/lib/search/search-navigation';
 import type { CardView } from '@repo/types';
-import { SearchSection } from '@/components/search/overlay/SearchSection';
+import { EmptyOption, SearchSection } from '@/components/search/overlay/SearchSection';
 import { formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { isOptimizableImageHost } from '@/lib/image-utils';
@@ -27,14 +27,15 @@ export function RecentlyViewedSection({
 
   return (
     <SearchSection title="Recently Viewed">
-      <ul className="space-y-1">
+      <ul role="presentation" className="space-y-1">
         {products.map((product) => {
           const id = getItemId(product.id);
           return (
-            <li key={product.id}>
+            <li key={product.id} role="presentation">
+              <EmptyOption id={id} active={activeId === id}>
               <Link
                 href={`/products/${product.slug}`}
-                id={id}
+                tabIndex={-1}
                 onClick={onNavigate}
                 replace={replace}
                 className={cn(
@@ -64,6 +65,7 @@ export function RecentlyViewedSection({
                   </p>
                 </div>
               </Link>
+              </EmptyOption>
             </li>
           );
         })}

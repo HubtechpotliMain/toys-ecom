@@ -8,6 +8,13 @@ const SCOPED_LIMIT = 2;
 export interface GroupOptions {
   /** Product shortcuts shown. The phone list shows fewer — suggestions come first there. */
   productLimit?: number;
+  /**
+   * The phone list: at most eight rows, so everything is in reach above the
+   * keyboard without scrolling. What was typed, one "in Category" row, up to
+   * two more searches (a brand takes one of those places), the products and
+   * "see all".
+   */
+  compact?: boolean;
 }
 
 function matchesQuery(label: string, query: string): boolean {
@@ -38,8 +45,12 @@ function slugFromHref(href: string) {
 export function groupSearchResults(
   results: AutocompleteResult,
   typed: string,
-  { productLimit = 5 }: GroupOptions = {},
+  { productLimit = 5, compact = false }: GroupOptions = {},
 ): SearchResultGroup[] {
+  const brandLimit = compact ? 1 : Infinity;
+  const shownBrands = results.brands.slice(0, brandLimit);
+  const queryLimit = compact ? 4 - shownBrands.length : QUERY_LIMIT;
+  const scopedLimit = compact ? 1 : SCOPED_LIMIT;
   const q = typed.trim();
   const groups: SearchResultGroup[] = [];
   const effective = results.correctedQuery ?? q;
@@ -68,7 +79,7 @@ export function groupSearchResults(
   const seen = new Set<string>();
   const push = (item: SearchNavItem) => {
     const key = `${item.label.toLowerCase()}|${item.scope ?? ''}`;
-    if (seen.has(key) || queries.length >= QUERY_LIMIT) return;
+    if (seen.has(key) || queries.length >= queryLimit) return;
     seen.add(key);
     queries.push(item);
   };
@@ -83,7 +94,7 @@ export function groupSearchResults(
       suggestionType: 'query',
     });
     if (results.total > 0) {
-      for (const c of results.categories.filter((c) => c.count > 0).slice(0, SCOPED_LIMIT)) {
+      for (const c of results.categories.filter((c) => c.count > 0).slice(0, scopedLimit)) {
         push({
           id: `query-scoped-${slugFromHref(c.href)}`,
           type: 'suggestion',
@@ -110,14 +121,14 @@ export function groupSearchResults(
   if (queries.length) groups.push({ id: 'queries', title: 'Searches', items: queries });
 
   const brandsAndPlatforms: SearchNavItem[] = [
-    ...results.brands.map((b) => ({
+    ...shownBrands.map((b) => ({
       id: `brand-${b.slug}`,
       type: 'brand' as const,
       label: b.name,
       href: b.href,
       suggestionType: 'brand' as const,
     })),
-    ...SEARCH_PLATFORMS.filter((p) => q.length >= 3 && matchesQuery(p.label, q))
+    ...SEARCH_PLATFORMS.filter((p) => !compact && q.length >= 3 && matchesQuery(p.label, q))
       .slice(0, 2)
       .map((p) => ({ id: `platform-${p.href}`, type: 'platform' as const, label: p.label, href: p.href })),
   ];

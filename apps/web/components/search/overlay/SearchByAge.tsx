@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchLinkReplace } from '@/lib/search/search-navigation';
-import { SearchSection } from '@/components/search/overlay/SearchSection';
+import { EmptyOption, SearchSection } from '@/components/search/overlay/SearchSection';
 import { AGE_BANDS } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
@@ -20,14 +20,14 @@ export function SearchByAge({ onNavigate, activeId, getItemId }: SearchByAgeProp
         {AGE_BANDS.map((age) => {
           const id = getItemId(age.href);
           return (
+            <EmptyOption key={age.href} id={id} active={activeId === id}>
             <Link
-              key={age.href}
               href={age.href}
-              id={id}
+              tabIndex={-1}
               onClick={onNavigate}
               replace={replace}
               className={cn(
-                'rounded-full border border-border/60 px-3 py-1.5 text-sm font-medium',
+                'inline-flex min-h-11 items-center rounded-full border border-border/60 px-4 text-sm font-medium',
                 'transition-colors duration-swift hover:border-joy-300 hover:bg-joy-50/50',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500',
                 activeId === id && 'border-joy-400 bg-joy-50 text-joy-800',
@@ -35,6 +35,7 @@ export function SearchByAge({ onNavigate, activeId, getItemId }: SearchByAgeProp
             >
               {age.label}
             </Link>
+            </EmptyOption>
           );
         })}
       </div>

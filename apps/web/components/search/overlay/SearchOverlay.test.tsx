@@ -33,7 +33,7 @@ vi.mock('@/stores/search-overlay-store', () => ({
   },
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: routerPush, replace: routerReplace }),
+  useRouter: () => ({ push: routerPush, replace: routerReplace, prefetch: () => undefined }),
 }));
 vi.mock('next/link', () => ({
   default: (props: Record<string, unknown>) => {
@@ -47,6 +47,8 @@ vi.mock('next/link', () => ({
           (props.onClick as (() => void) | undefined)?.();
         }}
         href={props.href as string}
+        className={props.className as string | undefined}
+        tabIndex={props.tabIndex as number | undefined}
       >
         {props.children as React.ReactNode}
       </a>
@@ -121,6 +123,41 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+
+describe('SearchOverlay before anything is typed', () => {
+  it('is a listbox whose every choice is an option inside a named group', () => {
+    const listbox = container!.querySelector('[role="listbox"]')!;
+    const options = [...listbox.querySelectorAll('[role="option"]')];
+    // Trending, passions, ages and brands are all there with no history yet.
+    expect(options.length).toBeGreaterThan(10);
+    for (const option of options) {
+      expect(option.id, option.textContent ?? '').not.toBe('');
+      expect(option.getAttribute('aria-selected')).toBe('false');
+      const group = option.closest('[role="group"]');
+      expect(group, option.textContent ?? '').not.toBeNull();
+      const heading = document.getElementById(group!.getAttribute('aria-labelledby')!);
+      expect(heading?.textContent?.trim()).not.toBe('');
+    }
+    // Nothing a keyboard can reach is left outside an option.
+    for (const el of listbox.querySelectorAll('a, button')) {
+      if (el.closest('[role="option"]')) expect(el.getAttribute('tabindex')).toBe('-1');
+    }
+  });
+
+  it('gives every choice a 44px tap target', () => {
+    const listbox = container!.querySelector('[role="listbox"]')!;
+    for (const el of listbox.querySelectorAll('[role="option"] a, [role="option"] button')) {
+      expect(el.className, el.textContent ?? '').toMatch(/min-h-11|h-11|min-h-12|min-h-\[60px\]/);
+    }
+  });
+
+  it('highlights the option the arrow keys are on', async () => {
+    const field = container!.querySelector<HTMLInputElement>('[data-field="search"]')!;
+    await act(async () => void field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+    const selected = container!.querySelectorAll('[role="option"][aria-selected="true"]');
+    expect(selected).toHaveLength(1);
+  });
+});
 
 describe('SearchOverlay result navigation', () => {
   it('does not pop the overlay history entry when a link is followed', async () => {

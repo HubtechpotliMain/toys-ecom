@@ -89,7 +89,7 @@ export function SearchOverlay() {
   }, [open]);
 
   // Phones: suggestions lead, so fewer product shortcuts than the desktop panel.
-  const s = useSearchSuggestions({ active: isOpen, productLimit: 4 });
+  const s = useSearchSuggestions({ active: isOpen, productLimit: 3, compact: true });
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const viewportHeight = useVisualViewportHeight(isOpen);

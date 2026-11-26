@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchLinkReplace } from '@/lib/search/search-navigation';
-import { SearchSection } from '@/components/search/overlay/SearchSection';
+import { EmptyOption, SearchSection } from '@/components/search/overlay/SearchSection';
 import { SEARCH_PASSIONS } from '@/lib/search/search-constants';
 import { cn } from '@/lib/utils';
 
@@ -20,10 +20,10 @@ export function SearchShopByPassion({ onNavigate, activeId, getItemId }: SearchS
         {SEARCH_PASSIONS.map((passion) => {
           const id = getItemId(passion.href);
           return (
+            <EmptyOption key={passion.href} id={id} active={activeId === id}>
             <Link
-              key={passion.href}
               href={passion.href}
-              id={id}
+              tabIndex={-1}
               onClick={onNavigate}
               replace={replace}
               className={cn(
@@ -37,6 +37,7 @@ export function SearchShopByPassion({ onNavigate, activeId, getItemId }: SearchS
               <span aria-hidden>{passion.emoji}</span>
               {passion.label}
             </Link>
+            </EmptyOption>
           );
         })}
       </div>

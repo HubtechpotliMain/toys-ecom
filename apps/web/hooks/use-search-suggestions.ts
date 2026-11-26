@@ -14,6 +14,7 @@ import {
   SEARCH_PASSIONS,
 } from '@/lib/search/search-constants';
 import { AGE_BANDS } from '@/lib/navigation';
+import { canPrefetch } from '@/lib/network';
 import type { SearchNavItem } from '@/lib/search/search-types';
 
 /**
@@ -53,7 +54,16 @@ export function getSearchItemId(key: string, prefix: string) {
  * dropdown (desktop) — share this so their behaviour cannot drift. The hook
  * owns behaviour only; each surface owns its own markup.
  */
-export function useSearchSuggestions({ active, productLimit = 5 }: { active: boolean; productLimit?: number }) {
+export function useSearchSuggestions({
+  active,
+  productLimit = 5,
+  compact = false,
+}: {
+  active: boolean;
+  productLimit?: number;
+  /** The phone screen: at most eight suggestion rows (see `groupSearchResults`). */
+  compact?: boolean;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AutocompleteResult | null>(null);
@@ -81,8 +91,8 @@ export function useSearchSuggestions({ active, productLimit = 5 }: { active: boo
 
   const resultGroups = useMemo(() => {
     if (!hasQuery || !results) return [];
-    return groupSearchResults(results, trimmedQuery, { productLimit });
-  }, [hasQuery, results, trimmedQuery, productLimit]);
+    return groupSearchResults(results, trimmedQuery, { productLimit, compact });
+  }, [hasQuery, results, trimmedQuery, productLimit, compact]);
 
   const flatItems: SearchNavItem[] = useMemo(() => {
     if (hasQuery && resultGroups.length > 0) return flattenSearchGroups(resultGroups);
@@ -122,6 +132,14 @@ export function useSearchSuggestions({ active, productLimit = 5 }: { active: boo
     if (!activeId) return;
     document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
   }, [activeId]);
+
+  // The product the shopper has arrowed to is very likely the next page:
+  // fetch it now, so Enter feels instant. One page at a time, and never on
+  // Save-Data or a 2G-class connection.
+  const activeProductHref = activeIndex >= 0 && flatItems[activeIndex]?.type === 'product' ? flatItems[activeIndex]!.href : null;
+  useEffect(() => {
+    if (activeProductHref && canPrefetch()) router.prefetch(activeProductHref);
+  }, [activeProductHref, router]);
 
   const runSearch = useCallback(async (q: string) => {
     const trimmed = q.trim();

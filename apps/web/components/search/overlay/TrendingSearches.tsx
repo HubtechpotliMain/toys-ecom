@@ -1,6 +1,6 @@
 'use client';
 
-import { SearchSection } from '@/components/search/overlay/SearchSection';
+import { EmptyOption, SearchSection } from '@/components/search/overlay/SearchSection';
 import { cn } from '@/lib/utils';
 
 interface TrendingSearchesProps {
@@ -19,13 +19,13 @@ export function TrendingSearches({ items, activeId, onSelect, getItemId }: Trend
         {items.map((term) => {
           const id = getItemId(term);
           return (
+            <EmptyOption key={term} id={id} active={activeId === id}>
             <button
-              key={term}
               type="button"
-              id={id}
+              tabIndex={-1}
               onClick={() => onSelect(term)}
               className={cn(
-                'rounded-full border border-border/60 bg-surface-snow px-4 py-2 text-sm font-medium',
+                'inline-flex min-h-11 items-center rounded-full border border-border/60 bg-surface-snow px-4 text-sm font-medium',
                 'transition-[transform,box-shadow,border-color] duration-swift',
                 'hover:-translate-y-0.5 hover:border-joy-300 hover:shadow-soft',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500',
@@ -34,6 +34,7 @@ export function TrendingSearches({ items, activeId, onSelect, getItemId }: Trend
             >
               {term}
             </button>
+            </EmptyOption>
           );
         })}
       </div>
