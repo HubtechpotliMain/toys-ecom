@@ -20,7 +20,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en">
+    <html lang="en-IN">
       <body style={{ fontFamily: 'system-ui, sans-serif' }}>
         <div
           style={{

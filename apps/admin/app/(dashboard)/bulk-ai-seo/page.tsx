@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/page-header';
@@ -32,6 +33,11 @@ export default function BulkAiSeoPage() {
         title="Bulk AI SEO"
         description="Find products that need SEO, generate meta title and description drafts in bulk, then review and approve them. Nothing goes live until you approve it."
       />
+      <p className="-mt-3 mb-4 text-sm">
+        <Link href="/bulk-ai-seo/alt-text" className="text-primary hover:underline">
+          Image alt text for every product photo →
+        </Link>
+      </p>
 
       <div role="tablist" className="mb-5 flex gap-1 border-b">
         <TabButton active={tab === 'products'} onClick={() => setTab('products')}>

@@ -28,11 +28,36 @@ function claudeRates(model: string): { input: number; output: number } | undefin
   return base ? CLAUDE_PRICES[base] : undefined;
 }
 
+const warned = new Set<string>();
+
+/**
+ * Rates for any model. An unknown Claude id is priced at the MOST expensive
+ * configured Claude rate (and logged), so a typo can only over-count spend
+ * against the cap, never show it ~40x too low at Gemini prices.
+ */
+export function ratesFor(model: string): { input: number; output: number } {
+  const known = PRICE_PER_1M[model] ?? claudeRates(model);
+  if (known) return known;
+  if (/^claude/i.test(model)) {
+    if (!warned.has(model)) {
+      warned.add(model);
+      console.error(`[token-pricing] No price for Claude model "${model}"; counting it at the highest Claude rate. Add it to claude-pricing.ts.`);
+    }
+    const all = Object.values(CLAUDE_PRICES);
+    return { input: Math.max(...all.map((p) => p.input)), output: Math.max(...all.map((p) => p.output)) };
+  }
+  if (!warned.has(model)) {
+    warned.add(model);
+    console.warn(`[token-pricing] No price for model "${model}"; using gemini-3.6-flash rates.`);
+  }
+  return PRICE_PER_1M['gemini-3.6-flash']!;
+}
+
 export function estimateTokenCost(
   model: string,
   promptTokens: number,
   completionTokens: number,
 ): number {
-  const rates = PRICE_PER_1M[model] ?? claudeRates(model) ?? PRICE_PER_1M['gemini-3.6-flash']!;
+  const rates = ratesFor(model);
   return (promptTokens / 1_000_000) * rates.input + (completionTokens / 1_000_000) * rates.output;
 }

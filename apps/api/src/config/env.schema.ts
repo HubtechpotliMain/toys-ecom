@@ -126,6 +126,16 @@ export const envSchema = z.object({
   CLAUDE_JUDGE_MODEL: z.string().default('claude-sonnet-5-5'),
   /** Hard cap on recorded Claude spend in USD; requests are refused once it is reached. */
   AI_CLAUDE_BUDGET_USD: z.coerce.number().min(0).max(10000).default(90),
+  /** Image alt text (one request per product gallery). The best vision model by default. */
+  CLAUDE_MODEL: z.string().default('claude-opus-5-5'),
+  /** output_config.effort for alt-text requests. Opus 5.5 always thinks; effort is the only control. */
+  CLAUDE_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  /** Which engine writes image alt text. Only `claude` is implemented; `off` disables generation. */
+  ALT_AI_PROVIDER: z.enum(['claude', 'off']).default('claude'),
+  /** Hard cap on recorded Claude spend for image work (module=image), in USD. */
+  ALT_AI_BUDGET_USD: z.coerce.number().min(0).max(10000).default(80),
+  /** Products processed in parallel inside one bulk alt-text job. */
+  ALT_AI_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(3),
   /** Draft content automatically for a new product with a thin description. Off unless set to true. Drafts only. */
   AI_CLAUDE_AUTO_DRAFT: z.string().optional(),
   /** Most products auto-drafted per day, whatever the budget. */

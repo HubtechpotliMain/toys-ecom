@@ -39,13 +39,14 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
       firstParam(sp.minPrice) ||
       firstParam(sp.maxPrice) ||
       firstParam(sp.discount) ||
-      firstParam(sp.inStock),
+      firstParam(sp.inStock) ||
+      firstParam(sp.sort),
   );
 
-  // Filtered views are de-duplicated by canonical, not by a robots directive:
-  // a facet view points its canonical at the unfiltered listing, so search
-  // consolidates it there instead of dropping it. Only page 1 of the
-  // unfiltered listing is canonical to itself.
+  // A facet view canonicalises to the unfiltered listing AND is served
+  // `noindex,follow` (Nov 2026 SEO brief): its links are still followed, so
+  // products stay discoverable, but the view itself never competes with
+  // /products. Pagination is not a facet: page N is self-canonical.
   const title =
     page > 1 && !hasFacetFilter
       ? `All Toys – Buy Kids Toys Online in India – Page ${page}`
@@ -58,6 +59,7 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
       title,
       description,
       canonicalPath: hasFacetFilter || page === 1 ? '/products' : `/products?page=${page}`,
+      facetView: hasFacetFilter,
     },
     { title, description },
   );

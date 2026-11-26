@@ -35,8 +35,11 @@ export const PRICE_BANDS = [
   { label: 'Under ₹299', href: '/explore/budget/under-299' },
   { label: '₹300 – ₹499', href: '/explore/budget/300-499' },
   { label: '₹500 – ₹999', href: '/explore/budget/500-999' },
-  { label: '₹1000 – ₹1999', href: '/explore/budget/1000-1999' },
-  { label: '₹2000 & Above', href: '/explore/budget/2000-above' },
+  // '₹1000 – ₹1999' (/explore/budget/1000-1999) and '₹2000 & Above'
+  // (/explore/budget/2000-above) were removed 26 Nov 2026: both URLs answer
+  // 404 because no such budget dimension exists in the catalogue, so every
+  // page linked to two broken URLs from the mega-menu, price dropdown and
+  // mobile grid. Re-add them once the dimensions exist in admin.
 ] as const;
 
 export const TRENDING_NAV = [

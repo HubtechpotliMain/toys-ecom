@@ -1346,3 +1346,7 @@ export const ageGroupsApi = {
   reorder: (ids: string[]) => apiClient.patch('/content/age-groups/reorder', { ids }),
 };
 
+
+// Bulk Claude gallery alt text (Bulk AI SEO → Image alt text).
+export { altGalleryApi } from './alt-gallery';
+export type * from './alt-gallery';

@@ -87,6 +87,13 @@ export interface MediaDuplicateGroup {
 
 export interface MediaAiSuggestion {
   altText?: string;
+  /** The image is purely decorative: apply it as alt="" (Claude vision suggestion only). */
+  altDecorative?: boolean;
+  /** Image-quality issues the model saw (watermark, low_resolution, ...). */
+  altIssues?: string[];
+  altNote?: string;
+  /** Which engine wrote the alt text. */
+  altSource?: 'claude_vision' | 'filename_only';
   caption?: string;
   seoFilename?: string;
   tags?: string[];

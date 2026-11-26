@@ -90,6 +90,7 @@ import {
 } from './wizard-prefs';
 import { VariantBuilder, type VariantBuilderHandle } from './VariantBuilder';
 import { DiscoveryStep, type DiscoveryStepHandle } from './DiscoveryStep';
+import { WizardAltDrafts, altResultMessage, useWizardAltText } from './WizardAltDrafts';
 import { Star } from 'lucide-react';
 import { cn } from '@repo/ui/utils';
 
@@ -169,6 +170,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
   });
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const wizardAlt = useWizardAltText();
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
   const [viewport, setViewport] = useState<'desktop' | 'mobile' | 'tablet'>('desktop');
   const [uiMode, setUiMode] = useState<WizardUiMode>('guided');
@@ -1331,39 +1333,10 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
     setSyncAiBusy(true);
     try {
       if (actionId === 'alt_text') {
-        const imagesRes = await productsApi.listImages(productId);
-        const imageList = (imagesRes.data ?? []) as Array<{ id: string; url: string; alt?: string | null }>;
-        if (!imageList.length) {
-          setError('Upload product images first');
-          return;
-        }
-        const productName = productQ.data?.name ?? name;
-        const productSlug = productQ.data?.slug ?? slug;
-        const updated = [...imageList];
-        let generated = 0;
-        for (let i = 0; i < imageList.length; i++) {
-          const img = imageList[i]!;
-          const altRes = await aiApi.imageProductAlt({
-            imageId: img.id,
-            productName,
-            productSlug,
-            imageIndex: i + 1,
-            imageRole: i === 0 ? 'thumbnail' : 'gallery',
-            imageUrl: img.url,
-          });
-          const alt = (altRes.data as { alt?: string })?.alt;
-          if (alt) {
-            const idx = updated.findIndex((row) => row.id === img.id);
-            if (idx >= 0) updated[idx] = { id: img.id, url: img.url, alt };
-            generated += 1;
-          }
-        }
-        await plmApi.setImages(
-          productId,
-          updated.map((i) => ({ url: i.url, alt: i.alt ?? null })),
-        );
-        await productQ.refetch();
-        setSuccess(`Unique alt text generated for ${generated}/${imageList.length} image(s) — review in Media`);
+        // Drafts only, whole gallery in one call; never rewrites the image rows (see WizardAltDrafts.tsx).
+        const altResult = await wizardAlt.generate(productId);
+        if (altResult.status === 'skipped' || (altResult.status === 'failed' && !altResult.drafted)) setError(altResultMessage(altResult));
+        else setSuccess(altResultMessage(altResult));
         setStep('media');
       } else if (actionId === 'seo' || actionId === 'improve_seo') {
         setSeoBefore({
@@ -1688,6 +1661,7 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
       {error ? (
         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>
       ) : null}
+      {productId ? <WizardAltDrafts productId={productId} result={wizardAlt.result} onClose={wizardAlt.clear} /> : null}
       {success ? (
         <div className="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</div>
       ) : null}

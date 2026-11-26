@@ -21,12 +21,27 @@ const ORG_ID = () => `${absoluteUrl('/')}#organization`;
 const WEBSITE_ID = () => `${absoluteUrl('/')}#website`;
 
 /**
- * Social profiles for Organization.sameAs. Read from
- * NEXT_PUBLIC_SOCIAL_PROFILES (comma-separated absolute URLs) so the schema
- * never claims a profile that has not been configured.
+ * The store's own social profiles, as entered in admin → Site chrome → Social
+ * (live CMS value, 26 Nov 2026). YouTube and Pinterest were confirmed to
+ * resolve to the Khilona Junction profile; Instagram, Facebook and X refuse
+ * automated fetches, so they are listed in seo/QUESTIONS.md for the owner to
+ * confirm.
  */
-function socialProfiles(): string[] {
-  const raw = process.env.NEXT_PUBLIC_SOCIAL_PROFILES ?? '';
+export const DEFAULT_SOCIAL_PROFILES = [
+  'https://www.instagram.com/khilonajunctiononline/',
+  'https://www.facebook.com/khilonajunctionofficial/',
+  'https://www.youtube.com/@Khilona_Junction',
+  'https://in.pinterest.com/khilonajunction/',
+  'https://x.com/KhilonaJunction',
+] as const;
+
+/**
+ * Social profiles for Organization.sameAs. NEXT_PUBLIC_SOCIAL_PROFILES
+ * (comma-separated absolute URLs) overrides the defaults above; set it to a
+ * single space to emit no sameAs at all.
+ */
+export function socialProfiles(): string[] {
+  const raw = process.env.NEXT_PUBLIC_SOCIAL_PROFILES ?? DEFAULT_SOCIAL_PROFILES.join(',');
   return raw
     .split(',')
     .map((s) => s.trim())
@@ -86,6 +101,17 @@ export function organizationJsonLd() {
       availableLanguage: ['English', 'Hindi'],
       areaServed: 'IN',
     },
+    // Organisation-level return policy (Google reads it for every listing).
+    // Only what the published policy states: a 7-day window from delivery
+    // (/returns, ProductReturnPolicy). No returnFees / returnMethod: the
+    // policy does not say who pays return shipping (seo/QUESTIONS.md).
+    hasMerchantReturnPolicy: {
+      '@type': 'MerchantReturnPolicy',
+      applicableCountry: 'IN',
+      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: 7,
+      merchantReturnLink: absoluteUrl('/returns'),
+    },
   };
 }
 
@@ -95,6 +121,8 @@ export function websiteJsonLd() {
     '@type': 'WebSite',
     '@id': WEBSITE_ID(),
     name: SITE_NAME,
+    // Helps Google pick the site name shown above results.
+    alternateName: ['KhilonaJunction', 'khilonajunction.com'],
     url: absoluteUrl('/'),
     description: SITE_DESCRIPTION,
     inLanguage: 'en-IN',
