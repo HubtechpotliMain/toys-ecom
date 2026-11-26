@@ -332,6 +332,7 @@ export async function CategoryPageView(args: { slug: string; subSlug?: string; s
           subcategories={category.subcategories ?? []}
           products={products}
           allCategories={allCategories}
+          showGuide={!subcategory && !hasActiveFilters && parsePage(sp.page) === 1}
         />
       </div>
     </div>
