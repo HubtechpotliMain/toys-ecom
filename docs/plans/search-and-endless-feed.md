@@ -327,6 +327,25 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - New rule for cards: a product card uses `hooks/use-card-actions.ts` (one boolean each), never the full `useWishlist()` / `useCompare()`.
 - **The veto stands until the re-measure passes.** The flag must stay off in production until then, and so must `HOME_FEED_ENABLED`, which uses the same list.
 
+**B1 performance re-measure (26 Nov 2026, commit `bd34e926`): the veto stays, on narrower grounds.**
+
+| Measured (throttled phone) | Before the fixes | After | |
+|---|---|---|---|
+| Layout shift while scrolling to 311 products | 0.498 | 0 | pass |
+| Batch landing on visible placeholders | moved the shopper 4,100 px | lands in place | pass |
+| Fling / jump to the end keeps loading | stuck at 47 and 80 products | loads on | pass |
+| Idle main thread | 72 long tasks in 10 s, 21 fps | 0 to 2, about 48 fps | pass |
+| Product-page prefetches | 112 in 112 swipes | 0 | pass |
+| Back to the tapped product | 2,479 px off | 5 px off | pass |
+| Assumed vs real card height (phone) | 362 vs 298 px | 302 vs 298 px | pass |
+| Layout shift at load on `/products` | 0.072 once in 3 | **0.0615 every time** | fail |
+| Layout shift per landing with the footer on screen | 0.93 | **0.93** | fail |
+| Heart tap | 2.7 to 5.2 s | **0.45 to 1.8 s** (handler itself 35 to 67 ms) | fail |
+
+- The engineer also corrected the first report: their harness had a per-frame callback that inflated the first-round tap figures.
+- Second round of fixes in `5dbb7a63` (**not re-measured yet**): the filter bar's place is held on `/products` (it loaded late and pushed the list down 86 px; this is a fix for today's page, not behind a flag); the load trigger reaches up only as far as the placeholders, so a shopper at the footer is left alone and gets a visible "Load more products" button (the unlimited trigger loaded 334 products under a shopper sitting at the footer); no new placeholders are added while the end of the list is on screen; cards get `contain: layout style`.
+- **Still open:** the remaining tap delay is input delay and paint, with no single cause found. If the third measurement still misses 200 ms at 300 products, the honest options are to cap continuous loading (for example at 200 products, then a button) or to accept a higher number on a throttled low-end phone. That is the owner's call.
+
 ### A5b. Zero-result recovery, and the dead gift tiles
 - **Problem:** a zero result offers chips but no "did you mean", no counts, no gift finder; three home tiles 404.
 - **Hypothesis:** every zero or error state that leads somewhere buyable recovers part of otherwise lost sessions (measured by `search.recovery_click`).
@@ -370,6 +389,14 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Scorecard:** C 🟢 · P 🟢 · U 🟢 · F 🟡 slightly taller cards; mitigation: fixed line heights so CLS stays 0, checked at 360 px.
 - **Acceptance:** before/after screenshots at 390 and 1440 in `docs/plans/screens/`; jsdom tests for each field rule; CLS ≤ 0.05.
 - **Files:** `components/products/card/*`, `lib/product-view/adapters.ts`, `lib/image-utils.ts`, `components/cx/PersonalizedHomeRails.tsx`.
+
+**C1 as built (26 Nov 2026). Not behind a flag. Not seen in a browser yet.**
+- **"Bestseller" was on every featured product** (whole rows of it on a category page): the card treated a merchandiser's "featured" pick as a sales fact. It is shown only when sales say so. Same fix in the search dropdown.
+- Stars are shown once a product has at least three reviews (`MIN_REVIEWS_FOR_RATING`); the product page still shows every review.
+- The line under the title says who the toy is for ("Ages 3–5") when there are no stars to show; before, it repeated the category. One line either way, so the card height is unchanged.
+- "Trending near you" and "New arrivals for you" were not based on place or person: "Trending now", "New arrivals".
+- **Not done from the brief:** a delivery line (no product carries a real dispatch date, and the card already says only "In stock"); the two-line title clamp and equal heights were already in place.
+- **Tests:** `card-rules.test.ts` (6).
 
 ### A10 / B2. Search results page
 - **Build:** the B1 grid on `/search` (page stays `noindex`, real `?page=N` links kept); removable intent chips ("Age 5 years ✕", "Under ₹500 ✕"); sticky filter/sort bar on mobile; interpretation line for typo, Hinglish and Hindi; click tracker reads the growing list; client batches never log a new search (M1).
@@ -428,6 +455,14 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Scorecard:** C 🟢 persona 2 · P 🟢 · U 🟢 · F 🟢 sheet loaded on demand, 0 KB until tapped.
 - **Acceptance:** button hidden when unsupported (Playwright); a Hindi transcript returns results (A2); focus and screen-reader announcements correct.
 - **Files:** new `components/search/voice/*`, `HeaderSearchInline.tsx`, `overlay/SearchInput.tsx`, `next.config.ts`.
+
+**A9 as built (26 Nov 2026). Not behind a flag. Not tested with a real microphone.**
+- A microphone in both search boxes, not rendered at all where the browser has no speech recognition. Tapping it opens a sheet ("Boliye, kya dhoondh rahe hain?") that shows the words as they are heard; the finished phrase goes through the ordinary search.
+- Hindi first, English one tap away; one phrase per listen; at most 100 characters.
+- The browser's own recogniser does the listening. We never record, store or upload audio; the sheet says in one line that in Chrome the audio goes to Google.
+- The sheet is loaded only when the mic is tapped; no microphone prompt before that.
+- `Permissions-Policy` changed from `microphone=()` to `microphone=(self)` (decision D5, approved).
+- **Tests:** `voice-search.test.tsx` (11) with a stand-in recogniser.
 
 ### A11b, A3b, A7, A6, X1 (later steps; each gets its full brief and scorecard in the decision log before work starts)
 - **A11b Analytics loop:** zero-result rate, reformulation, CTR@5, search-to-cart/order, P50/P95 in the existing admin search dashboard; weekly "top zero-result queries" BullMQ job.
@@ -572,3 +607,10 @@ Every step records a throttled-phone measurement before and after in the decisio
 | 26 Nov | Home feed personalisation needs the "marketing" consent, not analytics | D6: a personal slice only with consent; marketing is the stricter of the two existing choices. The owner can relax it | `HomeFeed.tsx` |
 | 26 Nov | Home feed built on the shared list, not a second grid | One implementation to keep fast and correct | `source: { kind: 'feed' }` |
 | 26 Nov | Discovery tiles inside the feed grid deferred | They need non-product cells in the grid; not before the shared list passes its re-measure | B3 "Not done" |
+| 26 Nov | **Released on the owner's instruction:** merged with main (21 newer commits, one conflict: the search placeholder, main's wording kept) and pushed to `main` on both remotes as `170bf8ad` | "push to production and merge with main in both repo" | storefront live (new list markup on production category pages); API deploy: see the final report |
+| 26 Nov | Before the release: API 1,949 tests, storefront 594 tests, both typechecks, both builds, search gate 125/125, and a browser check of the built storefront (heart toggle, "Load more", search screen) | The release carries changes that are not behind a flag | this log |
+| 26 Nov | Confirmed before pushing that the live API runs in production mode (its docs endpoint is disabled), so unset flags are off there | An API not in production mode would have switched every new flag on | `feature-flags.ts` `flagValue` |
+| 26 Nov | Performance re-measure: five of six causes fixed, veto kept for load shift on `/products`, footer landings and tap latency; second round of fixes made, not re-measured | kj-performance-engineer | section B1; commit `5dbb7a63` |
+| 26 Nov | "Bestseller" only when sales say so; stars from three reviews; age line on the card | C1: honest badges; a merchandiser's pick is not a sales fact | commit `f1aeac24`; `card-rules.test.ts` |
+| 26 Nov | Voice search uses the browser's recogniser; microphone allowed for our own pages only | D5; we handle no audio | commit `38efec27` |
+| 26 Nov | Work after the release (second performance round, voice, card) is committed on the branch and NOT pushed | The owner's instruction covered the push that was made; a further push needs a further yes | final report |
