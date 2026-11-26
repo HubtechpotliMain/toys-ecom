@@ -295,6 +295,70 @@ describe('continuous loading', () => {
     expect(ids()).toEqual([uuid(101), uuid(102), uuid(103), uuid(104)]);
   });
 
+  it('does not mistake a Back somewhere else for a return to this list', async () => {
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 });
+    mount();
+    await reach();
+    unmount();
+    // On a product page the search overlay closes with history.back(); then a category link is clicked.
+    window.history.replaceState(null, '', '/products/toy-1');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.replaceState(null, '', '/categories/cars?sort=price_asc');
+    mount();
+    expect(ids()).toHaveLength(4);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(trackFirstParty).not.toHaveBeenCalledWith('nav.back_restore', expect.anything());
+  });
+
+  it('after a restore, leaves the address bar alone until the shopper really scrolls', async () => {
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 }).mockResolvedValueOnce({ items: mk(9, 12), total: 40 });
+    mount();
+    await reach();
+    await reach();
+    unmount();
+    // They were reading the second batch when they left.
+    window.history.replaceState(null, '', '/categories/cars?sort=price_asc&page=2');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    mount({ initialProducts: mk(5, 8), page: 2, searchParams: { sort: 'price_asc', page: '2' } });
+    expect(ids()).toHaveLength(12);
+    const [, second, third] = tracker().targets;
+    const below = { isIntersecting: false, intersectionRatio: 0, boundingClientRect: { top: 5000 }, rootBounds: { bottom: 800 } };
+    // The observer's first report: the third batch is further down, not "scrolled away from".
+    await act(async () => tracker().cb([{ ...below, target: third }]));
+    expect(window.location.search).toBe('?sort=price_asc&page=2');
+    // Now it comes on screen and then leaves through the bottom: that IS scrolling back up.
+    await act(async () => tracker().cb([{ isIntersecting: true, intersectionRatio: 1, target: third }]));
+    expect(window.location.search).toBe('?sort=price_asc&page=3');
+    await act(async () => tracker().cb([{ ...below, target: third }]));
+    expect(window.location.search).toBe('?sort=price_asc&page=2');
+    expect(second).toBeDefined();
+  });
+
+  it('counts a middle-click as opening the product, and a right-click as nothing', async () => {
+    mount();
+    const link = container.querySelector<HTMLAnchorElement>('[data-id] a')!;
+    await act(async () => void link.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 })));
+    expect(trackFirstParty).not.toHaveBeenCalledWith('list.click', expect.anything());
+    await act(async () => void link.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 })));
+    expect(trackFirstParty).toHaveBeenCalledWith('list.click', expect.objectContaining({ position: 1 }));
+  });
+
+  it('never says it is showing more products than there are', async () => {
+    // The count was two short by the time the second page was asked for.
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 6 });
+    mount({ total: 6 });
+    await reach();
+    expect(container.textContent).toContain('Showing 1–8 of 8 products');
+  });
+
+  it('announces a batch once, not twice', async () => {
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 });
+    mount();
+    await reach();
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('4 more toys loaded.');
+  });
+
   it('with the flag off, behaves exactly as before', async () => {
     fetchListingBatch.mockResolvedValue({ items: [], total: 40 });
     fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 }).mockResolvedValueOnce({ items: mk(9, 12), total: 40 });
@@ -326,7 +390,9 @@ describe('a page with no ?page=N of its own (brand, age, interest)', () => {
   it('is exactly the fixed first batch while the flag is off', () => {
     mount(brand, 'off');
     expect(ids()).toHaveLength(4);
-    expect(observers).toHaveLength(0);
+    // Nothing watches for the end of the list (the one observer left only counts what was seen).
+    expect(observers.filter((o) => o.options?.rootMargin !== undefined)).toHaveLength(0);
+    expect(container.querySelector('[data-testid="grid"]')!.getAttribute('data-pending')).toBe('0');
     expect(container.querySelector('button')).toBeNull();
     expect(container.querySelector('a[rel="next"]')).toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
@@ -365,6 +431,28 @@ describe('a page with no ?page=N of its own (brand, age, interest)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the cards on the page when a percentage rollout switches on after first paint', async () => {
+    const render = (flag: 'on' | 'off') =>
+      act(() =>
+        root.render(
+          <RolloutFlagsProvider values={{ PLP_CONTINUOUS_SCROLL: flag, HOME_FEED_ENABLED: 'off' }}>
+            <ProductListingLoadMore initialProducts={mk(1, 4)} page={1} {...brand} />
+          </RolloutFlagsProvider>,
+        ),
+      );
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    render('off');
+    const before = [...container.querySelectorAll('[data-id]')];
+    render('on');
+    const after = [...container.querySelectorAll('[data-id]')];
+    // The same DOM nodes: nothing was unmounted, so no image reloads and nothing jumps.
+    expect(after).toHaveLength(4);
+    after.forEach((node, i) => expect(node).toBe(before[i]));
+    expect(container.querySelector('a[href="#after-products"]')).not.toBeNull();
   });
 
   it('names the list in analytics by what it is', async () => {

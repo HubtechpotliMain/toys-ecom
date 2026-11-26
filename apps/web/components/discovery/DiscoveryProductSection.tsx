@@ -70,7 +70,13 @@ export function DiscoveryProductSection({
     [router, searchParams],
   );
 
+  // A NEW first page from the server replaces what is shown. Not on mount:
+  // the list may just have restored what the shopper had loaded (Back), and
+  // remounting it here would throw that away.
+  const serverBatch = useRef(initialProducts);
   useEffect(() => {
+    if (serverBatch.current === initialProducts) return;
+    serverBatch.current = initialProducts;
     setProducts(initialProducts);
     setCount(total);
     setShown((s) => ({ filtered: false, version: s.version + 1 }));
@@ -202,6 +208,7 @@ export function DiscoveryProductSection({
           pathname={`/explore/${type}/${slug}`}
           searchParams={shown.filtered ? { sort, brand, minPrice, maxPrice } : {}}
           variant="boarding"
+          gap="roomy"
           paged={false}
           listId={`${type}_${slug}`}
         />

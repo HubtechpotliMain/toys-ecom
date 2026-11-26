@@ -24,6 +24,8 @@ export function SortDropdown({ className }: SortDropdownProps = {}) {
       } else {
         params.delete('sort');
       }
+      // A new order starts from its first page (the address bar may carry `?page=N`).
+      params.delete('page');
       router.push(`?${params.toString()}`, { scroll: false });
     },
     [router, searchParams]

@@ -24,15 +24,21 @@ const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : use
 // traversal may restore a loaded-more snapshot — a fresh click on a category
 // link must start again from the server-rendered batch.
 let lastPopstateAt = 0;
+let lastPopstatePath = '';
 let firstMountPending = true;
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
     lastPopstateAt = Date.now();
+    // By now the address bar shows where the Back/Forward landed.
+    lastPopstatePath = window.location.pathname;
   });
 }
 
 function isHistoryTraversal(): boolean {
-  if (Date.now() - lastPopstateAt < POP_WINDOW_MS) return true;
+  // The traversal must have landed on THIS page. Closing the search overlay
+  // on a product page is also a popstate; a category link clicked right
+  // after it is a fresh visit, not a return.
+  if (Date.now() - lastPopstateAt < POP_WINDOW_MS && lastPopstatePath === window.location.pathname) return true;
   // Cross-document Back (module freshly loaded, no popstate seen).
   if (firstMountPending) {
     const nav = performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined;

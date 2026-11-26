@@ -11,6 +11,8 @@ interface ProductGridProps {
   layout?: 'grid' | 'list';
   /** `with-sidebar`: the grid shares the row with a filter column (search), so 3 columns until xl. */
   columns?: 'default' | 'with-sidebar';
+  /** `roomy` keeps one 16px gap at every width (the age and interest pages). */
+  gap?: 'default' | 'roomy';
   /**
    * Cards still to come (continuous loading). They hold their place INSIDE
    * the grid as skeletons, so the next batch lands exactly where they were:
@@ -32,7 +34,7 @@ const GRID_COLUMNS = {
  * same data adapter, same wishlist/cart logic — only the container + card
  * `variant` change.
  */
-export function ProductGrid({ products, variant = 'catalog', layout = 'grid', columns = 'default', pendingCount = 0 }: ProductGridProps) {
+export function ProductGrid({ products, variant = 'catalog', layout = 'grid', columns = 'default', gap = 'default', pendingCount = 0 }: ProductGridProps) {
   const pending =
     pendingCount > 0
       ? Array.from({ length: pendingCount }, (_, i) => (
@@ -62,7 +64,7 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid', co
   }
 
   return (
-    <div className={`grid ${GRID_COLUMNS[columns]} items-stretch gap-1.5 sm:gap-3 lg:gap-4`}>
+    <div className={`grid ${GRID_COLUMNS[columns]} items-stretch ${gap === 'roomy' ? 'gap-4' : 'gap-1.5 sm:gap-3 lg:gap-4'}`}>
       {products.map((product, i) => (
         <ProductCard
           key={product.id}

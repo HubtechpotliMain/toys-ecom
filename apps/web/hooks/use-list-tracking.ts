@@ -45,6 +45,8 @@ export function useListTracking({ wrap, items, batches, firstPosition, listId, t
     if (!cards || typeof IntersectionObserver === 'undefined') return;
     const pageOf = new Map<Element, BatchMark>();
     const timers = new Map<number, ReturnType<typeof setTimeout>>();
+    /** Cards that have been on screen since the observer was wired. */
+    const wasVisible = new Set<Element>();
 
     const report = (mark: BatchMark) => {
       const now = state.current;
@@ -83,6 +85,7 @@ export function useListTracking({ wrap, items, batches, firstPosition, listId, t
           const mark = pageOf.get(entry.target);
           if (!mark) continue;
           if (entry.isIntersecting) {
+            wasVisible.add(entry.target);
             showPage(mark.page);
             if (entry.intersectionRatio >= SEEN_RATIO && !reported.current.has(mark.page) && !timers.has(mark.page)) {
               timers.set(mark.page, setTimeout(() => report(mark), SEEN_MS));
@@ -94,8 +97,10 @@ export function useListTracking({ wrap, items, batches, firstPosition, listId, t
               timers.delete(mark.page);
             }
             // The card left through the BOTTOM of the screen: the shopper scrolled back up into the batch before it.
+            // Only a card that WAS on screen can leave it: the observer's first report lists every batch
+            // further down the page as "not visible", and after a Back-restore there are several.
             const rootBottom = entry.rootBounds?.bottom ?? window.innerHeight;
-            if (entry.boundingClientRect.top >= rootBottom) {
+            if (wasVisible.has(entry.target) && entry.boundingClientRect.top >= rootBottom) {
               const sorted = [...state.current.batches].sort((a, b) => a.index - b.index);
               const before = sorted.filter((b) => b.index < mark.index).pop();
               if (before) showPage(before.page);
@@ -119,6 +124,8 @@ export function useListTracking({ wrap, items, batches, firstPosition, listId, t
   }, [batches, wrap]);
 
   return useCallback((e: MouseEvent<HTMLElement>) => {
+    // A right-click opens a menu, not the product. (A middle-click opens it in a new tab, and counts.)
+    if (e.button === 2) return;
     const link = (e.target as HTMLElement).closest?.('a[href*="/products/"]');
     if (!link) return;
     let slug = '';

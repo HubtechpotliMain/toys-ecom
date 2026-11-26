@@ -41,6 +41,8 @@ interface ProductListingLoadMoreProps {
   paged?: boolean;
   /** Name of this list in analytics (a slug). Defaults to the category slug. */
   listId?: string;
+  /** Passed to the grid: `roomy` on the age and interest pages. */
+  gap?: 'default' | 'roomy';
 }
 
 /** Classic mode: start the next batch when the button is within 600px of the screen. */
@@ -69,11 +71,10 @@ function queryKey(searchParams: ProductListingLoadMoreProps['searchParams'], wit
  */
 export function ProductListingLoadMore(props: ProductListingLoadMoreProps) {
   const continuous = useRolloutFlag('PLP_CONTINUOUS_SCROLL');
-  if (props.paged === false && !continuous) {
-    return <ProductGrid products={props.initialProducts} variant={props.variant ?? 'catalog'} />;
-  }
   // A different listing (filter / sort / page change) is a different component
   // instance, so nothing loaded for the old one can leak into the new one.
+  // The flag is NOT part of the key: in a percentage rollout it switches on a
+  // moment after first paint, and the cards already on the page must stay.
   return (
     <LoadMoreInner
       key={`plp:${props.pathname}?${queryKey(props.searchParams, true)}`}
@@ -95,8 +96,11 @@ function LoadMoreInner({
   variant = 'catalog',
   paged = true,
   listId: listIdProp,
+  gap,
   continuous,
 }: ProductListingLoadMoreProps & { continuous: boolean }) {
+  // A page with no `?page=N` loads nothing more until continuous loading is on.
+  const active = paged || continuous;
   const preferred = useProductView().view;
   // Only the paged listings have the grid/list switch on the page.
   const view = paged ? preferred : 'grid';
@@ -109,8 +113,9 @@ function LoadMoreInner({
     initialPage: page,
     limit,
     total,
-    // No page in the key: continuous loading rewrites `?page=N`, and Back must still find the list.
-    storageKey: `plp:${pathname}?${queryKey(searchParams, false)}`,
+    // Continuous: no page in the key, because it rewrites `?page=N` and Back must still find the list.
+    // Classic: each `?page=N` is its own history entry with its own list, as before.
+    storageKey: `plp:${pathname}?${queryKey(searchParams, !continuous)}`,
     fetchBatch,
     continuous,
   });
@@ -121,7 +126,7 @@ function LoadMoreInner({
 
   // Declared before the load trigger below so its observer is created first.
   const hrefForPage = useCallback((p: number) => buildPageHref(searchParams, p, pathname), [searchParams, pathname]);
-  const listId = listIdProp ?? (source.kind === 'category' ? source.slug : 'all-products');
+  const listId = (listIdProp ?? (source.kind === 'category' ? source.slug : 'all-products')).toLowerCase();
   const onListClick = useListTracking({
     wrap: gridWrap,
     items,
@@ -139,7 +144,7 @@ function LoadMoreInner({
   // continuous mode the last product already on the page, watched from a
   // screen and a half away so the batch is usually there before the shopper is.
   useEffect(() => {
-    if (!hasMore || status !== 'idle' || typeof IntersectionObserver === 'undefined') return;
+    if (!active || !hasMore || status !== 'idle' || typeof IntersectionObserver === 'undefined') return;
     const cards = gridWrap.current?.firstElementChild?.children;
     const lastCard = cards ? cards[items.length - 1] : undefined;
     const target = continuous ? (lastCard ?? sentinel.current) : sentinel.current;
@@ -152,7 +157,7 @@ function LoadMoreInner({
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, status, loadMore, items.length, continuous]);
+  }, [active, hasMore, status, loadMore, items.length, continuous]);
 
   const onClick = (e: MouseEvent<HTMLElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -162,12 +167,14 @@ function LoadMoreInner({
 
   const firstShown = (startPage - 1) * limit + 1;
   const lastShown = firstShown + items.length - 1;
+  // The count can be stale by a product or two; never say "1–12 of 8".
+  const shownTotal = Math.max(total, lastShown);
   const totalPages = Math.ceil(total / limit);
   // The cards still to come hold their place inside the grid, so the batch
   // lands exactly where the skeletons were and nothing below (the footer above
   // all) is pushed down while it is on screen. Continuous: always, so the
   // footer is never in reach of a landing batch. Classic: while one is loading.
-  const pendingCount = hasMore && (continuous || loading) ? Math.max(0, Math.min(limit, total - lastShown)) : 0;
+  const pendingCount = active && hasMore && (continuous || loading) ? Math.max(0, Math.min(limit, total - lastShown)) : 0;
 
   const nextLabel = loading ? 'Loading…' : status === 'error' ? 'Try again' : 'Load more products';
 
@@ -181,7 +188,7 @@ function LoadMoreInner({
         </div>
       ) : null}
 
-      {continuous && hasMore ? (
+      {active && continuous && hasMore ? (
         // Keyboard and screen-reader users must not have to walk every product to reach the footer.
         <a href="#after-products" className={styles.skip}>
           Skip product list
@@ -190,15 +197,16 @@ function LoadMoreInner({
 
       {/* Delegated click listener for analytics only; the links inside are the interactive elements. */}
       <div ref={gridWrap} onClick={onListClick} onAuxClick={onListClick}>
-        <ProductGrid products={items} variant={variant} layout={view} pendingCount={pendingCount} />
+        <ProductGrid products={items} variant={variant} layout={view} gap={gap} pendingCount={pendingCount} />
       </div>
 
-      {totalPages > 1 ? (
+      {active && totalPages > 1 ? (
         <div className={styles.footer} id="after-products" tabIndex={-1}>
-          <p className={styles.progress} role="status" aria-live="polite">
+          {/* Continuous: the line below announces each batch, so this one stays quiet (one voice, not two). */}
+          <p className={styles.progress} {...(continuous ? {} : { role: 'status', 'aria-live': 'polite' as const })}>
             {loading
               ? 'Loading more products…'
-              : `Showing ${firstShown}–${lastShown} of ${total} products`}
+              : `Showing ${firstShown}–${lastShown} of ${shownTotal} products`}
           </p>
           {continuous ? (
             // Says what just happened, once per batch, without moving focus.
@@ -245,7 +253,7 @@ function LoadMoreInner({
         </div>
       ) : null}
 
-      {continuous ? <BackToTop /> : null}
+      {active && continuous ? <BackToTop /> : null}
     </>
   );
 }

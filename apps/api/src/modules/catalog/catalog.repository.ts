@@ -762,6 +762,10 @@ export class CatalogRepository {
         ...(filters.q?.trim() && (!filters.sort || filters.sort === 'relevance')
           ? [this.relevanceRank(filters.q), this.productOrder()]
           : [this.productOrder(filters.sort)]),
+        // Ties (same price, same view count, same second) must come out in the
+        // same order on every page, or a product can appear on two pages of a
+        // listing and another on none.
+        asc(products.id),
       )
       .limit(filters.limit)
       .offset(filters.offset);
