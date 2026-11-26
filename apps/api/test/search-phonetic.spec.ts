@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadSnapshot, snapshotVocabularySources } from '../scripts/search/golden/catalogue-snapshot';
+import { PHRASE_STOP } from '../src/modules/search/engines/search-autocomplete.service';
 import { buildSpellCorrector } from '../src/modules/search/engines/search-vocabulary.service';
 import { collapseDoubles, phoneticKey } from '../src/modules/search/text/phonetic-key';
 import { planQuery } from '../src/modules/search/text/query-plan';
@@ -171,5 +172,66 @@ describe('a query with no catalogue word is recovered through its correction', (
     // One word is already a catalogue word: the ordinary order applies.
     expect(planQuery(normalizeQuery('magnatic blocks'), {}, corrector, { hinglishV2: true }).correctionAddsKnownWord).toBe(false);
     expect(planQuery(normalizeQuery('teddy bear'), {}, corrector, { hinglishV2: true }).correctionAddsKnownWord).toBe(false);
+  });
+});
+
+describe('found by the blind holdout (26 Nov 2026)', () => {
+  it('does not apply a one-edit change to a word only one or two products use, when it does not even sound alike', () => {
+    // "paani" is water; "pagani" is one car. It was applied at 0.9.
+    const rare = new SpellCorrector([
+      { word: 'pagani', weight: 3 },
+      { word: 'kitchen', weight: 60 },
+      { word: 'bugatti', weight: 3 },
+    ]);
+    expect(rare.correct('paani', { sound: true })).toMatchObject({ corrected: 'pagani', confidence: 0.7 });
+    // A rare word that sounds the same is still fixed ("bugati"), and so is a common one ("kichen").
+    expect(rare.correct('bugati', { sound: true }).confidence).toBeGreaterThanOrEqual(HIGH_CONFIDENCE);
+    expect(rare.correct('kichen', { sound: true }).confidence).toBeGreaterThanOrEqual(HIGH_CONFIDENCE);
+    // Flag off: the earlier behaviour, unchanged.
+    expect(rare.correct('paani')).toMatchObject({ corrected: 'pagani', confidence: 0.9 });
+  });
+});
+
+describe('completions from the catalogue\u2019s own product names', () => {
+  const complete = (p: string) => corrector.completePhrases(p, 5, (w) => PHRASE_STOP.has(w));
+
+  it('completes what is being typed with a phrase product names share', () => {
+    expect(complete('ted')).toEqual(['teddy bear']);
+    expect(complete('rem')).toContain('remote control');
+    expect(complete('remote c')).toEqual(['remote control']);
+    expect(complete('bui')).toContain('building blocks');
+    expect(complete('ac')).toContain('action figure');
+  });
+
+  it('offers no joining words, fragments or loose neighbours', () => {
+    for (const p of ['fo', 'wi', 'ki', 'ca', 'car', 'do', 'ba', 'pl', 'mu', 'tr', 'bl', 'so']) {
+      for (const phrase of complete(p)) {
+        const [a, b] = phrase.split(' ');
+        expect(PHRASE_STOP.has(a!) || PHRASE_STOP.has(b!), phrase).toBe(false);
+        expect(phrase, phrase).not.toMatch(/\d/);
+      }
+    }
+    expect(complete('fo')).toEqual([]);
+    expect(complete('wi')).toEqual([]);
+    expect(complete('do')).not.toContain('doll soft');
+    expect(complete('ba')).not.toContain('back car');
+  });
+
+  it('is quiet for one letter, for nothing, and for a whole phrase already typed', () => {
+    expect(complete('t')).toEqual([]);
+    expect(complete('')).toEqual([]);
+    expect(complete('teddy bear')).toEqual([]);
+    expect(corrector.completePhrases('ted', 0)).toEqual([]);
+  });
+
+  it('every phrase it offers is in at least four product names', () => {
+    const names = loadSnapshot().products.map((p) => p.name.toLowerCase());
+    for (const p of ['te', 're', 'bu', 'ac', 'dr', 'pu', 'st', 'so', 'gu', 'ki']) {
+      for (const phrase of complete(p)) {
+        const [a, b] = phrase.split(' ');
+        const hits = names.filter((n) => new RegExp('\\b' + a + '\\W+' + b + '\\b').test(n)).length;
+        expect(hits, phrase).toBeGreaterThanOrEqual(4);
+      }
+    }
   });
 });

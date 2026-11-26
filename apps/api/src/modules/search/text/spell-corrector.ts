@@ -38,9 +38,15 @@ export interface CorrectOptions {
 
 /** A sound-alike target for a 3-letter word must be used by at least two product names. */
 const FREQUENT_WEIGHT = 6;
+/** A correction target used by fewer than three product names is "rare". */
+const RARE_WEIGHT = 9;
 /** A phrase counts as real when at least this many product names contain it. */
 const MIN_PAIR = 2;
 const SHORT_WORD_LENGTH = 3;
+/** A phrase is offered as a search suggestion when at least this many product names contain it. */
+const MIN_PHRASE_PRODUCTS = 4;
+/** …and the rarer of its two words appears in the phrase at least this often (share of its uses). */
+const PHRASE_COHESION = 0.3;
 
 interface Candidate {
   to: string;
@@ -107,6 +113,8 @@ export class SpellCorrector {
   private readonly byLength = new Map<number, string[]>();
   /** "teddy bear" → how many product names contain those two words side by side. */
   private readonly pairs = new Map<string, number>();
+  /** For each word: the largest number of product names in which one same word comes right before it. */
+  private readonly followsMost = new Map<string, number>();
 
   constructor(
     entries: Iterable<VocabularyEntry>,
@@ -114,6 +122,10 @@ export class SpellCorrector {
     pairs: Iterable<VocabularyEntry> = [],
   ) {
     for (const { word, weight } of pairs) this.pairs.set(word, (this.pairs.get(word) ?? 0) + weight);
+    for (const [pair, count] of this.pairs) {
+      const second = pair.split(' ')[1]!;
+      if (count > (this.followsMost.get(second) ?? 0)) this.followsMost.set(second, count);
+    }
     for (const { word, weight } of entries) {
       const w = word.toLowerCase();
       if (w.length < 2 || isIdentifierLike(w) || /^\d+$/.test(w)) continue;
@@ -135,6 +147,35 @@ export class SpellCorrector {
 
   get size() {
     return this.words.size;
+  }
+
+  /**
+   * Phrases product names really contain that continue what is being typed:
+   * "ted" → "teddy bear", "remote c" → "remote control". Only two-word names
+   * several products share, made of real words (no numbers, no "for" / "with"),
+   * commonest first. Every one of them finds products by construction.
+   */
+  completePhrases(prefix: string, limit: number, skip: (word: string) => boolean = () => false): string[] {
+    const p = prefix.trim().toLowerCase();
+    if (p.length < 2 || limit <= 0) return [];
+    const found: Array<{ phrase: string; count: number }> = [];
+    // A word's weight is 3 per product name that uses it (plus a little for taxonomy): close enough to a count.
+    const uses = (w: string) => Math.max(1, (this.words.get(w) ?? 0) / 3);
+    for (const [phrase, count] of this.pairs) {
+      if (count < MIN_PHRASE_PRODUCTS || !phrase.startsWith(p) || phrase === p) continue;
+      const [a, b] = phrase.split(' ') as [string, string];
+      if (a.length < 3 || b.length < 3 || /\d/.test(phrase) || skip(a) || skip(b)) continue;
+      // The two words must belong together: the rarer one is mostly seen in
+      // this phrase ("teddy bear"), not merely next to a common word ("doll soft").
+      if (count / Math.min(uses(a), uses(b)) < PHRASE_COHESION) continue;
+      // Not the tail of a longer name: "back car" is what is left of "pull back car".
+      if ((this.followsMost.get(a) ?? 0) >= count && (this.followsMost.get(a) ?? 0) >= uses(a) * 0.6) continue;
+      found.push({ phrase, count });
+    }
+    return found
+      .sort((x, y) => y.count - x.count || x.phrase.localeCompare(y.phrase))
+      .slice(0, limit)
+      .map((f) => f.phrase);
   }
 
   has(word: string) {
@@ -316,6 +357,10 @@ export class SpellCorrector {
         if (!short && best.distance === 1 && doubling) c = Math.max(c, 0.85);
         // The neighbours agree ("teddy bear" is in product names): apply it.
         if (best.pair) c = Math.max(c, 0.9);
+        // One edit away from a word only one or two products use, and it does
+        // not even sound alike: that is more likely a different word than a
+        // typo ("paani" is water, not a Pagani car). Ask, do not apply.
+        if (!best.pair && !best.sounds && best.weight < RARE_WEIGHT) c = Math.min(c, 0.7);
       }
       // A different FIRST letter is rarely a typo and often a different word
       // or brand: "iphone" is not a misspelling of "phone". Offer, never apply.

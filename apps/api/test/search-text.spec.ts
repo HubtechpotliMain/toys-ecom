@@ -36,7 +36,9 @@ describe('normalizeQuery', () => {
 
   it('bounds length and word count', () => {
     expect(normalizeQuery('a'.repeat(500)).length).toBeLessThanOrEqual(100);
-    expect(normalizeQuery(Array.from({ length: 40 }, (_, i) => `w${i}`).join(' ')).split(' ')).toHaveLength(10);
+    // 16 words: a spoken Hinglish sentence ("janamdin ka gift 6 saal ke ladke ke liye 800 tak") is 11,
+    // and the budget comes last. The earlier cap of 10 cut it off.
+    expect(normalizeQuery(Array.from({ length: 40 }, (_, i) => `w${i}`).join(' ')).split(' ')).toHaveLength(16);
   });
 
   it('returns empty for non-strings', () => {

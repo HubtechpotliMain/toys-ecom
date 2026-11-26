@@ -18,6 +18,13 @@ const CATEGORY_LIMIT = 3;
 const BRAND_LIMIT = 2;
 const QUERY_LIMIT = 5;
 const CACHE_TTL_S = 60;
+/** Words that join or describe, never the thing itself: a phrase containing one is not a search suggestion. */
+export const PHRASE_STOP = new Set([
+  'for', 'the', 'and', 'with', 'kids', 'kid', 'children', 'child', 'boys', 'girls', 'boy', 'girl', 'baby', 'babies',
+  'years', 'year', 'old', 'age', 'ages', 'above', 'plus', 'pcs', 'pack', 'piece', 'pieces', 'new', 'best', 'inch', 'inches',
+  'multicolor', 'multicolour', 'color', 'colour', 'colors', 'colours', 'assorted', 'random', 'gift', 'gifts', 'toddlers', 'toddler',
+  'your', 'toy', 'toys', 'set', 'light', 'lights', 'music', 'sound', 'sounds', 'led', 'super', 'mini', 'big', 'small', 'large',
+]);
 
 export interface AutocompleteResponse {
   query: string;
@@ -63,7 +70,7 @@ export class SearchAutocompleteService {
     const latin = hinglishV2 ? rewriteHindiScript(query).text : query;
     if (isJunkQuery(raw) || isJunkQuery(query) || isBlockedQuery(query) || isBlockedQuery(latin)) return this.empty(query);
 
-    const key = hashKey(['ac3', query.toLowerCase(), hinglishV2]);
+    const key = hashKey(['ac4', query.toLowerCase(), hinglishV2]);
     const cached = await this.cache.get<AutocompleteResponse>('autocomplete', key).catch(() => null);
     if (cached) return cached;
 
@@ -115,6 +122,13 @@ export class SearchAutocompleteService {
         : [];
     }
 
+    // The log of past searches is thin (and empty for a new shop): complete
+    // from the catalogue's own two-word product names too ("ted" → "teddy bear").
+    const phrases =
+      hinglishV2 && corrector && result.total > 0
+        ? corrector.completePhrases(completionPrefix, QUERY_LIMIT, (w) => PHRASE_STOP.has(w))
+        : [];
+
     const brandBySlug = new Map(brandRows.map((b) => [b.slug, b]));
     const brands = Object.entries(result.brandCounts)
       .sort((a, b) => b[1] - a[1])
@@ -134,7 +148,7 @@ export class SearchAutocompleteService {
       query,
       correctedQuery,
       didYouMean,
-      queries: [...new Set([...queries, ...related])].filter((q) => q !== query.toLowerCase()).slice(0, QUERY_LIMIT),
+      queries: [...new Set([...queries, ...phrases, ...related])].filter((q) => q !== query.toLowerCase()).slice(0, QUERY_LIMIT),
       categories,
       brands,
       products,

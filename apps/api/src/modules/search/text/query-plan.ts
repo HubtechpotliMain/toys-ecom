@@ -111,7 +111,9 @@ export function planQuery(
       tokenize(correction.corrected).some((t) => corrector.has(t)),
     hinglishV2: options.hinglishV2 === true,
     query: rawQuery,
-    latin: query,
+    // With Hinglish words already read ("kichan" as kitchen), so "Showing
+    // results for …" names what was searched, not a half-corrected mix.
+    latin: hinglish ? rewriteHinglishWords(query) : query,
     // Shown to the shopper as "Showing results for car (गाड़ी)": the words
     // actually searched when there are any, otherwise the whole reading.
     understood: rewrite?.words.length ? { from: rawQuery, as: text || query } : null,

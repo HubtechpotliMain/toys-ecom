@@ -379,3 +379,45 @@ describe('a requested sort is a real sort', () => {
     expect(gateway.search).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('found by the blind holdout (26 Nov 2026)', () => {
+  it('reads a price range written without a currency mark', () => {
+    expect(plan('soft toys between 200 and 400').filters).toMatchObject({ minPrice: 200, maxPrice: 400 });
+    expect(plan('soft toys between 200 and 400').text).toBe('soft');
+    expect(plan('gift 300 se 600 tak').filters).toMatchObject({ minPrice: 300, maxPrice: 600 });
+    // Not a range: a scale, and a count.
+    expect(plan('car 1:24 and 1:32').filters.maxPrice).toBeUndefined();
+    expect(plan('between friends board game').filters.maxPrice).toBeUndefined();
+  });
+
+  it('keeps a long spoken sentence whole: the budget is its last word', () => {
+    const p = plan('janamdin ka gift 6 saal ke ladke ke liye 800 tak');
+    expect(p.filters).toMatchObject({ maxPrice: 800, ageMin: 72 });
+    expect(p.text).toBe('');
+  });
+
+  it('takes an English relation word for a relation only where the sentence says so', () => {
+    // A name, not a son.
+    expect(plan('son goku')).toMatchObject({ text: 'son goku', intent: null });
+    expect(plan('sister location figure').text).toContain('sister');
+    // A relation.
+    for (const q of ['gift for my son 5 years', 'toys for brother', 'sister ke liye doll', 'gift son', 'my little daughter doll']) {
+      expect(plan(q).intent?.gift, q).toBe(true);
+      expect(plan(q).text, q).not.toMatch(/\b(?:son|brother|sister|daughter|my|for)\b/);
+    }
+    expect(plan('gift for my son 5 years')).toMatchObject({ text: '', intent: { audience: 'boy' } });
+    // Hindi relation words need no such context.
+    expect(plan('bhai ke liye car').intent?.gift).toBe(true);
+  });
+
+  it('reads ghar, pani and kichan as the words the catalogue uses, and shows them that way', () => {
+    expect(plan('gudiya ka ghar').text).toContain('house');
+    // ("bandook" is one of the older index synonyms for gun, so it stays as typed here.)
+    expect(plan('pani wali bandook').text).toBe('water bandook');
+    const p = plan('kichan trolly');
+    expect(p.text).toBe('kitchen trolly');
+    // "Showing results for …" is built from this: it must not say "kichan".
+    expect(p.latin).toBe('kitchen trolly');
+    expect(planOff('kichan trolly').latin).toBe('kichan trolly');
+  });
+});

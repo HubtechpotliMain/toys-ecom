@@ -52,7 +52,7 @@ export const HINDI_PRODUCT_TERMS: Record<string, string> = {
   'बंदूक': 'gun', 'गन': 'gun', 'पिस्तौल': 'gun', 'ब्लास्टर': 'blaster',
   'गेंद': 'ball', 'बॉल': 'ball', 'बैट': 'bat', 'बल्ला': 'bat', 'क्रिकेट': 'cricket',
   'फुटबॉल': 'football', 'फुटबाल': 'football',
-  'स्लाइड': 'slide', 'झूला': 'swing', 'बबल': 'bubble', 'बुलबुला': 'bubble', 'पानी': 'water', 'वॉटर': 'water',
+  'स्लाइड': 'slide', 'झूला': 'swing', 'बबल': 'bubble', 'बुलबुला': 'bubble', 'पानी': 'water', 'वॉटर': 'water', 'घर': 'house', 'हाउस': 'house',
   // games and learning
   'गेम': 'game', 'गेम्स': 'game', 'खेल': 'game', 'बोर्ड': 'board',
   'पज़ल': 'puzzle', 'पहेली': 'puzzle', 'ब्लॉक': 'blocks', 'ब्लॉक्स': 'blocks', 'ब्लाक': 'blocks',

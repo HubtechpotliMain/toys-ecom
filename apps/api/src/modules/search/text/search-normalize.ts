@@ -4,7 +4,7 @@ import { foldDevanagariDigits } from './devanagari';
 /** Longest query the engine will see. Longer input is truncated, never rejected. */
 export const MAX_QUERY_LENGTH = 100;
 /** Words beyond this are dropped — a 40-word paste is not a product search. */
-export const MAX_QUERY_TOKENS = 10;
+export const MAX_QUERY_TOKENS = 16;
 
 /**
  * Canonical form of a shopper's query, shared by the engine, the Postgres

@@ -112,8 +112,26 @@ const OCCASIONS: Array<{ re: RegExp; key: Occasion; label: string; festival?: bo
 // ── who it is for ──────────────────────────────────────────────────────────
 
 /** Relations: naming one means "a present for them". */
-const RELATIONS_BOY = /\b(?:beta|bete|bhai|bhaiya|bhanja|bhanje|bhatija|bhatije|pota|nati|son|brother|nephew|grandson)\b/i;
-const RELATIONS_GIRL = /\b(?:beti|betiya|behen|behan|bahen|bahan|didi|bhanji|bhatiji|poti|natin|daughter|sister|niece|granddaughter)\b/i;
+const RELATIONS_BOY = /\b(?:beta|bete|bhai|bhaiya|bhanja|bhanje|bhatija|bhatije|pota|nati)\b/i;
+const RELATIONS_GIRL = /\b(?:beti|betiya|behen|behan|bahen|bahan|didi|bhanji|bhatiji|poti|natin)\b/i;
+/**
+ * English relation words are also ordinary words and names ("Son Goku"): they
+ * mean "a present for them" only where the sentence says so ("for my son",
+ * "brother ke liye", or with the word gift).
+ */
+const EN_BOY = 'son|brother|nephew|grandson';
+const EN_GIRL = 'daughter|sister|niece|granddaughter';
+const englishRelation = (words: string) =>
+  new RegExp(
+    String.raw`\b(?:for|my|mere|meri|apne|apni)\s+(?:(?:a|my|the|little|younger|elder|chhote|chote|bade|badi)\s+)*(?:${words})\b|\b(?:${words})(?:'s)?\s+(?:ke|ko|ka|ki)\b`,
+    'i',
+  );
+const EN_RELATION_BOY_IN_CONTEXT = englishRelation(EN_BOY);
+const EN_RELATION_GIRL_IN_CONTEXT = englishRelation(EN_GIRL);
+const EN_RELATION_BOY = new RegExp(String.raw`\b(?:${EN_BOY})\b`, 'i');
+const EN_RELATION_GIRL = new RegExp(String.raw`\b(?:${EN_GIRL})\b`, 'i');
+/** "between 200 and 400", "200 se 400 tak": a price range written without a currency mark. */
+const BARE_RANGE = /\bbetween\s+(\d{2,6})\s*(?:and|to|-|se)\s*(\d{2,6})\b|\b(\d{2,6})\s*se\s*(\d{2,6})\s*(?:tak|ke\s+(?:beech|bich|andar))\b/gi;
 /** Plain boy / girl words: recorded, removed, never a filter. */
 const BOY = /\b(?:ladka|ladke|ladko|ladkon|larka|larke|boys?)\b/i;
 const GIRL = /\b(?:ladki|ladkiyan|ladkiyo|ladkiyon|larki|girls?)\b/i;
@@ -128,7 +146,7 @@ const HINGLISH_FILLERS = new Set([
   'baccha', 'bachcha', 'bachche', 'bachhe', 'bachchon', 'bacchi', 'bachchi', 'bachi',
   'chhota', 'chota', 'chhoti', 'choti', 'chhote', 'chote', 'bada', 'badi', 'bade',
   'accha', 'acha', 'achha', 'acchi', 'sabse', 'mujhe', 'mere', 'meri', 'apne', 'apni',
-  'chahiye', 'chaiye', 'dikhao', 'dikhaiye', 'dikha', 'please', 'plz', 'koi', 'kuch', 'ek',
+  'chahiye', 'chaiye', 'dikhao', 'dikhaiye', 'dikha', 'please', 'plz', 'koi', 'kuch', 'ek', 'my', 'mera',
   // "gun for adults": product names say "for Kids & Adults", so as a search
   // word it only finds whatever happens to mention adults. (A query that is
   // ABOUT adult products is stopped earlier, by `isBlockedQuery`.)
@@ -152,6 +170,8 @@ export const HINGLISH_REWRITES: Record<string, string> = {
   guddi: 'doll', gudda: 'doll', gudiyan: 'doll', gaadiyan: 'car', gadiyan: 'car', bandhook: 'gun', pistaul: 'gun',
   jahaj: 'plane', jahaaz: 'plane', jhula: 'swing', jhunjhuna: 'rattle', kitab: 'book', bartan: 'kitchen',
   taash: 'cards', shatranj: 'chess', paheli: 'puzzle', dhol: 'drum', rasoi: 'kitchen',
+  // From the blind holdout (26 Nov 2026): "gudiya ka ghar", "pani wali bandook", "kichan trolly".
+  ghar: 'house', pani: 'water', paani: 'water', kichan: 'kitchen',
 };
 
 export function rewriteHinglishWords(text: string): string {
@@ -191,7 +211,9 @@ export function parseHinglishIntent(query: string): HinglishIntent {
     .replace(/\b(\d{1,3}),(\d{3})\b/g, (_m, a: string, b: string) => `${a}${b}`)
     .replace(K_AFTER_BUDGET_WORD, (_m, lead: string, n: string) => `${lead}${n}000`)
     .replace(K_BEFORE_BUDGET_WORD, (_m, n: string) => `${n}000`)
-    .replace(HINDI_NUMBER_AGE, (_m, n: string, unit: string) => `${HINDI_NUMBERS[n.toLowerCase()]} ${unit}`);
+    .replace(HINDI_NUMBER_AGE, (_m, n: string, unit: string) => `${HINDI_NUMBERS[n.toLowerCase()]} ${unit}`)
+    // Written the way the existing reader understands a range.
+    .replace(BARE_RANGE, (_m, a: string, b: string, c: string, d: string) => `between ₹${a ?? c} and ${b ?? d}`);
   const labels: string[] = [];
   let ageMonths: { min: number; max: number } | undefined;
 
@@ -255,6 +277,18 @@ export function parseHinglishIntent(query: string): HinglishIntent {
   }
 
   const beforeAudience = text;
+  // English relation words, only where the sentence makes them a relation.
+  const askingForGift = intent.gift === true || GIFT.test(text);
+  for (const [inContext, word, audience] of [
+    [EN_RELATION_GIRL_IN_CONTEXT, EN_RELATION_GIRL, 'girl'],
+    [EN_RELATION_BOY_IN_CONTEXT, EN_RELATION_BOY, 'boy'],
+  ] as const) {
+    if (!word.test(text) || !(askingForGift || inContext.test(text))) continue;
+    // "for my son" goes as a whole; a bare "son" next to "gift" goes alone.
+    text = takeAll(takeAll(text, inContext).text, word).text;
+    intent.audience ??= audience;
+    intent.gift = true;
+  }
   for (const [re, audience, isRelation] of [
     [RELATIONS_GIRL, 'girl', true],
     [RELATIONS_BOY, 'boy', true],
