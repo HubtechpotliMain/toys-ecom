@@ -154,19 +154,24 @@ export class SearchAnalyticsService {
    */
   async getDashboard(days = 30) {
     const window = Math.min(Math.max(Math.trunc(days) || 30, 1), 365);
-    const [totalsRows, topSearches, zeroResults, latency, funnel, recentLogs] = await Promise.all([
+    const [totalsRows, topSearches, zeroResults, latency, funnel, recentLogs, quality] = await Promise.all([
       this.repo.getSearchTotals(window),
       this.repo.getTopSearches(window, 25),
       this.repo.getZeroResultSearches(25),
       this.repo.getLatencyStats(Math.min(window, 30)).catch(() => []),
       this.repo.getFunnelByQuery(window, 50).catch(() => ({ rows: [] }) as never),
       this.repo.listRecentLogs(10),
+      // Never the reason the report fails to load: unknown reads as "—".
+      this.repo.getSearchQuality(window).catch(() => null),
     ]);
     const totals = totalsRows[0] ?? { searches: 0, clicks: 0, zeroResults: 0, uniqueQueries: 0 };
     const funnelRows = normalizeRows<{ query: string; clicks: number; add_to_cart: number; purchases: number }>(funnel);
     const addToCart = funnelRows.reduce((a, r) => a + Number(r.add_to_cart ?? 0), 0);
     const purchases = funnelRows.reduce((a, r) => a + Number(r.purchases ?? 0), 0);
     const rate = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null);
+    const q = normalizeRows<{ viewed: number; with_results: number; clicked_top_five: number; reformulated: number }>(quality)[0];
+    const viewed = Number(q?.viewed ?? 0);
+    const withResults = Number(q?.with_results ?? 0);
 
     return {
       windowDays: window,
@@ -177,6 +182,11 @@ export class SearchAnalyticsService {
         clickThroughRate: rate(totals.clicks, totals.searches),
         addToCartRate: rate(addToCart, totals.searches),
         purchaseRate: rate(purchases, totals.searches),
+        // Counted over searches the shopper's browser reported seeing (see
+        // SearchRepository.getSearchQuality), so the sample size is shown too.
+        trackedSearches: viewed,
+        topFiveClickRate: rate(Number(q?.clicked_top_five ?? 0), withResults),
+        reformulationRate: rate(Number(q?.reformulated ?? 0), viewed),
       },
       topSearches: topSearches.map((r) => ({
         query: r.query,

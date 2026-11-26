@@ -22,6 +22,9 @@ export function DashboardTab() {
           clickThroughRate?: number | null;
           addToCartRate?: number | null;
           purchaseRate?: number | null;
+          trackedSearches?: number;
+          topFiveClickRate?: number | null;
+          reformulationRate?: number | null;
         };
         topSearches: Array<{ query: string; searches: number; clicks: number; zeroResults: number; ctr?: number | null }>;
         zeroResultSearches: Array<{ query: string; zeroResults: number }>;
@@ -66,7 +69,7 @@ export function DashboardTab() {
         Search engine: {engine.label}
         {health?.circuitOpen ? ' (circuit open — retrying shortly)' : ''}
       </p>
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: `Searches (${data?.windowDays ?? 30}d)`, value: String(s?.totalSearches ?? 0) },
           { label: 'Unique queries', value: String(s?.uniqueQueries ?? 0) },
@@ -74,6 +77,8 @@ export function DashboardTab() {
           { label: 'Click-through', value: pct(s?.clickThroughRate) },
           { label: 'Add-to-cart', value: pct(s?.addToCartRate) },
           { label: 'Purchase', value: pct(s?.purchaseRate) },
+          { label: 'Clicked in the first 5', value: pct(s?.topFiveClickRate) },
+          { label: 'Searched again within 60 s', value: pct(s?.reformulationRate) },
         ].map((m) => (
           <Card key={m.label}>
             <CardHeader><CardTitle className="text-sm font-medium text-muted-foreground">{m.label}</CardTitle></CardHeader>
@@ -81,6 +86,12 @@ export function DashboardTab() {
           </Card>
         ))}
       </div>
+      <p className="-mt-3 text-xs text-muted-foreground">
+        The last two are counted over the {s?.trackedSearches ?? 0} searches that shoppers&apos; browsers reported seeing
+        in this period. &quot;Clicked in the first 5&quot;: of searches with results, the share with a click on one of the
+        first five. &quot;Searched again within 60 s&quot;: the share followed by a different search within a minute with
+        no result opened; lower is better.
+      </p>
 
       {!!data?.latency?.length && (
         <Card>

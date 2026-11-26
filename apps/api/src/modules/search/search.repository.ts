@@ -234,6 +234,60 @@ export class SearchRepository {
        limit ${limit}`);
   }
 
+  /**
+   * Two quality measures, counted over searches the shopper's browser
+   * reported seeing (`search.viewed`), because clicks come from the same
+   * pipeline: a search made before that pipeline existed, or by a visitor who
+   * blocks it, could never show a click and would drag both rates down.
+   *
+   * - clickedTopFive: of the searches that had results, how many had a click
+   *   on one of the first five (`list.click`, `position` counted from 1
+   *   across "load more" batches).
+   * - reformulated: the same visit viewed a DIFFERENT search within 60
+   *   seconds and never clicked a result of this one. Changing a filter or
+   *   the sort is the same words, so it does not count. Both times are the
+   *   browser's clock, so the 60 seconds are not skewed by the server's.
+   *
+   * A search counts once per visit however often its page was shown (Back).
+   * No personal data: ids, positions and the already-stored query text.
+   */
+  getSearchQuality(days = 30) {
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    return this.db.execute<{ viewed: number; with_results: number; clicked_top_five: number; reformulated: number }>(sql`
+      with first_view as (
+        select distinct on (session_id, metadata->>'searchId')
+               session_id, occurred_at, metadata->>'searchId' as search_id
+          from event_tracking
+         where event_name = 'search.viewed'
+           and occurred_at >= ${since}::timestamptz
+           and session_id is not null
+           and metadata->>'searchId' is not null
+         order by session_id, metadata->>'searchId', occurred_at),
+      v as (
+        select e.session_id, e.occurred_at, e.search_id, l.result_count, lower(l.query) as q,
+               lead(lower(l.query)) over w as next_q,
+               lead(e.occurred_at) over w as next_at
+          from first_view e
+          join search_logs l on l.id::text = e.search_id
+        window w as (partition by e.session_id order by e.occurred_at)),
+      clicks as (
+        select metadata->>'searchId' as search_id,
+               min(case when metadata->>'position' ~ '^[0-9]+$' then (metadata->>'position')::int end) as best_position
+          from event_tracking
+         where event_name = 'list.click'
+           and occurred_at >= ${since}::timestamptz
+           and metadata->>'surface' = 'search'
+           and metadata->>'searchId' is not null
+         group by 1)
+      select count(*)::int as viewed,
+             count(*) filter (where v.result_count > 0)::int as with_results,
+             count(*) filter (where v.result_count > 0 and c.best_position <= 5)::int as clicked_top_five,
+             count(*) filter (where v.next_q is not null and v.next_q is distinct from v.q
+                                and v.next_at - v.occurred_at <= interval '60 seconds'
+                                and c.search_id is null)::int as reformulated
+        from v left join clicks c on c.search_id = v.search_id`);
+  }
+
   getTopSearches(days = 30, limit = 20) {
     const since = new Date();
     since.setDate(since.getDate() - days);
