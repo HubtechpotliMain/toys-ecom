@@ -311,6 +311,22 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Not done:** (1) the kj-performance-engineer measurement at 120 and 300 products (CLS, tap latency, extra JS) was started on a local production build and is not in yet; continuous loading must not be switched on before it passes. (2) Collection pages are not continuous: `GET /collections/:slug` has no paging and no total, and a collection is a curated list capped at 60. (3) No Playwright run of "10 batches, Back returns to the same card": the jsdom tests cover the logic, a real browser has not confirmed scroll position. (4) Row virtualisation was not built; it is only needed if the 300-product measurement fails.
 - **Tests:** `ProductListingContinuous.test.tsx` (26), `ProductListingLoadMore.test.tsx` (10, classic mode unchanged), `ProductGrid.test.tsx` (6), `plp-snapshot.test.ts` (8), `DiscoveryProductSection.test.tsx` (5).
 
+**B1 performance review (26 Nov 2026): VETO, then fixes; the re-measure is not in yet.**
+- kj-performance-engineer measured commit `d2569f52` on a local production build (phone 390x844, 4x CPU, slow 4G; mostly one run each, on a busy laptop, so upper bounds) and **vetoed switching `PLP_CONTINUOUS_SCROLL` on**:
+
+| Measured | Budget | Classic | Continuous |
+|---|---|---|---|
+| Session CLS, finger-paced scroll | 0.05 | 0.03 / 0.009 | 0.03 to 120 products; **0.498** to 311 |
+| CLS on flings / at the end of the list | 0.05 | **0.96**, **1.27** | **0.93 to 1.09** per batch landing |
+| Heart tap | 200 ms | **1.9 to 2.7 s** at 143 products | **2.7 to 3.1 s** at 143; **4.1 to 5.2 s** at 311 |
+| Product-page prefetches while scrolling | few | 31 in 32 swipes | **112 in 112 swipes** (2.4 MB) |
+| Back returns to the same product | yes | n/a | list yes, product **no** (2,479 px off) |
+| Extra JavaScript | 15 KB gz | n/a | +5.4 KB (pass) |
+
+- Causes they named, all fixed in `bd34e926` (none re-measured yet): placeholder nodes were reused and pushed down, and the browser's scroll position followed them; the load trigger could not fire once the last product had left the top of the screen (lists stuck at 47 and 80 products); 168 placeholders animated `background-position` (21 fps idle); every card subscribed to the whole wishlist, comparison, signed-in user and three mutations, so one heart tap re-rendered every card (**this was true with the flag off too**: it is a fix for today's listings); "prefetch on touch start" fired on every scroll swipe; un-drawn rows were assumed 362 px tall when real ones are 298 px.
+- New rule for cards: a product card uses `hooks/use-card-actions.ts` (one boolean each), never the full `useWishlist()` / `useCompare()`.
+- **The veto stands until the re-measure passes.** The flag must stay off in production until then, and so must `HOME_FEED_ENABLED`, which uses the same list.
+
 ### A5b. Zero-result recovery, and the dead gift tiles
 - **Problem:** a zero result offers chips but no "did you mean", no counts, no gift finder; three home tiles 404.
 - **Hypothesis:** every zero or error state that leads somewhere buyable recovers part of otherwise lost sessions (measured by `search.recovery_click`).
@@ -369,6 +385,23 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Acceptance:** typing `tedy` shows teddy suggestions; 20 characters typed fast with no dropped keystroke; combobox ARIA kept; axe passes.
 - **Files:** `hooks/use-search-suggestions.ts`, `components/layout/HeaderSearchInline.tsx`, `components/search/overlay/*`, `lib/search/*`, `engines/search-autocomplete.service.ts`.
 
+**A8 as built (26 Nov 2026). The search-box defaults are not behind a flag; catalogue completions need `SEARCH_HINGLISH_V2`.**
+- **The empty search screen offered what the shop does not have.** Default trending searches were LEGO, Hot Wheels, Barbie, Funko Pop; "popular brands" were five brands that are not stocked (their pages 404); three of four "passions" led to pages that do not exist and the fourth to an empty collection; the placeholder named LEGO, Hot Wheels and Funko. Every default now leads somewhere real, and `lib/__tests__/search-constants.test.ts` checks the lists against the catalogue snapshot.
+- The empty screen is a proper listbox (each choice an option in a named group), every choice is at least 44 px tall, Delete forgets the highlighted recent search.
+- Phone: at most eight rows (typed, one "in Category", up to two more searches or a brand, three products, "see all"). Desktop unchanged.
+- The highlighted product is fetched ahead (never on Save-Data or 2G).
+- Completions from the catalogue: the log of past searches is nearly empty, so the dropdown also completes from two-word product names several products share ("ted" gives "teddy bear"), leaving out joining words, fragments and loose neighbours.
+- The golden query `tedy` (dropdown shows teddy suggestions) passes since A3a.
+- **Not done:** "Clear all" recent searches is still pointer-only; no keystroke-latency measurement in a browser; the wider menus still name brands that are not stocked (header "Gifts", mega-menu brand links): outside this step, listed for the owner.
+
+**A10 / B2 as built (26 Nov 2026), behind `PLP_CONTINUOUS_SCROLL`.**
+- With the flag on, search results load continuously through the same list component as the listings (Back restore, `/search?q=…&page=N` in the address bar, real next-page link; search pages stay noindex). Later batches re-send what was typed with the same filters and sort; the API logs a search only for its first page, so they are never new searches.
+- A click is reported once with its position in the whole result list and the search id, for products from any batch (before, only first-page products were tracked).
+- With the flag off: one page of results and numbered pagination, as before.
+- "We read this as: Under ₹500 · Age 5 years. Search 'doll' without these": one tap undoes the reading.
+- **Fixed on the way (flag-off path, deliberately):** page 2 of a partial-match search was empty when the Hinglish pipeline was off.
+- **Not done:** removing one reading at a time (the API cannot ignore a single one); sticky filter bar on phones.
+
 ### B3. Home "Aapke liye" feed
 - **Problem:** home ends at testimonials; a browsing shopper has nowhere to go.
 - **Hypothesis:** an endless, relevant grid after the existing sections raises products seen per session and home-to-product-page clicks without touching home LCP.
@@ -378,6 +411,15 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Scorecard:** C 🟢 · P 🟡 could distract from the sections above; mitigation: placed last, trust and age/budget tiles inside it, guardrail on checkout start · U 🟡 footer reach; mitigation: skip link, back-to-top, finite catalogue · F 🟡 mitigated by client-only mount, exact-shape skeletons, `EXPLAIN ANALYZE` on every new query.
 - **Acceptance:** cursor stability, de-dupe and diversity unit tests; feed P95 ≤ 120 ms; home LCP and CLS unchanged with the flag on; Playwright loads 5 batches and reaches the footer.
 - **Files:** new `apps/api/src/modules/cx/feed/*`, `cx.controller.ts`, `cx.module.ts`, `packages/types`, new `apps/web/components/home/feed/*`, `app/(shop)/page.tsx`, `lib/api.ts`.
+
+**B3 as built (26 Nov 2026), behind `HOME_FEED_ENABLED`. API `9dcd75d2`, storefront `5129ecbb`. Not seen in a browser; latency not measured.**
+- `GET /v1/feed/home?cursor=&limit=24[&personal=1]`: one ranked list of every visible product, served in pages. Popular 25%, new 15%, discounted 10%, a shuffled tail 10%, and 40% for what the shopper has been viewing (those places go to "popular" for everyone else). A product appears once; out-of-stock last; at most two in a row and three in twelve from one category; the first eight of popular / new / deals (what the rails show) come later, not first.
+- The order is fixed for a day (IST), so the cursor is a version, the day and a position: nothing about the shopper. Malformed cursor: 400. Limit clamped to 1-48.
+- **Personalisation (decision D6):** only when the storefront sends `personal=1`, which it does only with the banner's "marketing" consent, and only if the shopper viewed a category at least twice. The response says `personalised`; the heading is "Aapke liye" only then, otherwise "Popular toys". The shopper's id comes from the session or guest header. If the viewing history cannot be read, the shared feed is served.
+- Held in process (pools 5 minutes, ranked lists, one minute of shared pages); Redis is not in the path. Shared feed: `public, max-age=60`; a personal request: `private, no-store`. Core catalogue tables only; **no migration**.
+- Storefront: last section of the home page; with the flag off there is no markup, request or observer; nothing is fetched until the shopper is within a screen of it. It is the shared list component, so it inherits continuous loading, placeholders and Back.
+- **Not done:** discovery tiles inside the grid; add-to-cart tagged `home_feed`; the 120 ms budget measured against a real database; a Playwright run.
+- **Tests:** `home-feed.spec.ts` (24, on the real catalogue snapshot), `home-feed-service.spec.ts` (21), web `home-feed.test.ts` (12), `HomeFeed.test.tsx` (12).
 
 ### A9. Voice search
 - **Build:** mic button in both inputs, hidden unless `SpeechRecognition` exists; `hi-IN` first, `en-IN` option; dynamically imported listening sheet with live transcript ("Boliye, kya dhoondh rahe hain?"); transcript goes through the normal pipeline; we never record or upload audio ourselves.
@@ -517,3 +559,16 @@ Every step records a throttled-phone measurement before and after in the decisio
 | 26 Nov | A3a: the "doubled letter" rule needs one letter more or fewer; "baal" / "ball" is a different letter and stays a question | Found by probing the corrector with words outside the golden set | same |
 | 26 Nov | The golden set (116/116) is saturated: a blind 60-query holdout is run by kj-search-engineer before A3a is called done | The lead wrote both the code and the set | holdout scratch folder, results pending |
 | 26 Nov | Shell heredocs in this environment mangle backslashes and quotes; patch scripts are written with the Write tool and then run | Two scripts were silently altered; nothing wrong was written, the scripts refused to apply | scratchpad `*-patch.cjs` |
+| 26 Nov | Blind holdout of 60 fresh queries by kj-search-engineer: 54 passed; 6 failures and 1 unsafe auto-correction fixed and added to the golden set (now 125) | The set scored 116/116 but the lead wrote both it and the code | commit `d226bdbd`; scratch `holdout/` |
+| 26 Nov | Query word cap raised from 10 to 16 (always on) | A spoken sentence of 11 words lost its last word, which was the budget | `search-normalize.ts`; golden `hold-long-sentence-budget-last` |
+| 26 Nov | English relation words are relations only in context | "son goku" lost "son" and became gift ideas | `hinglish-intent.ts`; golden `hold-son-goku` |
+| 26 Nov | A one-edit correction to a rare word that does not sound alike is offered, not applied | "paani" was shown as a Pagani car | `spell-corrector.ts` RARE_WEIGHT |
+| 26 Nov | kj-performance-engineer vetoed `PLP_CONTINUOUS_SCROLL`; six causes fixed; re-measure requested | CLS up to 1.09, heart tap up to 5.2 s, list could stall, Back off by 2,479 px | section B1 performance review; commit `bd34e926` |
+| 26 Nov | Product cards subscribe to one boolean for wishlist and compare | One tap re-rendered every card; true before this project too | `use-card-actions.ts`; test "re-renders only the card that was tapped" |
+| 26 Nov | No prefetch on touch | It fired on every scroll swipe (112 in 112) | `BoardingPassProductCard.tsx` |
+| 26 Nov | Second fresh-context review (A5b, A8, B2, flags, parser): 1 blocker, 5 should-fix, fixed | Page 2 of a partial match was empty with the pipeline off; a mistyped flag stopped the API booting | commit `2dd4f305` |
+| 26 Nov | Flag values are not validated at boot | A typo in a switch whose safe position is off must not take the API down | `env.schema.ts`; `flag-env.spec.ts` |
+| 26 Nov | The flag-off search path changed in one place: the relaxed pass runs for every page | Page 2 of "60 partial matches" was empty; numbered pagination had the same fault | `search.service.ts`; `search-recall.spec.ts` |
+| 26 Nov | Home feed personalisation needs the "marketing" consent, not analytics | D6: a personal slice only with consent; marketing is the stricter of the two existing choices. The owner can relax it | `HomeFeed.tsx` |
+| 26 Nov | Home feed built on the shared list, not a second grid | One implementation to keep fast and correct | `source: { kind: 'feed' }` |
+| 26 Nov | Discovery tiles inside the feed grid deferred | They need non-product cells in the grid; not before the shared list passes its re-measure | B3 "Not done" |
