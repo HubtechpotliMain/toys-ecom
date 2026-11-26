@@ -124,10 +124,36 @@ describe('continuous loading', () => {
     expect(nextLink()!.className).toMatch(/quietNext/);
   });
 
-  it('watches the last product from a screen and a half away', () => {
+  it('watches the last product from a screen and a half away, and from anywhere above it', () => {
     mount();
-    expect(loader().options!.rootMargin).toBe('0px 0px 150% 0px');
+    // Bottom: 150% of the screen early. Top: "everything above", so a fling
+    // or a jump past the last product still loads the next batch (it used to
+    // leave the list stuck on placeholders for good).
+    expect(loader().options!.rootMargin).toBe('1000000px 0px 150% 0px');
     expect(loader().targets[0]!.getAttribute('data-id')).toBe(uuid(4));
+  });
+
+  it('returns to the product that was tapped, where it was on the screen', async () => {
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 });
+    mount();
+    await reach();
+    // The sixth product is tapped while it sits 300px from the top of the screen.
+    const rect = (top: number) => ({ top, bottom: top + 298, left: 0, right: 0, width: 0, height: 298, x: 0, y: top, toJSON: () => ({}) });
+    const tapped = container.querySelectorAll<HTMLElement>('[data-id]')[5]!;
+    tapped.getBoundingClientRect = () => rect(300) as DOMRect;
+    await act(async () => tapped.querySelector('a')!.click());
+    unmount();
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    // On return the rows above have only an estimated height, so that product is now 2,779px down the page.
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    mount();
+    container.querySelectorAll<HTMLElement>('[data-id]')[5]!.getBoundingClientRect = () => rect(2779) as DOMRect;
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    await act(async () => raf.mock.calls.forEach(([cb]) => cb(0)));
+    // Scrolled so that it is 300px from the top again: 2779 - 300.
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 2479);
+    raf.mockRestore();
   });
 
   it('holds the place of the next batch inside the grid, and of the last partial batch exactly', async () => {

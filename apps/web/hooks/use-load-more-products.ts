@@ -65,6 +65,8 @@ interface Options {
    */
   storageKey: string;
   fetchBatch: (page: number) => Promise<ListingBatch>;
+  /** The card element at a position in the list: lets Back return to the product that was tapped. */
+  cardAt?: (index: number) => Element | null | undefined;
   /**
    * Continuous loading (`PLP_CONTINUOUS_SCROLL`): no cap on automatic batches,
    * and a failed batch retries by itself a few times. Off = the classic two
@@ -81,7 +83,7 @@ interface Options {
  * between offset-paginated requests; loading stops when the last page is
  * reached or a batch comes back empty.
  */
-export function useLoadMoreProducts({ initialProducts, initialPage, limit, total, storageKey, fetchBatch, continuous = false }: Options) {
+export function useLoadMoreProducts({ initialProducts, initialPage, limit, total, storageKey, fetchBatch, cardAt, continuous = false }: Options) {
   const [items, setItems] = useState(initialProducts);
   const [hasMore, setHasMore] = useState(initialPage * limit < total);
   const [status, setStatus] = useState<LoadStatus>('idle');
@@ -103,6 +105,13 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
   const continuousRef = useRef(continuous);
   continuousRef.current = continuous;
   const scrollY = useRef(0);
+  const anchor = useRef<{ index: number; top: number } | undefined>(undefined);
+  const cardAtRef = useRef(cardAt);
+  cardAtRef.current = cardAt;
+  /** Call when a product is tapped: its position in the list and its distance from the top of the screen. */
+  const rememberAnchor = useCallback((index: number, top: number) => {
+    anchor.current = { index, top };
+  }, []);
   const latest = useRef({ items, nextPage, hasMore, startPage, batches });
   latest.current = { items, nextPage, hasMore, startPage, batches };
 
@@ -177,7 +186,7 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
     const save = () => {
       const now = latest.current;
       if (now.items.length > initialProducts.length) {
-        writeListSnapshot(storageKey, { ...now, scrollY: scrollY.current, limit });
+        writeListSnapshot(storageKey, { ...now, scrollY: scrollY.current, anchor: anchor.current, limit });
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -215,10 +224,16 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
     setHasMore(snap.hasMore);
     setStartPage(snap.startPage);
     setBatches(snap.batches);
-    requestAnimationFrame(() => window.scrollTo(0, snap.scrollY));
+    requestAnimationFrame(() => {
+      // Back to the product they tapped, where it was on the screen. If that
+      // card is not there (the list was cut to fit storage), the old offset.
+      const card = snap.anchor && snap.anchor.index < snap.items.length ? cardAtRef.current?.(snap.anchor.index) : null;
+      if (card) window.scrollTo(0, Math.max(0, window.scrollY + card.getBoundingClientRect().top - snap.anchor!.top));
+      else window.scrollTo(0, snap.scrollY);
+    });
     // How often Back really brings the list back (target: at least 95% of Back navigations).
     trackFirstParty('nav.back_restore', { surface: 'plp', count: snap.items.length });
   }, []);
 
-  return { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore };
+  return { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore, rememberAnchor };
 }

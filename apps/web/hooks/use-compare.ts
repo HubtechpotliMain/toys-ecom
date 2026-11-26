@@ -5,6 +5,22 @@ import type { PDPView } from '@repo/types';
 import { catalogApi } from '@/lib/api';
 import { useCompareStore, useCompareUI, type CompareEntry } from '@/stores/compare-store';
 
+/**
+ * Put the product in the comparison (opening the drawer), or take it out if
+ * it is there. False when the comparison is full. The ONE implementation:
+ * `useCompare().toggle` and the product card (`useCompareItem`) both run this.
+ */
+export function toggleCompareEntry(entry: CompareEntry): boolean {
+  const store = useCompareStore.getState();
+  if (store.hasItem(entry.productId)) {
+    store.removeItem(entry.productId);
+    return true;
+  }
+  const ok = store.addItem(entry);
+  if (ok) useCompareUI.getState().openCompare();
+  return ok;
+}
+
 export function useCompare() {
   const { items, addItem, removeItem, clear, hasItem, showDiffOnly, setShowDiffOnly } = useCompareStore();
   const ui = useCompareUI();
@@ -37,13 +53,7 @@ export function useCompare() {
     return ok;
   };
 
-  const toggle = (entry: CompareEntry) => {
-    if (hasItem(entry.productId)) {
-      removeItem(entry.productId);
-      return true;
-    }
-    return add(entry);
-  };
+  const toggle = toggleCompareEntry;
 
   return {
     items,

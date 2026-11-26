@@ -24,6 +24,13 @@ export interface ListSnapshot {
   startPage: number;
   batches: Array<{ page: number; index: number }>;
   scrollY: number;
+  /**
+   * The product the shopper tapped, and how far from the top of the screen
+   * it was. Back puts THAT product back in the same place. A pixel offset
+   * alone cannot: rows above that have not been drawn yet only have an
+   * estimated height, so the same offset lands on a different product.
+   */
+  anchor?: { index: number; top: number };
   at: number;
 }
 
@@ -103,6 +110,10 @@ export function readListSnapshot(key: string, store: StorageLike | null = storag
       startPage,
       batches: Array.isArray(snap.batches) && snap.batches.length ? snap.batches : [{ page: startPage, index: 0 }],
       scrollY: typeof snap.scrollY === 'number' ? snap.scrollY : 0,
+      anchor:
+        snap.anchor && Number.isInteger(snap.anchor.index) && snap.anchor.index >= 0 && Number.isFinite(snap.anchor.top)
+          ? { index: snap.anchor.index, top: snap.anchor.top }
+          : undefined,
       at: snap.at,
     };
   } catch {

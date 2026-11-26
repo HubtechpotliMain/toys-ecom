@@ -231,6 +231,45 @@
 .skeleton {
   cursor: default;
   pointer-events: none;
+  /* Never the element the browser holds still while content above changes:
+     when a batch lands, a placeholder becomes a product, and a viewport
+     "anchored" to a placeholder followed it down the page (measured: the
+     shopper ended up 4,100 px lower, on placeholders, with the new products
+     above them). */
+  overflow-anchor: none;
+}
+
+/*
+ * The height an off-screen catalog tile is ASSUMED to have before the browser
+ * has rendered it (`cv-auto-card` = content-visibility: auto). The shared
+ * default is 360px; the real catalog tile measured 298px on a phone (two
+ * columns) and 420px on desktop (26 Nov 2026). The 62px error per row is what
+ * put a restored list 2,479px away from the product the shopper left.
+ */
+.cardCatalog:global(.cv-auto-card) {
+  contain-intrinsic-size: auto 300px;
+}
+@media (min-width: 640px) {
+  .cardCatalog:global(.cv-auto-card) {
+    contain-intrinsic-size: auto 380px;
+  }
+}
+@media (min-width: 1024px) {
+  .cardCatalog:global(.cv-auto-card) {
+    contain-intrinsic-size: auto 420px;
+  }
+}
+
+/*
+ * A placeholder that just holds a place (the products still to come in a
+ * continuous list): no moving gradient. The shimmer animates
+ * background-position, which repaints on the main thread; with a full batch
+ * of placeholders always on the page that kept a mid-range phone at 21 fps
+ * and half-busy while the shopper was doing nothing (26 Nov 2026).
+ */
+.skeletonQuiet .skeletonShimmer {
+  animation: none;
+  background: var(--pc-stage);
 }
 
 .skeletonShimmer {

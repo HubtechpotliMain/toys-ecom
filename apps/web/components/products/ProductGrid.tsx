@@ -38,7 +38,16 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid', co
   const pending =
     pendingCount > 0
       ? Array.from({ length: pendingCount }, (_, i) => (
-          <ProductCardSkeleton key={`pending-${i}`} variant={layout === 'list' ? 'list' : variant} />
+          // Keyed by its place in the WHOLE list: when a batch lands, the
+          // placeholder in slot 24 goes away and product 24 takes that slot.
+          // (Keyed from 0, the same placeholder nodes were reused and pushed
+          // to the end, and the browser's scroll position followed them.)
+          <ProductCardSkeleton
+            key={`pending-${(products?.length ?? 0) + i}`}
+            variant={layout === 'list' ? 'list' : variant}
+            quiet
+            className="cv-auto-card"
+          />
         ))
       : null;
   if (!products?.length) {

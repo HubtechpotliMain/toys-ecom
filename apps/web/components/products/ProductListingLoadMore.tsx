@@ -60,8 +60,17 @@ interface ProductListingLoadMoreProps {
 
 /** Classic mode: start the next batch when the button is within 600px of the screen. */
 const AUTO_LOAD_MARGIN = '0px 0px 600px 0px';
-/** Continuous mode: start about a screen and a half before the shopper reaches the end. */
-const EARLY_LOAD_MARGIN = '0px 0px 150% 0px';
+/**
+ * Continuous mode: start about a screen and a half before the shopper reaches
+ * the end. The top margin is "everything above": once the last product has
+ * scrolled off the TOP of the screen (a fling, End key, or a jump to the
+ * bottom) it must still count as reached. With no top margin the list never
+ * loaded again from there (measured: stuck at 47 and 80 products).
+ */
+const ABOVE = '1000000px';
+const EARLY_LOAD_MARGIN = `${ABOVE} 0px 150% 0px`;
+/** Save-Data or 2G: not early, but still never stuck. */
+const LATE_LOAD_MARGIN = `${ABOVE} 0px 0px 0px`;
 
 function queryKey(searchParams: ProductListingLoadMoreProps['searchParams'], withPage: boolean) {
   return Object.entries(searchParams)
@@ -127,7 +136,9 @@ function LoadMoreInner({
     (p: number) => fetchListingBatch(source, filters, p, limit),
     [source, filters, limit],
   );
-  const { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore } = useLoadMoreProducts({
+  const gridWrap = useRef<HTMLDivElement>(null);
+  const cardAt = useCallback((index: number) => gridWrap.current?.firstElementChild?.children[index], []);
+  const { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore, rememberAnchor } = useLoadMoreProducts({
     initialProducts,
     initialPage: page,
     limit,
@@ -136,10 +147,10 @@ function LoadMoreInner({
     // Classic: each `?page=N` is its own history entry with its own list, as before.
     storageKey: `plp:${pathname}?${queryKey(searchParams, !continuous)}`,
     fetchBatch,
+    cardAt,
     continuous,
   });
 
-  const gridWrap = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const loading = status === 'loading';
 
@@ -176,11 +187,25 @@ function LoadMoreInner({
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) void loadMore('auto');
       },
-      { rootMargin: continuous && canPrefetch() ? EARLY_LOAD_MARGIN : continuous ? '0px' : AUTO_LOAD_MARGIN },
+      { rootMargin: continuous && canPrefetch() ? EARLY_LOAD_MARGIN : continuous ? LATE_LOAD_MARGIN : AUTO_LOAD_MARGIN },
     );
     observer.observe(target);
     return () => observer.disconnect();
   }, [active, hasMore, status, loadMore, items.length, continuous]);
+
+  // A tap on a product: note which card it was and where it sat on the
+  // screen, so Back can put that same product back in the same place.
+  const onGridClick = (e: MouseEvent<HTMLElement>) => {
+    onListClick(e);
+    const cards = gridWrap.current?.firstElementChild?.children;
+    if (!cards) return;
+    for (let i = 0; i < items.length && i < cards.length; i++) {
+      if (cards[i]!.contains(e.target as Node)) {
+        rememberAnchor(i, cards[i]!.getBoundingClientRect().top);
+        break;
+      }
+    }
+  };
 
   const onClick = (e: MouseEvent<HTMLElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -219,7 +244,7 @@ function LoadMoreInner({
       ) : null}
 
       {/* Delegated click listener for analytics only; the links inside are the interactive elements. */}
-      <div ref={gridWrap} onClick={onListClick} onAuxClick={onListClick}>
+      <div ref={gridWrap} onClick={onGridClick} onAuxClick={onListClick}>
         <ProductGrid products={items} variant={variant} layout={view} gap={gap} columns={columns} pendingCount={pendingCount} />
       </div>
 

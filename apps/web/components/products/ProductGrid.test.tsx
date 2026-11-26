@@ -16,7 +16,9 @@ vi.mock('./card', () => ({
   },
 }));
 vi.mock('./card/ProductCardSkeleton', () => ({
-  ProductCardSkeleton: ({ variant }: { variant?: string }) => <div data-skeleton={variant} />,
+  ProductCardSkeleton: ({ variant, quiet, className }: { variant?: string; quiet?: boolean; className?: string }) => (
+    <div data-skeleton={variant} data-quiet={quiet ? '1' : '0'} className={className} />
+  ),
 }));
 
 import { toProductCardProduct } from '@/lib/product-view/adapters';
@@ -89,6 +91,29 @@ describe('ProductGrid', () => {
 
     act(() => root.render(<ProductGrid products={[view(1), view(2)]} pendingCount={1} layout="list" />));
     expect(container.querySelector('[data-skeleton]')!.getAttribute('data-skeleton')).toBe('list');
+  });
+
+  it('swaps a placeholder for the product that takes its place, instead of pushing placeholders down', () => {
+    const two = [view(1), view(2)];
+    act(() => root.render(<ProductGrid products={two} pendingCount={2} />));
+    const grid = container.firstElementChild!;
+    const [slot2, slot3] = [grid.children[2]!, grid.children[3]!];
+    // The batch lands: products 3 and 4 arrive, two more are still to come.
+    act(() => root.render(<ProductGrid products={two.concat([view(3), view(4)])} pendingCount={2} />));
+    // The old placeholder nodes are gone from the page (not moved to the end,
+    // where the browser's scroll position used to follow them).
+    expect(slot2.isConnected).toBe(false);
+    expect(slot3.isConnected).toBe(false);
+    expect(grid.children[2]!.getAttribute('data-card')).toBe('p3');
+    expect(grid.children[4]!.hasAttribute('data-skeleton')).toBe(true);
+  });
+
+  it('keeps placeholders still and skippable: no moving shimmer, and the browser may leave off-screen ones undrawn', () => {
+    act(() => root.render(<ProductGrid products={[view(1)]} pendingCount={2} />));
+    for (const el of container.querySelectorAll('[data-skeleton]')) {
+      expect(el.getAttribute('data-quiet')).toBe('1');
+      expect(el.className).toContain('cv-auto-card');
+    }
   });
 
   it('renders no placeholders by default and nothing at all for an empty list', () => {

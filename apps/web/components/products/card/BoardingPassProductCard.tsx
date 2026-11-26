@@ -7,8 +7,7 @@ import { CardIcon } from './StarSprite';
 import { calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { canPrefetch } from '@/lib/network';
-import { useWishlist } from '@/hooks/use-wishlist';
-import { useCompare } from '@/hooks/use-compare';
+import { useCompareItem, useWishlistItem } from '@/hooks/use-card-actions';
 import { useAddToCart } from '@/hooks/use-cart';
 import { OptimizedImage } from '@/components/performance/OptimizedImage';
 import { CardImage } from './CardImage';
@@ -58,8 +57,11 @@ export function BoardingPassProductCard({
   const router = useRouter();
   // Add-only hook: a page renders dozens of cards (see useAddToCart).
   const { addItem, isAdding } = useAddToCart();
-  const { isWishlisted, toggle: toggleWishlist } = useWishlist();
-  const { toggle: toggleCompare, hasItem } = useCompare();
+  const href = `/products/${product.slug}`;
+  const variantId = defaultVariantId ?? `listing-${product.id}`;
+  // One boolean each, not the whole wishlist and comparison (see use-card-actions).
+  const { wishlisted, toggle: toggleWishlist } = useWishlistItem(variantId);
+  const { compared, toggle: toggleCompare } = useCompareItem(product.id);
 
   // "Added ✓" micro-animation state
   const [added, setAdded] = useState(false);
@@ -78,10 +80,6 @@ export function BoardingPassProductCard({
   const [imageUnavailable, setImageUnavailable] = useState(false);
   const handleImageUnavailable = useCallback(() => setImageUnavailable(true), []);
 
-  const href = `/products/${product.slug}`;
-  const variantId = defaultVariantId ?? `listing-${product.id}`;
-  const wishlisted = isWishlisted(variantId);
-  const compared = hasItem(product.id);
   const eager = priorityImage ?? priority;
   const isCatalog = variant === 'catalog';
   const isList = variant === 'list';
@@ -151,16 +149,23 @@ export function BoardingPassProductCard({
     }
   }, [addItem, defaultVariantId, dispatch.ctaDisabled, href, onQuickAdd, router]);
 
-  // The product page is fetched ahead when the shopper shows intent (pointer
-  // over the card, finger down, keyboard focus), not when the card merely
-  // scrolls into view: one scroll through a category used to start 30+
-  // background fetches of about 21 KB each, on mobile data.
+  // The product page is fetched ahead when the shopper shows intent with a
+  // MOUSE (pointer over the card) or the keyboard (focus), not when the card
+  // merely scrolls into view. A finger gives no such signal: every scroll
+  // swipe starts with a touch on some card, and "prefetch on touch start"
+  // measured 112 fetches (2.4 MB) in 112 swipes. A tap navigates anyway.
   const warmedUp = useRef(false);
   const warmUp = useCallback(() => {
     if (warmedUp.current || !canPrefetch()) return;
     warmedUp.current = true;
     router.prefetch(href);
   }, [href, router]);
+  const warmUpOnHover = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') warmUp();
+    },
+    [warmUp],
+  );
 
   const handleQuickView = useCallback(() => {
     if (onQuickView) {
@@ -184,8 +189,7 @@ export function BoardingPassProductCard({
   return (
     <article
       className={cn(styles.card, isCatalog && styles.cardCatalog, isList && styles.cardList, sizeClass, deferRender && 'cv-auto-card')}
-      onPointerEnter={warmUp}
-      onTouchStart={warmUp}
+      onPointerEnter={warmUpOnHover}
       onFocus={warmUp}
     >
       <div className={styles.media}>

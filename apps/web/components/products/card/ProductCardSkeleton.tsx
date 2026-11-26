@@ -6,11 +6,13 @@ interface ProductCardSkeletonProps {
   size?: ProductCardSize;
   /** The card variant this stands in for, so it takes exactly the same box. */
   variant?: 'boarding' | 'catalog' | 'list';
+  /** Holds a place without the moving shimmer (see `.skeletonQuiet`). */
+  quiet?: boolean;
   className?: string;
 }
 
 /** Matches BoardingPassProductCard geometry so grids never shift on load. */
-export function ProductCardSkeleton({ size = 'md', variant = 'boarding', className }: ProductCardSkeletonProps) {
+export function ProductCardSkeleton({ size = 'md', variant = 'boarding', quiet = false, className }: ProductCardSkeletonProps) {
   const sizeClass = size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
 
   return (
@@ -21,6 +23,7 @@ export function ProductCardSkeleton({ size = 'md', variant = 'boarding', classNa
         variant === 'list' && styles.cardList,
         sizeClass,
         styles.skeleton,
+        quiet && styles.skeletonQuiet,
         className,
       )}
       aria-hidden
@@ -34,7 +37,8 @@ export function ProductCardSkeleton({ size = 'md', variant = 'boarding', classNa
         <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '60%', height: 18, marginTop: 6 }} />
       </div>
       <div className={styles.actions}>
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ height: 44, borderRadius: 6 }} />
+        {/* 32px: the real button's height where a tile shows one (it was 44, which made desktop placeholders 26px taller than the cards that replace them). */}
+        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ height: 32, borderRadius: 4 }} />
       </div>
     </div>
   );
