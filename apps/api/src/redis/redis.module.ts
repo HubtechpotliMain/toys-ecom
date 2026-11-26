@@ -211,11 +211,16 @@ export class RedisService implements OnModuleDestroy {
    * hot path of every anonymous GET — enough to undo the work that got those
    * requests down to one Redis command. A MULTI pipelines all three into one.
    *
-   * EXPIRE is issued unconditionally rather than only on the first hit: as a
-   * separate conditional round trip it leaves a window where the process dies
-   * between INCR and EXPIRE and the counter never expires, permanently rate
-   * limiting whoever owns that key. Refreshing it turns the window into a
-   * sliding one, which for a rate limit is the more useful shape anyway.
+   * The window is FIXED: `SET key 0 EX ttl NX` starts it only when the key does
+   * not exist, and INCR keeps an existing key's expiry. This used to run
+   * `EXPIRE key ttl` on every hit, which restarted the 60 s window on every
+   * request — so the counter only fell back to zero after a full minute with
+   * no traffic at all. Once the storefront's shared bucket (every product
+   * render and proxied browser call from the Cloudflare Worker's addresses)
+   * passed 300, it stayed at 429 for as long as shoppers kept arriving, and
+   * product pages showed "Something went wrong" (26 Nov 2026). Doing both in
+   * one MULTI still means a process dying mid-way cannot leave a counter
+   * without an expiry.
    */
   async incrWithTtl(
     key: string,
@@ -230,16 +235,19 @@ export class RedisService implements OnModuleDestroy {
         }
         const results = await this.backend
           .multi()
+          .set(key, '0', 'EX', ttlSeconds, 'NX')
           .incr(key)
-          .expire(key, ttlSeconds)
           .ttl(key)
           .exec();
         // A null reply means the transaction was discarded; treat it as a miss
         // rather than guessing, so the caller fails open like any other Redis
         // error rather than blocking traffic on an unreadable counter.
         if (!results) throw new Error('Redis MULTI returned no result');
-        const count = Number(results[0]?.[1] ?? 0);
+        const count = Number(results[1]?.[1] ?? 0);
         const remaining = Number(results[2]?.[1] ?? ttlSeconds);
+        // -1: a counter left without an expiry (written by an older build or by
+        // hand) would block its owner forever. Give it one.
+        if (remaining === -1) await this.backend.expire(key, ttlSeconds);
         return { count, ttlSeconds: remaining > 0 ? remaining : ttlSeconds };
       },
       async () => {
