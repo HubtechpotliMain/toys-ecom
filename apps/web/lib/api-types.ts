@@ -466,6 +466,8 @@ export interface DiscoveryLandingPayload {
 
 export interface BrandDetail extends Brand {
   products: SearchView[];
+  /** All of the brand's products, not just the first page. Absent on an older API. */
+  productCount?: number;
 }
 
 export type {

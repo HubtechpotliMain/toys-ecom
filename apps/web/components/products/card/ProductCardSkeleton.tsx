@@ -4,16 +4,25 @@ import styles from './product-card.module.css';
 
 interface ProductCardSkeletonProps {
   size?: ProductCardSize;
+  /** The card variant this stands in for, so it takes exactly the same box. */
+  variant?: 'boarding' | 'catalog' | 'list';
   className?: string;
 }
 
 /** Matches BoardingPassProductCard geometry so grids never shift on load. */
-export function ProductCardSkeleton({ size = 'md', className }: ProductCardSkeletonProps) {
+export function ProductCardSkeleton({ size = 'md', variant = 'boarding', className }: ProductCardSkeletonProps) {
   const sizeClass = size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
 
   return (
     <div
-      className={cn(styles.card, sizeClass, styles.skeleton, className)}
+      className={cn(
+        styles.card,
+        variant === 'catalog' && styles.cardCatalog,
+        variant === 'list' && styles.cardList,
+        sizeClass,
+        styles.skeleton,
+        className,
+      )}
       aria-hidden
     >
       <div className={cn(styles.media, styles.skeletonShimmer)} />

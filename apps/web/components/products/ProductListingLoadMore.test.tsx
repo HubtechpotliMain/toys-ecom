@@ -13,17 +13,16 @@ vi.mock('@/lib/plp-pagination', async () => {
   return { ...actual, fetchListingBatch: (...a: unknown[]) => fetchListingBatch(...a) };
 });
 vi.mock('./ProductGrid', () => ({
-  ProductGrid: ({ products }: { products: SearchView[] }) => (
+  ProductGrid: ({ products, pendingCount = 0 }: { products: SearchView[]; pendingCount?: number }) => (
     <ul data-testid="grid">
       {products.map((p) => (
         <li key={p.id} data-id={p.id} />
       ))}
+      {Array.from({ length: pendingCount }, (_, i) => (
+        <li key={`pending-${i}`} data-testid="skeleton" />
+      ))}
     </ul>
   ),
-}));
-vi.mock('./card/ProductCardSkeleton', () => ({
-  ProductCardSkeleton: () => <div data-testid="skeleton" />,
-  ProductGridSkeleton: () => <div data-testid="skeleton" />,
 }));
 vi.mock('@/hooks/use-product-view', () => ({ useProductView: () => ({ view: 'grid' }) }));
 
@@ -109,12 +108,18 @@ describe('ProductListingLoadMore', () => {
     let resolve!: (v: unknown) => void;
     fetchListingBatch.mockReturnValueOnce(new Promise((r) => (resolve = r)));
     mount();
+    // Idle: nothing is held back for a batch nobody asked for yet.
+    expect(container.querySelector('[data-testid="skeleton"]')).toBeNull();
     await click();
-    expect(container.querySelector('[data-testid="skeleton"]')).not.toBeNull();
+    // Loading: the whole next batch holds its place INSIDE the grid, so the
+    // products land where the placeholders were and the footer does not jump.
+    const grid = container.querySelector('[data-testid="grid"]')!;
+    expect(grid.querySelectorAll('[data-testid="skeleton"]')).toHaveLength(4);
     await click();
     expect(fetchListingBatch).toHaveBeenCalledTimes(1);
     await act(async () => resolve({ items: mk(5, 8), total: 10 }));
     expect(ids()).toHaveLength(8);
+    expect(container.querySelector('[data-testid="skeleton"]')).toBeNull();
   });
 
   it('stops at the last page and shows the end message', async () => {

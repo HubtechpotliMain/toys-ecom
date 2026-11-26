@@ -859,7 +859,10 @@ export class CatalogService {
     if (!brand) throw new NotFoundException('Brand not found');
     const rows = await this.repo.listProducts({ brandId: brand.id, limit, offset: 0 });
     const products = await this.repo.mapToSearchViews(rows);
-    return { ...brand, products };
+    // How many the brand really has: the page shows the first `limit`, and
+    // the storefront loads the rest from `/products?brand=` (same query, same order).
+    const countResult = await this.repo.countProducts({ brandId: brand.id });
+    return { ...brand, products, productCount: Number(countResult[0]?.count ?? products.length) };
     });
   }
 

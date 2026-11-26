@@ -124,8 +124,26 @@ export function searchViewToCardView(v: SearchView): CardView {
   };
 }
 
+/**
+ * One adapted object per source object. A grid adapts its products on every
+ * render; without this each render handed every card a brand-new `product`
+ * prop, so appending a batch of 40 re-rendered every card already on the
+ * page (measured: 1.2 s tap delay with 120 products loaded). With it, a
+ * memoised card sees the same object and is skipped.
+ * Weak: the entry goes when the product object does.
+ */
+const ADAPTED = new WeakMap<object, ProductCardProduct>();
+
 /** SearchView or CardView → ProductCard with optional badge derivation */
 export function toProductCardProduct(v: SearchView | CardView): ProductCardProduct {
+  const known = ADAPTED.get(v);
+  if (known) return known;
+  const adapted = adaptProductCard(v);
+  ADAPTED.set(v, adapted);
+  return adapted;
+}
+
+function adaptProductCard(v: SearchView | CardView): ProductCardProduct {
   const coerced = coerceCardView(v);
   const card = coerced ?? ('category' in v ? searchViewToCardView(v) : v);
   const ageSource = 'ageMin' in v || 'ageMax' in v ? (v as SearchView) : null;

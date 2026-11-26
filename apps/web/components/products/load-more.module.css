@@ -82,3 +82,90 @@
   height: 1px;
   width: 100%;
 }
+
+/* ── Continuous loading ─────────────────────────────────────────────────── */
+
+/* Shown only when it has keyboard focus: lets a keyboard or screen-reader
+   user jump past a long list to the footer. */
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.skip:focus-visible {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 44px;
+  margin-bottom: 12px;
+  padding: 0 16px;
+  border-radius: 4px;
+  background: var(--mp-color-surface-raised, #ffffff);
+  color: var(--mp-color-text-primary, #111827);
+  font-size: 0.875rem;
+  font-weight: 600;
+  outline: 2px solid var(--mp-color-brand-primary, #f97316);
+  outline-offset: 2px;
+}
+
+/* The next-page link stays in the page for crawlers and for no-JS visitors,
+   but is not the way forward while batches arrive by themselves. */
+.quietNext {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.quietNext:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  color: var(--mp-color-text-primary, #111827);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  outline: 2px solid var(--mp-color-brand-primary, #f97316);
+  outline-offset: 2px;
+}
+
+.toTop {
+  position: fixed;
+  right: 16px;
+  /* Above the mobile bottom bar. */
+  bottom: calc(var(--kj-bottom-chrome, 72px) + 12px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--mp-color-border-default, rgba(0, 0, 0, 0.12));
+  border-radius: 9999px;
+  background: var(--mp-color-surface-raised, #ffffff);
+  color: var(--mp-color-text-primary, #111827);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+}
+
+.toTop:focus-visible {
+  outline: 2px solid var(--mp-color-brand-primary, #f97316);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  .toTop {
+    right: 24px;
+    bottom: 24px;
+  }
+}

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CardIcon } from './StarSprite';
 import { calculateDiscount } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { canPrefetch } from '@/lib/network';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { useCompare } from '@/hooks/use-compare';
 import { useAddToCart } from '@/hooks/use-cart';
@@ -150,6 +151,17 @@ export function BoardingPassProductCard({
     }
   }, [addItem, defaultVariantId, dispatch.ctaDisabled, href, onQuickAdd, router]);
 
+  // The product page is fetched ahead when the shopper shows intent (pointer
+  // over the card, finger down, keyboard focus), not when the card merely
+  // scrolls into view: one scroll through a category used to start 30+
+  // background fetches of about 21 KB each, on mobile data.
+  const warmedUp = useRef(false);
+  const warmUp = useCallback(() => {
+    if (warmedUp.current || !canPrefetch()) return;
+    warmedUp.current = true;
+    router.prefetch(href);
+  }, [href, router]);
+
   const handleQuickView = useCallback(() => {
     if (onQuickView) {
       onQuickView();
@@ -172,6 +184,9 @@ export function BoardingPassProductCard({
   return (
     <article
       className={cn(styles.card, isCatalog && styles.cardCatalog, isList && styles.cardList, sizeClass, deferRender && 'cv-auto-card')}
+      onPointerEnter={warmUp}
+      onTouchStart={warmUp}
+      onFocus={warmUp}
     >
       <div className={styles.media}>
         {/* Image is not its own link: the title carries the single stretched
@@ -256,7 +271,7 @@ export function BoardingPassProductCard({
         {product.brand?.name ? <p className={styles.brand}>{product.brand.name}</p> : null}
 
         <h3 className={styles.title}>
-          <Link href={href} className={styles.titleLink}>
+          <Link href={href} className={styles.titleLink} prefetch={false}>
             {product.name}
           </Link>
         </h3>

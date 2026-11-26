@@ -1,5 +1,6 @@
 import type { SearchView } from '@repo/types';
 import { ProductCard } from './ProductCard';
+import { ProductCardSkeleton } from './card/ProductCardSkeleton';
 import { toProductCardProduct } from '@/lib/product-view/adapters';
 
 interface ProductGridProps {
@@ -10,6 +11,13 @@ interface ProductGridProps {
   layout?: 'grid' | 'list';
   /** `with-sidebar`: the grid shares the row with a filter column (search), so 3 columns until xl. */
   columns?: 'default' | 'with-sidebar';
+  /**
+   * Cards still to come (continuous loading). They hold their place INSIDE
+   * the grid as skeletons, so the next batch lands exactly where they were:
+   * nothing on screen moves and the footer stays below the fold until the
+   * list really ends.
+   */
+  pendingCount?: number;
 }
 
 const GRID_COLUMNS = {
@@ -24,7 +32,13 @@ const GRID_COLUMNS = {
  * same data adapter, same wishlist/cart logic — only the container + card
  * `variant` change.
  */
-export function ProductGrid({ products, variant = 'catalog', layout = 'grid', columns = 'default' }: ProductGridProps) {
+export function ProductGrid({ products, variant = 'catalog', layout = 'grid', columns = 'default', pendingCount = 0 }: ProductGridProps) {
+  const pending =
+    pendingCount > 0
+      ? Array.from({ length: pendingCount }, (_, i) => (
+          <ProductCardSkeleton key={`pending-${i}`} variant={layout === 'list' ? 'list' : variant} />
+        ))
+      : null;
   if (!products?.length) {
     return null;
   }
@@ -42,6 +56,7 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid', co
             showBadge
           />
         ))}
+        {pending}
       </div>
     );
   }
@@ -60,6 +75,7 @@ export function ProductGrid({ products, variant = 'catalog', layout = 'grid', co
           showQuickView={variant === 'catalog'}
         />
       ))}
+      {pending}
     </div>
   );
 }

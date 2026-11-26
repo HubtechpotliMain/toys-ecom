@@ -1,17 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SearchView } from '@repo/types';
 import { trackFirstParty } from '@/lib/analytics/first-party';
 import type { ListingBatch } from '@/lib/plp-pagination';
+import { readListSnapshot, writeListSnapshot } from '@/lib/plp-snapshot';
 
 export type LoadStatus = 'idle' | 'loading' | 'error';
 export type LoadTrigger = 'auto' | 'manual';
 
-/** Automatic (scroll-triggered) batches per listing visit; after that, the button. */
+/** Automatic (scroll-triggered) batches per listing visit in the classic mode; after that, the button. */
 export const AUTO_LOAD_BATCHES = 2;
+/** Continuous mode: automatic retries after a failed batch, 1 s, 2 s and 4 s apart. Then the shopper decides. */
+export const AUTO_RETRIES = 3;
+const RETRY_BASE_MS = 1000;
 
-const SNAPSHOT_TTL_MS = 30 * 60 * 1000;
 const POP_WINDOW_MS = 3000;
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -38,31 +41,10 @@ function isHistoryTraversal(): boolean {
   return false;
 }
 
-interface Snapshot {
-  items: SearchView[];
-  nextPage: number;
-  hasMore: boolean;
-  scrollY: number;
-  at: number;
-}
-
-function readSnapshot(key: string): Snapshot | null {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return null;
-    const snap = JSON.parse(raw) as Snapshot;
-    return Date.now() - snap.at < SNAPSHOT_TTL_MS ? snap : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSnapshot(key: string, snap: Snapshot) {
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(snap));
-  } catch {
-    // Quota / private mode — losing the snapshot only costs Back-restore.
-  }
+/** Where one loaded batch starts in the list: its page number and the index of its first product. */
+export interface BatchMark {
+  page: number;
+  index: number;
 }
 
 interface Options {
@@ -70,9 +52,19 @@ interface Options {
   initialPage: number;
   limit: number;
   total: number;
-  /** Identifies this exact listing (path + filters + entry page) for Back-restore. */
+  /**
+   * Identifies this listing (path + filters, NOT the page) for Back-restore.
+   * The page is left out because continuous loading rewrites `?page=N` as the
+   * shopper scrolls: Back must find the snapshot whichever page the URL says.
+   */
   storageKey: string;
   fetchBatch: (page: number) => Promise<ListingBatch>;
+  /**
+   * Continuous loading (`PLP_CONTINUOUS_SCROLL`): no cap on automatic batches,
+   * and a failed batch retries by itself a few times. Off = the classic two
+   * automatic batches and then a "Load more" button.
+   */
+  continuous?: boolean;
 }
 
 /**
@@ -83,11 +75,16 @@ interface Options {
  * between offset-paginated requests; loading stops when the last page is
  * reached or a batch comes back empty.
  */
-export function useLoadMoreProducts({ initialProducts, initialPage, limit, total, storageKey, fetchBatch }: Options) {
+export function useLoadMoreProducts({ initialProducts, initialPage, limit, total, storageKey, fetchBatch, continuous = false }: Options) {
   const [items, setItems] = useState(initialProducts);
   const [hasMore, setHasMore] = useState(initialPage * limit < total);
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [nextPage, setNextPage] = useState(initialPage + 1);
+  /** Page of the first product shown: the entry page, or an earlier one after a Back-restore. */
+  const [startPage, setStartPage] = useState(initialPage);
+  const [batches, setBatches] = useState<BatchMark[]>([{ page: initialPage, index: 0 }]);
+  /** How many products the latest batch added: announced to screen readers. */
+  const [lastAdded, setLastAdded] = useState(0);
 
   const inFlight = useRef(false);
   const mounted = useRef(true);
@@ -95,16 +92,29 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
   const hasMoreRef = useRef(hasMore);
   const nextPageRef = useRef(nextPage);
   const autoLeft = useRef(AUTO_LOAD_BATCHES);
+  const failures = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const continuousRef = useRef(continuous);
+  continuousRef.current = continuous;
   const scrollY = useRef(0);
-  const latest = useRef({ items, nextPage, hasMore });
-  latest.current = { items, nextPage, hasMore };
+  const latest = useRef({ items, nextPage, hasMore, startPage, batches });
+  latest.current = { items, nextPage, hasMore, startPage, batches };
 
   const loadMore = useCallback(
     async (trigger: LoadTrigger) => {
       if (inFlight.current || !hasMoreRef.current) return;
-      if (trigger === 'auto') {
+      if (trigger === 'auto' && !continuousRef.current) {
         if (autoLeft.current <= 0) return;
         autoLeft.current -= 1;
+      }
+      // The shopper asked: start the automatic retries afresh.
+      if (trigger === 'manual') failures.current = 0;
+      // After a failure, scrolling must not hammer the endpoint: only the
+      // timed retries below (or a tap) try again.
+      else if (failures.current > 0 && retryTimer.current) return;
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
       }
       inFlight.current = true;
       setStatus('loading');
@@ -117,21 +127,41 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
         const more = batch.items.length > 0 && page * limit < batch.total;
         nextPageRef.current = page + 1;
         hasMoreRef.current = more;
-        setItems((prev) => (fresh.length ? prev.concat(fresh) : prev));
-        setNextPage(page + 1);
-        setHasMore(more);
-        setStatus('idle');
+        failures.current = 0;
+        // Appending 40 cards is a big render; keep it interruptible so a tap
+        // or a scroll that happens meanwhile is handled first.
+        startTransition(() => {
+          setItems((prev) => {
+            if (!fresh.length) return prev;
+            setBatches((marks) => (marks.some((m) => m.page === page) ? marks : marks.concat({ page, index: prev.length })));
+            return prev.concat(fresh);
+          });
+          setLastAdded(fresh.length);
+          setNextPage(page + 1);
+          setHasMore(more);
+          setStatus('idle');
+        });
       } catch {
         if (!mounted.current) return;
         // Never hammer a failing endpoint from the scroll observer.
         autoLeft.current = 0;
+        failures.current += 1;
         setStatus('error');
+        if (continuousRef.current && failures.current <= AUTO_RETRIES) {
+          const delay = RETRY_BASE_MS * 2 ** (failures.current - 1);
+          retryTimer.current = setTimeout(() => {
+            retryTimer.current = null;
+            void loadMoreRef.current('auto');
+          }, delay);
+        }
       } finally {
         inFlight.current = false;
       }
     },
     [fetchBatch, limit],
   );
+  const loadMoreRef = useRef(loadMore);
+  loadMoreRef.current = loadMore;
 
   useEffect(() => {
     mounted.current = true;
@@ -139,32 +169,37 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
       scrollY.current = window.scrollY;
     };
     const save = () => {
-      const { items: list, nextPage: np, hasMore: hm } = latest.current;
-      if (list.length > initialProducts.length) {
-        writeSnapshot(storageKey, { items: list, nextPage: np, hasMore: hm, scrollY: scrollY.current, at: Date.now() });
+      const now = latest.current;
+      if (now.items.length > initialProducts.length) {
+        writeListSnapshot(storageKey, { ...now, scrollY: scrollY.current, limit });
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('pagehide', save);
     return () => {
       mounted.current = false;
+      if (retryTimer.current) clearTimeout(retryTimer.current);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pagehide', save);
       save();
     };
-  }, [storageKey, initialProducts.length]);
+  }, [storageKey, initialProducts.length, limit]);
 
   // Back/Forward: bring back what the shopper had loaded, before first paint.
   useIsoLayoutEffect(() => {
     const traversal = isHistoryTraversal();
     firstMountPending = false;
-    const snap = traversal ? readSnapshot(storageKey) : null;
+    const snap = traversal ? readListSnapshot(storageKey) : null;
     try {
       window.sessionStorage.removeItem(storageKey);
     } catch {
       /* ignore */
     }
-    if (!snap || snap.items[0]?.id !== initialProducts[0]?.id) return;
+    // The snapshot must be of THIS list: it has to contain the product the
+    // server just rendered first. (With continuous loading the URL may say
+    // page 3 while the snapshot starts at page 1.)
+    const first = initialProducts[0]?.id;
+    if (!snap || !first || !snap.items.some((p) => p.id === first)) return;
     seen.current = new Set(snap.items.map((p) => p.id));
     nextPageRef.current = snap.nextPage;
     hasMoreRef.current = snap.hasMore;
@@ -172,11 +207,12 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
     setItems(snap.items);
     setNextPage(snap.nextPage);
     setHasMore(snap.hasMore);
+    setStartPage(snap.startPage);
+    setBatches(snap.batches);
     requestAnimationFrame(() => window.scrollTo(0, snap.scrollY));
     // How often Back really brings the list back (target: at least 95% of Back navigations).
     trackFirstParty('nav.back_restore', { surface: 'plp', count: snap.items.length });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { items, hasMore, status, nextPage, loadMore };
+  return { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore };
 }

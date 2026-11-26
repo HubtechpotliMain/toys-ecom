@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Button } from '@repo/ui/button';
 import { ProductCard } from '@/components/products/ProductCard';
+import { ProductListingLoadMore } from '@/components/products/ProductListingLoadMore';
+import { useRolloutFlag } from '@/components/flags/RolloutFlags';
 import { toProductCardProduct } from '@/lib/product-view/adapters';
 import { discoveryApi } from '@/lib/api';
 import type { Brand, SearchView } from '@/lib/api-types';
@@ -15,6 +17,10 @@ const SORT_OPTIONS = [
   { value: 'price_asc', label: 'Price ↑' },
   { value: 'price_desc', label: 'Price ↓' },
 ] as const;
+
+/** Page sizes the two fetches below use; continuous loading must ask for the same. */
+const LANDING_PAGE_SIZE = 20;
+const FILTERED_PAGE_SIZE = 48;
 
 const PRICE_CHIPS = [
   { label: 'Under ₹500', min: undefined, max: 500 },
@@ -42,6 +48,9 @@ export function DiscoveryProductSection({
   const [products, setProducts] = useState(initialProducts);
   const [count, setCount] = useState(total);
   const [loading, setLoading] = useState(false);
+  /** Which fetch `products` came from: the server's first page, or a filtered one. */
+  const [shown, setShown] = useState({ filtered: false, version: 0 });
+  const continuous = useRolloutFlag('PLP_CONTINUOUS_SCROLL');
   const parentRef = useRef<HTMLDivElement>(null);
 
   const sort = searchParams.get('sort') ?? 'newest';
@@ -64,6 +73,7 @@ export function DiscoveryProductSection({
   useEffect(() => {
     setProducts(initialProducts);
     setCount(total);
+    setShown((s) => ({ filtered: false, version: s.version + 1 }));
   }, [initialProducts, total]);
 
   useEffect(() => {
@@ -78,12 +88,13 @@ export function DiscoveryProductSection({
         brand: brand || undefined,
         minPrice: minPrice ? Number(minPrice) : undefined,
         maxPrice: maxPrice ? Number(maxPrice) : undefined,
-        limit: 48,
+        limit: FILTERED_PAGE_SIZE,
       })
       .then((res) => {
         if (cancelled) return;
         setProducts(res.data ?? []);
         setCount(res.meta?.total ?? res.data?.length ?? 0);
+        setShown((s) => ({ filtered: true, version: s.version + 1 }));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -168,6 +179,32 @@ export function DiscoveryProductSection({
 
       {products.length === 0 ? (
         <p className="text-muted-foreground">No products match these filters.</p>
+      ) : continuous && !loading ? (
+        // The rest of the list follows on scroll, asked for with the same
+        // filters and page size as the batch already shown.
+        <ProductListingLoadMore
+          key={shown.version}
+          initialProducts={products}
+          page={1}
+          limit={shown.filtered ? FILTERED_PAGE_SIZE : LANDING_PAGE_SIZE}
+          total={count}
+          source={{ kind: 'discovery', type, slug }}
+          filters={
+            shown.filtered
+              ? {
+                  sort,
+                  brand: brand || undefined,
+                  minPrice: minPrice ? Number(minPrice) : undefined,
+                  maxPrice: maxPrice ? Number(maxPrice) : undefined,
+                }
+              : {}
+          }
+          pathname={`/explore/${type}/${slug}`}
+          searchParams={shown.filtered ? { sort, brand, minPrice, maxPrice } : {}}
+          variant="boarding"
+          paged={false}
+          listId={`${type}_${slug}`}
+        />
       ) : useVirtual ? (
         <div ref={parentRef} className="h-[min(70vh,900px)] overflow-auto">
           <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
@@ -196,9 +233,12 @@ export function DiscoveryProductSection({
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">
-        Showing {products.length} of {count} products
-      </p>
+      {/* With continuous loading the list keeps its own running count. */}
+      {continuous && !loading && count > products.length ? null : (
+        <p className="text-sm text-muted-foreground">
+          Showing {products.length} of {count} products
+        </p>
+      )}
     </div>
   );
 }

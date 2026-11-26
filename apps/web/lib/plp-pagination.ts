@@ -1,8 +1,12 @@
 import type { SearchView } from '@repo/types';
-import { catalogApi } from '@/lib/api';
+import { catalogApi, discoveryApi } from '@/lib/api';
 
 /** Where a progressively-loaded product listing gets its next batches from. */
-export type ListingSource = { kind: 'category'; slug: string } | { kind: 'products' };
+export type ListingSource =
+  | { kind: 'category'; slug: string }
+  | { kind: 'products' }
+  /** An age, interest, occasion or budget page (`/explore/:type/:slug`). */
+  | { kind: 'discovery'; type: string; slug: string };
 
 /** Serialisable query for a listing — everything except `page`/`limit`. */
 export type ListingFilters = Record<string, string | number | boolean | undefined>;
@@ -51,6 +55,11 @@ export async function fetchListingBatch(
     if (!data) throw new Error('Empty category response');
     const items = Array.isArray(data.products) ? data.products : [];
     return { items, total: data.meta?.total ?? items.length };
+  }
+  if (source.kind === 'discovery') {
+    const res = await discoveryApi.getProducts(source.type, source.slug, { ...filters, page, limit } as never);
+    const items = res.data ?? [];
+    return { items, total: res.meta?.total ?? items.length };
   }
   const res = await catalogApi.getProducts({ ...filters, page, limit } as never);
   const items = res.data ?? [];

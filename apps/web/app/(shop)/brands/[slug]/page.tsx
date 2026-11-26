@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ShopContainer } from '@/components/layout/ShopContainer';
-import { ProductGrid } from '@/components/products/ProductGrid';
+import { ProductListingLoadMore } from '@/components/products/ProductListingLoadMore';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
@@ -27,6 +27,9 @@ export async function generateStaticParams(): Promise<Array<Record<string, strin
   return [];
 }
 export const dynamicParams = true;
+
+/** How many products `GET /brands/:slug` returns: the size of every later batch too. */
+const BRAND_PAGE_SIZE = 20;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -130,7 +133,21 @@ export default async function BrandDetailPage({ params }: PageProps) {
 
         <SectionHeader title={`${brand.name} products`} />
         {products.length > 0 ? (
-          <ProductGrid products={products} />
+          // The first batch is server-rendered as before. With continuous
+          // loading on, the rest of the brand's products follow on scroll
+          // (the same query the API used for this batch, so the order holds).
+          <ProductListingLoadMore
+            initialProducts={products}
+            page={1}
+            limit={BRAND_PAGE_SIZE}
+            total={brand.productCount ?? products.length}
+            source={{ kind: 'products' }}
+            filters={{ brand: brand.slug }}
+            pathname={brandPath}
+            searchParams={{}}
+            paged={false}
+            listId={`brand_${brand.slug.toLowerCase()}`}
+          />
         ) : (
           <p className="text-muted-foreground">
             No {brand.name} products are listed yet.{' '}

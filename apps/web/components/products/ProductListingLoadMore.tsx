@@ -4,15 +4,18 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { SearchView } from '@repo/types';
 import { ProductGrid } from './ProductGrid';
-import { ProductCardSkeleton, ProductGridSkeleton } from './card/ProductCardSkeleton';
+import { BackToTop } from './BackToTop';
+import { useRolloutFlag } from '@/components/flags/RolloutFlags';
 import { useProductView } from '@/hooks/use-product-view';
 import { useLoadMoreProducts } from '@/hooks/use-load-more-products';
+import { useListTracking } from '@/hooks/use-list-tracking';
 import {
   buildPageHref,
   fetchListingBatch,
   type ListingFilters,
   type ListingSource,
 } from '@/lib/plp-pagination';
+import { canPrefetch } from '@/lib/network';
 import styles from './load-more.module.css';
 
 interface ProductListingLoadMoreProps {
@@ -29,18 +32,29 @@ interface ProductListingLoadMoreProps {
   /** Raw URL query, used to build real `?page=N` links for crawlers/no-JS. */
   searchParams: Record<string, string | string[] | undefined>;
   variant?: 'boarding' | 'catalog';
+  /**
+   * `false` for a page whose server render has no `?page=N` (brand, age and
+   * interest pages). Such a page keeps exactly today's fixed first batch
+   * unless continuous loading is on; then the rest arrives on scroll, with a
+   * button (not a page link) as the fallback and no URL rewriting.
+   */
+  paged?: boolean;
+  /** Name of this list in analytics (a slug). Defaults to the category slug. */
+  listId?: string;
 }
 
+/** Classic mode: start the next batch when the button is within 600px of the screen. */
 const AUTO_LOAD_MARGIN = '0px 0px 600px 0px';
+/** Continuous mode: start about a screen and a half before the shopper reaches the end. */
+const EARLY_LOAD_MARGIN = '0px 0px 150% 0px';
 
-function storageKeyFor(pathname: string, searchParams: ProductListingLoadMoreProps['searchParams']) {
-  const qs = Object.entries(searchParams)
+function queryKey(searchParams: ProductListingLoadMoreProps['searchParams'], withPage: boolean) {
+  return Object.entries(searchParams)
     .map(([k, v]) => [k, Array.isArray(v) ? v[0] : v] as const)
-    .filter(([, v]) => v)
+    .filter(([k, v]) => v && (withPage || k !== 'page'))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`)
     .join('&');
-  return `plp:${pathname}?${qs}`;
 }
 
 /**
@@ -48,11 +62,25 @@ function storageKeyFor(pathname: string, searchParams: ProductListingLoadMorePro
  * exactly as before (so `?page=N` stays an indexable, crawlable URL); further
  * batches are appended client-side. "Load more" is a real `<a href="?page=N+1">`
  * so crawlers and no-JS visitors still get numbered pagination.
+ *
+ * With `PLP_CONTINUOUS_SCROLL` on, batches keep arriving as the shopper
+ * scrolls (no button to tap), and the page is built so that never costs them
+ * their place, their footer or their Back button: see `Continuous` below.
  */
 export function ProductListingLoadMore(props: ProductListingLoadMoreProps) {
+  const continuous = useRolloutFlag('PLP_CONTINUOUS_SCROLL');
+  if (props.paged === false && !continuous) {
+    return <ProductGrid products={props.initialProducts} variant={props.variant ?? 'catalog'} />;
+  }
   // A different listing (filter / sort / page change) is a different component
   // instance, so nothing loaded for the old one can leak into the new one.
-  return <LoadMoreInner key={storageKeyFor(props.pathname, props.searchParams)} {...props} />;
+  return (
+    <LoadMoreInner
+      key={`plp:${props.pathname}?${queryKey(props.searchParams, true)}`}
+      {...props}
+      continuous={continuous}
+    />
+  );
 }
 
 function LoadMoreInner({
@@ -65,104 +93,159 @@ function LoadMoreInner({
   pathname,
   searchParams,
   variant = 'catalog',
-}: ProductListingLoadMoreProps) {
-  const { view } = useProductView();
+  paged = true,
+  listId: listIdProp,
+  continuous,
+}: ProductListingLoadMoreProps & { continuous: boolean }) {
+  const preferred = useProductView().view;
+  // Only the paged listings have the grid/list switch on the page.
+  const view = paged ? preferred : 'grid';
   const fetchBatch = useCallback(
     (p: number) => fetchListingBatch(source, filters, p, limit),
     [source, filters, limit],
   );
-  const { items, hasMore, status, nextPage, loadMore } = useLoadMoreProducts({
+  const { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore } = useLoadMoreProducts({
     initialProducts,
     initialPage: page,
     limit,
     total,
-    storageKey: storageKeyFor(pathname, searchParams),
+    // No page in the key: continuous loading rewrites `?page=N`, and Back must still find the list.
+    storageKey: `plp:${pathname}?${queryKey(searchParams, false)}`,
     fetchBatch,
+    continuous,
   });
 
+  const gridWrap = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const loading = status === 'loading';
+
+  // Declared before the load trigger below so its observer is created first.
+  const hrefForPage = useCallback((p: number) => buildPageHref(searchParams, p, pathname), [searchParams, pathname]);
+  const listId = listIdProp ?? (source.kind === 'category' ? source.slug : 'all-products');
+  const onListClick = useListTracking({
+    wrap: gridWrap,
+    items,
+    batches,
+    firstPosition: (startPage - 1) * limit + 1,
+    listId,
+    total,
+    // Keep the address bar on the batch being looked at, so a shared or
+    // reloaded link opens near the same products. Only when continuous: the
+    // classic mode has a visible page link instead.
+    hrefForPage: continuous && paged ? hrefForPage : undefined,
+  });
+
+  // What triggers the next batch: in classic mode the footer sentinel; in
+  // continuous mode the last product already on the page, watched from a
+  // screen and a half away so the batch is usually there before the shopper is.
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !hasMore || status !== 'idle' || typeof IntersectionObserver === 'undefined') return;
+    if (!hasMore || status !== 'idle' || typeof IntersectionObserver === 'undefined') return;
+    const cards = gridWrap.current?.firstElementChild?.children;
+    const lastCard = cards ? cards[items.length - 1] : undefined;
+    const target = continuous ? (lastCard ?? sentinel.current) : sentinel.current;
+    if (!target) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) void loadMore('auto');
       },
-      { rootMargin: AUTO_LOAD_MARGIN },
+      { rootMargin: continuous && canPrefetch() ? EARLY_LOAD_MARGIN : continuous ? '0px' : AUTO_LOAD_MARGIN },
     );
-    observer.observe(el);
+    observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, status, loadMore, items.length]);
+  }, [hasMore, status, loadMore, items.length, continuous]);
 
-  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+  const onClick = (e: MouseEvent<HTMLElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     void loadMore('manual');
   };
 
-  const firstShown = (page - 1) * limit + 1;
+  const firstShown = (startPage - 1) * limit + 1;
   const lastShown = firstShown + items.length - 1;
   const totalPages = Math.ceil(total / limit);
-  const loading = status === 'loading';
+  // The cards still to come hold their place inside the grid, so the batch
+  // lands exactly where the skeletons were and nothing below (the footer above
+  // all) is pushed down while it is on screen. Continuous: always, so the
+  // footer is never in reach of a landing batch. Classic: while one is loading.
+  const pendingCount = hasMore && (continuous || loading) ? Math.max(0, Math.min(limit, total - lastShown)) : 0;
+
+  const nextLabel = loading ? 'Loading…' : status === 'error' ? 'Try again' : 'Load more products';
 
   return (
     <>
-      {page > 1 ? (
+      {paged && startPage > 1 ? (
         <div className={styles.prev}>
-          <a href={buildPageHref(searchParams, page - 1, pathname)} rel="prev" className={styles.button}>
+          <a href={buildPageHref(searchParams, startPage - 1, pathname)} rel="prev" className={styles.button}>
             View previous products
           </a>
         </div>
       ) : null}
 
-      <ProductGrid products={items} variant={variant} layout={view} />
-
-      {loading ? (
-        <div className={styles.skeletons} aria-hidden>
-          {view === 'list' ? (
-            <div className="flex flex-col gap-3">
-              {[0, 1, 2].map((i) => (
-                <ProductCardSkeleton key={i} />
-              ))}
-            </div>
-          ) : (
-            <ProductGridSkeleton count={4} />
-          )}
-        </div>
+      {continuous && hasMore ? (
+        // Keyboard and screen-reader users must not have to walk every product to reach the footer.
+        <a href="#after-products" className={styles.skip}>
+          Skip product list
+        </a>
       ) : null}
 
+      {/* Delegated click listener for analytics only; the links inside are the interactive elements. */}
+      <div ref={gridWrap} onClick={onListClick} onAuxClick={onListClick}>
+        <ProductGrid products={items} variant={variant} layout={view} pendingCount={pendingCount} />
+      </div>
+
       {totalPages > 1 ? (
-        <div className={styles.footer}>
+        <div className={styles.footer} id="after-products" tabIndex={-1}>
           <p className={styles.progress} role="status" aria-live="polite">
             {loading
               ? 'Loading more products…'
               : `Showing ${firstShown}–${lastShown} of ${total} products`}
           </p>
+          {continuous ? (
+            // Says what just happened, once per batch, without moving focus.
+            <p className="sr-only" role="status" aria-live="polite">
+              {lastAdded > 0 && !loading ? `${lastAdded} more toys loaded.` : ''}
+            </p>
+          ) : null}
 
           {status === 'error' ? (
             <p className={styles.error} role="alert">
-              Couldn&apos;t load more products.
+              Couldn&apos;t load more products.{continuous ? ' Check your connection and try again.' : ''}
             </p>
           ) : null}
 
           {hasMore ? (
             <>
-              <a
-                href={buildPageHref(searchParams, nextPage, pathname)}
-                rel="next"
-                className={styles.button}
-                aria-disabled={loading}
-                onClick={onClick}
-              >
-                {loading ? 'Loading…' : status === 'error' ? 'Try again' : 'Load more products'}
-              </a>
+              {paged ? (
+                <a
+                  href={buildPageHref(searchParams, nextPage, pathname)}
+                  rel="next"
+                  // Continuous: the link stays for crawlers and for a failed load, but is not shown as the way forward.
+                  className={continuous && status !== 'error' ? styles.quietNext : styles.button}
+                  aria-disabled={loading}
+                  onClick={onClick}
+                >
+                  {nextLabel}
+                </a>
+              ) : (
+                // No `?page=N` exists for this page, so this must not be a link.
+                <button
+                  type="button"
+                  className={status !== 'error' ? styles.quietNext : styles.button}
+                  disabled={loading}
+                  onClick={onClick}
+                >
+                  {nextLabel}
+                </button>
+              )}
               <div ref={sentinel} className={styles.sentinel} aria-hidden />
             </>
           ) : (
-            <p className={styles.end}>You&apos;re all caught up</p>
+            <p className={styles.end}>{continuous ? 'Aapne sab dekh liya! That is every toy in this list.' : "You're all caught up"}</p>
           )}
         </div>
       ) : null}
+
+      {continuous ? <BackToTop /> : null}
     </>
   );
 }
