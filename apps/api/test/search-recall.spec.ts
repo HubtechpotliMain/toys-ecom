@@ -267,7 +267,7 @@ describe('SearchService recall cascade', () => {
     expect(res.total).toBe(0);
     expect(res.relaxed).toBe(false);
     // The typed and the suggested spelling (each with one prefix retry), then at most three recovery tries.
-    expect(retrieval.retrieve.mock.calls.length).toBeLessThanOrEqual(7);
+    expect(retrieval.retrieve.mock.calls.length).toBeLessThanOrEqual(8) /* 7 tries + one whole-catalogue category count, cached for 10 minutes after the first */;
   });
 
   it('does not relax a single word, a not-stocked brand, or a query that already has a suggestion', async () => {

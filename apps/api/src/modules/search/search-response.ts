@@ -31,6 +31,7 @@ export function emptySearchResponse(query: string, trending: string[], engine: S
     blogs: [],
     suggestions: [],
     trending,
+    browseCategories: undefined as Array<{ slug: string; name: string; href: string; count: number }> | undefined,
     query,
     effectiveQuery: '',
     total: 0,

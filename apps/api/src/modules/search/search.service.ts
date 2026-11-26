@@ -15,7 +15,7 @@ import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { MetricsEngineService } from '../performance/engines/metrics-engine.service';
 import { flagEnabled } from '../../common/utils/feature-flags';
 import { rewriteHindiScript } from './text/hindi-lexicon';
-import { recoverFromZero, relatedFor, type RunSearch } from './search-recovery';
+import { browseCategories, recoverFromZero, relatedFor, type RunSearch } from './search-recovery';
 import { hashKey, isJunkQuery, normalizeQuery, tokenize } from './text/search-normalize';
 import { sanitizeFilters } from './text/search-filter';
 import { applyCorrection, planQuery, type QueryPlan } from './text/query-plan';
@@ -215,9 +215,11 @@ export class SearchService implements OnModuleInit {
     const ids = this.ranking.applyRules(effectiveQuery, result.ids, rules);
     const products = await this.hydrate(ids);
 
-    const [entities, trending] = await Promise.all([
+    const nothing = result.total === 0;
+    const [entities, trending, browse] = await Promise.all([
       offset === 0 ? this.entitySearch(effectiveQuery || plan.latin, result) : Promise.resolve(EMPTY_ENTITIES),
-      result.total === 0 ? this.getTrendingQueries(6) : Promise.resolve([] as string[]),
+      nothing ? this.getTrendingQueries(6) : Promise.resolve([] as string[]),
+      nothing && plan.hinglishV2 ? browseCategories(this.retrieval, this.vocabulary, this.cache).catch(() => []) : Promise.resolve(undefined),
     ]);
 
     return {
@@ -225,6 +227,7 @@ export class SearchService implements OnModuleInit {
       ...entities,
       suggestions: products.slice(0, 5).map((p) => p.name),
       trending,
+      browseCategories: browse,
       query: plan.query,
       effectiveQuery,
       total: result.total,
@@ -239,12 +242,7 @@ export class SearchService implements OnModuleInit {
       relaxedBy: relaxed ? relaxedBy : null,
       related,
       intent: plan.intent
-        ? {
-            labels: plan.intent.labels,
-            minPrice: plan.intent.minPrice,
-            maxPrice: plan.intent.maxPrice,
-            ageMonths: plan.intent.ageMonths,
-          }
+        ? { labels: plan.intent.labels, minPrice: plan.intent.minPrice, maxPrice: plan.intent.maxPrice, ageMonths: plan.intent.ageMonths }
         : null,
       engine: result.engine,
       degraded: result.degraded,

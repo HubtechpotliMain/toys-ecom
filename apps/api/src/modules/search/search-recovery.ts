@@ -68,3 +68,40 @@ export async function recoverFromZero(plan: QueryPlan, run: RunSearch, exact: bo
   }
   return null;
 }
+
+export interface BrowseCategory {
+  slug: string;
+  name: string;
+  href: string;
+  count: number;
+}
+
+/**
+ * Somewhere to go when a search finds nothing at all: the shop's biggest
+ * categories, with how many products each really has (the engine's own
+ * counts for the whole catalogue). Empty on the fallback engine, which has
+ * no counts: the page then leaves the block out rather than show guesses.
+ */
+export async function browseCategories(
+  retrieval: { retrieve: (req: { text: string; filters: Record<string, never>; limit: number; offset: number; facets: boolean; prefixLastWord: boolean }) => Promise<RetrievalResult> },
+  vocabulary: { taxonomy: () => Promise<{ bySlug: Map<string, { kind: string; name: string; href: string }> }> },
+  cache: { get: <T>(type: string, id: string) => Promise<T | null>; set: (type: string, id: string, value: unknown, ttl?: number) => Promise<unknown> },
+  limit = 8,
+): Promise<BrowseCategory[]> {
+  const cached = await cache.get<BrowseCategory[]>('browse', 'categories').catch(() => null);
+  if (cached) return cached;
+  const [all, taxonomy] = await Promise.all([
+    retrieval.retrieve({ text: '', filters: {}, limit: 1, offset: 0, facets: true, prefixLastWord: false }),
+    vocabulary.taxonomy(),
+  ]);
+  const list = Object.entries(all.categoryCounts)
+    .map(([slug, count]) => {
+      const t = taxonomy.bySlug.get(slug);
+      return t && t.kind === 'category' && count > 0 ? { slug, name: t.name, href: t.href, count } : null;
+    })
+    .filter((v): v is BrowseCategory => v !== null)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, limit);
+  if (list.length) await cache.set('browse', 'categories', list, 600).catch(() => undefined);
+  return list;
+}
