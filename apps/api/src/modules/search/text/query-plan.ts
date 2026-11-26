@@ -34,6 +34,8 @@ export interface QueryPlan {
   knownText: string;
   /** The same for the corrected spelling; '' when there is no correction. */
   correctedKnownText: string;
+  /** Not one word typed is a catalogue word, but the corrected spelling has one ("magnatic tiles"). */
+  correctionAddsKnownWord: boolean;
   /** Whether the Hinglish pipeline (and its recall cascade) is on for this query. */
   hinglishV2: boolean;
 }
@@ -84,7 +86,9 @@ export function planQuery(
     else if (hasIntent) text = '';
   }
   let correction =
-    corrector && text && !corrector.isKnownQuery(text) ? corrector.correct(text) : null;
+    corrector && text && !corrector.isKnownQuery(text, { sound: hinglish })
+      ? corrector.correct(text, { sound: hinglish, typing: options.typing })
+      : null;
   // A word we only transliterated by rule is a guess at a spelling. Letting
   // the corrector "fix" a guess turned घड़ी (a watch) into "gadi" and showed
   // cars. Such a correction may be offered ("Did you mean"), never applied.
@@ -100,6 +104,11 @@ export function planQuery(
     correctionIsGuess,
     knownText: informativeText(text, corrector),
     correctedKnownText: correction?.corrected ? informativeText(correction.corrected, corrector) : '',
+    correctionAddsKnownWord:
+      !!corrector &&
+      !!correction?.corrected &&
+      !tokenize(text).some((t) => corrector.has(t)) &&
+      tokenize(correction.corrected).some((t) => corrector.has(t)),
     hinglishV2: options.hinglishV2 === true,
     query: rawQuery,
     latin: query,

@@ -51,13 +51,28 @@ export async function recoverFromZero(plan: QueryPlan, run: RunSearch, exact: bo
     return partial.total > 0 ? partial : null;
   };
 
+  const c = plan.correction;
+  const canCorrect = !!c?.corrected && !plan.correctionIsGuess && !exact;
+  const viaCorrection = async (): Promise<Recovered | null> => {
+    const result = await relax(c!.corrected!, plan.correctedKnownText);
+    return result ? { result, corrected: true } : null;
+  };
+  // Not one word of what was typed is a catalogue word, and the corrected
+  // spelling has some ("magnatic tiles" -> "magnetic tiles"): the engine's own
+  // typo tolerance would find the same toys silently. Go through the
+  // correction instead, so the page says what it read the word as.
+  const correctionFirst = canCorrect && plan.correctionAddsKnownWord;
+  if (correctionFirst) {
+    const recovered = await viaCorrection();
+    if (recovered) return recovered;
+  }
+
   const direct = await relax(plan.text, plan.knownText);
   if (direct) return { result: direct };
 
-  const c = plan.correction;
-  if (c?.corrected && !plan.correctionIsGuess && !exact) {
-    const viaCorrection = await relax(c.corrected, plan.correctedKnownText);
-    if (viaCorrection) return { result: viaCorrection, corrected: true };
+  if (canCorrect && !correctionFirst) {
+    const recovered = await viaCorrection();
+    if (recovered) return recovered;
   }
 
   const f = plan.filters;

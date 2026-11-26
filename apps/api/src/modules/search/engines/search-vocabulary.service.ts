@@ -99,6 +99,46 @@ export function cleanPopularQueries(
 }
 
 /**
+ * The spelling corrector for a catalogue: which words exist and how common
+ * they are, which two-word names get typed run together, and which words
+ * stand side by side in product names. Pure, so the tests and the offline
+ * eval build exactly the corrector production builds.
+ */
+export function buildSpellCorrector({ rows, taxonomy, brandRows }: Pick<VocabularySources, 'rows' | 'taxonomy' | 'brandRows'>): SpellCorrector {
+  const counts = new Map<string, number>();
+  const add = (text: string | null | undefined, weight: number) => {
+    if (!text) return;
+    for (const t of new Set(tokenize(text))) counts.set(t, (counts.get(t) ?? 0) + weight);
+  };
+  // Two words side by side in a product name ("teddy bear"), counted once per product.
+  const pairCounts = new Map<string, number>();
+  for (const r of rows) {
+    const nameTokens = tokenize(r.name ?? '');
+    const seen = new Set<string>();
+    for (let i = 0; i + 1 < nameTokens.length; i++) seen.add(`${nameTokens[i]} ${nameTokens[i + 1]}`);
+    for (const pair of seen) pairCounts.set(pair, (pairCounts.get(pair) ?? 0) + 1);
+    add(r.name, 3);
+    for (const k of toStringList(r.keywords)) add(k, 1);
+    for (const s of toStringList(r.synonyms)) add(s, 1);
+  }
+  const [categoryRows, subcategoryRows] = taxonomy;
+  const taxonomyNames = [...categoryRows, ...subcategoryRows].map((t) => t.name);
+  for (const name of taxonomyNames) add(name, 5);
+  for (const b of brandRows) if (isMeaningfulBrand(b.name)) add(b.name, 5);
+  for (const phrase of curatedPhrases()) add(phrase, 2);
+
+  const entries: VocabularyEntry[] = [...counts].map(([word, weight]) => ({ word, weight }));
+  // Two-word phrases that people type run together: taxonomy names and
+  // curated terms ("soft toy", "hot wheels", "walkie talkie").
+  const phrases: VocabularyEntry[] = [
+    ...taxonomyNames.map((name) => ({ word: name, weight: 5 })),
+    ...curatedPhrases().map((p) => ({ word: p, weight: 3 })),
+  ];
+  const pairs: VocabularyEntry[] = [...pairCounts].map(([word, weight]) => ({ word, weight }));
+  return new SpellCorrector(entries, phrases, pairs);
+}
+
+/**
  * In-memory catalogue vocabulary: the spelling corrector and the list of
  * popular successful queries autocomplete completes against.
  *
@@ -215,31 +255,8 @@ export class SearchVocabularyService {
     const started = Date.now();
     const { rows, taxonomy, brandRows, popular } = await this.loadSources();
 
-    const counts = new Map<string, number>();
-    const add = (text: string | null | undefined, weight: number) => {
-      if (!text) return;
-      for (const t of new Set(tokenize(text))) counts.set(t, (counts.get(t) ?? 0) + weight);
-    };
-    for (const r of rows) {
-      add(r.name, 3);
-      for (const k of toStringList(r.keywords)) add(k, 1);
-      for (const s of toStringList(r.synonyms)) add(s, 1);
-    }
     const [categoryRows, subcategoryRows] = taxonomy;
-    const taxonomyNames = [...categoryRows, ...subcategoryRows].map((t) => t.name);
-    for (const name of taxonomyNames) add(name, 5);
-    for (const b of brandRows) if (isMeaningfulBrand(b.name)) add(b.name, 5);
-    for (const phrase of curatedPhrases()) add(phrase, 2);
-
-    const entries: VocabularyEntry[] = [...counts].map(([word, weight]) => ({ word, weight }));
-    // Two-word phrases that people type run together: taxonomy names and
-    // curated terms ("soft toy", "hot wheels", "walkie talkie").
-    const phrases: VocabularyEntry[] = [
-      ...taxonomyNames.map((name) => ({ word: name, weight: 5 })),
-      ...curatedPhrases().map((p) => ({ word: p, weight: 3 })),
-    ];
-
-    const corrector = new SpellCorrector(entries, phrases);
+    const corrector = buildSpellCorrector({ rows, taxonomy, brandRows });
     this.corrector = corrector;
     this.taxonomyIndex = buildTaxonomyIndex(categoryRows, subcategoryRows);
     this.popular = cleanPopularQueries(

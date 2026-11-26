@@ -1,3 +1,4 @@
+import { collapseDoubles, phoneticKey } from './phonetic-key';
 import { isIdentifierLike, tokenize } from './search-normalize';
 
 /**
@@ -17,8 +18,39 @@ import { isIdentifierLike, tokenize } from './search-normalize';
  * - The result carries a confidence the caller turns into either "Showing
  *   results for …" (high) or "Did you mean …?" (low).
  *
+ * With `sound` on (the Hinglish pipeline), three more things, all still
+ * bounded by the catalogue's own words:
+ * - A word typed with single letters where the catalogue doubles them
+ *   ("tedy" for "teddy") is the same word: applied, not just offered.
+ * - Three-letter words can be corrected, but only to a word one edit away
+ *   that SOUNDS the same (`phoneticKey`) and that several products use.
+ * - Words are read with their neighbours: when a candidate makes a phrase
+ *   product names really contain ("teddy bear"), it wins and is applied.
+ *
  * Pure and synchronous — built once from the catalogue and held in memory.
  */
+export interface CorrectOptions {
+  /** Sound-alike and phrase-aware correction. Off = exactly the earlier behaviour. */
+  sound?: boolean;
+  /** The last word is still being typed (the dropdown): never "correct" a short one. */
+  typing?: boolean;
+}
+
+/** A sound-alike target for a 3-letter word must be used by at least two product names. */
+const FREQUENT_WEIGHT = 6;
+/** A phrase counts as real when at least this many product names contain it. */
+const MIN_PAIR = 2;
+const SHORT_WORD_LENGTH = 3;
+
+interface Candidate {
+  to: string;
+  distance: number;
+  weight: number;
+  /** How many product names contain this word next to its neighbour; 0 = no phrase support. */
+  pair?: number;
+  /** Sounds the same as what was typed (`phoneticKey`). */
+  sounds?: boolean;
+}
 export interface SpellCorrection {
   /** The corrected query, or null when nothing needed or could be corrected. */
   corrected: string | null;
@@ -73,8 +105,15 @@ export class SpellCorrector {
   /** "hotwheels" → "hot wheels": phrases whose words are commonly run together. */
   private readonly joined = new Map<string, { phrase: string; weight: number }>();
   private readonly byLength = new Map<number, string[]>();
+  /** "teddy bear" → how many product names contain those two words side by side. */
+  private readonly pairs = new Map<string, number>();
 
-  constructor(entries: Iterable<VocabularyEntry>, phrases: Iterable<VocabularyEntry> = []) {
+  constructor(
+    entries: Iterable<VocabularyEntry>,
+    phrases: Iterable<VocabularyEntry> = [],
+    pairs: Iterable<VocabularyEntry> = [],
+  ) {
+    for (const { word, weight } of pairs) this.pairs.set(word, (this.pairs.get(word) ?? 0) + weight);
     for (const { word, weight } of entries) {
       const w = word.toLowerCase();
       if (w.length < 2 || isIdentifierLike(w) || /^\d+$/.test(w)) continue;
@@ -108,12 +147,67 @@ export class SpellCorrector {
   }
 
   /** Is every correctable word of the query already a catalogue word? */
-  isKnownQuery(query: string): boolean {
-    return tokenize(query).every((t) => !this.isCorrectable(t) || this.isKnownWord(t));
+  isKnownQuery(query: string, opts: CorrectOptions = {}): boolean {
+    return tokenize(query).every((t) => !this.isCorrectable(t, opts.sound) || this.isKnownWord(t));
   }
 
-  private isCorrectable(token: string) {
-    return token.length >= MIN_WORD_LENGTH && !isIdentifierLike(token) && !/^\d+$/.test(token);
+  private isCorrectable(token: string, sound = false) {
+    return token.length >= (sound ? SHORT_WORD_LENGTH : MIN_WORD_LENGTH) && !isIdentifierLike(token) && !/^\d+$/.test(token);
+  }
+
+  /** Every catalogue word this token could be a misspelling of. Three-letter tokens: sound-alikes only. */
+  private candidates(token: string): Candidate[] {
+    const short = token.length < MIN_WORD_LENGTH;
+    const max = short ? 1 : maxDistanceFor(token);
+    const key = phoneticKey(token);
+    const out: Candidate[] = [];
+    for (let len = token.length - max; len <= token.length + max; len++) {
+      for (const cand of this.byLength.get(len) ?? []) {
+        const d = editDistance(token, cand, max);
+        if (d > max) continue;
+        const weight = this.words.get(cand) ?? 0;
+        const sounds = phoneticKey(cand) === key;
+        if (short && (weight < FREQUENT_WEIGHT || !sounds)) continue;
+        out.push({ to: cand, distance: d, weight, sounds });
+      }
+    }
+    return out;
+  }
+
+  /** `bestWord`'s preference, plus one step: fewer edits, then a word that sounds the same ("blok": block, not book), then the commoner word, then a shared first letter. */
+  private static prefer(token: string, a: Candidate, b: Candidate | null): boolean {
+    if (!b) return true;
+    if (a.distance !== b.distance) return a.distance < b.distance;
+    if (!!a.sounds !== !!b.sounds) return !!a.sounds;
+    if (a.weight !== b.weight) return a.weight > b.weight;
+    return a.to[0] === token[0] && b.to[0] !== token[0];
+  }
+
+  /**
+   * Best replacement given the words either side. A candidate that makes a
+   * phrase product names really contain beats one that is merely closer.
+   */
+  private bestInContext(token: string, prev: string | undefined, next: string | undefined): Candidate | null {
+    const cands = this.candidates(token);
+    if (!cands.length) return null;
+    // The word after may be misspelt too ("tedy ber"): judge the phrase with its likeliest reading.
+    let nextWord = next;
+    if (next !== undefined && !this.isKnownWord(next)) {
+      let guess: Candidate | null = null;
+      if (this.isCorrectable(next, true)) {
+        for (const c of this.candidates(next)) if (SpellCorrector.prefer(next, c, guess)) guess = c;
+      }
+      nextWord = guess?.to;
+    }
+    let best: Candidate | null = null;
+    for (const c of cands) {
+      const before = prev ? (this.pairs.get(`${prev} ${c.to}`) ?? 0) : 0;
+      const after = nextWord ? (this.pairs.get(`${c.to} ${nextWord}`) ?? 0) : 0;
+      const seen = Math.max(before, after);
+      const cand: Candidate = { ...c, pair: seen >= MIN_PAIR ? seen : 0 };
+      if (!best || cand.pair! > best.pair! || (cand.pair === best.pair && SpellCorrector.prefer(token, cand, best))) best = cand;
+    }
+    return best;
   }
 
   /** Best single-word replacement, or null. */
@@ -163,7 +257,8 @@ export class SpellCorrector {
     return null;
   }
 
-  correct(query: string): SpellCorrection {
+  correct(query: string, opts: CorrectOptions = {}): SpellCorrection {
+    const sound = opts.sound === true;
     const tokens = tokenize(query);
     const out: string[] = [];
     const changes: SpellCorrection['changes'] = [];
@@ -176,22 +271,28 @@ export class SpellCorrector {
       // is checked first because no per-word edit can insert a space.
       // A plural is not a misspelling; the engine's typo tolerance and the
       // taxonomy plural synonyms already match it.
-      if (this.isKnownWord(t) || !this.isCorrectable(t)) {
+      const short = t.length < MIN_WORD_LENGTH;
+      // A short last word in the dropdown is a word being typed, not a typo.
+      const halfTyped = short && opts.typing === true && i === tokens.length - 1;
+      if (this.isKnownWord(t) || !this.isCorrectable(t, sound) || halfTyped) {
         // "hot wheel s" style splits are rare; "walkie talky" is per-word.
         out.push(t);
         continue;
       }
-      const split = this.splitWord(t);
+      const split = short ? null : this.splitWord(t);
       if (split) {
         out.push(split.to);
         changes.push({ from: t, to: split.to, distance: split.distance });
         confidence = Math.min(confidence, split.distance === 0 ? 0.95 : split.distance === 1 ? 0.85 : 0.7);
         continue;
       }
-      const best = this.bestWord(t);
+      const best: Candidate | null = sound
+        ? this.bestInContext(t, out[out.length - 1]?.split(' ').pop(), tokens[i + 1])
+        : this.bestWord(t);
       if (!best) {
         out.push(t);
-        confidence = Math.min(confidence, 0.3);
+        // An unknown short word ("abc", "diy") says nothing about the rest of the query.
+        if (!short) confidence = Math.min(confidence, 0.3);
         continue;
       }
       out.push(best.to);
@@ -207,9 +308,21 @@ export class SpellCorrector {
           : best.weight >= 3 && t.length >= 8
             ? 0.78
             : 0.6;
+      if (short) c = 0.6;
+      if (sound) {
+        // Only the doubling differs, one letter more or fewer ("tedy" / "teddy"): the same word, typed lazily.
+        // (Not "baal" / "ball": same length means a different letter, which is a guess.)
+        const doubling = t.length !== best.to.length && collapseDoubles(t) === collapseDoubles(best.to);
+        if (!short && best.distance === 1 && doubling) c = Math.max(c, 0.85);
+        // The neighbours agree ("teddy bear" is in product names): apply it.
+        if (best.pair) c = Math.max(c, 0.9);
+      }
       // A different FIRST letter is rarely a typo and often a different word
       // or brand: "iphone" is not a misspelling of "phone". Offer, never apply.
-      if (best.to[0] !== t[0]) c = Math.min(c, 0.6);
+      // The one exception: it sounds the same AND the phrase is in product
+      // names ("remote kar": k and c are one sound, and "remote car" is real).
+      const sameSoundInPhrase = sound && !!best.pair && !!best.sounds;
+      if (best.to[0] !== t[0] && !sameSoundInPhrase) c = Math.min(c, 0.6);
       confidence = Math.min(confidence, c);
     }
 
