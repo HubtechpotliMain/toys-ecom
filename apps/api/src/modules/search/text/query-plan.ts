@@ -26,6 +26,14 @@ export interface QueryPlan {
   /** Explicit filters, plus intent-derived ones the shopper did not override. */
   filters: SearchFilters;
   correction: SpellCorrection | null;
+  /** The correction changes a word we only transliterated: it may be offered, never applied. */
+  correctionIsGuess: boolean;
+  /** `text` without the words that cannot help find a product (see `informativeText`). */
+  knownText: string;
+  /** The same for the corrected spelling; '' when there is no correction. */
+  correctedKnownText: string;
+  /** Whether the Hinglish pipeline (and its recall cascade) is on for this query. */
+  hinglishV2: boolean;
 }
 
 export interface PlanOptions {
@@ -64,13 +72,19 @@ export function planQuery(
   // A word we only transliterated by rule is a guess at a spelling. Letting
   // the corrector "fix" a guess turned घड़ी (a watch) into "gadi" and showed
   // cars. Such a correction may be offered ("Did you mean"), never applied.
+  let correctionIsGuess = false;
   if (correction?.corrected && rewrite) {
     const guessed = new Set(rewrite.words.filter((w) => w.kind === 'transliterated').flatMap((w) => tokenize(w.as)));
     if (correction.changes.some((c) => guessed.has(c.from.toLowerCase()))) {
+      correctionIsGuess = true;
       correction = { ...correction, confidence: Math.min(correction.confidence, SUGGEST_ONLY) };
     }
   }
   return {
+    correctionIsGuess,
+    knownText: informativeText(text, corrector),
+    correctedKnownText: correction?.corrected ? informativeText(correction.corrected, corrector) : '',
+    hinglishV2: options.hinglishV2 === true,
     query: rawQuery,
     latin: query,
     // Shown to the shopper as "Showing results for car (गाड़ी)": the words
@@ -81,6 +95,26 @@ export function planQuery(
     filters,
     correction: correction?.corrected ? correction : null,
   };
+}
+
+/**
+ * The words of a query worth keeping when not every word can be matched:
+ * the ones the catalogue vocabulary knows, minus bare small numbers ("8",
+ * "12"), which are almost never what the shopper is looking for but are rare
+ * enough that an engine's own relaxation keeps them and drops the product
+ * word ("stem toys 8+" kept "8" and lost "stem").
+ *
+ * Returns the text unchanged when every word qualifies, when none does (there
+ * is nothing better to fall back on), or when there is no vocabulary.
+ */
+export function informativeText(text: string, corrector: SpellCorrector | null): string {
+  if (!corrector) return text;
+  const words = text.split(' ').filter(Boolean);
+  const kept = words.filter((w) => {
+    const tokens = tokenize(w);
+    return tokens.length > 0 && tokens.every((t) => corrector.has(t) && !/^\d{1,3}$/.test(t));
+  });
+  return kept.length > 0 && kept.length < words.length ? kept.join(' ') : text;
 }
 
 /**

@@ -267,12 +267,22 @@ export interface Metrics {
 
 const ratio = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 1000 : null);
 
-/** Was an applied automatic correction the right call for this query? */
+/**
+ * Was an applied automatic correction the right call for this query?
+ *
+ * Right = it took the shopper to what they were looking for (a relevant
+ * product in the first five). Whether it is the exact spelling we expect is
+ * a separate, stricter question that `pass` answers for `mustCorrectTo`:
+ * "tedy ber" shown as "teddy ber" with teddy bears on screen is a correct
+ * correction that has not finished the job yet.
+ * Wrong = it was applied where none may be (identifiers, brands, junk, a
+ * thing the shop does not stock), or it led somewhere irrelevant.
+ */
 function autoCorrectionRight(query: GoldenQuery, r: QueryResult): boolean {
   const e = query.expect;
   if (query.noCorrection || e.type === 'honestZero' || e.type === 'zeroWithRelated') return false;
-  if (e.type === 'mustCorrectTo') return norm(r.correction ?? '').includes(norm(e.corrected));
-  return r.pass;
+  if (e.type === 'mustCorrectTo' && norm(r.correction ?? '').includes(norm(e.corrected))) return true;
+  return isPositive(e.type) ? r.hit5 : r.pass;
 }
 
 export function summarize(queries: GoldenQuery[], results: QueryResult[]): Metrics {

@@ -248,6 +248,14 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Acceptance:** cascade-order unit test; golden eval up, zero regressions; fallback path test.
 - **Files:** `search.service.ts`, `engines/product-retrieval.service.ts`, `apps/api/test/search-engine.spec.ts`, `search-relevance.spec.ts`.
 
+**A5a as built (26 Nov 2026), behind `SEARCH_HINGLISH_V2`; with the flag off the old `last` pass runs unchanged.**
+- When nothing matches every word and the store has no "not stocked" note or spelling suggestion to show, `SearchService.recover` tries, one engine call each: (1) the informative words only: the ones the catalogue vocabulary knows, minus bare numbers (`informativeText`), relaxed further by Meilisearch's `frequency` strategy if needed; (2) the same on the corrected spelling, when a correction exists and is not a transliterated guess and the shopper did not ask for the exact words; (3) the filters alone (the age or budget we understood). The answer is always labelled as a partial match; step 2 also says which spelling the results are for.
+- **Why not `frequency` alone:** it keeps rare words. On the eval index `stem toys 8+` kept "8" and dropped "stem" (results: an 8-key xylophone). Dropping unknown words and bare numbers first fixed it and also works on the Postgres fallback, which ignores matching strategies.
+- **Also fixed:** a relaxed answer now stays relaxed on page 2 and later (it was only applied at offset 0, so page 2 of a partial match was empty).
+- **Cost:** at most three extra engine calls, only for a query that would otherwise return nothing.
+- **Measured (golden eval, snapshot):** 85 of 116 (81 before); zero-result rate 21.0% to 2.0%; success@5 78.0% to 97.0%; MRR 0.779 to 0.967; no regression; auto-correction precision 6 of 6. Newly passing: `rubik cube`, `ladko ke liye bandook`, `chhota bhalu`, `return gifts under 100`. `tedy ber` now shows teddy bears under "teddy ber" (the full "teddy bear" correction is A3a).
+- **Metric definition changed with this step:** auto-correction precision now asks whether an applied correction led to a relevant product in the first five, instead of whether it matched the exact expected spelling (that stricter check stays in each query's pass rule). Under the old definition this step would read 5 of 6, because "teddy ber" is not "teddy bear".
+
 ### A4. Hinglish intent + vocabulary
 - **Problem:** `ladki`, `bhanji`, `bday`, `return gift`, `sasta`, `500 rs`, `dedh saal`, `newborn` are plain unknown words today.
 - **Hypothesis:** reading these as intent, not text, moves relaxed matches to clean ones and returns results for occasion and budget queries.

@@ -301,6 +301,18 @@ describe('golden set: metrics', () => {
     expect(m.guardPassRate).toBe(1);
   });
 
+  it('judges an applied correction by where it led, not by its exact spelling', () => {
+    const typo = query({ id: 'typo', q: 'tedy ber', expect: { type: 'mustCorrectTo', corrected: 'teddy bear', terms: ['teddy'] } });
+    const teddy = [product({ name: 'Teddy Bear Soft Toy' })];
+    const partway = scoreQuery(typo, observed({ products: teddy, correction: { mode: 'auto', corrected: 'teddy ber' } }));
+    // Not the spelling we want yet, so the query itself still fails...
+    expect(partway.pass).toBe(false);
+    // ...but the correction took the shopper to teddy bears: it was right.
+    expect(summarize([typo], [partway]).autoCorrectionPrecision).toBe(1);
+    const astray = scoreQuery(typo, observed({ products: [product({ name: 'Doll' })], correction: { mode: 'auto', corrected: 'tidy beer' } }));
+    expect(summarize([typo], [astray]).autoCorrectionPrecision).toBe(0);
+  });
+
   it('counts an automatic correction of a not-stocked brand as a wrong correction', () => {
     const brand = query({ id: 'brand', q: 'ferrari', noCorrection: true, expect: { type: 'mustNotContain', terms: ['lamborghini'] } });
     const swapped = scoreQuery(brand, observed({ products: [], total: 0, correction: { mode: 'auto', corrected: 'ferry' } }));

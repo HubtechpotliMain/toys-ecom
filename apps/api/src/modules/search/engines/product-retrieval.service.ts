@@ -15,8 +15,13 @@ export interface RetrievalRequest {
   offset: number;
   /** Ask for category facets (results page, autocomplete). */
   facets?: boolean;
-  /** 'last' relaxes multi-word queries; default requires every word. */
-  matchingStrategy?: 'all' | 'last';
+  /**
+   * Default requires every word. `frequency` relaxes a multi-word query by
+   * dropping words no product has first, then the most common ones; `last`
+   * (the pre-Nov-2026 relaxed pass) drops words from the end. Ignored by the
+   * Postgres fallback.
+   */
+  matchingStrategy?: 'all' | 'last' | 'frequency';
   /**
    * Match the last word as a prefix (default true — right for as-you-type).
    * A submitted search is made of finished words: "car" should not match

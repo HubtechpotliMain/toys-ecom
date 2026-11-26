@@ -4,7 +4,7 @@ import { termMatcher } from '../scripts/search/golden/golden-score';
 import { flagEnabled, flagValue, fnv1a, isFlagOn, parseFlagValue, rolloutBucket } from '../src/common/utils/feature-flags';
 import { foldDevanagariDigits, hasDevanagari, hindiKey, transliterateDevanagari } from '../src/modules/search/text/devanagari';
 import { HINDI_FUNCTION_TERMS, HINDI_PRODUCT_TERMS, rewriteHindiScript } from '../src/modules/search/text/hindi-lexicon';
-import { applyCorrection, planQuery } from '../src/modules/search/text/query-plan';
+import { applyCorrection, informativeText, planQuery } from '../src/modules/search/text/query-plan';
 import { isBlockedQuery } from '../src/modules/search/text/curated-synonyms';
 import { isJunkQuery, normalizeQuery, tokenize } from '../src/modules/search/text/search-normalize';
 import { HIGH_CONFIDENCE } from '../src/modules/search/text/spell-corrector';
@@ -193,6 +193,7 @@ describe('query plan with Hindi script', () => {
 
   it('builds the "showing results for" text from the Latin reading, not the Hindi text', () => {
     const corrector = {
+      has: () => false,
       isKnownQuery: () => false,
       correct: () => ({ corrected: 'puzzle car', confidence: 0.9, changes: [{ from: 'puzle', to: 'puzzle', distance: 1 }] }),
     };
@@ -205,6 +206,7 @@ describe('query plan with Hindi script', () => {
 
   it('caps a correction that changes a word it only transliterated, so it is offered and never applied', () => {
     const corrector = {
+      has: () => false,
       isKnownQuery: () => false,
       correct: () => ({ corrected: 'patola', confidence: 0.95, changes: [{ from: 'patila', to: 'patola', distance: 1 }] }),
     };
@@ -224,6 +226,20 @@ describe('query plan with Hindi script', () => {
     expect(rewriteHindiScript('गाड़').words[0]!.kind).toBe('transliterated');
     // Only the last word can be half-typed.
     expect(rewriteHindiScript('गाड़ वाली', { completeLastWord: true }).text).toBe('gaad wali');
+  });
+
+  it('keeps only the words that can find a product when not all can be matched', () => {
+    const vocab = new Set(['bandook', 'stem', 'teddy', 'steel', 'kitchen', '8', '360']);
+    const corrector = { has: (w: string) => vocab.has(w.toLowerCase()) } as never;
+    expect(informativeText('ladko bandook', corrector)).toBe('bandook');
+    expect(informativeText('stem 8', corrector)).toBe('stem');
+    expect(informativeText('steel kitchen', corrector)).toBe('steel kitchen');
+    // Nothing known: nothing better to fall back on.
+    expect(informativeText('tedy ber', corrector)).toBe('tedy ber');
+    // A bare number alone stays; so does one with nothing else known.
+    expect(informativeText('360', corrector)).toBe('360');
+    expect(informativeText('zzz 8', corrector)).toBe('zzz 8');
+    expect(informativeText('ladko bandook', null)).toBe('ladko bandook');
   });
 
   it('says nothing was rewritten for a Latin query', () => {
