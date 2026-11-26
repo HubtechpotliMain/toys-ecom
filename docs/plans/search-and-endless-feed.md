@@ -507,7 +507,17 @@ Every step records a throttled-phone measurement before and after in the decisio
 2. Set flags on the API service and worker; leave every flag `off`. Confirm `/v1/health` shows the new commit.
 3. Search settings re-apply happens at API boot (`configureAllIndexes`). A full reindex through the existing zero-downtime `rebuildProducts` is needed only when the index document changes (A7), not for A2-A5.
 4. Turn on in this order, each at 10%, then 50%, then 100%: `SEARCH_HINGLISH_V2`, `PLP_CONTINUOUS_SCROLL`, `HOME_FEED_ENABLED`. `SEARCH_LLM_REWRITE` and `SEARCH_HYBRID` stay off.
-5. Exact variable names and values will be written here as each step lands.
+5. **The switches (all on the Railway API service; the storefront reads them from the API within about a minute, no rebuild).** Each takes `off`, `on`, or a whole number 1-99 = that percentage of visitors. Unset = off in production. A typo means off.
+
+| Variable | What it turns on | State today | Before switching it on |
+|---|---|---|---|
+| `SEARCH_HINGLISH_V2` | Hindi script, Hinglish intent, the recall cascade, sound-alike spelling correction, catalogue completions, category counts on the zero-result page | unset (off) | Nothing blocks it. Start at `10`. Watch zero-result rate and search click-through against the baseline SQL. |
+| `PLP_CONTINUOUS_SCROLL` | Continuous loading on listings, brand and age pages, and search results | unset (off) | **Do not switch on yet.** The performance engineer's veto stands until the re-measure passes (section B1). |
+| `HOME_FEED_ENABLED` | The endless feed at the end of the home page | unset (off) | Same veto: it uses the same list. Also not yet seen in a browser against the real API. |
+| `SEARCH_LLM_REWRITE`, `SEARCH_HYBRID` | Not built | leave unset | Each needs your decision first. |
+
+6. **To switch something off in a hurry:** set the variable to `off` (or delete it) and restart the API service. Shoppers get the old behaviour within about a minute.
+7. **What changed for everyone at this release, with every flag off** (so that nothing here is a surprise): the search box's default suggestions and placeholder; the zero-result page; the Birthday / Return Gifts / Festivals links; product cards no longer re-render together on a heart tap, and prefetch a product page only on mouse hover or keyboard focus; while a "Load more" batch loads its placeholders sit inside the grid; listings have a stable order for products with equal sort keys; page 2 of a partial-match search is no longer empty; the query word cap is 16; first-party list and search events are recorded (ids and positions only); `GET /v1/feed/home` and `productCount` on `GET /v1/brands/:slug` exist. At API start the search index settings are re-applied as usual (the returned fields now include the sort fields); no reindex and no migration.
 
 ---
 
