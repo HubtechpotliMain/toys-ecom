@@ -285,7 +285,8 @@ describe('SearchService', () => {
 
   it('applies price and age read from the words', async () => {
     const { svc, retrieval } = serviceWith(() => ({ ids: ['a'], total: 1 }), [['gift', 5]]);
-    const res = await svc.search('gift for 5 year old under 500', {}, 20, 0, opts);
+    // The pre-Nov-2026 reader: 'gift' is still a word to match. (With the Hinglish pipeline it is intent; see search-hinglish.spec.ts.)
+    const res = await svc.search('gift for 5 year old under 500', {}, 20, 0, { ...opts, hinglishV2: false });
     expect(retrieval.retrieve).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'gift', filters: expect.objectContaining({ maxPrice: 500, ageMin: 60, ageMax: 71 }) }),
     );

@@ -103,7 +103,11 @@ export const INDEX_CONFIG: Record<
     // Product hits are used only for their id — every displayed field is
     // re-read from Postgres — so there is no reason to ship the full indexed
     // document, including the untruncated description, back over the wire.
-    displayedAttributes: ['id'],
+    // The sort fields ride along (a few numbers per hit) so a requested sort
+    // can be made strict in `ProductRetrievalService.sortedStrictly`. An index
+    // still on the old setting simply returns no sort fields and keeps the
+    // engine's order, so this is safe to deploy before the settings re-apply.
+    displayedAttributes: ['id', 'basePrice', 'hasDiscount', 'popularityScore', 'trendingScore', 'averageRating', 'publishedAt'],
     typoDisabledAttributes: ['skus'],
   },
   categories: {

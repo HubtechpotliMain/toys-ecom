@@ -145,24 +145,24 @@ describe('SearchService recall cascade', () => {
   const strategies = (retrieval: { retrieve: { mock: { calls: unknown[][] } } }) =>
     retrieval.retrieve.mock.calls.map(([r]) => `${(r as { matchingStrategy?: string }).matchingStrategy}:${(r as { text: string }).text}`);
 
-  it('drops the uninformative word, not the last one: ladko ke liye bandook', async () => {
-    // The word the catalogue does not know ("ladko") is dropped; "last" would have dropped "bandook" instead.
+  it('drops the word the catalogue does not know, not the last one', async () => {
+    // The word the catalogue does not know ("xyzzy") is dropped; "last" would have dropped "bandook" instead.
     const { svc, retrieval } = serviceWith((r) => (r.matchingStrategy === 'frequency' && r.text === 'bandook' ? { ids: ['g1', 'g2'], total: 9 } : none), [
       ['bandook', 4],
     ]);
-    const res = await svc.search('ladko ke liye bandook', {}, 20, 0, on);
+    const res = await svc.search('xyzzy ke liye bandook', {}, 20, 0, on);
     expect(res.total).toBe(9);
     expect(res.relaxed).toBe(true);
     expect(res.correction).toBeNull();
-    expect(strategies(retrieval)).not.toContain('last:ladko bandook');
+    expect(strategies(retrieval)).not.toContain('last:xyzzy bandook');
   });
 
-  it('drops a bare number before a product word: stem toys 8+', async () => {
+  it('drops a bare number before a product word', async () => {
     const { svc, retrieval } = serviceWith((r) => (r.text === 'stem' ? { ids: ['s1'], total: 11 } : none), [
       ['stem', 11],
-      ['8', 4],
+      ['12', 4],
     ]);
-    const res = await svc.search('stem toys 8+', {}, 20, 0, on);
+    const res = await svc.search('stem toys 12', {}, 20, 0, on);
     expect(res.total).toBe(11);
     expect(res.relaxed).toBe(true);
     expect(strategies(retrieval)).toContain('frequency:stem');
@@ -229,7 +229,7 @@ describe('SearchService recall cascade', () => {
       (r) => ({ engine: 'database', ...(r.text === 'bandook' ? { ids: ['g'], total: 4 } : none) }),
       [['bandook', 4]],
     );
-    const res = await svc.search('ladko ke liye bandook', {}, 20, 0, on);
+    const res = await svc.search('xyzzy ke liye bandook', {}, 20, 0, on);
     expect(res.total).toBe(4);
     expect(res.relaxed).toBe(true);
     // Postgres ignores the strategy; what matters is that only the known word is searched.
@@ -263,7 +263,7 @@ describe('SearchService recall cascade', () => {
 
   it('keeps a relaxed answer relaxed on the next page', async () => {
     const { svc } = serviceWith((r) => (r.matchingStrategy === 'frequency' ? { ids: ['p25'], total: 30 } : none), [['bandook', 4]]);
-    const page2 = await svc.search('ladko ke liye bandook', {}, 24, 24, on);
+    const page2 = await svc.search('xyzzy ke liye bandook', {}, 24, 24, on);
     expect(page2.total).toBe(30);
     expect(page2.relaxed).toBe(true);
     expect(page2.page).toBe(2);

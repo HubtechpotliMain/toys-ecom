@@ -5,7 +5,8 @@ import { MetricsEngineService } from '../../performance/engines/metrics-engine.s
 import { hashKey, isJunkQuery, normalizeQuery } from '../text/search-normalize';
 import { applyCorrection, planQuery } from '../text/query-plan';
 import { HIGH_CONFIDENCE } from '../text/spell-corrector';
-import { isBlockedQuery, relatedSuggestionsFor } from '../text/curated-synonyms';
+import { isBlockedQuery } from '../text/curated-synonyms';
+import { relatedFor } from '../search-recovery';
 import { rewriteHindiScript } from '../text/hindi-lexicon';
 import { flagEnabled } from '../../../common/utils/feature-flags';
 import { ProductRetrievalService, type RetrievalResult, type SearchEngineName } from './product-retrieval.service';
@@ -127,7 +128,7 @@ export class SearchAutocompleteService {
 
     // Nothing matched a brand the store does not carry ("hotwheels"): offer
     // the closest thing it does carry as a search, rather than an empty panel.
-    const related = result.total === 0 ? relatedSuggestionsFor(c?.corrected ?? plan.text) : [];
+    const related = result.total === 0 ? relatedFor(c?.corrected ?? plan.text, plan.hinglishV2) : [];
 
     const response: AutocompleteResponse = {
       query,

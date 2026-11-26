@@ -1,6 +1,7 @@
 import type { SearchFilters } from '../search.constants';
 import { rewriteHindiScript } from './hindi-lexicon';
-import { parseQueryIntent, stripGenericWords, type QueryIntent } from './search-intent';
+import { isHinglishFiller, parseHinglishIntent, rewriteHinglishWords, type HinglishIntent } from './hinglish-intent';
+import { isGenericWord, parseQueryIntent, stripGenericWords } from './search-intent';
 import { tokenize } from './search-normalize';
 import { HIGH_CONFIDENCE, type SpellCorrection, type SpellCorrector } from './spell-corrector';
 
@@ -22,7 +23,8 @@ export interface QueryPlan {
   understood: { from: string; as: string } | null;
   /** Text sent to the engine: intent phrases and generic words removed. */
   text: string;
-  intent: QueryIntent | null;
+  /** Budget, age, occasion and gift intent read out of the words (occasion, audience and sort only with the Hinglish pipeline). */
+  intent: HinglishIntent | null;
   /** Explicit filters, plus intent-derived ones the shopper did not override. */
   filters: SearchFilters;
   correction: SpellCorrection | null;
@@ -54,7 +56,8 @@ export function planQuery(
 ): QueryPlan {
   const rewrite = options.hinglishV2 ? rewriteHindiScript(rawQuery, { completeLastWord: options.typing }) : null;
   const query = rewrite?.text ?? rawQuery;
-  const parsed = parseQueryIntent(query);
+  const hinglish = options.hinglishV2 === true;
+  const parsed: HinglishIntent = hinglish ? parseHinglishIntent(query) : parseQueryIntent(query);
   const hasIntent = parsed.labels.length > 0;
   const filters: SearchFilters = { ...explicit };
   if (hasIntent) {
@@ -65,8 +68,21 @@ export function planQuery(
       filters.ageMin = parsed.ageMonths.min;
       filters.ageMax = parsed.ageMonths.max;
     }
+    // "sasta": cheapest first, unless the shopper already chose an order.
+    if (parsed.sort && (!filters.sort || filters.sort === 'relevance')) filters.sort = parsed.sort;
   }
-  const text = parsed.text ? stripGenericWords(parsed.text) : '';
+  let text = parsed.text ? stripGenericWords(parsed.text) : '';
+  if (hinglish && text) {
+    const words = text.split(' ').filter(Boolean);
+    const isFiller = (w: string) => tokenize(w).every((t) => isGenericWord(t) || isHinglishFiller(t));
+    const meaningful = words.filter((w) => !isFiller(w));
+    // Size and politeness words go while a product word remains. When ONLY
+    // filler is left and we understood an age, a budget or a gift, the
+    // filters are the whole question ("5 saal ke bacche ke liye khilona"):
+    // search by them, not for the word "khilona".
+    if (meaningful.length > 0) text = rewriteHinglishWords(meaningful.join(' '));
+    else if (hasIntent) text = '';
+  }
   let correction =
     corrector && text && !corrector.isKnownQuery(text) ? corrector.correct(text) : null;
   // A word we only transliterated by rule is a guess at a spelling. Letting

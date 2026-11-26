@@ -15,17 +15,15 @@ import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { MetricsEngineService } from '../performance/engines/metrics-engine.service';
 import { flagEnabled } from '../../common/utils/feature-flags';
 import { rewriteHindiScript } from './text/hindi-lexicon';
+import { recoverFromZero, relatedFor, type RunSearch } from './search-recovery';
 import { hashKey, isJunkQuery, normalizeQuery, tokenize } from './text/search-normalize';
 import { sanitizeFilters } from './text/search-filter';
 import { applyCorrection, planQuery, type QueryPlan } from './text/query-plan';
 import { HIGH_CONFIDENCE } from './text/spell-corrector';
-import { isBlockedQuery, relatedSuggestionsFor } from './text/curated-synonyms';
+import { isBlockedQuery } from './text/curated-synonyms';
 import { clamp, EMPTY_ENTITIES, emptySearchResponse, type SearchCorrection, type SearchOptions } from './search-response';
 
 export type { SearchCorrection, SearchOptions } from './search-response';
-
-type MatchingStrategy = 'all' | 'last' | 'frequency';
-type RunSearch = (text: string, matchingStrategy?: MatchingStrategy) => Promise<RetrievalResult>;
 
 export const MAX_PAGE_SIZE = 48;
 /** Meilisearch `maxTotalHits` is 2000; pages past it would be empty anyway. */
@@ -142,7 +140,7 @@ export class SearchService implements OnModuleInit {
     // Whole words first; only if that finds nothing, let the last word be a
     // prefix ("demon sla" submitted from the box mid-word).
     const run: RunSearch = async (text, matchingStrategy = 'all') => {
-      const base = { text, filters: plan.filters, limit, offset, facets: offset === 0, matchingStrategy };
+      const base = { text, filters: plan.filters, limit, offset, facets: offset === 0, matchingStrategy, strictSort: plan.hinglishV2 };
       const exact = await this.retrieval.retrieve({ ...base, prefixLastWord: false });
       // A relaxed (`frequency`) pass already matches loosely; a prefix retry would only add a call.
       if (exact.engine !== 'meilisearch' || !text || matchingStrategy === 'frequency') return exact;
@@ -187,7 +185,7 @@ export class SearchService implements OnModuleInit {
     // honest pointer to what it does carry — even when a few products match
     // the words incidentally ("hot rod … chrome wheels"). Otherwise, for
     // multi-word zero-result queries, a clearly labelled partial match.
-    const related = relatedSuggestionsFor(plan.text || plan.latin);
+    const related = relatedFor(plan.text || plan.latin, plan.hinglishV2);
     let relaxed = false;
     if (result.total === 0 && !related.length && !correction) {
       if (!plan.hinglishV2) {
@@ -200,7 +198,7 @@ export class SearchService implements OnModuleInit {
           }
         }
       } else {
-        const recovered = await this.recover(plan, run, !!opts?.exact);
+        const recovered = await recoverFromZero(plan, run, !!opts?.exact);
         if (recovered) {
           result = recovered.result;
           relaxed = true;
@@ -251,57 +249,6 @@ export class SearchService implements OnModuleInit {
       engine: result.engine,
       degraded: result.degraded,
     };
-  }
-
-  /**
-   * Nothing matched every word. Rather than a dead end, find the closest
-   * honest answer, in this order, and let the caller label it as partial:
-   *
-   * 1. Drop the words that cannot help: ones the catalogue vocabulary does
-   *    not know, and bare numbers (`informativeText`). That works on both
-   *    engines. If the words that are left still do not all appear together,
-   *    Meilisearch's `frequency` strategy relaxes further. The old `last`
-   *    strategy dropped the LAST word, and in Hinglish the product noun comes
-   *    last ("ladko ke liye bandook"). `frequency` alone is not enough: it
-   *    keeps rare words, so "stem toys 8+" kept "8" and lost "stem".
-   * 2. The same on the corrected spelling, when a correction exists that we
-   *    are allowed to apply ("tedy ber" -> "teddy ber" -> teddies).
-   * 3. The filters alone: "5 saal ke bacche ke liye khilona" has an age we
-   *    understood even if the remaining word matched nothing.
-   *
-   * At most three extra engine calls (one per step), and only on a query
-   * that would otherwise show nothing.
-   */
-  private async recover(
-    plan: QueryPlan,
-    run: RunSearch,
-    exact: boolean,
-  ): Promise<{ result: RetrievalResult; corrected?: boolean; intentOnly?: boolean } | null> {
-    // One engine call per spelling: the informative words, relaxed further
-    // by the engine if even those do not all appear together.
-    const relax = async (text: string, informative: string): Promise<RetrievalResult | null> => {
-      const target = informative || text;
-      if (target === text && tokenize(text).length < 2) return null;
-      const partial = await run(target, 'frequency');
-      return partial.total > 0 ? partial : null;
-    };
-
-    const direct = await relax(plan.text, plan.knownText);
-    if (direct) return { result: direct };
-
-    const c = plan.correction;
-    if (c?.corrected && !plan.correctionIsGuess && !exact) {
-      const viaCorrection = await relax(c.corrected, plan.correctedKnownText);
-      if (viaCorrection) return { result: viaCorrection, corrected: true };
-    }
-
-    const f = plan.filters;
-    const hasIntentFilter = !!plan.intent && (f.maxPrice !== undefined || f.minPrice !== undefined || f.ageMin !== undefined);
-    if (plan.text && hasIntentFilter) {
-      const byIntent = await run('');
-      if (byIntent.total > 0) return { result: byIntent, intentOnly: true };
-    }
-    return null;
   }
 
   /** Product cards from Postgres, in the engine's order; drops anything no longer visible. */

@@ -1,0 +1,70 @@
+import type { RetrievalResult } from './engines/product-retrieval.service';
+import { relatedSuggestionsFor } from './text/curated-synonyms';
+import { hinglishRelatedFor } from './text/hinglish-intent';
+import type { QueryPlan } from './text/query-plan';
+import { tokenize } from './text/search-normalize';
+
+export type MatchingStrategy = 'all' | 'last' | 'frequency';
+/** One engine round for a text, with the plan's filters and paging already bound. */
+export type RunSearch = (text: string, matchingStrategy?: MatchingStrategy) => Promise<RetrievalResult>;
+
+/** The closest things the shop does carry, for something it does not. The Hinglish list only applies with that pipeline on. */
+export function relatedFor(text: string, hinglish: boolean): string[] {
+  const curated = relatedSuggestionsFor(text);
+  return curated.length || !hinglish ? curated : hinglishRelatedFor(text);
+}
+
+export interface Recovered {
+  result: RetrievalResult;
+  /** The results are for the corrected spelling. */
+  corrected?: boolean;
+  /** The results are for the age / budget filters alone; no word of the query was matched. */
+  intentOnly?: boolean;
+}
+
+/**
+ * Nothing matched every word. Rather than a dead end, find the closest
+ * honest answer, in this order, and let the caller label it as partial:
+ *
+ * 1. Drop the words that cannot help: ones the catalogue vocabulary does
+ *    not know, and bare numbers (`informativeText`). That works on both
+ *    engines. If the words that are left still do not all appear together,
+ *    Meilisearch's `frequency` strategy relaxes further. The old `last`
+ *    strategy dropped the LAST word, and in Hinglish the product noun comes
+ *    last ("xyz ke liye bandook"). `frequency` alone is not enough: it keeps
+ *    rare words, so "stem toys 12" kept "12" and lost "stem".
+ * 2. The same on the corrected spelling, when a correction exists that we
+ *    are allowed to apply ("tedy ber" -> "teddy ber" -> teddies).
+ * 3. The filters alone: an age or budget we understood, even if the one
+ *    remaining word matched nothing.
+ *
+ * At most three extra engine calls (one per step), and only on a query
+ * that would otherwise show nothing.
+ */
+export async function recoverFromZero(plan: QueryPlan, run: RunSearch, exact: boolean): Promise<Recovered | null> {
+  // One engine call per spelling: the informative words, relaxed further
+  // by the engine if even those do not all appear together.
+  const relax = async (text: string, informative: string): Promise<RetrievalResult | null> => {
+    const target = informative || text;
+    if (target === text && tokenize(text).length < 2) return null;
+    const partial = await run(target, 'frequency');
+    return partial.total > 0 ? partial : null;
+  };
+
+  const direct = await relax(plan.text, plan.knownText);
+  if (direct) return { result: direct };
+
+  const c = plan.correction;
+  if (c?.corrected && !plan.correctionIsGuess && !exact) {
+    const viaCorrection = await relax(c.corrected, plan.correctedKnownText);
+    if (viaCorrection) return { result: viaCorrection, corrected: true };
+  }
+
+  const f = plan.filters;
+  const hasIntentFilter = !!plan.intent && (f.maxPrice !== undefined || f.minPrice !== undefined || f.ageMin !== undefined);
+  if (plan.text && hasIntentFilter) {
+    const byIntent = await run('');
+    if (byIntent.total > 0) return { result: byIntent, intentOnly: true };
+  }
+  return null;
+}

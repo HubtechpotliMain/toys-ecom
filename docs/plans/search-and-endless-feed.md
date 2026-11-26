@@ -274,6 +274,16 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Acceptance:** intent parser tests per phrase; golden Hinglish block passes; no regression in the working list.
 - **Files:** `text/search-intent.ts`, `text/curated-synonyms.ts`, new `text/hinglish-intent.ts`, `text/query-plan.ts`, `search.constants.ts`, tests.
 
+**A4 as built (26 Nov 2026), behind `SEARCH_HINGLISH_V2`.**
+- New `text/hinglish-intent.ts` reads, and removes from the text match: a bare budget ("500 rs", "₹500", "1,000", "1k"), "sasta" / "cheap" / "kam daam" (lowest price first), ages in words ("dedh saal", newborn, infant, toddler, teen, "8+"), occasions (birthday / bday / janamdin, rakhi, diwali, holi, christmas, children's day), "return gift" (a ₹300 cap unless the shopper names a budget), relations and boy / girl words, and "gift" itself. The old reader (`search-intent.ts`) is untouched and still runs first, so the flag-off pipeline is unchanged.
+- **Audience words never filter or rank** (decision D4): they are recorded on the intent and dropped from the text. A lone "girls" is still searched as a word.
+- When only filler is left and an age, budget or gift was understood, the filters are the whole question: `5 saal ke bacche ke liye khilona` returns toys for age 5, not a search for the word "khilona".
+- New Hinglish product words (haathi, bandar, jahaj, jhula and others) are rewritten in the query, not added as index synonyms, so they follow the per-visitor flag and work on the Postgres fallback. "Not stocked" pointers for pichkari, water gun, Chhota Bheem and pencil box. Tests check every rewrite and every pointer against the catalogue snapshot.
+- **A requested sort is now a real sort (with the flag on):** Meilisearch applies a sort only inside each relevance tier, so "lowest price first" was not in price order (`sasta rc car` listed a ₹806 car among the first five). Retrieval now reads all matches once (ids and sort fields, up to 1,000) and orders them itself. The index's returned fields gained the sort fields; an index still on the old setting keeps the engine's order, so deploy order does not matter. This also fixes "Price: low to high" chosen in the sort menu.
+- **Normaliser, always on:** "1,000" is one number (it was read as "1 000", a ₹0 budget); a plus after a number is kept ("8+"); "₹" is kept.
+- **Measured (golden eval, snapshot):** 112 of 116 (85 before); full expectation met 73% to 96%; honest answers for not-stocked and junk 75% to 100%; zero-result rate 2.0%; MRR 0.984; no regression. The four still failing belong to A3a (`tedy ber`, `tedy bear`, `magnatic tiles`) and A8 (the `tedy` dropdown).
+- **Not done:** no ranking boost for audience or for packs in return gifts (nothing in the index to act on); occasion words do not use the `occasion:` collections (membership is not public, so it could not be evaluated here).
+
 ### B1. One `InfiniteProductGrid`, and listings that keep loading
 - **Problem:** loading stops after 2 batches; three separate listing implementations; un-memoised card; unbounded snapshot.
 - **Who:** every visitor to a category, `/products`, brand, collection or age page.

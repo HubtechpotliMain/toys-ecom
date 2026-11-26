@@ -29,7 +29,13 @@ export function normalizeQuery(raw: unknown): string {
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—−]/g, '-')
+    // "1,000" is one number. Read as "1 000" the budget in "1,000 tak" became ₹0.
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    // "8+" is an age ("toys 8+"), not a form-encoded space: keep a plus that
+    // directly follows a number and ends the word. Every other plus is a space.
+    .replace(/(\d)\+(?=\s|$)/g, '$1')
     .replace(/\+/g, ' ')
+    .replace(//g, '+')
     // A zero-width SPACE separates words; joiners and the BOM are invisible noise.
     .replace(/​/g, ' ')
     .replace(/[‌‍﻿]/g, '')
@@ -39,7 +45,8 @@ export function normalizeQuery(raw: unknown): string {
     // Control characters, then anything that is not a letter, a mark, a
     // number, or one of the few punctuation marks product names contain.
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .replace(/[^\p{L}\p{M}\p{N}\s:.\-/&'°×]/gu, ' ')
+    // "₹" stays: it is how a shopper marks a budget ("₹500 gift"); engines treat it as a separator.
+    .replace(/[^\p{L}\p{M}\p{N}\s:.\-/&'°×+₹]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const tokens = folded.split(' ').filter(Boolean).slice(0, MAX_QUERY_TOKENS);
