@@ -1,6 +1,6 @@
 # Search that understands India + product scroll that never stops
 
-Plan for branch `feat/search-and-endless-feed` (worktree `.claude/worktrees/search-feed`, cut from deployed `origin/main` 2eb932af). Status: **waiting for owner approval. No product code has been written.**
+Plan for branch `feat/search-and-endless-feed` (worktree `.claude/worktrees/search-feed`, cut from deployed `origin/main` 2eb932af). Status: **approved by the owner on 26 Nov 2026 with the recommended defaults for D1-D9. Phase 2 in progress; step status is in section 5.**
 
 Team: lead (PM + tech lead, the only writer) and six read-only specialists in `.claude/agents/kj-team/`. Every step in section 6 goes through the team loop: brief, research, scorecard, build, verify, fresh-context review, record.
 
@@ -190,6 +190,15 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Acceptance:** baseline saved before any change; working-list queries pinned; pure-text expectations also run in Vitest without services.
 - **Files:** `apps/api/scripts/search/relevance-eval.ts`, `relevance-queries.ts`, `apps/api/test/search/*`, `apps/api/package.json`.
 
+**A1 as built (26 Nov 2026).**
+- **Run it:** `pnpm --filter @toy-ecom/api search:eval` (compare with the baseline; exit 1 on a failed gate), `-- --save-baseline` (replace the baseline), `-- --only hindi` or `-- --no-compare` (look around; not a gate). Needs the Meilisearch 1.11.3 binary at `~/.cache/kj-search-eval/` (not in the repository).
+- **Set:** 110 queries in `apps/api/test/search/golden-queries.json`: the owner's seed list, the 20 persona queries, and head queries that already work. Four are pinned as the working list (`remote wali gadi`, `puzle`, `gudiya`, dropdown `kichen`). Each failing query names the step expected to fix it.
+- **Catalogue:** a frozen copy of the public catalogue (768 products, 605 with a subcategory, taken 26 Nov) in `catalogue-snapshot.json.gz`. Public fields only, so there are no keywords, descriptions, SKUs, dimensions, popularity or admin synonyms. Recall on it is a lower bound on production and top-5 order is not production order; it compares one code version with another.
+- **Gate:** fails on a query that passed and now fails, a working-list failure, a worse headline metric (zero-result rate, success@5, MRR, auto-correction precision, honest answers), a query added, removed or renamed without re-saving the baseline, or a missing baseline. Re-saving a baseline that would hide a regression is refused unless `--accept-regressions` is given (owner's call).
+- **Baseline on today's code:** 65 of 110 pass; zero-result rate 31.6%; success@5 67.4%; full expectation met 56.8%; MRR 0.670; auto-correction precision 5 of 5 (small sample); honest answers 73.3%; working list 4 of 4. By group: Hindi script 1 of 12, Hinglish 3 of 16, persona 7 of 18, English typos 9 of 13, intent 4 of 7, head queries 27 of 27. All six failures the owner measured on production reproduce.
+- **Not done in A1:** the faithful run on a read-only production database (`--source database`) is written but has never been run; it needs the owner's go-ahead each time. A real-SKU identifier query is not in the set because SKUs are not public; the October `relevance-eval.ts` still covers SKUs in database mode and was left unchanged.
+- **Files actually changed:** new `apps/api/scripts/search/golden/*` (7 files), `apps/api/test/search/*`, `apps/api/test/search-golden.spec.ts`, `search-golden-gate.spec.ts`, `apps/api/package.json` (two scripts), and `engines/search-vocabulary.service.ts` (`loadSources()` extracted so the eval can feed the same vocabulary builder; no behaviour change).
+
 ### M1. Measurement foundations
 - **Problem:** no session id anywhere; web searches carry no visitor key; every page render counts as a search; the daily table double-counts.
 - **Who:** every later decision. Without it, endless scroll on search would itself inflate "searches" and falsify before/after rates.
@@ -208,7 +217,7 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Build:** NFC + `\p{M}` kept in `normalizeQuery` and `tokenize`; grapheme-safe length and slicing; Devanagari digits folded to ASCII; `text/hindi-lexicon.ts` and `text/devanagari-translit.ts`; fillers (`खिलौना`, `के लिए`, `वाली`); the response carries `understood: { from: "गाड़ी", as: "car" }` so the page can say "Showing results for **car** (गाड़ी)"; analytics stores the original text; dropdown bolding by grapheme (`Intl.Segmenter`).
 - **Risk:** a wrong dictionary entry sends shoppers to the wrong toys. Mitigation: every entry checked against the eval index; the interpretation line always shows what we understood with a way back.
 - **Scorecard:** C 🟢 persona 2 unblocked · P 🟢 zero results become results · U 🟢 shopper sees what was understood · F 🟢 two in-memory lookups, no network.
-- **Acceptance:** tests for `गाड़ी`, `खिलौना`, `गुड़िया`, `पिचकारी`, `remote वाली गाड़ी`, `५ साल`; the nine Hindi-script golden queries pass; works on the Postgres fallback because the rewrite happens before retrieval.
+- **Acceptance:** tests for `गाड़ी`, `खिलौना`, `गुड़िया`, `पिचकारी`, `remote वाली गाड़ी`, `५ साल`; ten of the twelve Hindi-script golden queries pass (`पिचकारी` and `५ साल के बच्चे के लिए खिलौना` also need A4, like their Latin twins); works on the Postgres fallback because the rewrite happens before retrieval.
 - **Files:** `text/search-normalize.ts`, `text/query-plan.ts`, `text/search-intent.ts`, two new text files, `search-response.ts`, `apps/api/test/search-text.spec.ts`, `apps/web/components/search/overlay/SuggestionRows.tsx`, `SearchResultsParts.tsx`.
 
 ### A5a. Recall cascade core
@@ -216,7 +225,7 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - **Hypothesis:** dropping the least informative word, on the corrected text, fixes `tedy ber`, `ladko ke liye bandook` and `bday return gift` without touching queries that already work.
 - **Options:** (a) Meilisearch `matchingStrategy: 'frequency'` (chosen; the gateway type and meilisearch-js 0.45 already accept it); (b) our own rule that drops tokens unknown to the catalogue vocabulary (used for the Postgres fallback, where `matchingStrategy` is not read at all).
 - **Build:** order becomes exact, confident correction, prefix last word, `frequency` on the corrected text, intent-only (age/budget filters with empty text), related categories. Relaxed results stay labelled.
-- **Risk / assumption:** that `frequency` drops zero-document terms first: verified on the eval index before merge. Two spec lines pin `'last'` and are updated on purpose.
+- **Risk / assumption:** that `frequency` drops zero-document terms first. **Measured 26 Nov on the local eval index (Meilisearch 1.11.3): it does.** `ladko bandook` 0 with `all` and `last`, 9 with `frequency`; `rubik cube` 0 / 0 / 1; `chhota bhalu` 0 / 0 / 14; `bday return gift` 0 / 0 / 8; `tedy ber` stays 0 (needs A3a). Two spec lines pin `'last'` and are updated on purpose.
 - **Scorecard:** C 🟢 · P 🟢 fewer dead ends · U 🟢 partial matches stay labelled · F 🟡 one extra engine call only on would-be-zero queries; mitigation: capped at 2 extra calls, P95 checked against 300 ms.
 - **Acceptance:** cascade-order unit test; golden eval up, zero regressions; fallback path test.
 - **Files:** `search.service.ts`, `engines/product-retrieval.service.ts`, `apps/api/test/search-engine.spec.ts`, `search-relevance.spec.ts`.
@@ -352,6 +361,8 @@ Every step records a throttled-phone measurement before and after in the decisio
 
 ## 10. Decisions needed from the owner
 
+**26 Nov 2026: the owner approved the recommended defaults for D1-D9.** Still open by design: D2 (the owner runs the baseline SQL), D7 (where the gift tiles lead), D8 (asked again at each step), and the go-ahead for each faithful (b) eval run under D1.
+
 | # | Decision | Recommendation |
 |---|---|---|
 | D1 | Where the golden eval runs. Docker is not installed here. (a) Local Meilisearch binary seeded from the public catalogue API: no production contact, but no keywords or hidden keywords, so recall is under-reported. (b) The October method: read-only production DB session plus a `kjeval_` index on the production Meilisearch: faithful, touches production infrastructure. (c) You install Docker Desktop. | (a) for day-to-day work, plus one approved (b) run before and after for the true numbers |
@@ -388,3 +399,11 @@ Every step records a throttled-phone measurement before and after in the decisio
 | 25 Nov | Batch size kept equal to server page size | Avoids an SEO change | `CategoryPageView.tsx:24`, `products/page.tsx:16` |
 | 26 Nov | B1 split in two: layout-shift and prefetch fixes first, cap removal second | Baseline misses scroll CLS (0.43 home, 1.06 listing) and INP (1.2 s taps); performance engineer's veto condition | kj-performance-engineer baseline, `docs/plans/screens/baseline/` |
 | 25 Nov | Feed excludes rail products by server-side demotion, not an `exclude` URL parameter | Keeps responses cacheable and ids out of URLs | design review |
+| 26 Nov | Owner approved the plan with the recommended defaults for D1-D9 | Owner's decision | owner's message, 26 Nov |
+| 26 Nov | A1: eval runs on a committed snapshot of the public catalogue and a local, throwaway Meilisearch 1.11.3 (D1 option a) | No Docker and no local database; nothing hosted is touched and no eval query is logged | binary `meilisearch-windows-amd64.exe` from the official v1.11.3 GitHub release, 116,845,568 bytes, sha256 `2b143908…e96f36`, kept in `~/.cache/kj-search-eval/`, not in the repository |
+| 26 Nov | A1: snapshot stored gzipped, with a readable `.meta.json` beside it | Pins the catalogue so a baseline diff compares code, not two catalogues; 86 KB; public fields only (a test enforces the field list) | `apps/api/test/search/catalogue-snapshot.meta.json` |
+| 26 Nov | A1: new evaluator under `scripts/search/golden/` instead of editing `relevance-eval.ts` | The October harness needs a database for every service and cannot be run or re-verified here; the new one shares the real pipeline and adds a database mode for the owner-approved faithful run | `eval-harness.ts` |
+| 26 Nov | A1: a broad gift, age or budget query must return a real range (`minTotal`), and every one of the first five results must respect a stated price or age | `500 ke andar gift` returned only the 8 products with "Gift" in the name out of 302 under Rs 500 and would otherwise have counted as a pass; one cheap product among five is not an honest answer to "under 500" | kj-search-engineer review; `golden-score.ts` |
+| 26 Nov | A1: the gate also fails on a missing baseline, on a query added, removed or renamed, and on a worse headline metric; re-saving over a regression needs an explicit flag | QA showed a deleted or renamed regressed query, and a missing baseline, both exited 0 | kj-qa-engineer review; `test/search-golden-gate.spec.ts` |
+| 26 Nov | A1 review: 8 step labels corrected; `frequency` assumption for A5a confirmed | Fresh-context review | kj-search-engineer report (strategy totals in section 6, A5a) |
+| 26 Nov | Found, not fixed (outside this step): public `GET /v1/products` ignores its `subcategory` parameter and returns the whole category; `GET /v1/categories/:slug?subcategory=` filters correctly | Seen while taking the snapshot; the storefront uses the category endpoint, so shoppers are not affected | `snapshot-fetch.ts` comment; 56 of 57 subcategory calls returned the full category (the 57th is its category's only subcategory, so it cannot be told apart) |

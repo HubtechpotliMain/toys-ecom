@@ -13,6 +13,8 @@
     "test:coverage": "vitest run --coverage",
     "test:quality": "vitest run test/quality-platform.spec.ts test/quality",
     "quality:gate": "node scripts/quality/quality-gate.mjs",
+    "search:eval": "tsx scripts/search/golden/golden-eval.ts",
+    "search:eval:snapshot": "tsx scripts/search/golden/snapshot-fetch.ts",
     "ops:backup": "node scripts/ops/backup-database.mjs",
     "ops:verify": "node scripts/ops/deploy-verify.mjs",
     "ops:verify-env": "node scripts/ops/verify-env.mjs",

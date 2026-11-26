@@ -1,0 +1,17 @@
+{
+  "takenAt": "2026-11-26T01:43:47.356Z",
+  "source": "https://api.khilonajunction.com/v1",
+  "products": 768,
+  "categories": 15,
+  "subcategories": 57,
+  "productsWithSubcategory": 605,
+  "sha256": "2e389fe65f6b36143c919d718b781837ec811cdde8f72f051bc9b196540e2ef5",
+  "notPublic": [
+    "search keywords and hidden keywords",
+    "descriptions",
+    "variant SKUs and barcodes",
+    "discovery dimensions (age, occasion, interest)",
+    "popularity and trending scores",
+    "admin-managed synonyms and ranking rules"
+  ]
+}

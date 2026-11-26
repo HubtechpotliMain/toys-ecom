@@ -29,6 +29,17 @@ export interface TaxonomyIndex {
   list: TaxonomyEntry[];
 }
 
+/** The raw rows the vocabulary is built from (see `SearchVocabularyService.loadSources`). */
+export interface VocabularySources {
+  rows: Array<{ name: string; keywords: unknown; synonyms: unknown }>;
+  taxonomy: [
+    Array<{ id: string; name: string; slug: string }>,
+    Array<{ id: string; name: string; slug: string; categoryId: string }>,
+  ];
+  brandRows: Array<{ name: string }>;
+  popular: Array<{ query: string; count: number | string }>;
+}
+
 /** Admin-entered names carry stray whitespace ("Remote Control (RC) ", " Educational Toys"). */
 function tidy(name: string) {
   return name.replace(/\s+/g, ' ').trim();
@@ -163,8 +174,12 @@ export class SearchVocabularyService {
     if (!this.corrector) await this.building;
   }
 
-  private async build() {
-    const started = Date.now();
+  /**
+   * Everything the vocabulary is built from. Separate from `build()` so the
+   * offline golden eval can feed the same builder from a catalogue snapshot
+   * instead of Postgres (`scripts/search/golden/snapshot-harness.ts`).
+   */
+  protected async loadSources(): Promise<VocabularySources> {
     const [rows, taxonomy, brandRows, popular] = await Promise.all([
       this.db
         .select({
@@ -193,6 +208,12 @@ export class SearchVocabularyService {
       this.db.select({ name: brands.name }).from(brands).where(eq(brands.isActive, true)),
       this.repo.getTrendingQueries(500, 90, 3).catch(() => []),
     ]);
+    return { rows, taxonomy, brandRows, popular };
+  }
+
+  private async build() {
+    const started = Date.now();
+    const { rows, taxonomy, brandRows, popular } = await this.loadSources();
 
     const counts = new Map<string, number>();
     const add = (text: string | null | undefined, weight: number) => {
