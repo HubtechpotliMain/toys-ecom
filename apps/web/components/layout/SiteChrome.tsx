@@ -14,6 +14,8 @@ import { BottomChromeSpacer } from '@/components/layout/BottomChromeSpacer';
 import { catalogApi, cmsApi } from '@/lib/api';
 import { DeliveryPolicyProvider } from '@/components/products/card/DeliveryPolicyContext';
 import { parseFreeDeliveryThreshold } from '@/lib/delivery-policy';
+import { RolloutFlagsProvider } from '@/components/flags/RolloutFlags';
+import { FLAGS_OFF, readFlagValues, type StorefrontFlagValues } from '@/lib/flags';
 import type { CategoryNode } from '@/lib/api-types';
 import type { AnnouncementItem } from '@repo/types';
 
@@ -32,13 +34,20 @@ async function loadAnnouncements(): Promise<AnnouncementItem[] | null> {
   }
 }
 
-/** The free-delivery threshold for product-card claims; null when unreadable. */
-async function loadFreeDeliveryThreshold(): Promise<number | null> {
+/**
+ * Public store settings, read once per render: the free-delivery threshold
+ * for product-card claims (null when unreadable) and the rollout flags
+ * (everything off when unreadable: a failed read must never switch a feature on).
+ */
+async function loadPublicSettings(): Promise<{ freeDeliveryThreshold: number | null; flags: StorefrontFlagValues }> {
   try {
     const res = await cmsApi.getPublicSettings();
-    return parseFreeDeliveryThreshold(res.data?.free_shipping_threshold);
+    return {
+      freeDeliveryThreshold: parseFreeDeliveryThreshold(res.data?.free_shipping_threshold),
+      flags: readFlagValues(res.data),
+    };
   } catch {
-    return null;
+    return { freeDeliveryThreshold: null, flags: FLAGS_OFF };
   }
 }
 
@@ -77,16 +86,17 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
   // Category navigation is now always fetched. It is a 60s-cached call, and
   // paying it on non-homepage routes is far cheaper than making every route in
   // the application dynamic to avoid it.
-  const [chrome, categories, announcements, freeDeliveryThreshold] = await Promise.all([
+  const [chrome, categories, announcements, settings] = await Promise.all([
     fetchSiteChrome(),
     loadCategoryNavigation(),
     loadAnnouncements(),
-    loadFreeDeliveryThreshold(),
+    loadPublicSettings(),
   ]);
 
   return (
     <SiteChromeProvider value={chrome}>
-      <DeliveryPolicyProvider freeDeliveryThreshold={freeDeliveryThreshold}>
+      <RolloutFlagsProvider values={settings.flags}>
+      <DeliveryPolicyProvider freeDeliveryThreshold={settings.freeDeliveryThreshold}>
         <SkipLink />
         <ScrollProgress />
         <div className="flex min-h-screen flex-col">
@@ -104,6 +114,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
         <SearchOverlayHost />
         <MobileBottomNav />
       </DeliveryPolicyProvider>
+      </RolloutFlagsProvider>
     </SiteChromeProvider>
   );
 }

@@ -9,6 +9,7 @@ import { isBlockedQuery } from '../src/modules/search/text/curated-synonyms';
 import { isJunkQuery, normalizeQuery, tokenize } from '../src/modules/search/text/search-normalize';
 import { HIGH_CONFIDENCE } from '../src/modules/search/text/spell-corrector';
 import { searchCacheControl } from '../src/modules/search/search.controller';
+import { storefrontFlags } from '../src/modules/settings/settings.service';
 
 describe('Hindi script survives normalisation', () => {
   it.each(['गाड़ी', 'खिलौना', 'गुड़िया', 'पिचकारी', 'बंदूक', 'टेडी बियर'])('keeps %s whole', (word) => {
@@ -298,6 +299,23 @@ describe('rollout flags', () => {
     expect(flagValue('SEARCH_LLM_REWRITE', { NODE_ENV: 'development' })).toBe('off');
     expect(flagValue('SEARCH_HYBRID', { NODE_ENV: 'development' })).toBe('off');
     expect(flagEnabled('SEARCH_LLM_REWRITE', 'guest_1', { NODE_ENV: 'development', SEARCH_LLM_REWRITE: 'on' })).toBe(true);
+  });
+
+  it('puts a visitor in the same bucket as the storefront does', () => {
+    // The same four values are pinned in apps/web/lib/__tests__/flags.test.ts.
+    expect(rolloutBucket('PLP_CONTINUOUS_SCROLL', 'guest_abc')).toBe(37);
+    expect(rolloutBucket('HOME_FEED_ENABLED', 'guest_abc')).toBe(9);
+    expect(rolloutBucket('SEARCH_HINGLISH_V2', 'guest_0f8fad5b-d9cb-469f-a165-70867728950e')).toBe(85);
+    expect(rolloutBucket('PLP_CONTINUOUS_SCROLL', 'guest_0f8fad5b-d9cb-469f-a165-70867728950e')).toBe(32);
+  });
+
+  it('tells the storefront the value of the flags it acts on, and only those', () => {
+    expect(storefrontFlags({ NODE_ENV: 'production' })).toEqual({ PLP_CONTINUOUS_SCROLL: 'off', HOME_FEED_ENABLED: 'off' });
+    expect(storefrontFlags({ NODE_ENV: 'production', PLP_CONTINUOUS_SCROLL: '10', HOME_FEED_ENABLED: 'on', SEARCH_HINGLISH_V2: 'on' })).toEqual({
+      PLP_CONTINUOUS_SCROLL: 10,
+      HOME_FEED_ENABLED: 'on',
+    });
+    expect(storefrontFlags({ NODE_ENV: 'development' })).toEqual({ PLP_CONTINUOUS_SCROLL: 'on', HOME_FEED_ENABLED: 'on' });
   });
 
   it('puts a visitor in the same bucket every time, and a visitor with no id last', () => {

@@ -4,6 +4,7 @@ import { SettingsRepository } from './settings.repository';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';
 import { AppConfigService } from '../../config/config.service';
+import { flagValue, type RolloutFlag } from '../../common/utils/feature-flags';
 
 /**
  * Seller identity keys served from the code-defined BusinessIdentity, so a
@@ -17,6 +18,19 @@ function businessIdentitySettings(): Record<string, string> {
     company_state: BUSINESS_IDENTITY.stateName,
     company_state_code: BUSINESS_IDENTITY.stateCode,
   };
+}
+
+/** Rollout flags the storefront acts on itself. Search flags are decided inside the API and are not listed. */
+const STOREFRONT_FLAGS = ['PLP_CONTINUOUS_SCROLL', 'HOME_FEED_ENABLED'] as const satisfies readonly RolloutFlag[];
+
+/**
+ * Current value of each storefront flag: `on`, `off`, or a percentage. Read
+ * from the environment on every call (never cached with the settings rows),
+ * so changing one and restarting the API reaches shoppers as soon as the
+ * storefront's 60-second copy of these settings expires. No rebuild needed.
+ */
+export function storefrontFlags(env: Record<string, string | undefined> = process.env): Record<string, 'on' | 'off' | number> {
+  return Object.fromEntries(STOREFRONT_FLAGS.map((flag) => [flag, flagValue(flag, env)]));
 }
 
 @Injectable()
@@ -34,11 +48,11 @@ export class SettingsService {
    */
   async getPublicSettings(): Promise<Record<string, unknown>> {
     const cached = await this.redis.getJson<Record<string, unknown>>('settings:public');
-    if (cached) return { ...cached, ...businessIdentitySettings(), mobile: this.config.mobile };
+    if (cached) return { ...cached, ...businessIdentitySettings(), mobile: this.config.mobile, flags: storefrontFlags() };
     const rows = await this.repo.listSettings(true);
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     await this.redis.setJson('settings:public', map, CACHE_TTL.LONG);
-    return { ...map, ...businessIdentitySettings(), mobile: this.config.mobile };
+    return { ...map, ...businessIdentitySettings(), mobile: this.config.mobile, flags: storefrontFlags() };
   }
 
   listSettings() { return this.repo.listSettings(); }
