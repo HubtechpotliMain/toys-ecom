@@ -99,6 +99,11 @@ Guests (orders without an account) are not asked, because writing a review requi
 3. In the database, that order's `metadata` has `reviewRequestSentAt`; running the job again does not send a second email.
 4. When the first approved reviews exist, check a product page with `node apps/web/scripts/seo-validate.mjs --base https://www.khilonajunction.com --urls <product-url>` and Google's Rich Results Test: the Product should then carry `aggregateRating` (emitted automatically once `reviewCount > 0`).
 
+### Fix #2: Christmas gift guide draft (category guides parked)
+
+- `docs/seo/content/christmas-gifts-2026-draft.md` is post 1 of the content plan: **a draft for the CMS, not published**. It covers 15 in-stock products by age (1–12) and budget, with prices as of 26 Nov, meta title and description, and links to age, budget and category pages. All 28 links return 200. Licensed-character products were left out. Before publishing, check the prices and stock, paste it into admin → Blog, then add its slug to `GUIDES_BY_CATEGORY` in `apps/web/lib/seo/category-guides.ts` so category pages link it.
+- Category buying guides: written and tested (5 categories, subcategory and age links, FAQs merged after admin FAQs), but **parked on branch `claude/seo-nov26-guides`**. The other session's branch `seo/full-overhaul` already adds guides to 8 category pages through the same component (page 1 of the clean URL only), so shipping both would duplicate the copy. Its set has no outdoor guide; the outdoor guide and the subcategory/age links from the parked branch can be ported into its `category-content.ts`.
+
 ## 6. Product data errors found today (fix in admin)
 
 Ages are shown in months as stored. Check each against the box.
