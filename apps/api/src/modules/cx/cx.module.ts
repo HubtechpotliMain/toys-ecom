@@ -21,6 +21,8 @@ import { GiftFinderGatewayService } from './engines/gift-finder-gateway.service'
 import { AssistantGatewayService } from './engines/assistant-gateway.service';
 import { CxAnalyticsEngineService } from './engines/cx-analytics-engine.service';
 import { CxJobsService } from './engines/cx-jobs.service';
+import { HomeFeedController } from './feed/home-feed.controller';
+import { HomeFeedService } from './feed/home-feed.service';
 
 @Module({
   imports: [
@@ -31,7 +33,7 @@ import { CxJobsService } from './engines/cx-jobs.service';
     LoyaltyModule,
     forwardRef(() => MarketingModule),
   ],
-  controllers: [CxController],
+  controllers: [CxController, HomeFeedController],
   providers: [
     CxService,
     CxRepository,
@@ -48,6 +50,7 @@ import { CxJobsService } from './engines/cx-jobs.service';
     AssistantGatewayService,
     CxAnalyticsEngineService,
     CxJobsService,
+    HomeFeedService,
   ],
   exports: [
     CxService,
