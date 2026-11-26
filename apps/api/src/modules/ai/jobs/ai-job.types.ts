@@ -2,7 +2,9 @@ export type AiJobType =
   | 'gateway_complete'
   | 'bulk_prompt'
   | 'bulk_seo_product_meta'
-  | 'product_complete';
+  | 'product_complete'
+  /** Claude gallery alt text, 25 products per job (claude/alt-gallery/alt-bulk.runner.ts). */
+  | 'bulk_image_alt';
 
 export type AiJobStatus =
   | 'pending'
@@ -10,7 +12,9 @@ export type AiJobStatus =
   | 'completed'
   | 'failed'
   | 'cancelled'
-  | 'dead_letter';
+  | 'dead_letter'
+  /** Bulk alt text stopped at ALT_AI_BUDGET_USD or the overall Claude cap. */
+  | 'budget_reached';
 
 export interface AiJobItem {
   key: string;

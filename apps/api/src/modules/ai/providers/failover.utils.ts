@@ -54,6 +54,16 @@ export function classifyAiError(err: unknown): AiErrorClass {
     const daily = /per day|daily|PerDay/i.test(msg);
     return { kind: daily ? 'quota_daily' : 'quota', retryable: false, permanent: true, ...base };
   }
+  // Anthropic: an exhausted prepaid balance arrives as a 400 invalid_request_error
+  // ("Your credit balance is too low ..."): permanent, not a bad request.
+  if (/credit balance is too low|purchase credits|billing_error/i.test(msg))
+    return { kind: 'billing', retryable: false, permanent: true, ...base };
+  if (/authentication_error|permission_error/i.test(msg))
+    return { kind: 'auth', retryable: false, permanent: true, ...base };
+  if (/overloaded_error|\b529\b/i.test(msg))
+    return { kind: 'overloaded', retryable: true, permanent: false, ...base };
+  if (/rate_limit_error/i.test(msg))
+    return { kind: 'rate_limit', retryable: true, permanent: false, ...base };
   if (/rate limit reached|rate_limit_exceeded/i.test(msg) && !/insufficient_quota/i.test(msg))
     return { kind: 'rate_limit', retryable: true, permanent: false, ...base };
   if (/insufficient_quota|billing_hard_limit|billing hard limit|payment required|\b402\b/i.test(msg))

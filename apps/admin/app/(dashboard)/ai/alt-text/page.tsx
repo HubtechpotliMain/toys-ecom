@@ -142,6 +142,13 @@ export default function AltTextPage() {
         title="Image alt text"
         description="Claude looks at each product photo and drafts alt text. Nothing is saved to an image until you approve it, and alt text someone already wrote is never replaced."
       />
+      <p className="-mt-3 mb-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+        The newer screen does whole galleries at once (every photo of a product together), also fixes weak alt text, and reviews by product:{' '}
+        <a href="/bulk-ai-seo/alt-text" className="font-medium underline">
+          Bulk AI SEO → Image alt text
+        </a>
+        . This page stays for the older empty-alt-only queue and its Batch API runs.
+      </p>
 
       <div className="grid gap-4">
         <Card>

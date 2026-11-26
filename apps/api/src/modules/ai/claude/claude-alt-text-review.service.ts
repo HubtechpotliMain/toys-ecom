@@ -5,6 +5,7 @@ import { DRIZZLE } from '../../../common/constants';
 import { CatalogCacheService } from '../../catalog/catalog-cache.service';
 import { ALT_DRAFT_ENTITY, ALT_DRAFT_TYPE, ClaudeAltTextService } from './claude-alt-text.service';
 import { isCleanAlt, parseAltDraft, type AltDraftPayload } from './alt-text.task';
+import { AltApplyService } from './alt-gallery/alt-apply.service';
 
 const DRAFT_ENTITY = ALT_DRAFT_ENTITY;
 const DRAFT_TYPE = ALT_DRAFT_TYPE;
@@ -33,6 +34,7 @@ export class ClaudeAltTextReviewService {
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
     private readonly generator: ClaudeAltTextService,
     @Optional() @Inject(forwardRef(() => CatalogCacheService)) private readonly catalogCache?: CatalogCacheService,
+    @Optional() private readonly apply?: AltApplyService,
   ) {}
 
   private get db() {
@@ -154,6 +156,16 @@ export class ClaudeAltTextReviewService {
     }
 
     const stored: AltDraftPayload = { ...payload, alt, previous: previous || null };
+    if (this.apply) {
+      // The one write path: same table, legacy mirror rows, revalidation of
+      // every product using the asset, and an audit entry.
+      await this.apply.applyApprovedAlt({ kind: 'asset', id: String(draft.asset_id) }, alt, opts.userId, {
+        draftId,
+        source: 'claude_alt_review',
+        draftPayload: stored as unknown as Record<string, unknown>,
+      });
+      return { draftId, assetId: String(draft.asset_id), alt, replaced: previous || null };
+    }
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`UPDATE media_assets SET alt_text = ${alt}, updated_at = now() WHERE id = ${String(draft.asset_id)}::uuid`);
       await tx.execute(sql`

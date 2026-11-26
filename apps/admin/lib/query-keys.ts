@@ -22,6 +22,15 @@ export const queryKeys = {
     bulk: (id?: string) => ['plm', 'bulk', id] as const,
   },
   ai: {
+    /** Bulk Claude gallery alt text (Bulk AI SEO → Image alt text). */
+    altGallery: {
+      all: ['ai', 'alt-gallery'] as const,
+      catalogue: (params?: Record<string, unknown>) => ['ai', 'alt-gallery', 'catalogue', params] as const,
+      runs: ['ai', 'alt-gallery', 'runs'] as const,
+      review: (params?: Record<string, unknown>) => ['ai', 'alt-gallery', 'review', params] as const,
+      quality: ['ai', 'alt-gallery', 'quality'] as const,
+      spend: ['ai', 'alt-gallery', 'spend'] as const,
+    },
     pending: (params?: Record<string, unknown>) => ['ai', 'pending', params] as const,
     health: ['ai', 'health'] as const,
     providers: ['ai', 'providers'] as const,

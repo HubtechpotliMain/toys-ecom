@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { AiRepository } from '../ai.repository';
+import { AltApplyService } from '../claude/alt-gallery/alt-apply.service';
+import { AltGalleryRepository } from '../claude/alt-gallery/alt-gallery.repository';
 import { PimService } from '../../pim/pim.service';
 import { AuditService } from '../../audit/audit.service';
 
@@ -36,6 +38,8 @@ export class AiContentService {
     private readonly repo: AiRepository,
     private readonly pim: PimService,
     private readonly audit: AuditService,
+    @Optional() private readonly altApply?: AltApplyService,
+    @Optional() private readonly altRepo?: AltGalleryRepository,
   ) {}
 
   listPending(limit = 50) {
@@ -107,8 +111,20 @@ export class AiContentService {
       }
       // 'missing_facts' is a note for the reviewer; approving it only acknowledges it.
       // 'translation' is applied by TranslationAiService; nothing to write here.
-    } else if (draft.entityType === 'product_image' && draft.contentType === 'alt_text') {
-      await this.repo.updateProductImageAlt(draft.entityId, content);
+    } else if ((draft.entityType === 'product_image' || draft.entityType === 'media_asset') && draft.contentType === 'alt_text') {
+      // Used to write product_images.alt only, which the storefront ignores for
+      // PIM products. Now it goes through the one alt write path, aimed at the
+      // row the storefront reads (a legacy id on a PIM product maps to its asset).
+      if (this.altApply && this.altRepo) {
+        const located =
+          draft.entityType === 'media_asset'
+            ? { kind: 'asset' as const, targetId: draft.entityId }
+            : await this.altRepo.locateImage(draft.entityId);
+        if (!located) throw new NotFoundException('The image this draft was written for no longer exists (it was replaced); reject the draft and generate again');
+        await this.altApply.applyApprovedAlt({ kind: located.kind, id: located.targetId }, content, adminUserId, { source: 'legacy_review' });
+      } else {
+        await this.repo.updateProductImageAlt(draft.entityId, content);
+      }
     }
 
     const [row] = await this.repo.approveGeneratedContent(

@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional, forwardRef } from '@nestjs/common';
 import { MediaRepository } from './media.repository';
+import { AltApplyService } from '../ai/claude/alt-gallery/alt-apply.service';
 import { MediaStorageService } from './media-storage.service';
 import { MediaProcessingService } from './media-processing.service';
 import { EntityChangeService } from '../audit/entity-change.service';
@@ -24,6 +25,7 @@ export class MediaDamService {
     private readonly storage: MediaStorageService,
     private readonly processing: MediaProcessingService,
     private readonly entityChange: EntityChangeService,
+    @Optional() @Inject(forwardRef(() => AltApplyService)) private readonly altApply?: AltApplyService,
   ) {}
 
   async enrichAssets(rows: Awaited<ReturnType<MediaRepository['listAssets']>>): Promise<MediaAssetItem[]> {
@@ -120,7 +122,16 @@ export class MediaDamService {
   ) {
     const [before] = await this.repo.findById(id, true);
     if (!before) throw new NotFoundException('Asset not found');
-    const [row] = await this.repo.update(id, { ...patch, updatedBy: adminUserId ?? null } as never);
+    // A hand-typed alt text used to change the row only: product pages kept the
+    // old text until their cache expired. The alt-text write path also mirrors
+    // legacy rows, revalidates every product using the asset, and audits it.
+    let rest = patch;
+    if (this.altApply && patch.altText !== undefined && patch.altText.trim() !== (before.altText ?? '').trim() && patch.altText.trim()) {
+      const { altText, ...others } = patch;
+      await this.altApply.applyApprovedAlt({ kind: 'asset', id }, altText, adminUserId, { source: 'media_library' });
+      rest = others;
+    }
+    const [row] = await this.repo.update(id, { ...rest, updatedBy: adminUserId ?? null } as never);
     await this.entityChange.recordChange({
       entityType: 'media_asset',
       entityId: id,

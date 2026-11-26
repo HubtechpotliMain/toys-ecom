@@ -1,15 +1,32 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { AiContentService } from './ai-content.service';
 import { fetchImageForVision } from './image-fetch';
+import { AltGalleryRepository } from '../claude/alt-gallery/alt-gallery.repository';
+import { AltGalleryService } from '../claude/alt-gallery/alt-gallery.service';
 
 @Injectable()
 export class ImageAiService {
   constructor(
     private readonly gateway: AiGatewayService,
     private readonly content: AiContentService,
+    @Optional() private readonly altRepo?: AltGalleryRepository,
+    @Optional() private readonly altGallery?: AltGalleryService,
   ) {}
 
+  /** Media Library alt text from the real image (Claude), with where the asset is used as context. */
+  suggestAssetAlt(assetId: string, adminUserId: string) {
+    if (!this.altGallery?.enabled) return null;
+    return this.altGallery.suggestForAsset(assetId, adminUserId);
+  }
+
+  /**
+   * One image's alt text, as a draft. The image is looked up on the server
+   * from its id (a browser-sent `imageUrl` is ignored), and it goes through
+   * the Claude gallery engine so the draft sees the rest of the gallery and
+   * lands on the row the storefront reads. Falls back to the old single-image
+   * gateway path only when the engine is switched off.
+   */
   async generateProductAlt(
     input: {
       imageId: string;
@@ -17,17 +34,36 @@ export class ImageAiService {
       productSlug?: string;
       imageIndex?: number;
       imageRole?: string;
+      /** Ignored: never fetch a URL the browser chose. */
       imageUrl?: string;
     },
+    adminUserId: string,
+  ) {
+    const located = this.altRepo ? await this.altRepo.locateImage(input.imageId) : null;
+    if (!located) throw new NotFoundException('Image not found');
+    if (this.altGallery?.enabled) {
+      const res = await this.altGallery.generateForProduct(located.productId, { mode: 'all', onlyTargetIds: [located.targetId], userId: adminUserId });
+      const d = res.drafts[0];
+      if (!d) throw new BadRequestException(res.error ?? 'No alt text was produced for this image');
+      if (d.status !== 'draft') throw new BadRequestException(`Needs a person: ${d.reason ?? 'the model answer failed the checks'}`);
+      return { draft: { id: d.draftId }, alt: d.alt, productId: located.productId, costUsd: res.costUsd };
+    }
+    return this.generateProductAltViaGateway({ ...input, located }, adminUserId);
+  }
+
+  private async generateProductAltViaGateway(
+    input: { imageId: string; productName?: string; imageIndex?: number; imageRole?: string; located: { productId: string; kind: 'asset' | 'legacy'; targetId: string } },
     adminUserId: string,
   ) {
     const productName = input.productName ?? 'Product';
     const imageIndex = input.imageIndex ?? 1;
     const imageRole = input.imageRole ?? 'gallery';
-    if (!input.imageUrl) throw new BadRequestException('Image has no URL to analyse');
+    const gallery = (await this.altRepo!.galleries([input.located.productId])).get(input.located.productId);
+    const target = gallery?.images.find((i) => i.id === input.located.targetId);
+    if (!target?.url) throw new BadRequestException('Image has no URL to analyse');
     // The model must actually see the image: the old text-only prompt could
     // only guess from the product name, so every image got near-identical alt.
-    const image = await fetchImageForVision(input.imageUrl);
+    const image = await fetchImageForVision(target.variants.large ?? target.variants.webp ?? target.url);
     const prompt = `Write alt text for ONE product photo for an Indian toy store.
 Product (verified catalogue name): ${productName}
 This is image ${imageIndex} (${imageRole}) of the gallery.
@@ -61,9 +97,10 @@ Return JSON: {"alt_text": string, "decorative": boolean}`;
       throw new BadRequestException('Generated alt text was too generic; left unchanged');
     }
 
+    // Keyed to the row the storefront reads, so approving it actually shows on the site.
     const [draft] = await this.content.createDraft({
-      entityType: 'product_image',
-      entityId: input.imageId,
+      entityType: input.located.kind === 'asset' ? 'media_asset' : 'product_image',
+      entityId: input.located.targetId,
       contentType: 'alt_text',
       content: alt,
       status: 'draft',

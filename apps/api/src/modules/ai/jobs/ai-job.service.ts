@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -19,6 +20,8 @@ import type { CreateAiJobInput, AiJobPayload, AiJobItem } from './ai-job.types';
 import { ProductCompleteService } from '../services/product-complete.service';
 import { ProviderManagerService } from '../providers/provider-manager.service';
 import { classifyAiError } from '../providers/failover.utils';
+import { AltBulkRunner } from '../claude/alt-gallery/alt-bulk.runner';
+import { BULK_ALT_JOB_TYPE } from '../claude/alt-gallery/alt-gallery.repository';
 
 const ORPHAN_PENDING_MS = 90_000;
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
@@ -56,6 +59,7 @@ export class AiJobService implements OnModuleInit {
     private readonly providers: ProviderManagerService,
     private readonly queue: QueueService,
     private readonly config: AppConfigService,
+    @Optional() private readonly altRunner?: AltBulkRunner,
   ) {}
 
   async onModuleInit() {
@@ -254,7 +258,7 @@ export class AiJobService implements OnModuleInit {
     // a restart or a dropped queue message.
     const orphans = (
       await Promise.all(
-        ['product_complete', 'bulk_seo_product_meta'].map((type) =>
+        ['product_complete', 'bulk_seo_product_meta', BULK_ALT_JOB_TYPE].map((type) =>
           this.repo.findOrphanedPendingJobs(type, cutoff),
         ),
       )
@@ -303,9 +307,12 @@ export class AiJobService implements OnModuleInit {
 
   async enqueue(input: CreateAiJobInput) {
     const totalItems =
-      input.jobType === 'bulk_prompt' || input.jobType === 'bulk_seo_product_meta'
+      input.jobType === 'bulk_prompt' || input.jobType === 'bulk_seo_product_meta' || input.jobType === BULK_ALT_JOB_TYPE
         ? Math.max(input.items?.length ?? 0, 1)
         : 1;
+    if (input.jobType === BULK_ALT_JOB_TYPE && !input.items?.length) {
+      throw new BadRequestException('bulk_image_alt jobs require product items');
+    }
     if (input.jobType === 'bulk_prompt' && !input.items?.length) {
       throw new BadRequestException('bulk_prompt jobs require items');
     }
@@ -503,7 +510,7 @@ export class AiJobService implements OnModuleInit {
   async cancel(id: string) {
     const [job] = await this.repo.findJobById(id);
     if (!job) throw new NotFoundException('AI job not found');
-    if (['completed', 'failed', 'cancelled', 'dead_letter'].includes(job.status)) {
+    if (['completed', 'failed', 'cancelled', 'dead_letter', 'budget_reached'].includes(job.status)) {
       return job;
     }
     const [updated] = await this.repo.updateJob(id, {
@@ -596,6 +603,27 @@ export class AiJobService implements OnModuleInit {
           result: { output: result },
           completedAt: new Date(),
         });
+        return;
+      }
+
+      if (data.jobType === BULK_ALT_JOB_TYPE) {
+        if (!this.altRunner) throw new ServiceUnavailableException('Alt-text runner is not available');
+        // The runner records progress and its own final status (completed,
+        // cancelled, budget_reached or failed). The next chunk of the run is
+        // queued only after this one ends, so chunks never run in parallel.
+        const outcome = await this.altRunner.run(data, baseMeta);
+        if (outcome.next) {
+          const { productIds, ...meta } = outcome.next;
+          await this.enqueue({
+            jobType: BULK_ALT_JOB_TYPE,
+            module: 'image',
+            feature: 'alt_gallery',
+            items: productIds.map((key) => ({ key, variables: {} })),
+            maxAttempts: 1,
+            metadata: meta as unknown as Record<string, unknown>,
+            userId: data.userId,
+          });
+        }
         return;
       }
 

@@ -44,6 +44,13 @@ import { ClaudeAltTextService } from './claude/claude-alt-text.service';
 import { ClaudeAltTextReviewService } from './claude/claude-alt-text-review.service';
 import { ClaudeAltTextController } from './claude/claude-alt-text.controller';
 import { ClaudeAutomationService } from './claude/claude-automation.service';
+import { AltGalleryRepository } from './claude/alt-gallery/alt-gallery.repository';
+import { AltGalleryService } from './claude/alt-gallery/alt-gallery.service';
+import { AltApplyService } from './claude/alt-gallery/alt-apply.service';
+import { AltBulkRunner } from './claude/alt-gallery/alt-bulk.runner';
+import { AltBulkService } from './claude/alt-gallery/alt-bulk.service';
+import { AltGalleryReviewService } from './claude/alt-gallery/alt-gallery-review.service';
+import { AltGalleryController } from './claude/alt-gallery/alt-gallery.controller';
 
 @Module({
   imports: [
@@ -60,6 +67,7 @@ import { ClaudeAutomationService } from './claude/claude-automation.service';
     AiAnalyticsController,
     ClaudeContentController,
     ClaudeAltTextController,
+    AltGalleryController,
   ],
   providers: [
     AiService,
@@ -96,8 +104,16 @@ import { ClaudeAutomationService } from './claude/claude-automation.service';
     ClaudeAltTextService,
     ClaudeAltTextReviewService,
     ClaudeAutomationService,
+    AltGalleryRepository,
+    AltGalleryService,
+    AltApplyService,
+    AltBulkRunner,
+    AltBulkService,
+    AltGalleryReviewService,
   ],
   exports: [
+    AltGalleryService,
+    AltApplyService,
     ClaudeAutomationService,
     AiGatewayService,
     ProviderManagerService,

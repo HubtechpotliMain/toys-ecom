@@ -201,7 +201,7 @@ export const navigation: NavGroup[] = [
       { title: 'AI Dashboard', href: '/ai', icon: Sparkles, permission: 'ai:read' },
       { title: 'AI SEO', href: '/bulk-ai-seo', icon: Search, permission: 'ai:seo:write' },
       { title: 'Claude drafts', href: '/ai/claude-drafts', icon: Sparkles, permission: 'ai:read' },
-      { title: 'Image alt text', href: '/ai/alt-text', icon: Sparkles, permission: 'ai:read' },
+      { title: 'Image alt text', href: '/bulk-ai-seo/alt-text', icon: Sparkles, permission: 'ai:read' },
       { title: 'AI Services', href: '/ai/services', icon: MessageSquare, permission: 'ai:write' },
       { title: 'AI Analytics', href: '/ai/analytics', icon: BarChart3, permission: 'ai:analytics' },
       { title: 'Prompt Library', href: '/ai/prompts', icon: FileText, permission: 'ai:prompt' },
