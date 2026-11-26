@@ -15,7 +15,7 @@ interface Options {
   /** Which list this is: a category slug, or a rail name. Not used for search results. */
   listId?: string;
   /** Where the list is. Search results carry the search's id instead of a list id. */
-  surface?: 'plp' | 'search';
+  surface?: 'plp' | 'search' | 'home_feed';
   searchId?: string;
   /** Called with the product and its position in the whole list when one is opened. */
   onItemClick?: (product: SearchView, position: number) => void;

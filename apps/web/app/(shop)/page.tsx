@@ -12,6 +12,7 @@ import { HomeSectionRenderer } from '@/components/banners/HomeSectionRenderer';
 import { HomepageBannerProvider } from '@/components/banners/HomepageBannerProvider';
 import { MerchandisingSectionRenderer } from '@/components/merchandising/MerchandisingSectionRenderer';
 import { ShopByAgeSection } from '@/components/merchandising/ShopByAgeSection';
+import { HomeFeed } from '@/components/home/feed/HomeFeed';
 
 const ChooseYourAdventure = dynamic(() =>
   import('@/components/home/ChooseYourAdventure').then((m) => m.ChooseYourAdventure),
@@ -179,6 +180,8 @@ export default async function HomePage() {
         />
         <ShopByAgeSection ageGroups={cmsAgeGroups} />
         {cmsSections.length > 0 && <MerchandisingSectionRenderer sections={cmsSections} />}
+        {/* Last on the page, behind HOME_FEED_ENABLED: renders nothing until the flag is on and the shopper is near it. */}
+        <HomeFeed />
       </HomepageBannerProvider>
     );
   }
@@ -310,6 +313,7 @@ export default async function HomePage() {
         ]}
       />
       {cmsSections.length > 0 && <MerchandisingSectionRenderer sections={cmsSections} />}
+      <HomeFeed />
     </HomepageBannerProvider>
   );
 }

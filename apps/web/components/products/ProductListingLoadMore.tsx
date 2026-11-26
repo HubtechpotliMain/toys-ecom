@@ -52,7 +52,9 @@ interface ProductListingLoadMoreProps {
    */
   classic?: 'load-more' | 'none';
   /** Search results: events carry the search's id (never its words) instead of a list id. */
-  surface?: 'plp' | 'search';
+  surface?: 'plp' | 'search' | 'home_feed';
+  /** Load continuously whatever the listings' own rollout flag says (the home feed has its own flag). */
+  always?: boolean;
   searchId?: string;
   /** Called when a product in the list is opened, with its position in the whole list. */
   onItemClick?: (product: SearchView, position: number) => void;
@@ -92,7 +94,8 @@ function queryKey(searchParams: ProductListingLoadMoreProps['searchParams'], wit
  * their place, their footer or their Back button: see `Continuous` below.
  */
 export function ProductListingLoadMore(props: ProductListingLoadMoreProps) {
-  const continuous = useRolloutFlag('PLP_CONTINUOUS_SCROLL');
+  const flagOn = useRolloutFlag('PLP_CONTINUOUS_SCROLL');
+  const continuous = props.always === true || flagOn;
   // A different listing (filter / sort / page change) is a different component
   // instance, so nothing loaded for the old one can leak into the new one.
   // The flag is NOT part of the key: in a percentage rollout it switches on a

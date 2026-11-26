@@ -1,5 +1,6 @@
 import type { SearchView } from '@repo/types';
 import { catalogApi, discoveryApi, searchApi } from '@/lib/api';
+import { fetchHomeFeedPage } from '@/lib/home-feed';
 
 /** Where a progressively-loaded product listing gets its next batches from. */
 export type ListingSource =
@@ -11,7 +12,9 @@ export type ListingSource =
    * Search results for `q`. Only the first page of a search is logged as a
    * search (the API logs at offset 0), so later batches never count twice.
    */
-  | { kind: 'search'; q: string };
+  | { kind: 'search'; q: string }
+  /** The home feed: pages are chained by a cursor the API issues (see `lib/home-feed.ts`). */
+  | { kind: 'feed' };
 
 /** Serialisable query for a listing — everything except `page`/`limit`. */
 export type ListingFilters = Record<string, string | number | boolean | undefined>;
@@ -61,6 +64,7 @@ export async function fetchListingBatch(
     const items = Array.isArray(data.products) ? data.products : [];
     return { items, total: data.meta?.total ?? items.length };
   }
+  if (source.kind === 'feed') return fetchHomeFeedPage(page) as Promise<ListingBatch>;
   if (source.kind === 'search') {
     const res = await searchApi.search(source.q, { ...filters, page, limit } as never);
     const items = res.data?.products ?? [];

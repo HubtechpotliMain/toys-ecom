@@ -34,7 +34,7 @@ if (typeof window !== 'undefined') {
   });
 }
 
-function isHistoryTraversal(): boolean {
+export function isHistoryTraversal(): boolean {
   // The traversal must have landed on THIS page. Closing the search overlay
   // on a product page is also a popstate; a category link clicked right
   // after it is a fresh visit, not a return.
