@@ -346,6 +346,25 @@ Scorecard lenses: **C** customer, **P** purchase, **U** usability, **F** perform
 - Second round of fixes in `5dbb7a63` (**not re-measured yet**): the filter bar's place is held on `/products` (it loaded late and pushed the list down 86 px; this is a fix for today's page, not behind a flag); the load trigger reaches up only as far as the placeholders, so a shopper at the footer is left alone and gets a visible "Load more products" button (the unlimited trigger loaded 334 products under a shopper sitting at the footer); no new placeholders are added while the end of the list is on screen; cards get `contain: layout style`.
 - **Still open:** the remaining tap delay is input delay and paint, with no single cause found. If the third measurement still misses 200 ms at 300 products, the honest options are to cap continuous loading (for example at 200 products, then a button) or to accept a higher number on a throttled low-end phone. That is the owner's call.
 
+**B1 third measurement (26 Nov 2026, build of `3de004c2`): the veto stays, on three specific findings.**
+
+| Measured (throttled phone, 390 px) | Second round | Third | |
+|---|---|---|---|
+| Layout shift at load on `/products` | 0.0615 every time | 0 | pass |
+| Sitting at the footer | 334 products loaded underneath | stays at 24 | pass |
+| Scroll back up from the footer resumes loading; flings stop at the footer | - | yes | pass |
+| A batch in flight lands while the shopper is deep in the footer | - | **still adds placeholders** (the phone footer is 2,426 px tall, and "at the end" meant "the last line is on screen") | fail |
+| Arriving at the footer with nothing in flight | - | **the "Load more products" button stayed hidden** | fail |
+| Taps at 312 products | heart 0.45 to 1.8 s | **heart 312 to 488 ms, back-to-top 208 to 240, filter 192 to 416** | fail |
+| Placeholder vs card height | 297 vs 298 px (phone) | **297 vs 316.6 px (phone), 434 vs 441 px (desktop)** | fail |
+
+- **The tap delay had one cause, and it was not the list.** The announcement ticker at the top of every page kept animating after it had scrolled away; the browser rebuilt its layers on every frame, and the main thread was busy 2,994 of 3,005 ms with nobody touching the page. With the ticker stopped the engineer measured heart 192 to 216 ms, back-to-top 24 to 72, filter 152 to 224. This affects today's site on every long page, with every flag off.
+- **The height gap was my own regression.** The age line added to the card in C1 (`f1aeac24`) made every card about 20 px taller than its placeholder.
+- Third round of fixes (commit `b71160fd`; the fourth measurement is recorded below when it is in):
+  - The ticker pauses whenever it is off screen (`packages/ui/src/patterns/announcement-bar.tsx`). Not behind a flag.
+  - "The end of the list is reached" now means its last line is on screen **or anywhere above it**. A batch landing then replaces its placeholders and adds none. With nothing loading there, the button is visible. Once a batch has landed at the end, nothing loads by itself until the shopper scrolls back up into the products.
+  - The placeholder is built from the card's own rows and classes, each holding a blank, so its height follows the card's CSS at every width instead of hand-tuned pixel bars. The card always renders its age / stars row. How many lines a product name takes depends on the card's own width, not the screen's (measured at 18 widths from 320 to 1920 px: three lines in a card narrower than about 240 px, two above; under about 170 px the price wraps as well), so the placeholder asks its own width with a container query. The assumed height of an off-screen card follows the same measurements (half the screen + 122 px in two columns; 425, 390, 428 and 442 px in the wider tiers).
+
 ### A5b. Zero-result recovery, and the dead gift tiles
 - **Problem:** a zero result offers chips but no "did you mean", no counts, no gift finder; three home tiles 404.
 - **Hypothesis:** every zero or error state that leads somewhere buyable recovers part of otherwise lost sessions (measured by `search.recovery_click`).
@@ -623,4 +642,7 @@ Every step records a throttled-phone measurement before and after in the decisio
 | 26 Nov | Performance re-measure: five of six causes fixed, veto kept for load shift on `/products`, footer landings and tap latency; second round of fixes made, not re-measured | kj-performance-engineer | section B1; commit `5dbb7a63` |
 | 26 Nov | "Bestseller" only when sales say so; stars from three reviews; age line on the card | C1: honest badges; a merchandiser's pick is not a sales fact | commit `f1aeac24`; `card-rules.test.ts` |
 | 26 Nov | Voice search uses the browser's recogniser; microphone allowed for our own pages only | D5; we handle no audio | commit `38efec27` |
+| 26 Nov | Third performance measurement: veto kept on three findings (placeholders added under a shopper in the footer, tap delay, placeholder 20 px short); third round of fixes made | kj-performance-engineer; the tap delay was the announcement ticker animating off screen, the height gap was my own regression from the age line | section B1, third measurement |
+| 26 Nov | API deploy of the release confirmed about 15:23Z, 75 minutes after the push (Railway waits for CI, which is red on six older API files, none from this work) | `GET /v1/health` reports `170bf8ad`; `GET /v1/settings/public` shows both public flags `off`; `GET /v1/feed/home` answers 200, clamps `limit=500` to 48 and rejects a bad cursor with 400 | checked from outside, read-only |
+| 26 Nov | Third-round fixes committed as `b71160fd`; own height check on a local build: placeholder equals the median card at 17 of 20 width / page combinations from 320 to 1536 px, the rest within 16 px; ticker paused off screen at every width | Fourth measurement by kj-performance-engineer requested | `b71160fd` |
 | 26 Nov | Work after the release (second performance round, voice, card) is committed on the branch and NOT pushed | The owner's instruction covered the push that was made; a further push needs a further yes | final report |
