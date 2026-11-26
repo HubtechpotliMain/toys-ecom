@@ -21,7 +21,7 @@ import { absoluteUrl } from '@/lib/format';
 import { API_MAX_PAGE_SIZE } from '@/lib/seo/sitemap';
 import { plainText } from '@/lib/json-ld';
 import { publishableBrandName } from '@/lib/brand';
-import { feedPrices } from '@/lib/seo/merchant-feed';
+import { feedPrices, merchantAgeGroup, merchantShipping } from '@/lib/seo/merchant-feed';
 import type { SearchView } from '@repo/types';
 
 export const revalidate = 3600;
@@ -108,6 +108,8 @@ function buildItem(
     `${title}${brand ? ` by ${brand}` : ''} — available at Khilona Junction.`;
   const gtin = p.barcode && GTIN_PATTERN.test(p.barcode) ? p.barcode : null;
   const googleCategory = taxonomy[p.category.slug];
+  const ageGroup = merchantAgeGroup(p.ageMin, p.name);
+  const shipping = merchantShipping(p.pricing?.sellingPrice);
   const additionalImages = (details.get(p.slug)?.additionalImages ?? []).filter((u) => u !== image);
 
   return `
@@ -128,6 +130,8 @@ function buildItem(
       ${!gtin && !p.mpn ? '<g:identifier_exists>no</g:identifier_exists>' : ''}
       ${googleCategory ? `<g:google_product_category>${escapeXml(googleCategory)}</g:google_product_category>` : ''}
       <g:product_type>${escapeXml(tidy(p.category.name))}</g:product_type>
+      ${ageGroup ? `<g:age_group>${ageGroup}</g:age_group>` : ''}
+      ${shipping ?? ''}
       ${p.ageMin != null && p.ageMax != null ? `<g:custom_label_0>${escapeXml(p.ageMax >= 900 ? `age ${p.ageMin}+ months` : `age ${p.ageMin}-${p.ageMax} months`)}</g:custom_label_0>` : ''}
     </item>`;
 }
