@@ -49,17 +49,19 @@ export async function ZeroResultRecovery({
 }) {
   if (hasFilters) {
     return (
-      <EmptyState
-        title="No products match these filters"
-        description="Try removing a filter to see more products."
-        actionLabel="Clear filters"
-        actionHref={buildSearchHref({ q: state.q, sort: state.sort })}
-      />
+      <RecoveryClickTracker searchId={results.searchId}>
+        <EmptyState
+          title="No products match these filters"
+          description="Try removing a filter to see more products."
+          actionLabel="Clear filters"
+          actionHref={buildSearchHref({ q: state.q, sort: state.sort })}
+          actionRecovery="retry"
+        />
+      </RecoveryClickTracker>
     );
   }
 
   const nav = (await discoveryApi.getNav().catch(() => null))?.data;
-  const interests = nav?.interest?.slice(0, 6) ?? [];
   const budgets = nav?.budget?.slice(0, 4) ?? [];
   const categories = results.browseCategories ?? [];
   const trending = results.trending ?? [];
@@ -72,6 +74,7 @@ export async function ZeroResultRecovery({
           description="Kuch nahi mila. Check the spelling, try a shorter word, or start from one of these."
           actionLabel="Browse all categories"
           actionHref="/categories"
+          actionRecovery="category"
         />
 
         {categories.length > 0 ? (
@@ -150,23 +153,8 @@ export async function ZeroResultRecovery({
           </ul>
         </section>
 
-        {interests.length > 0 ? (
-          <section aria-labelledby="zr-interests">
-            <h2 id="zr-interests" className={heading}>
-              Popular interests
-            </h2>
-            <ul className="flex flex-wrap gap-2">
-              {interests.map((item) => (
-                <li key={item.id}>
-                  <Link href={`/explore/interest/${item.slug}`} data-recovery="category" className={chip}>
-                    {item.emoji ? <span aria-hidden>{item.emoji}</span> : null} {item.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
+        {/* No "popular interests" here: those pages are small hand-picked sets, the
+            navigation carries no product counts, and one of them may be empty. */}
         {trending.length > 0 ? (
           <section aria-labelledby="zr-trending">
             <h2 id="zr-trending" className={heading}>

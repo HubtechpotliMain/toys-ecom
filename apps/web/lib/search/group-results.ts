@@ -49,7 +49,7 @@ export function groupSearchResults(
 ): SearchResultGroup[] {
   const brandLimit = compact ? 1 : Infinity;
   const shownBrands = results.brands.slice(0, brandLimit);
-  const queryLimit = compact ? 4 - shownBrands.length : QUERY_LIMIT;
+  const queryLimit = compact ? 4 - shownBrands.length - (results.didYouMean ? 1 : 0) : QUERY_LIMIT;
   const scopedLimit = compact ? 1 : SCOPED_LIMIT;
   const q = typed.trim();
   const groups: SearchResultGroup[] = [];

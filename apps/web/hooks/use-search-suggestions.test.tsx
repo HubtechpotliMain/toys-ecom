@@ -137,6 +137,24 @@ describe('useSearchSuggestions', () => {
     expect(routerPush).not.toHaveBeenCalled();
   });
 
+  it('Delete forgets the highlighted recent search (the × beside it cannot be reached by keyboard)', async () => {
+    window.localStorage.clear();
+    const { saveRecentSearch, loadRecentSearches } = await import('@/lib/search/search-history');
+    saveRecentSearch('teddy bear');
+    saveRecentSearch('rc car');
+    act(() => hook.refreshRecents());
+    expect(hook.flatItems.slice(0, 2).map((i) => i.type)).toEqual(['history', 'history']);
+    const first = hook.flatItems[0]!.label;
+    act(() => hook.makeKeyDownHandler(() => {})(key('ArrowDown')));
+    act(() => hook.makeKeyDownHandler(() => {})(key('Delete')));
+    expect(loadRecentSearches()).not.toContain(first);
+    expect(hook.recentSearches).toHaveLength(1);
+    // Delete with nothing highlighted, or on something that is not a recent search, does nothing.
+    act(() => hook.makeKeyDownHandler(() => {})(key('Escape')));
+    act(() => hook.makeKeyDownHandler(() => {})(key('Delete')));
+    expect(hook.recentSearches).toHaveLength(1);
+  });
+
   it('Escape first clears the highlight, then dismisses', async () => {
     await type('puz');
     await act(async () => pending[0]!.resolve(answer('puz', [{ id: 'p1', slug: 's', name: 'Puzzle' }])));

@@ -186,8 +186,9 @@ export class SearchService implements OnModuleInit {
     let relaxedBy: 'words' | 'filters' = 'words'; // partial on some of the words, or only on the filters we understood
     if (result.total === 0 && !related.length && !correction) {
       if (!plan.hinglishV2) {
-        // The pre-Nov-2026 relaxed pass, kept byte-for-byte while the rollout flag is off.
-        if (offset === 0 && tokenize(plan.text).length >= 2) {
+        // The pre-Nov-2026 relaxed pass, kept while the rollout flag is off. It ran for the first page only,
+        // so page 2 of "60 partial matches" was empty: it now runs for every page of the same search.
+        if (tokenize(plan.text).length >= 2) {
           const partial = await run(plan.text, 'last');
           if (partial.total > 0) {
             result = partial;

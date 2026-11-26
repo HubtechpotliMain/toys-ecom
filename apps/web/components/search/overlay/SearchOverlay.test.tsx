@@ -138,7 +138,7 @@ describe('SearchOverlay before anything is typed', () => {
       const heading = document.getElementById(group!.getAttribute('aria-labelledby')!);
       expect(heading?.textContent?.trim()).not.toBe('');
     }
-    // Nothing a keyboard can reach is left outside an option.
+    // The pointer targets inside an option stay out of the tab order: the input is the one tab stop.
     for (const el of listbox.querySelectorAll('a, button')) {
       if (el.closest('[role="option"]')) expect(el.getAttribute('tabindex')).toBe('-1');
     }

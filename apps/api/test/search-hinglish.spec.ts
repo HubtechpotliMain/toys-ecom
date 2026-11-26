@@ -421,3 +421,25 @@ describe('found by the blind holdout (26 Nov 2026)', () => {
     expect(planOff('kichan trolly').latin).toBe('kichan trolly');
   });
 });
+
+describe('found by the second review (26 Nov 2026)', () => {
+  it('does not read an age range or a count as a price range', () => {
+    for (const q of ['toys between 10 and 12 years', 'puzzle between 500 and 1000 pieces', 'car between 50 and 100 cm', 'game between 10 and 20 players']) {
+      const p = plan(q);
+      expect(p.filters.minPrice, q).toBeUndefined();
+      expect(p.filters.maxPrice, q).toBeUndefined();
+    }
+    // A real one still is.
+    expect(plan('toys between 200 and 400').filters).toMatchObject({ minPrice: 200, maxPrice: 400 });
+    expect(plan('toys between 200 and 400 rs').filters).toMatchObject({ minPrice: 200, maxPrice: 400 });
+  });
+
+  it('takes the size word with the relation it describes', () => {
+    const p = plan('big brother gift');
+    expect(p.text).toBe('');
+    expect(p.intent).toMatchObject({ gift: true, audience: 'boy' });
+    expect(plan('gift for little sister').text).toBe('');
+    // A size word on a product stays.
+    expect(plan('big teddy bear').text).toBe('big teddy bear');
+  });
+});

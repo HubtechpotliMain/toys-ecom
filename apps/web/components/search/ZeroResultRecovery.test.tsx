@@ -18,10 +18,13 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/components/common/EmptyState', () => ({
-  EmptyState: ({ title, description, actionHref }: { title: string; description?: string; actionHref?: string }) => (
+  EmptyState: ({ title, description, actionHref, actionRecovery }: { title: string; description?: string; actionHref?: string; actionRecovery?: string }) => (
     <div data-testid="empty" data-href={actionHref}>
       <h2>{title}</h2>
       <p>{description}</p>
+      <a href={actionHref} data-recovery={actionRecovery}>
+        action
+      </a>
     </div>
   ),
 }));
@@ -78,7 +81,10 @@ describe('a search that found nothing', () => {
     await mount();
     expect(container.querySelector('h2')!.textContent).toBe('No results for “xyzzy”');
     expect(container.textContent).toContain('Kuch nahi mila');
-    expect(hrefs('category')).toEqual(['/categories/remote-control-rc', '/categories/diecast', '/explore/interest/stem']);
+    // "Browse all categories" (the main button) and the two categories with real counts.
+    // Interest pages are NOT offered: the navigation has no counts for them and one may be empty.
+    expect(hrefs('category')).toEqual(['/categories', '/categories/remote-control-rc', '/categories/diecast']);
+    expect(container.textContent).not.toContain('Popular interests');
     expect(hrefs('shop_by_age')).toContain('/explore/age/3-5-years');
     expect(hrefs('shop_by_budget')).toEqual(['/explore/budget/under-299', '/explore/budget/300-499']);
     expect(hrefs('gift_finder')).toEqual(['/explore/gift-finder']);
@@ -88,7 +94,7 @@ describe('a search that found nothing', () => {
 
   it('shows each category with the real count, in Indian digit grouping, readable by a screen reader', async () => {
     await mount();
-    const first = container.querySelector('a[data-recovery="category"]')!;
+    const first = container.querySelector('a[data-recovery="category"][href^="/categories/"]')!;
     expect(first.textContent).toBe('Remote Control & RC1,087 toys');
     expect(first.querySelector('.sr-only')!.textContent).toBe(' toys');
   });
@@ -99,7 +105,6 @@ describe('a search that found nothing', () => {
     expect(container.querySelector('[data-card], [data-id]')).toBeNull();
     expect(container.textContent).not.toContain('Browse a category');
     expect(container.textContent).not.toContain('Shop by budget');
-    expect(container.textContent).not.toContain('Popular interests');
     expect(container.textContent).not.toContain('Popular searches');
     // Age pages and the two guides need no data: they are always there.
     expect(hrefs('shop_by_age').length).toBeGreaterThan(3);
@@ -110,7 +115,11 @@ describe('a search that found nothing', () => {
     await mount({ hasFilters: true, state: { q: 'car', sort: 'price_asc', maxPrice: '50' } });
     expect(container.querySelector('h2')!.textContent).toBe('No products match these filters');
     expect(container.querySelector('[data-testid="empty"]')!.getAttribute('data-href')).toBe('/search?q=car&sort=price_asc');
-    expect(container.querySelector('[data-recovery]')).toBeNull();
+    // The one way out, "Clear filters", is counted too.
+    expect(hrefs('retry')).toEqual(['/search?q=car&sort=price_asc']);
+    container.querySelectorAll<HTMLAnchorElement>('a').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+    act(() => container.querySelector<HTMLAnchorElement>('a[data-recovery="retry"]')!.click());
+    expect(trackFirstParty).toHaveBeenCalledWith('search.recovery_click', { surface: 'search', kind: 'retry', searchId: SEARCH_ID });
     expect(getNav).not.toHaveBeenCalled();
   });
 
@@ -125,14 +134,21 @@ describe('a search that found nothing', () => {
     // A click on the count inside a chip still counts for the chip.
     act(() => (container.querySelector('a[data-recovery="category"] span') as HTMLElement).click());
     expect(trackFirstParty).toHaveBeenLastCalledWith('search.recovery_click', expect.objectContaining({ kind: 'category' }));
-    // A click that is not on a way out records nothing.
+    // A click that is not on a way out records nothing, and neither does a right-click on one.
     act(() => container.querySelector('h2')!.click());
+    act(() => void container.querySelector('a[data-recovery="trending"]')!.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 })));
     expect(trackFirstParty).toHaveBeenCalledTimes(2);
+    // The main button is a way out like the others.
+    act(() => container.querySelector<HTMLAnchorElement>('a[data-recovery="category"][href="/categories"]')!.click());
+    expect(trackFirstParty).toHaveBeenLastCalledWith('search.recovery_click', expect.objectContaining({ kind: 'category' }));
   });
 
   it('keeps every tap target at least 44 px tall', async () => {
     await mount();
-    for (const a of container.querySelectorAll('a[data-recovery]')) expect(a.className).toMatch(/min-h-11/);
+    // (The main button is the shared Button component, stood in for here; it is not this file's markup.)
+    for (const a of container.querySelectorAll('a[data-recovery]')) {
+      if (!a.closest('[data-testid="empty"]')) expect(a.className).toMatch(/min-h-11/);
+    }
   });
 });
 

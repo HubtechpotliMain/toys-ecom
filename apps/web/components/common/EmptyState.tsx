@@ -10,6 +10,8 @@ interface EmptyStateProps {
   description?: string;
   actionLabel?: string;
   actionHref?: string;
+  /** Marks the action as a way out of a dead-end search, for `RecoveryClickTracker`. */
+  actionRecovery?: string;
 }
 
 export function EmptyState({
@@ -17,6 +19,7 @@ export function EmptyState({
   description,
   actionLabel = 'Browse products',
   actionHref = '/products',
+  actionRecovery,
 }: EmptyStateProps) {
   return (
     <EmptyStateBase
@@ -26,7 +29,7 @@ export function EmptyState({
       action={
         actionHref ? (
           <Button asChild>
-            <Link href={actionHref}>{actionLabel}</Link>
+            <Link href={actionHref} data-recovery={actionRecovery}>{actionLabel}</Link>
           </Button>
         ) : undefined
       }

@@ -16,12 +16,15 @@ export const envSchema = z.object({
    * Staged-rollout flags (`common/utils/feature-flags.ts`): `off`, `on`, or the
    * percentage of visitors (0-100). Unset = on outside production, off in
    * production; the LLM-rewrite and hybrid flags stay off everywhere unless set.
+   * Deliberately not validated here: a typo ("50%", "5.5") reads as OFF in
+   * `parseFlagValue`. Rejecting it would stop the whole API from starting
+   * over a switch whose safe position is off.
    */
-  SEARCH_HINGLISH_V2: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
-  SEARCH_LLM_REWRITE: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
-  SEARCH_HYBRID: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
-  PLP_CONTINUOUS_SCROLL: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
-  HOME_FEED_ENABLED: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
+  SEARCH_HINGLISH_V2: z.string().optional(),
+  SEARCH_LLM_REWRITE: z.string().optional(),
+  SEARCH_HYBRID: z.string().optional(),
+  PLP_CONTINUOUS_SCROLL: z.string().optional(),
+  HOME_FEED_ENABLED: z.string().optional(),
   QUEUE_ENABLED: z.string().optional(),
   /**
    * Which queues this instance runs *workers* for. Producers always exist for

@@ -145,6 +145,16 @@ describe('SearchService recall cascade', () => {
   const strategies = (retrieval: { retrieve: { mock: { calls: unknown[][] } } }) =>
     retrieval.retrieve.mock.calls.map(([r]) => `${(r as { matchingStrategy?: string }).matchingStrategy}:${(r as { text: string }).text}`);
 
+  it('with the pipeline off, page 2 of a partial match is page 2 of the same partial match (it used to be empty)', async () => {
+    // Nothing has both words; 60 products have the first one.
+    const partial: Retrieve = (r) => (r.matchingStrategy === 'last' ? { ids: r.offset === 0 ? ['a1', 'a2'] : ['b1', 'b2'], total: 60 } : none);
+    const first = await serviceWith(partial, [['bandook', 4]]).svc.search('bandook xyzzy', {}, 2, 0, off);
+    const second = await serviceWith(partial, [['bandook', 4]]).svc.search('bandook xyzzy', {}, 2, 2, off);
+    expect(first).toMatchObject({ total: 60, relaxed: true });
+    expect(second).toMatchObject({ total: 60, relaxed: true, page: 2 });
+    expect(second.products.map((p: { id: string }) => p.id)).toEqual(['b1', 'b2']);
+  });
+
   it('drops the word the catalogue does not know, not the last one', async () => {
     // The word the catalogue does not know ("xyzzy") is dropped; "last" would have dropped "bandook" instead.
     const { svc, retrieval } = serviceWith((r) => (r.matchingStrategy === 'frequency' && r.text === 'bandook' ? { ids: ['g1', 'g2'], total: 9 } : none), [

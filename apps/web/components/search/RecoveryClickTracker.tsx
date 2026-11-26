@@ -10,6 +10,8 @@ import { trackFirstParty } from '@/lib/analytics/first-party';
  */
 export function RecoveryClickTracker({ searchId, children }: { searchId?: string; children: ReactNode }) {
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    // A right-click opens a menu, not the link.
+    if (e.button === 2) return;
     const link = (e.target as HTMLElement).closest?.('[data-recovery]');
     const kind = link?.getAttribute('data-recovery');
     if (kind) trackFirstParty('search.recovery_click', { surface: 'search', kind, searchId });

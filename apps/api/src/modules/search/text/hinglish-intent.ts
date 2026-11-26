@@ -128,10 +128,12 @@ const englishRelation = (words: string) =>
   );
 const EN_RELATION_BOY_IN_CONTEXT = englishRelation(EN_BOY);
 const EN_RELATION_GIRL_IN_CONTEXT = englishRelation(EN_GIRL);
-const EN_RELATION_BOY = new RegExp(String.raw`\b(?:${EN_BOY})\b`, 'i');
-const EN_RELATION_GIRL = new RegExp(String.raw`\b(?:${EN_GIRL})\b`, 'i');
+// "gift for big brother": the size word goes with the relation.
+const EN_ADJECTIVE = String.raw`(?:(?:big|little|younger|elder|older|small|baby)\s+)?`;
+const EN_RELATION_BOY = new RegExp(String.raw`\b${EN_ADJECTIVE}(?:${EN_BOY})\b`, 'i');
+const EN_RELATION_GIRL = new RegExp(String.raw`\b${EN_ADJECTIVE}(?:${EN_GIRL})\b`, 'i');
 /** "between 200 and 400", "200 se 400 tak": a price range written without a currency mark. */
-const BARE_RANGE = /\bbetween\s+(\d{2,6})\s*(?:and|to|-|se)\s*(\d{2,6})\b|\b(\d{2,6})\s*se\s*(\d{2,6})\s*(?:tak|ke\s+(?:beech|bich|andar))\b/gi;
+const BARE_RANGE = /\bbetween\s+(\d{2,6})\s*(?:and|to|-|se)\s*(\d{2,6})\b(?!\s*(?:years?|yrs?|saal|sal|months?|mahine|pieces?|pcs?|pc|cm|mm|inch(?:es)?|kg|gm?|players?|packs?|colou?rs?|in\s*1)\b)|\b(\d{2,6})\s*se\s*(\d{2,6})\s*(?:tak|ke\s+(?:beech|bich|andar))\b/gi;
 /** Plain boy / girl words: recorded, removed, never a filter. */
 const BOY = /\b(?:ladka|ladke|ladko|ladkon|larka|larke|boys?)\b/i;
 const GIRL = /\b(?:ladki|ladkiyan|ladkiyo|ladkiyon|larki|girls?)\b/i;

@@ -18,6 +18,8 @@ export function SearchHistory({ items, activeId, onSelect, onChange, getItemId }
 
   return (
     <SearchSection title="Recent Searches">
+      {/* The × buttons are for pointers; a keyboard removes the highlighted search with Delete. */}
+      <p className="sr-only">Press Delete to remove a highlighted search.</p>
       <ul role="presentation" className="space-y-1">
         {items.map((query) => {
           const id = getItemId(query);

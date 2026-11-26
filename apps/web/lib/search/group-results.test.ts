@@ -112,6 +112,11 @@ describe('groupSearchResults', () => {
       expect(list).toHaveLength(8);
     });
 
+    it('still fits in eight rows when a "did you mean" row leads', () => {
+      expect(rows({ ...busy, didYouMean: 'gaadi wala' }).length).toBeLessThanOrEqual(8);
+      expect(rows({ ...busy, didYouMean: 'gaadi wala' })[0]).toMatchObject({ suggestionType: 'correction' });
+    });
+
     it('leaves out the themed shortcuts, which belong to the wide panel', () => {
       expect(rows({ ...busy, brands: [] }, 'collectors').some((i) => i.type === 'platform')).toBe(false);
       expect(flattenSearchGroups(groupSearchResults({ ...busy, brands: [] }, 'collectors')).some((i) => i.type === 'platform')).toBe(true);
