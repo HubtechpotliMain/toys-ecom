@@ -219,15 +219,17 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
       ],
     },
   ],
+  // Brands the shop stocks, each linking to its own brand page. The previous
+  // default (LEGO, Hot Wheels, Funskool, Mattel, Hasbro, Barbie, Fisher-Price,
+  // Skillmatics → /brands) named brands that are not sold. A saved admin
+  // value still overrides this list.
   brands: [
-    { name: 'LEGO', href: '/brands', enabled: true },
-    { name: 'Hot Wheels', href: '/brands', enabled: true },
-    { name: 'Funskool', href: '/brands', enabled: true },
-    { name: 'Mattel', href: '/brands', enabled: true },
-    { name: 'Hasbro', href: '/brands', enabled: true },
-    { name: 'Barbie', href: '/brands', enabled: true },
-    { name: 'Fisher-Price', href: '/brands', enabled: true },
-    { name: 'Skillmatics', href: '/brands', enabled: true },
+    { name: 'Khilona Junction', href: '/brands/khilona-junction', enabled: true },
+    { name: 'Ekta', href: '/brands/ekta', enabled: true },
+    { name: 'Manku', href: '/brands/manku', enabled: true },
+    { name: 'Centy', href: '/brands/centy', enabled: true },
+    { name: 'TNS', href: '/brands/tns', enabled: true },
+    { name: 'Alia', href: '/brands/alia', enabled: true },
   ],
   payments: [
     { label: 'Visa', enabled: true },

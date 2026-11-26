@@ -36,4 +36,6 @@ export const SEARCH_PLATFORMS = [
   { label: 'Gift Station', href: '/collections/gift-ideas' },
 ] as const;
 
-export const SEARCH_INPUT_PLACEHOLDER = 'Search toys, LEGO, Hot Wheels, Funko...';
+// Names only things the shop actually sells (LEGO / Hot Wheels / Funko are
+// not stocked, Nov 2026).
+export const SEARCH_INPUT_PLACEHOLDER = 'Search RC cars, soft toys, diecast...';
