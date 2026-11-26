@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpLeft, Search, Tag } from 'lucide-react';
+import { splitTypedPrefix } from '@/lib/search/grapheme';
 import { useSearchLinkReplace } from '@/lib/search/search-navigation';
 import { formatPrice } from '@/lib/format';
 import { isOptimizableImageHost } from '@/lib/image-utils';
@@ -17,12 +18,13 @@ interface RowProps {
 
 /** "gaa|di toy" — what was typed is muted, what the suggestion adds stands out. */
 function Highlighted({ label, typed }: { label: string; typed: string }) {
-  const t = typed.trim().toLowerCase();
-  if (t && label.toLowerCase().startsWith(t) && label.length > t.length) {
+  // Split on a whole-letter boundary: a Hindi consonant must keep its vowel sign.
+  const parts = splitTypedPrefix(label, typed);
+  if (parts) {
     return (
       <>
-        <span className="text-mp-text-tertiary">{label.slice(0, t.length)}</span>
-        <span className="font-semibold text-mp-text-primary">{label.slice(t.length)}</span>
+        <span className="text-mp-text-tertiary">{parts.typed}</span>
+        <span className="font-semibold text-mp-text-primary">{parts.rest}</span>
       </>
     );
   }

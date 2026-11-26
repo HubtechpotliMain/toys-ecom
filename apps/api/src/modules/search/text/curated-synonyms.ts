@@ -80,7 +80,7 @@ export const RELATED_SUGGESTIONS: Record<string, string[]> = {
  */
 const BLOCKED_TERMS = /\b(sex|sexy|porn|nude|nudes|vibrator|dildo|condom|condoms|lingerie)\b/i;
 // "board game for adults" is a family game; "adult toys" / "adult" alone is not.
-const ADULT_ONLY = /^\s*adults?(\s+toys?)?\s*$|\badults?\s+toys?\b/i;
+const ADULT_ONLY = /^\s*adults?(\s+toys?)?\s*$|\badults?\s+(?:toys?|khilon[ae]y?)\b/i;
 
 export function isBlockedQuery(query: string): boolean {
   return BLOCKED_TERMS.test(query) || ADULT_ONLY.test(query);

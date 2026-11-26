@@ -12,6 +12,16 @@ export const envSchema = z.object({
   SEARCH_ENABLED: z.string().optional(),
   /** Optional index-name prefix (e.g. `staging_`) so environments can share one Meilisearch. */
   MEILISEARCH_INDEX_PREFIX: z.string().regex(/^[A-Za-z0-9_-]*$/).optional(),
+  /**
+   * Staged-rollout flags (`common/utils/feature-flags.ts`): `off`, `on`, or the
+   * percentage of visitors (0-100). Unset = on outside production, off in
+   * production; the LLM-rewrite and hybrid flags stay off everywhere unless set.
+   */
+  SEARCH_HINGLISH_V2: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
+  SEARCH_LLM_REWRITE: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
+  SEARCH_HYBRID: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
+  PLP_CONTINUOUS_SCROLL: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
+  HOME_FEED_ENABLED: z.string().regex(/^\s*(|on|off|true|false|100|[1-9]?\d)\s*$/i).optional(),
   QUEUE_ENABLED: z.string().optional(),
   /**
    * Which queues this instance runs *workers* for. Producers always exist for

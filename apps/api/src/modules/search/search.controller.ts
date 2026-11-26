@@ -8,8 +8,11 @@ import {
   Post,
   Query,
   Header,
+  Res,
   HttpCode,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { flagValue } from '../../common/utils/feature-flags';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AdminOnly, OptionalAuth, Public, RequirePermissions } from '../../common/decorators';
@@ -133,6 +136,18 @@ class SearchEventDto extends SearchClickDto {
   suggestionType?: string;
 }
 
+/**
+ * While the Hinglish pipeline is rolled out to a PERCENTAGE of visitors, the
+ * answer to the same URL depends on who asks (the `X-Guest-Id` header), so a
+ * shared cache must not hand one visitor's variant to another. Fully on or
+ * fully off, every visitor gets the same answer and it may be shared again.
+ */
+export function searchCacheControl(env: Record<string, string | undefined> = process.env): string {
+  return typeof flagValue('SEARCH_HINGLISH_V2', env) === 'number'
+    ? 'private, max-age=30'
+    : 'public, max-age=30, s-maxage=60';
+}
+
 @ApiTags('search')
 @Controller()
 export class SearchController {
@@ -146,14 +161,15 @@ export class SearchController {
   @Public()
   @OptionalAuth()
   @Get('search')
-  @Header('Cache-Control', 'public, max-age=30, s-maxage=60')
   @ApiOperation({ summary: 'Product search with spelling correction, facets and pagination' })
   query(
     @Query() dto: SearchQueryDto,
+    @Res({ passthrough: true }) res: Response,
     @CurrentUser() user?: JwtPayload,
     @GuestId() guestId?: string,
     @ClientPlatform() platform?: 'web' | 'ios' | 'android',
   ) {
+    res.setHeader('Cache-Control', searchCacheControl());
     const filters: SearchFilters = {
       categoryId: dto.categoryId,
       categorySlug: dto.category,
@@ -186,10 +202,14 @@ export class SearchController {
   @Public()
   @Throttle({ default: { ttl: 60_000, limit: 120 } })
   @Get('search/autocomplete')
-  @Header('Cache-Control', 'public, max-age=30, s-maxage=60')
   @ApiOperation({ summary: 'Instant suggestions: products, categories, brands, query completions' })
-  autocomplete(@Query() dto: AutocompleteQueryDto) {
-    return this.autocompleteService.autocomplete(dto.q);
+  autocomplete(
+    @Query() dto: AutocompleteQueryDto,
+    @Res({ passthrough: true }) res: Response,
+    @GuestId() guestId?: string,
+  ) {
+    res.setHeader('Cache-Control', searchCacheControl());
+    return this.autocompleteService.autocomplete(dto.q, { visitorId: guestId });
   }
 
   @Public()

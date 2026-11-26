@@ -323,3 +323,81 @@ describe('SearchService', () => {
     expect(res).toMatchObject({ page: 2, pageSize: 24, totalPages: 3 });
   });
 });
+
+describe('SearchService with Hindi script', () => {
+  const on = { source: 'web', hinglishV2: true };
+  const off = { source: 'web', hinglishV2: false };
+  const carsOnly: Retrieve = (r) => (r.text === 'car' ? { ids: ['c1', 'c2'], total: 2 } : { ids: [], total: 0 });
+
+  it('searches the catalogue word and reports what it understood', async () => {
+    const { svc, retrieval, analytics } = serviceWith(carsOnly, [['car', 50]]);
+    const res = await svc.search('गाड़ी', {}, 20, 0, on);
+    expect(retrieval.retrieve).toHaveBeenCalledWith(expect.objectContaining({ text: 'car' }));
+    expect(res.total).toBe(2);
+    expect(res.query).toBe('गाड़ी');
+    expect(res.effectiveQuery).toBe('car');
+    expect(res.understood).toEqual({ from: 'गाड़ी', as: 'car' });
+    // Analytics keeps what the shopper typed, so Hindi demand is visible.
+    expect(analytics.trackSearch).toHaveBeenCalledWith(expect.objectContaining({ query: 'गाड़ी', resultCount: 2 }));
+  });
+
+  it('with the pipeline off, gives an honest zero and still logs the original text', async () => {
+    const { svc, retrieval, analytics } = serviceWith(carsOnly, [['car', 50]]);
+    const res = await svc.search('गाड़ी', {}, 20, 0, off);
+    expect(retrieval.retrieve).not.toHaveBeenCalledWith(expect.objectContaining({ text: 'car' }));
+    expect(res.total).toBe(0);
+    expect(res.understood).toBeNull();
+    expect(analytics.trackSearch).toHaveBeenCalledWith(expect.objectContaining({ query: 'गाड़ी', resultCount: 0 }));
+  });
+
+  it('never serves one variant from the other variant’s cache', async () => {
+    const { svc } = serviceWith(carsOnly, [['car', 50]]);
+    expect((await svc.search('गाड़ी', {}, 20, 0, off)).total).toBe(0);
+    expect((await svc.search('गाड़ी', {}, 20, 0, on)).total).toBe(2);
+    expect((await svc.search('गाड़ी', {}, 20, 0, off)).total).toBe(0);
+  });
+
+  it('blocks an adult term typed in Hindi script, without asking the engine', async () => {
+    const { svc, retrieval } = serviceWith(() => ({ ids: ['x'], total: 1 }), [['car', 50]]);
+    const res = await svc.search('सेक्स टॉय', {}, 20, 0, on);
+    expect(res.total).toBe(0);
+    expect(res.products).toEqual([]);
+    expect(retrieval.retrieve).not.toHaveBeenCalled();
+  });
+
+  it('treats signs that read as nothing as junk instead of returning the whole catalogue', async () => {
+    const { svc, retrieval, analytics } = serviceWith(() => ({ ids: ['x'], total: 768 }), [['car', 50]]);
+    const res = await svc.search('ॐॐ', {}, 20, 0, on);
+    expect(res.total).toBe(0);
+    expect(retrieval.retrieve).not.toHaveBeenCalled();
+    expect(analytics.trackSearch).not.toHaveBeenCalled();
+  });
+
+  it('offers, but never applies, a correction to a word it only transliterated', async () => {
+    // पतीला is not in the dictionary; its transliteration "patila" is one edit from "patola".
+    const patolaOnly: Retrieve = (r) => (r.text === 'patola' ? { ids: ['p'], total: 1 } : { ids: [], total: 0 });
+    const { svc } = serviceWith(patolaOnly, [['patola', 80]]);
+    const res = await svc.search('पतीला', {}, 20, 0, on);
+    expect(res.total).toBe(0);
+    expect(res.correction?.mode).toBe('suggest');
+  });
+
+  it('still auto-corrects a Latin typo in a mixed query', async () => {
+    const { svc } = serviceWith((r) => (r.text === 'puzzle car' ? { ids: ['a'], total: 1 } : { ids: [], total: 0 }), [
+      ['puzzle', 40],
+      ['car', 50],
+    ]);
+    const res = await svc.search('puzle गाड़ी', {}, 20, 0, on);
+    expect(res.correction).toEqual({ mode: 'auto', original: 'puzle गाड़ी', corrected: 'puzzle car' });
+    expect(res.total).toBe(1);
+  });
+
+  it('leaves a Latin query untouched by the Hindi pipeline, on or off', async () => {
+    const a = serviceWith(carsOnly, [['car', 50]]);
+    const b = serviceWith(carsOnly, [['car', 50]]);
+    const withOn = await a.svc.search('car', {}, 20, 0, on);
+    const withOff = await b.svc.search('car', {}, 20, 0, off);
+    expect({ ...withOn, latencyMs: 0 }).toEqual({ ...withOff, latencyMs: 0 });
+    expect(withOn.understood).toBeNull();
+  });
+});

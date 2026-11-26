@@ -48,6 +48,13 @@
   {"id": "hi-teddy-bear", "q": "टेडी बियर", "group": "hindi-script", "step": "A2", "expect": {"type": "mustContainTerm", "terms": ["teddy"]}, "source": "persona 2"},
   {"id": "hi-5-saal-devanagari-digit", "q": "५ साल के बच्चे के लिए खिलौना", "group": "hindi-script", "step": "A4", "clean": true, "ageMonths": [60,71], "minTotal": 20, "expect": {"type": "mustReturnCategory", "categories": ["*"]}, "source": "persona 3; Devanagari digit", "note": "Needs A2 for the script and the digit, and A4 for the child word, like its Latin twin hing-5-saal-khilona."},
 
+  {"id": "hi-ghadi-not-car", "q": "घड़ी", "group": "hindi-script", "noCorrection": true, "expect": {"type": "mustNotContain", "terms": ["car"]}, "source": "A2 review: a watch (not stocked) must never be corrected into gadi and shown as cars"},
+  {"id": "hi-board-game", "q": "बोर्ड गेम", "group": "hindi-script", "expect": {"type": "mustReturnCategory", "categories": ["board-games"]}, "source": "A2 review: common loanword phrase"},
+  {"id": "hi-gaadiyon-plural", "q": "गाड़ियों", "group": "hindi-script", "expect": {"type": "mustContainTerm", "terms": ["car"]}, "source": "A2 review: plural form"},
+  {"id": "hi-bandar-half-nasal", "q": "बन्दर", "group": "hindi-script", "expect": {"type": "mustContainTerm", "terms": ["monkey"]}, "source": "A2 review: half-nasal spelling of बंदर"},
+  {"id": "hi-havai-jahaj", "q": "हवाई जहाज", "group": "hindi-script", "expect": {"type": "mustContainTerm", "terms": ["plane", "aeroplane", "airplane"]}, "source": "A2 review: two-word phrase"},
+  {"id": "hi-gaad-dropdown", "q": "गाड़", "group": "hindi-script", "surface": "autocomplete", "expect": {"type": "mustContainTerm", "terms": ["car"]}, "source": "A2 review: a half-typed Hindi word in the dropdown"},
+
   {"id": "int-gift-5-year-girl", "q": "gift for 5 year old girl", "group": "intent", "step": "A4", "clean": true, "ageMonths": [60,71], "minTotal": 20, "expect": {"type": "mustReturnCategory", "categories": ["*"]}, "source": "owner seed list"},
   {"id": "int-toys-2-year-boy", "q": "toys for 2 year boy", "group": "intent", "clean": true, "ageMonths": [24,35], "minTotal": 20, "expect": {"type": "mustReturnCategory", "categories": ["*"]}, "source": "owner seed list"},
   {"id": "int-learning-3-year", "q": "learning toys for 3 year old", "group": "intent", "ageMonths": [36, 47], "expect": {"type": "mustReturnCategory", "categories": ["educational-learning", "stem-toys"]}, "source": "owner seed list"},

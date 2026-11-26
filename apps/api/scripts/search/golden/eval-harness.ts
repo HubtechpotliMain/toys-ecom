@@ -39,6 +39,9 @@ const EVAL_PREFIX = 'kjeval_';
 async function loadSearchModules() {
   process.env.MEILISEARCH_INDEX_PREFIX = EVAL_PREFIX;
   process.env.SEARCH_ENABLED = 'true';
+  // Rollout flags default on only in development and test. The eval measures
+  // the new pipeline unless a flag is set explicitly (SEARCH_HINGLISH_V2=off to measure the old one).
+  process.env.NODE_ENV = 'test';
   const [gateway, synonym, indexManager, vocabulary, retrieval, ranking, search, autocomplete, constants] = await Promise.all([
     import('../../../src/modules/search/engines/search-gateway.service'),
     import('../../../src/modules/search/engines/synonym-engine.service'),

@@ -6,6 +6,8 @@ import { hashKey, isJunkQuery, normalizeQuery } from '../text/search-normalize';
 import { applyCorrection, planQuery } from '../text/query-plan';
 import { HIGH_CONFIDENCE } from '../text/spell-corrector';
 import { isBlockedQuery, relatedSuggestionsFor } from '../text/curated-synonyms';
+import { rewriteHindiScript } from '../text/hindi-lexicon';
+import { flagEnabled } from '../../../common/utils/feature-flags';
 import { ProductRetrievalService, type RetrievalResult, type SearchEngineName } from './product-retrieval.service';
 import { SearchCacheService } from './search-cache.service';
 import { isMeaningfulBrand, SearchVocabularyService } from './search-vocabulary.service';
@@ -52,17 +54,20 @@ export class SearchAutocompleteService {
     @Optional() private readonly perfMetrics?: MetricsEngineService,
   ) {}
 
-  async autocomplete(raw: string): Promise<AutocompleteResponse> {
+  async autocomplete(raw: string, opts: { visitorId?: string; hinglishV2?: boolean } = {}): Promise<AutocompleteResponse> {
     const started = Date.now();
     const query = normalizeQuery(raw);
-    if (isJunkQuery(raw) || isJunkQuery(query) || isBlockedQuery(query)) return this.empty(query);
+    const hinglishV2 = opts.hinglishV2 ?? flagEnabled('SEARCH_HINGLISH_V2', opts.visitorId);
+    // Hindi script is read into Latin letters first, so the checks below see what will be searched.
+    const latin = hinglishV2 ? rewriteHindiScript(query).text : query;
+    if (isJunkQuery(raw) || isJunkQuery(query) || isBlockedQuery(query) || isBlockedQuery(latin)) return this.empty(query);
 
-    const key = hashKey(['ac2', query.toLowerCase()]);
+    const key = hashKey(['ac3', query.toLowerCase(), hinglishV2]);
     const cached = await this.cache.get<AutocompleteResponse>('autocomplete', key).catch(() => null);
     if (cached) return cached;
 
     const corrector = await this.vocabulary.getCorrector().catch(() => null);
-    const plan = planQuery(query, {}, corrector);
+    const plan = planQuery(query, {}, corrector, { hinglishV2, typing: true });
     const run = (text: string) =>
       this.retrieval.retrieve({ text, filters: plan.filters, limit: PRODUCT_LIMIT, offset: 0, facets: true });
 
@@ -75,14 +80,14 @@ export class SearchAutocompleteService {
       if (alt.total > 0) {
         if (c.confidence >= HIGH_CONFIDENCE) {
           result = alt;
-          correctedQuery = applyCorrection(query, c);
+          correctedQuery = applyCorrection(plan.latin, c);
         } else {
-          didYouMean = applyCorrection(query, c);
+          didYouMean = applyCorrection(plan.latin, c);
         }
       }
     }
 
-    const completionPrefix = (correctedQuery ?? query).toLowerCase();
+    const completionPrefix = (correctedQuery ?? plan.latin).toLowerCase();
     const [products, taxonomy, queries, brandRows] = await Promise.all([
       this.hydrate(result.ids),
       this.vocabulary.taxonomy(),

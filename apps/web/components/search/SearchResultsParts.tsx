@@ -17,6 +17,19 @@ const chip =
 export function SearchNotices({ results, state }: { results: SearchResult; state: SearchParamsState }) {
   const notes: React.ReactNode[] = [];
   const c = results.correction;
+  const u = results.understood;
+  // A query typed in Hindi script was read into catalogue words: say what we
+  // understood, next to what was typed, so a wrong reading is obvious.
+  if (u && c?.mode !== 'auto') {
+    notes.push(
+      <p key="understood" className="break-words">
+        Showing results for <strong className="text-surface-ink">{u.as}</strong>{' '}
+        <span className="text-muted-foreground">
+          (<span lang="hi">{u.from}</span>)
+        </span>
+      </p>,
+    );
+  }
   if (c?.mode === 'auto') {
     notes.push(
       <p key="auto">

@@ -3,13 +3,19 @@ import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { discoveryApi, searchApi } from '@/lib/api';
+import { getGuestId } from '@/lib/auth-server';
 import { ProductListing } from '@/components/products/ProductListing';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SearchTracker } from '@/components/analytics/SearchTracker';
 import { SearchResultsClickTracker } from '@/components/search/SearchResultsClickTracker';
-import { ActiveFilterChips, SearchNotices, SearchPagination, SearchUnavailable } from '@/components/search/SearchResultsParts';
+import {
+  ActiveFilterChips,
+  SearchNotices,
+  SearchPagination,
+  SearchUnavailable,
+} from '@/components/search/SearchResultsParts';
 import { SearchFilterSidebar } from '@/components/search/SearchFilterSidebar';
 import { SearchMobileControls } from '@/components/search/SearchMobileControls';
 import { SearchResultsHeading, SearchSortSelect } from '@/components/search/SearchToolbarClient';
@@ -17,7 +23,13 @@ import { AGE_BANDS } from '@/lib/navigation';
 import { searchMeta } from '@/lib/seo-engine';
 import type { SearchFilters, SearchResult } from '@/lib/api-types';
 import { SORT_VALUES, activeFilterCount } from '@/lib/search/search-filters';
-import { buildSearchHref, pageNumber, priceParam, readSearchParams, type SearchParamsState } from '@/lib/search/search-url';
+import {
+  buildSearchHref,
+  pageNumber,
+  priceParam,
+  readSearchParams,
+  type SearchParamsState,
+} from '@/lib/search/search-url';
 
 const PAGE_SIZE = 24;
 
@@ -35,19 +47,29 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
 async function SearchResults({ state }: { state: SearchParamsState }) {
   const query = state.q!.trim();
   const page = pageNumber(state.page);
+  // The visitor's anonymous id: lets the API keep a staged rollout consistent
+  // between this page and the dropdown (which sends it through the proxy).
+  const guestId = await getGuestId().catch(() => null);
   const outcome = await searchApi
-    .search(query, {
-      sort: state.sort && SORT_VALUES.has(state.sort) ? (state.sort as SearchFilters['sort']) : 'relevance',
-      brand: state.brand || undefined,
-      category: state.category || undefined,
-      age: state.age || undefined,
-      minPrice: priceParam(state.minPrice),
-      maxPrice: priceParam(state.maxPrice),
-      inStock: state.inStock === '1' ? true : undefined,
-      exact: state.exact === '1' ? true : undefined,
-      limit: PAGE_SIZE,
-      page,
-    })
+    .search(
+      query,
+      {
+        sort:
+          state.sort && SORT_VALUES.has(state.sort)
+            ? (state.sort as SearchFilters['sort'])
+            : 'relevance',
+        brand: state.brand || undefined,
+        category: state.category || undefined,
+        age: state.age || undefined,
+        minPrice: priceParam(state.minPrice),
+        maxPrice: priceParam(state.maxPrice),
+        inStock: state.inStock === '1' ? true : undefined,
+        exact: state.exact === '1' ? true : undefined,
+        limit: PAGE_SIZE,
+        page,
+      },
+      { guestId },
+    )
     .then((res) => ({ ok: true as const, data: res.data }))
     .catch(() => ({ ok: false as const, data: null }));
 
@@ -110,8 +132,14 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
             <p className="text-mp-md text-mp-text-secondary">
               {results.total > 0 ? (
                 <>
-                  Showing <span className="font-semibold text-mp-text-primary">{from}–{to}</span> of{' '}
-                  <span className="font-semibold text-mp-text-primary">{results.total.toLocaleString('en-IN')}</span>
+                  Showing{' '}
+                  <span className="font-semibold text-mp-text-primary">
+                    {from}–{to}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-mp-text-primary">
+                    {results.total.toLocaleString('en-IN')}
+                  </span>
                 </>
               ) : (
                 'No products'
@@ -144,7 +172,12 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
               actionHref={buildSearchHref(state, { page: null })}
             />
           ) : (
-            <ZeroResultRecovery query={query} state={state} trending={results.trending} hasFilters={filtered} />
+            <ZeroResultRecovery
+              query={query}
+              state={state}
+              trending={results.trending}
+              hasFilters={filtered}
+            />
           )}
         </div>
       </div>
@@ -234,7 +267,10 @@ function ResultsSkeleton({ query }: { query: string }) {
       <div className="mt-6 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8">
         <div className="hidden space-y-3 lg:block">
           {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="h-5 animate-pulse rounded bg-mp-surface-muted motion-reduce:animate-none" />
+            <div
+              key={i}
+              className="h-5 animate-pulse rounded bg-mp-surface-muted motion-reduce:animate-none"
+            />
           ))}
         </div>
         <div className="space-y-4">
@@ -261,8 +297,12 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           </Suspense>
         ) : (
           <div className="space-y-2 py-10 text-center">
-            <h1 className="font-display text-2xl font-bold text-mp-text-primary">Search Khilona Junction</h1>
-            <p className="text-mp-text-secondary">Type a toy, character or age in the search box above.</p>
+            <h1 className="font-display text-2xl font-bold text-mp-text-primary">
+              Search Khilona Junction
+            </h1>
+            <p className="text-mp-text-secondary">
+              Type a toy, character or age in the search box above.
+            </p>
           </div>
         )}
       </div>

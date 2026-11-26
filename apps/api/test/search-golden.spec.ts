@@ -357,7 +357,6 @@ describe('golden set: working-list queries at the text layer (no engine)', () =>
 
   // The failures the owner measured on 25 Nov 2026. Each becomes a real
   // assertion in the step that fixes it.
-  it.todo('A2: गाड़ी keeps its vowel signs and is understood as car');
   it.todo('A3a: tedy ber is corrected to teddy bear');
   it.todo('A5a: ladko ke liye bandook drops the unknown word, not the product');
   it.todo('A4: bday return gift is read as an occasion with a price cap');

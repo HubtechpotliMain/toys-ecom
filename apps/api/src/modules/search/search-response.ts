@@ -18,6 +18,8 @@ export interface SearchOptions {
   guestId?: string;
   /** Never auto-apply a spelling correction ("Search instead for …"). */
   exact?: boolean;
+  /** Force the Hinglish pipeline on or off; unset = the SEARCH_HINGLISH_V2 rollout decides. */
+  hinglishV2?: boolean;
 }
 
 export function emptySearchResponse(query: string, trending: string[], engine: SearchEngineName) {
@@ -37,6 +39,7 @@ export function emptySearchResponse(query: string, trending: string[], engine: S
     pageSize: 0,
     totalPages: 0,
     correction: null as SearchCorrection | null,
+    understood: null as { from: string; as: string } | null,
     relaxed: false,
     related: [] as string[],
     intent: null,

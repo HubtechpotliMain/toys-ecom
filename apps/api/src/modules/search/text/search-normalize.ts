@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { foldDevanagariDigits } from './devanagari';
 
 /** Longest query the engine will see. Longer input is truncated, never rejected. */
 export const MAX_QUERY_LENGTH = 100;
@@ -16,23 +17,34 @@ export const MAX_QUERY_TOKENS = 10;
  * - Curly quotes/dashes become ASCII; punctuation that is meaningful in a
  *   product name (`:` in 1:24, `.`, `-`, `/`, `&`, `'`) survives, everything
  *   else becomes a space.
+ * - Combining marks (`\p{M}`) are part of the word in Indian scripts: the
+ *   vowel signs and nukta of गाड़ी are marks, and dropping them left "ग ड",
+ *   which matched nothing and hid every Hindi-script search from analytics.
+ *   Zero-width joiners carry no meaning for search and are removed;
+ *   Devanagari digits become ASCII so "५ साल" is an age like "5 saal".
  */
 export function normalizeQuery(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  const folded = raw
-    .normalize('NFKC')
+  const folded = foldDevanagariDigits(raw.normalize('NFKC'))
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—−]/g, '-')
     .replace(/\+/g, ' ')
-    // Control characters, then anything that is not a letter, number, or one
-    // of the few punctuation marks product names actually contain.
+    // A zero-width SPACE separates words; joiners and the BOM are invisible noise.
+    .replace(/​/g, ' ')
+    .replace(/[‌‍﻿]/g, '')
+    // A mark belongs to the letter before it. One with no letter to sit on
+    // (the variation selector of an emoji, a keycap, a stray accent) is noise.
+    .replace(/(^|[^\p{L}\p{M}])\p{M}+/gu, '$1')
+    // Control characters, then anything that is not a letter, a mark, a
+    // number, or one of the few punctuation marks product names contain.
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .replace(/[^\p{L}\p{N}\s:.\-/&'°×]/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s:.\-/&'°×]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const tokens = folded.split(' ').filter(Boolean).slice(0, MAX_QUERY_TOKENS);
-  return tokens.join(' ').slice(0, MAX_QUERY_LENGTH).trim();
+  // Cut by whole characters: slicing UTF-16 units can leave half of an emoji or an astral letter.
+  return Array.from(tokens.join(' ')).slice(0, MAX_QUERY_LENGTH).join('').trim();
 }
 
 /** Lower-cased, de-punctuated words of a normalised query. */
@@ -40,7 +52,7 @@ export function tokenize(query: string): string[] {
   return query
     .toLowerCase()
     .split(/[\s/&]+/)
-    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, ''))
     .filter(Boolean);
 }
 
@@ -62,7 +74,8 @@ export function isIdentifierLike(token: string): boolean {
 export function isJunkQuery(query: string): boolean {
   if (!query) return true;
   if (/[{}]/.test(query)) return true;
-  return query.replace(/[^\p{L}\p{N}]/gu, '').length < 2;
+  // Marks count: "का" is two keystrokes and a real word; a bare "क" is not a search.
+  return query.replace(/[^\p{L}\p{M}\p{N}]/gu, '').length < 2;
 }
 
 /**

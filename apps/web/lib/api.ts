@@ -145,9 +145,15 @@ export const catalogApi = {
 };
 
 export const searchApi = {
-  search: (q: string, filters?: SearchFilters) =>
+  /**
+   * `guestId`: pass it on a server render so the API can tell visitors apart
+   * (staged rollouts, and tying a search to a visit). Browser calls go through
+   * the proxy, which adds it itself.
+   */
+  search: (q: string, filters?: SearchFilters, opts?: { guestId?: string | null }) =>
     apiFetch<SearchResult>('/search', {
       params: { q, ...filters } as Record<string, string | number | boolean | undefined>,
+      guestId: opts?.guestId ?? undefined,
     }),
 
   /** Header dropdown. Not logged as a search; abortable. */

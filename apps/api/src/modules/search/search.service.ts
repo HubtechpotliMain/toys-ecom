@@ -12,6 +12,8 @@ import { ProductRetrievalService, type RetrievalResult, type SearchEngineName } 
 import { isMeaningfulBrand, SearchVocabularyService } from './engines/search-vocabulary.service';
 import { CxEventPublisher } from '../cx/events/cx-event.publisher';
 import { MetricsEngineService } from '../performance/engines/metrics-engine.service';
+import { flagEnabled } from '../../common/utils/feature-flags';
+import { rewriteHindiScript } from './text/hindi-lexicon';
 import { hashKey, isJunkQuery, normalizeQuery, tokenize } from './text/search-normalize';
 import { sanitizeFilters } from './text/search-filter';
 import { applyCorrection, planQuery, type QueryPlan } from './text/query-plan';
@@ -25,7 +27,7 @@ export const MAX_PAGE_SIZE = 48;
 /** Meilisearch `maxTotalHits` is 2000; pages past it would be empty anyway. */
 const MAX_OFFSET = 1950;
 /** Bump when the response shape changes so stale cached entries are not served. */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 
 @Injectable()
 export class SearchService implements OnModuleInit {
@@ -77,7 +79,17 @@ export class SearchService implements OnModuleInit {
       return emptySearchResponse(query, trending, this.gateway.enabled ? 'meilisearch' : 'database');
     }
 
-    if (isBlockedQuery(query)) {
+    // Staged rollout: stable per visitor; on outside production unless switched off.
+    const hinglishV2 = opts?.hinglishV2 ?? flagEnabled('SEARCH_HINGLISH_V2', opts?.guestId ?? opts?.userId);
+
+    // What the engine will actually be asked, once Hindi script is read into Latin letters.
+    const reading = hinglishV2 ? rewriteHindiScript(query).text : query;
+    if (reading !== query && isJunkQuery(reading)) {
+      // Signs with no sound ("ॐॐ") read as nothing: an empty search would return the whole catalogue.
+      return emptySearchResponse(query, await this.getTrendingQueries(6), this.gateway.enabled ? 'meilisearch' : 'database');
+    }
+
+    if (isBlockedQuery(query) || isBlockedQuery(reading)) {
       // Logged (a store owner should know people search for this), never matched.
       if (opts) this.track(query, 0, Date.now() - started, {}, null, opts);
       return emptySearchResponse(query, [], this.gateway.enabled ? 'meilisearch' : 'database');
@@ -86,7 +98,7 @@ export class SearchService implements OnModuleInit {
     let filters = sanitizeFilters(rawFilters);
     filters = await this.resolveAgeSlug(filters);
 
-    const cacheKey = hashKey([CACHE_VERSION, query, filters, pageSize, from, !!opts?.exact]);
+    const cacheKey = hashKey([CACHE_VERSION, query, filters, pageSize, from, !!opts?.exact, hinglishV2]);
     type Response = Awaited<ReturnType<SearchService['execute']>>;
     const cached = await this.cache.get<Response>('results', cacheKey).catch(() => null);
     if (cached) {
@@ -97,7 +109,7 @@ export class SearchService implements OnModuleInit {
       return { ...cached, latencyMs };
     }
 
-    const plan = planQuery(query, filters, await this.vocabulary.getCorrector().catch(() => null));
+    const plan = planQuery(query, filters, await this.vocabulary.getCorrector().catch(() => null), { hinglishV2 });
     const response = await this.execute(plan, pageSize, from, opts);
     const latencyMs = Date.now() - started;
     response.latencyMs = latencyMs;
@@ -134,7 +146,7 @@ export class SearchService implements OnModuleInit {
       // Confident typo: search what they meant, offer what they typed.
       result = await run(c.corrected!);
       if (result.total > 0) {
-        correction = { mode: 'auto', original: plan.query, corrected: applyCorrection(plan.query, c) };
+        correction = { mode: 'auto', original: plan.query, corrected: applyCorrection(plan.latin, c) };
         effectiveQuery = c.corrected!;
       } else {
         result = await run(plan.text);
@@ -146,10 +158,10 @@ export class SearchService implements OnModuleInit {
           // Not confident enough to swap the results — but tell them it exists.
           const alt = await run(c.corrected!);
           if (alt.total > 0) {
-            correction = { mode: 'suggest', original: plan.query, corrected: applyCorrection(plan.query, c), resultCount: alt.total };
+            correction = { mode: 'suggest', original: plan.query, corrected: applyCorrection(plan.latin, c), resultCount: alt.total };
           }
         } else if (c.confidence >= 0.5) {
-          correction = { mode: 'suggest', original: plan.query, corrected: applyCorrection(plan.query, c) };
+          correction = { mode: 'suggest', original: plan.query, corrected: applyCorrection(plan.latin, c) };
         }
       }
     }
@@ -158,7 +170,7 @@ export class SearchService implements OnModuleInit {
     // honest pointer to what it does carry — even when a few products match
     // the words incidentally ("hot rod … chrome wheels"). Otherwise, for
     // multi-word zero-result queries, a clearly labelled partial match.
-    const related = relatedSuggestionsFor(plan.text || plan.query);
+    const related = relatedSuggestionsFor(plan.text || plan.latin);
     let relaxed = false;
     if (result.total === 0 && !related.length && !correction && offset === 0 && tokenize(plan.text).length >= 2) {
       const partial = await run(plan.text, 'last');
@@ -173,7 +185,7 @@ export class SearchService implements OnModuleInit {
     const products = await this.hydrate(ids);
 
     const [entities, trending] = await Promise.all([
-      offset === 0 ? this.entitySearch(effectiveQuery || plan.query, result) : Promise.resolve(EMPTY_ENTITIES),
+      offset === 0 ? this.entitySearch(effectiveQuery || plan.latin, result) : Promise.resolve(EMPTY_ENTITIES),
       result.total === 0 ? this.getTrendingQueries(6) : Promise.resolve([] as string[]),
     ]);
 
@@ -191,6 +203,7 @@ export class SearchService implements OnModuleInit {
       pageSize: limit,
       totalPages: Math.ceil(result.total / limit),
       correction,
+      understood: plan.understood,
       relaxed,
       related,
       intent: plan.intent
