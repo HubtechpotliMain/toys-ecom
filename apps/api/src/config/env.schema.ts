@@ -130,6 +130,10 @@ export const envSchema = z.object({
   AI_CLAUDE_AUTO_DRAFT: z.string().optional(),
   /** Most products auto-drafted per day, whatever the budget. */
   AI_CLAUDE_AUTO_DRAFT_DAILY_LIMIT: z.coerce.number().int().min(0).max(500).default(25),
+  /** Email registered buyers a review request after delivery. Off unless set to true. */
+  REVIEW_REQUESTS_ENABLED: z.string().optional(),
+  /** Days after delivery before the request is sent. */
+  REVIEW_REQUEST_DELAY_DAYS: z.coerce.number().int().min(1).max(30).default(3),
   /** none|low|medium|high|xhigh|max — only sent to non-legacy OpenAI models. */
   OPENAI_REASONING_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('none'),
   AI_ALLOW_STUB: z.string().optional(),

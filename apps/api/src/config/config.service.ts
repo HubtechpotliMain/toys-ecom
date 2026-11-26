@@ -346,6 +346,15 @@ export class AppConfigService {
     };
   }
 
+  /** Post-delivery review request emails (see ReviewRequestService). */
+  get reviewRequests() {
+    const raw = String(this.config.get('REVIEW_REQUESTS_ENABLED', { infer: true }) ?? '').trim().toLowerCase();
+    return {
+      enabled: raw === 'true' || raw === '1',
+      delayDays: this.config.get('REVIEW_REQUEST_DELAY_DAYS', { infer: true }) ?? 3,
+    };
+  }
+
   get openai() {
     return {
       apiKey: this.config.get('OPENAI_API_KEY', { infer: true }),

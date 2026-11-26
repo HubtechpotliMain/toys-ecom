@@ -7,6 +7,7 @@ import { OrderNotificationService } from './order-notification.service';
 import { EmailQueueProcessorService } from './email-queue-processor.service';
 import { DeviceTokensService } from './device-tokens.service';
 import { PushSenderService } from './push-sender.service';
+import { ReviewRequestService } from './review-request.service';
 import { OrdersModule } from '../orders/orders.module';
 import { AppConfigModule } from '../../config/config.module';
 
@@ -21,6 +22,7 @@ import { AppConfigModule } from '../../config/config.module';
     EmailQueueProcessorService,
     DeviceTokensService,
     PushSenderService,
+    ReviewRequestService,
   ],
   exports: [
     NotificationsService,
