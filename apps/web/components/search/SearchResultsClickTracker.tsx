@@ -50,6 +50,7 @@ export function CorrectionLink({ href, query, corrected, children }: { href: str
       href={href}
       onClick={() => void searchApi.event({ type: 'correction_accepted', query, suggestionType: 'correction', surface: 'results' })}
       data-corrected={corrected}
+      data-recovery="did_you_mean"
       className="font-semibold text-joy-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 rounded-sm"
     >
       {children}

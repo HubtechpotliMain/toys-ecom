@@ -19,9 +19,10 @@ export const MOBILE_PLATFORM_ICONS: Record<string, LucideIcon> = {
 };
 
 export const GIFT_STATION_LINKS = [
-  { label: 'Birthday Gifts', href: '/collections/gift-ideas' },
-  { label: 'Return Gifts', href: '/products?category=return-gifts' },
-  { label: 'Festival Gifts', href: '/collections/festive-gifts' },
+  // Was: an empty collection, an ignored filter (the whole catalogue) and a 404.
+  { label: 'Birthday Gifts', href: '/explore/occasion/birthday-gifts' },
+  { label: 'Return Gifts', href: '/explore/occasion/return-gifts' },
+  { label: 'Gift Finder', href: '/explore/gift-finder' },
 ] as const;
 
 export const STATION_SERVICES = [

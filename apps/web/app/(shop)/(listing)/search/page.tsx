@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { ShopContainer } from '@/components/layout/ShopContainer';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { discoveryApi, searchApi } from '@/lib/api';
+import { searchApi } from '@/lib/api';
 import { getGuestId } from '@/lib/auth-server';
 import { ProductListing } from '@/components/products/ProductListing';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
@@ -20,7 +19,8 @@ import {
 import { SearchFilterSidebar } from '@/components/search/SearchFilterSidebar';
 import { SearchMobileControls } from '@/components/search/SearchMobileControls';
 import { SearchResultsHeading, SearchSortSelect } from '@/components/search/SearchToolbarClient';
-import { AGE_BANDS } from '@/lib/navigation';
+import { ZeroResultRecovery } from '@/components/search/ZeroResultRecovery';
+import { RecoveryClickTracker } from '@/components/search/RecoveryClickTracker';
 import { searchMeta } from '@/lib/seo-engine';
 import type { SearchFilters, SearchResult } from '@/lib/api-types';
 import { SORT_VALUES, activeFilterCount } from '@/lib/search/search-filters';
@@ -119,7 +119,14 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
       </header>
 
       <div className="mt-3">
-        <SearchNotices results={results} state={state} />
+        {results.total === 0 ? (
+          // On a dead end, "did you mean" and "you might like" are ways out: count them as such.
+          <RecoveryClickTracker searchId={results.searchId}>
+            <SearchNotices results={results} state={state} />
+          </RecoveryClickTracker>
+        ) : (
+          <SearchNotices results={results} state={state} />
+        )}
       </div>
 
       <div className="mt-4 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8">
@@ -175,86 +182,11 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
               actionHref={buildSearchHref(state, { page: null })}
             />
           ) : (
-            <ZeroResultRecovery
-              query={query}
-              state={state}
-              trending={results.trending}
-              hasFilters={filtered}
-            />
+            <ZeroResultRecovery query={query} state={state} results={results} hasFilters={filtered} />
           )}
         </div>
       </div>
     </>
-  );
-}
-
-async function ZeroResultRecovery({
-  query,
-  state,
-  trending,
-  hasFilters,
-}: {
-  query: string;
-  state: SearchParamsState;
-  trending?: string[];
-  hasFilters: boolean;
-}) {
-  const navRes = hasFilters ? null : await discoveryApi.getNav().catch(() => null);
-  const interests = navRes?.data?.interest?.slice(0, 6) ?? [];
-  const chip =
-    'inline-flex min-h-10 items-center rounded-full border border-mp-border px-4 text-mp-md hover:bg-mp-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mp-brand-primary';
-
-  return (
-    <div className="space-y-8">
-      <EmptyState
-        title={hasFilters ? 'No products match these filters' : `No results for “${query}”`}
-        description={
-          hasFilters
-            ? 'Try removing a filter to see more products.'
-            : 'Check the spelling, try a shorter or more general word, or explore below.'
-        }
-        actionLabel={hasFilters ? 'Clear filters' : 'Browse all categories'}
-        actionHref={hasFilters ? buildSearchHref({ q: state.q, sort: state.sort }) : '/categories'}
-      />
-      {!hasFilters ? (
-        <>
-          <section>
-            <h2 className="mb-3 text-mp-lg font-semibold">Shop by age</h2>
-            <div className="flex flex-wrap gap-2">
-              {AGE_BANDS.map((age) => (
-                <Link key={age.href} href={age.href} className={chip}>
-                  {age.emoji} {age.label}
-                </Link>
-              ))}
-            </div>
-          </section>
-          {interests.length > 0 ? (
-            <section>
-              <h2 className="mb-3 text-mp-lg font-semibold">Popular interests</h2>
-              <div className="flex flex-wrap gap-2">
-                {interests.map((item) => (
-                  <Link key={item.id} href={`/explore/interest/${item.slug}`} className={chip}>
-                    {item.emoji} {item.name}
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {(trending?.length ?? 0) > 0 ? (
-            <section>
-              <h2 className="mb-3 text-mp-lg font-semibold">Popular searches</h2>
-              <div className="flex flex-wrap gap-2">
-                {trending!.map((t) => (
-                  <Link key={t} href={buildSearchHref({}, { q: t })} className={chip}>
-                    {t}
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </>
-      ) : null}
-    </div>
   );
 }
 

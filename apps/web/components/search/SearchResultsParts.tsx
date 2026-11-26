@@ -77,7 +77,7 @@ export function SearchNotices({ results, state }: { results: SearchResult; state
       <p key="related" className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">We don&rsquo;t stock &ldquo;{results.query}&rdquo;. You might like:</span>
         {results.related.map((r) => (
-          <Link key={r} href={buildSearchHref({}, { q: r })} className={cn(chip, 'border-joy-200 bg-joy-50 text-joy-800 hover:bg-joy-100')}>
+          <Link key={r} href={buildSearchHref({}, { q: r })} data-recovery="related" className={cn(chip, 'border-joy-200 bg-joy-50 text-joy-800 hover:bg-joy-100')}>
             {r}
           </Link>
         ))}

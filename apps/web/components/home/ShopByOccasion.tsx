@@ -1,10 +1,14 @@
 import Link from 'next/link';
 import { SectionHeader } from '@repo/ui/patterns/section-header';
 
+// Birthday, Return Gifts and Festivals pointed at collections that do not
+// exist (404). The first two now lead to the occasion pages that do; there
+// is no festival page yet, so that tile opens the gift finder until one is
+// created (owner decision D7).
 const OCCASIONS = [
-  { label: 'Birthday', href: '/collections/birthday-gifts', emoji: '🎂', sub: 'Make it special' },
-  { label: 'Return Gifts', href: '/collections/return-gifts', emoji: '🎁', sub: 'Under budget' },
-  { label: 'Festivals', href: '/collections/festival-gifts', emoji: '✨', sub: 'Celebrate joy' },
+  { label: 'Birthday', href: '/explore/occasion/birthday-gifts', emoji: '🎂', sub: 'Make it special' },
+  { label: 'Return Gifts', href: '/explore/occasion/return-gifts', emoji: '🎁', sub: 'Under budget' },
+  { label: 'Festivals', href: '/explore/gift-finder', emoji: '✨', sub: 'Celebrate joy' },
   { label: 'Learning', href: '/collections/educational-toys', emoji: '📚', sub: 'Grow & discover' },
   { label: 'Outdoor Play', href: '/collections/outdoor-toys', emoji: '☀️', sub: 'Active fun' },
   { label: 'Indoor Play', href: '/collections/indoor-toys', emoji: '🏠', sub: 'Rainy day fun' },

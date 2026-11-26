@@ -342,6 +342,7 @@ export interface SearchResult {
   relaxedBy?: 'words' | 'filters' | null;
   /** The store does not carry what was searched for; closest things it does carry. */
   related?: string[];
+  browseCategories?: Array<{ slug: string; name: string; href: string; count: number }>; // zero results only: biggest categories, real counts
   /** Price / age read out of the query ("under 500", "for 5 year old"). */
   intent?: { labels: string[]; minPrice?: number; maxPrice?: number } | null;
   engine?: 'meilisearch' | 'database';
@@ -466,8 +467,7 @@ export interface DiscoveryLandingPayload {
 
 export interface BrandDetail extends Brand {
   products: SearchView[];
-  /** All of the brand's products, not just the first page. Absent on an older API. */
-  productCount?: number;
+  productCount?: number; // all of the brand's products, not just the first page; absent on an older API
 }
 
 export type {
