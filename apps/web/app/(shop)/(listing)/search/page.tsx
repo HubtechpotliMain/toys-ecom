@@ -3,13 +3,12 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { searchApi } from '@/lib/api';
 import { getGuestId } from '@/lib/auth-server';
-import { ProductListing } from '@/components/products/ProductListing';
 import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SearchTracker } from '@/components/analytics/SearchTracker';
 import { SearchViewBeacon } from '@/components/analytics/FirstPartyBeacons';
-import { SearchResultsClickTracker } from '@/components/search/SearchResultsClickTracker';
+import { SearchResultsList } from '@/components/search/SearchResultsList';
 import {
   ActiveFilterChips,
   SearchNotices,
@@ -51,26 +50,19 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
   // The visitor's anonymous id: lets the API keep a staged rollout consistent
   // between this page and the dropdown (which sends it through the proxy).
   const guestId = await getGuestId().catch(() => null);
+  // Everything but the page: later batches of the same search re-send exactly this.
+  const filters = {
+    sort: state.sort && SORT_VALUES.has(state.sort) ? (state.sort as SearchFilters['sort']) : 'relevance',
+    brand: state.brand || undefined,
+    category: state.category || undefined,
+    age: state.age || undefined,
+    minPrice: priceParam(state.minPrice),
+    maxPrice: priceParam(state.maxPrice),
+    inStock: state.inStock === '1' ? true : undefined,
+    exact: state.exact === '1' ? true : undefined,
+  } satisfies SearchFilters;
   const outcome = await searchApi
-    .search(
-      query,
-      {
-        sort:
-          state.sort && SORT_VALUES.has(state.sort)
-            ? (state.sort as SearchFilters['sort'])
-            : 'relevance',
-        brand: state.brand || undefined,
-        category: state.category || undefined,
-        age: state.age || undefined,
-        minPrice: priceParam(state.minPrice),
-        maxPrice: priceParam(state.maxPrice),
-        inStock: state.inStock === '1' ? true : undefined,
-        exact: state.exact === '1' ? true : undefined,
-        limit: PAGE_SIZE,
-        page,
-      },
-      { guestId },
-    )
+    .search(query, { ...filters, limit: PAGE_SIZE, page }, { guestId })
     .then((res) => ({ ok: true as const, data: res.data }))
     .catch(() => ({ ok: false as const, data: null }));
 
@@ -164,15 +156,18 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
 
           {results.products.length > 0 ? (
             <section aria-label={`Products for ${shownQuery}`} className="space-y-6">
-              <SearchResultsClickTracker
-                query={shownQuery}
-                offset={offset}
+              <SearchResultsList
+                products={results.products}
+                page={page}
+                limit={PAGE_SIZE}
+                total={results.total}
+                query={query}
+                shownQuery={shownQuery}
+                filters={filters}
+                searchParams={state as Record<string, string | undefined>}
                 searchId={results.searchId}
-                products={results.products.map((p) => ({ id: p.id, slug: p.slug }))}
-              >
-                <ProductListing products={results.products} columns="with-sidebar" />
-              </SearchResultsClickTracker>
-              <SearchPagination page={page} totalPages={totalPages} state={state} />
+                pagination={<SearchPagination page={page} totalPages={totalPages} state={state} />}
+              />
             </section>
           ) : page > 1 && results.total > 0 ? (
             <EmptyState

@@ -57,6 +57,30 @@ export function SearchNotices({ results, state }: { results: SearchResult; state
       </p>,
     );
   }
+  // An age or a budget read out of the words ("doll under 500") is a guess at
+  // what was meant: say what was read, and give one tap to search the product
+  // word without it.
+  const read = results.intent?.labels ?? [];
+  const plain = results.effectiveQuery?.trim();
+  if (read.length && plain && !results.relaxed && plain.toLowerCase() !== results.query.trim().toLowerCase()) {
+    notes.push(
+      <p key="intent" className="flex flex-wrap items-center gap-2">
+        <span className="text-muted-foreground">We read this as:</span>
+        {read.map((label) => (
+          <span key={label} className={cn(chip, 'border-mp-border bg-mp-surface-muted font-medium text-mp-text-primary')}>
+            {label}
+          </span>
+        ))}
+        <Link
+          href={buildSearchHref({}, { q: plain })}
+          className="inline-flex min-h-9 items-center gap-1 font-semibold text-joy-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-joy-500 rounded-sm"
+        >
+          Search “{plain}” without these
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+      </p>,
+    );
+  }
   if (results.relaxed) {
     const fit = results.intent?.labels?.length ? results.intent.labels.join(', ') : null;
     notes.push(

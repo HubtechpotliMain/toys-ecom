@@ -12,8 +12,13 @@ interface Options {
   batches: BatchMark[];
   /** 1-based position of `items[0]` in the whole listing. */
   firstPosition: number;
-  /** Which list this is: a category slug, or a rail name. */
-  listId: string;
+  /** Which list this is: a category slug, or a rail name. Not used for search results. */
+  listId?: string;
+  /** Where the list is. Search results carry the search's id instead of a list id. */
+  surface?: 'plp' | 'search';
+  searchId?: string;
+  /** Called with the product and its position in the whole list when one is opened. */
+  onItemClick?: (product: SearchView, position: number) => void;
   total: number;
   /** When given, the address bar follows the batch being looked at (`?page=N`). */
   hrefForPage?: (page: number) => string;
@@ -35,9 +40,20 @@ const MAX_IDS = 48;
  *
  * One observer, watching only the first card of each batch.
  */
-export function useListTracking({ wrap, items, batches, firstPosition, listId, total, hrefForPage }: Options) {
-  const state = useRef({ items, batches, firstPosition, listId, total, hrefForPage });
-  state.current = { items, batches, firstPosition, listId, total, hrefForPage };
+export function useListTracking({
+  wrap,
+  items,
+  batches,
+  firstPosition,
+  listId,
+  total,
+  hrefForPage,
+  surface = 'plp',
+  searchId,
+  onItemClick,
+}: Options) {
+  const state = useRef({ items, batches, firstPosition, listId, total, hrefForPage, surface, searchId, onItemClick });
+  state.current = { items, batches, firstPosition, listId, total, hrefForPage, surface, searchId, onItemClick };
   const reported = useRef(new Set<number>());
 
   useEffect(() => {
@@ -56,8 +72,9 @@ export function useListTracking({ wrap, items, batches, firstPosition, listId, t
       const next = sorted.find((b) => b.index > mark.index);
       const batch = now.items.slice(mark.index, next ? next.index : now.items.length);
       trackFirstParty('list.impression', {
-        surface: 'plp',
+        surface: now.surface,
         listId: now.listId,
+        searchId: now.searchId,
         page: mark.page,
         position: now.firstPosition + mark.index,
         count: batch.length,
@@ -137,6 +154,14 @@ export function useListTracking({ wrap, items, batches, firstPosition, listId, t
     const now = state.current;
     const index = now.items.findIndex((p) => p.slug === slug);
     if (index < 0) return;
-    trackFirstParty('list.click', { surface: 'plp', listId: now.listId, productId: now.items[index]!.id, position: now.firstPosition + index });
+    const position = now.firstPosition + index;
+    trackFirstParty('list.click', {
+      surface: now.surface,
+      listId: now.listId,
+      searchId: now.searchId,
+      productId: now.items[index]!.id,
+      position,
+    });
+    now.onItemClick?.(now.items[index]!, position);
   }, []);
 }

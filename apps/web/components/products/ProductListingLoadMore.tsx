@@ -43,6 +43,19 @@ interface ProductListingLoadMoreProps {
   listId?: string;
   /** Passed to the grid: `roomy` on the age and interest pages. */
   gap?: 'default' | 'roomy';
+  /** Passed to the grid: the search page shares its row with a filter column. */
+  columns?: 'default' | 'with-sidebar';
+  /**
+   * What the list does while continuous loading is off. `load-more` (the
+   * listings): two automatic batches, then a "Load more" link. `none` (search
+   * results): nothing; the page keeps its own numbered pagination.
+   */
+  classic?: 'load-more' | 'none';
+  /** Search results: events carry the search's id (never its words) instead of a list id. */
+  surface?: 'plp' | 'search';
+  searchId?: string;
+  /** Called when a product in the list is opened, with its position in the whole list. */
+  onItemClick?: (product: SearchView, position: number) => void;
 }
 
 /** Classic mode: start the next batch when the button is within 600px of the screen. */
@@ -97,10 +110,16 @@ function LoadMoreInner({
   paged = true,
   listId: listIdProp,
   gap,
+  columns,
+  classic = 'load-more',
+  surface = 'plp',
+  searchId,
+  onItemClick,
   continuous,
 }: ProductListingLoadMoreProps & { continuous: boolean }) {
-  // A page with no `?page=N` loads nothing more until continuous loading is on.
-  const active = paged || continuous;
+  // A page with no `?page=N`, and one that keeps its own pagination, load
+  // nothing more until continuous loading is on.
+  const active = (paged && classic === 'load-more') || continuous;
   const preferred = useProductView().view;
   // Only the paged listings have the grid/list switch on the page.
   const view = paged ? preferred : 'grid';
@@ -126,13 +145,17 @@ function LoadMoreInner({
 
   // Declared before the load trigger below so its observer is created first.
   const hrefForPage = useCallback((p: number) => buildPageHref(searchParams, p, pathname), [searchParams, pathname]);
-  const listId = (listIdProp ?? (source.kind === 'category' ? source.slug : 'all-products')).toLowerCase();
+  const listId =
+    surface === 'search' ? undefined : (listIdProp ?? (source.kind === 'category' ? source.slug : 'all-products')).toLowerCase();
   const onListClick = useListTracking({
     wrap: gridWrap,
     items,
     batches,
     firstPosition: (startPage - 1) * limit + 1,
     listId,
+    surface,
+    searchId,
+    onItemClick,
     total,
     // Keep the address bar on the batch being looked at, so a shared or
     // reloaded link opens near the same products. Only when continuous: the
@@ -180,7 +203,7 @@ function LoadMoreInner({
 
   return (
     <>
-      {paged && startPage > 1 ? (
+      {active && paged && startPage > 1 ? (
         <div className={styles.prev}>
           <a href={buildPageHref(searchParams, startPage - 1, pathname)} rel="prev" className={styles.button}>
             View previous products
@@ -197,7 +220,7 @@ function LoadMoreInner({
 
       {/* Delegated click listener for analytics only; the links inside are the interactive elements. */}
       <div ref={gridWrap} onClick={onListClick} onAuxClick={onListClick}>
-        <ProductGrid products={items} variant={variant} layout={view} gap={gap} pendingCount={pendingCount} />
+        <ProductGrid products={items} variant={variant} layout={view} gap={gap} columns={columns} pendingCount={pendingCount} />
       </div>
 
       {active && totalPages > 1 ? (

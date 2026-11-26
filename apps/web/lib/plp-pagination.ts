@@ -1,12 +1,17 @@
 import type { SearchView } from '@repo/types';
-import { catalogApi, discoveryApi } from '@/lib/api';
+import { catalogApi, discoveryApi, searchApi } from '@/lib/api';
 
 /** Where a progressively-loaded product listing gets its next batches from. */
 export type ListingSource =
   | { kind: 'category'; slug: string }
   | { kind: 'products' }
   /** An age, interest, occasion or budget page (`/explore/:type/:slug`). */
-  | { kind: 'discovery'; type: string; slug: string };
+  | { kind: 'discovery'; type: string; slug: string }
+  /**
+   * Search results for `q`. Only the first page of a search is logged as a
+   * search (the API logs at offset 0), so later batches never count twice.
+   */
+  | { kind: 'search'; q: string };
 
 /** Serialisable query for a listing — everything except `page`/`limit`. */
 export type ListingFilters = Record<string, string | number | boolean | undefined>;
@@ -55,6 +60,11 @@ export async function fetchListingBatch(
     if (!data) throw new Error('Empty category response');
     const items = Array.isArray(data.products) ? data.products : [];
     return { items, total: data.meta?.total ?? items.length };
+  }
+  if (source.kind === 'search') {
+    const res = await searchApi.search(source.q, { ...filters, page, limit } as never);
+    const items = res.data?.products ?? [];
+    return { items, total: res.data?.total ?? items.length };
   }
   if (source.kind === 'discovery') {
     const res = await discoveryApi.getProducts(source.type, source.slug, { ...filters, page, limit } as never);
