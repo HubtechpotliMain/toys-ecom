@@ -32,8 +32,12 @@ const DEFAULT_OG_IMAGE = `${SITE_URL}${BRAND_LOGO_PATHS.ogImage}`;
 
 /** Google truncates titles around this pixel-equivalent character count. */
 export const MAX_TITLE_LENGTH = 60;
-/** Longest title with the brand suffix before the suffix is dropped (matches scripts/seo-validate.mjs). */
-export const MAX_BRANDED_TITLE_LENGTH = 65;
+/**
+ * Longest title WITH the brand suffix. Above this the suffix is dropped first;
+ * only then is the remaining text shortened, at a word boundary. Was 65 until
+ * Nov 2026; the SEO brief sets 60 so the whole title shows in mobile results.
+ */
+export const MAX_BRANDED_TITLE_LENGTH = MAX_TITLE_LENGTH;
 export const MAX_DESCRIPTION_LENGTH = 160;
 
 /**
@@ -100,6 +104,13 @@ export interface SeoContext {
    * NOINDEX_CAPABLE; ignored (and therefore harmless) everywhere else.
    */
   indexable?: boolean;
+  /**
+   * True when this response is a sort/filter/price view of a listing. Such a
+   * view is served `noindex,follow` on ANY page type: the listing's own clean
+   * URL stays indexable (a category can still never be noindexed), but its
+   * parameter variants never compete with it. Pagination is not a facet.
+   */
+  facetView?: boolean;
   /** Extra OpenGraph fields */
   og?: {
     title?: string | null;
@@ -265,15 +276,58 @@ function countClause(count: number | null | undefined): string {
  * pair this with `title: { absolute: ... }` so the root layout's
  * `%s | Khilona Junction` template never re-applies.
  */
-function normalizeSiteTitle(rawTitle: string): string {
+/** " | Khilona Junction", " - Khilona Junction", " – Khilona Junction Blog" at the end of a title. */
+const BRAND_SUFFIX_RE = new RegExp(`\\s*[|\\-–—:]\\s*${SITE_NAME}(\\s+Blog)?\\s*$`, 'i');
+/** Words and marks a shortened title must not end on. */
+const DANGLING_TAIL_RE = /(\s+(and|or|for|with|of|the|a|an|in|on|to|by|from|at|&|\+|\||-|–|—))+$/i;
+
+/**
+ * Shortens text to at most `max` characters at a word boundary — never
+ * mid-word, never ending on a connector ("… for", "… &", "… –").
+ */
+export function truncateAtWord(text: string, max = MAX_TITLE_LENGTH): string {
+  const clean = cleanName(text);
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const head = lastSpace > 0 ? cut.slice(0, lastSpace) : clean.slice(0, max);
+  return head
+    .replace(DANGLING_TAIL_RE, '')
+    .replace(/[\s,;:|\-–—&+(]+$/, '')
+    .trim();
+}
+
+/**
+ * Puts " – Page N" before the brand suffix rather than after it:
+ * "RC Toys | Khilona Junction" → "RC Toys – Page 2 | Khilona Junction".
+ */
+export function withPageSuffix(title: string, page: number): string {
+  if (page <= 1) return title;
+  const suffix = ` – Page ${page}`;
+  const match = BRAND_SUFFIX_RE.exec(title);
+  if (!match) return `${title}${suffix}`;
+  return `${title.slice(0, match.index)}${suffix}${title.slice(match.index)}`;
+}
+
+/**
+ * The final title rule, applied to every page by buildMetadata():
+ *  1. Add " | Khilona Junction" when the result fits MAX_BRANDED_TITLE_LENGTH.
+ *  2. Too long with the suffix → drop the suffix, keep the specific part
+ *     (a stored title that already carries the suffix loses it the same way).
+ *  3. Still too long → shorten at a word boundary, never mid-word.
+ * A title that LEADS with the brand (the homepage) is left as written.
+ */
+export function normalizeSiteTitle(rawTitle: string): string {
   const trimmed = cleanName(rawTitle);
   if (!trimmed) return SITE_NAME;
-  if (trimmed.toLowerCase().includes(SITE_NAME.toLowerCase())) return trimmed;
-  const branded = `${trimmed} | ${SITE_NAME}`;
-  // 63 of 124 audited live pages exceeded 65 chars because the brand suffix was
-  // always appended to an already 50-60 char title. Drop the suffix instead of
-  // letting Google truncate (or rewrite) the product-specific part.
-  return branded.length > MAX_BRANDED_TITLE_LENGTH ? trimmed : branded;
+  const mentionsBrand = (t: string) => t.toLowerCase().includes(SITE_NAME.toLowerCase());
+  if (trimmed.length <= MAX_BRANDED_TITLE_LENGTH && mentionsBrand(trimmed)) return trimmed;
+  const unbranded = cleanName(trimmed.replace(BRAND_SUFFIX_RE, '')) || SITE_NAME;
+  if (!mentionsBrand(unbranded)) {
+    const branded = `${unbranded} | ${SITE_NAME}`;
+    if (branded.length <= MAX_BRANDED_TITLE_LENGTH) return branded;
+  }
+  return truncateAtWord(unbranded, MAX_TITLE_LENGTH);
 }
 
 /** Trims a description at a word boundary so it never ends mid-word. */
@@ -386,6 +440,7 @@ export function buildMetadata(
       : 'summary_large_image';
 
   const noindex =
+    ctx.facetView === true ||
     ALWAYS_NOINDEX.has(ctx.pageType) ||
     (ctx.indexable === false && NOINDEX_CAPABLE.has(ctx.pageType));
 
@@ -531,7 +586,8 @@ export function categoryMeta(category: {
   const page = category.page ?? 1;
   const canonicalPath =
     page > 1 && !category.hasFacetFilter ? `${basePath}?page=${page}` : basePath;
-  const pageSuffix = page > 1 && !category.hasFacetFilter ? ` – Page ${page}` : '';
+  const titlePage = page > 1 && !category.hasFacetFilter ? page : 1;
+  const facetView = category.hasFacetFilter === true;
   const categoryName = cleanName(category.name);
 
   if (sub) {
@@ -539,13 +595,14 @@ export function categoryMeta(category: {
     return buildMetadata(
       {
         pageType: 'subcategory',
-        title: pageSuffix ? `${subName} – Buy Online | ${categoryName}${pageSuffix}` : null,
+        title: titlePage > 1 ? `${subName} – ${categoryName} – Page ${titlePage}` : null,
         description: cleanName(sub.description) || null,
         canonicalPath,
         ogImageUrl: category.imageUrl,
         // 79 subcategories exist for 145 products (Sept 2026): most are empty.
         // An empty subcategory is noindex,follow until products land in it.
         indexable: !isThinListing(category.productCount),
+        facetView,
       },
       {
         name: subName,
@@ -560,13 +617,14 @@ export function categoryMeta(category: {
     {
       pageType: 'category',
       title: category.metaTitle
-        ? `${cleanName(category.metaTitle)}${pageSuffix}`
-        : pageSuffix
-          ? `Buy ${toyPhrase(categoryName)} Online in India${pageSuffix}`
+        ? withPageSuffix(cleanName(category.metaTitle), titlePage)
+        : titlePage > 1
+          ? `Buy ${toyPhrase(categoryName)} Online in India – Page ${titlePage}`
           : null,
       description: category.metaDescription ?? category.description,
       canonicalPath,
       ogImageUrl: category.imageUrl,
+      facetView,
     },
     {
       name: categoryName,
@@ -719,9 +777,10 @@ export function exploreTitle(type: string, rawName: string): string {
     case 'age':
       return `Toys for ${name} – Buy Online in India`;
     case 'budget':
-      return /^under/i.test(name) ? `Toys ${name} – Best Kids Toys ${name}` : `Toys Priced ${name} – Kids Toys by Budget`;
+      // Sized so " | Khilona Junction" still fits in 60 characters.
+      return /^under/i.test(name) ? `Toys ${name} for Kids – Gift Ideas` : `Kids Toys ${name} – Shop by Budget`;
     case 'occasion':
-      return `${name} for Kids – Toys & Gift Ideas Online`;
+      return `${name} for Kids – Gift Ideas Online`;
     case 'trending':
       return `${name} – Trending Toys for Kids in India`;
     case 'interest':

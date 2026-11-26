@@ -172,12 +172,12 @@ describe('exploreMeta', () => {
 
   it('uses intent-matched templates per dimension type', () => {
     expect(exploreTitle('age', '3–5 Years')).toBe('Toys for 3–5 Years – Buy Online in India');
-    expect(exploreTitle('budget', 'Under ₹299')).toBe('Toys Under ₹299 – Best Kids Toys Under ₹299');
-    expect(exploreTitle('occasion', 'Birthday Gifts')).toBe('Birthday Gifts for Kids – Toys & Gift Ideas Online');
+    expect(exploreTitle('budget', 'Under ₹299')).toBe('Toys Under ₹299 for Kids – Gift Ideas');
+    expect(exploreTitle('occasion', 'Birthday Gifts')).toBe('Birthday Gifts for Kids – Gift Ideas Online');
     expect(exploreTitle('interest', 'Building Blocks')).toBe('Building Blocks for Kids – Buy Online in India');
 
     const meta = exploreMeta({ name: 'Under ₹299', slug: 'under-299', type: 'budget', title: 'Under ₹299 | Khilona Junction', productCount: 47 });
-    expect(titleOf(meta)).toBe('Toys Under ₹299 – Best Kids Toys Under ₹299 | Khilona Junction');
+    expect(titleOf(meta)).toBe('Toys Under ₹299 for Kids – Gift Ideas | Khilona Junction');
     expect(robotsOf(meta).index).toBe(true);
 
     const empty = exploreMeta({ name: 'STEM & Science', slug: 'stem', type: 'interest', productCount: 0 });
