@@ -247,6 +247,8 @@
      shopper ended up 4,100 px lower, on placeholders, with the new products
      above them). */
   overflow-anchor: none;
+  /* Its rows ask how wide the placeholder itself is (see .skeletonTitleLine). */
+  container-type: inline-size;
 }
 
 /*
@@ -255,18 +257,43 @@
  * default is 360px; the real catalog tile measured 298px on a phone (two
  * columns) and 420px on desktop (26 Nov 2026). The 62px error per row is what
  * put a restored list 2,479px away from the product the shopper left.
+ *
+ * Measured again with the age / stars row every card has had since, at 18
+ * widths from 320 to 1920px (26 Nov 2026). The median card is:
+ *   two columns      half the screen + 122px (317px at 390, 328px at 412),
+ *                    20px more under 384px, where most prices wrap;
+ *   three columns    395 to 437px (501px on a category page at 1023px);
+ *   four columns     386px at 1024, 417 to 439px at 1280 and 1366, 441 to
+ *                    443px from 1536 up.
+ * `auto` means the browser uses the real height once it has rendered the
+ * card; these are only its first guess.
  */
 .cardCatalog:global(.cv-auto-card) {
-  contain-intrinsic-size: auto 300px;
+  contain-intrinsic-size: auto calc(50vw + 142px);
+}
+@media (min-width: 384px) {
+  .cardCatalog:global(.cv-auto-card) {
+    contain-intrinsic-size: auto calc(50vw + 122px);
+  }
 }
 @media (min-width: 640px) {
   .cardCatalog:global(.cv-auto-card) {
-    contain-intrinsic-size: auto 380px;
+    contain-intrinsic-size: auto 425px;
   }
 }
 @media (min-width: 1024px) {
   .cardCatalog:global(.cv-auto-card) {
-    contain-intrinsic-size: auto 420px;
+    contain-intrinsic-size: auto 390px;
+  }
+}
+@media (min-width: 1280px) {
+  .cardCatalog:global(.cv-auto-card) {
+    contain-intrinsic-size: auto 428px;
+  }
+}
+@media (min-width: 1536px) {
+  .cardCatalog:global(.cv-auto-card) {
+    contain-intrinsic-size: auto 442px;
   }
 }
 
@@ -295,6 +322,52 @@
 
 .skeletonLine {
   border-radius: 4px;
+}
+
+/*
+ * A row of the real card holding a blank (see ProductCardSkeleton): the
+ * card's own class gives the row its height, so a placeholder is as tall as
+ * a product at every screen width. This only hides the blank and trims the
+ * painted bar by a pixel top and bottom, so two rows read as two bars.
+ * clip-path changes what is painted, never the layout.
+ */
+.skeletonRow {
+  color: transparent;
+  user-select: none;
+  clip-path: inset(1px 0 round 3px);
+}
+
+.skeletonTitleLine {
+  display: block;
+}
+
+/*
+ * How many lines a product name takes depends on how wide the CARD is, not
+ * the screen: the same 230px card is in the three-column grid at 768px and
+ * the four-column one at 1366px. Measured medians at 18 screen widths:
+ * three lines in a card narrower than about 240px, two from there up;
+ * under about 170px the price wraps onto a second line as well, and under
+ * about 155px the name takes a fourth line. So the placeholder asks its own
+ * width (a container query on .skeleton).
+ */
+.skeletonTitleLineFourth {
+  display: none;
+}
+@container (min-width: 240px) {
+  .skeletonTitleLineThird {
+    display: none;
+  }
+}
+@container (max-width: 155px) {
+  .skeletonTitleLineFourth {
+    display: block;
+  }
+}
+@container (max-width: 170px) {
+  /* Two classes: `.priceBlock` sets its own min-height further down this file. */
+  .skeleton .skeletonPrice {
+    min-height: 40.5px;
+  }
 }
 
 /* No radius/shadow on the image itself — a framed "card inside the card"

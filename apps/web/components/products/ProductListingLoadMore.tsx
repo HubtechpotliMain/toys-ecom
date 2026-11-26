@@ -60,6 +60,8 @@ interface ProductListingLoadMoreProps {
   onItemClick?: (product: SearchView, position: number) => void;
 }
 
+/** How far above the screen the end of the list still counts as reached (see `endInView`). */
+const PAST_THE_END = '1000000px';
 /** Classic mode: start the next batch when the button is within 600px of the screen. */
 const AUTO_LOAD_MARGIN = '0px 0px 600px 0px';
 /**
@@ -144,8 +146,12 @@ function LoadMoreInner({
   );
   const gridWrap = useRef<HTMLDivElement>(null);
   const endBlock = useRef<HTMLDivElement>(null);
-  /** Is the end of the list (the count line, and the footer after it) on screen? */
+  /**
+   * Has the shopper reached the end of the list: its last line is on screen,
+   * or they are past it, inside the footer (2,400px tall on a phone)?
+   */
   const endInView = useRef(false);
+  const [atEnd, setAtEnd] = useState(false);
   /** Continuous mode: are placeholders for the next batch held at the end of the grid? */
   const [tail, setTail] = useState(true);
   const cardAt = useCallback((index: number) => gridWrap.current?.firstElementChild?.children[index], []);
@@ -190,6 +196,10 @@ function LoadMoreInner({
   // screen and a half away so the batch is usually there before the shopper is.
   useEffect(() => {
     if (!active || !hasMore || status !== 'idle' || typeof IntersectionObserver === 'undefined') return;
+    // A batch has landed with the shopper at the end of the list: from there
+    // the way on is the button, until they scroll back up into the products.
+    // Loading by itself would put placeholders between them and the footer.
+    if (continuous && !tail) return;
     const cards = gridWrap.current?.firstElementChild?.children;
     const lastCard = cards ? cards[items.length - 1] : undefined;
     const target = continuous ? (lastCard ?? sentinel.current) : sentinel.current;
@@ -215,10 +225,16 @@ function LoadMoreInner({
   useEffect(() => {
     const el = endBlock.current;
     if (!continuous || !el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((entries) => {
-      endInView.current = entries.some((e) => e.isIntersecting);
-      if (!endInView.current) setTail(true);
-    });
+    // The area watched reaches up without limit: "on screen or anywhere above
+    // it" is one condition, and holds however fast the shopper got there.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        endInView.current = entries.some((e) => e.isIntersecting);
+        setAtEnd(endInView.current);
+        if (!endInView.current) setTail(true);
+      },
+      { rootMargin: `${PAST_THE_END} 0px 0px 0px` },
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, [continuous, active, hasMore]);
@@ -258,8 +274,8 @@ function LoadMoreInner({
   // footer is never in reach of a landing batch. Classic: while one is loading.
   const pendingCount =
     active && hasMore && ((continuous && tail) || loading) ? Math.max(0, Math.min(limit, total - lastShown)) : 0;
-  // At the footer with nothing loading: say so with a real button, since nothing will load by itself there.
-  const paused = continuous && !tail && !loading && status !== 'error';
+  // At the end with nothing loading: nothing will load by itself there, so the way on is a real, visible button.
+  const paused = continuous && atEnd && !loading && status !== 'error';
 
   const nextLabel = loading ? 'Loading…' : status === 'error' ? 'Try again' : 'Load more products';
 

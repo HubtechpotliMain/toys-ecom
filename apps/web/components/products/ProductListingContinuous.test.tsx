@@ -80,12 +80,13 @@ function unmount() {
   container.remove();
 }
 
+const PAST_THE_END = '1000000px 0px 0px 0px';
 /** The observer that triggers loading: the one watching the last product (continuous mode). */
-const loader = () => observers.filter((o) => o.options?.rootMargin !== undefined).at(-1)!;
+const loader = () => observers.filter((o) => o.options?.rootMargin !== undefined && o.options.rootMargin !== PAST_THE_END).at(-1)!;
 /** The observer that watches the first card of each batch (the one created with thresholds). */
 const tracker = () => observers.filter((o) => o.options !== undefined && o.options.rootMargin === undefined).at(-1)!;
-/** The observer that watches the end of the list (created with no options). */
-const endWatcher = () => observers.filter((o) => o.options === undefined).at(-1)!;
+/** The observer that watches the end of the list: on screen, or anywhere above it. */
+const endWatcher = () => observers.filter((o) => o.options?.rootMargin === PAST_THE_END).at(-1)!;
 const reach = () => act(async () => loader().cb([{ isIntersecting: true }]));
 const flush = () => act(async () => undefined);
 
@@ -166,13 +167,31 @@ describe('continuous loading', () => {
     // Four placeholders became four products; none were added after them.
     expect(ids()).toHaveLength(8);
     expect(grid().querySelectorAll('[data-placeholder]')).toHaveLength(0);
-    // Nothing will load by itself here, so the way on is a visible button.
+    // Nothing will load by itself here (nothing is watching the last product), so the way on is a visible button.
+    expect(loader().targets).toHaveLength(0);
     expect(nextLink()!.className).toMatch(/button/);
     expect(nextLink()!.textContent).toBe('Load more products');
     // Scrolling back up into the list brings the placeholders (and automatic loading) back.
     await act(async () => endWatcher().cb([{ isIntersecting: false }]));
     expect(grid().querySelectorAll('[data-placeholder]')).toHaveLength(4);
     expect(nextLink()!.className).toMatch(/quietNext/);
+    expect(loader().targets[0]!.getAttribute('data-id')).toBe(uuid(8));
+  });
+
+  it('shows the button to a shopper who arrives at the end with nothing loading', async () => {
+    mount();
+    expect(nextLink()!.className).toMatch(/quietNext/);
+    // A jump straight past the placeholders (the End key, a long fling): the
+    // last product never came near the screen, so no batch is on its way.
+    await act(async () => endWatcher().cb([{ isIntersecting: true }]));
+    expect(fetchListingBatch).not.toHaveBeenCalled();
+    expect(nextLink()!.className).toMatch(/button/);
+    // Tapping it loads the batch into the placeholders and adds none after them.
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 });
+    await act(async () => nextLink()!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+    await flush();
+    expect(ids()).toHaveLength(8);
+    expect(container.querySelectorAll('[data-placeholder]')).toHaveLength(0);
   });
 
   it('keeps its placeholders when a batch lands with the end of the list out of sight', async () => {

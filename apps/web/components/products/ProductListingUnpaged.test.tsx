@@ -81,11 +81,12 @@ function unmount() {
 }
 
 /** The observer that triggers loading: the one watching the last product (continuous mode). */
-const loader = () => observers.filter((o) => o.options?.rootMargin !== undefined).at(-1)!;
+const PAST_THE_END = '1000000px 0px 0px 0px';
+const loader = () => observers.filter((o) => o.options?.rootMargin !== undefined && o.options.rootMargin !== PAST_THE_END).at(-1)!;
 /** The observer that watches the first card of each batch (the one created with thresholds). */
 const tracker = () => observers.filter((o) => o.options !== undefined && o.options.rootMargin === undefined).at(-1)!;
 /** The observer that watches the end of the list (created with no options). */
-const endWatcher = () => observers.filter((o) => o.options === undefined).at(-1)!;
+const endWatcher = () => observers.filter((o) => o.options?.rootMargin === PAST_THE_END).at(-1)!;
 const reach = () => act(async () => loader().cb([{ isIntersecting: true }]));
 const flush = () => act(async () => undefined);
 

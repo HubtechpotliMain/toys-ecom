@@ -286,17 +286,22 @@ export function BoardingPassProductCard({
           </Link>
         </h3>
 
-        {showRating || ageLabel || showCategoryMeta ? (
-          <div className={styles.metaRow}>
-            {showRating ? (
-              <ProductRating rating={rating} reviewCount={product.reviewCount} />
-            ) : ageLabel ? (
-              <p className={styles.metaLine}>{ageLabel}</p>
-            ) : showCategoryMeta ? (
-              <p className={styles.metaLine}>{product.categoryName}</p>
-            ) : null}
-          </div>
-        ) : null}
+        {/* Always there, even when empty: every card then has the same rows and
+            the same height, so a row of placeholders is exactly as tall as the
+            products that replace it. */}
+        <div className={styles.metaRow}>
+          {showRating ? (
+            <ProductRating rating={rating} reviewCount={product.reviewCount} />
+          ) : ageLabel ? (
+            <p className={styles.metaLine}>{ageLabel}</p>
+          ) : showCategoryMeta ? (
+            <p className={styles.metaLine}>{product.categoryName}</p>
+          ) : (
+            <p className={styles.metaLine} aria-hidden>
+              &nbsp;
+            </p>
+          )}
+        </div>
 
         <ProductPrice
           price={product.pricing?.sellingPrice ?? '0'}

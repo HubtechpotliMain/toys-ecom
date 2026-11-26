@@ -52,6 +52,19 @@ function TrackCopy({ items, prefix }: { items: AnnouncementItem[]; prefix: strin
 export function AnnouncementBar({ items, message, href, className }: AnnouncementBarProps) {
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  // The ticker is the first thing on the page, so a shopper who has scrolled
+  // is not looking at it. Left running there it still made the browser
+  // rebuild its layers on every frame: on a long product list that was 2 of
+  // every 3 seconds of main-thread time, and every tap waited behind it
+  // (measured 26 Nov 2026). It only moves while it can be seen.
+  const [region, setRegion] = useState<HTMLDivElement | null>(null);
+  const [offScreen, setOffScreen] = useState(false);
+  useEffect(() => {
+    if (!region || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => setOffScreen(!entries.some((e) => e.isIntersecting)));
+    observer.observe(region);
+    return () => observer.disconnect();
+  }, [region]);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,6 +81,7 @@ export function AnnouncementBar({ items, message, href, className }: Announcemen
 
     return (
       <div
+        ref={setRegion}
         role="region"
         aria-label="Announcements"
         className={`relative overflow-hidden${className ? ` ${className}` : ''}`}
@@ -107,7 +121,7 @@ export function AnnouncementBar({ items, message, href, className }: Announcemen
             className="flex h-full items-center"
             style={{
               width: 'max-content',
-              animation: `kj-marquee 30s linear infinite${paused ? ' paused' : ''}`,
+              animation: `kj-marquee 30s linear infinite${paused || offScreen ? ' paused' : ''}`,
             }}
             aria-hidden
           >
@@ -121,12 +135,14 @@ export function AnnouncementBar({ items, message, href, className }: Announcemen
 
   // Legacy single-message mode
   if (!message) return null;
+  const moving = !paused && !offScreen && !reducedMotion && message.length > 48;
   const content = (
     <span className="block truncate px-10 text-center text-body-sm font-medium">{message}</span>
   );
 
   return (
     <div
+      ref={setRegion}
       role="region"
       aria-label="Announcement"
       className={`relative min-h-10 overflow-hidden bg-[#102A43] text-white${className ? ` ${className}` : ''}`}
@@ -142,11 +158,9 @@ export function AnnouncementBar({ items, message, href, className }: Announcemen
         </a>
       ) : (
         <div
-          className={`flex min-h-10 items-center py-2${
-            !paused && !reducedMotion && message.length > 48 ? ' animate-marquee whitespace-nowrap' : ''
-          }`}
+          className={`flex min-h-10 items-center py-2${moving ? ' animate-marquee whitespace-nowrap' : ''}`}
         >
-          {!paused && !reducedMotion && message.length > 48 ? (
+          {moving ? (
             <>
               <span className="px-4">{message}</span>
               <span className="px-4" aria-hidden>{message}</span>

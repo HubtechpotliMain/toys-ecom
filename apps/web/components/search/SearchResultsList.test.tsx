@@ -71,7 +71,9 @@ function render(flag: 'on' | 'off', over: Partial<React.ComponentProps<typeof Se
     ),
   );
 }
-const loader = () => observers.filter((o) => o.options?.rootMargin !== undefined).at(-1);
+/** The observer watching the last result, not the one watching the end of the list (see ProductListingLoadMore). */
+const loader = () =>
+  observers.filter((o) => o.options?.rootMargin !== undefined && o.options.rootMargin !== '1000000px 0px 0px 0px').at(-1);
 const reach = () => act(async () => loader()!.cb([{ isIntersecting: true }]));
 
 beforeEach(() => {

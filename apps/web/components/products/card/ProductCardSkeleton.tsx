@@ -11,9 +11,23 @@ interface ProductCardSkeletonProps {
   className?: string;
 }
 
-/** Matches BoardingPassProductCard geometry so grids never shift on load. */
+/**
+ * A placeholder with the product card's own rows.
+ *
+ * It is built from the SAME elements and classes as the card (brand line,
+ * title, the age / stars row, price, stock line, button), each
+ * holding a blank instead of text. Its height therefore follows the card's
+ * CSS at every screen width by construction, and the number of title lines
+ * follows the placeholder's own width, as a real product name does (see
+ * `.skeletonTitleLine` in the stylesheet). The earlier version drew bars
+ * of fixed pixel heights that had to be re-tuned by hand whenever the card
+ * changed: it was 26px too tall on desktop, then 20px too short everywhere
+ * once the card gained its age row (measured, 26 Nov 2026).
+ */
 export function ProductCardSkeleton({ size = 'md', variant = 'boarding', quiet = false, className }: ProductCardSkeletonProps) {
   const sizeClass = size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
+  const bar = cn(styles.skeletonRow, styles.skeletonShimmer);
+  const inline = (width: string | number) => ({ display: 'inline-block', width });
 
   return (
     <div
@@ -30,14 +44,43 @@ export function ProductCardSkeleton({ size = 'md', variant = 'boarding', quiet =
     >
       <div className={cn(styles.media, styles.skeletonShimmer)} />
       <div className={styles.body}>
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '35%', height: 11 }} />
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '85%', height: 15, marginTop: 6 }} />
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '55%', height: 15 }} />
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '45%', height: 12, marginTop: 8 }} />
-        <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ width: '60%', height: 18, marginTop: 6 }} />
+        <p className={cn(styles.brand, bar)} style={{ width: '35%' }}>
+          &nbsp;
+        </p>
+        <h3 className={styles.title}>
+          <span className={cn(styles.skeletonTitleLine, bar)} style={{ width: '90%' }}>
+            &nbsp;
+          </span>
+          <span className={cn(styles.skeletonTitleLine, bar)} style={{ width: '70%' }}>
+            &nbsp;
+          </span>
+          <span className={cn(styles.skeletonTitleLine, styles.skeletonTitleLineThird, bar)} style={{ width: '40%' }}>
+            &nbsp;
+          </span>
+          <span className={cn(styles.skeletonTitleLine, styles.skeletonTitleLineFourth, bar)} style={{ width: '25%' }}>
+            &nbsp;
+          </span>
+        </h3>
+        <div className={styles.metaRow}>
+          <p className={cn(styles.metaLine, bar)} style={{ width: '30%' }}>
+            &nbsp;
+          </p>
+        </div>
+        <div className={cn(styles.priceBlock, styles.skeletonPrice)}>
+          <span className={cn(styles.priceCurrent, bar)} style={inline('45%')}>
+            &nbsp;
+          </span>
+        </div>
+        <p className={styles.dispatch}>
+          <span className={styles.dispatchItem}>
+            <span className={cn(styles.dispatchText, bar)} style={inline(64)}>
+              &nbsp;
+            </span>
+          </span>
+        </p>
       </div>
       <div className={styles.actions}>
-        {/* 32px: the real button's height where a tile shows one (it was 44, which made desktop placeholders 26px taller than the cards that replace them). */}
+        {/* 32px: the real button's height where a tile shows one. */}
         <div className={cn(styles.skeletonLine, styles.skeletonShimmer)} style={{ height: 32, borderRadius: 4 }} />
       </div>
     </div>
