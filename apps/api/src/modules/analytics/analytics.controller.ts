@@ -12,7 +12,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AdminOnly, Public, OptionalAuth, RequirePermissions } from '../../common/decorators';
-import { ClientPlatform, CurrentUser, type JwtPayload } from '../../common/decorators/current-user.decorator';
+import { ClientPlatform, CurrentUser, GuestId, type JwtPayload } from '../../common/decorators/current-user.decorator';
 import { AnalyticsService } from './analytics.service';
 import { AnalyticsRepository } from './analytics.repository';
 import { AnalyticsEventGatewayService } from './events/analytics-event-gateway.service';
@@ -57,7 +57,8 @@ export class AnalyticsController {
   ) {
     return this.gateway.publish({
       ...dto,
-      userId: dto.userId ?? user?.sub,
+      // From the session, never from the body (see trackBatch).
+      userId: user?.sub,
       sourceModule: dto.sourceModule ?? platform ?? 'web',
     });
   }
@@ -69,11 +70,18 @@ export class AnalyticsController {
     @Body() dto: TrackEventBatchDto,
     @CurrentUser() user?: JwtPayload,
     @ClientPlatform() platform?: 'web' | 'ios' | 'android',
+    @GuestId() guestId?: string,
   ) {
     return this.gateway.publishBatch(
       dto.events.map((e) => ({
         ...e,
-        userId: e.userId ?? user?.sub,
+        // Who did it comes from the session, never from the request body: a
+        // public endpoint must not let a caller file events under someone else's account.
+        userId: user?.sub,
+        // The storefront proxy adds the visitor's anonymous guest id as a
+        // header; using it here ties a visit's events to the guest's cart and
+        // order without the browser having to send any identifier itself.
+        anonymousId: e.anonymousId ?? guestId?.slice(0, 100),
         sourceModule: e.sourceModule ?? platform ?? 'web',
       })),
     );

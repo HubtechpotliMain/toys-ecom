@@ -60,26 +60,35 @@ export class SearchAnalyticsService {
   ) {}
 
   async trackSearch(opts: {
+    /** Row id for `search_logs`, also returned to the client as `searchId` so later events can refer to this search without repeating its words. */
+    id?: string;
     query: string;
     resultCount: number;
     latencyMs?: number;
     filters?: Record<string, unknown>;
     userId?: string;
+    /** The visitor's anonymous guest id (never a contact detail). */
+    guestId?: string;
     sessionId?: string;
     source?: string;
   }) {
     const normalized = normalizeQuery(opts.query);
-    if (isJunkQuery(opts.query) || isJunkQuery(normalized) || isSensitiveQuery(normalized)) return;
+    // Checked on the text as given too: normalising removes the "@" that marks an email.
+    if (isJunkQuery(opts.query) || isJunkQuery(normalized) || isSensitiveQuery(opts.query) || isSensitiveQuery(normalized)) return;
+    // `search_logs.session_id` is the only visitor column the table has: it
+    // holds the browser session when one is sent, otherwise the guest id.
+    const visitor = (opts.sessionId ?? opts.guestId ?? null)?.slice(0, 100) ?? null;
 
     await Promise.all([
       this.repo.logDailySearch(normalized, opts.resultCount),
       this.repo.insertLog({
+        ...(opts.id ? { id: opts.id } : {}),
         query: normalized.slice(0, 255),
         resultCount: opts.resultCount,
         latencyMs: opts.latencyMs ?? null,
         filters: opts.filters ?? {},
         userId: opts.userId ?? null,
-        sessionId: opts.sessionId ?? null,
+        sessionId: visitor,
         source: (opts.source ?? 'web').slice(0, 30),
       }),
     ]);
@@ -88,8 +97,10 @@ export class SearchAnalyticsService {
       eventName: 'search.performed',
       userId: opts.userId,
       sessionId: opts.sessionId,
+      anonymousId: opts.guestId,
       sourceModule: 'search',
       properties: {
+        ...(opts.id ? { searchId: opts.id } : {}),
         query: normalized.slice(0, 255),
         resultCount: opts.resultCount,
         latencyMs: opts.latencyMs,
@@ -105,7 +116,7 @@ export class SearchAnalyticsService {
   /** Never throws — analytics must not fail the request that reports it. */
   async trackEvent(event: SearchEvent) {
     const query = normalizeQuery(event.query).toLowerCase();
-    if (isJunkQuery(event.query) || isJunkQuery(query) || isSensitiveQuery(query)) return { tracked: false };
+    if (isJunkQuery(event.query) || isJunkQuery(query) || isSensitiveQuery(event.query) || isSensitiveQuery(query)) return { tracked: false };
     try {
       this.analyticsEvents.emit({
         eventName: EVENT_NAME[event.type],

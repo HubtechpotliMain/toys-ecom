@@ -28,6 +28,15 @@ export const ANALYTICS_EVENT_CATALOG = [
   'cms.page_viewed',
   'ai.request_completed',
   'inventory.low_stock',
+  // First-party discovery measurement (Nov 2026). Sent by the storefront in
+  // batches; they carry ids, positions and counts only, never the words a
+  // shopper typed (a search is referred to by its `searchId`).
+  'session.started',
+  'list.impression',
+  'list.click',
+  'nav.back_restore',
+  'search.viewed',
+  'search.recovery_click',
 ] as const;
 
 export type AnalyticsCatalogEvent = (typeof ANALYTICS_EVENT_CATALOG)[number];

@@ -132,7 +132,8 @@ describe('SearchService with Hindi script', () => {
     const b = serviceWith(carsOnly, [['car', 50]]);
     const withOn = await a.svc.search('car', {}, 20, 0, on);
     const withOff = await b.svc.search('car', {}, 20, 0, off);
-    expect({ ...withOn, latencyMs: 0 }).toEqual({ ...withOff, latencyMs: 0 });
+    // Apart from the timing and the per-request id, the two answers are the same.
+    expect({ ...withOn, latencyMs: 0, searchId: '' }).toEqual({ ...withOff, latencyMs: 0, searchId: '' });
     expect(withOn.understood).toBeNull();
   });
 });

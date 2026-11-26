@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, OnModuleInit, Optional, Inject, forwardRef } from '@nestjs/common';
 import { softModuleInit } from '../../common/utils/soft-module-init';
 import { CatalogRepository } from '../catalog/catalog.repository';
 import { SEARCH_INDEXES, SearchFilters, type SearchIndexName } from './search.constants';
 import { SearchGatewayService } from './engines/search-gateway.service';
 import { IndexManagerService } from './engines/index-manager.service';
-import { SearchAnalyticsService } from './engines/search-analytics.service';
+import { isSensitiveQuery, SearchAnalyticsService } from './engines/search-analytics.service';
 import { SearchCacheService } from './engines/search-cache.service';
 import { RankingEngineService } from './engines/ranking-engine.service';
 import { SynonymEngineService } from './engines/synonym-engine.service';
@@ -92,9 +93,20 @@ export class SearchService implements OnModuleInit {
       return emptySearchResponse(query, await this.getTrendingQueries(6), this.gateway.enabled ? 'meilisearch' : 'database');
     }
 
+    // A search is counted once, when its first page is asked for. Page 2 and
+    // later batches of the same search are not new searches: counting them
+    // inflated every search number (and would explode with continuous
+    // loading). The id lets the storefront refer to this search in later
+    // events (a click, a view) without repeating the shopper's words.
+    //
+    // Shoppers do paste phone numbers, emails and order numbers into the box.
+    // Those are never logged, in any table: the check runs on the text as
+    // typed, because normalising removes the "@" that marks an email.
+    const searchId = opts && from === 0 && !isSensitiveQuery(typeof q === 'string' ? q : '') ? randomUUID() : undefined;
+
     if (isBlockedQuery(query) || isBlockedQuery(reading)) {
       // Logged (a store owner should know people search for this), never matched.
-      if (opts) this.track(query, 0, Date.now() - started, {}, null, opts);
+      if (searchId) this.track(query, 0, Date.now() - started, {}, null, opts!, searchId);
       return emptySearchResponse(query, [], this.gateway.enabled ? 'meilisearch' : 'database');
     }
 
@@ -108,8 +120,8 @@ export class SearchService implements OnModuleInit {
       const latencyMs = Date.now() - started;
       this.perfMetrics?.recordLatency('search_latency', latencyMs);
       // Cached or not, a shopper searched: it still counts.
-      if (opts) this.track(query, cached.total, latencyMs, filters, cached.correction, opts);
-      return { ...cached, latencyMs };
+      if (searchId) this.track(query, cached.total, latencyMs, filters, cached.correction, opts!, searchId);
+      return { ...cached, latencyMs, searchId };
     }
 
     const plan = planQuery(query, filters, await this.vocabulary.getCorrector().catch(() => null), { hinglishV2 });
@@ -117,12 +129,13 @@ export class SearchService implements OnModuleInit {
     const latencyMs = Date.now() - started;
     response.latencyMs = latencyMs;
     this.perfMetrics?.recordLatency('search_latency', latencyMs);
-    if (opts) this.track(query, response.total, latencyMs, filters, response.correction, opts);
+    if (searchId) this.track(query, response.total, latencyMs, filters, response.correction, opts!, searchId);
 
     // A degraded answer is not cached: when the engine recovers, the next
     // request should get engine results, not a minute of fallback ones.
     if (!response.degraded) await this.cache.set('results', cacheKey, response).catch(() => undefined);
-    return response;
+    // Added after caching: the id belongs to this request, not to the cached answer.
+    return { ...response, searchId };
   }
 
   private async execute(plan: QueryPlan, limit: number, offset: number, opts?: SearchOptions) {
@@ -396,15 +409,18 @@ export class SearchService implements OnModuleInit {
     filters: SearchFilters,
     correction: SearchCorrection | null,
     opts: SearchOptions,
+    searchId: string,
   ) {
     // Off the critical path: the shopper's results never wait on analytics.
     void this.analytics
       .trackSearch({
+        id: searchId,
         query,
         resultCount,
         latencyMs,
         filters: { ...filters, ...(correction ? { correction: correction.mode, corrected: correction.corrected } : {}) },
         userId: opts.userId,
+        guestId: opts.guestId,
         sessionId: opts.sessionId,
         source: opts.source,
       })
@@ -415,7 +431,7 @@ export class SearchService implements OnModuleInit {
       guestId: opts.guestId,
       sessionId: opts.sessionId,
       brandId: filters.brandId,
-      payload: { query, resultCount, filters },
+      payload: { searchId, query, resultCount, filters },
     });
   }
 

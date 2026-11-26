@@ -63,17 +63,12 @@ export class EventProcessorService {
           break;
         }
         case 'search.performed': {
-          const query = String(props.query ?? props.q ?? '').trim();
-          if (query) {
-            const zero = Number(props.resultCount ?? 1) === 0 ? 1 : 0;
-            await this.repo.upsertSearchDaily(date, query, { searches: 1, zero });
-          }
+          // `search_analytics_daily` is written once, by the search module itself
+          // (SearchAnalyticsService -> logDailySearch / logClick), which also
+          // lower-cases the query. This processor used to write the same row a
+          // second time for every search and click, so every count in that
+          // table was doubled (and split by letter case).
           await this.repo.incrementKpiDaily({ date, metricKey: 'searches', brandId, delta: 1 });
-          break;
-        }
-        case 'search.clicked': {
-          const query = String(props.query ?? props.q ?? '').trim();
-          if (query) await this.repo.upsertSearchDaily(date, query, { clicks: 1 });
           break;
         }
         case 'customer.registered': {
