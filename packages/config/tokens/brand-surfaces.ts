@@ -10,7 +10,8 @@ export const surfaces = {
     snow: '#FFFFFF',
     mist: '#F5F1E8',
     ink: '#111827',
-    inkMuted: '#6B7280',
+    // Matches --surface-ink-muted in packages/ui globals.css (220 9% 43%).
+    inkMuted: '#646A78',
     border: neutral[200],
     glass: semanticLight.glass,
   },

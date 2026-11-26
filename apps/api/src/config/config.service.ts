@@ -346,6 +346,15 @@ export class AppConfigService {
     };
   }
 
+  /** Post-delivery review request emails (see ReviewRequestService). */
+  get reviewRequests() {
+    const raw = String(this.config.get('REVIEW_REQUESTS_ENABLED', { infer: true }) ?? '').trim().toLowerCase();
+    return {
+      enabled: raw === 'true' || raw === '1',
+      delayDays: this.config.get('REVIEW_REQUEST_DELAY_DAYS', { infer: true }) ?? 3,
+    };
+  }
+
   get openai() {
     return {
       apiKey: this.config.get('OPENAI_API_KEY', { infer: true }),
@@ -394,6 +403,11 @@ export class AppConfigService {
       claudeVisionModel: this.config.get('CLAUDE_VISION_MODEL', { infer: true }),
       claudeJudgeModel: this.config.get('CLAUDE_JUDGE_MODEL', { infer: true }),
       claudeBudgetUsd: this.config.get('AI_CLAUDE_BUDGET_USD', { infer: true }),
+      altModel: this.config.get('CLAUDE_MODEL', { infer: true }),
+      altEffort: this.config.get('CLAUDE_EFFORT', { infer: true }),
+      altProvider: this.config.get('ALT_AI_PROVIDER', { infer: true }),
+      altBudgetUsd: this.config.get('ALT_AI_BUDGET_USD', { infer: true }),
+      altConcurrency: this.config.get('ALT_AI_CONCURRENCY', { infer: true }),
       claudeAutoDraft: flag('AI_CLAUDE_AUTO_DRAFT'),
       claudeAutoDraftDailyLimit: this.config.get('AI_CLAUDE_AUTO_DRAFT_DAILY_LIMIT', { infer: true }),
       openaiApiKey: this.config.get('OPENAI_API_KEY', { infer: true }),

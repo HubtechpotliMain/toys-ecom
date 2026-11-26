@@ -19,7 +19,7 @@ export function ProductFaqsSection({ faqs }: ProductFaqsSectionProps) {
 
   return (
     <section className="space-y-4">
-      <h2 className="font-display text-xl font-bold text-surface-ink">Frequently asked questions</h2>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">Frequently asked questions</h2>
       <div className="max-w-3xl divide-y divide-surface-ink/10 border-y border-surface-ink/10">
         {faqs.map((faq) => (
           <details key={faq.question} name="product-faq" className="group">

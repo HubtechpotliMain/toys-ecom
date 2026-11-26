@@ -87,10 +87,18 @@ export function AnnouncementBar({ items, message, href, className }: Announcemen
             announcement the track just repeats the same sentence across the
             viewport — eight copies of "Free Shipping on Eligible Orders" reads
             as a glitch, not a promotion. One item gets the static treatment
-            that reduced-motion users already get. */}
+            that reduced-motion users already get.
+
+            The static line is never truncated: on a 360px phone with battery
+            saver on (Android reports that as reduced motion) it used to end in
+            "Fast Delive…". When it does not fit, it scrolls sideways under the
+            shopper's own finger — moved by them, never automatically. */}
         {reducedMotion || active.length === 1 ? (
-          <div className="flex h-full items-center justify-center px-4" aria-hidden>
-            <p className="truncate text-center text-xs font-medium text-white">
+          <div
+            className="flex h-full items-center overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-hidden
+          >
+            <p className="mx-auto whitespace-nowrap text-xs font-medium text-white">
               {active.map((i) => i.message).join('  •  ')}
             </p>
           </div>

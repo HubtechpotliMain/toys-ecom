@@ -33,6 +33,12 @@ describe('color contrast (WCAG AA)', () => {
     expect(contrastRatio(surfaces.light.ink, surfaces.light.cloud)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('muted text meets AA on every light surface it is used on', () => {
+    for (const bg of [surfaces.light.cloud, surfaces.light.mist, surfaces.light.snow]) {
+      expect(contrastRatio(surfaces.light.inkMuted, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('trust-600 on cloud meets AA for large text', () => {
     expect(contrastRatio(trust[600], surfaces.light.cloud)).toBeGreaterThanOrEqual(3);
   });

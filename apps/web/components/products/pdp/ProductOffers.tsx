@@ -13,24 +13,33 @@ function CouponRow({ code, description }: { code: string; description: string })
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    // The clipboard API is missing or blocked in some in-app browsers; the code
+    // is printed right beside the button, so failing quietly loses nothing.
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* code stays visible to copy by hand */
+    }
   };
 
   return (
-    <li className="flex items-center justify-between gap-3 py-2">
-      <div className="flex min-w-0 items-start gap-2 text-sm">
-        <Tag className="mt-0.5 h-4 w-4 shrink-0 text-spark-600" aria-hidden />
-        <span className="min-w-0">
-          <strong className="font-mono text-surface-ink">{code}</strong>{' '}
-          <span className="text-surface-ink-muted">— {description}</span>
+    // A coupon should look like a coupon: dashed ticket edge, the code in a
+    // bold chip, one obvious Copy action.
+    // The pale yellow is brand tint on a small highlight, never text colour.
+    <li className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-surface-ink/30 bg-spark-50 py-2 pl-3 pr-2">
+      <div className="flex min-w-0 items-start gap-2.5 text-sm">
+        <Tag className="mt-0.5 h-4 w-4 shrink-0 text-surface-ink" aria-hidden />
+        <span className="min-w-0 space-y-0.5">
+          <strong className="block font-mono text-sm font-bold tracking-wide text-surface-ink">{code}</strong>
+          <span className="block text-xs leading-snug text-surface-ink-muted">{description}</span>
         </span>
       </div>
       <button
         type="button"
         onClick={copy}
-        className="flex shrink-0 items-center gap-1 text-xs font-semibold text-surface-ink-muted transition-colors hover:text-surface-ink"
+        className="flex h-11 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-bold text-surface-ink transition-colors hover:bg-white"
         aria-label={`Copy code ${code}`}
       >
         {copied ? (
@@ -53,14 +62,12 @@ export function ProductOffers({ offers }: ProductOffersProps) {
 
   return (
     <section className="py-4">
-      <h2 className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-surface-ink-muted">
-        Today&apos;s Offers
-      </h2>
-      <ul className="divide-y divide-surface-ink/8">
+      <h2 className="mb-2.5 text-sm font-semibold text-surface-ink">Offers</h2>
+      <ul className="space-y-2">
         {freeShippingThreshold != null && (
-          <li className="flex items-start gap-2 py-2 text-sm">
-            <Truck className="mt-0.5 h-4 w-4 shrink-0 text-spark-600" />
-            <span className="text-surface-ink-muted">
+          <li className="flex items-center gap-2.5 text-sm">
+            <Truck className="h-4 w-4 shrink-0 text-surface-ink-muted" aria-hidden />
+            <span className="text-surface-ink">
               {/* "or more", not "above": an order of exactly the threshold qualifies. */}
               Free delivery on orders of {formatPrice(freeShippingThreshold)} or more
             </span>

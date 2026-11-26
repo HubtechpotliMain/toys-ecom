@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { PDPView } from '@repo/types';
 import { cn } from '@/lib/utils';
-import { formatAgeRange } from './utils';
+import { formatAgeRange, PDP_BAND } from './utils';
 import { pdpContentSections, pdpDefaultVariant } from '@/lib/product-view/adapters';
 
 interface ProductTabsProps {
@@ -179,8 +179,8 @@ export function ProductTabs({ product }: ProductTabsProps) {
   };
 
   return (
-    <section className="space-y-5" aria-labelledby="product-details-heading">
-      <h2 id="product-details-heading" className="font-display text-xl font-bold text-surface-ink">
+    <section className={cn(PDP_BAND, 'space-y-3 md:space-y-5')} aria-labelledby="product-details-heading">
+      <h2 id="product-details-heading" className="font-display text-lg font-bold text-surface-ink md:text-xl">
         Product details
       </h2>
 

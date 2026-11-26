@@ -63,15 +63,20 @@ export function ProductQuickDetails({ product }: ProductQuickDetailsProps) {
   if (items.length < 2) return null;
 
   return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-y border-surface-ink/8 py-5 sm:grid-cols-3">
-      {items.slice(0, 6).map((item) => (
-        <div key={item.label}>
-          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-surface-ink-muted">
-            {item.label}
-          </dt>
-          <dd className="mt-1 text-sm font-medium text-surface-ink">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    // The white band around it comes from ProductPageLayout; on large screens
+    // it is the original hairline-ruled grid under the gallery.
+    <section aria-labelledby="pdp-quick-details" className="lg:border-y lg:border-surface-ink/8 lg:py-5">
+      <h2 id="pdp-quick-details" className="mb-3 text-base font-semibold text-surface-ink lg:sr-only">
+        About this toy
+      </h2>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:gap-x-8 lg:gap-y-4">
+        {items.slice(0, 6).map((item) => (
+          <div key={item.label}>
+            <dt className="text-xs text-surface-ink-muted">{item.label}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-surface-ink">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

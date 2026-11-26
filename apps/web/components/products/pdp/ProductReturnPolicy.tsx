@@ -40,7 +40,7 @@ export function ProductReturnPolicy({ returnPolicy }: ProductReturnPolicyProps) 
   return (
     <section className="space-y-2 py-4 text-sm">
       <h2 className="flex items-center gap-1.5 font-semibold text-surface-ink">
-        <RotateCcw className="h-4 w-4 shrink-0 text-spark-600" aria-hidden /> Returns &amp; replacement
+        <RotateCcw className="h-4 w-4 shrink-0 text-surface-ink-muted" aria-hidden /> Returns &amp; replacement
       </h2>
       <ul className="space-y-1 text-surface-ink-muted">
         {shown.map((line) => (
@@ -50,19 +50,24 @@ export function ProductReturnPolicy({ returnPolicy }: ProductReturnPolicyProps) 
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+      {/* 44px-tall tap areas with a negative margin, so the row stays visually
+          tight while a thumb can still hit the links. */}
+      <div className="-my-2 flex flex-wrap items-center gap-x-4">
         {overflow > 0 && (
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="text-xs font-semibold text-surface-ink underline underline-offset-2"
+            className="inline-flex min-h-11 items-center text-xs font-semibold text-surface-ink underline underline-offset-2"
           >
             {expanded ? 'Show less' : `Show ${overflow} more`}
           </button>
         )}
-        <Link href="/returns" className="text-xs font-semibold text-surface-ink hover:underline">
-          View full return policy →
+        <Link
+          href="/returns"
+          className="inline-flex min-h-11 items-center text-xs font-semibold text-surface-ink underline-offset-2 hover:underline"
+        >
+          Full return policy
         </Link>
       </div>
     </section>

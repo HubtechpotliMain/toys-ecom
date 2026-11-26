@@ -10,8 +10,10 @@ import { STICKY_BAR_REM } from '@/components/checkout/CheckoutUI';
  *
  * Two bars can be present, and they stack rather than overlap:
  *
- *   bottom nav      3.5rem + safe-area   every route below lg
- *   purchase CTA    4.25rem              product routes below md
+ *   bottom nav      3.5rem + safe-area   every route below lg, except
+ *                                        product routes below md
+ *   purchase CTA    4.25rem + safe-area  product routes below md (it takes
+ *                                        the nav's place at the very bottom)
  *
  * The cart and checkout bars are the exception: they are `z-sticky` and opaque,
  * so they sit *over* the bottom nav rather than above it. What has to be
@@ -59,7 +61,7 @@ export function BottomChromeSpacer() {
         'lg:hidden',
         // The nav applies the safe-area inset itself, so its real height is
         // 3.5rem + inset; reserve the inset here too or notched phones lose it.
-        hasPurchaseBar && 'h-[calc(7.75rem+env(safe-area-inset-bottom))] md:h-[calc(3.5rem+env(safe-area-inset-bottom))]',
+        hasPurchaseBar && 'h-[calc(4.25rem+env(safe-area-inset-bottom))] md:h-[calc(3.5rem+env(safe-area-inset-bottom))]',
         hasCheckoutBar && 'h-[calc(4.75rem+env(safe-area-inset-bottom))] sm:h-[calc(3.5rem+env(safe-area-inset-bottom))]',
         hasCartBar && 'h-[calc(4.75rem+env(safe-area-inset-bottom))]',
         !hasPurchaseBar && !hasCheckoutBar && !hasCartBar && navOnly,

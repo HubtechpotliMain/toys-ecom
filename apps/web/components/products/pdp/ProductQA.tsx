@@ -1,11 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { productQaApi } from '@/lib/api';
 import type { ProductQuestionItem } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import { cn } from '@/lib/utils';
+import { PDP_BAND } from './utils';
 
 interface ProductQAProps {
   productId: string;
@@ -13,6 +17,7 @@ interface ProductQAProps {
 
 export function ProductQA({ productId }: ProductQAProps) {
   const { token, isAuthenticated } = useAuth();
+  const pathname = usePathname();
   const [items, setItems] = useState<ProductQuestionItem[]>([]);
   const [search, setSearch] = useState('');
   const [question, setQuestion] = useState('');
@@ -40,8 +45,8 @@ export function ProductQA({ productId }: ProductQAProps) {
   };
 
   return (
-    <section className="space-y-4">
-      <h2 className="font-display text-xl font-bold text-surface-ink">Questions about this product</h2>
+    <section className={cn(PDP_BAND, 'space-y-4')}>
+      <h2 className="font-display text-lg font-bold text-surface-ink md:text-xl">Questions about this product</h2>
       {items.length > 0 && (
         <Input
           placeholder="Search questions…"
@@ -92,7 +97,12 @@ export function ProductQA({ productId }: ProductQAProps) {
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-surface-ink-muted">Sign in to ask a question.</p>
+        <Link
+          href={`/login?redirect=${encodeURIComponent(pathname ?? '/')}`}
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-trust-600 underline underline-offset-2"
+        >
+          Sign in to ask a question
+        </Link>
       )}
     </section>
   );

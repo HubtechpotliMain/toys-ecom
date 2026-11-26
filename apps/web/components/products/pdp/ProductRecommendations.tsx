@@ -10,10 +10,10 @@ interface ProductRecommendationsProps {
 export function ProductRecommendations({ product }: ProductRecommendationsProps) {
   return (
     <div className="space-y-10">
-      <RecommendationCarousel block="related" productId={product.id} title="You May Also Like" />
-      <RecommendationCarousel block="also_bought" productId={product.id} title="Customers Also Bought" />
+      <RecommendationCarousel block="related" productId={product.id} title="You may also like" />
+      <RecommendationCarousel block="also_bought" productId={product.id} title="Customers also bought" />
       <RecommendationCarousel block="same_brand" productId={product.id} />
-      <RecommendationCarousel block="recently_viewed" title="Recently Viewed" />
+      <RecommendationCarousel block="recently_viewed" title="Recently viewed" />
     </div>
   );
 }

@@ -10,33 +10,41 @@ interface ProductPricingProps {
 /**
  * Price must read in under a second — one loud number, everything else quiet.
  *
- * The exact GST rate used to be printed here as "Inclusive of GST (18.00%)".
- * Above the fold on a phone that is a technical detail competing with the
- * buy decision, so the rate now lives in the specifications tab and this line
- * carries the standard Indian all-inclusive-price disclosure instead.
+ * One baseline row, in the order an Indian shopper reads it on every big app:
+ * selling price, the labelled and struck-through MRP, then the discount in
+ * green. The rupee saving shares the line below with the tax disclosure, so the
+ * block is two lines tall instead of four — on a 360px phone that is the
+ * difference between the Buy button being on the first screen or not.
+ *
+ * Green carries the saving and nothing else here: no tinted pill, no icon. The
+ * exact GST rate lives in the specifications tab.
  */
 export function ProductPricing({ price, compareAt, discount }: ProductPricingProps) {
   const savings = compareAt ? Math.max(0, parseFloat(compareAt) - parseFloat(price)) : 0;
+  const hasDiscount = discount != null && discount > 0;
 
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap items-baseline gap-2.5">
-        <span className="font-display text-[2rem] font-bold leading-none tracking-tight text-surface-ink">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="font-display text-[1.75rem] font-bold leading-none tracking-tight text-surface-ink md:text-[2rem]">
           {formatPrice(price)}
         </span>
-        {compareAt && (
-          <span className="text-base text-surface-ink-muted line-through">{formatPrice(compareAt)}</span>
-        )}
-        {discount != null && discount > 0 && (
-          <span className="rounded-sm bg-joy-600/10 px-1.5 py-0.5 text-xs font-bold text-joy-600">
-            {discount}% OFF
+        {compareAt ? (
+          <span className="text-sm text-surface-ink-muted">
+            MRP <span className="line-through">{formatPrice(compareAt)}</span>
           </span>
-        )}
-      </div>
-      {savings > 0 && (
-        <p className="text-sm font-medium text-forest-600">You save {formatSavings(savings)}</p>
-      )}
-      <p className="text-xs text-surface-ink-muted">Inclusive of all taxes</p>
+        ) : null}
+        {hasDiscount ? <span className="text-sm font-bold text-forest-600">{discount}% off</span> : null}
+      </p>
+      <p className="text-xs text-surface-ink-muted">
+        {savings > 0 ? (
+          <>
+            <span className="font-semibold text-forest-600">You save {formatSavings(savings)}</span>
+            <span aria-hidden> · </span>
+          </>
+        ) : null}
+        Inclusive of all taxes
+      </p>
     </div>
   );
 }

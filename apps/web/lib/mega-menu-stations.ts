@@ -111,7 +111,7 @@ const STATION_CORE: Omit<StationPlatform, 'collections'>[] = [
     ctaLabel: 'Board Journey',
     featured: {
       title: 'Brand Boulevard',
-      description: 'LEGO, Hot Wheels, Hasbro, and more — authentic products, curated with care.',
+      description: 'Khilona Junction, Centy, Ekta, Manku and more — browse every brand we stock.',
       href: '/brands',
       buttonLabel: 'Browse brands',
       gradient: 'linear-gradient(145deg, hsl(220 45% 96%) 0%, hsl(200 30% 94%) 100%)',

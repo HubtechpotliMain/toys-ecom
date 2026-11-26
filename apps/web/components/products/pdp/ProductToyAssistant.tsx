@@ -152,22 +152,29 @@ export function ProductToyAssistant({
 
   if (!isOpen) {
     return (
-      <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
+      <>
+        {/* Below lg the guide is an ordinary row in the page, next to the
+            Q&A — not a floating pill. On a phone the pill was a second
+            yellow call to action, sat on top of the cookie notice's Accept
+            button, and between md and lg hid behind the bottom nav. */}
         <button
           type="button"
           onClick={openAssistant}
-          aria-label="Open Toy Guide"
-          className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#e8cf59] bg-[#FFD400] px-3.5 py-2.5 text-sm font-semibold text-[#1d1d1b] shadow-[0_18px_38px_rgba(15,23,42,0.18)] transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-500 focus-visible:ring-offset-2"
+          className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-surface-ink/10 bg-white p-4 text-left transition-colors hover:border-surface-ink/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-ink lg:hidden"
         >
-          <MessageCircleQuestion className="h-4 w-4" aria-hidden />
-          <span>Need help?</span>
+          <MessageCircleQuestion className="h-5 w-5 shrink-0 text-surface-ink" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-surface-ink">Have a question about this toy?</span>
+            <span className="block text-xs text-surface-ink-muted">Ask the Toy Guide about age, safety or what&apos;s in the box</span>
+          </span>
         </button>
-      </div>
+        <FloatingLauncher onOpen={openAssistant} />
+      </>
     );
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 w-[min(22rem,calc(100vw-1.5rem))] md:bottom-6 md:right-6">
+    <div className="fixed inset-x-3 bottom-[calc(var(--kj-bottom-chrome,calc(3.5rem+env(safe-area-inset-bottom)))+0.75rem)] z-50 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[22rem]">
       <section
         className="pointer-events-auto overflow-hidden rounded-[20px] border border-[#eadfb2] bg-white shadow-[0_20px_48px_rgba(15,23,42,0.14)] ring-1 ring-[#f4efe5]"
         aria-label="Toy guide"
@@ -268,6 +275,27 @@ export function ProductToyAssistant({
           </form>
         </div>
       </section>
+    </div>
+  );
+}
+
+/**
+ * The floating "Need help?" pill — large screens only, where there is no
+ * bottom chrome for it to collide with and the page is long enough that an
+ * inline row would be far from the buy column.
+ */
+function FloatingLauncher({ onOpen }: { onOpen: () => void }) {
+  return (
+    <div className="fixed bottom-6 right-6 z-50 hidden lg:block">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label="Open Toy Guide"
+        className="pointer-events-auto flex items-center gap-2 rounded-full border border-surface-ink/10 bg-white px-4 py-2.5 text-sm font-semibold text-surface-ink shadow-md transition-colors hover:border-surface-ink/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-ink focus-visible:ring-offset-2"
+      >
+        <MessageCircleQuestion className="h-4 w-4" aria-hidden />
+        <span>Need help?</span>
+      </button>
     </div>
   );
 }

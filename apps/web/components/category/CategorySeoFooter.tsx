@@ -5,6 +5,7 @@ import type { Category, Subcategory } from '@/lib/api-types';
 import type { SearchView } from '@repo/types';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { faqJsonLd } from '@/lib/json-ld';
+import { categoryContentFor } from '@/lib/seo/category-content';
 
 interface CategorySeoFooterProps {
   category: { id: string; name: string; slug: string };
@@ -12,6 +13,12 @@ interface CategorySeoFooterProps {
   subcategories: Subcategory[];
   products: SearchView[];
   allCategories: Category[];
+  /**
+   * True only on page 1 of the clean category URL (no subcategory, filter,
+   * sort or page). The buying guide and its fallback FAQs render there and
+   * nowhere else, so the copy lives at exactly one URL.
+   */
+  showGuide?: boolean;
 }
 
 /**
@@ -33,9 +40,11 @@ export async function CategorySeoFooter({
   subcategories,
   products,
   allCategories,
+  showGuide = false,
 }: CategorySeoFooterProps) {
   const name = (subcategory ?? category).name.trim();
   const categoryPath = `/categories/${category.slug}`;
+  const content = showGuide && !subcategory ? categoryContentFor(category.slug) : null;
 
   let faqs: Array<{ question: string; answer: string }> = [];
   try {
@@ -46,6 +55,8 @@ export async function CategorySeoFooter({
   } catch {
     faqs = [];
   }
+  // Admin-authored FAQs win; the written fallback is used only when there are none.
+  if (faqs.length === 0 && content) faqs = content.faqs;
 
   // Buying guides: only on the category itself, and only posts the CMS lists
   // as published. Best-effort, like the FAQ fetch.
@@ -75,13 +86,38 @@ export async function CategorySeoFooter({
   }
   const brands = [...brandMap.values()].slice(0, 8);
 
-  const hasAnything = guides.length > 0 || faqs.length > 0 || siblingCategories.length > 0 || siblingSubcategories.length > 0 || brands.length > 0;
+  const hasAnything =
+    content !== null ||
+    guides.length > 0 ||
+    faqs.length > 0 ||
+    siblingCategories.length > 0 ||
+    siblingSubcategories.length > 0 ||
+    brands.length > 0;
   if (!hasAnything) return null;
 
   const linkClass =
     'rounded-full border border-surface-ink/10 bg-surface-snow px-3 py-1.5 text-sm text-surface-ink transition-colors hover:border-surface-ink/30 hover:bg-surface-mist';
 
   return (
+    <>
+    {content ? (
+      <section aria-labelledby="category-buying-guide" className="mt-12 max-w-3xl border-t border-surface-ink/8 pt-8">
+        <h2 id="category-buying-guide" className="font-display text-xl font-bold text-surface-ink">
+          {content.guideTitle}
+        </h2>
+        {content.sections.map((s) => (
+          <div key={s.heading} className="mt-4">
+            <h3 className="text-base font-semibold text-surface-ink">{s.heading}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-surface-ink-muted">{s.body}</p>
+          </div>
+        ))}
+        <p className="mt-4 text-sm text-surface-ink-muted">
+          Delivery and returns: <Link href="/policies/shipping-policy" className="underline underline-offset-4">shipping policy</Link>
+          {' · '}
+          <Link href="/returns" className="underline underline-offset-4">returns</Link>
+        </p>
+      </section>
+    ) : null}
     <section aria-labelledby="category-seo-footer" className="mt-12 space-y-8 border-t border-surface-ink/8 pt-8">
       <h2 id="category-seo-footer" className="sr-only">
         More ways to shop {name}
@@ -174,5 +210,6 @@ export async function CategorySeoFooter({
         </div>
       ) : null}
     </section>
+    </>
   );
 }

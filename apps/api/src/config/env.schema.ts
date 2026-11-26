@@ -139,10 +139,24 @@ export const envSchema = z.object({
   CLAUDE_JUDGE_MODEL: z.string().default('claude-sonnet-5-5'),
   /** Hard cap on recorded Claude spend in USD; requests are refused once it is reached. */
   AI_CLAUDE_BUDGET_USD: z.coerce.number().min(0).max(10000).default(90),
+  /** Image alt text (one request per product gallery). The best vision model by default. */
+  CLAUDE_MODEL: z.string().default('claude-opus-5-5'),
+  /** output_config.effort for alt-text requests. Opus 5.5 always thinks; effort is the only control. */
+  CLAUDE_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  /** Which engine writes image alt text. Only `claude` is implemented; `off` disables generation. */
+  ALT_AI_PROVIDER: z.enum(['claude', 'off']).default('claude'),
+  /** Hard cap on recorded Claude spend for image work (module=image), in USD. */
+  ALT_AI_BUDGET_USD: z.coerce.number().min(0).max(10000).default(80),
+  /** Products processed in parallel inside one bulk alt-text job. */
+  ALT_AI_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(3),
   /** Draft content automatically for a new product with a thin description. Off unless set to true. Drafts only. */
   AI_CLAUDE_AUTO_DRAFT: z.string().optional(),
   /** Most products auto-drafted per day, whatever the budget. */
   AI_CLAUDE_AUTO_DRAFT_DAILY_LIMIT: z.coerce.number().int().min(0).max(500).default(25),
+  /** Email registered buyers a review request after delivery. Off unless set to true. */
+  REVIEW_REQUESTS_ENABLED: z.string().optional(),
+  /** Days after delivery before the request is sent. */
+  REVIEW_REQUEST_DELAY_DAYS: z.coerce.number().int().min(1).max(30).default(3),
   /** none|low|medium|high|xhigh|max — only sent to non-legacy OpenAI models. */
   OPENAI_REASONING_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('none'),
   AI_ALLOW_STUB: z.string().optional(),
