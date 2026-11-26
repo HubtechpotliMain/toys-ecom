@@ -9,6 +9,7 @@ import { ProductViewToggle } from '@/components/products/ProductViewToggle';
 import { ProductGridSkeleton } from '@/components/products/card/ProductCardSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SearchTracker } from '@/components/analytics/SearchTracker';
+import { SearchViewBeacon } from '@/components/analytics/FirstPartyBeacons';
 import { SearchResultsClickTracker } from '@/components/search/SearchResultsClickTracker';
 import {
   ActiveFilterChips,
@@ -106,6 +107,7 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
   return (
     <>
       <SearchTracker term={shownQuery} resultCount={results.total} />
+      <SearchViewBeacon searchId={results.searchId} total={results.total} />
       <header className="space-y-1">
         <SearchResultsHeading focusKey={JSON.stringify(state)} query={query}>
           Results for <span className="break-words">“{shownQuery}”</span>
@@ -158,6 +160,7 @@ async function SearchResults({ state }: { state: SearchParamsState }) {
               <SearchResultsClickTracker
                 query={shownQuery}
                 offset={offset}
+                searchId={results.searchId}
                 products={results.products.map((p) => ({ id: p.id, slug: p.slug }))}
               >
                 <ProductListing products={results.products} columns="with-sidebar" />

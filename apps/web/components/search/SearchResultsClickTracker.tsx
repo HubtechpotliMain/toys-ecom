@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { searchApi } from '@/lib/api';
+import { trackFirstParty } from '@/lib/analytics/first-party';
 import { rememberSearchClick } from '@/lib/search/search-attribution';
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
   products: Array<{ id: string; slug: string }>;
   /** Rank of the first product on this page (page 2 of 24 → 24). */
   offset: number;
+  /** The id the API gave this search; lets a click be tied to it without its words. */
+  searchId?: string | null;
   children: ReactNode;
 }
 
@@ -19,7 +22,7 @@ interface Props {
  * container rather than wrapping each card, so the product cards stay the
  * same components every other listing uses.
  */
-export function SearchResultsClickTracker({ query, products, offset, children }: Props) {
+export function SearchResultsClickTracker({ query, products, offset, searchId, children }: Props) {
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const link = (e.target as HTMLElement).closest('a[href*="/products/"]');
     if (!link) return;
@@ -29,6 +32,8 @@ export function SearchResultsClickTracker({ query, products, offset, children }:
     const product = products[index]!;
     rememberSearchClick(product, query);
     void searchApi.event({ type: 'click', query, productId: product.id, position: offset + index + 1, surface: 'results' });
+    // The same click for the visit-level funnel: ids and position only.
+    trackFirstParty('list.click', { surface: 'search', searchId: searchId ?? undefined, productId: product.id, position: offset + index + 1 });
   };
   return (
     // Delegated click listener for analytics only; the links inside are the interactive elements.

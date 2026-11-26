@@ -332,6 +332,8 @@ export interface SearchResult {
   totalPages?: number;
   /** auto = results are for `corrected`; suggest = offered, results are for the original. */
   correction?: { mode: 'auto' | 'suggest'; original: string; corrected: string; resultCount?: number } | null;
+  /** Id of this search in our own logs (first page only); lets later events refer to it without its words. */
+  searchId?: string;
   /** A Hindi-script query and the catalogue words it was read as ("गाड़ी" as "car"). */
   understood?: { from: string; as: string } | null;
   /** No exact match; these results match some of the words. */

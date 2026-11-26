@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SearchView } from '@repo/types';
+import { trackFirstParty } from '@/lib/analytics/first-party';
 import type { ListingBatch } from '@/lib/plp-pagination';
 
 export type LoadStatus = 'idle' | 'loading' | 'error';
@@ -172,6 +173,8 @@ export function useLoadMoreProducts({ initialProducts, initialPage, limit, total
     setNextPage(snap.nextPage);
     setHasMore(snap.hasMore);
     requestAnimationFrame(() => window.scrollTo(0, snap.scrollY));
+    // How often Back really brings the list back (target: at least 95% of Back navigations).
+    trackFirstParty('nav.back_restore', { surface: 'plp', count: snap.items.length });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

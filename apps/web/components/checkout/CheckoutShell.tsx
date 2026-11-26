@@ -12,6 +12,7 @@ import { Label } from '@repo/ui/label';
 import { useCart } from '@/hooks/use-cart';
 import { useCheckout } from '@/hooks/use-checkout';
 import { trackAddPaymentInfo, trackBeginCheckout, type TrackItem } from '@/lib/analytics/events';
+import { trackFirstParty } from '@/lib/analytics/first-party';
 import { checkoutApi, cartApi, accountApi } from '@/lib/api';
 import { clientAuth } from '@/lib/auth-client';
 import { CheckoutProgress } from './CheckoutProgress';
@@ -145,6 +146,8 @@ export function CheckoutShell() {
   useEffect(() => {
     if (initiateTracked || !checkoutBasket || checkoutBasket.items.length === 0) return;
     trackBeginCheckout(basketItems(checkoutBasket), checkoutBasket.totals?.grandTotal ?? checkoutBasket.subtotal);
+    // First-party funnel step (no consent-gated pixel involved): the visit reached checkout.
+    trackFirstParty('checkout.started', { surface: 'checkout', count: checkoutBasket.items.length });
     setInitiateTracked(true);
   }, [checkoutBasket, initiateTracked]);
 
