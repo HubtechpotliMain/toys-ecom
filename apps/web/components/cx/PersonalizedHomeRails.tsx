@@ -50,8 +50,9 @@ export function PersonalizedHomeRails() {
                 : section === 'based_on_wishlist'
                   ? 'Based on your wishlist'
                   : section === 'new_arrivals'
-                    ? 'New arrivals for you'
-                    : 'Trending near you';
+                    ? // Not chosen for this shopper, and not by where they are: say what the rail is.
+                      'New arrivals'
+                    : 'Trending now';
           return <RecommendationCarousel key={section} block={block} title={title} />;
         })}
       </div>

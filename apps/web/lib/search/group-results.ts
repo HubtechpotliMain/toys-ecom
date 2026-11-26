@@ -145,7 +145,8 @@ export function groupSearchResults(
         href: `/products/${p.slug}`,
         subtitle: p.category?.name?.trim() || undefined,
         product: p,
-        badge: p.flags?.featured || p.flags?.bestSeller ? 'bestseller' : undefined,
+        // Sales-backed only; "featured" is a pick, not a bestseller.
+        badge: p.flags?.bestSeller ? 'bestseller' : undefined,
         suggestionType: 'product',
       })),
     });

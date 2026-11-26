@@ -22,6 +22,7 @@ import { ProductCardWishlist } from './ProductCardWishlist';
 import {
   resolveBadge,
   resolveDispatch,
+  resolveAgeLabel,
   resolveRating,
   type ProductCardProps,
 } from './types';
@@ -179,7 +180,12 @@ export function BoardingPassProductCard({
     size === 'sm' ? styles.cardSm : size === 'lg' ? styles.cardLg : undefined;
 
   const showRating = rating != null && rating > 0;
-  const showCategoryMeta = !showRating && Boolean(product.categoryName?.trim());
+  // The one-line slot under the title: stars when there are enough reviews,
+  // otherwise who the toy is for ("Ages 3–5": the first thing a gift buyer
+  // checks), otherwise the category. One line whichever it is, so the card
+  // keeps its height.
+  const ageLabel = showRating ? null : resolveAgeLabel(product);
+  const showCategoryMeta = !showRating && !ageLabel && Boolean(product.categoryName?.trim());
 
   // Optional second/hover image — gated so it's a no-op when not provided
   // Cast to any-extended type to avoid requiring a schema change right now
@@ -280,10 +286,12 @@ export function BoardingPassProductCard({
           </Link>
         </h3>
 
-        {showRating || showCategoryMeta ? (
+        {showRating || ageLabel || showCategoryMeta ? (
           <div className={styles.metaRow}>
             {showRating ? (
               <ProductRating rating={rating} reviewCount={product.reviewCount} />
+            ) : ageLabel ? (
+              <p className={styles.metaLine}>{ageLabel}</p>
             ) : showCategoryMeta ? (
               <p className={styles.metaLine}>{product.categoryName}</p>
             ) : null}

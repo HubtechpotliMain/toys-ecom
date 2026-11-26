@@ -61,9 +61,17 @@ export interface ProductCardProps {
   onBuyNow?: () => void;
 }
 
+/**
+ * Stars are shown once at least this many shoppers have reviewed a product.
+ * "5.0" from one review says very little and reads as inflated; the product
+ * page still shows every review.
+ */
+export const MIN_REVIEWS_FOR_RATING = 3;
+
 export function resolveRating(product: ProductCardProduct): number | null {
   const value = product.averageRating;
   if (value == null || Number.isNaN(Number(value))) return null;
+  if ((product.reviewCount ?? 0) < MIN_REVIEWS_FOR_RATING) return null;
   return Math.max(0, Math.min(5, Number(value)));
 }
 
@@ -74,7 +82,10 @@ export function resolveAgeLabel(product: ProductCardProduct): string | null {
 
 export function resolveBadge(product: ProductCardProduct): ProductCardBadgeKind | null {
   if (product.badge) return product.badge;
-  if (product.flags?.featured || product.flags?.bestSeller) return 'bestseller';
+  // "Bestseller" only when sales say so (`bestSeller` is computed from units
+  // sold). `featured` is a merchandiser's pick, not a sales fact: it used to
+  // put "Bestseller" on every featured product, whole rows of them.
+  if (product.flags?.bestSeller) return 'bestseller';
   if (product.flags?.trending) return 'trending';
   if (product.flags?.newArrival) return 'new_arrival';
   const price = Number(product.pricing?.sellingPrice);
