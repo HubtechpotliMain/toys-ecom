@@ -139,6 +139,7 @@ export function SearchOverlay() {
             onClear={() => s.handleQueryChange('')}
             onBack={closeOverlay}
             onSubmit={() => s.submitFreeText(closeOverlay, { onNavigate: closeForNavigation, replaceHistory: true })}
+            onVoice={(text) => s.submitText(text, closeOverlay, { onNavigate: closeForNavigation, replaceHistory: true })}
             listboxId={listboxId}
             activeDescendant={s.activeId}
             expanded

@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { ArrowLeft, Search, X } from 'lucide-react';
 import { SEARCH_INPUT_PLACEHOLDER } from '@/lib/search/search-constants';
+import { VoiceSearchButton } from '@/components/search/voice/VoiceSearchButton';
 import { cn } from '@/lib/utils';
 
 interface SearchInputProps {
@@ -14,6 +15,8 @@ interface SearchInputProps {
   onBack?: () => void;
   /** Enter on the phone keyboard's "Search" key when nothing is highlighted. */
   onSubmit?: () => void;
+  /** A spoken search. The microphone is shown only when this is given and the browser can listen. */
+  onVoice?: (text: string) => void;
   /** Combobox wiring: the listbox this input controls and its highlighted option. */
   listboxId?: string;
   activeDescendant?: string | null;
@@ -28,7 +31,7 @@ interface SearchInputProps {
  * buttons. The keyboard still shows a "Search" key via `enterKeyHint`.
  */
 export const SearchInput = forwardRef<HTMLInputElement | null, SearchInputProps>(function SearchInput(
-  { value, onChange, onKeyDown, onClear, onBack, onSubmit, listboxId, activeDescendant, expanded },
+  { value, onChange, onKeyDown, onClear, onBack, onSubmit, onVoice, listboxId, activeDescendant, expanded },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -105,6 +108,7 @@ export const SearchInput = forwardRef<HTMLInputElement | null, SearchInputProps>
           </button>
         ) : null}
       </form>
+      {onVoice ? <VoiceSearchButton onResult={onVoice} /> : null}
     </div>
   );
 });

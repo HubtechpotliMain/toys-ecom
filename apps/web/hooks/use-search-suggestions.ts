@@ -363,16 +363,23 @@ export function useSearchSuggestions({
     [reportSelection, trimmedQuery],
   );
 
-  const submitFreeText = useCallback(
-    (onDismiss: () => void, nav?: SearchNavigateAway) => {
-      if (!trimmedQuery) return;
-      saveRecentSearch(trimmedQuery);
+  /** Search for a given text (a spoken search): the same path as typing it and pressing Enter. */
+  const submitText = useCallback(
+    (text: string, onDismiss: () => void, nav?: SearchNavigateAway) => {
+      const q = text.trim();
+      if (!q) return;
+      saveRecentSearch(q);
       (nav?.onNavigate ?? onDismiss)();
-      const href = searchHref(trimmedQuery);
+      const href = searchHref(q);
       if (nav?.replaceHistory) router.replace(href);
       else router.push(href);
     },
-    [router, trimmedQuery],
+    [router],
+  );
+
+  const submitFreeText = useCallback(
+    (onDismiss: () => void, nav?: SearchNavigateAway) => submitText(trimmedQuery, onDismiss, nav),
+    [submitText, trimmedQuery],
   );
 
 
@@ -396,6 +403,7 @@ export function useSearchSuggestions({
     makeKeyDownHandler,
     commitResultNavigation,
     submitFreeText,
+    submitText,
     reset,
     refreshRecents,
     /** Announced to screen readers. */

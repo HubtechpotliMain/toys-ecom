@@ -7,6 +7,7 @@ import { NoResults } from '@/components/search/overlay/NoResults';
 import { SearchResults } from '@/components/search/overlay/SearchResults';
 import { getSearchItemId, useSearchSuggestions } from '@/hooks/use-search-suggestions';
 import { SEARCH_INPUT_PLACEHOLDER } from '@/lib/search/search-constants';
+import { VoiceSearchButton } from '@/components/search/voice/VoiceSearchButton';
 import { cn } from '@/lib/utils';
 import { useSearchOverlay } from '@/stores/search-overlay-store';
 
@@ -158,7 +159,13 @@ export function HeaderSearchInline({ className }: { className?: string }) {
           >
             <X className="h-4 w-4" />
           </button>
-        ) : null}
+        ) : (
+          // The microphone takes the place of the clear button while the box is empty.
+          <VoiceSearchButton
+            onResult={(text) => s.submitText(text, dismissAndBlur)}
+            className="absolute right-1 top-1/2 h-9 w-9 -translate-y-1/2"
+          />
+        )}
       </form>
 
       <p className="sr-only" role="status" aria-live="polite">

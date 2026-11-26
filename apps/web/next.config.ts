@@ -121,7 +121,9 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Geolocation stays available to this origin for the delivery
           // location prefill; everything else is off.
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=(self)' },
+          // microphone=(self): voice search hands the microphone to the browser's own speech
+          // recognition, on our pages only. No third-party frame may use it. (Owner decision D5.)
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(self), payment=(self)' },
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
         ],
       },
