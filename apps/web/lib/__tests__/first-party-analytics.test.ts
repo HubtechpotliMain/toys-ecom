@@ -70,10 +70,14 @@ describe('visit session', () => {
 });
 
 describe('what an event may carry', () => {
+  const P1 = '11111111-1111-4111-8111-111111111111';
+  const P2 = '22222222-2222-4222-8222-222222222222';
+  const S1 = '33333333-3333-4333-8333-333333333333';
+
   it('keeps ids, positions and counts', () => {
     expect(
-      sanitizeProperties({ surface: 'plp', listId: 'remote-control-rc', position: 7.9, productId: 'a1b2-c3', productIds: ['p1', 'p2'], searchId: 's-1', page: 2, count: 24, total: 312, kind: 'shop_by_age' }),
-    ).toEqual({ surface: 'plp', listId: 'remote-control-rc', position: 7, productId: 'a1b2-c3', productIds: ['p1', 'p2'], searchId: 's-1', page: 2, count: 24, total: 312, kind: 'shop_by_age' });
+      sanitizeProperties({ surface: 'plp', listId: 'remote-control-rc', position: 7.9, productId: P1, productIds: [P1, P2], searchId: S1, page: 2, count: 24, total: 312, kind: 'shop_by_age' }),
+    ).toEqual({ surface: 'plp', listId: 'remote-control-rc', position: 7, productId: P1, productIds: [P1, P2], searchId: S1, page: 2, count: 24, total: 312, kind: 'shop_by_age' });
   });
 
   it('drops anything that could be personal or free text', () => {
@@ -88,14 +92,32 @@ describe('what an event may carry', () => {
         kind: 'a@b.co',
         productId: '<script>',
         position: Number.NaN,
-        productIds: ['ok-1', 'has space', '', 'ok-2'],
+        productIds: [P1, 'has space', '', P2, 'lego'],
       } as never),
-    ).toEqual({ productIds: ['ok-1', 'ok-2'] });
+    ).toEqual({ productIds: [P1, P2] });
     expect(sanitizeProperties(undefined)).toEqual({});
   });
 
+  it('gives each text property one shape, so a typed word or a number cannot ride along', () => {
+    // A word a shopper might have typed, a phone number and an order number, in every text slot.
+    for (const sneaky of ['lego', '9876543210', 'ORD-20261126-0007', 'Gift For Son', '+91-98765-43210']) {
+      expect(sanitizeProperties({ kind: sneaky, surface: sneaky, productId: sneaky, searchId: sneaky, productIds: [sneaky] }), sneaky).toEqual({});
+    }
+    // listId is a slug: a number alone, capitals, spaces and dots are not.
+    for (const notASlug of ['9876543210', '2026-11-26', 'Remote Control', 'a.b', 'ORD-20261126', '']) {
+      expect(sanitizeProperties({ listId: notASlug }), notASlug).toEqual({});
+    }
+    expect(sanitizeProperties({ listId: 'trending' })).toEqual({ listId: 'trending' });
+    expect(sanitizeProperties({ listId: '1-24-diecast' })).toEqual({ listId: '1-24-diecast' });
+  });
+
+  it('keeps numbers small, whole and only where a number belongs', () => {
+    expect(sanitizeProperties({ position: -1, count: 9_876_543_210, total: 12.7, page: 3 })).toEqual({ total: 12, page: 3 });
+    expect(sanitizeProperties({ productId: 9876543210, surface: 5 } as never)).toEqual({});
+  });
+
   it('caps a list of ids', () => {
-    const ids = Array.from({ length: 80 }, (_, i) => `p${i}`);
+    const ids = Array.from({ length: 80 }, (_, i) => `${String(i).padStart(8, '0')}-1111-4111-8111-111111111111`);
     expect((sanitizeProperties({ productIds: ids }).productIds as string[]).length).toBe(48);
   });
 });
@@ -191,14 +213,63 @@ describe('event queue', () => {
     expect(h.queue.pending()).toBe(200);
   });
 
-  it('gives every event a distinct idempotency key and a timestamp', () => {
+  it('sends exactly what the API accepts: no idempotency key, an ISO timestamp', () => {
     const h = harness();
-    h.queue.track('list.click', { productId: 'p1' });
-    h.queue.track('list.click', { productId: 'p1' });
+    h.queue.track('list.click', { surface: 'plp', position: 2 });
     h.queue.flush(true);
-    const keys = h.sent.flatMap((s) => s.events.map((e) => e.idempotencyKey));
-    expect(new Set(keys).size).toBe(keys.length);
-    expect(h.sent[0]!.events[0]!.occurredAt).toBe(new Date(100_000).toISOString());
+    const event = h.sent[0]!.events.find((e) => e.eventName === 'list.click')!;
+    // The API's idempotency check reads a table that does not exist in production.
+    expect(Object.keys(event).sort()).toEqual(['eventName', 'occurredAt', 'properties', 'sessionId']);
+    expect(event.occurredAt).toBe(new Date(100_000).toISOString());
+    expect(event.properties).toEqual({ surface: 'plp', position: 2 });
+  });
+
+  it('retries once when the request never left (offline), and not at all after that', async () => {
+    let t = 0;
+    let attempts = 0;
+    const timers: Array<() => void> = [];
+    const queue = createEventQueue({
+      send: () => {
+        attempts += 1;
+        return Promise.reject(new Error('offline'));
+      },
+      schedule: (fn) => void timers.push(fn),
+      now: () => (t += 10_000),
+      session: () => ({ id: 's', isNew: false }),
+    });
+    queue.track('list.click', { surface: 'plp', position: 1 });
+    timers.shift()!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attempts).toBe(1);
+    expect(queue.pending()).toBe(1);
+    timers.shift()!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attempts).toBe(2);
+    // Second failure: dropped, no third try, nothing left to grow.
+    expect(queue.pending()).toBe(0);
+    expect(timers.length).toBe(0);
+  });
+
+  it('does not retry when the server answered, even with an error', async () => {
+    let t = 0;
+    let attempts = 0;
+    const timers: Array<() => void> = [];
+    const queue = createEventQueue({
+      send: () => {
+        attempts += 1;
+        return Promise.resolve({ status: 500 });
+      },
+      schedule: (fn) => void timers.push(fn),
+      now: () => (t += 10_000),
+      session: () => ({ id: 's', isNew: false }),
+    });
+    queue.track('list.click', { surface: 'plp', position: 1 });
+    timers.shift()!();
+    await Promise.resolve();
+    expect(attempts).toBe(1);
+    expect(queue.pending()).toBe(0);
   });
 
   it('ignores an event name that is not on the list, and survives a failing transport', () => {

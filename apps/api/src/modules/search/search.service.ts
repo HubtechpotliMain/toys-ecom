@@ -91,16 +91,12 @@ export class SearchService implements OnModuleInit {
       return emptySearchResponse(query, await this.getTrendingQueries(6), this.gateway.enabled ? 'meilisearch' : 'database');
     }
 
-    // A search is counted once, when its first page is asked for. Page 2 and
-    // later batches of the same search are not new searches: counting them
-    // inflated every search number (and would explode with continuous
-    // loading). The id lets the storefront refer to this search in later
-    // events (a click, a view) without repeating the shopper's words.
-    //
-    // Shoppers do paste phone numbers, emails and order numbers into the box.
-    // Those are never logged, in any table: the check runs on the text as
-    // typed, because normalising removes the "@" that marks an email.
-    const searchId = opts && from === 0 && !isSensitiveQuery(typeof q === 'string' ? q : '') ? randomUUID() : undefined;
+    // A search is counted once, on its first page (later batches are not new
+    // searches). Its id lets the storefront refer to it in later events without
+    // repeating the shopper's words. A pasted phone number, email or order
+    // number is never logged anywhere; checked as typed AND normalised.
+    const sensitive = isSensitiveQuery(typeof q === 'string' ? q : '') || isSensitiveQuery(query);
+    const searchId = opts && from === 0 && !sensitive ? randomUUID() : undefined;
 
     if (isBlockedQuery(query) || isBlockedQuery(reading)) {
       // Logged (a store owner should know people search for this), never matched.
@@ -187,6 +183,7 @@ export class SearchService implements OnModuleInit {
     // multi-word zero-result queries, a clearly labelled partial match.
     const related = relatedFor(plan.text || plan.latin, plan.hinglishV2);
     let relaxed = false;
+    let relaxedBy: 'words' | 'filters' = 'words'; // partial on some of the words, or only on the filters we understood
     if (result.total === 0 && !related.length && !correction) {
       if (!plan.hinglishV2) {
         // The pre-Nov-2026 relaxed pass, kept byte-for-byte while the rollout flag is off.
@@ -206,7 +203,9 @@ export class SearchService implements OnModuleInit {
             correction = { mode: 'auto', original: plan.query, corrected: applyCorrection(plan.latin, c!) };
             effectiveQuery = c!.corrected!;
           } else if (recovered.intentOnly) {
+            // None of the words matched: these are toys that fit the age or budget only.
             effectiveQuery = '';
+            relaxedBy = 'filters';
           }
         }
       }
@@ -237,6 +236,7 @@ export class SearchService implements OnModuleInit {
       correction,
       understood: plan.understood,
       relaxed,
+      relaxedBy: relaxed ? relaxedBy : null,
       related,
       intent: plan.intent
         ? {

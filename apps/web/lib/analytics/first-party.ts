@@ -41,8 +41,24 @@ const ALLOWED_KEYS = new Set([
   'kind', // a short label, e.g. which recovery block was tapped
 ]);
 
-const SAFE_TEXT = /^[A-Za-z0-9][A-Za-z0-9_:.\-]{0,79}$/;
 const MAX_IDS = 48;
+
+/** Each text property has ONE shape it may take. Anything else is dropped, so typed words cannot ride along. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A catalogue slug or rail name: lower-case words joined by dashes, with at least one letter. */
+const SLUG = /^(?=[a-z0-9_-]*[a-z])[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+export const SURFACES = ['plp', 'search', 'home_feed', 'home_rail', 'pdp', 'cart', 'checkout'] as const;
+export const KINDS = [
+  'did_you_mean', 'category', 'shop_by_age', 'shop_by_budget', 'trending', 'gift_finder', 'assistant', 'related',
+  'tile', 'retry', 'back_to_top',
+] as const;
+const TEXT_RULES: Record<string, (v: string) => boolean> = {
+  surface: (v) => (SURFACES as readonly string[]).includes(v),
+  kind: (v) => (KINDS as readonly string[]).includes(v),
+  listId: (v) => v.length <= 64 && SLUG.test(v),
+  productId: (v) => UUID.test(v),
+  searchId: (v) => UUID.test(v),
+};
 
 export type EventProperties = Record<string, string | number | string[] | null | undefined>;
 
@@ -50,22 +66,25 @@ export interface QueuedEvent {
   eventName: FirstPartyEventName;
   sessionId: string;
   occurredAt: string;
-  idempotencyKey: string;
   properties: Record<string, string | number | string[]>;
 }
 
-/** Keep only allow-listed keys with id-like values. Free text never passes. */
+/**
+ * Keep only allow-listed keys, each in the one shape it may take: a known
+ * surface or kind, a slug, a product or search id, a small whole number.
+ * Free text, phone numbers and order numbers have no shape that passes.
+ */
 export function sanitizeProperties(input: EventProperties | undefined): Record<string, string | number | string[]> {
   const out: Record<string, string | number | string[]> = {};
   if (!input) return out;
   for (const [key, value] of Object.entries(input)) {
     if (!ALLOWED_KEYS.has(key) || value == null) continue;
     if (typeof value === 'number') {
-      if (Number.isFinite(value)) out[key] = Math.trunc(value);
+      if (Number.isFinite(value) && value >= 0 && value <= 100_000 && !(key in TEXT_RULES)) out[key] = Math.trunc(value);
     } else if (typeof value === 'string') {
-      if (SAFE_TEXT.test(value)) out[key] = value;
-    } else if (Array.isArray(value)) {
-      const ids = value.filter((v): v is string => typeof v === 'string' && SAFE_TEXT.test(v)).slice(0, MAX_IDS);
+      if (TEXT_RULES[key]?.(value)) out[key] = value;
+    } else if (Array.isArray(value) && key === 'productIds') {
+      const ids = value.filter((v): v is string => typeof v === 'string' && UUID.test(v)).slice(0, MAX_IDS);
       if (ids.length) out[key] = ids;
     }
   }
@@ -101,18 +120,15 @@ export function createEventQueue(options: EventQueueOptions) {
   let queue: QueuedEvent[] = [];
   let lastFlush = -Infinity;
   let timer = false;
-  let sequence = 0;
+  /** Events that already had their one second chance (see `flush`). */
+  const retried = new WeakSet<QueuedEvent>();
 
+  // No idempotency key on purpose: the API's key check reads a table that has
+  // never been created in production (database/tests/schema-drift.test.ts),
+  // so sending one would fail every request. A batch leaves this queue exactly
+  // once, so there is nothing for the server to de-duplicate.
   const push = (eventName: FirstPartyEventName, sessionId: string, at: number, properties: EventProperties | undefined) => {
-    sequence += 1;
-    queue.push({
-      eventName,
-      sessionId,
-      occurredAt: new Date(at).toISOString(),
-      // Lets the API drop a batch it already stored if a retry or a second beacon repeats it.
-      idempotencyKey: `${sessionId}:${at.toString(36)}:${sequence}`,
-      properties: sanitizeProperties(properties),
-    });
+    queue.push({ eventName, sessionId, occurredAt: new Date(at).toISOString(), properties: sanitizeProperties(properties) });
     if (queue.length > maxQueued) queue = queue.slice(queue.length - maxQueued);
   };
 
@@ -129,8 +145,20 @@ export function createEventQueue(options: EventQueueOptions) {
     queue = queue.slice(maxBatch);
     try {
       const sent = options.send(batch, final);
-      // Analytics must never surface an error to the shopper.
-      if (sent && typeof (sent as Promise<unknown>).catch === 'function') void (sent as Promise<unknown>).catch(() => undefined);
+      // Analytics must never surface an error to the shopper. A send that
+      // REJECTS never reached the server (offline, connection reset), so the
+      // batch gets one more try with the next flush. A server error is not
+      // retried: part of the batch may already be stored.
+      if (sent && typeof (sent as Promise<unknown>).catch === 'function') {
+        void (sent as Promise<unknown>).catch(() => {
+          if (final) return;
+          const again = batch.filter((event) => !retried.has(event));
+          if (!again.length) return;
+          for (const event of again) retried.add(event);
+          queue = again.concat(queue).slice(0, maxQueued);
+          arm(minInterval);
+        });
+      }
     } catch {
       /* dropped */
     }

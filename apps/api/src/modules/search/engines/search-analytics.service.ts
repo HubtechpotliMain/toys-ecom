@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SearchRepository } from '../search.repository';
 import { AnalyticsEventPublisher } from '../../analytics/events/analytics-event.publisher';
+import { foldDevanagariDigits } from '../text/devanagari';
 import { isJunkQuery, normalizeQuery } from '../text/search-normalize';
 
 /** Search funnel events the storefront reports (POST /search/events). */
@@ -43,11 +44,18 @@ export interface SearchEvent {
  * — shoppers do paste those into the search box — are not stored at all.
  */
 export function isSensitiveQuery(query: string): boolean {
-  return (
-    /\S+@\S+\.\S+/.test(query) || // email
-    /(?:\+?91[\s-]?)?[6-9]\d{9}\b/.test(query.replace(/\s+/g, '')) || // Indian mobile number
-    /\bORD-\d{6,}/i.test(query) // order number
-  );
+  if (/\S+@\S+\.\S+/.test(query)) return true; // email
+  if (/\bORD-\d{6,}/i.test(query)) return true; // order number
+  // Indian mobile numbers, however they are typed: "98765 43210",
+  // "98765-43210", "+91-98765-43210", "9876543210 order", or in Hindi digits.
+  // Look at each run of digits and the separators people put inside a phone
+  // number, and judge the digits alone.
+  const ascii = foldDevanagariDigits(query);
+  for (const run of ascii.match(/\+?\d[\d\s().-]{8,}\d/g) ?? []) {
+    const digits = run.replace(/\D/g, '');
+    if (/^(?:0|91|0091)?[6-9]\d{9}$/.test(digits)) return true;
+  }
+  return false;
 }
 
 @Injectable()

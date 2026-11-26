@@ -25,6 +25,7 @@ import { AiInsightsEngineService } from './engines/ai-insights-engine.service';
 import { AlertEngineService } from './engines/alert-engine.service';
 import { AggregationEngineService } from './engines/aggregation-engine.service';
 import { AlertNotifyService } from './engines/alert-notify.service';
+import { storedProperties } from './discovery-events';
 import { TrackEventBatchDto, TrackEventDto } from './dto/track-event.dto';
 
 @ApiTags('analytics')
@@ -59,6 +60,7 @@ export class AnalyticsController {
       ...dto,
       // From the session, never from the body (see trackBatch).
       userId: user?.sub,
+      properties: storedProperties(dto.eventName, dto.properties),
       sourceModule: dto.sourceModule ?? platform ?? 'web',
     });
   }
@@ -82,6 +84,8 @@ export class AnalyticsController {
         // header; using it here ties a visit's events to the guest's cart and
         // order without the browser having to send any identifier itself.
         anonymousId: e.anonymousId ?? guestId?.slice(0, 100),
+        // Discovery events are cut down to ids, positions and counts before anything is stored.
+        properties: storedProperties(e.eventName, e.properties),
         sourceModule: e.sourceModule ?? platform ?? 'web',
       })),
     );

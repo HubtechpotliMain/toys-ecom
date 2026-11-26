@@ -178,6 +178,29 @@ describe('SearchService recall cascade', () => {
     expect(strategies(retrieval)).toContain('frequency:steel kitchen');
   });
 
+  it('labels a word-level partial match as such, and an exact match as neither', async () => {
+    const partial = serviceWith((r) => (r.matchingStrategy === 'frequency' ? { ids: ['k'], total: 5 } : none), [['steel', 1], ['kitchen', 5]]);
+    expect((await partial.svc.search('steel kitchen', {}, 20, 0, on)).relaxedBy).toBe('words');
+    const exact = serviceWith(() => ({ ids: ['k'], total: 5 }), [['kitchen', 5]]);
+    const res = await exact.svc.search('kitchen', {}, 20, 0, on);
+    expect(res.relaxed).toBe(false);
+    expect(res.relaxedBy).toBeNull();
+  });
+
+  it('never recovers products for an adult-intent word written as one word', async () => {
+    for (const q of ['sextoy doll', 'sexdoll', 'porno car', 'sextoys for kids']) {
+      const { svc, retrieval } = serviceWith(() => ({ ids: ['d'], total: 55 }), [['doll', 55], ['car', 90]]);
+      const res = await svc.search(q, {}, 20, 0, on);
+      expect(res.total, q).toBe(0);
+      expect(res.products, q).toEqual([]);
+      expect(retrieval.retrieve, q).not.toHaveBeenCalled();
+    }
+    // Place names that merely contain the letters are not caught.
+    const { svc, retrieval } = serviceWith(() => ({ ids: ['d'], total: 1 }), [['doll', 55]]);
+    await svc.search('sussex doll', {}, 20, 0, on);
+    expect(retrieval.retrieve).toHaveBeenCalled();
+  });
+
   it('keeps the old "last" relaxed pass, untouched, while the rollout flag is off', async () => {
     const { svc, retrieval } = serviceWith((r) => (r.matchingStrategy === 'last' ? { ids: ['x'], total: 1 } : none), [['kitchen', 5]]);
     const res = await svc.search('steel kitchen', {}, 20, 0, off);
@@ -220,6 +243,8 @@ describe('SearchService recall cascade', () => {
     const res = await svc.search('5 saal ke bacche ke liye zzzqq', {}, 20, 0, on);
     expect(res.total).toBe(300);
     expect(res.relaxed).toBe(true);
+    // Said plainly: none of the words matched, these fit the age only.
+    expect(res.relaxedBy).toBe('filters');
     expect(res.effectiveQuery).toBe('');
     expect(res.intent?.labels).toEqual(['Age 5 years']);
   });

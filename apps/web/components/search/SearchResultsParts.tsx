@@ -58,10 +58,18 @@ export function SearchNotices({ results, state }: { results: SearchResult; state
     );
   }
   if (results.relaxed) {
+    const fit = results.intent?.labels?.length ? results.intent.labels.join(', ') : null;
     notes.push(
-      <p key="relaxed" className="text-muted-foreground">
-        No exact matches for &ldquo;{results.query}&rdquo; — these match some of your words.
-      </p>,
+      results.relaxedBy === 'filters' ? (
+        // None of the words matched: be plain that these are chosen by age or budget only.
+        <p key="relaxed" className="break-words text-muted-foreground">
+          We couldn&rsquo;t find &ldquo;{results.query}&rdquo;. Showing toys that fit{fit ? `: ${fit}` : ' your filters'}.
+        </p>
+      ) : (
+        <p key="relaxed" className="break-words text-muted-foreground">
+          No exact matches for &ldquo;{results.query}&rdquo; — these match some of your words.
+        </p>
+      ),
     );
   }
   if (results.related?.length) {

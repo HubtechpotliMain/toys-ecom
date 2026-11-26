@@ -41,6 +41,7 @@ export function emptySearchResponse(query: string, trending: string[], engine: S
     correction: null as SearchCorrection | null,
     understood: null as { from: string; as: string } | null,
     relaxed: false,
+    relaxedBy: null as 'words' | 'filters' | null,
     related: [] as string[],
     intent: null,
     engine,

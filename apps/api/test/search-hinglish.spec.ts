@@ -187,6 +187,11 @@ describe('filler and Hinglish product words', () => {
     expect(plan('chota').text).toBe('chota');
   });
 
+  it('does not search for the word "adults" (names say "for Kids & Adults")', () => {
+    expect(plan('gun for adults').text).toBe('gun');
+    expect(plan('board game for adults').text).toBe('board game');
+  });
+
   it('rewrites Hinglish words the catalogue names in English', () => {
     expect(rewriteHinglishWords('remote wala jahaj')).toBe('remote wala plane');
     expect(plan('bandar ka khilona').text).toBe('monkey');

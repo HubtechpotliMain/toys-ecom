@@ -338,6 +338,8 @@ export interface SearchResult {
   understood?: { from: string; as: string } | null;
   /** No exact match; these results match some of the words. */
   relaxed?: boolean;
+  /** What a partial answer is partial on: some of the words, or only the age / budget understood. */
+  relaxedBy?: 'words' | 'filters' | null;
   /** The store does not carry what was searched for; closest things it does carry. */
   related?: string[];
   /** Price / age read out of the query ("under 500", "for 5 year old"). */

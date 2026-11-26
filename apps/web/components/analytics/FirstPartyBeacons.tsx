@@ -28,8 +28,29 @@ export function VisitBeacon() {
  */
 export function SearchViewBeacon({ searchId, total }: { searchId?: string | null; total: number }) {
   useEffect(() => {
-    if (!searchId) return;
+    if (!searchId || alreadyReported(searchId)) return;
     trackFirstParty('search.viewed', { surface: 'search', searchId, total });
   }, [searchId, total]);
   return null;
+}
+
+const SEEN_KEY = 'kj_search_seen_v1';
+const seenThisPage = new Set<string>();
+
+/**
+ * Coming Back to a results page shows the same search again (the browser
+ * reuses the page it already has); that is not a second view. Remembered per
+ * tab, newest 30.
+ */
+function alreadyReported(searchId: string): boolean {
+  if (seenThisPage.has(searchId)) return true;
+  seenThisPage.add(searchId);
+  try {
+    const seen: string[] = JSON.parse(window.sessionStorage.getItem(SEEN_KEY) ?? '[]');
+    if (Array.isArray(seen) && seen.includes(searchId)) return true;
+    window.sessionStorage.setItem(SEEN_KEY, JSON.stringify([...(Array.isArray(seen) ? seen : []), searchId].slice(-30)));
+  } catch {
+    /* no storage: the in-memory set still covers this page */
+  }
+  return false;
 }

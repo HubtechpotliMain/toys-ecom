@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ANALYTICS_EVENT_CATALOG } from '../src/modules/analytics/analytics.constants';
 import { AnalyticsController } from '../src/modules/analytics/analytics.controller';
 import { EventProcessorService } from '../src/modules/analytics/engines/event-processor.service';
-import { SearchAnalyticsService } from '../src/modules/search/engines/search-analytics.service';
+import { DISCOVERY_EVENTS, sanitizeDiscoveryProperties } from '../src/modules/analytics/discovery-events';
+import { isSensitiveQuery, SearchAnalyticsService } from '../src/modules/search/engines/search-analytics.service';
 import { buildTaxonomyIndex } from '../src/modules/search/engines/search-vocabulary.service';
 import { SearchService } from '../src/modules/search/search.service';
 import { SpellCorrector } from '../src/modules/search/text/spell-corrector';
@@ -236,5 +237,115 @@ describe('first-party event intake', () => {
 
     await ctrl.track(forged as never, undefined, 'web');
     expect((gateway.publish.mock.calls[0]![0] as { userId?: string }).userId).toBeUndefined();
+  });
+});
+
+describe('sensitive text never reaches a log', () => {
+  it.each([
+    '9911475599',
+    '9911475599 order',
+    'order 9911475599 kahan hai',
+    '98765-43210',
+    '98765 43210',
+    '+91-98765-43210',
+    '+91 98765 43210',
+    '(+91) 98765-43210',
+    '09876543210',
+    '९८७६५४३२१०',
+    'someone@example.com',
+    'mera email someone@example.com hai',
+    'ORD-20261126',
+  ])('%s', (text) => {
+    expect(isSensitiveQuery(text)).toBe(true);
+  });
+
+  it.each(['rc car under 1000', '1:24 die cast car', 'puzzle 500 pieces', 'gift 500 rs', '5 saal ki gudiya', 'toys 2000 to 3000', 'car 360 stunt', '12345'])(
+    'an ordinary query is not mistaken for one: %s',
+    (text) => {
+      expect(isSensitiveQuery(text)).toBe(false);
+    },
+  );
+
+  it('a phone number with separators, a trailing word or Hindi digits is logged nowhere and gets no id', async () => {
+    for (const text of ['98765-43210', '+91-98765-43210', '9911475599 order', '९८७६५४३२१०']) {
+      const { svc, analytics, cxEvents } = searchService();
+      const res = await svc.search(text, {}, 24, 0, shopper);
+      expect((res as { searchId?: string }).searchId, text).toBeUndefined();
+      expect(analytics.trackSearch, text).not.toHaveBeenCalled();
+      expect(cxEvents.emit, text).not.toHaveBeenCalled();
+    }
+  });
+
+  it('the click endpoint refuses them too', async () => {
+    const repo = { logClick: vi.fn(async () => undefined) };
+    const events = { emit: vi.fn() };
+    const svc = new SearchAnalyticsService(repo as never, events as never);
+    for (const text of ['98765-43210', '+91-98765-43210', 'someone@example.com']) {
+      expect(await svc.trackEvent({ type: 'click', query: text, productId: 'p' })).toEqual({ tracked: false });
+    }
+    expect(events.emit).not.toHaveBeenCalled();
+    expect(repo.logClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a discovery event may store', () => {
+  const P = '11111111-1111-4111-8111-111111111111';
+  const S = '33333333-3333-4333-8333-333333333333';
+
+  it('keeps ids, positions and counts', () => {
+    expect(
+      sanitizeDiscoveryProperties({ surface: 'search', listId: 'remote-control-rc', productId: P, productIds: [P], searchId: S, position: 3.7, page: 2, count: 24, total: 312, kind: 'trending' }),
+    ).toEqual({ surface: 'search', listId: 'remote-control-rc', productId: P, productIds: [P], searchId: S, position: 3, page: 2, count: 24, total: 312, kind: 'trending' });
+  });
+
+  it('drops free text, phone and order numbers, unknown keys and nested values, whoever sends them', () => {
+    expect(
+      sanitizeDiscoveryProperties({
+        query: 'gift for my son',
+        url: 'https://x.test/?q=secret',
+        phone: '9876543210',
+        kind: 'lego',
+        surface: 'ORD-20261126-0007',
+        listId: '9876543210',
+        productId: 'gift for my son',
+        searchId: '+91-98765-43210',
+        productIds: ['lego', P, { id: P }],
+        position: '3',
+        count: -4,
+        total: 9_876_543_210,
+        nested: { query: 'secret' },
+      }),
+    ).toEqual({ productIds: [P] });
+    expect(sanitizeDiscoveryProperties(null)).toEqual({});
+    expect(sanitizeDiscoveryProperties('query')).toEqual({});
+    expect(sanitizeDiscoveryProperties([{ query: 'x' }])).toEqual({});
+  });
+
+  it('is applied by the endpoint to discovery events, and leaves other events as they are', async () => {
+    const gateway = { publish: vi.fn(async (e: unknown) => e), publishBatch: vi.fn(async (events: unknown[]) => events) };
+    const deps = Array.from({ length: 12 }, () => ({}));
+    deps[2] = gateway;
+    const ctrl = new (AnalyticsController as unknown as new (...args: unknown[]) => AnalyticsController)(...deps);
+    await ctrl.trackBatch(
+      {
+        events: [
+          { eventName: 'list.click', properties: { productId: P, position: 2, query: 'gift for my son', phone: '9876543210' } },
+          { eventName: 'banner.clicked', properties: { bannerId: 'b1', placement: 'home' } },
+        ],
+      } as never,
+      undefined,
+      'web',
+      'guest_abc',
+    );
+    const stored = gateway.publishBatch.mock.calls[0]![0] as Array<{ properties: Record<string, unknown> }>;
+    expect(stored[0]!.properties).toEqual({ productId: P, position: 2 });
+    expect(stored[1]!.properties).toEqual({ bannerId: 'b1', placement: 'home' });
+
+    await ctrl.track({ eventName: 'search.viewed', properties: { searchId: S, q: 'secret words' } } as never, undefined, 'web');
+    expect((gateway.publish.mock.calls[0]![0] as { properties: unknown }).properties).toEqual({ searchId: S });
+  });
+
+  it('covers exactly the events the storefront sends', () => {
+    for (const name of DISCOVERY_EVENTS) expect(ANALYTICS_EVENT_CATALOG).toContain(name);
   });
 });

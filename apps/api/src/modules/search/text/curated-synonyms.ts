@@ -78,7 +78,9 @@ export const RELATED_SUGGESTIONS: Record<string, string[]> = {
  * zero — no partial matches ("adult" → "for kids and adults" board games), no
  * spelling suggestions, no autocomplete.
  */
-const BLOCKED_TERMS = /\b(sex|sexy|porn|nude|nudes|vibrator|dildo|condom|condoms|lingerie)\b/i;
+// Stems, not whole words: "sextoy", "sexdoll" and "porno" are the same intent
+// as "sex toy". (A leading boundary keeps "Essex" and "Sussex" out of it.)
+const BLOCKED_TERMS = /\b(?:sex|porn|nude|vibrator|dildo|condom|lingerie)\w*/i;
 // "board game for adults" is a family game; "adult toys" / "adult" alone is not.
 const ADULT_ONLY = /^\s*adults?(\s+toys?)?\s*$|\badults?\s+(?:toys?|khilon[ae]y?)\b/i;
 

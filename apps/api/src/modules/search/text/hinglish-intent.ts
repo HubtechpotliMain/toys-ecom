@@ -121,6 +121,10 @@ const HINGLISH_FILLERS = new Set([
   'chhota', 'chota', 'chhoti', 'choti', 'chhote', 'chote', 'bada', 'badi', 'bade',
   'accha', 'acha', 'achha', 'acchi', 'sabse', 'mujhe', 'mere', 'meri', 'apne', 'apni',
   'chahiye', 'chaiye', 'dikhao', 'dikhaiye', 'dikha', 'please', 'plz', 'koi', 'kuch', 'ek',
+  // "gun for adults": product names say "for Kids & Adults", so as a search
+  // word it only finds whatever happens to mention adults. (A query that is
+  // ABOUT adult products is stopped earlier, by `isBlockedQuery`.)
+  'adult', 'adults',
 ]);
 
 export function isHinglishFiller(token: string): boolean {
