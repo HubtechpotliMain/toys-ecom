@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { SearchView } from '@repo/types';
 import { ProductGrid } from './ProductGrid';
@@ -64,15 +64,18 @@ interface ProductListingLoadMoreProps {
 const AUTO_LOAD_MARGIN = '0px 0px 600px 0px';
 /**
  * Continuous mode: start about a screen and a half before the shopper reaches
- * the end. The top margin is "everything above": once the last product has
- * scrolled off the TOP of the screen (a fling, End key, or a jump to the
- * bottom) it must still count as reached. With no top margin the list never
- * loaded again from there (measured: stuck at 47 and 80 products).
+ * the end (not early on Save-Data or 2G).
+ *
+ * The top margin is the height of the placeholders: once the last product
+ * has scrolled off the TOP of the screen (a fling, the End key) it still
+ * counts as reached while the shopper is looking at placeholders. With no
+ * top margin the list never loaded again from there (measured: stuck at 47
+ * and 80 products). With an unlimited one it never STOPPED: a shopper
+ * reading the footer got 334 products loaded underneath them in a minute.
+ * Past the placeholders, at the footer, loading waits for them.
  */
-const ABOVE = '1000000px';
-const EARLY_LOAD_MARGIN = `${ABOVE} 0px 150% 0px`;
-/** Save-Data or 2G: not early, but still never stuck. */
-const LATE_LOAD_MARGIN = `${ABOVE} 0px 0px 0px`;
+const loadMargin = (placeholdersPx: number, early: boolean) => `${Math.max(0, Math.round(placeholdersPx))}px 0px ${early ? '150%' : '0px'} 0px`;
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 function queryKey(searchParams: ProductListingLoadMoreProps['searchParams'], withPage: boolean) {
   return Object.entries(searchParams)
@@ -140,6 +143,11 @@ function LoadMoreInner({
     [source, filters, limit],
   );
   const gridWrap = useRef<HTMLDivElement>(null);
+  const endBlock = useRef<HTMLDivElement>(null);
+  /** Is the end of the list (the count line, and the footer after it) on screen? */
+  const endInView = useRef(false);
+  /** Continuous mode: are placeholders for the next batch held at the end of the grid? */
+  const [tail, setTail] = useState(true);
   const cardAt = useCallback((index: number) => gridWrap.current?.firstElementChild?.children[index], []);
   const { items, hasMore, status, nextPage, startPage, batches, lastAdded, loadMore, rememberAnchor } = useLoadMoreProducts({
     initialProducts,
@@ -186,15 +194,38 @@ function LoadMoreInner({
     const lastCard = cards ? cards[items.length - 1] : undefined;
     const target = continuous ? (lastCard ?? sentinel.current) : sentinel.current;
     if (!target) return;
+    // How tall the placeholders after the last product are, right now.
+    const lastCell = cards && cards.length > items.length ? cards[cards.length - 1] : undefined;
+    const placeholdersPx = lastCard && lastCell ? lastCell.getBoundingClientRect().bottom - lastCard.getBoundingClientRect().bottom : 0;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) void loadMore('auto');
       },
-      { rootMargin: continuous && canPrefetch() ? EARLY_LOAD_MARGIN : continuous ? LATE_LOAD_MARGIN : AUTO_LOAD_MARGIN },
+      { rootMargin: continuous ? loadMargin(placeholdersPx, canPrefetch()) : AUTO_LOAD_MARGIN },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [active, hasMore, status, loadMore, items.length, continuous]);
+  }, [active, hasMore, status, loadMore, items.length, continuous, tail]);
+
+  // The end of the list on screen means the shopper is at (or next to) the
+  // footer. A batch that lands then replaces its placeholders with products,
+  // one for one; adding placeholders for the batch AFTER it would push the
+  // footer down while it is being read. They are held back until the shopper
+  // scrolls up into the list again.
+  useEffect(() => {
+    const el = endBlock.current;
+    if (!continuous || !el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      endInView.current = entries.some((e) => e.isIntersecting);
+      if (!endInView.current) setTail(true);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [continuous, active, hasMore]);
+  // Before paint, in the same frame the batch lands in.
+  useIsoLayoutEffect(() => {
+    if (continuous && endInView.current) setTail(false);
+  }, [items.length, continuous]);
 
   // A tap on a product: note which card it was and where it sat on the
   // screen, so Back can put that same product back in the same place.
@@ -225,7 +256,10 @@ function LoadMoreInner({
   // lands exactly where the skeletons were and nothing below (the footer above
   // all) is pushed down while it is on screen. Continuous: always, so the
   // footer is never in reach of a landing batch. Classic: while one is loading.
-  const pendingCount = active && hasMore && (continuous || loading) ? Math.max(0, Math.min(limit, total - lastShown)) : 0;
+  const pendingCount =
+    active && hasMore && ((continuous && tail) || loading) ? Math.max(0, Math.min(limit, total - lastShown)) : 0;
+  // At the footer with nothing loading: say so with a real button, since nothing will load by itself there.
+  const paused = continuous && !tail && !loading && status !== 'error';
 
   const nextLabel = loading ? 'Loading…' : status === 'error' ? 'Try again' : 'Load more products';
 
@@ -252,7 +286,7 @@ function LoadMoreInner({
       </div>
 
       {active && totalPages > 1 ? (
-        <div className={styles.footer} id="after-products" tabIndex={-1}>
+        <div ref={endBlock} className={styles.footer} id="after-products" tabIndex={-1}>
           {/* Continuous: the line below announces each batch, so this one stays quiet (one voice, not two). */}
           <p className={styles.progress} {...(continuous ? {} : { role: 'status', 'aria-live': 'polite' as const })}>
             {loading
@@ -279,7 +313,7 @@ function LoadMoreInner({
                   href={buildPageHref(searchParams, nextPage, pathname)}
                   rel="next"
                   // Continuous: the link stays for crawlers and for a failed load, but is not shown as the way forward.
-                  className={continuous && status !== 'error' ? styles.quietNext : styles.button}
+                  className={continuous && status !== 'error' && !paused ? styles.quietNext : styles.button}
                   aria-disabled={loading}
                   onClick={onClick}
                 >
@@ -289,7 +323,7 @@ function LoadMoreInner({
                 // No `?page=N` exists for this page, so this must not be a link.
                 <button
                   type="button"
-                  className={status !== 'error' ? styles.quietNext : styles.button}
+                  className={status !== 'error' && !paused ? styles.quietNext : styles.button}
                   disabled={loading}
                   onClick={onClick}
                 >

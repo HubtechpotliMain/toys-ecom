@@ -228,6 +228,16 @@
 }
 
 /* ── Skeleton (loading) state — mirrors real card geometry exactly ── */
+/*
+ * A card is its own little world for layout and style: filling one heart, or
+ * swapping one image, cannot make the browser re-measure the 300 cards
+ * around it. (No paint containment: the hover shadow and lift draw outside
+ * the card's box.)
+ */
+.card {
+  contain: layout style;
+}
+
 .skeleton {
   cursor: default;
   pointer-events: none;

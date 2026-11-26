@@ -22,6 +22,9 @@ vi.mock('./ProductGrid', () => ({
           <a href={`/products/${p.slug}`}>{p.id}</a>
         </li>
       ))}
+      {Array.from({ length: pendingCount ?? 0 }, (_, i) => (
+        <li key={`pending-${products.length + i}`} data-placeholder />
+      ))}
     </ul>
   ),
 }));
@@ -79,8 +82,10 @@ function unmount() {
 
 /** The observer that triggers loading: the one watching the last product (continuous mode). */
 const loader = () => observers.filter((o) => o.options?.rootMargin !== undefined).at(-1)!;
-/** The observer that watches the first card of each batch. */
-const tracker = () => observers.filter((o) => o.options?.rootMargin === undefined).at(-1)!;
+/** The observer that watches the first card of each batch (the one created with thresholds). */
+const tracker = () => observers.filter((o) => o.options !== undefined && o.options.rootMargin === undefined).at(-1)!;
+/** The observer that watches the end of the list (created with no options). */
+const endWatcher = () => observers.filter((o) => o.options === undefined).at(-1)!;
 const reach = () => act(async () => loader().cb([{ isIntersecting: true }]));
 const flush = () => act(async () => undefined);
 
@@ -124,13 +129,57 @@ describe('continuous loading', () => {
     expect(nextLink()!.className).toMatch(/quietNext/);
   });
 
-  it('watches the last product from a screen and a half away, and from anywhere above it', () => {
+  it('watches the last product from a screen and a half away, and while the shopper is on the placeholders after it', async () => {
+    const rect = (bottom: number) => ({ top: bottom - 298, bottom, left: 0, right: 0, width: 0, height: 298, x: 0, y: bottom - 298, toJSON: () => ({}) }) as DOMRect;
+    // The last product ends 1,000px down; the placeholders after it end 3,600px further.
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.hasAttribute('data-placeholder')) return rect(4600);
+      if (this.hasAttribute('data-id')) return rect(1000);
+      return original.call(this);
+    };
+    try {
+      fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 });
+      mount();
+      await reach();
+      // Bottom: 150% of the screen early. Top: exactly the placeholders. A
+      // fling that leaves the last product above the screen still loads (the
+      // list used to stay stuck there), but a shopper past the placeholders,
+      // at the footer, is left alone (it used to load 334 products under them).
+      expect(loader().options!.rootMargin).toBe('3600px 0px 150% 0px');
+      expect(loader().targets[0]!.getAttribute('data-id')).toBe(uuid(8));
+    } finally {
+      Element.prototype.getBoundingClientRect = original;
+    }
+  });
+
+  it('does not push the footer down when a batch lands while the shopper is at the end of the list', async () => {
+    let land!: (v: unknown) => void;
+    fetchListingBatch.mockReturnValueOnce(new Promise((r) => (land = r)));
     mount();
-    // Bottom: 150% of the screen early. Top: "everything above", so a fling
-    // or a jump past the last product still loads the next batch (it used to
-    // leave the list stuck on placeholders for good).
-    expect(loader().options!.rootMargin).toBe('1000000px 0px 150% 0px');
-    expect(loader().targets[0]!.getAttribute('data-id')).toBe(uuid(4));
+    const grid = () => container.querySelector('[data-testid="grid"]')!;
+    expect(grid().querySelectorAll('[data-placeholder]')).toHaveLength(4);
+    await reach();
+    // While it loads, the shopper reaches the end of the list (the count line and the footer).
+    await act(async () => endWatcher().cb([{ isIntersecting: true }]));
+    await act(async () => land({ items: mk(5, 8), total: 40 }));
+    // Four placeholders became four products; none were added after them.
+    expect(ids()).toHaveLength(8);
+    expect(grid().querySelectorAll('[data-placeholder]')).toHaveLength(0);
+    // Nothing will load by itself here, so the way on is a visible button.
+    expect(nextLink()!.className).toMatch(/button/);
+    expect(nextLink()!.textContent).toBe('Load more products');
+    // Scrolling back up into the list brings the placeholders (and automatic loading) back.
+    await act(async () => endWatcher().cb([{ isIntersecting: false }]));
+    expect(grid().querySelectorAll('[data-placeholder]')).toHaveLength(4);
+    expect(nextLink()!.className).toMatch(/quietNext/);
+  });
+
+  it('keeps its placeholders when a batch lands with the end of the list out of sight', async () => {
+    fetchListingBatch.mockResolvedValueOnce({ items: mk(5, 8), total: 40 });
+    mount();
+    await reach();
+    expect(container.querySelectorAll('[data-placeholder]')).toHaveLength(4);
   });
 
   it('returns to the product that was tapped, where it was on the screen', async () => {
