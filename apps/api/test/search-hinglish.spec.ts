@@ -131,8 +131,73 @@ describe('occasions and gifts', () => {
   });
 
   it('keeps the product word when an occasion comes with one', () => {
-    expect(plan('holi pichkari').text).toBe('pichkari');
     expect(plan('birthday doll').text).toBe('doll');
+    expect(plan('birthday doll').intent?.labels).toContain('Birthday');
+  });
+
+  it('treats a festival next to a product word as part of the product, not as a reason to shop', () => {
+    for (const q of ['christmas tree', 'holi pichkari', 'diwali lights', 'holi colours under 200']) {
+      const p = plan(q);
+      expect(p.text, q).toContain(q.split(' ')[0]);
+      expect(p.intent?.labels ?? [], q).not.toContain('Gift ideas');
+      expect(p.intent?.gift, q).toBeFalsy();
+    }
+    expect(plan('holi colours under 200').filters.maxPrice).toBe(200);
+    expect(plan('christmas tree').intent).toBeNull();
+  });
+
+  it('searches a festival typed alone as a word, instead of answering with the whole shop', () => {
+    expect(plan('rakhi').text).toBe('rakhi');
+    expect(plan('rakhi').intent).toBeNull();
+  });
+
+  it('still reads a festival as the occasion when a present is asked for, or nothing else is named', () => {
+    expect(plan('rakhi gift for bhai')).toMatchObject({ text: '', intent: { occasion: 'rakhi', gift: true } });
+    expect(plan('diwali gift').intent?.labels).toContain('Diwali');
+    expect(plan('diwali under 500')).toMatchObject({ text: '', intent: { occasion: 'diwali' } });
+    expect(plan('diwali under 500').filters.maxPrice).toBe(500);
+  });
+});
+
+describe('words that only look like intent (found in review)', () => {
+  it('does not find "rs" inside a word', () => {
+    // "cars 500" was read as "ca" under ₹500.
+    for (const q of ['cars 500', 'avengers 100 piece puzzle', 'markers 24 colours', 'superheroes rs500x']) {
+      const p = plan(q);
+      expect(p.filters.maxPrice, q).toBeUndefined();
+    }
+    expect(plan('cars 500').text).toBe('cars 500');
+    expect(plan('avengers 100 piece puzzle').text).toContain('avengers');
+    expect(plan('markers 24 colours').text).toContain('markers');
+    // The real thing still works, at either end and after another number.
+    expect(plan('cars rs 500').filters.maxPrice).toBe(500);
+    expect(plan('cars 500rs').filters.maxPrice).toBe(500);
+    expect(plan('cars Rs.500').filters.maxPrice).toBe(500);
+  });
+
+  it('reads "teen saal" as three years, not as a teenager', () => {
+    const p = plan('teen saal ke bacche ke liye khilona');
+    expect(p.filters.ageMin).toBe(36);
+    expect(p.filters.ageMax).toBeLessThan(60);
+    expect(plan('do saal ki bacchi ke liye doll').filters.ageMin).toBe(24);
+    expect(plan('paanch saal ke bacche ke liye gift').filters.ageMin).toBe(60);
+    // "teen pahiya cycle" is a tricycle: no age at all.
+    expect(plan('teen pahiya cycle').filters.ageMin).toBeUndefined();
+    expect(plan('teen pahiya cycle').text).toContain('teen');
+  });
+
+  it('reads "k" as thousand only where a budget is named', () => {
+    expect(plan('drone 4k camera').filters.maxPrice).toBeUndefined();
+    expect(plan('drone 4k camera').text).toBe('drone 4k camera');
+    expect(plan('drone under 4k').filters.maxPrice).toBe(4000);
+    expect(plan('gift 2k tak').filters.maxPrice).toBe(2000);
+    expect(plan('rc car budget 3k').filters.maxPrice).toBe(3000);
+  });
+
+  it('does not read a count of things as an age', () => {
+    expect(plan('puzzle 10+ pieces').filters.ageMin).toBeUndefined();
+    expect(plan('uno 2+ players').filters.ageMin).toBeUndefined();
+    expect(plan('blocks 3 plus').filters.ageMin).toBe(36);
   });
 });
 

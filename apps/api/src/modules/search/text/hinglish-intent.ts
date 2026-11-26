@@ -77,27 +77,35 @@ const AGE_WORDS: Array<{ re: RegExp; min: number; max: number; label: string }> 
   { re: /\b(?:new\s?borns?|navjat)\b/i, min: 0, max: 3, label: 'Newborn' },
   { re: /\binfants?\b/i, min: 0, max: 12, label: 'Infant (0–12 months)' },
   { re: /\btoddlers?\b/i, min: 12, max: 36, label: 'Toddler (1–3 years)' },
-  { re: /\b(?:teens?|teenagers?)\b/i, min: 156, max: MAX_AGE_MONTHS, label: 'Teen (13+ years)' },
+  // Not bare "teen": in Hindi that is the number three ("teen saal", "teen pahiya cycle").
+  { re: /\b(?:teens|teenagers?|teenage|teen(?!\s+(?:pahiya|pahiye|pahiyon|pahia|din|baje|log|bacche|bachche|bachhe|kg|kilo|pieces?|pcs)\b))\b/i, min: 156, max: MAX_AGE_MONTHS, label: 'Teen (13+ years)' },
 ];
-/** "8+", "8 plus", "8+ years", "8 saal se upar": that age and older. */
-const AGE_AND_UP = /\b(\d{1,2})\s*(?:\+|plus\b|(?:saal|sal|years?|yrs?)\s+(?:se\s+(?:upar|bade|zyada)|and\s+(?:up|above)|above)\b)(?:\s*(?:years?|yrs?|saal|sal)\b)?/i;
+/** "8+", "8 plus", "8+ years", "8 saal se upar": that age and older. Not a count of things ("10+ pieces"). */
+const AGE_AND_UP = /\b(\d{1,2})\s*(?:\+|plus\b|(?:saal|sal|years?|yrs?)\s+(?:se\s+(?:upar|bade|zyada)|and\s+(?:up|above)|above)\b)(?:\s*(?:years?|yrs?|saal|sal)\b)?(?!\s*(?:pieces?|pcs?|pc|packs?|colou?rs?|players?|games?|items?|shapes?|cards?|blocks?|in\s*1)\b)/i;
+/** "teen saal", "do mahine": Hindi number words in front of an age unit. */
+const HINDI_NUMBERS: Record<string, number> = { ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, cheh: 6, saat: 7, aath: 8, nau: 9, das: 10 };
+const HINDI_NUMBER_AGE = new RegExp(String.raw`\b(${Object.keys(HINDI_NUMBERS).join('|')})\s+(saal|sal|mahine|mahina|months?|years?)\b`, 'gi');
 
 // ── budget ─────────────────────────────────────────────────────────────────
 
 const RUPEE = String.raw`(?:₹|rs\.?|inr|rupees?|rupaye|rupay|rupiye)`;
 /** A bare amount with a currency mark and no "under" / "tak": "500 rs gift", "₹500", "rs 500". */
-const BARE_AMOUNT = new RegExp(String.raw`(?:${RUPEE}\s*(\d{2,6})|(\d{2,6})\s*(?:${RUPEE}|/-))(?![\d:])`, 'i');
+// The currency mark must stand alone: "cars 500" and "avengers 100 piece" end in "rs" too.
+const BARE_AMOUNT = new RegExp(String.raw`(?:(?<![a-z\d])${RUPEE}\s*(\d{2,6})|(?<![\d.])(\d{2,6})\s*(?:${RUPEE}(?![a-z])|/-))(?![\d:a-z])`, 'i');
+/** "2k" is two thousand only where a budget is being named; "4k camera" is a camera. */
+const K_AFTER_BUDGET_WORD = new RegExp(String.raw`((?:under|below|upto|up\s+to|within|max|budget|less\s+than|${RUPEE})\s*)(\d{1,2})k\b`, 'gi');
+const K_BEFORE_BUDGET_WORD = new RegExp(String.raw`\b(\d{1,2})k(?=\s*(?:tak|se\s+(?:kam|neeche|niche)|ke\s+(?:andar|under|neeche)|ya\s+kam|budget|${RUPEE}(?![a-z])|/-))`, 'gi');
 const CHEAP = /\b(?:sabse\s+)?(?:sasta|saste|sasti|sastaa|cheap|cheapest|budget|affordable|kifayati|low\s+price|kam\s+(?:daam|dam|price|kimat|keemat|paise))\b/i;
 
 // ── occasions ──────────────────────────────────────────────────────────────
 
 const RETURN_GIFT = /\breturn\s*gifts?\b/i;
-const OCCASIONS: Array<{ re: RegExp; key: Occasion; label: string }> = [
+const OCCASIONS: Array<{ re: RegExp; key: Occasion; label: string; festival?: boolean }> = [
   { re: /\b(?:happy\s+)?(?:b'?day|birthday|janam\s?din|janmdin|janamdin)\b/i, key: 'birthday', label: 'Birthday' },
-  { re: /\b(?:rakhi|raksha\s?bandhan|rakshabandhan)\b/i, key: 'rakhi', label: 'Rakhi' },
-  { re: /\b(?:diwali|deepawali|dipawali|deepavali)\b/i, key: 'diwali', label: 'Diwali' },
-  { re: /\bholi\b/i, key: 'holi', label: 'Holi' },
-  { re: /\b(?:christmas|xmas|x-mas)\b/i, key: 'christmas', label: 'Christmas' },
+  { re: /\b(?:rakhi|raksha\s?bandhan|rakshabandhan)\b/i, key: 'rakhi', label: 'Rakhi', festival: true },
+  { re: /\b(?:diwali|deepawali|dipawali|deepavali)\b/i, key: 'diwali', label: 'Diwali', festival: true },
+  { re: /\bholi\b/i, key: 'holi', label: 'Holi', festival: true },
+  { re: /\b(?:christmas|xmas|x-mas)\b/i, key: 'christmas', label: 'Christmas', festival: true },
   { re: /\b(?:children'?s?\s+day|bal\s+diwas)\b/i, key: 'childrens_day', label: "Children's Day" },
 ];
 
@@ -178,10 +186,12 @@ export function hinglishRelatedFor(query: string): string[] {
 }
 
 export function parseHinglishIntent(query: string): HinglishIntent {
-  // "1,000" and "1k" are numbers; make them look like one before anything reads them.
+  // "1,000", "under 2k" and "teen saal" are numbers; make them look like one before anything reads them.
   let text = query
     .replace(/\b(\d{1,3}),(\d{3})\b/g, (_m, a: string, b: string) => `${a}${b}`)
-    .replace(/\b(\d{1,2})k\b/gi, (_m, n: string) => `${n}000`);
+    .replace(K_AFTER_BUDGET_WORD, (_m, lead: string, n: string) => `${lead}${n}000`)
+    .replace(K_BEFORE_BUDGET_WORD, (_m, n: string) => `${n}000`)
+    .replace(HINDI_NUMBER_AGE, (_m, n: string, unit: string) => `${HINDI_NUMBERS[n.toLowerCase()]} ${unit}`);
   const labels: string[] = [];
   let ageMonths: { min: number; max: number } | undefined;
 
@@ -244,16 +254,6 @@ export function parseHinglishIntent(query: string): HinglishIntent {
     intent.labels.push('Lowest price first');
   }
 
-  for (const occasion of OCCASIONS) {
-    const hit = takeAll(text, occasion.re);
-    if (!hit.found) continue;
-    text = hit.text;
-    intent.gift = true;
-    // The first occasion named wins; "return gift" is more specific than "birthday".
-    intent.occasion ??= occasion.key;
-    intent.labels.push(occasion.label);
-  }
-
   const beforeAudience = text;
   for (const [re, audience, isRelation] of [
     [RELATIONS_GIRL, 'girl', true],
@@ -275,6 +275,25 @@ export function parseHinglishIntent(query: string): HinglishIntent {
   if (gift.found) {
     text = gift.text;
     intent.gift = true;
+  }
+
+  // A birthday is always a reason to shop: "birthday doll" is a doll. A
+  // festival is one only when the shopper asks for a present ("diwali gift",
+  // "rakhi gift for bhai") or names nothing else to look for ("diwali under
+  // 500"). Next to a product word the festival IS the product ("christmas
+  // tree", "holi colours"), and typed alone ("rakhi") it is searched as a
+  // word: the honest answer may be that we have none.
+  const named = OCCASIONS.filter((o) => o.re.test(text));
+  if (named.length) {
+    let without = text;
+    for (const o of named) without = takeAll(without, o.re).text;
+    if (named.some((o) => !o.festival) || intent.gift || (!without && intent.labels.length > 0)) {
+      text = without;
+      intent.gift = true;
+      // The first occasion named wins; "return gift" is more specific than "birthday".
+      intent.occasion ??= named[0]!.key;
+      intent.labels.push(...named.map((o) => o.label));
+    }
   }
   if (intent.gift && !intent.occasion) intent.labels.push('Gift ideas');
 
