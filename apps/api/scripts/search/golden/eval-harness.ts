@@ -128,6 +128,27 @@ function observer(search: SearchFn, autocomplete: AutocompleteFn, byId: Map<stri
   };
 }
 
+/**
+ * A hosted engine is reached over the public internet. A query that errored,
+ * or that the gateway's circuit breaker handed to the fallback, is asked
+ * again after the breaker's cool-down, so a flaky link measures the engine
+ * and not the link. A query still degraded after that is scored as failing.
+ */
+function retrying(observe: (query: GoldenQuery) => Promise<Observation>) {
+  return async (query: GoldenQuery): Promise<Observation> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const o = await observe(query);
+        if (!o.degraded || attempt >= 4) return o;
+        await new Promise((done) => setTimeout(done, 31_000));
+      } catch (err) {
+        if (attempt >= 4) throw err;
+        await new Promise((done) => setTimeout(done, 5_000));
+      }
+    }
+  };
+}
+
 // ── snapshot ───────────────────────────────────────────────────────────────
 
 export async function createSnapshotHarness(
@@ -278,15 +299,29 @@ export async function createDatabaseHarness(opts: { envFile?: string; reuseIndex
     if (batch.length < 500) break;
   }
 
+  // Which engine version answered: needed to know what the hosted engine supports.
+  let version = 'unknown version';
+  try {
+    const res = await fetch(`${host.replace(/\/$/, '')}/version`, {
+      headers: { authorization: `Bearer ${process.env.MEILISEARCH_API_KEY ?? ''}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) version = ((await res.json()) as { pkgVersion?: string }).pkgVersion ?? version;
+  } catch {
+    /* the version is a label, not a requirement */
+  }
+
   return {
     label: 'database',
-    engine: 'Meilisearch (configured host, kjeval_ index) + read-only database',
+    engine: `Meilisearch ${version} (hosted, kjeval_ index) + read-only database`,
     products: byId.size,
     snapshotSha256: null,
-    observe: observer(
-      (q) => search.search(q, {}, 24, 0),
-      (q) => autocomplete.autocomplete(q),
-      byId,
+    observe: retrying(
+      observer(
+        (q) => search.search(q, {}, 24, 0),
+        (q) => autocomplete.autocomplete(q),
+        byId,
+      ),
     ),
     close: async () => {
       if (opts.cleanup) {

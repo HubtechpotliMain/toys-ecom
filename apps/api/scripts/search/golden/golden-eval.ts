@@ -29,6 +29,7 @@
  *                          --env-file <path>, --reuse-index, --cleanup.
  */
 import { execFileSync } from 'node:child_process';
+import { setDefaultResultOrder } from 'node:dns';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadSnapshot } from './catalogue-snapshot';
@@ -37,6 +38,9 @@ import { diffAgainstBaseline, gateFailures, saveBlockers, type BaselineFile } fr
 import { scoreQuery, summarize, summarizeByGroup, type GoldenQuery, type Metrics, type QueryResult } from './golden-score';
 import { validateGoldenSet } from './golden-validate';
 import { startLocalMeili, type LocalMeili } from './local-meili';
+
+// This laptop's IPv6 route stalls for 20 s before falling back (database mode talks to hosted services).
+setDefaultResultOrder('ipv4first');
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
