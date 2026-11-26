@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 const key = (k: string, extra: Partial<KeyboardEvent> = {}) =>
-  ({ key: k, preventDefault: vi.fn(), nativeEvent: { isComposing: false, ...extra }, keyCode: 0 }) as unknown as React.KeyboardEvent<HTMLInputElement>;
+  ({ key: k, shiftKey: extra.shiftKey ?? false, preventDefault: vi.fn(), nativeEvent: { isComposing: false, ...extra }, keyCode: 0 }) as unknown as React.KeyboardEvent<HTMLInputElement>;
 
 async function type(q: string) {
   act(() => hook.handleQueryChange(q));
@@ -153,6 +153,22 @@ describe('useSearchSuggestions', () => {
     act(() => hook.makeKeyDownHandler(() => {})(key('Escape')));
     act(() => hook.makeKeyDownHandler(() => {})(key('Delete')));
     expect(hook.recentSearches).toHaveLength(1);
+  });
+
+  it('Shift+Delete on a highlighted recent search clears them all ("Clear all" cannot be reached by keyboard)', async () => {
+    window.localStorage.clear();
+    const { saveRecentSearch, loadRecentSearches } = await import('@/lib/search/search-history');
+    saveRecentSearch('teddy bear');
+    saveRecentSearch('rc car');
+    act(() => hook.refreshRecents());
+    // With nothing highlighted it does nothing: a stray key press must not wipe the list.
+    act(() => hook.makeKeyDownHandler(() => {})(key('Delete', { shiftKey: true })));
+    expect(hook.recentSearches).toHaveLength(2);
+    act(() => hook.makeKeyDownHandler(() => {})(key('ArrowDown')));
+    act(() => hook.makeKeyDownHandler(() => {})(key('Delete', { shiftKey: true })));
+    expect(loadRecentSearches()).toEqual([]);
+    expect(hook.recentSearches).toEqual([]);
+    expect(hook.activeId).toBeNull();
   });
 
   it('Escape first clears the highlight, then dismisses', async () => {

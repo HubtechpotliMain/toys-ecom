@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { searchApi } from '@/lib/api';
 import type { AutocompleteResult } from '@/lib/api-types';
 import { groupSearchResults, flattenSearchGroups, searchHref } from '@/lib/search/group-results';
-import { loadRecentSearches, removeRecentSearch, saveRecentSearch } from '@/lib/search/search-history';
+import { clearRecentSearches, loadRecentSearches, removeRecentSearch, saveRecentSearch } from '@/lib/search/search-history';
 import { loadRecentlyViewed, trackRecentlyViewed } from '@/lib/search/recently-viewed';
 import { rememberSearchClick } from '@/lib/search/search-attribution';
 import {
@@ -332,10 +332,17 @@ export function useSearchSuggestions({
           }
           return;
         }
-        // Delete on a highlighted recent search forgets it. (The × beside it
-        // is for pointers: Tab leaves the panel, so a keyboard cannot reach it.)
+        // Delete on a highlighted recent search forgets it; Shift+Delete
+        // forgets them all. (The × and "Clear all" buttons are for pointers:
+        // Tab leaves the panel, so a keyboard cannot reach them.)
         if (e.key === 'Delete' && activeIndex >= 0 && flatItems[activeIndex]?.type === 'history') {
           e.preventDefault();
+          if (e.shiftKey) {
+            clearRecentSearches();
+            setRecentSearches([]);
+            setActiveIndex(-1);
+            return;
+          }
           setRecentSearches(removeRecentSearch(flatItems[activeIndex]!.label));
           setActiveIndex((i) => Math.min(i, flatItems.length - 2));
           return;
