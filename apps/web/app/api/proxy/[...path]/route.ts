@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAccessToken, getGuestId, getRefreshToken } from '@/lib/auth-server';
 import { getApiUrl } from '@/lib/api-client';
+import { applyShopperIdentity } from '@/lib/proxy-shopper-identity';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/v1';
 
@@ -155,6 +156,7 @@ async function forward(req: NextRequest, url: string, accessToken: string | null
   if (guestId && !headers.has('X-Guest-Id')) {
     headers.set('X-Guest-Id', guestId);
   }
+  applyShopperIdentity(headers, req.headers);
 
   const options: RequestInit = {
     method: req.method,

@@ -11,10 +11,12 @@ describe('apiFetch server read timeout', () => {
   it('rejects with a 504 ApiClientError when the API never answers', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
-    const { apiFetch, ApiClientError, SERVER_READ_TIMEOUT_MS } = await import('../api-client');
+    const { apiFetch, ApiClientError, SERVER_READ_BUDGET_MS } = await import('../api-client');
     const p = apiFetch('/products/a-toy');
     const assertion = expect(p).rejects.toMatchObject({ status: 504, code: 'UPSTREAM_TIMEOUT' });
-    await vi.advanceTimersByTimeAsync(SERVER_READ_TIMEOUT_MS + 1);
+    // A timeout is retried once inside the budget; the read gives up when the
+    // budget is spent, never later.
+    await vi.advanceTimersByTimeAsync(SERVER_READ_BUDGET_MS + 1);
     await assertion;
     await expect(p).rejects.toBeInstanceOf(ApiClientError);
   });

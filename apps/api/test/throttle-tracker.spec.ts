@@ -89,3 +89,75 @@ describe('AppThrottlerGuard storefront render exemption', () => {
     expect(await skipFor(undefined, { 'x-storefront-render-key': '' })).toBe(false);
   });
 });
+
+/**
+ * The storefront proxy relays every shopper's browser calls from a few
+ * Cloudflare egress addresses. With the render key it names the shopper's own
+ * address, and the limit applies per shopper instead of to the whole site.
+ */
+describe('AppThrottlerGuard relayed shopper address', () => {
+  const KEY = 'k'.repeat(48);
+
+  function make(configuredKey: string | undefined) {
+    return new AppThrottlerGuard(
+      { throttlers: [{ ttl: 60_000, limit: 300 }] } as never,
+      {} as never,
+      {} as never,
+      new JwtService({ secret: SECRET }),
+      { jwtAccessSecret: SECRET, storefrontRenderKey: configuredKey } as never,
+    );
+  }
+
+  function skip(g: AppThrottlerGuard, headers: Record<string, string>, method = 'GET') {
+    const req = { path: '/v1/cart', method, headers };
+    const context = { switchToHttp: () => ({ getRequest: () => req }), getHandler: () => null, getClass: () => null };
+    return (g as unknown as { shouldSkip: (c: unknown) => Promise<boolean> }).shouldSkip(context);
+  }
+
+  it('keys a relayed call by the shopper address when the key is valid', async () => {
+    const g = make(KEY);
+    const headers = { 'x-storefront-render-key': KEY, 'x-storefront-client-ip': '49.36.10.20' };
+    expect(await tracker(g, { headers, ip: '104.28.0.1' })).toBe('49.36.10.20');
+    expect(await tracker(g, { headers: { ...headers, 'x-storefront-client-ip': '2401:4900::1' }, ip: '104.28.0.1' })).toBe(
+      '2401:4900::1',
+    );
+  });
+
+  it('ignores a client address sent without the key, with a wrong key, or malformed', async () => {
+    const g = make(KEY);
+    expect(await tracker(g, { headers: { 'x-storefront-client-ip': '49.36.10.20' }, ip: '104.28.0.1' })).toBe('104.28.0.1');
+    expect(
+      await tracker(g, {
+        headers: { 'x-storefront-render-key': 'x'.repeat(48), 'x-storefront-client-ip': '49.36.10.20' },
+        ip: '104.28.0.1',
+      }),
+    ).toBe('104.28.0.1');
+    expect(
+      await tracker(g, {
+        headers: { 'x-storefront-render-key': KEY, 'x-storefront-client-ip': 'not-an-ip' },
+        ip: '104.28.0.1',
+      }),
+    ).toBe('104.28.0.1');
+    expect(await tracker(make(undefined), { headers: { 'x-storefront-client-ip': '49.36.10.20' }, ip: '104.28.0.1' })).toBe(
+      '104.28.0.1',
+    );
+  });
+
+  it('still prefers a verified customer token over the relayed address', async () => {
+    const g = make(KEY);
+    const token = new JwtService({ secret: SECRET }).sign({ sub: 'user-9', type: 'user' }, { expiresIn: '15m' });
+    const headers = {
+      authorization: `Bearer ${token}`,
+      'x-storefront-render-key': KEY,
+      'x-storefront-client-ip': '49.36.10.20',
+    };
+    expect(await tracker(g, { headers, ip: '104.28.0.1' })).toBe('user:user-9');
+  });
+
+  it('never exempts a relayed shopper call from the limit', async () => {
+    const g = make(KEY);
+    expect(await skip(g, { 'x-storefront-render-key': KEY, 'x-storefront-client-ip': '49.36.10.20' })).toBe(false);
+    // A server render (no client address) stays exempt.
+    expect(await skip(g, { 'x-storefront-render-key': KEY })).toBe(true);
+  });
+});

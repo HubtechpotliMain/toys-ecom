@@ -27,5 +27,9 @@
   "images": { "binding": "IMAGES" },
   // Keep variables set in the Cloudflare dashboard when wrangler deploys.
   "keep_vars": true,
+  // esbuild's keepNames wraps functions in __name(...) calls. next-themes
+  // stringifies its theme function into an inline <script>, where __name does
+  // not exist: every page threw "ReferenceError: __name is not defined".
+  "keep_names": false,
   "observability": { "enabled": true }
 }

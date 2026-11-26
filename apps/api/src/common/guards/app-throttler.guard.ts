@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'crypto';
+import { isIP } from 'net';
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -43,7 +44,26 @@ export class AppThrottlerGuard extends ThrottlerGuard {
         // Invalid/expired/admin token — fall through to the IP key.
       }
     }
+    const forwarded = this.forwardedShopperIp(request);
+    if (forwarded) return forwarded;
     return request.ip ?? request.socket?.remoteAddress ?? 'anonymous';
+  }
+
+  /**
+   * The storefront's /api/proxy relays browser calls (cart, wishlist, view
+   * counts, pincode checks) from the Cloudflare Worker, so `req.ip` is the
+   * Worker's egress address and every shopper shared its one 300/min bucket —
+   * the same bucket product-page renders drew on. The proxy names the shopper's
+   * own address (Cloudflare's CF-Connecting-IP) in X-Storefront-Client-IP.
+   * That header is only believed alongside the shared render key: from anyone
+   * else it would let a caller choose a fresh bucket per request.
+   */
+  private forwardedShopperIp(req: Request): string | null {
+    if (!this.hasRenderKey(req)) return null;
+    const given = req.headers?.['x-storefront-client-ip'];
+    if (typeof given !== 'string') return null;
+    const ip = given.trim();
+    return isIP(ip) ? ip : null;
   }
 
   protected override async shouldSkip(context: ExecutionContext): Promise<boolean> {
@@ -63,13 +83,20 @@ export class AppThrottlerGuard extends ThrottlerGuard {
    * exempt. Writes never are, and neither is anything under /admin: the
    * storefront's login server action also runs on the server, and OTP sends
    * must keep their limits. Without STOREFRONT_RENDER_KEY nothing is exempt.
+   * A relayed shopper call (it names a client IP) is never exempt: it is
+   * limited per shopper instead, by getTracker.
    */
   private isStorefrontRender(req: Request): boolean {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    if ((req.path || req.url || '').includes('/admin')) return false;
+    if (req.headers?.['x-storefront-client-ip'] !== undefined) return false;
+    return this.hasRenderKey(req);
+  }
+
+  private hasRenderKey(req: Request): boolean {
     const expected = this.config.storefrontRenderKey;
     const given = req.headers?.['x-storefront-render-key'];
     if (!expected || typeof given !== 'string') return false;
-    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    if ((req.path || req.url || '').includes('/admin')) return false;
     const a = Buffer.from(given);
     const b = Buffer.from(expected);
     return a.length === b.length && timingSafeEqual(a, b);
