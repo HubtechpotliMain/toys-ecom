@@ -1,25 +1,16 @@
 import { z } from 'zod';
+import { MANUAL_SHIPMENT_STATUSES, NDR_REASONS } from './machine';
 
 /**
  * Manual courier shipments (booked by hand on a partner's seller panel).
  *
  * These zod schemas mirror the API's class-validator DTOs so the admin forms
- * refuse exactly what the server refuses. The state machine itself lives in
- * @repo/utils (manual-shipment/machine); the API re-validates everything.
+ * refuse exactly what the server refuses. The state machine is ./machine; the
+ * API re-validates everything.
  */
 
-export const MANUAL_SHIPMENT_STATUS_VALUES = [
-  'BOOKED',
-  'PICKED_UP',
-  'IN_TRANSIT',
-  'OUT_FOR_DELIVERY',
-  'NDR',
-  'DELIVERED',
-  'RTO_INITIATED',
-  'RTO_IN_TRANSIT',
-  'RTO_DELIVERED',
-  'CANCELLED',
-] as const;
+/** Same list as the state machine's, kept under the name the DTOs use. */
+export const MANUAL_SHIPMENT_STATUS_VALUES = MANUAL_SHIPMENT_STATUSES;
 export type ManualShipmentStatusValue = (typeof MANUAL_SHIPMENT_STATUS_VALUES)[number];
 
 /** Statuses an administrator records after the booking (BOOKED is the booking itself). */
@@ -27,7 +18,7 @@ export const MANUAL_EVENT_STATUS_VALUES = MANUAL_SHIPMENT_STATUS_VALUES.filter(
   (s): s is Exclude<ManualShipmentStatusValue, 'BOOKED' | 'CANCELLED'> => s !== 'BOOKED' && s !== 'CANCELLED',
 );
 
-export const NDR_REASON_VALUES = ['customer_unavailable', 'address_issue', 'refused', 'reschedule_requested', 'other'] as const;
+export const NDR_REASON_VALUES = NDR_REASONS;
 
 const awb = z
   .string()

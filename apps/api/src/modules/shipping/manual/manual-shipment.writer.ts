@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { ADMIN_LABELS, type ManualShipmentStatus } from '@repo/utils';
+import { ADMIN_LABELS, type ManualShipmentStatus } from '@repo/types';
 import type { DbTransaction } from '@repo/database';
 import type { OrdersRepository } from '../../orders/orders.repository';
 import type { OrderEngineService } from '../../orders/order-engine/order-engine.service';

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- in-memory fakes */
 import { describe, expect, it, vi } from 'vitest';
-import { MANUAL_SHIPMENT_STATUSES } from '@repo/utils';
+import { MANUAL_SHIPMENT_STATUSES } from '@repo/types';
 import { MANUAL_SHIPMENT_STATUS_VALUES, bookManualShipmentSchema, manualPartnersSchema, recordManualEventSchema } from '@repo/types';
 import {
   CORRECTION_CODE,
@@ -32,7 +32,7 @@ const ev = (id: string, status: string | null, min: number, payload: Record<stri
 });
 
 describe('shared vocabularies agree', () => {
-  it('@repo/types and @repo/utils list the same statuses', () => {
+  it('the DTO status list is the state machine list', () => {
     expect([...MANUAL_SHIPMENT_STATUS_VALUES]).toEqual([...MANUAL_SHIPMENT_STATUSES]);
   });
   it('the zod schemas mirror the API rules', () => {

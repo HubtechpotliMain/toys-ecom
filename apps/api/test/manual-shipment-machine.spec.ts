@@ -29,8 +29,8 @@ import {
   secondaryNext,
   validateRecord,
   type ManualShipmentStatus,
-} from './machine';
-import { CUSTOMER_STEPS, customerProgress, formatArrivalDate } from './customer-progress';
+} from '@repo/types';
+import { CUSTOMER_STEPS, customerProgress, formatArrivalDate } from '@repo/types';
 
 /** The specification, written out independently of MANUAL_TRANSITIONS. */
 const SPEC: Record<ManualShipmentStatus, ManualShipmentStatus[]> = {

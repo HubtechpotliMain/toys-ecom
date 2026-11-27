@@ -8,7 +8,7 @@ import {
   primaryNext,
   secondaryNext,
   type ManualShipmentStatus,
-} from '@repo/utils';
+} from '@repo/types';
 import { OrdersRepository } from '../../orders/orders.repository';
 import { MANUAL_PROVIDER } from '../courier/manual-provider';
 import { resolveCodAmount } from '../courier/rate-comparison';

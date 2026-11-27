@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CustomerShipment, CustomerShipmentEvent, CustomerTracking } from '@repo/types';
-import { CUSTOMER_LABELS, customerLabel, customerProgress, isManualShipmentStatus } from '@repo/utils';
+import { CUSTOMER_LABELS, customerLabel, customerProgress, isManualShipmentStatus } from '@repo/types';
 import { SettingsService } from '../../settings/settings.service';
 import { ShippingRepository } from '../shipping.repository';
 import { mapShiprocketCourierStatus } from '../courier/courier-status';

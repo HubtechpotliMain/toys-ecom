@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { BookManualShipmentInput, CancelManualBookingInput, EditManualBookingInput, ManualPartner } from '@repo/types';
-import { awbHintWarning, buildTrackingUrl, isHttpsUrl, isValidAwb, normalizeAwb, type ManualShipmentStatus } from '@repo/utils';
+import { awbHintWarning, buildTrackingUrl, isHttpsUrl, isValidAwb, normalizeAwb, type ManualShipmentStatus } from '@repo/types';
 import { OrdersRepository } from '../../orders/orders.repository';
 import { OrderEngineService } from '../../orders/order-engine/order-engine.service';
 import { FulfillmentGuardService } from '../../orders/fulfillment/fulfillment-guard.service';

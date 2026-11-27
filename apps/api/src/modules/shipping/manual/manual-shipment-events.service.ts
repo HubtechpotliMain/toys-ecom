@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { CorrectManualShipmentInput, RecordManualEventInput } from '@repo/types';
-import { ADMIN_LABELS, CORRECTION_REASON_MIN, isManualShipmentStatus, type ManualShipmentStatus } from '@repo/utils';
+import { ADMIN_LABELS, CORRECTION_REASON_MIN, isManualShipmentStatus, type ManualShipmentStatus } from '@repo/types';
 import { OrdersRepository } from '../../orders/orders.repository';
 import { OrderEngineService } from '../../orders/order-engine/order-engine.service';
 import { MANUAL_PROVIDER } from '../courier/manual-provider';

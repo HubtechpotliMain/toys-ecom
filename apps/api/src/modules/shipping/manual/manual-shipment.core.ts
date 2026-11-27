@@ -5,13 +5,13 @@ import {
   isManualShipmentStatus,
   validateRecord,
   type ManualShipmentStatus,
-} from '@repo/utils';
+} from '@repo/types';
 import type { CourierOrderTarget } from '../courier/courier-order-effect';
 import { courierOrderTarget } from '../courier/courier-order-effect';
 
 /**
  * Pure rules for manual shipments that sit on top of the shared state machine
- * (@repo/utils manual-shipment/machine): sequencing several events in one
+ * (@repo/types manual-shipment/machine): sequencing several events in one
  * submit, the order effect of each status, notification kinds, what an undo or
  * correction restores, and the undo window. No I/O, so every rule is testable.
  */
