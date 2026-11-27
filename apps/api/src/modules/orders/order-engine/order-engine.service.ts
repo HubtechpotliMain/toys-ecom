@@ -113,8 +113,9 @@ export class OrderEngineService {
     actorId?: string,
     actorType: 'admin' | 'system' = 'admin',
     metadata?: Record<string, unknown>,
+    tx?: DbTransaction,
   ) {
-    const [order] = await this.repo.findById(orderId);
+    const [order] = tx ? await this.repo.findById(orderId, tx) : await this.repo.findById(orderId);
     if (!order) throw new NotFoundException('Order not found');
     await this.repo.addStatusHistory({
       orderId,
@@ -126,7 +127,7 @@ export class OrderEngineService {
       createdBy: actorId,
       notes,
       metadata: metadata ?? {},
-    });
+    }, tx);
     return order;
   }
 }

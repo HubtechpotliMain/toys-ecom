@@ -36,6 +36,7 @@ import { ReturnsModule } from '../returns/returns.module';
     FulfillmentGuardService,
   ],
   exports: [
+    OrdersAdminService,
     OrdersService,
     OrdersRepository,
     OrderEngineService,

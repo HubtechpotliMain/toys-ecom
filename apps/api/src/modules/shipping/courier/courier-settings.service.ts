@@ -109,6 +109,17 @@ export class CourierSettingsService {
     return row;
   }
 
+  /** Replaces the provider's settings jsonb. Callers validate the shape (e.g. ManualPartnersService). */
+  async updateSettings(provider: string, settings: Record<string, unknown>, adminId?: string) {
+    await this.get(provider);
+    const [row] = await this.db
+      .update(courierProviderSettings)
+      .set({ settings, updatedBy: adminId ?? null, updatedAt: new Date() })
+      .where(eq(courierProviderSettings.provider, provider))
+      .returning();
+    return row;
+  }
+
   /** Called after a real successful API round-trip — the only path that sets `verified`. */
   async recordSuccess(provider: string, environment: 'sandbox' | 'production', opts: { verify?: boolean } = {}) {
     await this.get(provider);

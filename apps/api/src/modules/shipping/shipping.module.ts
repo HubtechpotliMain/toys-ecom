@@ -25,17 +25,29 @@ import { CourierReportingService } from './courier/courier-reporting.service';
 import { ShiprocketProvider } from './courier/shiprocket.provider';
 import { AmazonShippingClient } from './courier/amazon/amazon-shipping.client';
 import { AmazonShippingProvider } from './courier/amazon/amazon-shipping.provider';
+import { InventoryModule } from '../inventory/inventory.module';
+import { ManualShipmentController } from './manual/manual-shipment.controller';
+import { ManualShipmentRepository } from './manual/manual-shipment.repository';
+import { ManualPartnersService } from './manual/manual-partners.service';
+import { ManualShippingFlag } from './manual/manual-shipping.flag';
+import { ManualShipmentService } from './manual/manual-shipment.service';
+import { ManualShipmentEventsService } from './manual/manual-shipment-events.service';
+import { ManualShipmentEffects } from './manual/manual-shipment.effects';
+import { ManualShipmentNotifierService } from './manual/manual-shipment-notifier.service';
+import { ManualShipmentViewService } from './manual/manual-shipment-view.service';
+import { CustomerShipmentService } from './manual/customer-shipment.service';
 
 @Module({
   imports: [
     MediaModule,
     SettingsModule,
+    InventoryModule,
     forwardRef(() => OrdersModule),
     forwardRef(() => NotificationsModule),
     forwardRef(() => MarketingModule),
     forwardRef(() => AnalyticsModule),
   ],
-  controllers: [ShippingController, FulfillmentAdminController, CourierController],
+  controllers: [ShippingController, FulfillmentAdminController, CourierController, ManualShipmentController],
   providers: [
     // Multi-courier layer (additive; the Shiprocket providers above are unchanged).
     CourierRepository,
@@ -50,6 +62,16 @@ import { AmazonShippingProvider } from './courier/amazon/amazon-shipping.provide
     CourierDocumentService,
     CourierTrackingService,
     CourierReportingService,
+    // Manual courier shipments (booked by hand on a partner panel; not a registered provider).
+    ManualShipmentRepository,
+    ManualPartnersService,
+    ManualShippingFlag,
+    ManualShipmentService,
+    ManualShipmentEventsService,
+    ManualShipmentEffects,
+    ManualShipmentNotifierService,
+    ManualShipmentViewService,
+    CustomerShipmentService,
     ShippingService,
     ShiprocketClient,
     ShiprocketPickupLocationService,
@@ -58,6 +80,7 @@ import { AmazonShippingProvider } from './courier/amazon/amazon-shipping.provide
     PackingService,
   ],
   exports: [
+    CustomerShipmentService,
     ShippingService,
     ShiprocketClient,
     ShiprocketPickupLocationService,

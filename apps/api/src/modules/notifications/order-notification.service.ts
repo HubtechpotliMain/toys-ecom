@@ -5,6 +5,7 @@ import { AppConfigService } from '../../config/config.service';
 import { OrdersRepository } from '../orders/orders.repository';
 import { NotificationDispatchService, DispatchPayload } from './notification-dispatch.service';
 import { renderBrandedEmail } from './email-template';
+import { buildShipmentNotification, type ShipmentNotificationKind } from './shipment-status-notification';
 import { sendViaResend } from './resend-send';
 import { DRIZZLE } from '../../common/constants';
 import { createDatabase } from '@repo/database';
@@ -190,6 +191,43 @@ export class OrderNotificationService {
       };
     }
     await this.dispatch.dispatch(payload);
+  }
+
+  /**
+   * Manual courier updates (sent by the shipment outbox worker, never inline).
+   * Email and push always (email respects the customer's email preference, as
+   * every dispatch does); SMS when the customer has a phone on file.
+   */
+  async sendShipmentStatus(orderId: string, kind: ShipmentNotificationKind, details: { partner?: string | null; awb?: string | null; trackingUrl?: string | null; message?: string | null }) {
+    const [order] = await this.orders.findById(orderId);
+    if (!order) return 'skipped:no_order';
+    const webAppUrl = this.webUrl();
+    const content = buildShipmentNotification({ kind, orderNumber: order.orderNumber, orderUrl: `${webAppUrl}/account/orders/${order.id}`, ...details });
+    const html = renderBrandedEmail({
+      webAppUrl,
+      preheader: content.title,
+      heading: content.title,
+      paragraphs: content.emailParagraphs,
+      cta: { label: content.ctaLabel, url: content.ctaUrl },
+    });
+    if (!order.userId) {
+      // Guests have no inbox, devices or preferences: email to the address they checked out with.
+      const email = (order.shippingAddress as { email?: string } | null)?.email ?? '';
+      if (!email) return 'skipped:guest_without_email';
+      await this.sendResendDirect(email, content.emailSubject, html);
+      return 'sent:guest_email';
+    }
+    const phone = await this.resolveCustomerPhone(order.userId);
+    await this.dispatch.dispatch({
+      userId: order.userId,
+      title: content.title,
+      message: content.message,
+      type: content.type,
+      linkUrl: `/account/orders/${order.id}`,
+      email: { subject: content.emailSubject, html },
+      ...(phone ? { sms: { phone, message: content.sms } } : {}),
+    });
+    return 'sent';
   }
 
   async sendReturnSubmittedForOrder(userId: string, orderId: string, orderNumber: string) {

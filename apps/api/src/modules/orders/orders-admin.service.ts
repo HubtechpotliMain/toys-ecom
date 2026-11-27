@@ -171,11 +171,13 @@ export class OrdersAdminService {
       this.adminRepo.getPaymentEvidence(id),
       this.adminRepo.getPaymentRecords(id),
     ]);
-    const shipmentFacts = order.shipment
+    // Admins (no userId) always get the legacy Shiprocket shipment shape.
+    const legacy = order.shipment as { shiprocketShipmentId?: string | null; awbCode?: string | null; labelUrl?: string | null } | null;
+    const shipmentFacts = legacy
       ? {
-          shiprocketShipmentId: order.shipment.shiprocketShipmentId,
-          awbCode: order.shipment.awbCode,
-          labelUrl: order.shipment.labelUrl,
+          shiprocketShipmentId: legacy.shiprocketShipmentId ?? null,
+          awbCode: legacy.awbCode ?? null,
+          labelUrl: legacy.labelUrl ?? null,
         }
       : null;
     const assessment = assessFulfillment(order, evidence, shipmentFacts);

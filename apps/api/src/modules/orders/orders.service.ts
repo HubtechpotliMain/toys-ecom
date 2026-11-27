@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional, forwardRef } from '@nestjs/common';
 import { calculateOrderTotals, parseMoney, roundMoney } from '@repo/utils';
 import { generateOrderNumber } from '@repo/utils';
 import type { CancelOrderInput } from '@repo/types';
@@ -16,9 +16,20 @@ import { RefundEngineService } from '../returns/refund-engine.service';
 import { OmsAnalyticsService } from './oms-analytics/oms-analytics.service';
 import { DRIZZLE } from '../../common/constants';
 import { resolveCheckoutIdempotency } from '../checkout/checkout-attempt';
+import { CustomerShipmentService } from '../shipping/manual/customer-shipment.service';
 
 /** order_status_history.metadata.source values that are staff-only. */
-const INTERNAL_AUDIT_SOURCES = new Set(['manual_override', 'package_edit', 'cod_collection']);
+const INTERNAL_AUDIT_SOURCES = new Set([
+  'manual_override',
+  'package_edit',
+  'cod_collection',
+  // Manual courier shipments: staff notes, partner names and corrections. The
+  // customer timeline is built from the shipment's own customer messages instead.
+  'manual_courier',
+  'manual_courier_correction',
+  'order_hold',
+  'cod_verification',
+]);
 
 @Injectable()
 export class OrdersService {
@@ -35,6 +46,7 @@ export class OrdersService {
     private readonly refundEngine: RefundEngineService,
     private readonly analytics: OmsAnalyticsService,
     @Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>,
+    @Optional() @Inject(forwardRef(() => CustomerShipmentService)) private readonly customerShipment?: CustomerShipmentService,
   ) {}
 
   async validateCheckout(userId: string | undefined, guestId: string | undefined, input: { shippingAddress: Record<string, unknown>; couponCode?: string }) {
@@ -188,6 +200,27 @@ export class OrdersService {
     };
   }
 
+  /**
+   * A hand-booked parcel lives on the courier's panel too: cancelling the order
+   * alone would leave it booked there. Staff close the booking first (Shipping
+   * card → “Booking cancelled”, confirming it was cancelled on the panel); after
+   * pickup the order can only come back as a return to origin.
+   */
+  private async assertNoLiveManualBooking(orderId: string, by: 'admin' | 'customer') {
+    const status = this.customerShipment ? await this.customerShipment.liveManualStatus(orderId) : null;
+    if (!status) return;
+    if (by === 'customer') {
+      throw new BadRequestException('Your order is already with the courier. Contact us and we will help you cancel it.');
+    }
+    if (status !== 'BOOKED') {
+      throw new ConflictException({ code: 'ALREADY_PICKED_UP', message: 'Parcel already picked up — mark Return to origin instead.' });
+    }
+    throw new ConflictException({
+      code: 'CANCEL_MANUAL_BOOKING_FIRST',
+      message: 'This order has a manual courier booking. Was it cancelled on the partner panel? Record “Booking cancelled” on the Shipping card, then cancel the order.',
+    });
+  }
+
   private canCancel(order: { status: string; fulfillmentStatus: string }) {
     return ['pending', 'confirmed', 'processing', 'packed', 'ready_to_ship'].includes(order.status)
       && ['unfulfilled', 'packed'].includes(order.fulfillmentStatus);
@@ -270,6 +303,11 @@ export class OrdersService {
         }
       : null;
 
+    // Customers get the unified, customer-safe shipment (manual, Amazon or
+    // Shiprocket) while manual_shipping.enabled is on; admins and the flag-off
+    // path keep the legacy Shiprocket shape exactly.
+    const unified = userId && this.customerShipment ? await this.customerShipment.forOrder(order) : null;
+
     return {
       ...order,
       customerName,
@@ -279,9 +317,10 @@ export class OrdersService {
       updatedAt: order.updatedAt.toISOString(),
       items,
       statusHistory,
-      shipment: shipmentInfo,
+      shipment: unified ? unified.shipment : shipmentInfo,
+      ...(unified ? { tracking: unified.tracking } : {}),
       paymentMethod: order.paymentMethod ?? null,
-      canCancel: this.canCancel(order),
+      canCancel: this.canCancel(order) && !(unified?.shipment && unified.shipment.status !== 'CANCELLED'),
       canReturn: userId ? await this.canReturn(id, userId, order) : false,
       allowedTransitions: this.engine.getAllowedTransitions(order.status),
       warehouseId: order.warehouseId,
@@ -335,6 +374,17 @@ export class OrdersService {
 
     const items = await this.repo.getItems(order.id);
     const [shipment] = await this.shipping.findByOrder(order.id);
+    const unified = this.customerShipment ? await this.customerShipment.forOrder(order) : null;
+    if (unified) {
+      return {
+        orderNumber: order.orderNumber,
+        status: order.status,
+        createdAt: order.createdAt.toISOString(),
+        items: items.map((i) => ({ productName: i.productName, imageUrl: i.imageUrl, productSlug: i.productSlug, quantity: i.quantity })),
+        shipment: unified.shipment,
+        tracking: { ...unified.tracking, actionNeeded: unified.tracking.actionNeeded ? { message: 'This order needs your attention. Sign in or contact us.' } : null },
+      };
+    }
 
     return {
       orderNumber: order.orderNumber,
@@ -365,6 +415,7 @@ export class OrdersService {
     if (!this.canCancel(order)) {
       throw new BadRequestException('This order cannot be cancelled');
     }
+    await this.assertNoLiveManualBooking(id, 'customer');
     await this.cancelWithRefundIfPaid(order, {
       actorType: 'customer',
       actorId: userId,
@@ -379,6 +430,7 @@ export class OrdersService {
     if (!this.canCancel(order)) {
       throw new BadRequestException('This order cannot be cancelled');
     }
+    await this.assertNoLiveManualBooking(id, 'admin');
     await this.cancelWithRefundIfPaid(order, {
       actorType: 'admin',
       actorId: adminId,

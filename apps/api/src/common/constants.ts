@@ -32,6 +32,8 @@ export const QUEUE_NAMES = {
   ORDER_POST_CONFIRM: 'order-post-confirm',
   /** Expo push delivery — drains the push_notifications outbox. */
   PUSH: 'push',
+  /** Customer notifications for manual courier updates — drains shipment_notification_outbox. */
+  SHIPMENT_NOTIFY: 'shipment-notify',
 } as const;
 
 export const DEFAULT_CUSTOMER_ROLE = 'customer';

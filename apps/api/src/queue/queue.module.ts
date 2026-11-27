@@ -24,6 +24,8 @@ type QueueProcessor = (job: { name: string; data: Record<string, unknown> }) => 
 const CRITICAL_WORKER_SET = new Set<string>([
   QUEUE_NAMES.EMAIL,
   QUEUE_NAMES.PUSH,
+  // Customer-facing: a shipment update must reach the customer even in critical mode.
+  QUEUE_NAMES.SHIPMENT_NOTIFY,
   QUEUE_NAMES.SEARCH_SYNC,
   QUEUE_NAMES.AI,
 ]);
