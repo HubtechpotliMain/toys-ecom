@@ -207,7 +207,7 @@ export class AuthRepository {
   }
 
   consumeOtp(id: string) {
-    return this.db.update(otpCodes).set({ consumedAt: new Date() as any, verifiedAt: new Date() }).where(eq(otpCodes.id, id));
+    return this.db.update(otpCodes).set({ consumedAt: new Date(), verifiedAt: new Date() }).where(eq(otpCodes.id, id));
   }
 
   incrementOtpAttempts(id: string, attempts: number) {
@@ -217,7 +217,7 @@ export class AuthRepository {
   revokePendingOtps(identifier: string, type: string) {
     return this.db
       .update(otpCodes)
-      .set({ consumedAt: new Date() as any })
+      .set({ consumedAt: new Date() })
       .where(and(
         eq(otpCodes.identifier, identifier),
         eq(otpCodes.type, type),

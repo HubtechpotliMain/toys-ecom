@@ -14,6 +14,9 @@ import {
 } from '@repo/database';
 import { DRIZZLE } from '../../common/constants';
 
+/** Anything that can run the cart item queries: the pool or an open transaction. */
+type CartQueryRunner = DbTransaction | ReturnType<typeof createDatabase>["db"];
+
 @Injectable()
 export class CartRepository {
   constructor(@Inject(DRIZZLE) private readonly drizzle: ReturnType<typeof createDatabase>) {}
@@ -121,7 +124,7 @@ export class CartRepository {
 
   // ─── Transaction-scoped variants (used by mergeCart) ──────────────────────
 
-  private _itemsQuery(qb: any, cartId: string) {
+  private _itemsQuery(qb: CartQueryRunner, cartId: string) {
     return qb
       .select({ item: cartItems, variant: productVariants, product: products, brand: brands })
       .from(cartItems)
@@ -131,7 +134,7 @@ export class CartRepository {
       .where(eq(cartItems.cartId, cartId));
   }
 
-  private _savedItemsQuery(qb: any, cartId: string) {
+  private _savedItemsQuery(qb: CartQueryRunner, cartId: string) {
     return qb
       .select({ item: cartSavedItems, variant: productVariants, product: products })
       .from(cartSavedItems)
@@ -140,7 +143,7 @@ export class CartRepository {
       .where(eq(cartSavedItems.cartId, cartId));
   }
 
-  findByGuestTx(tx: any, guestId: string) {
+  findByGuestTx(tx: DbTransaction, guestId: string) {
     return tx.select().from(carts).where(eq(carts.guestId, guestId)).limit(1);
   }
 
@@ -165,39 +168,39 @@ export class CartRepository {
     return tx.insert(carts).values(d).returning();
   }
 
-  getItemsTx(tx: any, cartId: string) {
+  getItemsTx(tx: DbTransaction, cartId: string) {
     return this._itemsQuery(tx, cartId);
   }
 
-  getSavedItemsTx(tx: any, cartId: string) {
+  getSavedItemsTx(tx: DbTransaction, cartId: string) {
     return this._savedItemsQuery(tx, cartId);
   }
 
-  findItemTx(tx: any, cartId: string, variantId: string) {
+  findItemTx(tx: DbTransaction, cartId: string, variantId: string) {
     return tx.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.variantId, variantId))).limit(1);
   }
 
-  addItemTx(tx: any, d: typeof cartItems.$inferInsert) {
+  addItemTx(tx: DbTransaction, d: typeof cartItems.$inferInsert) {
     return tx.insert(cartItems).values(d).returning();
   }
 
-  updateItemTx(tx: any, id: string, qty: number, cartId: string) {
+  updateItemTx(tx: DbTransaction, id: string, qty: number, cartId: string) {
     return tx.update(cartItems).set({ quantity: qty, updatedAt: new Date() }).where(and(eq(cartItems.id, id), eq(cartItems.cartId, cartId)));
   }
 
-  findSavedItemTx(tx: any, cartId: string, variantId: string) {
+  findSavedItemTx(tx: DbTransaction, cartId: string, variantId: string) {
     return tx.select().from(cartSavedItems).where(and(eq(cartSavedItems.cartId, cartId), eq(cartSavedItems.variantId, variantId))).limit(1);
   }
 
-  addSavedItemTx(tx: any, d: typeof cartSavedItems.$inferInsert) {
+  addSavedItemTx(tx: DbTransaction, d: typeof cartSavedItems.$inferInsert) {
     return tx.insert(cartSavedItems).values(d).returning();
   }
 
-  updateCartTx(tx: any, id: string, d: Partial<typeof carts.$inferInsert>) {
+  updateCartTx(tx: DbTransaction, id: string, d: Partial<typeof carts.$inferInsert>) {
     return tx.update(carts).set({ ...d, updatedAt: new Date() }).where(eq(carts.id, id)).returning();
   }
 
-  _upsertItem(tx: any, cartId: string, variantId: string, delta: number, initialQty: number, maxQty: number) {
+  _upsertItem(tx: CartQueryRunner, cartId: string, variantId: string, delta: number, initialQty: number, maxQty: number) {
     const safeInitial = Math.min(initialQty, maxQty);
     return tx
       .insert(cartItems)
@@ -212,15 +215,15 @@ export class CartRepository {
       .returning();
   }
 
-  upsertItemTx(tx: any, cartId: string, variantId: string, delta: number, initialQty: number, maxQty: number) {
+  upsertItemTx(tx: DbTransaction, cartId: string, variantId: string, delta: number, initialQty: number, maxQty: number) {
     return this._upsertItem(tx, cartId, variantId, delta, initialQty, maxQty);
   }
 
-  deleteCartTx(tx: any, id: string) {
+  deleteCartTx(tx: DbTransaction, id: string) {
     return tx.delete(carts).where(eq(carts.id, id));
   }
 
-  getInventoriesTx(tx: any, variantIds: string[]) {
+  getInventoriesTx(tx: DbTransaction, variantIds: string[]) {
     if (!variantIds.length) return Promise.resolve([]);
     return tx.select().from(inventory).where(inArray(inventory.variantId, variantIds));
   }
