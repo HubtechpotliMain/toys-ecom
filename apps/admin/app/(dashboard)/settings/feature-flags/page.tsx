@@ -8,13 +8,10 @@ import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { ErrorState } from '@/components/error-state';
+import { toast } from 'sonner';
 import { featureFlagsApi } from '@/lib/api';
-
-interface FeatureFlag {
-  key: string;
-  enabled: boolean;
-  description?: string | null;
-}
+import { getQueryErrorMessage } from '@/lib/api-client';
+import { flagUpsertBody, toFeatureFlags, type FeatureFlag } from '@/lib/feature-flags';
 
 export default function FeatureFlagsPage() {
   const queryClient = useQueryClient();
@@ -24,27 +21,27 @@ export default function FeatureFlagsPage() {
     queryKey: ['feature-flags'],
     queryFn: async () => {
       const res = await featureFlagsApi.list();
-      const flags = (res.data ?? res) as FeatureFlag[] | Record<string, boolean>;
-      if (Array.isArray(flags)) return flags;
-      return Object.entries(flags).map(([key, enabled]) => ({
-        key,
-        enabled: Boolean(enabled),
-      })) as FeatureFlag[];
+      return toFeatureFlags(res.data ?? res);
     },
   });
 
   const toggleMutation = useMutation({
-    mutationFn: (flag: { key: string; enabled: boolean }) =>
-      featureFlagsApi.upsert({ key: flag.key, enabled: flag.enabled }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['feature-flags'] }),
+    mutationFn: (v: { flag: FeatureFlag; enabled: boolean }) => featureFlagsApi.upsert(flagUpsertBody(v.flag, v.enabled)),
+    onSuccess: (_r, v) => {
+      toast.success(`${v.flag.key} ${v.enabled ? 'enabled' : 'disabled'}`);
+      return queryClient.invalidateQueries({ queryKey: ['feature-flags'] });
+    },
+    onError: (err) => toast.error(`Could not save the flag — ${getQueryErrorMessage(err)}`),
   });
 
   const createMutation = useMutation({
-    mutationFn: () => featureFlagsApi.upsert({ key: newKey.trim(), enabled: false }),
+    mutationFn: () => featureFlagsApi.upsert(flagUpsertBody({ key: newKey }, false)),
     onSuccess: () => {
       setNewKey('');
+      toast.success('Flag added (off)');
       queryClient.invalidateQueries({ queryKey: ['feature-flags'] });
     },
+    onError: (err) => toast.error(`Could not add the flag — ${getQueryErrorMessage(err)}`),
   });
 
   if (isError) {
@@ -70,6 +67,7 @@ export default function FeatureFlagsPage() {
             <div key={flag.key} className="flex items-center justify-between gap-4 border-b pb-3">
               <div>
                 <p className="font-medium">{flag.key}</p>
+                {flag.name !== flag.key && <p className="text-sm">{flag.name}</p>}
                 {flag.description && (
                   <p className="text-sm text-muted-foreground">{flag.description}</p>
                 )}
@@ -80,7 +78,7 @@ export default function FeatureFlagsPage() {
                 size="sm"
                 disabled={toggleMutation.isPending}
                 onClick={() =>
-                  toggleMutation.mutate({ key: flag.key, enabled: !flag.enabled })
+                  toggleMutation.mutate({ flag, enabled: !flag.enabled })
                 }
               >
                 {flag.enabled ? 'Enabled' : 'Disabled'}
