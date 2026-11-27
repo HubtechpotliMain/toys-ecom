@@ -15,6 +15,7 @@ import { DetailCard } from '@/components/orders/order-detail-ui';
 import { OrderNextStep } from '@/components/orders/order-next-step';
 import { OrderPackageCard, type PackageCardReadiness } from '@/components/orders/order-package-card';
 import { CourierShippingPanel } from '@/components/orders/courier/CourierShippingPanel';
+import { ManualShippingCard } from '@/components/orders/manual/manual-shipping-card';
 import { FulfillmentStepper } from '@/components/orders/fulfillment-stepper';
 import { buildFulfillmentSteps } from '@/components/orders/build-fulfillment-steps';
 import { ShiprocketErrorPanel } from '@/components/orders/shiprocket-error-panel';
@@ -394,6 +395,20 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               </>
             )}
           </DetailCard>
+
+          {/* Manual courier bookings: admin + super_admin only; renders nothing while the flag is off. */}
+          {can('orders:manual_ship') ? (
+            <ManualShippingCard
+              orderId={id}
+              orderStatus={order.status}
+              items={(order.items ?? []).map((i) => ({ id: i.id, productName: i.productName, quantity: i.quantity }))}
+              packageText={
+                readiness?.package
+                  ? `${(readiness.package.weightGrams / 1000).toFixed(2)} kg · ${readiness.package.lengthCm}×${readiness.package.widthCm}×${readiness.package.heightCm} cm`
+                  : null
+              }
+            />
+          ) : null}
 
           {!fulfillmentBlocked ? (
             <CourierShippingPanel

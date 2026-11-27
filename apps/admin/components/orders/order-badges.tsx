@@ -172,3 +172,33 @@ export function NextActionLabel({
     </span>
   );
 }
+
+/**
+ * A live courier_shipments booking (manual or Amazon) in the orders list:
+ * partner · AWB · status, with a "Manual" badge for hand-booked parcels.
+ * Falls back to the Shiprocket badge when there is none.
+ */
+export function CourierShipmentCell({
+  orderStatus,
+  shipment,
+  courierShipment,
+}: {
+  orderStatus: string;
+  shipment?: { status?: string | null; awbCode?: string | null; hasLabel?: boolean; created?: boolean } | null;
+  courierShipment?: { provider: string; status: string; trackingId: string | null; carrierName: string | null; manual: boolean } | null;
+}) {
+  if (!courierShipment) return <ShipmentBadge orderStatus={orderStatus} shipment={shipment} />;
+  const status = courierShipment.status.replace(/_/g, ' ').toLowerCase();
+  return (
+    <div className="min-w-0 text-[12px] leading-tight" title={courierShipment.trackingId ? `AWB ${courierShipment.trackingId}` : undefined}>
+      <p className="flex items-center gap-1 truncate font-medium">
+        {courierShipment.manual ? (
+          <span className="rounded bg-violet-100 px-1 py-px text-[10px] font-semibold uppercase text-violet-900">Manual</span>
+        ) : null}
+        <span className="truncate">{courierShipment.carrierName ?? courierShipment.provider}</span>
+      </p>
+      <p className="truncate font-mono text-[11px] text-muted-foreground">{courierShipment.trackingId ?? '—'}</p>
+      <p className="truncate capitalize text-muted-foreground">{status}</p>
+    </div>
+  );
+}

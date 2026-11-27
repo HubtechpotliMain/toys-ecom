@@ -8,7 +8,7 @@ import { cn } from '@repo/ui/utils';
 import type { OrderListItem } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { ORDER_COLUMN_WIDTHS } from '@/app/(dashboard)/orders/order-list-layout';
-import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from './order-badges';
+import { CourierShipmentCell, OrderStatusBadge, PaymentStateBadge } from './order-badges';
 import { CopyOrderId, OrderRowMenu } from './order-row-menu';
 import { presentNextAction } from './order-status-model';
 
@@ -196,7 +196,9 @@ export function buildOrderColumns(opts: {
       header: 'Shipment',
       enableSorting: false,
       meta: { width: ORDER_COLUMN_WIDTHS.shipment, className: 'max-w-0 px-2', headerClassName: 'px-2' },
-      cell: ({ row }) => <ShipmentBadge orderStatus={row.original.status} shipment={row.original.shipment} />,
+      cell: ({ row }) => (
+        <CourierShipmentCell orderStatus={row.original.status} shipment={row.original.shipment} courierShipment={row.original.courierShipment} />
+      ),
     },
     {
       id: 'totalAmount',

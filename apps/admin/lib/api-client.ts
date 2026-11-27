@@ -380,13 +380,14 @@ export const apiClient = {
   get: <T>(path: string, params?: RequestOptions['params'], opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
     request<T>(path, { method: 'GET', params, ...opts }),
 
-  post: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+  // Mutations may carry extra headers (e.g. Idempotency-Key for manual shipment updates).
+  post: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs' | 'headers'>) =>
     request<T>(path, { method: 'POST', body, ...opts }),
 
-  put: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+  put: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs' | 'headers'>) =>
     request<T>(path, { method: 'PUT', body, ...opts }),
 
-  patch: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>
+  patch: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs' | 'headers'>) =>
     request<T>(path, { method: 'PATCH', body, ...opts }),
 
   delete: <T>(path: string, opts?: Pick<RequestOptions, 'signal' | 'timeoutMs'>) =>

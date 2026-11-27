@@ -59,6 +59,8 @@ export interface OrderListItem {
   currency?: string;
   shippingCity?: string | null;
   shipment?: OrderShipmentSummary | null;
+  /** The live courier_shipments booking (manual or Amazon), when there is one. */
+  courierShipment?: { provider: string; status: string; trackingId: string | null; carrierName: string | null; carrierId: string | null; manual: boolean } | null;
   /** First line item's product image, for the row thumbnail. */
   thumbnail?: { imageUrl: string | null; productName: string } | null;
 }

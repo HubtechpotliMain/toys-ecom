@@ -17,6 +17,9 @@ export const FILTER_KEYS = [
   'paymentStatus',
   'paymentMethod',
   'shipmentStatus',
+  // Live courier_shipments booking (manual / Amazon): partner key and normalized status.
+  'partner',
+  'courierStatus',
   'channel',
   'warehouseId',
   'fromDate',
@@ -36,6 +39,9 @@ export const NARROWING_KEYS: FilterKey[] = [
   'paymentStatus',
   'paymentMethod',
   'shipmentStatus',
+  // Live courier_shipments booking (manual / Amazon): partner key and normalized status.
+  'partner',
+  'courierStatus',
   'channel',
   'warehouseId',
   'fromDate',

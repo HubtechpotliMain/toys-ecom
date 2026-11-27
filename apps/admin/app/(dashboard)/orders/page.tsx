@@ -60,6 +60,30 @@ const SHIPMENT_OPTIONS = [
   ['shipped', 'In transit'],
   ['create_failed', 'Create failed'],
 ] as const;
+const PARTNER_OPTIONS = [
+  ['', 'Any partner'],
+  ['amazon_shipping', 'Amazon Shipping'],
+  ['delhivery', 'Delhivery'],
+  ['dtdc', 'DTDC'],
+  ['blue_dart', 'Blue Dart'],
+  ['ekart', 'Ekart'],
+  ['xpressbees', 'XpressBees'],
+  ['shadowfax', 'Shadowfax'],
+  ['india_post', 'India Post'],
+  ['other', 'Other'],
+] as const;
+const COURIER_STATUS_OPTIONS = [
+  ['', 'Any courier status'],
+  ['BOOKED', 'Booked'],
+  ['PICKED_UP', 'Picked up'],
+  ['IN_TRANSIT', 'In transit'],
+  ['OUT_FOR_DELIVERY', 'Out for delivery'],
+  ['NDR', 'Delivery failed'],
+  ['DELIVERED', 'Delivered'],
+  ['RTO_INITIATED', 'Return to origin'],
+  ['RTO_IN_TRANSIT', 'Returning'],
+  ['RTO_DELIVERED', 'Returned'],
+] as const;
 const CHANNEL_OPTIONS = [['', 'All channels'], ['web', 'Web'], ['app', 'App'], ['admin', 'Admin']] as const;
 const SORT_OPTIONS = [
   ['newest', 'Newest first'],
@@ -318,7 +342,7 @@ function OrdersScreen() {
           <SearchInput
             value={filters.q}
             onChange={(v) => update({ q: v })}
-            placeholder="Search order #, customer name, email or phone…"
+            placeholder="Search order #, AWB, customer name, email or phone…"
           />
         }
         activeCount={activeCount}
@@ -329,6 +353,8 @@ function OrdersScreen() {
         <Select label="Payment status" value={filters.paymentStatus} options={PAYMENT_STATUS_OPTIONS} onChange={(v) => update({ paymentStatus: v })} />
         <Select label="Method" value={filters.paymentMethod} options={METHOD_OPTIONS} onChange={(v) => update({ paymentMethod: v })} />
         <Select label="Shipment" value={filters.shipmentStatus} options={SHIPMENT_OPTIONS} onChange={(v) => update({ shipmentStatus: v })} />
+        <Select label="Partner" value={filters.partner} options={PARTNER_OPTIONS} onChange={(v) => update({ partner: v })} />
+        <Select label="Courier status" value={filters.courierStatus} options={COURIER_STATUS_OPTIONS} onChange={(v) => update({ courierStatus: v })} />
         <Select label="Channel" value={filters.channel} options={CHANNEL_OPTIONS} onChange={(v) => update({ channel: v })} />
         <Select
           label="Warehouse"

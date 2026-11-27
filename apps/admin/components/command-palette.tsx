@@ -163,7 +163,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Search products, orders, customers, or jump to a page…"
+            placeholder="Search products, orders (number or AWB), customers, or jump to a page…"
             aria-label="Search products, orders, customers and pages"
             role="combobox"
             aria-expanded

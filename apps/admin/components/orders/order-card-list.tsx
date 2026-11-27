@@ -5,7 +5,7 @@ import { Inbox } from 'lucide-react';
 import { Skeleton } from '@repo/ui/skeleton';
 import type { OrderListItem } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
-import { OrderStatusBadge, PaymentStateBadge, ShipmentBadge } from './order-badges';
+import { CourierShipmentCell, OrderStatusBadge, PaymentStateBadge } from './order-badges';
 import { CopyOrderId, OrderRowMenu } from './order-row-menu';
 import { NextActionButton, OrderThumb, itemsLabel } from './orders-table-columns';
 
@@ -98,7 +98,7 @@ export function OrderCardList({
                 <div className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-1.5">
                   <OrderStatusBadge status={order.status} />
                   <PaymentStateBadge paymentState={order.paymentState} paymentMethod={order.paymentMethod} />
-                  <ShipmentBadge orderStatus={order.status} shipment={order.shipment} />
+                  <CourierShipmentCell orderStatus={order.status} shipment={order.shipment} courierShipment={order.courierShipment} />
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3">
