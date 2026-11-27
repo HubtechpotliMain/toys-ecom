@@ -3,11 +3,12 @@ import { OrdersRepository } from '../../orders/orders.repository';
 import { OrderEngineService } from '../../orders/order-engine/order-engine.service';
 import { OrderNotificationService } from '../../notifications/order-notification.service';
 import { RedisService } from '../../../redis/redis.module';
-import { shouldApplyCourierOrderStatus } from '../courier-status-order';
+import { MANUAL_PROVIDER } from './manual-provider';
+import { applyCourierOrderTransition, courierOrderTarget } from './courier-order-effect';
 import { CourierRepository } from './courier.repository';
 import { CourierProviderRegistry } from './courier-provider.registry';
 import { normalizeAmazonEvent, trackingDedupeKey } from './amazon/amazon-mapper';
-import { canAdvanceStatus, isTerminalStatus, mapAmazonSummaryStatus, orderEffectFor, type CourierStatus } from './courier-status';
+import { canAdvanceStatus, isTerminalStatus, mapAmazonSummaryStatus, type CourierStatus } from './courier-status';
 
 /** Poll cadence. At 5–20 orders/day this is a handful of calls per cycle, far under Amazon's 5 TPS. */
 const SYNC_INTERVAL_MS = 30 * 60_000;
@@ -63,6 +64,8 @@ export class CourierTrackingService implements OnModuleInit, OnModuleDestroy {
     let failed = 0;
     try {
       for (const provider of this.registry.all()) {
+      // Manual shipments have no feed to poll; staff record them (ManualShipmentService).
+      if ((provider.key as string) === MANUAL_PROVIDER) continue;
         if (!provider.capabilities.tracking || !provider.track || provider.capabilities.trackingPush) continue;
         const status = await provider.describe();
         if (!status.enabled || !status.configured || (status.requiresVerification && !status.verified)) continue;
@@ -90,6 +93,7 @@ export class CourierTrackingService implements OnModuleInit, OnModuleDestroy {
   async syncShipment(shipmentId: string): Promise<{ changed: boolean; status: string; newEvents: number }> {
     const shipment = await this.repo.getShipment(shipmentId);
     if (!shipment) throw new NotFoundException('Shipment not found');
+    if (shipment.provider === MANUAL_PROVIDER) return { changed: false, status: shipment.status, newEvents: 0 };
     const provider = this.registry.get(shipment.provider);
     if (!provider.track || provider.capabilities.trackingPush) {
       return { changed: false, status: shipment.status, newEvents: 0 };
@@ -147,23 +151,20 @@ export class CourierTrackingService implements OnModuleInit, OnModuleDestroy {
 
   /** Drives the order the same way for every provider; stale or inapplicable moves are skipped. */
   private async applyToOrder(orderId: string, status: CourierStatus, trackingId: string | null) {
-    const effect = orderEffectFor(status);
+    const effect = courierOrderTarget(status);
     if (!effect) return;
-    const [order] = await this.orders.findById(orderId);
-    if (!order || !shouldApplyCourierOrderStatus(order.status, effect.orderStatus)) return;
-    if (effect.orderStatus === 'shipped' || effect.orderStatus === 'out_for_delivery') {
-      await this.orders.markItemsShipped(orderId).catch(() => undefined);
-    }
-    await this.orderEngine.transition({
-      orderId,
-      toStatus: effect.orderStatus,
-      fulfillmentStatus: effect.fulfillmentStatus,
-      actorType: 'webhook',
-      eventType: 'fulfillment',
-      notes: `Courier tracking: ${status}${trackingId ? ` (${trackingId})` : ''}`,
-      metadata: { trackingId, courierStatus: status },
-      force: true,
-    });
+    const { applied } = await applyCourierOrderTransition(
+      { orders: this.orders, engine: this.orderEngine },
+      {
+        orderId,
+        target: effect,
+        shipItems: true,
+        actorType: 'webhook',
+        notes: `Courier tracking: ${status}${trackingId ? ` (${trackingId})` : ''}`,
+        metadata: { trackingId, courierStatus: status },
+      },
+    );
+    if (!applied) return;
     if (effect.notify) await this.notifications.sendShipmentUpdate(orderId, effect.notify).catch(() => undefined);
   }
 }

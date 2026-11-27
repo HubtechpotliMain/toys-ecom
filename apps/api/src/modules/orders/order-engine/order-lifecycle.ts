@@ -50,6 +50,8 @@ export const FULFILLMENT_FOR_STATUS: Partial<Record<string, OmsFulfillmentStatus
   completed: 'delivered',
 };
 
+import type { DbTransaction } from '@repo/database';
+
 export interface OrderTransitionInput {
   orderId: string;
   toStatus?: string;
@@ -63,6 +65,8 @@ export interface OrderTransitionInput {
   ipAddress?: string;
   /** Skip lifecycle validation (system corrections only) */
   force?: boolean;
+  /** Run inside the caller's transaction, so the order move commits or rolls back with it. */
+  tx?: DbTransaction;
 }
 
 export function canTransitionStatus(from: string, to: string): boolean {

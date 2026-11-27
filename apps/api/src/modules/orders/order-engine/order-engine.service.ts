@@ -32,7 +32,7 @@ export class OrderEngineService {
   }
 
   async transition(input: OrderTransitionInput) {
-    const [order] = await this.repo.findById(input.orderId);
+    const [order] = await this.repo.findById(input.orderId, input.tx);
     if (!order) throw new NotFoundException('Order not found');
 
     const toStatus = input.toStatus ?? order.status;
@@ -68,14 +68,14 @@ export class OrderEngineService {
     if (patch.status !== undefined) {
       // Conditional on the status validated above: a concurrent transition that
       // landed first makes this one stale, so it is refused, not applied on top.
-      const updated = await this.repo.updateIfStatus(input.orderId, order.status, patch as never);
+      const updated = await this.repo.updateIfStatus(input.orderId, order.status, patch as never, input.tx);
       if (!updated.length) {
         throw new ConflictException(
           'This order was updated by someone else a moment ago. Refresh and try again.',
         );
       }
     } else if (Object.keys(patch).length > 0) {
-      await this.repo.update(input.orderId, patch as never);
+      await this.repo.update(input.orderId, patch as never, input.tx);
     }
 
     const eventType =
@@ -101,9 +101,9 @@ export class OrderEngineService {
       notes: input.notes ?? null,
       metadata: input.metadata ?? {},
       ipAddress: input.ipAddress,
-    });
+    }, input.tx);
 
-    const [updated] = await this.repo.findById(input.orderId);
+    const [updated] = await this.repo.findById(input.orderId, input.tx);
     return updated!;
   }
 

@@ -25,7 +25,7 @@ export class OrdersRepository {
 
   create(d: typeof orders.$inferInsert, tx?: DbTransaction) { return (tx ?? this.db).insert(orders).values(d).returning(); }
   addItems(items: (typeof orderItems.$inferInsert)[], tx?: DbTransaction) { return (tx ?? this.db).insert(orderItems).values(items).returning(); }
-  findById(id: string) { return this.db.select().from(orders).where(eq(orders.id, id)).limit(1); }
+  findById(id: string, tx?: DbTransaction) { return (tx ?? this.db).select().from(orders).where(eq(orders.id, id)).limit(1); }
   findByNumber(num: string) { return this.db.select().from(orders).where(eq(orders.orderNumber, num)).limit(1); }
   /** Case-insensitive exact match — for the public guest-tracking lookup,
    * where a customer may type the order number in a different case than it
@@ -239,8 +239,8 @@ export class OrdersRepository {
       .where(eq(orderItems.orderId, orderId));
   }
 
-  markItemsShipped(orderId: string) {
-    return this.db
+  markItemsShipped(orderId: string, tx?: DbTransaction) {
+    return (tx ?? this.db)
       .update(orderItems)
       .set({
         shippedQuantity: sql`${orderItems.quantity}`,

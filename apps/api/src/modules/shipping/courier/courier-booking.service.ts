@@ -8,6 +8,7 @@ import { paymentBlockReason } from '../shipment-payment';
 import { CourierRepository, isUniqueViolation, type CourierShipmentRow } from './courier.repository';
 import { CourierProviderRegistry } from './courier-provider.registry';
 import { CourierDocumentService } from './courier-document.service';
+import { MANUAL_PROVIDER } from './manual-provider';
 import { CourierRateService, SHIPPABLE_ORDER_STATUSES } from './courier-rate.service';
 import { mapShiprocketCourierStatus, type CourierStatus } from './courier-status';
 import { applyEligibility, resolveCodAmount } from './rate-comparison';
@@ -331,6 +332,9 @@ export class CourierBookingService {
     if ((reason ?? '').trim().length < 3) throw new BadRequestException('Give a reason for the cancellation (at least 3 characters).');
     const shipment = await this.repo.getShipment(shipmentId);
     if (!shipment) throw new NotFoundException('Shipment not found');
+    if (shipment.provider === MANUAL_PROVIDER) {
+      throw new BadRequestException('A manual booking is cancelled from the order’s Shipping card (“Cancel booking”).');
+    }
     const provider = this.registry.get(shipment.provider);
     if (!provider.capabilities.cancel || !provider.cancel) {
       throw new BadRequestException(
@@ -440,7 +444,7 @@ export class CourierBookingService {
         documents: docs.map((d) => ({ id: d.id, type: d.type, format: d.format, sizeBytes: d.sizeBytes })),
         events: events.map((e) => ({ code: e.providerCode, status: e.normalizedStatus, description: e.description, location: e.location, at: e.occurredAt })),
         attempts: attempts.map((a) => ({ outcome: a.outcome, message: a.message, at: a.createdAt })),
-        cancellable: !isMirror && CANCELLABLE.includes(active.status as CourierStatus),
+        cancellable: !isMirror && active.provider !== MANUAL_PROVIDER && CANCELLABLE.includes(active.status as CourierStatus),
         bookedAt: active.createdAt,
         lastTrackedAt: active.lastTrackedAt,
         trackingSyncError: active.trackingSyncError,

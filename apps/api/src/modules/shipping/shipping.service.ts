@@ -18,7 +18,8 @@ import { ShiprocketClient } from './shiprocket.client';
 import { ShiprocketPickupLocationService } from './pickup-location.service';
 import { paymentBlockReason, resolveShiprocketCharges } from './shipment-payment';
 import { computeChargeableWeight } from './chargeable-weight';
-import { shouldApplyCourierOrderStatus, shouldApplyShipmentStatus } from './courier-status-order';
+import { shouldApplyShipmentStatus } from './courier-status-order';
+import { applyCourierOrderTransition } from './courier/courier-order-effect';
 import { extractWebhookToken, isValidWebhookToken, type WebhookHeaders } from './webhook-auth';
 import {
   ShiprocketException,
@@ -1032,25 +1033,25 @@ export class ShippingService {
 
     // Late, duplicate or out-of-order events must not move the order backwards or
     // re-notify the customer. This transition is forced, so the guard lives here.
-    const [currentOrder] = await this.orders.findById(sr.orderId);
-    if (!currentOrder || !shouldApplyCourierOrderStatus(currentOrder.status, orderToStatus)) {
+    const outcome = await applyCourierOrderTransition(
+      { orders: this.orders, engine: this.orderEngine },
+      {
+        orderId: sr.orderId,
+        target: { orderStatus: orderToStatus, fulfillmentStatus },
+        // Item quantities are handled above, on the first in-motion event.
+        shipItems: false,
+        actorType: 'webhook',
+        notes: `Shiprocket: ${rawStatus}`,
+        metadata: { awb: sr.awbCode ?? awb, shiprocketStatus: rawStatus, internalStatus },
+      },
+    );
+    if (!outcome.applied) {
       this.logger.warn(
-        `Courier event not applied to order ${sr.orderId}: order=${currentOrder?.status ?? 'missing'} event=${internalStatus} would set ${orderToStatus}`,
+        `Courier event not applied to order ${sr.orderId}: order=${outcome.fromStatus ?? 'missing'} event=${internalStatus} would set ${orderToStatus}`,
       );
       if (webhookEvent) await this.repo.markWebhookProcessed(webhookEvent.id);
       return { processed: true, internalStatus, skipped: 'stale_or_inapplicable_event' };
     }
-
-    await this.orderEngine.transition({
-      orderId: sr.orderId,
-      toStatus: orderToStatus,
-      fulfillmentStatus,
-      actorType: 'webhook',
-      eventType: 'fulfillment',
-      notes: `Shiprocket: ${rawStatus}`,
-      metadata: { awb: sr.awbCode ?? awb, shiprocketStatus: rawStatus, internalStatus },
-      force: true,
-    });
 
     await this.orderNotifications.sendShipmentUpdate(sr.orderId, notificationLabel);
 
