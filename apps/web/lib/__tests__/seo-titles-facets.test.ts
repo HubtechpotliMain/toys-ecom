@@ -9,7 +9,7 @@ import {
   truncateAtWord,
   withPageSuffix,
 } from '../seo-engine';
-import { buildLlmsTxt } from '../seo/llms-txt';
+import { LLMS_TXT, buildLlmsTxt } from '../seo/llms-txt';
 
 function titleOf(meta: { title?: unknown }): string {
   const t = meta.title as { absolute?: string } | string | undefined;
@@ -137,5 +137,15 @@ describe('llms.txt', () => {
     expect(txt).toContain('(https://www.khilonajunction.com/policies/refund-policy)');
     expect(txt).not.toContain('1000-1999');
     expect(txt).not.toContain('2000-above');
+  });
+
+  it('serves the owner-approved text verbatim (27 Nov 2026)', () => {
+    expect(LLMS_TXT).toContain('run by Matosia Infotech from New Delhi');
+    expect(LLMS_TXT).toContain(
+      '- [Track Order](https://www.khilonajunction.com/track-order): Check order status with the order number and phone or email',
+    );
+    expect(LLMS_TXT.endsWith('/become-seller)\n')).toBe(true);
+    expect(LLMS_TXT.split('\n')).toHaveLength(125);
+    expect(buildLlmsTxt('https://example.test')).toBe(LLMS_TXT);
   });
 });
