@@ -325,6 +325,21 @@ describe.skipIf(!MODULE)('manual courier shipments (PGlite, real migrations)', (
     expect((await q(`select status from shipment_notification_outbox where id = $1`, [row.id]))[0].status).toBe('sent');
   });
 
+  it('admin list: AWB search, partner and courier-status filters, and the live booking per row (joined and count queries)', async () => {
+    const o = await order();
+    await book(o.id, { awb: 'FINDME-777', partnerKey: 'dtdc' });
+    const other = await order();
+    const list = new OrdersAdminRepository({ db: (svc as any).repo.db } as never);
+    const byAwb = await list.list({ search: 'findme-777' });
+    expect(byAwb.total).toBe(1);
+    expect(byAwb.rows.map((r: any) => r.id)).toEqual([o.id]);
+    expect(byAwb.rows[0].courierShipment).toMatchObject({ provider: 'manual', status: 'BOOKED', trackingId: 'FINDME-777', carrierName: 'DTDC', carrierId: 'dtdc' });
+    const byPartner = await list.list({ courierPartner: 'dtdc', courierStatus: 'BOOKED' });
+    expect(byPartner.rows.map((r: any) => r.id)).toContain(o.id);
+    expect(byPartner.rows.map((r: any) => r.id)).not.toContain(other.id);
+    expect((await list.list({ search: 'KJ-NOPE-1' })).total).toBe(0);
+  });
+
   it('with the flag off every endpoint looks absent and customers get the legacy payload', async () => {
     const o = await order();
     flagOn = false;

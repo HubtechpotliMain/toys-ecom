@@ -38,6 +38,8 @@ class AdminOrderListQuery {
   @IsOptional() @IsIn([...ORDER_VIEWS]) view?: OrderView;
   @IsOptional() @IsIn(Object.keys(QUEUE_STAGES)) stage?: QueueStage;
   @IsOptional() @IsString() shipmentStatus?: string;
+  @IsOptional() @IsString() @MaxLength(40) partner?: string;
+  @IsOptional() @IsString() @MaxLength(30) courierStatus?: string;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @IsString() status?: string;
   @IsOptional() @IsString() paymentStatus?: string;
@@ -88,7 +90,7 @@ class ExportOrdersDto {
 
 function toAdminQuery(q: {
   view?: OrderView; stage?: QueueStage; q?: string; status?: string; paymentStatus?: string; paymentMethod?: string;
-  fulfillmentStatus?: string; shipmentStatus?: string; warehouseId?: string; channel?: string; fromDate?: string;
+  fulfillmentStatus?: string; shipmentStatus?: string; partner?: string; courierStatus?: string; warehouseId?: string; channel?: string; fromDate?: string;
   toDate?: string; sort?: AdminOrderSort; page?: number; limit?: number;
 }): AdminOrderQuery {
   return {
@@ -101,6 +103,8 @@ function toAdminQuery(q: {
     paymentMethod: q.paymentMethod || undefined,
     fulfillmentStatus: q.fulfillmentStatus || undefined,
     shipmentStatus: q.shipmentStatus || undefined,
+    courierPartner: q.partner || undefined,
+    courierStatus: q.courierStatus || undefined,
     warehouseId: q.warehouseId || undefined,
     channel: q.channel || undefined,
     fromDate: q.fromDate || undefined,

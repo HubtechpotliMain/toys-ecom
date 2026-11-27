@@ -27,6 +27,12 @@ export type AdminOrderSort =
   | 'status_asc'
   | 'status_desc';
 
+/**
+ * Always the qualified outer column: Drizzle renders a single-table select's
+ * columns unqualified, which would bind a correlated subquery to its own table.
+ */
+const ORDER_ID = sql.raw('"orders"."id"');
+
 export interface AdminOrderQuery {
   view?: OrderView;
   stage?: QueueStage;
@@ -35,6 +41,9 @@ export interface AdminOrderQuery {
   paymentMethod?: string;
   fulfillmentStatus?: string;
   shipmentStatus?: string;
+  /** Live courier_shipments booking: partner key (manual) / normalized status. */
+  courierPartner?: string;
+  courierStatus?: string;
   warehouseId?: string;
   channel?: string;
   search?: string;
@@ -75,6 +84,12 @@ export class OrdersAdminRepository {
           : sql`exists (select 1 from shiprocket_orders so where so.order_id = ${orders.id} and so.status = ${query.shipmentStatus})`,
       );
     }
+    if (query.courierPartner) {
+      conditions.push(sql`exists (select 1 from courier_shipments cp where cp.order_id = ${ORDER_ID} and cp.status not in ('CANCELLED', 'FAILED') and cp.carrier_id = ${query.courierPartner})`);
+    }
+    if (query.courierStatus) {
+      conditions.push(sql`exists (select 1 from courier_shipments cs where cs.order_id = ${ORDER_ID} and cs.status = ${query.courierStatus})`);
+    }
     if (query.warehouseId) conditions.push(eq(orders.warehouseId, query.warehouseId));
     if (query.channel) conditions.push(eq(orders.channel, query.channel));
     const from = parseIstDateBound(query.fromDate, 'from');
@@ -95,6 +110,9 @@ export class OrdersAdminRepository {
         sql`(${users.firstName} || ' ' || coalesce(${users.lastName}, '')) ilike ${q}`,
         sql`${orders.shippingAddress}->>'fullName' ilike ${q}`,
         sql`${orders.shippingAddress}->>'email' ilike ${q}`,
+        // AWB / tracking number, on legacy Shiprocket shipments and on courier bookings (manual, Amazon).
+        sql`exists (select 1 from shiprocket_orders sx where sx.order_id = ${ORDER_ID} and sx.awb_code ilike ${q})`,
+        sql`exists (select 1 from courier_shipments cx where cx.order_id = ${ORDER_ID} and cx.tracking_id ilike ${q})`,
       ];
       // Phones are stored as 10 digits; "+91 98765 43210" should still match.
       if (digits.length >= 4) {
@@ -167,6 +185,11 @@ export class OrdersAdminRepository {
       labelUrl: shiprocketOrders.labelUrl,
       shipmentStatus: shiprocketOrders.status,
       courierName: shiprocketOrders.courierName,
+      // The live courier_shipments booking (manual or Amazon), as one JSON value.
+      courierShipment: sql<{ provider: string; status: string; trackingId: string | null; carrierName: string | null; carrierId: string | null } | null>`(
+        select json_build_object('provider', lc.provider, 'status', lc.status, 'trackingId', lc.tracking_id, 'carrierName', lc.carrier_name, 'carrierId', lc.carrier_id)
+        from courier_shipments lc where lc.order_id = ${ORDER_ID} and lc.status not in ('CANCELLED', 'FAILED')
+        order by lc.created_at desc limit 1)`,
     };
   }
 

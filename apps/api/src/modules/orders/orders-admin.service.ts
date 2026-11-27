@@ -115,6 +115,9 @@ export class OrdersAdminService {
             created: Boolean(row.shiprocketShipmentId),
           }
         : null,
+      courierShipment: row.courierShipment
+        ? { ...row.courierShipment, manual: row.courierShipment.provider === 'manual' }
+        : null,
       thumbnail: thumb ?? null,
       createdAt: row.createdAt.toISOString(),
     };
