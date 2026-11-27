@@ -34,8 +34,14 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # The storefront prerenders feeds and sitemaps from the API at build time
+      # (as the Cloudflare Workers builds do), so CI builds against the public
+      # production API. Both values are public and already in every client bundle.
       - name: Build
         run: pnpm build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.khilonajunction.com/v1
+          NEXT_PUBLIC_SITE_URL: https://www.khilonajunction.com
 
   api-integration:
     runs-on: ubuntu-latest
