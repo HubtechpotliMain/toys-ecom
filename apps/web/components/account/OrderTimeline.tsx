@@ -1,7 +1,8 @@
-import type { OrderStatusEvent } from '@repo/types';
+import type { CustomerShipmentEvent, OrderStatusEvent } from '@repo/types';
 import { cn } from '@/lib/utils';
 import { formatStatusLabel } from '@/lib/format';
 import { statusTone } from './ui/status';
+import { mergeTimeline, toneStatus } from './order-tracking';
 
 /**
  * Human labels for the states a customer sees on an order. Anything not
@@ -38,6 +39,8 @@ const DOT: Record<ReturnType<typeof statusTone>, string> = {
 interface OrderTimelineProps {
   events: OrderStatusEvent[];
   currentStatus: string;
+  /** Courier events (manual or Amazon), merged in by time; same-moment duplicates collapse. */
+  shipmentEvents?: CustomerShipmentEvent[] | null;
 }
 
 /**
@@ -47,8 +50,8 @@ interface OrderTimelineProps {
  * this used to pull in framer-motion through a dynamic import for a single
  * fade, which was the only reason that library loaded on this route.
  */
-export function OrderTimeline({ events, currentStatus }: OrderTimelineProps) {
-  const items =
+export function OrderTimeline({ events, currentStatus, shipmentEvents }: OrderTimelineProps) {
+  const base =
     events.length > 0
       ? events
       : [
@@ -60,6 +63,7 @@ export function OrderTimeline({ events, currentStatus }: OrderTimelineProps) {
             createdAt: new Date().toISOString(),
           },
         ];
+  const items = mergeTimeline(base, shipmentEvents, (st) => STATUS_LABELS[st] ?? formatStatusLabel(st));
 
   return (
     <ol
@@ -69,7 +73,7 @@ export function OrderTimeline({ events, currentStatus }: OrderTimelineProps) {
     >
       {items.map((event, i) => {
         const isLatest = i === 0;
-        const tone = statusTone(event.toStatus);
+        const tone = statusTone(toneStatus(event.status));
         return (
           <li key={event.id} className="relative flex gap-3 pb-5 last:pb-0">
             {/* Connector, drawn between dots and stopped before the last. */}
@@ -93,13 +97,13 @@ export function OrderTimeline({ events, currentStatus }: OrderTimelineProps) {
                     : 'text-sm font-medium text-muted-foreground'
                 }
               >
-                {STATUS_LABELS[event.toStatus] ?? formatStatusLabel(event.toStatus)}
+                {event.label}
               </p>
               {event.notes && (
                 <p className="mt-0.5 break-words text-sm text-muted-foreground">{event.notes}</p>
               )}
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {new Date(event.createdAt).toLocaleString('en-IN', {
+                {new Date(event.at).toLocaleString('en-IN', {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',

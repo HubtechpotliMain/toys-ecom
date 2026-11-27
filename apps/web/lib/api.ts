@@ -445,7 +445,8 @@ export const orderApi = {
     params?: { page?: number; limit?: number; status?: string; search?: string; sort?: 'newest' | 'oldest' },
   ) => apiFetch<OrderSummary[]>('/orders', { token, params }),
 
-  getOrder: (id: string, token: string) => apiFetch<OrderDetail>(`/orders/${id}`, { token }),
+  // Private and always fresh: never served from a browser or edge cache.
+  getOrder: (id: string, token: string) => apiFetch<OrderDetail>(`/orders/${id}`, { token, cache: 'no-store' }),
 
   cancelOrder: (id: string, reason: string | undefined, token: string) =>
     apiFetch<OrderDetail>(`/orders/${id}/cancel`, { method: 'POST', body: { reason }, token }),

@@ -11,6 +11,7 @@ import { useOrder } from '@/hooks/use-orders';
 import { OrderDetailActions } from './OrderDetailActions';
 import { OrderShipmentCard } from './OrderShipmentCard';
 import { OrderTimeline } from './OrderTimeline';
+import { OrderProgress } from './OrderProgress';
 import { AccountEmpty, DataRow, PageIntro, Panel, Section } from './ui/primitives';
 import { OrderListSkeleton } from './ui/skeletons';
 import { StatusPill } from './ui/status';
@@ -199,12 +200,17 @@ export function OrderDetailClient({ id }: { id: string }) {
         </Section>
 
         <Section title="Tracking">
-          <OrderShipmentCard orderNumber={order.orderNumber} shipment={order.shipment ?? null} />
+          {order.tracking ? (
+            <Panel className="mb-3 p-4">
+              <OrderProgress tracking={order.tracking} />
+            </Panel>
+          ) : null}
+          <OrderShipmentCard orderNumber={order.orderNumber} shipment={order.shipment ?? null} tracking={order.tracking ?? null} />
         </Section>
 
         <Section title="Order timeline">
           <Panel className="p-4">
-            <OrderTimeline events={order.statusHistory ?? []} currentStatus={order.status} />
+            <OrderTimeline events={order.statusHistory ?? []} currentStatus={order.status} shipmentEvents={order.shipment?.events ?? null} />
           </Panel>
         </Section>
       </div>

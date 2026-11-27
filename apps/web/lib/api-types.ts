@@ -1,3 +1,4 @@
+import type { CustomerShipment, CustomerTracking } from '@repo/types';
 import type {
   SearchView,
   CardView,
@@ -272,13 +273,16 @@ export interface OrderDetail extends OrderSummary {
     notes: string | null;
     createdAt: string;
   }>;
-  shipment?: {
+  /** Legacy fields always; the unified fields (statusLabel, events…) while manual shipping is on. */
+  shipment?: ({
     awbCode: string | null;
     courierName: string | null;
     trackingUrl: string | null;
     estimatedDelivery: string | null;
     status: string | null;
-  } | null;
+  } & Partial<Omit<CustomerShipment, 'awbCode' | 'courierName' | 'trackingUrl' | 'estimatedDelivery' | 'status'>>) | null;
+  /** Present while manual shipping is on: the five-step tracker and any action needed. */
+  tracking?: CustomerTracking;
   paymentMethod?: string | null;
   canCancel?: boolean;
   canReturn?: boolean;
@@ -292,12 +296,13 @@ export interface GuestOrderTracking {
   status: string;
   createdAt: string;
   items: Array<{ productName: string; imageUrl: string | null; productSlug: string | null; quantity: number }>;
-  shipment: {
+  shipment: ({
     awbCode: string | null;
     courierName: string | null;
     status: string | null;
     trackingUrl: string | null;
-  } | null;
+  } & Partial<Omit<CustomerShipment, 'awbCode' | 'courierName' | 'trackingUrl' | 'status'>>) | null;
+  tracking?: CustomerTracking;
 }
 
 export interface PaginatedOrders {

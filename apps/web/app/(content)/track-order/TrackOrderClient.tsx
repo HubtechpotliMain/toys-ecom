@@ -19,6 +19,7 @@ import { isOptimizableImageHost } from '@/lib/image-utils';
 import { CopyButton } from '@/components/common/CopyButton';
 import type { OrderSummary } from '@repo/types';
 import type { GuestOrderTracking } from '@/lib/api-types';
+import { OrderProgress } from '@/components/account/OrderProgress';
 
 const TIMELINE = [
   { title: 'Order placed', description: 'We confirm payment and reserve inventory.' },
@@ -270,8 +271,10 @@ export function TrackOrderClient() {
 /** Guest tracking result — order number + tracking number are both
  * one-tap-copyable, and each item shown is what was actually ordered
  * (image + name), not a generic "your order is on the way" placeholder. */
-function GuestTrackingResult({ result }: { result: GuestOrderTracking }) {
-  const statusLabel = result.shipment?.status ? STATUS_LABEL[result.shipment.status] ?? result.shipment.status : null;
+export function GuestTrackingResult({ result }: { result: GuestOrderTracking }) {
+  // The unified shipment (manual shipping on) carries the customer label; the legacy one is mapped.
+  const statusLabel = result.shipment?.statusLabel ?? (result.shipment?.status ? STATUS_LABEL[result.shipment.status] ?? result.shipment.status : null);
+  const unified = Boolean(result.shipment?.statusLabel);
 
   return (
     <div className="mt-6 space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-5">
@@ -282,6 +285,12 @@ function GuestTrackingResult({ result }: { result: GuestOrderTracking }) {
         </div>
         <CopyButton value={result.orderNumber} label="order number" />
       </div>
+
+      {result.tracking ? (
+        <div className="rounded-lg border bg-white p-3">
+          <OrderProgress tracking={result.tracking} />
+        </div>
+      ) : null}
 
       {result.shipment?.awbCode && (
         <div className="flex items-center justify-between gap-3 rounded-lg border bg-white px-3 py-2">
@@ -320,7 +329,7 @@ function GuestTrackingResult({ result }: { result: GuestOrderTracking }) {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
           >
-            Track on courier site <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            {unified && result.shipment.courierName ? `Track on ${result.shipment.courierName}` : 'Track on courier site'} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
         )}
         {!result.shipment && (
@@ -329,6 +338,20 @@ function GuestTrackingResult({ result }: { result: GuestOrderTracking }) {
           </span>
         )}
       </div>
+
+      {result.shipment?.events?.length ? (
+        <ol className="space-y-2 border-t pt-4" aria-label="Shipment updates">
+          {result.shipment.events.map((e, i) => (
+            <li key={`${e.occurredAt}-${i}`} className="text-sm">
+              <p className={i === 0 ? 'font-semibold' : 'text-muted-foreground'}>{e.label}</p>
+              {e.message || e.location ? (
+                <p className="text-xs text-muted-foreground">{[e.message, e.location ? `Location: ${e.location}` : null].filter(Boolean).join(' · ')}</p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">{formatDateTime(e.occurredAt)}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       {result.items.length > 0 && (
         <div className="space-y-2 border-t pt-4">
