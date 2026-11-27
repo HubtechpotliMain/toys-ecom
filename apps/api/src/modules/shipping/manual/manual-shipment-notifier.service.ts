@@ -5,6 +5,7 @@ import { OrderNotificationService } from '../../notifications/order-notification
 import { SHIPMENT_NOTIFICATION_KINDS, type ShipmentNotificationKind } from '../../notifications/shipment-status-notification';
 import { pruneIdempotencyKeys } from './idempotency';
 import { ManualShipmentRepository } from './manual-shipment.repository';
+import { ManualShippingFlag } from './manual-shipping.flag';
 
 const SWEEP_INTERVAL_MS = 60_000;
 /** A pending row this old has lost its queue job (Redis down, crash after commit). */
@@ -31,6 +32,7 @@ export class ManualShipmentNotifierService implements OnModuleInit, OnModuleDest
     private readonly repo: ManualShipmentRepository,
     private readonly queue: QueueService,
     private readonly notifications: OrderNotificationService,
+    private readonly flag: ManualShippingFlag,
   ) {}
 
   onModuleInit() {
@@ -48,6 +50,8 @@ export class ManualShipmentNotifierService implements OnModuleInit, OnModuleDest
   }
 
   async sweep() {
+    // Off means the tables may not even exist yet (a skipped migration): touch nothing.
+    if (!(await this.flag.enabled())) return 0;
     const due = await this.repo.dueOutbox(SWEEP_AFTER_MS, 25);
     for (const row of due) {
       if (row.status === 'sending') await this.repo.releaseStuckOutbox(row.id);

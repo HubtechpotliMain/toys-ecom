@@ -259,6 +259,12 @@ describe('outbox worker', () => {
     expect(await h.svc.send('o1')).toBe('claimed_elsewhere');
     expect(h.notifications.sendShipmentStatus).toHaveBeenCalledWith('ord', 'shipped', { partner: 'DTDC', awb: 'A1', trackingUrl: null, message: null });
   });
+  it('the sweeper touches nothing while the flag is off (the tables may not exist)', async () => {
+    const repo = { dueOutbox: vi.fn() };
+    const svc = new ManualShipmentNotifierService(repo as never, { registerWorker: () => null, consumesJobs: true } as never, {} as never, { enabled: async () => false } as never);
+    expect(await svc.sweep()).toBe(0);
+    expect(repo.dueOutbox).not.toHaveBeenCalled();
+  });
   it('retries a failure, then gives up after three attempts', async () => {
     const h = harness(async () => { throw new Error('smtp down'); });
     expect(await h.svc.send('o1')).toBe('retry');

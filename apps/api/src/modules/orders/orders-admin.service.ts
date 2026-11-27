@@ -124,7 +124,7 @@ export class OrdersAdminService {
   }
 
   async list(query: AdminOrderQuery) {
-    const { rows, total, page, limit } = await this.adminRepo.list(query);
+    const { rows, total, page, limit } = await this.adminRepo.list({ ...query, includeCourier: await this.orders.courierReadsEnabled() });
     // One batched lookup for the whole page (no per-row queries): the first
     // line item's product image, for the row thumbnail.
     const items = await this.repo.getItemsForOrders(rows.map((r) => r.id));
@@ -140,7 +140,8 @@ export class OrdersAdminService {
   }
 
   async overview(query: AdminOrderQuery) {
-    const [tabs, cards] = await Promise.all([this.adminRepo.tabCounts(query), this.adminRepo.cards()]);
+    const includeCourier = await this.orders.courierReadsEnabled();
+    const [tabs, cards] = await Promise.all([this.adminRepo.tabCounts({ ...query, includeCourier }), this.adminRepo.cards()]);
     const c = cards.row;
     return {
       tabs,
@@ -365,7 +366,7 @@ export class OrdersAdminService {
   async exportCsv(input: { orderIds?: string[]; query?: AdminOrderQuery }) {
     const rows = input.orderIds?.length
       ? await this.adminRepo.findForExport([...new Set(input.orderIds)].slice(0, EXPORT_MAX))
-      : await this.adminRepo.listForExport(input.query ?? {}, EXPORT_MAX);
+      : await this.adminRepo.listForExport({ ...(input.query ?? {}), includeCourier: await this.orders.courierReadsEnabled() }, EXPORT_MAX);
 
     const header = [
       'orderNumber',

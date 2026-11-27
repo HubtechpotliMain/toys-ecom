@@ -44,6 +44,12 @@ export interface AdminOrderQuery {
   /** Live courier_shipments booking: partner key (manual) / normalized status. */
   courierPartner?: string;
   courierStatus?: string;
+  /**
+   * Server-set, never from the client: read courier_shipments only while
+   * manual_shipping.enabled is on, so a database where 0093/0099 never ran
+   * (the journal-watermark hazard) keeps the orders list working with it off.
+   */
+  includeCourier?: boolean;
   warehouseId?: string;
   channel?: string;
   search?: string;
@@ -84,10 +90,10 @@ export class OrdersAdminRepository {
           : sql`exists (select 1 from shiprocket_orders so where so.order_id = ${orders.id} and so.status = ${query.shipmentStatus})`,
       );
     }
-    if (query.courierPartner) {
+    if (query.includeCourier && query.courierPartner) {
       conditions.push(sql`exists (select 1 from courier_shipments cp where cp.order_id = ${ORDER_ID} and cp.status not in ('CANCELLED', 'FAILED') and cp.carrier_id = ${query.courierPartner})`);
     }
-    if (query.courierStatus) {
+    if (query.includeCourier && query.courierStatus) {
       conditions.push(sql`exists (select 1 from courier_shipments cs where cs.order_id = ${ORDER_ID} and cs.status = ${query.courierStatus})`);
     }
     if (query.warehouseId) conditions.push(eq(orders.warehouseId, query.warehouseId));
@@ -110,10 +116,13 @@ export class OrdersAdminRepository {
         sql`(${users.firstName} || ' ' || coalesce(${users.lastName}, '')) ilike ${q}`,
         sql`${orders.shippingAddress}->>'fullName' ilike ${q}`,
         sql`${orders.shippingAddress}->>'email' ilike ${q}`,
-        // AWB / tracking number, on legacy Shiprocket shipments and on courier bookings (manual, Amazon).
+        // AWB / tracking number on legacy Shiprocket shipments.
         sql`exists (select 1 from shiprocket_orders sx where sx.order_id = ${ORDER_ID} and sx.awb_code ilike ${q})`,
-        sql`exists (select 1 from courier_shipments cx where cx.order_id = ${ORDER_ID} and cx.tracking_id ilike ${q})`,
       ];
+      // …and on courier bookings (manual, Amazon) while manual shipping is on.
+      if (query.includeCourier) {
+        matchers.push(sql`exists (select 1 from courier_shipments cx where cx.order_id = ${ORDER_ID} and cx.tracking_id ilike ${q})`);
+      }
       // Phones are stored as 10 digits; "+91 98765 43210" should still match.
       if (digits.length >= 4) {
         const d = `%${digits.slice(-10)}%`;
@@ -152,7 +161,7 @@ export class OrdersAdminRepository {
     }
   }
 
-  private rowSelection() {
+  private rowSelection(includeCourier = false) {
     return {
       id: orders.id,
       orderNumber: orders.orderNumber,
@@ -186,10 +195,10 @@ export class OrdersAdminRepository {
       shipmentStatus: shiprocketOrders.status,
       courierName: shiprocketOrders.courierName,
       // The live courier_shipments booking (manual or Amazon), as one JSON value.
-      courierShipment: sql<{ provider: string; status: string; trackingId: string | null; carrierName: string | null; carrierId: string | null } | null>`(
+      courierShipment: includeCourier ? sql<{ provider: string; status: string; trackingId: string | null; carrierName: string | null; carrierId: string | null } | null>`(
         select json_build_object('provider', lc.provider, 'status', lc.status, 'trackingId', lc.tracking_id, 'carrierName', lc.carrier_name, 'carrierId', lc.carrier_id)
         from courier_shipments lc where lc.order_id = ${ORDER_ID} and lc.status not in ('CANCELLED', 'FAILED')
-        order by lc.created_at desc limit 1)`,
+        order by lc.created_at desc limit 1)` : sql<null>`null`,
     };
   }
 
@@ -199,7 +208,7 @@ export class OrdersAdminRepository {
     const whereClause = this.where(query);
 
     const rows = await this.db
-      .select(this.rowSelection())
+      .select(this.rowSelection(query.includeCourier))
       .from(orders)
       .leftJoin(users, eq(orders.userId, users.id))
       .leftJoin(shiprocketOrders, eq(shiprocketOrders.orderId, orders.id))
@@ -319,7 +328,7 @@ export class OrdersAdminRepository {
 
   async listForExport(query: AdminOrderQuery, max = 2000) {
     return this.db
-      .select(this.rowSelection())
+      .select(this.rowSelection(query.includeCourier))
       .from(orders)
       .leftJoin(users, eq(orders.userId, users.id))
       .leftJoin(shiprocketOrders, eq(shiprocketOrders.orderId, orders.id))

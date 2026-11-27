@@ -61,6 +61,10 @@ export class CustomerShipmentService {
     };
   }
 
+  enabled(): Promise<boolean> {
+    return this.flag.enabled();
+  }
+
   /** Status of the order's live manual booking, or null when there is none (works with the flag off too). */
   async liveManualStatus(orderId: string): Promise<string | null> {
     const live = await this.repo.liveShipmentForOrder(orderId);

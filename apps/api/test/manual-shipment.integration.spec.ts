@@ -330,14 +330,19 @@ describe.skipIf(!MODULE)('manual courier shipments (PGlite, real migrations)', (
     await book(o.id, { awb: 'FINDME-777', partnerKey: 'dtdc' });
     const other = await order();
     const list = new OrdersAdminRepository({ db: (svc as any).repo.db } as never);
-    const byAwb = await list.list({ search: 'findme-777' });
+    const byAwb = await list.list({ search: 'findme-777', includeCourier: true });
     expect(byAwb.total).toBe(1);
     expect(byAwb.rows.map((r: any) => r.id)).toEqual([o.id]);
     expect(byAwb.rows[0].courierShipment).toMatchObject({ provider: 'manual', status: 'BOOKED', trackingId: 'FINDME-777', carrierName: 'DTDC', carrierId: 'dtdc' });
-    const byPartner = await list.list({ courierPartner: 'dtdc', courierStatus: 'BOOKED' });
+    const byPartner = await list.list({ courierPartner: 'dtdc', courierStatus: 'BOOKED', includeCourier: true });
     expect(byPartner.rows.map((r: any) => r.id)).toContain(o.id);
     expect(byPartner.rows.map((r: any) => r.id)).not.toContain(other.id);
-    expect((await list.list({ search: 'KJ-NOPE-1' })).total).toBe(0);
+    expect((await list.list({ search: 'KJ-NOPE-1', includeCourier: true })).total).toBe(0);
+    // Flag off: courier_shipments is not read at all (no column, no AWB match, filters ignored).
+    const off = await list.list({ search: 'findme-777' });
+    expect(off.total).toBe(0);
+    const plain = await list.list({ courierPartner: 'dtdc' });
+    expect(plain.rows.every((r: any) => r.courierShipment === null)).toBe(true);
   });
 
   it('with the flag off every endpoint looks absent and customers get the legacy payload', async () => {

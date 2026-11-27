@@ -206,8 +206,14 @@ export class OrdersService {
    * card → “Booking cancelled”, confirming it was cancelled on the panel); after
    * pickup the order can only come back as a return to origin.
    */
+  /** True while manual_shipping.enabled is on (courier_shipments reads are then safe and wanted). */
+  async courierReadsEnabled(): Promise<boolean> {
+    return this.customerShipment ? this.customerShipment.enabled() : false;
+  }
+
   private async assertNoLiveManualBooking(orderId: string, by: 'admin' | 'customer') {
-    const status = this.customerShipment ? await this.customerShipment.liveManualStatus(orderId) : null;
+    if (!(await this.courierReadsEnabled())) return;
+    const status = await this.customerShipment!.liveManualStatus(orderId);
     if (!status) return;
     if (by === 'customer') {
       throw new BadRequestException('Your order is already with the courier. Contact us and we will help you cancel it.');
