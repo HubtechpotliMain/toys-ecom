@@ -20,3 +20,4 @@ export * from './product-view';
 export * from './variant-media';
 export * from './media-variants';
 export * from './dam';
+export * from './manual-shipment';

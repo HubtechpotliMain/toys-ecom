@@ -680,6 +680,13 @@
       "when": 1789194750000,
       "tag": "0098_admin_session_pending_token",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1789194760000,
+      "tag": "0099_manual_courier_shipments",
+      "breakpoints": true
     }
   ]
 }

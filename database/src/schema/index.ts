@@ -8,6 +8,7 @@ export * from './orders-ext';
 export * from './payments';
 export * from './shipping';
 export * from './courier';
+export * from './manual-shipping';
 export * from './cms';
 export * from './engagement';
 export * from './marketing';

@@ -33,6 +33,9 @@ export const ADMIN_PERMISSIONS = [
   { name: 'orders:return', module: 'orders' },
   { name: 'orders:ship', module: 'orders' },
   { name: 'orders:invoice', module: 'orders' },
+  { name: 'orders:manual_ship', module: 'orders' },
+  { name: 'orders:shipment_correct', module: 'orders' },
+  { name: 'orders:cod_verify', module: 'orders' },
   { name: 'payments:write', module: 'payments' },
   { name: 'shipping:write', module: 'shipping' },
   { name: 'cms:read', module: 'cms' },
@@ -232,6 +235,8 @@ export const ADMIN_LIMITED_PERMISSIONS = [
 
   // Order money movement and cancellation.
   'orders:cancel',
+  // Recording hand-booked courier shipments (ADMIN_AND_SUPER_ONLY_PERMISSIONS).
+  'orders:manual_ship',
   'orders:refund',
   'customers:write',
   'reviews:write',
@@ -290,23 +295,37 @@ export const SUPER_ADMIN_ONLY_PERMISSIONS = [
   'fraud:write',
   'compliance:write',
   'ai:provider',
+  // Rewriting shipment history after the 10-minute undo window, and confirming
+  // a COD order on the customer's behalf after a verification call.
+  'orders:shipment_correct',
+  'orders:cod_verify',
 ];
+
+/**
+ * Held by admin and super_admin, and by no other role. Recording a manual
+ * courier booking moves the order to the customer's door; product_manager and
+ * reviewer must never hold it, whatever is appended to their lists later.
+ */
+export const ADMIN_AND_SUPER_ONLY_PERMISSIONS = ['orders:manual_ship'];
 
 /**
  * Fails the seed rather than silently granting a dangerous permission, if
  * someone later appends to one of the lists above without thinking.
  */
-export function assertRoleSetsAreSafe(): void {
-  const restricted = new Set(SUPER_ADMIN_ONLY_PERMISSIONS);
-  const offenders: string[] = [];
-  const roleSets: Array<[string, string[]]> = [
+export function assertRoleSetsAreSafe(
+  roleSets: Array<[string, string[]]> = [
     ['admin', ADMIN_LIMITED_PERMISSIONS],
     ['product_manager', PRODUCT_MANAGER_PERMISSIONS],
     ['reviewer', REVIEWER_PERMISSIONS],
-  ];
+  ],
+): void {
+  const restricted = new Set(SUPER_ADMIN_ONLY_PERMISSIONS);
+  const adminOnly = new Set(ADMIN_AND_SUPER_ONLY_PERMISSIONS);
+  const offenders: string[] = [];
   for (const [role, perms] of roleSets) {
     for (const perm of perms) {
       if (restricted.has(perm)) offenders.push(role + ' -> ' + perm);
+      else if (adminOnly.has(perm) && role !== 'admin') offenders.push(role + ' -> ' + perm);
     }
   }
   if (offenders.length) {

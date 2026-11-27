@@ -3,6 +3,7 @@ import {
   ADMIN_LIMITED_PERMISSIONS,
   PRODUCT_MANAGER_PERMISSIONS,
   REVIEWER_PERMISSIONS,
+  ADMIN_AND_SUPER_ONLY_PERMISSIONS,
   SUPER_ADMIN_ONLY_PERMISSIONS,
   assertRoleSetsAreSafe,
 } from '../src/seeds/01-auth';
@@ -47,6 +48,32 @@ describe('admin role model', () => {
     expect(restricted.has('admins:write')).toBe(true);
     expect(restricted.has('rbac:write')).toBe(true);
     expect(restricted.has('settings:write')).toBe(true);
+  });
+
+  describe('manual courier shipments', () => {
+    it('only admin (and super_admin, who holds everything) may record manual bookings', () => {
+      expect(ADMIN_AND_SUPER_ONLY_PERMISSIONS).toEqual(['orders:manual_ship']);
+      expect(ADMIN_LIMITED_PERMISSIONS).toContain('orders:manual_ship');
+      expect(PRODUCT_MANAGER_PERMISSIONS).not.toContain('orders:manual_ship');
+      expect(REVIEWER_PERMISSIONS).not.toContain('orders:manual_ship');
+    });
+
+    it('keeps corrections and COD verification with super_admin alone', () => {
+      expect(SUPER_ADMIN_ONLY_PERMISSIONS).toEqual(expect.arrayContaining(['orders:shipment_correct', 'orders:cod_verify']));
+      for (const set of [ADMIN_LIMITED_PERMISSIONS, PRODUCT_MANAGER_PERMISSIONS, REVIEWER_PERMISSIONS]) {
+        expect(set).not.toContain('orders:shipment_correct');
+        expect(set).not.toContain('orders:cod_verify');
+      }
+    });
+
+    it('assertRoleSetsAreSafe refuses orders:manual_ship for product_manager or reviewer', () => {
+      expect(() => assertRoleSetsAreSafe([['product_manager', ['orders:read', 'orders:manual_ship']]])).toThrow(
+        /product_manager -> orders:manual_ship/,
+      );
+      expect(() => assertRoleSetsAreSafe([['reviewer', ['orders:manual_ship']]])).toThrow(/reviewer -> orders:manual_ship/);
+      expect(() => assertRoleSetsAreSafe([['admin', ['orders:manual_ship']]])).not.toThrow();
+      expect(() => assertRoleSetsAreSafe([['admin', ['orders:shipment_correct']]])).toThrow(/admin -> orders:shipment_correct/);
+    });
   });
 
   it('no role can invite, create or disable an administrator', () => {

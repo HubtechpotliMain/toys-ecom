@@ -189,6 +189,11 @@ export const courierShipments = pgTable(
     index('idx_courier_shipments_tracking').on(t.trackingId),
     index('idx_courier_shipments_status').on(t.status),
     index('idx_courier_shipments_provider').on(t.provider, t.createdAt),
+    // 0099: the manual "needs update" view, and one live manual booking per AWB.
+    index('idx_courier_shipments_provider_status_tracked').on(t.provider, t.status, t.lastTrackedAt),
+    uniqueIndex('uq_courier_shipments_manual_live_awb')
+      .on(sql`upper(${t.trackingId})`)
+      .where(sql`provider = 'manual' AND status NOT IN ('CANCELLED', 'FAILED') AND tracking_id IS NOT NULL`),
   ],
 );
 
