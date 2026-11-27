@@ -59,6 +59,8 @@ function setup(rows: Row[], evidence: Record<string, PaymentEvidence>) {
     listForExport: vi.fn(async () => rows.map((r) => exportRow(r, evidence[r.id]))),
   };
   const ordersService = {
+    // manual_shipping.enabled off: courier_shipments is never read.
+    courierReadsEnabled: async () => false,
     getOrderDetail: vi.fn(async (id: string) => ({ ...byId.get(id)!, shipment: null })),
     adminCancel: vi.fn(async () => undefined),
   };
@@ -239,7 +241,7 @@ describe('OrdersAdminService.exportCsv', () => {
     );
     const query = { view: 'queue' as const, paymentMethod: 'online', search: 'ORD' };
     const { csv, count } = await svc.exportCsv({ query });
-    expect(adminRepo.listForExport).toHaveBeenCalledWith(query, 2000);
+    expect(adminRepo.listForExport).toHaveBeenCalledWith({ ...query, includeCourier: false }, 2000);
     expect(count).toBe(2);
     const lines = csv.split('\n');
     expect(lines[0]).toContain('paymentState,fulfillmentEligible,nextAction');
