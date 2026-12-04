@@ -31,6 +31,7 @@ export class ProviderHealthService {
 
   recordSuccess(provider: AiProvider) {
     this.breaker.reset(provider);
+    this.lastErrors.delete(provider);
   }
 
   /** The open breaker for a provider, if any. */

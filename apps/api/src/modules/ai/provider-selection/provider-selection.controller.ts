@@ -49,6 +49,27 @@ export class ProviderSelectionController {
     return { selection, providers: Object.fromEntries(AI_PROVIDERS.map((p) => [p, this.status(p)])), effective };
   }
 
+  /**
+   * Which provider each task will use right now, for the hints on the upload,
+   * wizard, Media Library and bulk pages. Read-only, no models or errors, and
+   * not audited (it is shown on ordinary pages).
+   */
+  @RequirePermissions('ai:read')
+  @Get('effective')
+  async effective() {
+    const selection = await this.selection.get();
+    const tasks: Record<string, { provider: AiProvider | null; fellBackFrom?: AiProvider; problem?: string }> = {};
+    for (const task of AI_TASKS) {
+      try {
+        const r = await this.selection.resolve(task);
+        tasks[task] = { provider: r.provider, ...(r.fellBackFrom ? { fellBackFrom: r.fellBackFrom } : {}) };
+      } catch (err) {
+        tasks[task] = { provider: null, problem: err instanceof Error ? err.message : String(err) };
+      }
+    }
+    return { primary: selection.primary, fallbackEnabled: selection.fallbackEnabled, tasks };
+  }
+
   @RequirePermissions('ai:provider')
   @Put()
   async put(@Body() body: unknown, @CurrentUser() admin: JwtPayload) {
