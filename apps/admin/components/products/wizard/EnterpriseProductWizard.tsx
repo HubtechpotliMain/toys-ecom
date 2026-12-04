@@ -1380,17 +1380,17 @@ export function EnterpriseProductWizard(props: { mode: WizardMode; productId?: s
         setSuccess('Full SEO pack generated — review before save');
         setStep('seo');
       } else if (actionId === 'claude_content') {
-        // Claude reads the SAVED product, so anything typed on this step has
+        // The AI reads the SAVED product, so anything typed on this step has
         // to be stored first or it would write from stale facts.
         const saved = await runSaveForStep();
         if (!saved) {
-          setError('Save this step first, then run Claude again.');
+          setError('Save this step first, then run the AI again.');
           return;
         }
         const res = await claudeApi.generateOne({ productId, writeDrafts: false, staffNotes: claudeNotes.trim() || undefined });
         const result = res.data as ClaudeContentResult | undefined;
         if (!result?.pack) {
-          setError('Claude returned no content. Retry');
+          setError('The AI returned no content. Retry');
           return;
         }
         const form = claudePackToForm(result.pack);

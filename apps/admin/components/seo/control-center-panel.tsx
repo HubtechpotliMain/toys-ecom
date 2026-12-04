@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/error-state';
 import { seoApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@repo/ui/utils';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
 
 type Severity = 'critical' | 'warning' | 'info';
 
@@ -149,6 +150,9 @@ export function ControlCenterPanel() {
                   : 'not configured: set ANTHROPIC_API_KEY and AI_CLAUDE_ENABLED on the API and worker'}
               </p>
             ) : null}
+            <p className="flex flex-wrap items-center gap-1">
+              Admin SEO writer: <AiProviderHint task="seo" />
+            </p>
             <p>
               Requests: {ai.last30Days.success} ok / {ai.last30Days.errors} failed ·{' '}
               {ai.last30Days.totalTokens.toLocaleString()} tokens · ≈ ${ai.last30Days.estimatedCostUsd} (estimate from a

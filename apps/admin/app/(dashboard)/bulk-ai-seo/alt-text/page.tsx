@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/page-header';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
 import { AltChooseProducts } from '@/components/alt-text/alt-choose-products';
 import { AltReview } from '@/components/alt-text/alt-review';
 import { AltQualityReport, AltSpendPanel } from '@/components/alt-text/alt-quality-and-spend';
@@ -28,8 +29,9 @@ function AltTextPageInner() {
   return (
     <>
       <PageHeader
-        title="Image alt text"
-        description="Claude looks at every product photo and drafts alt text for screen readers and Google Images. Review in pages of 25 products, approve, and only then does it go live."
+        title="AI alt text"
+        actions={<AiProviderHint task="alt_text" />}
+        description="The AI looks at every product photo and drafts alt text for screen readers and Google Images. Review in pages of 25 products, approve, and only then does it go live."
       />
       <p className="-mt-3 mb-4 text-sm">
         <Link href="/bulk-ai-seo" className="text-primary hover:underline">

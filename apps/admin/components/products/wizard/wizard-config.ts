@@ -98,13 +98,13 @@ export const WIZARD_NAV_GROUP = 'Product';
  * AI_PRODUCT_COMPLETE_LIVE_WRITES=true. SEO and alt text fill the form for
  * review before save, so they stay.
  *
- * "Write content with Claude" (24 Nov 2026) brings content back the safe way:
+ * "Write content with AI" (24 Nov 2026, Claude or OpenAI per AI Settings) brings content back the safe way:
  * it reads the saved product facts and photos, writes description, short
  * description, key features, FAQs and SEO INTO THE FORM, and saves nothing.
  * Staff read it, edit it and save it themselves. It never touches the
  * specification table, attributes, compliance or price.
  */
-const CLAUDE_CONTENT = { id: 'claude_content', label: 'Write content with Claude' };
+const CLAUDE_CONTENT = { id: 'claude_content', label: 'Write content with AI' };
 
 export const AI_ACTIONS_BY_STEP: Partial<Record<WizardStepId, Array<{ id: string; label: string }>>> = {
   basic: [CLAUDE_CONTENT],

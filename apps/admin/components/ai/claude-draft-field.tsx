@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@repo/ui/button';
 import type { ReviewField } from '@/lib/api/claude';
+import { ProviderBadge } from '@/components/ai/provider-badge';
 
 export const FIELD_LABELS: Record<string, string> = {
   meta_title: 'SEO title',
@@ -68,7 +69,10 @@ export function ClaudeDraftField({ field, busy, onApprove, onReject }: Props) {
   return (
     <div className="rounded-md border p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{FIELD_LABELS[field.contentType] ?? field.contentType}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          {FIELD_LABELS[field.contentType] ?? field.contentType}
+          <ProviderBadge provider={field.provider} />
+        </span>
         {hint ? (
           <span className={`text-xs ${len < hint[0] || len > hint[1] ? 'text-amber-700' : 'text-muted-foreground'}`}>
             {len} characters (aim for {hint[0]}–{hint[1]})

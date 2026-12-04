@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/utils';
 import type { AltReviewImage, AltReviewProduct } from '@/lib/api/alt-gallery';
+import { ProviderBadge } from '@/components/ai/provider-badge';
 
 export const ISSUE_LABEL: Record<string, string> = {
   watermark: 'Watermark',
@@ -53,6 +54,7 @@ function ImageTile({ img, productName, actions }: { img: AltReviewImage; product
       <div className="flex flex-wrap gap-1 text-[11px] font-medium">
         <span className="rounded bg-muted px-1.5 py-0.5">#{img.position} · {img.view.replace(/_/g, ' ')}</span>
         <span className={cn('rounded px-1.5 py-0.5', CONFIDENCE_CLS[img.confidence] ?? 'bg-muted')}>{img.confidence} confidence</span>
+        <ProviderBadge provider={img.provider} className="px-1.5 py-0 text-[11px]" />
         {img.usageCount > 1 && <span className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-800">Used in {img.usageCount} products</span>}
         {img.issues.map((i) => (
           <span key={i} className="rounded bg-orange-100 px-1.5 py-0.5 text-orange-800">

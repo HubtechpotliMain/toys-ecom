@@ -10,6 +10,7 @@ import { altGalleryApi } from '@/lib/api/alt-gallery';
 import { saveBlob } from '@/lib/api/transfer';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
+import { PROVIDER_LABEL } from '@/lib/api/ai-provider';
 import { ISSUE_LABEL } from './alt-review-card';
 import { usd } from './alt-progress-strip';
 
@@ -92,19 +93,24 @@ export function AltSpendPanel() {
     ['Model', `${s.model} (effort ${s.effort})`],
     ['Prompt', `${s.promptVersion} · ${s.promptSource === 'library' ? 'prompt library' : 'built-in'}`],
     ['Spent', usd(s.spentUsd, 2)],
-    ['Budget left', `${usd(s.remainingUsd, 2)} of ${usd(s.capUsd, 0)}`],
+    ['Budget left', s.capUsd === null ? 'No spend cap set' : `${usd(s.remainingUsd, 2)} of ${usd(s.capUsd, 0)}`],
     ['Tokens', `${s.inputTokens.toLocaleString('en-IN')} in · ${s.outputTokens.toLocaleString('en-IN')} out`],
-    ['Claude calls', String(s.calls)],
+    ['AI calls', String(s.calls)],
     ['Products processed', String(s.products)],
     ['Cost per product', s.costPerProductUsd == null ? '–' : usd(s.costPerProductUsd, 3)],
   ];
   return (
     <Card className="max-w-xl">
       <CardHeader>
-        <CardTitle className="text-base">Claude spend on image alt text</CardTitle>
+        <CardTitle className="text-base">{s.provider ? `${PROVIDER_LABEL[s.provider]} spend` : 'AI spend'} on image alt text</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {!s.enabled && <p className="text-sm text-red-700">Claude is switched off for alt text. Set ANTHROPIC_API_KEY and AI_CLAUDE_ENABLED=true on the API and worker services.</p>}
+        {!s.enabled && (
+          <p className="text-sm text-red-700">
+            AI alt text is switched off: no provider is available. Set ANTHROPIC_API_KEY or OPENAI_API_KEY on the API and worker services, then choose the provider in{' '}
+            <Link href="/ai/settings" className="underline">AI Settings</Link>.
+          </p>
+        )}
         <div className="h-2 overflow-hidden rounded bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Budget used">
           <div className={pct > 90 ? 'h-full bg-red-600' : 'h-full bg-primary'} style={{ width: `${pct}%` }} />
         </div>

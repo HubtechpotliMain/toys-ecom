@@ -1,4 +1,5 @@
 import { apiClient } from '../api-client';
+import type { AiProvider } from './ai-provider';
 import { downloadWithAuth } from './transfer';
 
 /** Admin client for /admin/ai/alt-gallery/* (bulk Claude gallery alt text). Returns payloads, not envelopes. */
@@ -38,9 +39,12 @@ export interface AltCataloguePage {
 }
 
 export interface AltBudget {
-  capUsd: number;
+  /** The provider AI Settings selects for alt text. */
+  provider?: AiProvider;
+  /** null: no spend cap for this provider. */
+  capUsd: number | null;
   spentUsd: number;
-  remainingUsd: number;
+  remainingUsd: number | null;
   usd: number;
   calls: number;
   inputTokens: number;
@@ -52,6 +56,7 @@ export type AltSkipReason = 'job_running' | 'draft_waiting' | 'no_images' | 'alt
 
 export interface AltPlan {
   mode: AltMode;
+  provider?: AiProvider;
   model: string;
   effort: string;
   promptVersion: string;
@@ -111,6 +116,9 @@ export interface AltReviewImage {
   needsManualReason: string | null;
   highConfidence: boolean;
   createdAt: string;
+  /** Which provider wrote the draft (null when unknown). */
+  provider?: AiProvider | null;
+  model?: string;
 }
 
 export interface AltReviewProduct {

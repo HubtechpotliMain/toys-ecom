@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { AI_ACTIONS_BY_STEP, type WizardStepId } from './wizard-config';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
 import type { AiJobStage } from './WizardSaveManager';
 
 /**
@@ -67,8 +68,9 @@ export function AiAssistantDrawer({
     <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
       {open ? (
         <Card className="max-h-[80vh] w-80 overflow-y-auto shadow-lg">
-          <CardHeader className="pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm">✨ AI</CardTitle>
+            <AiProviderHint task="content_pack" />
           </CardHeader>
           <CardContent className="space-y-2">
             {showProgress ? (
@@ -112,7 +114,7 @@ export function AiAssistantDrawer({
                   className="w-full rounded-md border px-2 py-1.5 text-xs"
                 />
                 <p className="text-[11px] leading-snug text-muted-foreground">
-                  Claude treats these as true and uses them for the description, specifications and safety notes. Type only what the box or supplier says.
+                  The AI treats these as true and uses them for the description, specifications and safety notes. Type only what the box or supplier says.
                 </p>
               </div>
             ) : null}

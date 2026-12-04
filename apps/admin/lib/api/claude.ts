@@ -1,12 +1,16 @@
 import { apiClient } from '../api-client';
+import type { AiProvider } from './ai-provider';
 
-/** Admin client for /admin/ai/claude/* (Claude content-pack drafts). */
+/** Admin client for /admin/ai/claude/* (AI content-pack drafts, written by Claude or OpenAI). */
 
 export interface ClaudeBudget {
-  capUsd: number;
+  /** The provider AI Settings selects for this work. */
+  provider?: AiProvider;
+  /** null: no spend cap for this provider. */
+  capUsd: number | null;
   spentUsd: number;
   reservedUsd: number;
-  remainingUsd: number;
+  remainingUsd: number | null;
   enabled: boolean;
   models: { content: string; vision: string; judge: string };
 }
@@ -29,7 +33,7 @@ export interface ClaudeBatchJob {
   failedItems: number;
   createdAt: string;
   completedAt: string | null;
-  metadata: { batchId?: string; model?: string; reservedUsd?: number };
+  metadata: { batchId?: string; model?: string; reservedUsd?: number; provider?: AiProvider };
   result: { draftsWritten?: number; costUsd?: number; productsWithFlags?: number; failures?: unknown[] } | null;
 }
 
@@ -45,6 +49,8 @@ export interface ReviewField {
   draft: string;
   live: unknown;
   model: string | null;
+  /** Which provider wrote the draft (null when unknown). */
+  provider?: AiProvider | null;
   issues: ClaimIssue[];
 }
 
@@ -91,6 +97,8 @@ export interface AltReviewItem {
   issue: string | null;
   flags: string[];
   clean: boolean;
+  model?: string;
+  provider?: AiProvider | null;
 }
 
 export interface AltBacklog {

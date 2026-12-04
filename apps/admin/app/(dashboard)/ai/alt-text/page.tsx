@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { Button } from '@repo/ui/button';
 import { Input } from '@repo/ui/input';
 import { PageHeader } from '@/components/page-header';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
+import { ProviderBadge } from '@/components/ai/provider-badge';
 import { ErrorState } from '@/components/error-state';
 import { altTextApi, type AltReviewItem } from '@/lib/api/claude';
 import { cn } from '@repo/ui/utils';
@@ -56,7 +58,7 @@ function DraftRow({ item, onDone }: { item: AltReviewItem; onDone: () => void })
       <img src={item.imageUrl} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded border bg-muted object-contain" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="truncate text-xs text-muted-foreground">
-          {item.productName} · {item.role.replace(/_/g, ' ')} · confidence {item.confidence}
+          {item.productName} · {item.role.replace(/_/g, ' ')} · confidence {item.confidence} <ProviderBadge provider={item.provider} className="ml-1 inline-flex px-1.5 py-0 text-[10px]" />
         </p>
         <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={255} aria-label={`Alt text for a photo of ${item.productName}`} className="text-sm" />
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -139,8 +141,9 @@ export default function AltTextPage() {
   return (
     <>
       <PageHeader
-        title="Image alt text"
-        description="Claude looks at each product photo and drafts alt text. Nothing is saved to an image until you approve it, and alt text someone already wrote is never replaced."
+        title="AI alt text"
+        actions={<AiProviderHint task="alt_text" />}
+        description="The AI looks at each product photo and drafts alt text. Nothing is saved to an image until you approve it, and alt text someone already wrote is never replaced."
       />
       <p className="-mt-3 mb-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
         The newer screen does whole galleries at once (every photo of a product together), also fixes weak alt text, and reviews by product:{' '}
@@ -197,12 +200,14 @@ export default function AltTextPage() {
                 {p.images === 0
                   ? 'Every photo either has alt text or has a draft waiting.'
                   : `The next batch covers ${p.products} products (${p.images} photos), estimated at $${p.estimatedUsd} on ${p.model}.`}{' '}
-                Claude budget: ${p.budget.remainingUsd} left of ${p.budget.capUsd}.{p.fitsBudget ? '' : ' This does not fit the remaining budget.'}
+                {p.budget.capUsd === null || p.budget.remainingUsd === null
+                  ? 'No spend cap set.'
+                  : `Budget: ${p.budget.remainingUsd} left of ${p.budget.capUsd}.`}
+                {p.fitsBudget ? '' : ' This does not fit the remaining budget.'}
               </p>
             ) : plan.isError ? (
               <p className="text-red-700">
-                Cost estimate unavailable: {errorText(plan.error)}. If this mentions Claude being disabled, the API key or AI_CLAUDE_ENABLED is not set on the
-                server.
+                Cost estimate unavailable: {errorText(plan.error)}. If it says the provider is unavailable, check its API key on the server and the choice in AI Settings.
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">

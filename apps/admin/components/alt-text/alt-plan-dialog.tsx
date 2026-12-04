@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { altGalleryApi, type AltMode, type AltPlan, type AltScope, type AltSkipReason } from '@/lib/api/alt-gallery';
 import { getQueryErrorMessage } from '@/lib/api-client';
 import { usd } from './alt-progress-strip';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
+import { PROVIDER_LABEL } from '@/lib/api/ai-provider';
 
 const SKIP_LABEL: Record<AltSkipReason, string> = {
   job_running: 'a job is already running for it',
@@ -36,7 +38,8 @@ export function AltPlanDialog({ scope, onClose, onStarted }: { scope: AltScope |
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Generate alt text drafts</DialogTitle>
-          <DialogDescription>Claude looks at every photo of each product and writes one draft per photo. Nothing goes live until you approve it.</DialogDescription>
+          <DialogDescription>The AI looks at every photo of each product and writes one draft per photo. Nothing goes live until you approve it.</DialogDescription>
+          <AiProviderHint task="alt_text" />
         </DialogHeader>
 
         <fieldset className="space-y-1 text-sm">
@@ -59,7 +62,7 @@ export function AltPlanDialog({ scope, onClose, onStarted }: { scope: AltScope |
               <strong>{p.totals.products}</strong> products, <strong>{p.totals.images}</strong> photos, in {p.totals.jobs} job(s) of up to 25.
             </p>
             <p>
-              Estimated cost <strong>{usd(p.totals.estimatedUsd)}</strong> · budget left {usd(p.budget.remainingUsd)} of {usd(p.budget.capUsd, 0)}
+              Estimated cost <strong>{usd(p.totals.estimatedUsd)}</strong> · {p.budget.capUsd === null ? 'no spend cap set' : <>budget left {usd(p.budget.remainingUsd)} of {usd(p.budget.capUsd, 0)}</>}
             </p>
             <p className="text-xs text-muted-foreground">
               {p.model} · effort {p.effort} · prompt {p.promptVersion} ({p.promptSource === 'library' ? 'prompt library' : 'built-in'})
@@ -76,7 +79,11 @@ export function AltPlanDialog({ scope, onClose, onStarted }: { scope: AltScope |
                 </ul>
               </div>
             )}
-            {!p.enabled && <p className="text-red-700">Claude is not switched on for the API (ANTHROPIC_API_KEY and AI_CLAUDE_ENABLED on Railway).</p>}
+            {!p.enabled && (
+              <p className="text-red-700">
+                {p.provider ? PROVIDER_LABEL[p.provider] : 'The selected AI provider'} is not available for alt text. Check AI Settings and the API key on Railway.
+              </p>
+            )}
             {!p.fitsBudget && <p className="text-red-700">This run would go over the alt-text budget. Choose fewer products.</p>}
           </div>
         )}

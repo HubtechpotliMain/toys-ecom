@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/page-header';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
 import { BulkSeoProducts } from '@/components/seo/bulk-seo-products';
 import { BulkSeoReview } from '@/components/seo/bulk-seo-review';
 import type { SeoCatalogPage } from '@/components/seo/bulk-seo-types';
@@ -31,6 +32,7 @@ export default function BulkAiSeoPage() {
     <>
       <PageHeader
         title="Bulk AI SEO"
+        actions={<AiProviderHint task="seo" />}
         description="Find products that need SEO, generate meta title and description drafts in bulk, then review and approve them. Nothing goes live until you approve it."
       />
       <p className="-mt-3 mb-4 text-sm">

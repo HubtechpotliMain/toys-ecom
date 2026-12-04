@@ -6,6 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@repo/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/card';
 import { PageHeader } from '@/components/page-header';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
+import { ProviderBadge } from '@/components/ai/provider-badge';
+import { PROVIDER_LABEL } from '@/lib/api/ai-provider';
 import { ErrorState } from '@/components/error-state';
 import { ClaudeDraftField } from '@/components/ai/claude-draft-field';
 import { claudeApi, type ClaudeBatchPlan } from '@/lib/api/claude';
@@ -53,8 +56,13 @@ export default function ClaudeDraftsPage() {
   });
   const submitM = useMutation({
     mutationFn: async () => claudeApi.submitAll(),
-    onSuccess: () => {
-      setNotice('Batch submitted. Most batches finish within an hour; press "Check" to collect the drafts.');
+    onSuccess: (res) => {
+      const viaOpenAi = (res?.data as { provider?: string } | undefined)?.provider === 'openai';
+      setNotice(
+        viaOpenAi
+          ? 'Started on OpenAI. Products are written 10 at a time; drafts appear in the review queue as they finish.'
+          : 'Batch submitted. Most batches finish within an hour; press "Check" to collect the drafts.',
+      );
       setPlan(null);
       refreshAll();
     },
@@ -84,12 +92,15 @@ export default function ClaudeDraftsPage() {
   return (
     <>
       <PageHeader
-        title="Claude content drafts"
+        title="AI content drafts"
         description="AI-written titles, descriptions, features and FAQs wait here until someone approves them, one field at a time."
         actions={
-          <Link href="/ai" className="text-sm text-primary hover:underline">
-            ← AI Platform
-          </Link>
+          <div className="flex items-center gap-3">
+            <AiProviderHint task="content_pack" />
+            <Link href="/ai" className="text-sm text-primary hover:underline">
+              ← AI Platform
+            </Link>
+          </div>
         }
       />
 
@@ -107,11 +118,20 @@ export default function ClaudeDraftsPage() {
             ) : budget ? (
               <>
                 {!budget.enabled ? (
-                  <p className="text-amber-800">Claude is switched off on the API (ANTHROPIC_API_KEY / AI_CLAUDE_ENABLED).</p>
+                  <p className="text-amber-800">
+                    {budget.provider ? PROVIDER_LABEL[budget.provider] : 'The selected provider'} is not available on the API. Check its key in{' '}
+                    <Link href="/ai/settings" className="underline">AI Settings</Link>.
+                  </p>
                 ) : null}
                 <p>
-                  Spent <strong>${budget.spentUsd.toFixed(2)}</strong>, reserved ${budget.reservedUsd.toFixed(2)}, cap $
-                  {budget.capUsd.toFixed(2)}. <strong>${budget.remainingUsd.toFixed(2)} left.</strong>
+                  {budget.provider ? `${PROVIDER_LABEL[budget.provider]}: ` : ''}Spent <strong>${budget.spentUsd.toFixed(2)}</strong>, reserved ${budget.reservedUsd.toFixed(2)}
+                  {budget.capUsd === null || budget.remainingUsd === null ? (
+                    ', no spend cap set.'
+                  ) : (
+                    <>
+                      , cap ${budget.capUsd.toFixed(2)}. <strong>${budget.remainingUsd.toFixed(2)} left.</strong>
+                    </>
+                  )}
                 </p>
                 <p className="text-muted-foreground">Writer model: {budget.models.content}</p>
               </>
@@ -127,7 +147,9 @@ export default function ClaudeDraftsPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p className="text-muted-foreground">
-              Writes drafts for every active product using the Batch API (half price). Products are not changed.
+              {budget?.provider === 'openai'
+                ? 'Writes drafts for every active product on OpenAI, 10 products at a time (standard price). Products are not changed.'
+                : 'Writes drafts for every active product using the Batch API (half price). Products are not changed.'}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={planM.isPending || !budget?.enabled} onClick={() => planM.mutate()}>
@@ -219,7 +241,7 @@ function BatchList({
   checking,
   onCheck,
 }: {
-  jobs: Array<{ id: string; status: string; totalItems: number; createdAt: string; result: { draftsWritten?: number; costUsd?: number } | null; metadata: { model?: string } }>;
+  jobs: Array<{ id: string; status: string; totalItems: number; createdAt: string; result: { draftsWritten?: number; costUsd?: number } | null; metadata: { model?: string; provider?: string } }>;
   checking: boolean;
   onCheck: (id: string) => void;
 }) {
@@ -229,6 +251,7 @@ function BatchList({
       {jobs.slice(0, 5).map((j) => (
         <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
           <span>
+            <ProviderBadge provider={j.metadata?.provider ?? 'claude'} className="mr-1 inline-flex" />
             {formatDateTime(j.createdAt)} · {j.totalItems} products · {j.metadata?.model ?? ''} ·{' '}
             <strong>{j.status}</strong>
             {j.result?.draftsWritten != null ? ` · ${j.result.draftsWritten} drafts · $${(j.result.costUsd ?? 0).toFixed(2)}` : ''}

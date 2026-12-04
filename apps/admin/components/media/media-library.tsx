@@ -31,6 +31,7 @@ import { ErrorState } from '@/components/error-state';
 import { mediaApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getQueryClient } from '@/lib/query-client';
+import { AiProviderHint } from '@/components/ai/ai-provider-hint';
 
 type ViewMode = 'grid' | 'list';
 
@@ -291,6 +292,7 @@ function AssetDetailSheet({
               <Wand2 className="mr-1 h-4 w-4" />
               {aiLoading ? 'Generating…' : 'AI suggest'}
             </Button>
+            <AiProviderHint task="alt_text" className="self-center" />
             <Button
               size="sm"
               variant="outline"
