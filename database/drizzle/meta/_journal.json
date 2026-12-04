@@ -687,6 +687,13 @@
       "when": 1789194760000,
       "tag": "0099_manual_courier_shipments",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1789194770000,
+      "tag": "0100_ai_generated_content_provider",
+      "breakpoints": true
     }
   ]
 }
