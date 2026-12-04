@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import type { createDatabase } from '@repo/database';
+import { tagDraftProvider } from '../claude.repository';
+import type { AiProvider } from '../../provider-selection/provider-selection.types';
 import { DRIZZLE } from '../../../../common/constants';
 
 type Row = Record<string, unknown>;
@@ -197,9 +199,11 @@ export class AltGalleryRepository {
     model: string;
     promptVersion: string;
     tokenCount: number;
+    /** Which provider wrote it (recorded after the insert; see tagDraftProvider). */
+    provider?: AiProvider;
   }): Promise<string | null> {
     const entity = entityFor(input.kind);
-    return this.db.transaction(async (tx) => {
+    const id = await this.db.transaction(async (tx) => {
       await tx.execute(sql`
         UPDATE ai_generated_content SET status = 'superseded', updated_at = now()
         WHERE entity_type = ${entity} AND entity_id = ${input.targetId}::uuid
@@ -212,15 +216,17 @@ export class AltGalleryRepository {
       const rows = Array.isArray(res) ? res : ((res as { rows?: Row[] })?.rows ?? []);
       return rows[0]?.id ? String(rows[0].id) : null;
     });
+    if (id) await tagDraftProvider(this.db, [id], input.provider ?? 'claude');
+    return id;
   }
 
-  /** USD recorded for Claude image work (alt text, media metadata). */
-  async imageSpend(): Promise<{ usd: number; calls: number; inputTokens: number; outputTokens: number; products: number }> {
+  /** USD recorded for one provider's image work (alt text, media metadata). */
+  async imageSpend(provider: AiProvider = 'claude'): Promise<{ usd: number; calls: number; inputTokens: number; outputTokens: number; products: number }> {
     const [r] = await this.rows(sql`
       SELECT COALESCE(SUM(estimated_cost), 0)::float AS usd, COUNT(*)::int AS calls,
         COALESCE(SUM(prompt_tokens), 0)::bigint AS input_tokens, COALESCE(SUM(completion_tokens), 0)::bigint AS output_tokens,
         COUNT(DISTINCT metadata->>'productId')::int AS products
-      FROM ai_request_logs WHERE provider = 'claude' AND module = 'image'`);
+      FROM ai_request_logs WHERE provider = ${provider} AND module = 'image'`);
     return {
       usd: Number(r?.usd ?? 0),
       calls: Number(r?.calls ?? 0),

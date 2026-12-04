@@ -9,6 +9,7 @@ import { QueueService } from '../../../queue/queue.module';
 import { ClaudeClientService } from './claude-client.service';
 import { ClaudeContentService } from './claude-content.service';
 import { ClaudeAltTextService } from './claude-alt-text.service';
+import { ProviderSelectionService } from '../provider-selection/provider-selection.service';
 
 export const CLAUDE_COLLECT_JOB = 'claude:collect-batches';
 const COLLECT_EVERY_MS = 15 * 60 * 1000;
@@ -44,7 +45,7 @@ export function decideAutoDraft(input: {
 }): AutoDraftDecision {
   if (!input.enabled) return { draft: false, reason: 'automatic drafting is switched off' };
   if (!input.exists) return { draft: false, reason: 'product no longer exists' };
-  if (input.existingDrafts > 0) return { draft: false, reason: 'product already has Claude drafts' };
+  if (input.existingDrafts > 0) return { draft: false, reason: 'product already has AI drafts' };
   if (!input.hasName || !input.hasCategory) return { draft: false, reason: 'name or category not set yet' };
   if (input.imageCount < 1) return { draft: false, reason: 'no image uploaded yet' };
   if (input.descriptionChars >= 300) return { draft: false, reason: 'description already written' };
@@ -71,6 +72,7 @@ export class ClaudeAutomationService implements OnModuleInit {
     private readonly claude: ClaudeClientService,
     private readonly content: ClaudeContentService,
     private readonly altText: ClaudeAltTextService,
+    private readonly selection: ProviderSelectionService,
   ) {}
 
   async onModuleInit() {
@@ -100,7 +102,10 @@ export class ClaudeAutomationService implements OnModuleInit {
     if (!this.claude.enabled) return { checked: 0, collected: 0 };
     let checked = 0;
     let collected = 0;
-    const content = (await this.content.listBatches()).filter((j) => j.status === 'submitted');
+    // Only Claude Message Batches are collected from Anthropic; queued OpenAI runs close themselves.
+    const content = (await this.content.listBatches()).filter(
+      (j) => j.status === 'submitted' && ((j.metadata ?? {}) as { provider?: string }).provider !== 'openai',
+    );
     for (const job of content) {
       checked += 1;
       try {
@@ -132,12 +137,13 @@ export class ClaudeAutomationService implements OnModuleInit {
       FROM products p WHERE p.id = ${productId}::uuid AND p.deleted_at IS NULL`);
     const [today] = await this.rows(sql`
       SELECT COUNT(*)::int AS n FROM ai_request_logs
-      WHERE provider = 'claude' AND feature = 'content_pack' AND metadata->>'trigger' = 'auto'
+      WHERE provider IN ('claude', 'openai') AND feature = 'content_pack' AND metadata->>'trigger' = 'auto'
         AND created_at >= date_trunc('day', now())`);
 
     const truthy = (v: unknown) => v === true || v === 't' || v === 'true';
     const decision = decideAutoDraft({
-      enabled: this.config.ai.claudeAutoDraft && this.claude.enabled,
+      // The draft is written by the provider AI Settings selects for content packs.
+      enabled: this.config.ai.claudeAutoDraft && (this.selection.configured('claude') || this.selection.configured('openai')),
       draftedToday: Number(today?.n ?? 0),
       dailyLimit: this.config.ai.claudeAutoDraftDailyLimit,
       exists: Boolean(p),
@@ -153,7 +159,7 @@ export class ClaudeAutomationService implements OnModuleInit {
     }
     // generateOne checks the spend cap itself and throws 402 when it is reached.
     const result = await this.content.generateOne(productId, { writeDrafts: true, trigger: 'auto' });
-    this.logger.log(`Auto-drafted ${productId}: ${result.draftsWritten} drafts, $${result.costUsd}`);
+    this.logger.log(`Auto-drafted ${productId} with ${result.provider}: ${result.draftsWritten} drafts, ${result.costUsd}`);
     return { ...decision, draftsWritten: result.draftsWritten };
   }
 }

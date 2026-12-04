@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { aiGeneratedContent, aiJobs, aiRequestLogs, products, type createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
+import type { AiProvider } from '../provider-selection/provider-selection.types';
 
 export const CLAUDE_BATCH_JOB_TYPE = 'claude_content_batch';
 /**
@@ -46,17 +47,17 @@ export class ClaudeRepository {
     }
   }
 
-  /** USD recorded for every Claude call so far (sync calls and collected batches). */
-  async recordedSpendUsd(): Promise<number> {
+  /** USD recorded for every call to this provider so far (sync calls and collected batches). */
+  async recordedSpendUsd(provider: AiProvider = 'claude'): Promise<number> {
     const [row] = await this.db
       .select({ total: sql<string>`coalesce(sum(${aiRequestLogs.estimatedCost}), 0)` })
       .from(aiRequestLogs)
-      .where(eq(aiRequestLogs.provider, 'claude'));
+      .where(eq(aiRequestLogs.provider, provider));
     return Number(row?.total ?? 0);
   }
 
-  /** USD reserved by batches that were submitted but not yet collected. */
-  async reservedSpendUsd(): Promise<number> {
+  /** USD reserved by this provider's batches that were submitted but not yet collected (no provider = Claude). */
+  async reservedSpendUsd(provider: AiProvider = 'claude'): Promise<number> {
     const [row] = await this.db
       .select({
         total: sql<string>`coalesce(sum((${aiJobs.metadata}->>'reservedUsd')::numeric), 0)`,
@@ -66,6 +67,7 @@ export class ClaudeRepository {
         and(
           inArray(aiJobs.jobType, [CLAUDE_BATCH_JOB_TYPE, 'claude_alt_text_batch']),
           inArray(aiJobs.status, ['submitted', 'collecting']),
+          sql`coalesce(${aiJobs.metadata}->>'provider', 'claude') = ${provider}`,
         ),
       );
     return Number(row?.total ?? 0);
@@ -73,6 +75,8 @@ export class ClaudeRepository {
 
   logCall(row: {
     correlationId: string;
+    /** The provider that actually answered; defaults to Claude. */
+    provider?: AiProvider;
     /** Defaults to the content-pack task, which most Claude calls are. */
     module?: string;
     promptSlug?: string | null;
@@ -92,7 +96,7 @@ export class ClaudeRepository {
       module: row.module ?? 'product',
       feature: row.feature,
       promptSlug: row.promptSlug === undefined ? 'product.content_pack' : row.promptSlug,
-      provider: 'claude',
+      provider: row.provider ?? 'claude',
       model: row.model,
       status: row.status,
       latencyMs: row.latencyMs,
@@ -112,15 +116,21 @@ export class ClaudeRepository {
     model: string;
     reservedUsd: number;
     createdBy?: string;
+    /** Absent for Claude Message Batches; 'openai' for a queued sync run. */
+    provider?: AiProvider;
+    jobType?: string;
+    module?: string;
+    feature?: string;
+    promptSlug?: string;
   }) {
     const [row] = await this.db
       .insert(aiJobs)
       .values({
-        jobType: CLAUDE_BATCH_JOB_TYPE,
+        jobType: input.jobType ?? CLAUDE_BATCH_JOB_TYPE,
         status: 'submitted',
-        module: 'product',
-        feature: 'content_pack',
-        promptSlug: 'product.content_pack',
+        module: input.module ?? 'product',
+        feature: input.feature ?? 'content_pack',
+        promptSlug: input.promptSlug ?? 'product.content_pack',
         totalItems: input.productIds.length,
         createdBy: input.createdBy,
         payload: { productIds: input.productIds },
@@ -128,6 +138,7 @@ export class ClaudeRepository {
           batchId: input.batchId,
           model: input.model,
           reservedUsd: Number(input.reservedUsd.toFixed(4)),
+          ...(input.provider ? { provider: input.provider } : {}),
           submittedAt: new Date().toISOString(),
         },
       })
@@ -193,11 +204,12 @@ export class ClaudeRepository {
       promptVersion: string;
       tokenCount?: number;
     }>,
+    provider: AiProvider = 'claude',
   ) {
     if (!drafts.length) return [];
     const byProduct = new Map<string, string[]>();
     for (const d of drafts) byProduct.set(d.productId, [...(byProduct.get(d.productId) ?? []), d.contentType]);
-    return this.db.transaction(async (tx) => {
+    const rows = await this.db.transaction(async (tx) => {
       for (const [productId, types] of byProduct) {
         await tx
           .update(aiGeneratedContent)
@@ -227,6 +239,8 @@ export class ClaudeRepository {
         )
         .returning({ id: aiGeneratedContent.id });
     });
+    await tagDraftProvider(this.db, rows.map((r) => r.id), provider);
+    return rows;
   }
 
   listDraftsForProducts(productIds: string[]) {
@@ -282,4 +296,32 @@ export function splitTargetPhrases(rows: Array<Record<string, unknown>>): { prim
     else if (others.length < 6) others.push(phrase);
   }
   return { primary, others };
+}
+
+let providerColumnMissing = false;
+
+/**
+ * Records which provider wrote these drafts (ai_generated_content.provider,
+ * migration 0100). Done as a separate statement, outside the insert, so a
+ * database that has not run 0100 yet still saves the drafts: the column is
+ * deliberately not in the Drizzle schema, which would add it to every INSERT.
+ */
+export async function tagDraftProvider(
+  db: { execute: (q: ReturnType<typeof sql>) => Promise<unknown> },
+  ids: string[],
+  provider: AiProvider,
+): Promise<void> {
+  if (!ids.length || providerColumnMissing) return;
+  try {
+    await db.execute(
+      sql`update ai_generated_content set provider = ${provider} where id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`,
+    );
+  } catch (err) {
+    if (/column .*provider.* does not exist/i.test(err instanceof Error ? err.message : String(err))) {
+      providerColumnMissing = true;
+      console.warn('[claude.repository] ai_generated_content.provider is missing; run migration 0100. Drafts are saved without a provider.');
+      return;
+    }
+    throw err;
+  }
 }

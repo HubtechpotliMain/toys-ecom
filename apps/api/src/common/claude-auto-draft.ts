@@ -17,13 +17,15 @@ interface QueueLike {
  * the AI module. It only enqueues: the worker decides whether the product
  * qualifies (see decideAutoDraft) and whether the budget allows it.
  *
- * Off unless AI_CLAUDE_AUTO_DRAFT=true. Never throws. Repeated saves of one
+ * Off unless AI_CLAUDE_AUTO_DRAFT=true (the name predates the OpenAI option). Never throws. Repeated saves of one
  * product collapse into a single job because the job id is the product id.
  */
 export function scheduleClaudeAutoDraft(queue: QueueLike | undefined, productId: string | undefined): boolean {
   if (!queue?.enabled || !productId) return false;
   if ((process.env.AI_CLAUDE_AUTO_DRAFT ?? '').toLowerCase() !== 'true') return false;
-  if (!process.env.ANTHROPIC_API_KEY || (process.env.AI_CLAUDE_ENABLED ?? '').toLowerCase() !== 'true') return false;
+  // Either provider may write the draft (AI Settings picks which); at least one must be configured.
+  const claudeReady = Boolean(process.env.ANTHROPIC_API_KEY) && (process.env.AI_CLAUDE_ENABLED ?? '').toLowerCase() === 'true';
+  if (!claudeReady && !process.env.OPENAI_API_KEY) return false;
   void queue
     .addJob(
       QUEUE_NAMES.SEO,

@@ -5,24 +5,21 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { sql } from 'drizzle-orm';
 import type { createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
+import { AppConfigService } from '../../../config/config.service';
 import { ClaudeClientService } from './claude-client.service';
 import { ClaudeContentService } from './claude-content.service';
 import { ClaudeRepository } from './claude.repository';
 import { claudeCostUsd, usageFromSdk, BATCH_MULTIPLIER } from './claude-pricing';
-import {
-  ALT_TEXT_PROMPT_VERSION,
-  ALT_TEXT_SYSTEM,
-  AltTextSchema,
-  altTextUserText,
-  checkAltTexts,
-  type AltDraftPayload,
-  type AltTextFacts,
-  type CheckedAlt,
-} from './alt-text.task';
+import { ALT_TEXT_PROMPT_VERSION, ALT_TEXT_SYSTEM, AltTextSchema, altTextUserText, type AltTextFacts, type CheckedAlt } from './alt-text.task';
+import { ALT_DRAFT_ENTITY, ALT_DRAFT_TYPE, parseAltTextAnswer, writeAltTextDrafts } from './claude-alt-text.io';
+import { StructuredAiService } from '../structured/structured-ai.service';
+import { ProviderSelectionService } from '../provider-selection/provider-selection.service';
+import { asMessageLike, fromClaudeParams } from '../structured/structured-ai.types';
+import { openAiPriceFor } from '../cost/openai-pricing';
+import type { AiProvider } from '../provider-selection/provider-selection.types';
 
 export const CLAUDE_ALT_BATCH_JOB_TYPE = 'claude_alt_text_batch';
-export const ALT_DRAFT_ENTITY = 'media_asset';
-export const ALT_DRAFT_TYPE = 'alt_text';
+export { ALT_DRAFT_ENTITY, ALT_DRAFT_TYPE };
 const DRAFT_ENTITY = ALT_DRAFT_ENTITY;
 const DRAFT_TYPE = ALT_DRAFT_TYPE;
 /** Photos per request. More than this and one bad photo costs a large retry. */
@@ -56,6 +53,9 @@ export class ClaudeAltTextService {
     private readonly claude: ClaudeClientService,
     private readonly content: ClaudeContentService,
     private readonly repo: ClaudeRepository,
+    private readonly structuredAi: StructuredAiService,
+    private readonly selection: ProviderSelectionService,
+    private readonly config: AppConfigService,
   ) {}
 
   private get db() {
@@ -69,6 +69,11 @@ export class ClaudeAltTextService {
 
   private get model(): string {
     return this.claude.models.vision;
+  }
+
+  /** The model a provider uses for this engine. */
+  modelFor(provider: AiProvider): string {
+    return provider === 'openai' ? this.config.ai.openaiTasks.tasks.alt_text.model : this.model;
   }
 
   /**
@@ -174,17 +179,22 @@ export class ClaudeAltTextService {
     };
   }
 
-  private estimateUsd(imageCount: number, requestCount: number, batch: boolean): number {
-    return claudeCostUsd(
-      this.model,
-      {
-        inputTokens: imageCount * EST_TOKENS_PER_IMAGE + requestCount * EST_OVERHEAD_TOKENS,
-        outputTokens: imageCount * EST_OUTPUT_PER_IMAGE + requestCount * 60,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      },
-      { batch },
-    );
+  private estimateUsd(imageCount: number, requestCount: number, batch: boolean, model = this.model): number {
+    const inputTokens = imageCount * EST_TOKENS_PER_IMAGE + requestCount * EST_OVERHEAD_TOKENS;
+    const outputTokens = imageCount * EST_OUTPUT_PER_IMAGE + requestCount * 60;
+    if (!/^claude/i.test(model)) {
+      const p = openAiPriceFor(model);
+      return p ? (inputTokens * p.input + outputTokens * p.output) / 1_000_000 : 0;
+    }
+    return claudeCostUsd(model, { inputTokens, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0 }, { batch });
+  }
+
+  /** Products and photos a queued OpenAI run would cover, and its estimate at the OpenAI rate. */
+  async candidates(opts: { productIds?: string[]; limit?: number }) {
+    const products = await this.loadProducts({ productIds: opts.productIds, limit: clamp(opts.limit, 100, MAX_BATCH_PRODUCTS) });
+    const images = products.reduce((n, p) => n + p.images.length, 0);
+    const requests = products.reduce((n, p) => n + this.chunks(p).length, 0);
+    return { productIds: products.map((p) => p.productId), images, model: this.modelFor('openai'), estimatedUsd: this.estimateUsd(images, requests, false, this.modelFor('openai')) };
   }
 
   /** What a run would cost, without sending anything. */
@@ -192,66 +202,23 @@ export class ClaudeAltTextService {
     const products = await this.loadProducts({ productIds: opts.productIds, limit: clamp(opts.limit, 50, MAX_BATCH_PRODUCTS) });
     const images = products.reduce((n, p) => n + p.images.length, 0);
     const requests = products.reduce((n, p) => n + this.chunks(p).length, 0);
-    const estimatedUsd = this.estimateUsd(images, requests, true);
-    const budget = await this.content.budget();
+    // The provider AI Settings selects now; OpenAI runs are queued sync calls (standard rate).
+    const provider = await this.selection.resolve('alt_text').then((r) => r.provider, () => this.selection.selectedFor('alt_text'));
+    const model = this.modelFor(provider);
+    const estimatedUsd = this.estimateUsd(images, requests, provider === 'claude', model);
+    const budget = await this.content.budget(provider);
     return {
-      model: this.model,
+      provider,
+      model,
       products: products.length,
       images,
       requests,
       estimatedUsd: round(estimatedUsd),
       perImageUsd: images ? round(estimatedUsd / images, 5) : 0,
       budget,
-      fitsBudget: estimatedUsd <= budget.remainingUsd,
-      note: `Estimate assumes about ${EST_TOKENS_PER_IMAGE} input tokens per photo at the Batch API rate (${BATCH_MULTIPLIER * 100}% of list price). The real cost is recorded from usage when results are collected.`,
+      fitsBudget: budget.remainingUsd === null || estimatedUsd <= budget.remainingUsd,
+      note: provider === 'openai' ? `Estimate assumes about ${EST_TOKENS_PER_IMAGE} input tokens per photo at the OpenAI standard rate; the run is queued product by product.` : `Estimate assumes about ${EST_TOKENS_PER_IMAGE} input tokens per photo at the Batch API rate (${BATCH_MULTIPLIER * 100}% of list price). The real cost is recorded from usage when results are collected.`,
     };
-  }
-
-  private parse(message: Pick<Anthropic.Message, 'content' | 'stop_reason'>, facts: AltTextFacts): CheckedAlt[] {
-    if (message.stop_reason === 'refusal') throw new Error('Model declined these photos');
-    if (message.stop_reason === 'max_tokens') throw new Error('Output was cut off (max_tokens)');
-    const text = message.content
-      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-      .map((b) => b.text)
-      .join('');
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new Error('Output was not valid JSON');
-    }
-    const parsed = AltTextSchema.safeParse(json);
-    if (!parsed.success) throw new Error(`Output did not match the schema: ${parsed.error.message.slice(0, 200)}`);
-    return checkAltTexts(parsed.data, facts);
-  }
-
-  /** Writes drafts for one request's results. An image that already has alt text or a draft is skipped. */
-  private async writeDrafts(productId: string, facts: AltTextFacts, checked: CheckedAlt[]): Promise<number> {
-    let written = 0;
-    for (const c of checked) {
-      const assetId = facts.images.find((i) => i.index === c.index)?.assetId;
-      if (!assetId) continue;
-      const payload: AltDraftPayload = {
-        alt: c.alt,
-        productId,
-        role: c.role,
-        confidence: c.confidence,
-        matchesProduct: c.matchesProduct,
-        issue: c.issue,
-        flags: c.flags,
-      };
-      const inserted = await this.rows(sql`
-        INSERT INTO ai_generated_content (entity_type, entity_id, content_type, content, status, model, prompt_version)
-        SELECT ${DRAFT_ENTITY}, ${assetId}::uuid, ${DRAFT_TYPE}, ${JSON.stringify(payload)}, 'draft', ${this.model.slice(0, 50)}, ${ALT_TEXT_PROMPT_VERSION}
-        WHERE EXISTS (SELECT 1 FROM media_assets ma WHERE ma.id = ${assetId}::uuid AND COALESCE(TRIM(ma.alt_text), '') = '')
-          AND NOT EXISTS (
-            SELECT 1 FROM ai_generated_content d
-            WHERE d.entity_type = ${DRAFT_ENTITY} AND d.entity_id = ${assetId}::uuid
-              AND d.content_type = ${DRAFT_TYPE} AND d.status = 'draft')
-        RETURNING id`);
-      written += inserted.length;
-    }
-    return written;
   }
 
   /**
@@ -259,7 +226,7 @@ export class ClaudeAltTextService {
    * `maxProducts` products now and returns what was written so a person can
    * judge accuracy and cost before any larger batch.
    */
-  async runSample(opts: { productIds?: string[]; maxProducts?: number; writeDrafts: boolean; userId?: string }) {
+  async runSample(opts: { productIds?: string[]; maxProducts?: number; writeDrafts: boolean; userId?: string; provider?: AiProvider; batchJobId?: string }) {
     const products = await this.loadProducts({ productIds: opts.productIds, limit: clamp(opts.maxProducts, 8, 15) });
     if (!products.length) return { products: 0, images: 0, costUsd: 0, results: [], note: 'No images are waiting for alt text.' };
 
@@ -271,57 +238,50 @@ export class ClaudeAltTextService {
     for (const p of products) {
       const entry: (typeof results)[number] = { productId: p.productId, name: p.name, images: [] };
       for (const chunk of this.chunks(p)) {
-        await this.content.assertWithinBudget(this.estimateUsd(chunk.urls.length, 1, false));
-        const correlationId = randomUUID();
-        const started = Date.now();
+        let provider: AiProvider = opts.provider ?? 'claude';
+        let correlationId = randomUUID();
+        let started = Date.now();
         try {
-          const message = await this.claude.sdk().messages.create(this.requestParams(chunk.facts, chunk.urls));
-          const usage = usageFromSdk(message.usage);
-          const cost = claudeCostUsd(this.model, usage);
-          costUsd += cost;
+          const { value: res, provider: used } = await this.structuredAi.run(
+            'alt_text',
+            async (prov, client) => {
+              provider = prov;
+              correlationId = randomUUID();
+              started = Date.now();
+              await this.content.assertWithinBudget(this.estimateUsd(chunk.urls.length, 1, false, this.modelFor(prov)), prov);
+              const params = this.requestParams(chunk.facts, chunk.urls);
+              return client.generate({ ...fromClaudeParams(params), task: 'alt_text', schemaName: 'alt_text', openaiModel: prov === 'openai' ? this.modelFor(prov) : undefined });
+            },
+            { provider: opts.provider, onFailedAttempt: (prov, err) => this.logFailure(prov, correlationId, started, p.productId, chunk.urls.length, opts.userId, err) },
+          );
+          costUsd += res.costUsd;
           await this.repo.logCall({
             correlationId,
+            provider: used,
             module: 'image',
             promptSlug: 'image.alt_text',
-            feature: 'alt_text',
-            model: message.model ?? this.model,
-            status: message.stop_reason === 'refusal' ? 'refused' : 'success',
-            latencyMs: Date.now() - started,
-            inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
-            outputTokens: usage.outputTokens,
-            costUsd: cost,
+            feature: opts.batchJobId ? 'alt_text_batch' : 'alt_text',
+            model: res.model,
+            status: res.stop === 'refusal' ? 'refused' : 'success',
+            latencyMs: res.latencyMs,
+            inputTokens: res.usage.inputTokens,
+            outputTokens: res.usage.outputTokens,
+            costUsd: res.costUsd,
             userId: opts.userId,
-            metadata: { productId: p.productId, images: chunk.urls.length, promptVersion: ALT_TEXT_PROMPT_VERSION, batch: false },
+            metadata: { productId: p.productId, images: chunk.urls.length, promptVersion: ALT_TEXT_PROMPT_VERSION, batch: false, ...(opts.batchJobId ? { jobId: opts.batchJobId } : {}) },
           });
-          const checked = this.parse(message, chunk.facts);
+          const checked = parseAltTextAnswer(asMessageLike(res), chunk.facts);
           images += checked.length;
-          if (opts.writeDrafts) draftsWritten += await this.writeDrafts(p.productId, chunk.facts, checked);
+          if (opts.writeDrafts) draftsWritten += await writeAltTextDrafts(this.db, p.productId, chunk.facts, checked, { model: res.model, provider: used });
           for (const c of checked) {
             const n = c.index - 1;
             entry.images.push({ ...c, assetId: chunk.facts.images[n]?.assetId ?? '', url: chunk.urls[n] ?? '' });
           }
         } catch (err) {
-          const reason = err instanceof Error ? err.message : String(err);
-          entry.error = reason.slice(0, 300);
-          await this.repo
-            .logCall({
-              correlationId,
-              module: 'image',
-              promptSlug: 'image.alt_text',
-              feature: 'alt_text',
-              model: this.model,
-              status: 'error',
-              latencyMs: Date.now() - started,
-              inputTokens: 0,
-              outputTokens: 0,
-              costUsd: 0,
-              userId: opts.userId,
-              error: reason,
-              metadata: { productId: p.productId, images: chunk.urls.length, promptVersion: ALT_TEXT_PROMPT_VERSION },
-            })
-            .catch(() => undefined);
-          // A spend-cap refusal ends the run; anything else moves on to the next product.
-          if ((err as { status?: number })?.status === 402) throw err;
+          entry.error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+          // A spend-cap refusal or an exhausted/rejected provider ends the run; anything else moves on.
+          const status = (err as { status?: number; getStatus?: () => number })?.getStatus?.() ?? (err as { status?: number })?.status;
+          if (status === 402 || status === 503) throw err;
         }
       }
       results.push(entry);
@@ -329,7 +289,7 @@ export class ClaudeAltTextService {
 
     const flagged = results.flatMap((r) => r.images).filter((i) => i.flags.length > 0).length;
     return {
-      model: this.model,
+      model: this.modelFor(opts.provider ?? 'claude'),
       products: products.length,
       images,
       flagged,
@@ -376,6 +336,8 @@ export class ClaudeAltTextService {
     const meta = (job.metadata ?? {}) as { batchId?: string; model?: string };
     if (!meta.batchId) throw new ConflictException('Job has no batch id');
     if (job.status !== 'submitted') return { jobId, status: String(job.status), result: job.result };
+    // A queued OpenAI run writes drafts as it goes and closes its own row.
+    if ((meta as { provider?: string }).provider === 'openai') return { jobId, status: 'submitted', provider: 'openai', processing: 'in_progress' };
 
     const sdk = this.claude.sdk();
     const batch = await sdk.messages.batches.retrieve(meta.batchId);
@@ -424,10 +386,10 @@ export class ClaudeAltTextService {
         const facts: AltTextFacts = { productName: '', brand: null, category: null, images: target.assetIds.map((assetId, n) => ({ index: n + 1, assetId })) };
         const [p] = await this.rows(sql`SELECT name FROM products WHERE id = ${target.productId}::uuid`);
         facts.productName = String(p?.name ?? '');
-        const checked = this.parse(message, facts);
+        const checked = parseAltTextAnswer(message, facts);
         images += checked.length;
         flagged += checked.filter((c) => c.flags.length > 0).length;
-        written += await this.writeDrafts(target.productId, facts, checked);
+        written += await writeAltTextDrafts(this.db, target.productId, facts, checked, { model: message.model ?? model, provider: 'claude' });
       } catch (err) {
         failures.push({ key: entry.custom_id, reason: err instanceof Error ? err.message.slice(0, 200) : String(err) });
       }
@@ -443,6 +405,17 @@ export class ClaudeAltTextService {
     return { jobId, status: 'collected', result };
   }
 
+  private async logFailure(provider: AiProvider, correlationId: string, started: number, productId: string, images: number, userId: string | undefined, err: unknown) {
+    await this.repo
+      .logCall({
+        correlationId, provider, module: 'image', promptSlug: 'image.alt_text', feature: 'alt_text', model: this.modelFor(provider), status: 'error',
+        latencyMs: Date.now() - started, inputTokens: 0, outputTokens: 0, costUsd: 0, userId,
+        error: err instanceof Error ? err.message : String(err),
+        metadata: { productId, images, promptVersion: ALT_TEXT_PROMPT_VERSION },
+      })
+      .catch(() => undefined);
+  }
+
   async listBatches(limit = 20) {
     return this.rows(sql`
       SELECT id, status, total_items, processed_items, failed_items, result, metadata, created_at, completed_at
@@ -451,7 +424,7 @@ export class ClaudeAltTextService {
 
   /** Batches still waiting on Anthropic, for the scheduled collector. */
   async submittedBatchIds(): Promise<string[]> {
-    return (await this.rows(sql`SELECT id FROM ai_jobs WHERE job_type = ${CLAUDE_ALT_BATCH_JOB_TYPE} AND status = 'submitted' ORDER BY created_at LIMIT 20`)).map((r) => String(r.id));
+    return (await this.rows(sql`SELECT id FROM ai_jobs WHERE job_type = ${CLAUDE_ALT_BATCH_JOB_TYPE} AND status = 'submitted' AND COALESCE(metadata->>'provider', 'claude') = 'claude' ORDER BY created_at LIMIT 20`)).map((r) => String(r.id));
   }
 
 }

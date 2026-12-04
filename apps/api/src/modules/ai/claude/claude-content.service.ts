@@ -28,6 +28,10 @@ import {
 } from './content-pack.task';
 import { contentPackToDrafts, parseContentPack } from './content-pack.drafts';
 import { validateCopy, type ClaimIssue } from './claims.validator';
+import { StructuredAiService } from '../structured/structured-ai.service';
+import { asMessageLike, fromClaudeParams, type StructuredResult } from '../structured/structured-ai.types';
+import { PROVIDER_LABEL, type AiProvider } from '../provider-selection/provider-selection.types';
+import { openAiPriceFor } from '../cost/openai-pricing';
 
 /** Adaptive thinking is on for these models; tokens it uses count toward max_tokens. */
 const MAX_TOKENS = 16_000;
@@ -41,10 +45,13 @@ const FACTS_CONCURRENCY = 6;
 export interface ContentPackRunResult {
   productId: string;
   model: string;
+  provider: AiProvider;
+  /** Set when the selected provider failed and the other one wrote this. */
+  fellBackFrom?: AiProvider;
   pack: ContentPack;
   issues: Record<string, ClaimIssue[]>;
   costUsd: number;
-  usage: ReturnType<typeof usageFromSdk>;
+  usage: StructuredResult['usage'];
   draftsWritten: number;
 }
 
@@ -57,23 +64,44 @@ export class ClaudeContentService {
     private readonly repo: ClaudeRepository,
     private readonly assembler: ProductViewAssembler,
     private readonly config: AppConfigService,
+    private readonly structuredAi: StructuredAiService,
   ) {}
 
-  /** Spend so far, reservations for running batches, and what is left under the cap. */
-  async budget() {
-    const [spent, reserved] = await Promise.all([this.repo.recordedSpendUsd(), this.repo.reservedSpendUsd()]);
-    const capUsd = this.config.ai.claudeBudgetUsd;
+  /**
+   * Spend so far, reservations for running batches, and what is left under
+   * this provider's cap (AI_CLAUDE_BUDGET_USD, or AI_OPENAI_BUDGET_USD which
+   * is off by default: capUsd and remainingUsd are then null).
+   */
+  async budget(provider: AiProvider = 'claude') {
+    const [spent, reserved] = await Promise.all([this.repo.recordedSpendUsd(provider), this.repo.reservedSpendUsd(provider)]);
+    const capUsd: number | null = provider === 'claude' ? this.config.ai.claudeBudgetUsd : this.config.ai.openaiBudgetUsd;
     return {
+      provider,
       capUsd,
       spentUsd: round(spent),
       reservedUsd: round(reserved),
-      remainingUsd: round(capUsd - spent - reserved),
-      enabled: this.claude.enabled,
-      models: this.claude.models,
+      remainingUsd: capUsd === null ? null : round(capUsd - spent - reserved),
+      enabled: provider === 'claude' ? this.claude.enabled : this.config.ai.enabled && Boolean(this.config.ai.openaiApiKey),
+      models: provider === 'claude' ? this.claude.models : { content: this.openAiModel(), vision: this.config.ai.openaiTasks.tasks.alt_text.model, judge: this.openAiModel() },
     };
   }
 
+  openAiModel(): string {
+    return this.config.ai.openaiTasks.tasks.content.model;
+  }
+
+  /** The model a provider uses for content packs. */
+  modelFor(provider: AiProvider): string {
+    return provider === 'openai' ? this.openAiModel() : this.claude.models.content;
+  }
+
   estimatePerProductUsd(model: string, opts: { batch: boolean }): number {
+    if (!/^claude/i.test(model)) {
+      // OpenAI: same token planning figures at the OpenAI rate; unpriced counts as 0 (with a warning).
+      const p = openAiPriceFor(model);
+      const usd = p ? (EST_INPUT_TOKENS * p.input + EST_OUTPUT_TOKENS * p.output) / 1_000_000 : 0;
+      return opts.batch ? usd * BATCH_MULTIPLIER : usd;
+    }
     claudePriceFor(model); // throws on an unpriced model
     return claudeCostUsd(
       model,
@@ -82,12 +110,13 @@ export class ClaudeContentService {
     );
   }
 
-  /** Refuses (HTTP 402) when this estimate would take spend past the cap. */
-  async assertWithinBudget(estimateUsd: number) {
-    const b = await this.budget();
-    if (estimateUsd > b.remainingUsd) {
+  /** Refuses (HTTP 402) when this estimate would take this provider's spend past its cap. */
+  async assertWithinBudget(estimateUsd: number, provider: AiProvider = 'claude') {
+    const b = await this.budget(provider);
+    if (b.remainingUsd !== null && estimateUsd > b.remainingUsd) {
+      const envVar = provider === 'claude' ? 'AI_CLAUDE_BUDGET_USD' : 'AI_OPENAI_BUDGET_USD';
       throw new HttpException(
-        `Claude spend cap reached: $${b.spentUsd} spent and $${b.reservedUsd} reserved of $${b.capUsd}; this request needs about $${round(estimateUsd)}. Raise AI_CLAUDE_BUDGET_USD to continue.`,
+        `${PROVIDER_LABEL[provider]} spend cap reached: ${b.spentUsd} spent and ${b.reservedUsd} reserved of ${b.capUsd}; this request needs about ${round(estimateUsd)}. Raise ${envVar} to continue.`,
         HttpStatus.PAYMENT_REQUIRED,
       );
     }
@@ -125,81 +154,115 @@ export class ClaudeContentService {
    */
   async generateOne(
     productId: string,
-    opts: { model?: string; writeDrafts: boolean; userId?: string; trigger?: 'manual' | 'auto'; staffNotes?: string | null },
+    opts: {
+      model?: string;
+      writeDrafts: boolean;
+      userId?: string;
+      trigger?: 'manual' | 'auto' | 'batch';
+      staffNotes?: string | null;
+      /** Force a provider (a queued OpenAI batch); otherwise the AI Settings selection decides. */
+      provider?: AiProvider;
+      batchJobId?: string;
+    },
   ): Promise<ContentPackRunResult> {
-    const model = opts.model ?? this.claude.models.content;
-    await this.assertWithinBudget(this.estimatePerProductUsd(model, { batch: false }));
     const facts = await this.factsFor(productId, opts.staffNotes);
-    const correlationId = randomUUID();
-    const started = Date.now();
-
-    let message: Anthropic.Message;
-    try {
-      message = await this.claude.sdk().messages.create(this.requestParams(model, facts));
-    } catch (err) {
-      await this.repo.logCall({
-        correlationId,
-        feature: 'content_pack',
-        model,
-        status: 'error',
-        latencyMs: Date.now() - started,
-        inputTokens: 0,
-        outputTokens: 0,
-        costUsd: 0,
-        userId: opts.userId,
-        error: err instanceof Error ? err.message : String(err),
-        metadata: { productId, promptVersion: CONTENT_PACK_PROMPT_VERSION },
-      });
-      throw err;
-    }
-
-    const usage = usageFromSdk(message.usage);
-    const costUsd = claudeCostUsd(model, usage);
-    const status = message.stop_reason === 'refusal' ? 'refused' : 'success';
-    await this.repo.logCall({
-      correlationId,
-      feature: 'content_pack',
-      model: message.model ?? model,
-      status,
-      latencyMs: Date.now() - started,
-      inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
-      outputTokens: usage.outputTokens,
-      costUsd,
-      userId: opts.userId,
-      metadata: {
-        productId,
-        promptVersion: CONTENT_PACK_PROMPT_VERSION,
-        stopReason: message.stop_reason,
-        cacheReadTokens: usage.cacheReadTokens,
-        cacheWriteTokens: usage.cacheWriteTokens,
-        batch: false,
-        trigger: opts.trigger ?? 'manual',
+    const outcome = await this.structuredAi.run(
+      'content_pack',
+      async (provider, client) => {
+        // An explicit model only applies to the provider it belongs to.
+        const explicit = opts.model && /^claude/i.test(opts.model) === (provider === 'claude') ? opts.model : undefined;
+        const model = explicit ?? this.modelFor(provider);
+        await this.assertWithinBudget(this.estimatePerProductUsd(model, { batch: false }), provider);
+        const correlationId = randomUUID();
+        const started = Date.now();
+        const params = this.requestParams(provider === 'claude' ? model : this.claude.models.content, facts);
+        let res: StructuredResult;
+        try {
+          res = await client.generate({ ...fromClaudeParams(params), task: 'content_pack', schemaName: 'content_pack', openaiModel: provider === 'openai' ? model : undefined });
+        } catch (err) {
+          await this.repo.logCall({
+            correlationId,
+            provider,
+            feature: opts.batchJobId ? 'content_pack_batch' : 'content_pack',
+            model,
+            status: 'error',
+            latencyMs: Date.now() - started,
+            inputTokens: 0,
+            outputTokens: 0,
+            costUsd: 0,
+            userId: opts.userId,
+            error: err instanceof Error ? err.message : String(err),
+            metadata: { productId, promptVersion: CONTENT_PACK_PROMPT_VERSION, ...(opts.batchJobId ? { jobId: opts.batchJobId } : {}) },
+          });
+          throw err;
+        }
+        await this.repo.logCall({
+          correlationId,
+          provider,
+          feature: opts.batchJobId ? 'content_pack_batch' : 'content_pack',
+          model: res.model,
+          status: res.stop === 'refusal' ? 'refused' : 'success',
+          latencyMs: res.latencyMs,
+          inputTokens: res.usage.inputTokens,
+          outputTokens: res.usage.outputTokens,
+          costUsd: res.costUsd,
+          userId: opts.userId,
+          metadata: {
+            productId,
+            promptVersion: CONTENT_PACK_PROMPT_VERSION,
+            stopReason: res.rawStopReason,
+            cacheReadTokens: res.usage.cachedInputTokens,
+            cacheWriteTokens: res.usage.cacheWriteTokens,
+            batch: false,
+            trigger: opts.trigger ?? 'manual',
+            ...(opts.batchJobId ? { jobId: opts.batchJobId } : {}),
+            ...(res.structuredFallback ? { structuredFallback: true } : {}),
+          },
+        });
+        return { res, model };
       },
-    });
+      { provider: opts.provider },
+    );
 
-    const pack = parseContentPack(message);
+    const { res, model } = outcome.value;
+    const pack = parseContentPack(asMessageLike(res));
     const issues = validatePack(pack, facts);
     let draftsWritten = 0;
     if (opts.writeDrafts) {
       const drafts = contentPackToDrafts(productId, pack, { model, promptVersion: CONTENT_PACK_PROMPT_VERSION });
-      draftsWritten = (await this.repo.insertDrafts(drafts)).length;
+      draftsWritten = (await this.repo.insertDrafts(drafts, outcome.provider)).length;
     }
-    return { productId, model, pack, issues, costUsd: round(costUsd, 6), usage, draftsWritten };
+    return {
+      productId,
+      model,
+      provider: outcome.provider,
+      ...(outcome.fellBackFrom ? { fellBackFrom: outcome.fellBackFrom } : {}),
+      pack,
+      issues,
+      costUsd: round(res.costUsd, 6),
+      usage: res.usage,
+      draftsWritten,
+    };
   }
 
   /** What a batch over these products would cost, without sending anything. */
-  async planBatch(productIds: string[], model = this.claude.models.content) {
+  async planBatch(productIds: string[], model?: string, provider: AiProvider = 'claude') {
     const ids = uniqueIds(productIds);
-    const perProduct = this.estimatePerProductUsd(model, { batch: true });
-    const b = await this.budget();
+    model ??= this.modelFor(provider);
+    // OpenAI "batches" run as queued synchronous calls at the standard rate.
+    const perProduct = this.estimatePerProductUsd(model, { batch: provider === 'claude' });
+    const b = await this.budget(provider);
     return {
+      provider,
       model,
       products: ids.length,
       estimatedUsd: round(perProduct * ids.length),
       perProductUsd: round(perProduct, 4),
       budget: b,
-      fitsBudget: perProduct * ids.length <= b.remainingUsd,
-      note: `Estimate assumes ~${EST_INPUT_TOKENS} input and ~${EST_OUTPUT_TOKENS} output tokens per product at the Batch API rate (${BATCH_MULTIPLIER * 100}% of list price). Actual cost is recorded from usage when results are collected.`,
+      fitsBudget: b.remainingUsd === null || perProduct * ids.length <= b.remainingUsd,
+      note: provider === 'openai'
+        ? `Estimate assumes ~${EST_INPUT_TOKENS} input and ~${EST_OUTPUT_TOKENS} output tokens per product at the OpenAI standard rate (the run is queued product by product, not sent to the Batch API). Actual cost is recorded per call.`
+        : `Estimate assumes ~${EST_INPUT_TOKENS} input and ~${EST_OUTPUT_TOKENS} output tokens per product at the Batch API rate (${BATCH_MULTIPLIER * 100}% of list price). Actual cost is recorded from usage when results are collected.`,
     };
   }
 
@@ -256,6 +319,10 @@ export class ClaudeContentService {
     const meta = job.metadata as { batchId?: string; model?: string };
     if (!meta.batchId) throw new ConflictException('Job has no batch id');
     if (job.status !== 'submitted') return { jobId, status: job.status, result: job.result };
+    // A queued OpenAI run writes drafts as it goes and closes its own row; nothing to collect from Anthropic.
+    if ((job.metadata as { provider?: string }).provider === 'openai') {
+      return { jobId, status: 'submitted', provider: 'openai', processing: 'in_progress', counts: { processed: job.processedItems ?? 0, total: job.totalItems ?? 0 } };
+    }
 
     const sdk = this.claude.sdk();
     const batch = await sdk.messages.batches.retrieve(meta.batchId);

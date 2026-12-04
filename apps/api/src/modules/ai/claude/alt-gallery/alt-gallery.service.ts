@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import type Anthropic from '@anthropic-ai/sdk';
 import { sql } from 'drizzle-orm';
 import { AppConfigService } from '../../../../config/config.service';
 import { ProductViewAssembler } from '../../../pim/product-view.assembler';
@@ -8,9 +7,15 @@ import { ImagePrepareError, PreparedImageCache, type PreparedImage } from '../..
 import { ClaudeClientService } from '../claude-client.service';
 import { ClaudeContentService } from '../claude-content.service';
 import { ClaudeRepository } from '../claude.repository';
-import { claudeCostUsd, claudePriceFor, usageFromSdk } from '../claude-pricing';
+import { claudePriceFor } from '../claude-pricing';
 import { buildContentPackFacts } from '../content-pack.task';
-import { classifyClaudeError, type ClaudeErrorInfo } from './claude-errors';
+import { type ClaudeErrorInfo } from './claude-errors';
+import { classifyAiError } from './openai-errors';
+import { openAiPriceFor } from '../../cost/openai-pricing';
+import { StructuredAiService } from '../../structured/structured-ai.service';
+import { ProviderSelectionService } from '../../provider-selection/provider-selection.service';
+import { asMessageLike, fromClaudeParams, type StructuredResult } from '../../structured/structured-ai.types';
+import type { AiProvider } from '../../provider-selection/provider-selection.types';
 import { altFactsFromContentPack, draftPayload } from './alt-gallery.facts';
 import {
   ALT_GALLERY_BUILTIN_VERSION,
@@ -58,6 +63,9 @@ export interface ProductAltResult {
   costUsd: number;
   inputTokens: number;
   outputTokens: number;
+  /** The provider and model that wrote this product's drafts. */
+  provider?: AiProvider;
+  model?: string;
   retried: boolean;
   /** Drafts written in this call (draft or needs_manual), for callers that show them inline. */
   drafts: Array<{ targetId: string; draftId: string | null; alt: string; status: 'draft' | 'needs_manual'; reason?: string }>;
@@ -67,7 +75,8 @@ export interface ProductAltResult {
 }
 
 export function estimateGalleryUsd(model: string, imageCount: number): number {
-  const p = claudePriceFor(model);
+  // OpenAI ids are priced from openai-pricing.ts; an unpriced one estimates $0 (with a warning).
+  const p = /^claude/i.test(model) ? claudePriceFor(model) : (openAiPriceFor(model) ?? { input: 0, output: 0 });
   const requests = Math.max(1, Math.ceil(imageCount / IMAGES_PER_REQUEST));
   const input = imageCount * EST_INPUT_PER_IMAGE + requests * EST_INPUT_OVERHEAD;
   const output = imageCount * EST_OUTPUT_PER_IMAGE + requests * EST_OUTPUT_OVERHEAD;
@@ -94,9 +103,26 @@ export class AltGalleryService {
     private readonly claudeRepo: ClaudeRepository,
     private readonly assembler: ProductViewAssembler,
     private readonly config: AppConfigService,
+    private readonly structuredAi: StructuredAiService,
+    private readonly selection: ProviderSelectionService,
   ) {
     const ai = this.config.ai;
-    this.logger.log(`Claude alt text: model=${ai.altModel} effort=${ai.altEffort} provider=${ai.altProvider} key=${ai.anthropicApiKey ? 'set' : 'MISSING'} enabled=${this.claude.enabled}`);
+    this.logger.log(`Alt text: claude model=${ai.altModel} effort=${ai.altEffort} openai model=${ai.openaiTasks.tasks.alt_text.model} ALT_AI_PROVIDER=${ai.altProvider} claude=${this.claude.enabled} openai=${Boolean(ai.openaiApiKey)}`);
+  }
+
+  /** The model and reasoning effort a provider uses for alt text. */
+  modelFor = (p: AiProvider): string => (p === 'openai' ? this.config.ai.openaiTasks.tasks.alt_text.model : this.model);
+  effortFor = (p: AiProvider): string => (p === 'openai' ? this.config.ai.openaiTasks.tasks.alt_text.effort : this.effort);
+
+  /** The provider alt text would use right now (selection, or its fallback) and its model. */
+  async selected(): Promise<{ provider: AiProvider; model: string; problem?: string }> {
+    try {
+      const r = await this.selection.resolve('alt_text');
+      return { provider: r.provider, model: this.modelFor(r.provider) };
+    } catch (err) {
+      const provider = await this.selection.selectedFor('alt_text');
+      return { provider, model: this.modelFor(provider), problem: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   get model(): string {
@@ -109,13 +135,16 @@ export class AltGalleryService {
     return this.config.ai.altEffort as ClaudeEffort;
   }
 
+  /** Alt text is on (ALT_AI_PROVIDER is not "off") and at least one provider is configured. */
   get enabled(): boolean {
-    return this.config.ai.altProvider === 'claude' && this.claude.enabled;
+    return this.config.ai.altEnabled && (this.selection.configured('claude') || this.selection.configured('openai'));
   }
 
   assertEnabled() {
-    if (this.config.ai.altProvider !== 'claude') throw new ServiceUnavailableException('Alt-text generation is switched off (ALT_AI_PROVIDER=off).');
-    this.claude.sdk(); // throws a clear 503 when ANTHROPIC_API_KEY / AI_CLAUDE_ENABLED are missing
+    if (!this.config.ai.altEnabled) throw new ServiceUnavailableException('Alt-text generation is switched off (ALT_AI_PROVIDER=off).');
+    if (!this.enabled) {
+      throw new ServiceUnavailableException('No AI provider is configured for alt text. Set OPENAI_API_KEY, or ANTHROPIC_API_KEY with AI_CLAUDE_ENABLED=true, on the API and worker services.');
+    }
   }
 
   /** The prompt-library version when one is in production, else the built-in seed. */
@@ -142,20 +171,22 @@ export class AltGalleryService {
     return { text, version, source: version.startsWith('lib') ? 'library' : 'builtin' };
   }
 
-  async budget() {
-    const spend = await this.repo.imageSpend();
-    const capUsd = this.config.ai.altBudgetUsd;
-    return { capUsd, spentUsd: round(spend.usd, 4), remainingUsd: round(capUsd - spend.usd, 4), ...spend };
+  /** Image spend for a provider; the selected one when not given. ALT_OPENAI_BUDGET_USD is off by default (capUsd null). */
+  async budget(provider?: AiProvider) {
+    const sel = provider ? { provider, model: this.modelFor(provider) } : await this.selected();
+    const spend = await this.repo.imageSpend(sel.provider);
+    const capUsd: number | null = sel.provider === 'claude' ? this.config.ai.altBudgetUsd : this.config.ai.altOpenaiBudgetUsd;
+    return { provider: sel.provider, model: sel.model, capUsd, spentUsd: round(spend.usd, 4), remainingUsd: capUsd === null ? null : round(capUsd - spend.usd, 4), ...spend };
   }
 
-  /** Both caps: the image budget (ALT_AI_BUDGET_USD) and the overall Claude cap. */
-  async assertBudget(estimateUsd: number) {
-    const b = await this.budget();
-    if (b.spentUsd + estimateUsd > b.capUsd) {
+  /** Both caps for the provider: its image budget and its overall cap. */
+  async assertBudget(estimateUsd: number, provider: AiProvider = 'claude') {
+    const b = await this.budget(provider);
+    if (b.capUsd !== null && b.spentUsd + estimateUsd > b.capUsd) {
       throw new AltRunStop('budget_reached', `Alt-text budget reached: $${round(b.spentUsd)} of $${b.capUsd} spent; the next product needs about $${round(estimateUsd, 3)}.`);
     }
     try {
-      await this.content.assertWithinBudget(estimateUsd);
+      await this.content.assertWithinBudget(estimateUsd, provider);
     } catch (err) {
       if (err instanceof HttpException && err.getStatus() === HttpStatus.PAYMENT_REQUIRED) throw new AltRunStop('spend_cap', err.message);
       throw err;
@@ -237,14 +268,14 @@ export class AltGalleryService {
         if (!first.ok) {
           result.retried = true;
           retry = await this.call(productId, prompt, { ...base, fixInstructions: first.fixInstructions.slice(0, 30) }, ctx, chunk.length, opts.userId, result).catch((err) => {
-            if (err instanceof AltRunStop || classifyClaudeError(err).permanent) throw err;
+            if (err instanceof AltRunStop || classifyAiError(result.provider ?? 'claude', err).permanent) throw err;
             return null;
           });
         }
       } catch (err) {
         if (err instanceof AltRunStop) throw err;
-        const info = classifyClaudeError(err);
-        if (info.permanent) throw new AltRunStop(info.kind === 'auth' ? 'auth' : 'billing', info.message);
+        const info = classifyAiError(result.provider ?? 'claude', err);
+        if (info.permanent && info.kind !== 'spend_cap') throw new AltRunStop(info.kind === 'auth' ? 'auth' : 'billing', info.message);
         result.status = 'failed';
         result.error = info.message;
         continue; // other chunks may still work; these photos stay as they are and are picked up next run
@@ -258,7 +289,8 @@ export class AltGalleryService {
           targetId: target.id,
           status: 'draft',
           payload: draftPayload(productId, target, img, extra),
-          model: this.model,
+          model: result.model ?? this.model,
+          provider: result.provider ?? 'claude',
           promptVersion: prompt.version,
           tokenCount: 0,
         });
@@ -268,7 +300,7 @@ export class AltGalleryService {
       }
       for (const m of merged.manual) {
         const target = chunk.find((c) => `img-${c.target.position}` === m.imageId)!.target;
-        result.drafts.push({ targetId: target.id, draftId: await this.saveManual(productId, target, m.lastAttempt, m.reason, extra), alt: m.lastAttempt?.alt ?? '', status: NEEDS_MANUAL, reason: m.reason });
+        result.drafts.push({ targetId: target.id, draftId: await this.saveManual(productId, target, m.lastAttempt, m.reason, extra, result), alt: m.lastAttempt?.alt ?? '', status: NEEDS_MANUAL, reason: m.reason });
         result.needsManual += 1;
       }
     }
@@ -312,6 +344,8 @@ export class AltGalleryService {
     if (!check.ok) check = await this.call(assetId, prompt, { ...input, fixInstructions: check.fixInstructions }, ctx, 1, userId, scratch);
     const img = check.images[0];
     return {
+      provider: scratch.provider ?? 'claude',
+      model: scratch.model ?? this.model,
       altText: img?.alt ?? '',
       decorative: img?.decorative ?? false,
       view: img?.view ?? 'other',
@@ -324,13 +358,14 @@ export class AltGalleryService {
     };
   }
 
-  private async saveManual(productId: string, target: AltTarget, last: CheckedImage | null, reason: string, extra: { jobId: string | null; runId: string | null }): Promise<string | null> {
+  private async saveManual(productId: string, target: AltTarget, last: CheckedImage | null, reason: string, extra: { jobId: string | null; runId: string | null }, by?: Pick<ProductAltResult, 'provider' | 'model'>): Promise<string | null> {
     return this.repo.replaceDraft({
       kind: target.kind,
       targetId: target.id,
       status: NEEDS_MANUAL,
       payload: draftPayload(productId, target, last, { ...extra, needsManualReason: reason }),
-      model: this.model,
+      model: by?.model ?? this.model,
+      provider: by?.provider ?? 'claude',
       promptVersion: (await this.systemPrompt()).version,
       tokenCount: 0,
     });
@@ -347,7 +382,12 @@ export class AltGalleryService {
     return h(this.config.r2?.publicUrl);
   }
 
-  /** One request (budget-checked, logged), parsed and validated. */
+  /**
+   * One request (budget-checked, logged), parsed and validated, on the
+   * provider AI Settings selects for alt text. A permanent billing/auth error
+   * falls back to the other provider when fallback is on; otherwise it stops
+   * the run (AltRunStop) with a message saying what to do.
+   */
   private async call(
     productId: string,
     prompt: { text: string; version: string },
@@ -357,46 +397,66 @@ export class AltGalleryService {
     userId: string | undefined,
     result: ProductAltResult,
   ): Promise<GalleryCheck> {
-    await this.assertBudget(estimateGalleryUsd(this.model, imageCount));
-    let request = buildGalleryRequest({ model: this.model, effort: this.effort, system: prompt.text, input, structured: this.structured });
-    const correlationId = randomUUID();
-    const started = Date.now();
-    let message: Anthropic.Message;
+    let lastInfo: ClaudeErrorInfo | null = null;
+    let outcome;
     try {
-      message = await this.send(request);
+      outcome = await this.structuredAi.run(
+        'alt_text',
+        async (provider, client) => {
+          const model = this.modelFor(provider);
+          await this.assertBudget(estimateGalleryUsd(model, imageCount), provider);
+          // OpenAI always gets the strict schema; the Claude flag below is Claude-only.
+          const structured = provider === 'openai' || this.structured;
+          let request = buildGalleryRequest({ model: this.model, effort: this.effort, system: prompt.text, input, structured });
+          const neutral = () => ({ ...fromClaudeParams(request), task: 'alt_text' as const, schemaName: 'alt_gallery', openaiModel: provider === 'openai' ? model : undefined });
+          const correlationId = randomUUID();
+          const started = Date.now();
+          let res: StructuredResult;
+          try {
+            res = await client.generate(neutral());
+          } catch (err) {
+            const info = classifyAiError(provider, err);
+            // Structured output not accepted together with effort: drop format, rely on the prompt + JSON parse.
+            if (provider === 'claude' && info.kind === 'invalid_request' && this.structured && /format|json_schema|output_config/i.test(info.message)) {
+              this.logger.warn(`output_config.format rejected (${info.message}); continuing without structured output`);
+              this.structured = false;
+              request = buildGalleryRequest({ model: this.model, effort: this.effort, system: prompt.text, input, structured: false });
+              res = await client.generate(neutral());
+            } else {
+              await this.log(correlationId, productId, userId, started, null, info, imageCount, prompt.version, provider, model);
+              throw err;
+            }
+          }
+          await this.log(correlationId, productId, userId, started, res, null, imageCount, prompt.version, provider, model);
+          return { res, request };
+        },
+        { onFailedAttempt: (_p, _e, info) => void (lastInfo = info) },
+      );
     } catch (err) {
-      const info = classifyClaudeError(err);
-      // Structured output not accepted together with effort: drop format, rely on the prompt + JSON parse.
-      if (info.kind === 'invalid_request' && this.structured && /format|json_schema|output_config/i.test(info.message)) {
-        this.logger.warn(`output_config.format rejected (${info.message}); continuing without structured output`);
-        this.structured = false;
-        request = buildGalleryRequest({ model: this.model, effort: this.effort, system: prompt.text, input, structured: false });
-        message = await this.send(request);
-      } else {
-        await this.log(correlationId, productId, userId, started, null, info, imageCount, prompt.version);
-        if (info.permanent && info.kind !== 'spend_cap') throw new AltRunStop(info.kind === 'auth' ? 'auth' : 'billing', info.message);
-        throw err;
+      if (err instanceof AltRunStop) throw err;
+      const body = err instanceof HttpException ? (err.getResponse() as { code?: string; message?: string }) : null;
+      if (body?.code === 'AI_PROVIDER_BILLING' || body?.code === 'AI_PROVIDER_AUTH' || body?.code === 'AI_PROVIDER_NOT_CONFIGURED') {
+        throw new AltRunStop(body.code === 'AI_PROVIDER_BILLING' ? 'billing' : 'auth', String(body.message ?? 'AI provider unavailable'));
       }
+      const info = lastInfo as ClaudeErrorInfo | null;
+      if (info?.permanent && info.kind !== 'spend_cap') throw new AltRunStop(info.kind === 'auth' ? 'auth' : 'billing', info.message);
+      throw err;
     }
-    const usage = usageFromSdk(message.usage);
-    const cost = claudeCostUsd(this.model, usage);
-    result.costUsd = round(result.costUsd + cost, 6);
-    result.inputTokens += usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
-    result.outputTokens += usage.outputTokens;
-    await this.log(correlationId, productId, userId, started, { message, cost, usage }, null, imageCount, prompt.version);
+    const { res, request } = outcome.value;
+    result.provider = outcome.provider;
+    result.model = res.model;
+    result.costUsd = round(result.costUsd + res.costUsd, 6);
+    result.inputTokens += res.usage.inputTokens;
+    result.outputTokens += res.usage.outputTokens;
 
     if (result.debug) {
-      result.debug.requests.push(summariseRequest(request));
-      result.debug.responses.push({ stop_reason: message.stop_reason, usage: message.usage, text: message.content.filter((b) => b.type === 'text').map((b) => (b as Anthropic.TextBlock).text).join('') });
+      result.debug.requests.push({ provider: outcome.provider, ...(summariseRequest(request) as object) });
+      result.debug.responses.push({ provider: outcome.provider, stop_reason: res.rawStopReason, usage: res.usage, text: res.text });
     }
-    const parsed = parseGalleryMessage(message);
+    const parsed = parseGalleryMessage(asMessageLike(res));
     const check = checkGallery(parsed, ctx);
     result.debug?.checks.push(check);
     return check;
-  }
-
-  private send(request: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
-    return this.claude.sdk().messages.create(request);
   }
 
   private async log(
@@ -404,28 +464,31 @@ export class AltGalleryService {
     productId: string,
     userId: string | undefined,
     started: number,
-    ok: { message: Anthropic.Message; cost: number; usage: ReturnType<typeof usageFromSdk> } | null,
+    ok: StructuredResult | null,
     err: ClaudeErrorInfo | null,
     images: number,
     promptVersion: string,
+    provider: AiProvider,
+    model: string,
   ) {
     await this.claudeRepo
       .logCall({
         correlationId,
+        provider,
         module: 'image',
         promptSlug: ALT_GALLERY_PROMPT_SLUG,
         feature: 'alt_gallery',
-        model: ok?.message.model ?? this.model,
-        status: ok ? (ok.message.stop_reason === 'refusal' ? 'refused' : 'success') : 'error',
+        model: ok?.model ?? model,
+        status: ok ? (ok.stop === 'refusal' ? 'refused' : 'success') : 'error',
         latencyMs: Date.now() - started,
-        inputTokens: ok ? ok.usage.inputTokens + ok.usage.cacheReadTokens + ok.usage.cacheWriteTokens : 0,
+        inputTokens: ok?.usage.inputTokens ?? 0,
         outputTokens: ok?.usage.outputTokens ?? 0,
-        costUsd: ok?.cost ?? 0,
+        costUsd: ok?.costUsd ?? 0,
         userId,
         error: err ? `${err.kind}: ${err.message}` : undefined,
-        metadata: { productId, images, promptVersion, effort: this.effort },
+        metadata: { productId, images, promptVersion, effort: this.effortFor(provider), ...(ok?.structuredFallback ? { structuredFallback: true } : {}) },
       })
-      .catch((e) => this.logger.warn(`could not log Claude call: ${String(e)}`));
+      .catch((e) => this.logger.warn(`could not log AI call: ${String(e)}`));
   }
 }
 

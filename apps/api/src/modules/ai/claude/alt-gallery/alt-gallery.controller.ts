@@ -195,10 +195,12 @@ export class AltGalleryController {
    */
   @RequirePermissions('ai:prompt')
   @Post('prompt/install')
-  installPrompt(@CurrentUser() admin: JwtPayload) {
+  async installPrompt(@CurrentUser() admin: JwtPayload) {
+    // Metadata only: the engine picks the provider from AI Settings on every call.
+    const selected = await this.engine.selected();
     return this.prompts.createTemplate({
       slug: ALT_GALLERY_PROMPT_SLUG,
-      name: 'Image alt text (whole gallery, Claude)',
+      name: 'Image alt text (whole gallery)',
       module: 'image',
       description: 'System prompt for bulk alt text. The images, catalogue facts and JSON schema are added by the server.',
       adminId: admin.sub,
@@ -206,8 +208,8 @@ export class AltGalleryController {
       userPromptTemplate: 'Built by the server: one labelled image block per photo, then the catalogue facts as JSON.',
       variables: [],
       maxTokens: 8192,
-      model: 'claude-opus-5-5',
-      provider: 'claude',
+      model: selected.model,
+      provider: selected.provider,
     });
   }
 }

@@ -46,7 +46,7 @@ export class ImageAiService {
       const d = res.drafts[0];
       if (!d) throw new BadRequestException(res.error ?? 'No alt text was produced for this image');
       if (d.status !== 'draft') throw new BadRequestException(`Needs a person: ${d.reason ?? 'the model answer failed the checks'}`);
-      return { draft: { id: d.draftId }, alt: d.alt, productId: located.productId, costUsd: res.costUsd };
+      return { draft: { id: d.draftId }, alt: d.alt, productId: located.productId, costUsd: res.costUsd, provider: res.provider ?? null, model: res.model ?? null };
     }
     return this.generateProductAltViaGateway({ ...input, located }, adminUserId);
   }

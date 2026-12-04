@@ -27,7 +27,7 @@ export class MediaAiService {
     // Alt text comes from the real image (Claude vision, with where the asset
     // is used as context). The old path saw only the filename, so it guessed
     // from names like IMG_2045.jpg; it is kept only for the other fields, or
-    // when Claude is switched off.
+    // when no AI provider is configured for alt text.
     const out: MediaAiSuggestion = {};
     let otherFields = fields;
     if (fields.includes('alt_text')) {
@@ -37,7 +37,7 @@ export class MediaAiService {
         out.altDecorative = vision.decorative;
         out.altIssues = vision.issues;
         out.altNote = [vision.note, vision.problems.length ? `Check: ${vision.problems.join(', ')}` : ''].filter(Boolean).join(' · ');
-        out.altSource = 'claude_vision';
+        out.altSource = vision.provider === 'openai' ? 'openai_vision' : 'claude_vision';
         otherFields = fields.filter((f) => f !== 'alt_text');
       }
     }

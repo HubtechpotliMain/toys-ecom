@@ -93,7 +93,7 @@ export interface MediaAiSuggestion {
   altIssues?: string[];
   altNote?: string;
   /** Which engine wrote the alt text. */
-  altSource?: 'claude_vision' | 'filename_only';
+  altSource?: 'claude_vision' | 'openai_vision' | 'filename_only';
   caption?: string;
   seoFilename?: string;
   tags?: string[];

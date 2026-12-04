@@ -135,7 +135,7 @@ export class AltBulkService {
       else {
         const n = this.engine.selectTargets(g, mode).length;
         if (!n) skipped.push({ productId: id, name: g.name, reason: 'alt_good' });
-        else eligible.push({ productId: id, name: g.name, images: n, estimatedUsd: round(estimateGalleryUsd(this.engine.model, n), 4) });
+        else eligible.push({ productId: id, name: g.name, images: n, estimatedUsd: round(estimateGalleryUsd(budget.model, n), 4) });
       }
     }
     const estimatedUsd = round(eligible.reduce((s, e) => s + e.estimatedUsd, 0), 4);
@@ -143,8 +143,10 @@ export class AltBulkService {
     for (const s of skipped) skipCounts[s.reason] = (skipCounts[s.reason] ?? 0) + 1;
     return {
       mode,
-      model: this.engine.model,
-      effort: this.engine.effort,
+      // The provider AI Settings selects for alt text, and its model and price.
+      provider: budget.provider,
+      model: budget.model,
+      effort: this.engine.effortFor(budget.provider),
       promptVersion: prompt.version,
       promptSource: prompt.source,
       enabled: this.engine.enabled,
@@ -153,7 +155,7 @@ export class AltBulkService {
       skipCounts,
       totals: { products: eligible.length, images: eligible.reduce((s, e) => s + e.images, 0), estimatedUsd, jobs: Math.ceil(eligible.length / ALT_CHUNK) },
       budget,
-      fitsBudget: estimatedUsd <= budget.remainingUsd,
+      fitsBudget: budget.remainingUsd === null || estimatedUsd <= budget.remainingUsd,
       note: 'Estimate assumes ~1,400 input tokens per photo (resized to 1024 px) and thinking at the configured effort; the real cost is logged per call.',
     };
   }
@@ -236,8 +238,7 @@ export class AltBulkService {
     const [budget, prompt, runs] = await Promise.all([this.engine.budget(), this.engine.systemPrompt(), this.runs(50)]);
     const products = budget.products;
     return {
-      model: this.engine.model,
-      effort: this.engine.effort,
+      effort: this.engine.effortFor(budget.provider),
       enabled: this.engine.enabled,
       promptVersion: prompt.version,
       promptSource: prompt.source,
