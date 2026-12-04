@@ -110,8 +110,8 @@ export const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().email().default('no-reply@khilonajunction.com'),
   OPENAI_API_KEY: z.string().optional(),
-  /** Everything without its own task model below: customer chat, gift finder, translation, marketing. */
-  OPENAI_MODEL: z.string().default('gpt-6.1-terra'),
+  /** Customer chat, gift finder, translation, marketing, and the admin product_complete task. Unchanged default; production sets it. */
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   GEMINI_API_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
   /** @deprecated Prefer GEMINI_SMART_MODEL — still accepted as smart-tier override. */
