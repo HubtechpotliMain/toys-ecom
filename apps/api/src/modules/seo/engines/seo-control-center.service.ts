@@ -555,7 +555,7 @@ export class SeoControlCenterService {
       ai: {
         enabled: ai.enabled,
         providers: {
-          openai: { configured: ai.openaiEnabled, model: ai.openaiModel },
+          openai: { configured: ai.openaiEnabled, model: ai.openaiModel, seoModel: ai.openaiTasks.tasks.seo.model, contentModel: ai.openaiTasks.tasks.content.model, budgetUsd: ai.openaiBudgetUsd },
           gemini: { configured: ai.geminiEnabled, fastModel: ai.geminiFastModel, smartModel: ai.geminiSmartModel },
           claude: { configured: ai.claudeEnabled, contentModel: ai.claudeContentModel, budgetUsd: ai.claudeBudgetUsd },
         },

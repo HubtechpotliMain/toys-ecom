@@ -48,7 +48,7 @@ export interface HealthObservations {
   publishedProducts: number | null;
   /** Counts from the control center, keyed by finding id. */
   findings: Array<{ id: string; severity: string; title: string; count: number; action: string }>;
-  ai: { stuckJobs: number; failedJobs: number; claudeSpendUsd: number | null; claudeBudgetUsd: number | null };
+  ai: { stuckJobs: number; failedJobs: number; claudeSpendUsd: number | null; claudeBudgetUsd: number | null; openaiSpendUsd?: number | null; openaiBudgetUsd?: number | null };
 }
 
 const WEIGHT: Record<HealthSeverity, number> = { critical: 25, high: 8, medium: 3, low: 1 };

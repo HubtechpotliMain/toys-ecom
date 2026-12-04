@@ -73,7 +73,7 @@ export const SCORE_CHECKS: ScoreCheck[] = [
   { key: 'images3', group: 'media', label: 'Three or more images', points: 6, fixBy: 'media', fix: 'Add more angles: front, side, packaging, scale.', test: (f) => f.imageCount >= 3 },
   { key: 'alt', group: 'media', label: 'Alt text on every image', points: 8, fixBy: 'content', fix: 'Write alt text, or run the image alt-text job and approve its drafts.', test: (f) => f.imageCount > 0 && f.imagesWithAlt >= f.imageCount },
   // Content: 25
-  { key: 'description', group: 'content', label: 'Description of 120+ characters', points: 5, fixBy: 'content', fix: 'Write a real description. A Claude draft can be requested from the product page.', test: (f) => f.descriptionChars >= 120 },
+  { key: 'description', group: 'content', label: 'Description of 120+ characters', points: 5, fixBy: 'content', fix: 'Write a real description. An AI draft can be requested from the product page.', test: (f) => f.descriptionChars >= 120 },
   { key: 'description300', group: 'content', label: 'Description of 300+ characters', points: 5, fixBy: 'content', fix: 'Describe what it is, who it is for and what is in the box.', test: (f) => f.descriptionChars >= 300 },
   { key: 'short', group: 'content', label: 'Short description', points: 5, fixBy: 'content', fix: 'Add the one or two line summary shown near the price.', test: (f) => f.shortDescriptionChars >= 30 },
   { key: 'unique', group: 'content', label: 'Description not shared with another product', points: 10, fixBy: 'content', fix: 'Rewrite it so it describes this product specifically.', test: (f) => f.descriptionChars > 0 && f.descriptionDuplicates === 0 },

@@ -101,6 +101,8 @@ export class SeoHealthService {
         failedJobs: overview?.jobs?.failed ?? 0,
         claudeSpendUsd: await this.claudeSpend(),
         claudeBudgetUsd: this.config.ai.claudeEnabled ? Number(this.config.ai.claudeBudgetUsd) : null,
+        openaiSpendUsd: await this.claudeSpend('openai'),
+        openaiBudgetUsd: this.config.ai.openaiBudgetUsd,
       },
     };
 
@@ -232,10 +234,11 @@ export class SeoHealthService {
       });
   }
 
-  private async claudeSpend(): Promise<number | null> {
+  /** Recorded spend for one AI provider (Claude by default). */
+  private async claudeSpend(provider: 'claude' | 'openai' = 'claude'): Promise<number | null> {
     try {
       const res = (await this.db.execute(
-        sql`SELECT COALESCE(SUM(estimated_cost), 0)::float AS spent FROM ai_request_logs WHERE provider = 'claude'`,
+        sql`SELECT COALESCE(SUM(estimated_cost), 0)::float AS spent FROM ai_request_logs WHERE provider = ${provider}`,
       )) as unknown as Row[];
       return Number(res?.[0]?.spent ?? 0);
     } catch {
