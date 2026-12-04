@@ -31,6 +31,12 @@ export const queryKeys = {
       quality: ['ai', 'alt-gallery', 'quality'] as const,
       spend: ['ai', 'alt-gallery', 'spend'] as const,
     },
+    /** AI Settings: which provider writes admin AI content. Invalidate `providerSelection.all` after a save. */
+    providerSelection: {
+      all: ['ai', 'provider-selection'] as const,
+      view: ['ai', 'provider-selection', 'view'] as const,
+      effective: ['ai', 'provider-selection', 'effective'] as const,
+    },
     pending: (params?: Record<string, unknown>) => ['ai', 'pending', params] as const,
     health: ['ai', 'health'] as const,
     providers: ['ai', 'providers'] as const,

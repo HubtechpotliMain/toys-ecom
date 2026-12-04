@@ -125,7 +125,12 @@ export default function AiPlatformPage() {
             </Card>
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Default provider</CardTitle></CardHeader>
-              <CardContent><p className="text-2xl font-semibold">{health?.defaultProvider ?? '—'}</p></CardContent>
+              <CardContent>
+                <p className="text-2xl font-semibold">{health?.defaultProvider ?? '—'}</p>
+                <Link href="/ai/settings" className="text-sm text-primary hover:underline">
+                  Admin content (Claude or OpenAI): AI Settings →
+                </Link>
+              </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">OpenAI</CardTitle></CardHeader>
