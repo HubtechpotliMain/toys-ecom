@@ -121,6 +121,7 @@ export class AltBulkService {
       this.engine.budget(),
       this.engine.systemPrompt(),
     ]);
+    const model = budget.model ?? this.engine.model;
     const eligible: Array<{ productId: string; name: string; images: number; estimatedUsd: number }> = [];
     const skipped: Array<{ productId: string; name: string; reason: SkipReason }> = [];
     for (const id of ids) {
@@ -135,7 +136,7 @@ export class AltBulkService {
       else {
         const n = this.engine.selectTargets(g, mode).length;
         if (!n) skipped.push({ productId: id, name: g.name, reason: 'alt_good' });
-        else eligible.push({ productId: id, name: g.name, images: n, estimatedUsd: round(estimateGalleryUsd(budget.model, n), 4) });
+        else eligible.push({ productId: id, name: g.name, images: n, estimatedUsd: round(estimateGalleryUsd(model, n), 4) });
       }
     }
     const estimatedUsd = round(eligible.reduce((s, e) => s + e.estimatedUsd, 0), 4);
@@ -145,7 +146,7 @@ export class AltBulkService {
       mode,
       // The provider AI Settings selects for alt text, and its model and price.
       provider: budget.provider,
-      model: budget.model,
+      model,
       effort: this.engine.effortFor(budget.provider),
       promptVersion: prompt.version,
       promptSource: prompt.source,

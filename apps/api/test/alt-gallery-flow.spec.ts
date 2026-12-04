@@ -3,6 +3,7 @@ import { AltGalleryService, AltRunStop } from '../src/modules/ai/claude/alt-gall
 import { AltBulkRunner, runPool } from '../src/modules/ai/claude/alt-gallery/alt-bulk.runner';
 import { AltBulkService } from '../src/modules/ai/claude/alt-gallery/alt-bulk.service';
 import { ImagePrepareError } from '../src/modules/ai/services/image-prepare';
+import { OPENAI_TASKS_DEFAULT, selectionStub, structuredAiFor } from './helpers/structured-ai';
 import { classifyAiError } from '../src/modules/ai/providers/failover.utils';
 import type { AltTarget, ProductGallery } from '../src/modules/ai/claude/alt-gallery/alt-gallery.repository';
 
@@ -70,8 +71,8 @@ function setup(opts: { images: AltTarget[]; replies: unknown[]; spentUsd?: numbe
   const logs: unknown[] = [];
   const claudeRepo = { logCall: async (row: unknown) => void logs.push(row) };
   const assembler = { assemble: async () => view };
-  const config = { ai: { altModel: 'claude-opus-5-5', altEffort: 'medium', altProvider: 'claude', altBudgetUsd: 80, altConcurrency: 2, anthropicApiKey: 'k' }, r2: { publicUrl: 'https://pub-x.r2.dev' } };
-  const engine = new AltGalleryService(repo as never, claude as never, content as never, claudeRepo as never, assembler as never, config as never);
+  const config = { ai: { altModel: 'claude-opus-5-5', altEffort: 'medium', altProvider: 'claude', altEnabled: true, altBudgetUsd: 80, altOpenaiBudgetUsd: null, altConcurrency: 2, anthropicApiKey: 'k', openaiTasks: OPENAI_TASKS_DEFAULT }, r2: { publicUrl: 'https://pub-x.r2.dev' } };
+  const engine = new AltGalleryService(repo as never, claude as never, content as never, claudeRepo as never, assembler as never, config as never, structuredAiFor(claude).service, selectionStub() as never);
   const cache = {
     get: async (c: { url: string }) => {
       if (opts.prepareFails?.includes(c.url)) throw new ImagePrepareError('too_small', 'tiny');
@@ -260,6 +261,8 @@ describe('AltBulkService.plan', () => {
     model: 'claude-opus-5-5',
     effort: 'medium',
     enabled: true,
+    modelFor: () => 'claude-opus-5-5',
+    effortFor: () => 'medium',
     budget: async () => ({ capUsd: 80, spentUsd: 1, remainingUsd: 79 }),
     systemPrompt: async () => ({ version: 'alt_gallery.v1', source: 'builtin' }),
     selectTargets: (gal: ProductGallery, mode: string) => AltGalleryService.prototype.selectTargets.call({}, gal, mode as never),

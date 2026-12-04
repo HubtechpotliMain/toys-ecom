@@ -5,6 +5,7 @@ import { validateCopy } from '../src/modules/ai/claude/claims.validator';
 import { ContentPackRejected, contentPackToDrafts, parseContentPack } from '../src/modules/ai/claude/content-pack.drafts';
 import { buildContentPackFacts, type ContentPack } from '../src/modules/ai/claude/content-pack.task';
 import { ClaudeContentService, validatePack } from '../src/modules/ai/claude/claude-content.service';
+import { OPENAI_TASKS_DEFAULT, structuredAiFor } from './helpers/structured-ai';
 
 /** A product as the assembler returns it, trimmed to what the facts builder reads. */
 function view(overrides: Record<string, unknown> = {}) {
@@ -170,8 +171,8 @@ function makeService(opts: { spent?: number; reserved?: number; cap?: number; ba
     sdk: () => sdk,
   };
   const assembler = { assemble: vi.fn(async () => view()) };
-  const config = { ai: { claudeBudgetUsd: opts.cap ?? 90 } };
-  const svc = new ClaudeContentService(client as never, repo as never, assembler as never, config as never);
+  const config = { ai: { claudeBudgetUsd: opts.cap ?? 90, openaiBudgetUsd: null, openaiTasks: OPENAI_TASKS_DEFAULT } };
+  const svc = new ClaudeContentService(client as never, repo as never, assembler as never, config as never, structuredAiFor(client).service);
   return { svc, create, batchesCreate, repo };
 }
 
