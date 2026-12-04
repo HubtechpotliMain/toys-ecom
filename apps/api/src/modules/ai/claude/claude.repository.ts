@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { aiGeneratedContent, aiJobs, aiRequestLogs, products, type createDatabase } from '@repo/database';
 import { DRIZZLE } from '../../../common/constants';
 import type { AiProvider } from '../provider-selection/provider-selection.types';
+import { readDraftProviders, tagDraftProvider } from './draft-provider';
 
 export const CLAUDE_BATCH_JOB_TYPE = 'claude_content_batch';
 /**
@@ -243,6 +244,11 @@ export class ClaudeRepository {
     return rows;
   }
 
+  /** draft id -> provider recorded by migration 0100 (empty before it runs). */
+  draftProviders(ids: string[]) {
+    return readDraftProviders(this.db, ids);
+  }
+
   listDraftsForProducts(productIds: string[]) {
     if (!productIds.length) return Promise.resolve([]);
     return this.db
@@ -296,32 +302,4 @@ export function splitTargetPhrases(rows: Array<Record<string, unknown>>): { prim
     else if (others.length < 6) others.push(phrase);
   }
   return { primary, others };
-}
-
-let providerColumnMissing = false;
-
-/**
- * Records which provider wrote these drafts (ai_generated_content.provider,
- * migration 0100). Done as a separate statement, outside the insert, so a
- * database that has not run 0100 yet still saves the drafts: the column is
- * deliberately not in the Drizzle schema, which would add it to every INSERT.
- */
-export async function tagDraftProvider(
-  db: { execute: (q: ReturnType<typeof sql>) => Promise<unknown> },
-  ids: string[],
-  provider: AiProvider,
-): Promise<void> {
-  if (!ids.length || providerColumnMissing) return;
-  try {
-    await db.execute(
-      sql`update ai_generated_content set provider = ${provider} where id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`,
-    );
-  } catch (err) {
-    if (/column .*provider.* does not exist/i.test(err instanceof Error ? err.message : String(err))) {
-      providerColumnMissing = true;
-      console.warn('[claude.repository] ai_generated_content.provider is missing; run migration 0100. Drafts are saved without a provider.');
-      return;
-    }
-    throw err;
-  }
 }

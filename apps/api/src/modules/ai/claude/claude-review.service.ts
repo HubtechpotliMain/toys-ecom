@@ -3,6 +3,7 @@ import type { ProductView } from '@repo/types';
 import { ProductViewAssembler } from '../../pim/product-view.assembler';
 import { ClaudeRepository } from './claude.repository';
 import { buildContentPackFacts } from './content-pack.task';
+import { draftProvider } from './draft-provider';
 import { validateCopy, type ClaimIssue } from './claims.validator';
 
 /** Plain-text form of a draft, for the fact checker. JSON lists are flattened. */
@@ -58,6 +59,7 @@ export class ClaudeReviewService {
   async queue(limit: number, offset: number) {
     const products = await this.repo.productsWithDrafts(limit, offset);
     const drafts = await this.repo.listDraftsForProducts(products.map((p) => p.productId));
+    const providers = await this.repo.draftProviders(drafts.map((d) => d.id));
     const items = [];
     for (const p of products) {
       let view: ProductView;
@@ -79,6 +81,7 @@ export class ClaudeReviewService {
             draft: d.content,
             live: liveValue(view, d.contentType),
             model: d.model,
+            provider: draftProvider(providers, d.id, d.model),
             promptVersion: d.promptVersion,
             createdAt: d.createdAt,
             issues,

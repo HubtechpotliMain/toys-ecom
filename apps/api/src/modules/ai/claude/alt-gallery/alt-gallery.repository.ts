@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import type { createDatabase } from '@repo/database';
-import { tagDraftProvider } from '../claude.repository';
+import { readDraftProviders, tagDraftProvider } from '../draft-provider';
 import type { AiProvider } from '../../provider-selection/provider-selection.types';
 import { DRIZZLE } from '../../../../common/constants';
 
@@ -53,6 +53,11 @@ export class AltGalleryRepository {
 
   get db() {
     return this.drizzle.db;
+  }
+
+  /** draft id -> provider recorded by migration 0100 (empty before it runs). */
+  draftProviders(ids: string[]) {
+    return readDraftProviders(this.db, ids);
   }
 
   async rows(query: SQL): Promise<Row[]> {

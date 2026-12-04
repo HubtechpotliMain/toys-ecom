@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { sql } from 'drizzle-orm';
-import { tagDraftProvider } from './claude.repository';
+import { tagDraftProvider } from './draft-provider';
 import { ALT_TEXT_PROMPT_VERSION, AltTextSchema, checkAltTexts, type AltDraftPayload, type AltTextFacts, type CheckedAlt } from './alt-text.task';
 import type { AiProvider } from '../provider-selection/provider-selection.types';
 

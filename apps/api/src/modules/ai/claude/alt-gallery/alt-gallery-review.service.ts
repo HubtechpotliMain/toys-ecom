@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { AltApplyService } from './alt-apply.service';
+import { draftProvider } from '../draft-provider';
+import type { AiProvider } from '../../provider-selection/provider-selection.types';
 import { ALT_CONTENT_TYPE, ASSET_ENTITY, AltGalleryRepository, LEGACY_ENTITY, NEEDS_MANUAL } from './alt-gallery.repository';
 
 type Row = Record<string, unknown>;
@@ -36,6 +38,9 @@ export interface ReviewImage {
   /** Safe for "approve all high-confidence": confident, no issues, no warnings, not manual. */
   highConfidence: boolean;
   createdAt: string;
+  /** Which provider wrote the draft (null when unknown). */
+  provider: AiProvider | null;
+  model: string;
 }
 
 /** Google Merchant Center rejects these most often, so the report lists them first. */
@@ -65,7 +70,7 @@ export class AltGalleryReviewService {
   /** Undecided alt drafts whose image still exists, newest content first per image. */
   private async undecided(productId?: string): Promise<Row[]> {
     return this.repo.rows(sql`
-      SELECT d.id, d.status, d.entity_type, d.entity_id, d.content, d.created_at,
+      SELECT d.id, d.status, d.entity_type, d.entity_id, d.content, d.created_at, d.model,
         COALESCE(ma.alt_text, pi.alt) AS live_alt, COALESCE(ma.public_url, pi.url) AS url,
         CASE WHEN d.entity_type = ${ASSET_ENTITY}
           THEN (SELECT COUNT(DISTINCT pm.product_id)::int FROM product_media pm WHERE pm.asset_id = d.entity_id) ELSE 1 END AS usage_count
@@ -79,7 +84,7 @@ export class AltGalleryReviewService {
       ORDER BY d.created_at, d.id`);
   }
 
-  private toImage(r: Row, p: Record<string, unknown>): ReviewImage {
+  private toImage(r: Row, p: Record<string, unknown>, providers: Map<string, AiProvider> = new Map()): ReviewImage {
     const target = (p.target ?? {}) as { position?: number; thumbUrl?: string | null };
     const status = String(r.status) as ReviewImage['status'];
     const url = String(r.url ?? '');
@@ -103,6 +108,8 @@ export class AltGalleryReviewService {
       needsManualReason: (p.needsManualReason as string | undefined) ?? (status === NEEDS_MANUAL ? 'needs a person' : null),
       highConfidence: isHighConfidence(p, status),
       createdAt: r.created_at ? new Date(String(r.created_at)).toISOString() : '',
+      provider: draftProvider(providers, String(r.id), r.model as string | null),
+      model: String(r.model ?? ''),
     };
   }
 
@@ -111,11 +118,12 @@ export class AltGalleryReviewService {
     const pageSize = Math.min(Math.max(Number(f.pageSize) || 25, 1), 50);
     const page = Math.max(1, Math.floor(Number(f.page) || 1));
     const rows = await this.undecided(f.productId);
+    const providers = await this.repo.draftProviders(rows.map((r) => String(r.id)));
     const groups = new Map<string, ReviewImage[]>();
     for (const r of rows) {
       const p = parse(r.content);
       if (!p) continue;
-      const img = this.toImage(r, p);
+      const img = this.toImage(r, p, providers);
       if (f.confidence && img.confidence !== f.confidence) continue;
       if (f.hasIssues && !img.issues.length) continue;
       if (f.needsManual && img.status !== NEEDS_MANUAL) continue;

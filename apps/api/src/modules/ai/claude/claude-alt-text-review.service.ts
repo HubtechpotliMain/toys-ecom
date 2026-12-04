@@ -6,6 +6,7 @@ import { CatalogCacheService } from '../../catalog/catalog-cache.service';
 import { ALT_DRAFT_ENTITY, ALT_DRAFT_TYPE, ClaudeAltTextService } from './claude-alt-text.service';
 import { isCleanAlt, parseAltDraft, type AltDraftPayload } from './alt-text.task';
 import { AltApplyService } from './alt-gallery/alt-apply.service';
+import { draftProvider, readDraftProviders } from './draft-provider';
 
 const DRAFT_ENTITY = ALT_DRAFT_ENTITY;
 const DRAFT_TYPE = ALT_DRAFT_TYPE;
@@ -57,13 +58,14 @@ export class ClaudeAltTextReviewService {
       WHERE ${WAITING} ${opts.onlyFlagged ? sql`AND NOT (${CLEAN})` : sql``}
       ORDER BY d.created_at, d.id
       LIMIT ${limit} OFFSET ${offset}`);
+    const providers = await readDraftProviders(this.db, rows.map((r) => String(r.id)));
     const productIds = new Set<string>();
     const items = rows
       .map((r) => {
         const payload = parseAltDraft(String(r.content ?? ''));
         if (!payload) return null;
         productIds.add(payload.productId);
-        return { draftId: String(r.id), assetId: String(r.asset_id), imageUrl: String(r.public_url ?? ''), currentAlt: (r.alt_text as string | null) ?? null, model: String(r.model ?? ''), createdAt: r.created_at, clean: isCleanAlt(payload), ...payload };
+        return { draftId: String(r.id), assetId: String(r.asset_id), imageUrl: String(r.public_url ?? ''), currentAlt: (r.alt_text as string | null) ?? null, model: String(r.model ?? ''), provider: draftProvider(providers, String(r.id), r.model as string | null), createdAt: r.created_at, clean: isCleanAlt(payload), ...payload };
       })
       .filter((i): i is NonNullable<typeof i> => i !== null);
 
