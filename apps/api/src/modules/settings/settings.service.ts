@@ -1,10 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { BUSINESS_IDENTITY } from '@repo/types';
 import { SettingsRepository } from './settings.repository';
 import { RedisService } from '../../redis/redis.module';
 import { CACHE_TTL } from '../../common/constants';
 import { AppConfigService } from '../../config/config.service';
 import { flagValue, type RolloutFlag } from '../../common/utils/feature-flags';
+
+/**
+ * Settings rows owned by a dedicated, permission-checked endpoint. The generic
+ * settings endpoints can neither write them nor serve them publicly.
+ */
+const RESERVED_SETTING_KEYS = new Set(['ai.provider_selection']);
 
 /**
  * Seller identity keys served from the code-defined BusinessIdentity, so a
@@ -50,12 +56,14 @@ export class SettingsService {
     const cached = await this.redis.getJson<Record<string, unknown>>('settings:public');
     if (cached) return { ...cached, ...businessIdentitySettings(), mobile: this.config.mobile, flags: storefrontFlags() };
     const rows = await this.repo.listSettings(true);
-    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const map = Object.fromEntries(rows.filter((r) => !RESERVED_SETTING_KEYS.has(r.key)).map((r) => [r.key, r.value]));
     await this.redis.setJson('settings:public', map, CACHE_TTL.LONG);
     return { ...map, ...businessIdentitySettings(), mobile: this.config.mobile, flags: storefrontFlags() };
   }
 
-  listSettings() { return this.repo.listSettings(); }
+  async listSettings() {
+    return (await this.repo.listSettings()).filter((r) => !RESERVED_SETTING_KEYS.has(r.key));
+  }
 
   async getSettingValue(key: string): Promise<string | null> {
     const [row] = await this.repo.findSetting(key);
@@ -63,6 +71,9 @@ export class SettingsService {
   }
 
   async upsertSetting(data: Record<string, unknown>) {
+    if (typeof data.key === 'string' && RESERVED_SETTING_KEYS.has(data.key)) {
+      throw new BadRequestException('This setting is managed on the AI Settings page.');
+    }
     const row = await this.repo.upsertSetting(data as never);
     await this.redis.del('settings:public');
     return row;
