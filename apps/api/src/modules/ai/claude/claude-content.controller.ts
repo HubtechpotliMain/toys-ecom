@@ -17,6 +17,9 @@ import type { JwtPayload } from '../../../common/decorators/current-user.decorat
 import { clampLimit } from '../../../common/utils/clamp-limit';
 import { ClaudeContentService } from './claude-content.service';
 import { ClaudeReviewService } from './claude-review.service';
+import { ProviderSelectionService } from '../provider-selection/provider-selection.service';
+import { AiSyncBatchService } from '../structured/ai-sync-batch.service';
+import type { AiProvider } from '../provider-selection/provider-selection.types';
 import { CLAUDE_PRICES } from './claude-pricing';
 import { AiContentService } from '../services/ai-content.service';
 
@@ -92,12 +95,20 @@ export class ClaudeContentController {
     private readonly content: ClaudeContentService,
     private readonly review: ClaudeReviewService,
     private readonly drafts: AiContentService,
+    private readonly selection: ProviderSelectionService,
+    private readonly syncBatches: AiSyncBatchService,
   ) {}
+
+  /** The provider content packs use now (AI Settings); `strict` throws when it is not usable. */
+  private async provider(strict: boolean): Promise<AiProvider> {
+    if (strict) return (await this.selection.resolve('content_pack')).provider;
+    return this.selection.resolve('content_pack').then((r) => r.provider, () => this.selection.selectedFor('content_pack'));
+  }
 
   @RequirePermissions('ai:read')
   @Get('budget')
-  budget() {
-    return this.content.budget();
+  async budget() {
+    return this.content.budget(await this.provider(false));
   }
 
   @RequirePermissions('ai:write')
@@ -113,13 +124,16 @@ export class ClaudeContentController {
 
   @RequirePermissions('ai:read')
   @Post('batches/plan')
-  plan(@Body() dto: BatchDto) {
-    return this.content.planBatch(dto.productIds, dto.model);
+  async plan(@Body() dto: BatchDto) {
+    const provider = await this.provider(false);
+    return this.content.planBatch(dto.productIds, provider === 'claude' ? dto.model : undefined, provider);
   }
 
   @RequirePermissions('ai:write')
   @Post('batches')
-  submit(@Body() dto: BatchDto, @CurrentUser() admin: JwtPayload) {
+  async submit(@Body() dto: BatchDto, @CurrentUser() admin: JwtPayload) {
+    // OpenAI has no Claude Message Batch: its run is queued product by product.
+    if ((await this.provider(true)) === 'openai') return this.syncBatches.submitContent(dto.productIds, { userId: admin.sub });
     return this.content.submitBatch(dto.productIds, { model: dto.model, userId: admin.sub });
   }
 
@@ -127,12 +141,14 @@ export class ClaudeContentController {
   @RequirePermissions('ai:read')
   @Post('batches/plan-all')
   async planAll(@Body() dto: { model?: string }) {
-    return this.content.planBatch(await this.content.activeProductIds(), pickModel(dto?.model));
+    const provider = await this.provider(false);
+    return this.content.planBatch(await this.content.activeProductIds(), provider === 'claude' ? pickModel(dto?.model) : undefined, provider);
   }
 
   @RequirePermissions('ai:write')
   @Post('batches/all')
   async submitAll(@Body() dto: { model?: string }, @CurrentUser() admin: JwtPayload) {
+    if ((await this.provider(true)) === 'openai') return this.syncBatches.submitContent(await this.content.activeProductIds(), { userId: admin.sub });
     return this.content.submitBatch(await this.content.activeProductIds(), {
       model: pickModel(dto?.model),
       userId: admin.sub,

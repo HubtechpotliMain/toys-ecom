@@ -7,6 +7,8 @@ import type { JwtPayload } from '../../../common/decorators/current-user.decorat
 import { ClaudeAltTextService } from './claude-alt-text.service';
 import { ClaudeAltTextReviewService } from './claude-alt-text-review.service';
 import { ClaudeAutomationService } from './claude-automation.service';
+import { ProviderSelectionService } from '../provider-selection/provider-selection.service';
+import { AiSyncBatchService } from '../structured/ai-sync-batch.service';
 
 class AltScopeDto {
   @IsOptional()
@@ -65,6 +67,8 @@ export class ClaudeAltTextController {
     private readonly altText: ClaudeAltTextService,
     private readonly reviewer: ClaudeAltTextReviewService,
     private readonly automation: ClaudeAutomationService,
+    private readonly selection: ProviderSelectionService,
+    private readonly syncBatches: AiSyncBatchService,
   ) {}
 
   @RequirePermissions('ai:read')
@@ -88,7 +92,11 @@ export class ClaudeAltTextController {
 
   @RequirePermissions('ai:write')
   @Post('batches')
-  submit(@Body() dto: AltScopeDto, @CurrentUser() admin: JwtPayload) {
+  async submit(@Body() dto: AltScopeDto, @CurrentUser() admin: JwtPayload) {
+    // OpenAI has no Claude Message Batch: its run is queued product by product.
+    if ((await this.selection.resolve('alt_text')).provider === 'openai') {
+      return this.syncBatches.submitAltText({ productIds: dto.productIds, limit: dto.limit, userId: admin.sub });
+    }
     return this.altText.submitBatch({ productIds: dto.productIds, limit: dto.limit, userId: admin.sub });
   }
 

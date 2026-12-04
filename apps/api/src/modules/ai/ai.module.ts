@@ -51,6 +51,15 @@ import { AltBulkRunner } from './claude/alt-gallery/alt-bulk.runner';
 import { AltBulkService } from './claude/alt-gallery/alt-bulk.service';
 import { AltGalleryReviewService } from './claude/alt-gallery/alt-gallery-review.service';
 import { AltGalleryController } from './claude/alt-gallery/alt-gallery.controller';
+import { ProviderSelectionService } from './provider-selection/provider-selection.service';
+import { ProviderSelectionController } from './provider-selection/provider-selection.controller';
+import { ProviderHealthService } from './structured/provider-health.service';
+import { ClaudeStructuredClient } from './structured/claude-structured.client';
+import { OpenAiStructuredClient } from './structured/openai-structured.client';
+import { StructuredAiService } from './structured/structured-ai.service';
+import { AiSyncBatchRunner } from './structured/ai-sync-batch.runner';
+import { AiSyncBatchService } from './structured/ai-sync-batch.service';
+import { GatewayProviderRouting } from './gateway/gateway-provider-routing';
 
 @Module({
   imports: [
@@ -68,6 +77,7 @@ import { AltGalleryController } from './claude/alt-gallery/alt-gallery.controlle
     ClaudeContentController,
     ClaudeAltTextController,
     AltGalleryController,
+    ProviderSelectionController,
   ],
   providers: [
     AiService,
@@ -110,8 +120,17 @@ import { AltGalleryController } from './claude/alt-gallery/alt-gallery.controlle
     AltBulkRunner,
     AltBulkService,
     AltGalleryReviewService,
+    ProviderSelectionService,
+    ProviderHealthService,
+    ClaudeStructuredClient,
+    OpenAiStructuredClient,
+    StructuredAiService,
+    GatewayProviderRouting,
+    AiSyncBatchRunner,
+    AiSyncBatchService,
   ],
   exports: [
+    ProviderSelectionService,
     AltGalleryService,
     AltApplyService,
     ClaudeAutomationService,

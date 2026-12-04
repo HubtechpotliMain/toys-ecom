@@ -4,7 +4,9 @@ export type AiJobType =
   | 'bulk_seo_product_meta'
   | 'product_complete'
   /** Claude gallery alt text, 25 products per job (claude/alt-gallery/alt-bulk.runner.ts). */
-  | 'bulk_image_alt';
+  | 'bulk_image_alt'
+  /** Queued OpenAI content-pack / alt-text "batch" (structured/ai-sync-batch.runner.ts). */
+  | 'ai_sync_batch';
 
 export type AiJobStatus =
   | 'pending'

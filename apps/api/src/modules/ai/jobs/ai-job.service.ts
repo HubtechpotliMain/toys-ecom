@@ -22,6 +22,7 @@ import { ProviderManagerService } from '../providers/provider-manager.service';
 import { classifyAiError } from '../providers/failover.utils';
 import { AltBulkRunner } from '../claude/alt-gallery/alt-bulk.runner';
 import { BULK_ALT_JOB_TYPE } from '../claude/alt-gallery/alt-gallery.repository';
+import { AI_SYNC_BATCH_JOB_TYPE, AiSyncBatchRunner } from '../structured/ai-sync-batch.runner';
 
 const ORPHAN_PENDING_MS = 90_000;
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
@@ -60,6 +61,7 @@ export class AiJobService implements OnModuleInit {
     private readonly queue: QueueService,
     private readonly config: AppConfigService,
     @Optional() private readonly altRunner?: AltBulkRunner,
+    @Optional() private readonly syncBatchRunner?: AiSyncBatchRunner,
   ) {}
 
   async onModuleInit() {
@@ -258,7 +260,7 @@ export class AiJobService implements OnModuleInit {
     // a restart or a dropped queue message.
     const orphans = (
       await Promise.all(
-        ['product_complete', 'bulk_seo_product_meta', BULK_ALT_JOB_TYPE].map((type) =>
+        ['product_complete', 'bulk_seo_product_meta', BULK_ALT_JOB_TYPE, AI_SYNC_BATCH_JOB_TYPE].map((type) =>
           this.repo.findOrphanedPendingJobs(type, cutoff),
         ),
       )
@@ -307,7 +309,7 @@ export class AiJobService implements OnModuleInit {
 
   async enqueue(input: CreateAiJobInput) {
     const totalItems =
-      input.jobType === 'bulk_prompt' || input.jobType === 'bulk_seo_product_meta' || input.jobType === BULK_ALT_JOB_TYPE
+      input.jobType === 'bulk_prompt' || input.jobType === 'bulk_seo_product_meta' || input.jobType === BULK_ALT_JOB_TYPE || input.jobType === AI_SYNC_BATCH_JOB_TYPE
         ? Math.max(input.items?.length ?? 0, 1)
         : 1;
     if (input.jobType === BULK_ALT_JOB_TYPE && !input.items?.length) {
@@ -623,6 +625,17 @@ export class AiJobService implements OnModuleInit {
             metadata: meta as unknown as Record<string, unknown>,
             userId: data.userId,
           });
+        }
+        return;
+      }
+
+      if (data.jobType === AI_SYNC_BATCH_JOB_TYPE) {
+        if (!this.syncBatchRunner) throw new ServiceUnavailableException('Batch runner is not available');
+        // Like bulk alt text: the runner records its own status and the next chunk is queued after it ends.
+        const outcome = await this.syncBatchRunner.run(data);
+        if (outcome.next) {
+          const { productIds, ...meta } = outcome.next;
+          await this.enqueue({ jobType: AI_SYNC_BATCH_JOB_TYPE, module: data.module, feature: data.feature, items: productIds.map((key) => ({ key, variables: {} })), maxAttempts: 1, metadata: meta as unknown as Record<string, unknown>, userId: data.userId });
         }
         return;
       }
