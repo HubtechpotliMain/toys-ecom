@@ -26,6 +26,8 @@ import { parseAiJson } from './parse-ai-json';
 import { backoffDelayMs, classifyAiError } from '../providers/failover.utils';
 import { AiCircuitBreaker } from './ai-circuit-breaker';
 import { ClaudeGatewayRoute } from '../claude/claude-gateway-route';
+import { GatewayProviderRouting, type GatewayRoute } from './gateway-provider-routing';
+import { PROVIDER_LABEL } from '../provider-selection/provider-selection.types';
 
 @Injectable()
 export class AiGatewayService {
@@ -44,6 +46,7 @@ export class AiGatewayService {
     private readonly repo: AiPlatformRepository,
     private readonly redis: RedisService,
     @Optional() private readonly claudeRoute?: ClaudeGatewayRoute,
+    @Optional() private readonly routing?: GatewayProviderRouting,
   ) {
     this.concurrencyGate = new AiConcurrencyGate(this.config.ai.maxConcurrent);
   }
@@ -56,10 +59,11 @@ export class AiGatewayService {
   private async tryClaude(
     request: AiGatewayRequest,
     prepared: PreparedAiRequest,
-  ): Promise<AiCompletionResult | null> {
-    if (!this.claudeRoute?.handles(request, prepared)) return null;
+    route?: GatewayRoute | null,
+  ): Promise<{ result?: AiCompletionResult; error?: unknown } | null> {
+    if (!this.claudeRoute?.handles(request, prepared, route ? 'claude' : undefined)) return null;
     try {
-      return await this.claudeRoute.complete(request, prepared);
+      return { result: await this.claudeRoute.complete(request, prepared) };
     } catch (err) {
       this.logger.warn(
         JSON.stringify({
@@ -70,7 +74,7 @@ export class AiGatewayService {
           error: err instanceof Error ? err.message.slice(0, 300) : String(err),
         }),
       );
-      return null;
+      return { error: err };
     }
   }
 
@@ -102,9 +106,16 @@ export class AiGatewayService {
         }
       }
 
-      const viaClaude = await this.tryClaude(request, prepared);
-      if (viaClaude) {
-        return this.finalizeSuccess(request, prepared, viaClaude, started, 0);
+      // AI Settings decides who answers admin seo/product/cms requests (null for every other module).
+      const route = this.routing ? await this.routing.plan(request) : null;
+      if (!route || route.provider === 'claude') {
+        const viaClaude = await this.tryClaude(request, prepared, route);
+        if (viaClaude?.result) return this.finalizeSuccess(request, prepared, viaClaude.result, started, 0);
+        if (route && viaClaude?.error && !route.fallbackEnabled) {
+          throw new BadRequestException(`Claude could not answer and fallback is off: ${viaClaude.error instanceof Error ? viaClaude.error.message.slice(0, 200) : String(viaClaude.error)}. Switch to OpenAI in AI Settings or turn on fallback.`);
+        }
+      } else {
+        this.routing!.applyOpenAi(prepared, route.task);
       }
 
       const disallowStub =
@@ -112,9 +123,21 @@ export class AiGatewayService {
         request.module === 'product' ||
         request.module === 'marketing' ||
         request.module === 'media';
-      const { result, failoverAttempts } = await this.completeWithFailover(prepared, {
-        allowStub: disallowStub ? false : this.config.ai.allowStub,
-      });
+      let chained: Awaited<ReturnType<typeof this.completeWithFailover>>;
+      try {
+        chained = await this.completeWithFailover(prepared, { allowStub: disallowStub ? false : this.config.ai.allowStub });
+      } catch (err) {
+        // OpenAI selected and the chain failed: with fallback on, Claude gets one try.
+        if (route?.provider === 'openai' && route.fallbackEnabled) {
+          const viaClaude = await this.tryClaude(request, prepared, { ...route, provider: 'claude' });
+          if (viaClaude?.result) return this.finalizeSuccess(request, prepared, viaClaude.result, started, 1);
+        }
+        if (route?.provider === 'openai') {
+          throw new BadRequestException(`${PROVIDER_LABEL.openai} could not answer: ${err instanceof Error ? err.message.slice(0, 300) : String(err)}`);
+        }
+        throw err;
+      }
+      const { result, failoverAttempts } = chained;
       if (result.provider === 'stub' && disallowStub) {
         throw new BadRequestException(
           'AI returned stub provider output. Configure OPENAI_API_KEY or GEMINI_API_KEY on Railway.',
@@ -479,6 +502,7 @@ export class AiGatewayService {
             temperature: prepared.temperature ?? 0.4,
             maxTokens: prepared.maxTokens,
             responseFormat: prepared.responseFormat,
+            reasoningEffort: adapter.code === 'openai' ? prepared.reasoningEffort : undefined,
           });
           this.logger.log(
             JSON.stringify({

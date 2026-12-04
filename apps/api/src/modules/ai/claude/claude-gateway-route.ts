@@ -7,6 +7,7 @@ import { ClaudeRepository } from './claude.repository';
 import { claudeCostUsd, usageFromSdk } from './claude-pricing';
 import { parseAiJson } from '../gateway/parse-ai-json';
 import type { AiCompletionResult, AiGatewayRequest, PreparedAiRequest } from '../gateway/gateway.types';
+import { GATEWAY_MODULE_TASK, type AiProvider } from '../provider-selection/provider-selection.types';
 
 /**
  * Gateway modules Claude answers when it is enabled. Only admin SEO work is
@@ -14,6 +15,8 @@ import type { AiCompletionResult, AiGatewayRequest, PreparedAiRequest } from '..
  * OpenAI/Gemini chain, so customer traffic can never spend the Claude credit.
  */
 export const CLAUDE_GATEWAY_MODULES: ReadonlySet<string> = new Set(['seo']);
+/** Modules AI Settings can route to Claude (seo, product complete, CMS long-form). */
+export const CLAUDE_SELECTABLE_MODULES: ReadonlySet<string> = new Set(Object.keys(GATEWAY_MODULE_TASK));
 
 /** SEO metadata is short; adaptive thinking counts toward this limit. */
 const MAX_TOKENS = 4_096;
@@ -41,10 +44,15 @@ export class ClaudeGatewayRoute {
     private readonly repo: ClaudeRepository,
   ) {}
 
-  /** True when this request should go to Claude. */
-  handles(request: AiGatewayRequest, prepared: PreparedAiRequest): boolean {
+  /**
+   * True when this request should go to Claude. `selected` is the AI Settings
+   * choice for the request's task (undefined without the selection service:
+   * the original SEO-only behaviour). OpenAI selected means false.
+   */
+  handles(request: AiGatewayRequest, prepared: PreparedAiRequest, selected?: AiProvider): boolean {
     if (!this.claude.enabled) return false;
-    if (!CLAUDE_GATEWAY_MODULES.has(request.module)) return false;
+    if (selected === 'openai') return false;
+    if (!(selected === 'claude' ? CLAUDE_SELECTABLE_MODULES : CLAUDE_GATEWAY_MODULES).has(request.module)) return false;
     // An explicit provider other than Claude wins; images stay on the vision chain.
     if (request.provider && request.provider !== 'claude') return false;
     if (prepared.images?.length) return false;
@@ -68,7 +76,9 @@ export class ClaudeGatewayRoute {
           cacheWriteTokens: 0,
         }),
       );
-      message = await this.claude.sdk().messages.create(toClaudeParams(model, prepared));
+      // SEO keeps its original 4,096 limit; long-form and product completion may ask for more.
+      const maxTokens = request.module === 'seo' ? MAX_TOKENS : Math.max(MAX_TOKENS, prepared.maxTokens ?? 0);
+      message = await this.claude.sdk().messages.create(toClaudeParams(model, prepared, maxTokens));
     } catch (err) {
       // Nothing was billed, but the admin must be able to see why Claude did not
       // answer (bad key, no credit, cap reached) in the AI request log.
@@ -155,6 +165,7 @@ function unusableReason(stopReason: string | null, text: string, format: Prepare
 export function toClaudeParams(
   model: string,
   prepared: Pick<PreparedAiRequest, 'messages' | 'responseFormat'>,
+  maxTokens = MAX_TOKENS,
 ): Anthropic.MessageCreateParamsNonStreaming {
   const systemParts = prepared.messages.filter((m) => m.role === 'system').map((m) => m.content.trim());
   if (prepared.responseFormat === 'json') {
@@ -168,7 +179,7 @@ export function toClaudeParams(
   }
   return {
     model,
-    max_tokens: MAX_TOKENS,
+    max_tokens: maxTokens,
     // No temperature/top_p: current Claude models reject sampling parameters.
     ...(systemParts.filter(Boolean).length ? { system: systemParts.filter(Boolean).join('\n\n') } : {}),
     messages: turns,

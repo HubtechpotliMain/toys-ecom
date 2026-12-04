@@ -7,6 +7,7 @@ import type {
   AiProviderAdapter,
 } from '../gateway/gateway.types';
 import { resolveModelForProvider } from './model-compat';
+import { effortFor, type ReasoningEffort } from '../../../config/openai-tasks';
 
 /** Older chat families accept a custom temperature; newer (gpt-5+/gpt-6.x/o-series) models reject anything but the default. */
 const LEGACY_TEMPERATURE_RE = /^(gpt-3|gpt-4)/i;
@@ -77,7 +78,7 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
     if (!this.client) throw new Error('OpenAI is not configured');
     const model = this.modelFor(input);
     const res = await this.client.chat.completions.create({
-      ...buildOpenAiParams(input, model, this.config.ai.openaiReasoningEffort),
+      ...buildOpenAiParams(input, model, effortFor(model, (input.reasoningEffort ?? this.config.ai.openaiReasoningEffort) as ReasoningEffort)),
       messages: this.toOpenAiMessages(input),
     });
 
@@ -97,7 +98,7 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
     if (!this.client) throw new Error('OpenAI is not configured');
     const model = this.modelFor(input);
     const res = await this.client.chat.completions.create({
-      ...buildOpenAiParams(input, model, this.config.ai.openaiReasoningEffort),
+      ...buildOpenAiParams(input, model, effortFor(model, (input.reasoningEffort ?? this.config.ai.openaiReasoningEffort) as ReasoningEffort)),
       messages: this.toOpenAiMessages(input),
       stream: true,
     });

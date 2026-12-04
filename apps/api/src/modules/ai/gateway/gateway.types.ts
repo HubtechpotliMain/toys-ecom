@@ -27,6 +27,8 @@ export interface AiCompletionInput {
   temperature?: number;
   maxTokens?: number;
   responseFormat?: AiResponseFormat;
+  /** OpenAI reasoning effort for this call (per-task config); the adapter's default otherwise. */
+  reasoningEffort?: string;
 }
 
 export interface AiCompletionResult {
@@ -118,6 +120,8 @@ export interface PreparedAiRequest {
   responseFormat: AiResponseFormat;
   preferredProvider?: AiProviderCode;
   model?: string;
+  /** Set by the AI Settings routing for OpenAI (OPENAI_<TASK>_EFFORT). */
+  reasoningEffort?: string;
   requestHash: string;
   useCache: boolean;
   injection: { flagged: boolean; matches: string[] };
