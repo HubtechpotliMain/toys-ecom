@@ -110,7 +110,8 @@ export const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().email().default('no-reply@khilonajunction.com'),
   OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  /** Everything without its own task model below: customer chat, gift finder, translation, marketing. */
+  OPENAI_MODEL: z.string().default('gpt-6.1-terra'),
   GEMINI_API_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
   /** @deprecated Prefer GEMINI_SMART_MODEL — still accepted as smart-tier override. */
@@ -143,8 +144,12 @@ export const envSchema = z.object({
   CLAUDE_MODEL: z.string().default('claude-opus-5-5'),
   /** output_config.effort for alt-text requests. Opus 5.5 always thinks; effort is the only control. */
   CLAUDE_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
-  /** Which engine writes image alt text. Only `claude` is implemented; `off` disables generation. */
-  ALT_AI_PROVIDER: z.enum(['claude', 'off']).default('claude'),
+  /**
+   * Kill switch for image alt text: `off` stops generation whatever the admin
+   * selection says. Any other value means on; the provider is chosen in Admin →
+   * AI → AI Settings (`claude` / `openai` are accepted from older deployments).
+   */
+  ALT_AI_PROVIDER: z.enum(['claude', 'openai', 'on', 'off']).default('on'),
   /** Hard cap on recorded Claude spend for image work (module=image), in USD. */
   ALT_AI_BUDGET_USD: z.coerce.number().min(0).max(10000).default(80),
   /** Products processed in parallel inside one bulk alt-text job. */
@@ -159,6 +164,22 @@ export const envSchema = z.object({
   REVIEW_REQUEST_DELAY_DAYS: z.coerce.number().int().min(1).max(30).default(3),
   /** none|low|medium|high|xhigh|max — only sent to non-legacy OpenAI models. */
   OPENAI_REASONING_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('none'),
+  /** Per-task OpenAI models and reasoning effort; validated in config/openai-tasks.ts. */
+  OPENAI_ALT_MODEL: z.string().default('gpt-6.1-terra'),
+  OPENAI_ALT_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('low'),
+  OPENAI_SEO_MODEL: z.string().default('gpt-6.2-sol'),
+  OPENAI_SEO_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('low'),
+  OPENAI_CONTENT_MODEL: z.string().default('gpt-6.2-sol'),
+  OPENAI_CONTENT_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  OPENAI_LONGFORM_MODEL: z.string().default('gpt-6.2-astra'),
+  OPENAI_LONGFORM_EFFORT: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  /** Vision detail for alt-text photos sent to OpenAI. */
+  OPENAI_VISION_DETAIL: z.enum(['low', 'high', 'auto', 'original']).default('high'),
+  /** Spend caps on recorded OpenAI cost in USD (all structured work / image work). Unset = no cap. */
+  AI_OPENAI_BUDGET_USD: z.coerce.number().min(0).max(10000).optional(),
+  ALT_OPENAI_BUDGET_USD: z.coerce.number().min(0).max(10000).optional(),
+  /** Optional JSON price overrides, USD per 1M tokens: {"gpt-6.2-sol":{"input":2,"cachedInput":0.1,"output":10}}. */
+  AI_OPENAI_PRICES: z.string().optional(),
   AI_ALLOW_STUB: z.string().optional(),
   AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   AI_STRICT_SECURITY: z.string().optional(),

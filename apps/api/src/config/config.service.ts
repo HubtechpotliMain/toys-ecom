@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from './env.schema';
+import { buildOpenAiTasks } from './openai-tasks';
 
 @Injectable()
 export class AppConfigService {
@@ -406,6 +407,24 @@ export class AppConfigService {
       altModel: this.config.get('CLAUDE_MODEL', { infer: true }),
       altEffort: this.config.get('CLAUDE_EFFORT', { infer: true }),
       altProvider: this.config.get('ALT_AI_PROVIDER', { infer: true }),
+      /** ALT_AI_PROVIDER=off is the alt-text kill switch; the provider itself comes from the admin selection. */
+      altEnabled: this.config.get('ALT_AI_PROVIDER', { infer: true }) !== 'off',
+      openaiTasks: buildOpenAiTasks({
+        OPENAI_MODEL: this.config.get('OPENAI_MODEL', { infer: true }),
+        OPENAI_REASONING_EFFORT: this.config.get('OPENAI_REASONING_EFFORT', { infer: true }),
+        OPENAI_ALT_MODEL: this.config.get('OPENAI_ALT_MODEL', { infer: true }),
+        OPENAI_ALT_EFFORT: this.config.get('OPENAI_ALT_EFFORT', { infer: true }),
+        OPENAI_SEO_MODEL: this.config.get('OPENAI_SEO_MODEL', { infer: true }),
+        OPENAI_SEO_EFFORT: this.config.get('OPENAI_SEO_EFFORT', { infer: true }),
+        OPENAI_CONTENT_MODEL: this.config.get('OPENAI_CONTENT_MODEL', { infer: true }),
+        OPENAI_CONTENT_EFFORT: this.config.get('OPENAI_CONTENT_EFFORT', { infer: true }),
+        OPENAI_LONGFORM_MODEL: this.config.get('OPENAI_LONGFORM_MODEL', { infer: true }),
+        OPENAI_LONGFORM_EFFORT: this.config.get('OPENAI_LONGFORM_EFFORT', { infer: true }),
+      }),
+      openaiVisionDetail: this.config.get('OPENAI_VISION_DETAIL', { infer: true }),
+      openaiBudgetUsd: this.config.get('AI_OPENAI_BUDGET_USD', { infer: true }) ?? null,
+      altOpenaiBudgetUsd: this.config.get('ALT_OPENAI_BUDGET_USD', { infer: true }) ?? null,
+      openaiPricesJson: this.config.get('AI_OPENAI_PRICES', { infer: true }),
       altBudgetUsd: this.config.get('ALT_AI_BUDGET_USD', { infer: true }),
       altConcurrency: this.config.get('ALT_AI_CONCURRENCY', { infer: true }),
       claudeAutoDraft: flag('AI_CLAUDE_AUTO_DRAFT'),

@@ -1,12 +1,8 @@
 import { CLAUDE_PRICES } from '../claude/claude-pricing';
+import { openAiPriceFor } from './openai-pricing';
 
-/** Approximate USD per 1M tokens — used for cost estimates only. */
+/** Approximate USD per 1M tokens — used for cost estimates only. OpenAI rates live in openai-pricing.ts. */
 const PRICE_PER_1M: Record<string, { input: number; output: number }> = {
-  'gpt-4o-mini': { input: 0.15, output: 0.6 },
-  'gpt-4o': { input: 2.5, output: 10 },
-  // From OpenAI's models page (fetched Oct 2026); verify against your invoice.
-  'gpt-6.1-terra': { input: 1, output: 5 },
-  'gpt-6-luna': { input: 0.1, output: 0.5 },
   'gemini-3.6-flash': { input: 0.1, output: 0.4 },
   'gemini-3.5-flash': { input: 0.08, output: 0.3 },
   'gemini-3.5-flash-lite': { input: 0.05, output: 0.2 },
@@ -38,6 +34,12 @@ const warned = new Set<string>();
 export function ratesFor(model: string): { input: number; output: number } {
   const known = PRICE_PER_1M[model] ?? claudeRates(model);
   if (known) return known;
+  // OpenAI: the published table (or AI_OPENAI_PRICES). An unknown OpenAI id is
+  // priced at 0 with a warning, never at another model's rate.
+  if (/^(gpt-|o[0-9]|chatgpt)/i.test(model)) {
+    const p = openAiPriceFor(model);
+    return p ? { input: p.input, output: p.output } : { input: 0, output: 0 };
+  }
   if (/^claude/i.test(model)) {
     if (!warned.has(model)) {
       warned.add(model);
